@@ -1,0 +1,280 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mein Place, round 1: one mould, one row, one editor</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 1, 2026-12-15. Owner: Mein Place is not consistent, menus with near-same jobs look different, it is less branded, fun and helpful than the guest side.
+     Basis: a code read of every dashboard screen (33 groups of "same job, different look"). Not built yet. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.64);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--ok:#1F8F5F;--red:#C8102E;
+     font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:96px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center;position:relative}
+  .gb u{position:absolute;top:-2px;right:-2px;min-width:17px;height:17px;border-radius:9px;background:var(--plum);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;text-decoration:none;border:2px solid var(--bg)}
+  .gb.act{background:var(--blue);color:#fff}
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .g{font-size:13px;font-weight:700;color:var(--l2);margin:20px 28px 7px}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px}
+  .r>.ic.ch{color:var(--l3);font-size:18px}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .t.deal{background:var(--plum);color:#fff;font:800 15px Unbounded,system-ui}
+  .t.add{background:var(--blue);color:#fff} .r.add .tx{color:var(--blue)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.no{background:#FFD9DD;color:#7A0A1C} .bd .ic{font-size:14px}
+  .sw{width:50px;height:30px;border-radius:99px;background:var(--ok);position:relative;flex:none} .sw::after{content:"";position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;background:#fff}
+  .next{margin:16px 14px 0;border-radius:24px;background:var(--flamingo);padding:14px 14px 14px 10px;display:flex;gap:8px;align-items:center} .next img{width:74px;height:74px;object-fit:contain;flex:none}
+  .next b{display:block;font:800 15.5px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin-bottom:4px} .next p{margin:0 0 10px;font-size:13.5px;line-height:1.35}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px}
+  .sign{margin:12px 14px 0;border-radius:24px;background:var(--ink);color:#FFF0F8;padding:12px 16px 12px 12px;display:flex;align-items:center;gap:12px} .sign .t{width:52px;height:52px}
+  .sign b{font:800 19px Unbounded,system-ui;letter-spacing:-.02em;display:block} .sign small{font-size:13px;color:rgba(255,240,248,.68)}
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 14px 0} .nums div{background:var(--sf);border-radius:20px;padding:12px;font-size:12.5px;color:var(--l2);line-height:1.25} .nums b{display:block;font:800 21px Unbounded,system-ui;color:var(--label);margin-bottom:3px}
+  .tabs{position:absolute;left:10px;right:10px;bottom:10px;height:62px;border-radius:31px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-size:11px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:54px;padding:2px 0}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:16px 14px 0;text-align:center;font-size:11.5px;font-weight:600;color:var(--l2)}
+  .days div{padding:7px 0 6px;border-radius:14px} .days b{display:block;font:800 14px Unbounded,system-ui;color:var(--label);letter-spacing:-.03em;margin-top:2px} .days i{display:block;width:5px;height:5px;border-radius:50%;margin:4px auto 0;background:var(--plum)} .days i.x{background:none}
+  .days .on{background:var(--ink);color:rgba(255,240,248,.7)} .days .on b{color:#fff} .days .on i{background:var(--flamingo)}
+  .mp{display:inline-flex;align-items:center;gap:3px;height:34px;padding:0 10px 0 14px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;margin:12px 0 0 14px}
+  .toast{position:absolute;left:14px;right:14px;bottom:84px;height:50px;border-radius:99px;background:var(--flamingo);color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none}
+  .empty{margin:0 14px;border-radius:24px;background:var(--sf);padding:18px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px} .empty img{width:84px;height:84px;object-fit:contain} .empty b{font-size:16.5px} .empty p{margin:0 0 10px;font-size:14px;color:var(--l2)}
+  .guest{margin:16px 14px 0;border-radius:24px;background:var(--sf);overflow:hidden} .guest .pic{height:104px;background:radial-gradient(120px 80px at 76% 36%,rgba(255,255,255,.4),transparent 70%),linear-gradient(135deg,#E8591C 0%,#FFD3B8 46%,#A5467C 100%);position:relative}
+  .guest .pic span{position:absolute;left:10px;top:10px;background:rgba(255,255,255,.9);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
+  .guest .bt{display:flex;gap:8px;padding:12px} .guest .pill{flex:1;justify-content:center;padding:0}
+  .cells{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 14px} .cells div{background:var(--sf);border-radius:16px;padding:9px 12px;font-size:14.5px;font-weight:600;line-height:1.25;min-height:58px} .cells small{display:flex;align-items:center;gap:4px;font-weight:500;font-size:12px;color:var(--l2);margin-bottom:2px} .cells small .ic{font-size:14px}
+  .cells .miss{background:#E3EAFF;color:var(--blue)} .cells .miss small{color:var(--blue)}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 18px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 2px 14px}
+  .fld{border-radius:18px;background:var(--sf);padding:9px 16px;margin-bottom:8px;font-size:15.5px;font-weight:500} .fld small{display:block;font-size:12px;color:var(--l2);font-weight:500}
+  .swr{display:flex;align-items:center;gap:10px;padding:8px 4px 14px;font-weight:600} .swr span{flex:1}
+  .rm{text-align:center;color:var(--red);font-weight:600;font-size:14.5px;margin-top:14px}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 16px;background:rgba(255,252,253,.92);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .pill.w{flex:1} .dock .dr{font-weight:700;font-size:14.5px;padding:0 12px}
+  .dealc{margin:8px 14px 0;border-radius:24px;background:var(--sf);overflow:hidden} .dealc .tp{padding:12px 14px;font-weight:700;font-size:16px} .dealc .tp small{display:block;font-weight:400;font-size:13px;color:var(--l2)}
+  .dealc .hem{background:var(--plum);color:#fff;padding:9px 14px;font-weight:700;font-size:14px;display:flex;gap:10px;align-items:center} .dealc .hem b{font:800 16px Unbounded,system-ui}
+
+  /* one of each */
+  .kit{max-width:692px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border-radius:22px;background:var(--bg);color:var(--label);border:1px solid var(--sep);padding:14px 0 16px} .box .grp,.box .empty,.box .nums{margin-left:12px;margin-right:12px}
+  .box h4{font:700 12.5px system-ui;margin:0 14px 10px;color:var(--l2)} .box h4 b{color:var(--label)}
+  .old{margin:0 12px;display:flex;flex-direction:column;gap:5px} .old div{display:flex;align-items:center;gap:8px;height:34px;border-radius:11px;background:var(--sf);padding:0 10px;font-size:12.5px;color:var(--l2)} .old div span{flex:1} .old .ic{font-size:16px} .old .tb{background:var(--fill);border-radius:99px;padding:3px 10px;font-weight:600}
+  .bds{display:flex;flex-wrap:wrap;gap:6px;margin:0 14px}
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{color:var(--muted-foreground,color-mix(in srgb,CanvasText 60%,Canvas));text-decoration:line-through;width:46%} table.v td:last-child{font-weight:600}
+  @media (max-width:700px){.kit{grid-template-columns:1fr}}
+</style>
+
+<div class="m">
+
+<h2 class="sec">1 · One mould for all four tabs</h2>
+<p class="lead">Today only "Heute" has a display title. "Programm" and "Place" open like settings pages: a bar title and untitled grey groups. New: every tab opens the same way. <b>Title as a sentence, one live status line, at most one "Als Nächstes" card, then titled blocks.</b> Creating something is one blue "+" in the bar on every tab (a native menu: Event, Deal, Deal für heute, Serie) instead of three buttons at the bottom of "Heute".</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Heute</b> · running</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><div class="gb"><span class="ic">notifications</span><u>3</u></div><div class="gb act"><span class="ic">add</span></div></div>
+      <div class="disp">Heute.</div>
+      <div class="st"><i></i>Offen bis 2 Uhr · 1 Event · 1 Deal läuft</div>
+      <div class="next"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheeky-blob.png" alt=""><div><b>Morgen ist noch frei.</b><p>Freitag, und bei euch steht nichts drin. Zwei Minuten.</p><span class="pill"><span class="ic">add</span>Event eintragen</span></div></div>
+      <div class="sign"><div class="t y"><span class="ic">bolt</span></div><div><small>Das Zeichen heute</small><b>Zitrone</b></div></div>
+      <div class="nums"><div><b>12</b>heute eingelöst</div><div><b>48</b>diesen Monat</div><div><b>31</b>Scans am Schild</div></div>
+      <div class="h">Heute Abend</div>
+      <div class="grp"><div class="r"><div class="stub">20:00</div><div class="tx">Kneipenquiz<small>Quiz · Großer Saal</small></div><span class="bd live">Live</span></div></div>
+      <div class="h">Deals</div>
+      <div class="grp"><div class="r"><div class="t deal">4+</div><div class="tx">Runde Shots aufs Haus<small>ab 4 Leuten · bis 23 Uhr</small></div><div class="sw"></div></div></div>
+      <div class="h">Eingelöst <small>Alle ansehen</small></div>
+      <div class="grp"><div class="r"><div class="stub">21:42</div><div class="tx">6 Leute<small>Runde Shots aufs Haus</small></div></div></div>
+    </div>
+    <div class="tabs"><div class="on"><span class="ic">today</span>Heute</div><div><span class="ic">calendar_month</span>Programm</div><div><span class="ic">chat</span>Nachrichten</div><div><span class="ic">storefront</span>Place</div></div></div>
+    <p class="fx"><b>One card on top, never a stack:</b> the next setup step, else what we sent back, else the hole in the week, else nothing. The deal row carries its plum "4+" tile, the mark guests know from the feed card.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Programm</b> · after saving an event</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><div class="gb act"><span class="ic">add</span></div></div>
+      <div class="disp">Programm.</div>
+      <div class="st">3 diese Woche · 1 schauen wir noch an</div>
+      <div class="days"><div>Mo<b>14</b><i class="x"></i></div><div class="on">Di<b>15</b><i></i></div><div>Mi<b>16</b><i class="x"></i></div><div>Do<b>17</b><i></i></div><div>Fr<b>18</b><i class="x"></i></div><div>Sa<b>19</b><i></i></div><div>So<b>20</b><i class="x"></i></div></div>
+      <span class="mp">Alles<span class="ic">expand_more</span></span>
+      <div class="h">Dienstag</div>
+      <div class="grp">
+        <div class="r"><div class="t y"><span class="ic">quiz</span></div><div class="tx">Kneipenquiz<small>20 Uhr · Quiz</small></div><span class="bd live">Live</span></div>
+        <div class="r"><div class="t b"><span class="ic">music_note</span></div><div class="tx">Open Stage<small>22 Uhr · Musik</small></div><span class="bd wait">Schauen wir an</span></div>
+        <div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Event eintragen</div></div>
+      </div>
+      <div class="h">Jede Woche</div>
+      <div class="grp">
+        <div class="r"><div class="t o"><span class="ic">repeat</span></div><div class="tx">Tatort-Sonntag<small>sonntags · 20:15 Uhr</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="toast"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">Open Stage ist drin.<u>Ansehen</u></div>
+    <div class="tabs"><div><span class="ic">today</span>Heute</div><div class="on"><span class="ic">calendar_month</span>Programm</div><div><span class="ic">chat</span>Nachrichten</div><div><span class="ic">storefront</span>Place</div></div></div>
+    <p class="fx">The week is the guest app's day strip (a dot where something is on), the filter is one menu pill. <b>After a save: the pink toast and back, everywhere.</b> No "Done" page after creating, as the rule of 2026-12-07 already says.</p>
+  </div>
+</div>
+
+<div class="rowx" style="margin-top:22px">
+  <div class="col"><p class="cap"><b>Place</b></p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><div class="gb act"><span class="ic">add</span></div></div>
+      <div class="disp">Weltecho.</div>
+      <div class="st"><i></i>Live · 9 von 11 Angaben</div>
+      <div class="guest"><div class="pic"><span>So sehen euch Gäste</span></div><div class="bt"><span class="pill q"><span class="ic">visibility</span>Ansehen</span><span class="pill q"><span class="ic">ios_share</span>Teilen</span></div></div>
+      <div class="h">Euer Profil <small>2 fehlen</small></div>
+      <div class="cells">
+        <div><small><span class="ic">check</span>Öffnungszeiten</small>Di–Sa ab 18 Uhr</div>
+        <div><small><span class="ic">check</span>Adresse</small>Annaberger Str. 24</div>
+        <div class="miss"><small><span class="ic">add</span>Beschreibung</small>Eintragen</div>
+        <div class="miss"><small><span class="ic">add</span>Bild</small>Hochladen</div>
+      </div>
+      <div class="h">Eure Seite im Netz</div>
+      <div class="grp">
+        <div class="r"><div class="t v"><span class="ic">link</span></div><div class="tx">Link für die Bio<small>mitda.app/weltecho · 212 Aufrufe</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t y"><span class="ic">qr_code_2</span></div><div class="tx">Schild für die Tür<small>31 Scans</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="h">Presse &amp; Posts</div>
+      <div class="grp">
+        <div class="r"><div class="t p"><span class="ic">photo_camera</span></div><div class="tx">Reel vom Samstag<small>instagram.com</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Link dazu</div></div>
+      </div>
+      <div class="h">Team</div>
+      <div class="grp"><div class="r"><div class="t gr"><span class="ic">group</span></div><div class="tx">3 Leute<small>Du, Jonas, Mia</small></div><span class="ic ch">chevron_right</span></div></div>
+      <div class="h">Gut zu wissen</div>
+      <div class="grp">
+        <div class="r"><div class="t b"><span class="ic">menu_book</span></div><div class="tx">So läuft’s bei mitda</div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t gr"><span class="ic">savings</span></div><div class="tx">Was es kostet<small>Gerade nichts</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div><span class="ic">today</span>Heute</div><div><span class="ic">calendar_month</span>Programm</div><div><span class="ic">chat</span>Nachrichten</div><div class="on"><span class="ic">storefront</span>Place</div></div></div>
+    <p class="fx">The Place's name is the title. Today's three rows "Seite ansehen / teilen / Link kopieren" become the picture with two buttons. <b>Every group has a title, every row a coloured tile.</b> A missing fact is a quiet blue cell, not a dashed outline.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>An empty day</b> · and every other empty list</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><div class="gb act"><span class="ic">add</span></div></div>
+      <div class="disp">Programm.</div>
+      <div class="st">3 diese Woche · 1 schauen wir noch an</div>
+      <div class="days"><div>Mo<b>14</b><i class="x"></i></div><div>Di<b>15</b><i></i></div><div class="on">Mi<b>16</b><i class="x"></i></div><div>Do<b>17</b><i></i></div><div>Fr<b>18</b><i class="x"></i></div><div>Sa<b>19</b><i></i></div><div>So<b>20</b><i class="x"></i></div></div>
+      <span class="mp">Alles<span class="ic">expand_more</span></span>
+      <div class="h">Mittwoch</div>
+      <div class="empty"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""><b>Mittwoch ist noch frei.</b><p>Trag ein, was bei euch läuft. Gäste sehen es sofort im Feed.</p><span class="pill"><span class="ic">add</span>Event eintragen</span></div>
+      <div class="h">Jede Woche</div>
+      <div class="grp">
+        <div class="r"><div class="t o"><span class="ic">repeat</span></div><div class="tx">Tatort-Sonntag<small>sonntags · 20:15 Uhr</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div><span class="ic">today</span>Heute</div><div class="on"><span class="ic">calendar_month</span>Programm</div><div><span class="ic">chat</span>Nachrichten</div><div><span class="ic">storefront</span>Place</div></div></div>
+    <p class="fx">Today an empty list is one of five things: a grey icon with a button, a section footer, only the add row, nothing at all, or a brand block. New: <b>one empty state, a friend, one line in our voice, the one action.</b> Also for "noch keine Zahlen", no deals, no redemptions, no team.</p>
+  </div>
+</div>
+
+<h2 class="sec">2 · One editor, in two sizes</h2>
+<p class="lead">A thing in a list is edited seven ways today: two different sheets, unfolded inside the list, a whole section per item, a route sheet, a modal page, a pushed form. Save sits in four places and does five different things afterwards. New: <b>a small thing opens the sheet, a big thing opens the page.</b> Both have Save pinned at the bottom, both end with the toast. Nothing unfolds inside a list any more.</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Small thing: the sheet</b></p>
+    <div class="ph"><div class="scr">
+      <div class="bar"></div><div class="disp">Weltecho.</div><div class="st"><i></i>Live · 9 von 11 Angaben</div>
+      <div class="h">Presse &amp; Posts</div>
+      <div class="grp"><div class="r"><div class="t p"><span class="ic">photo_camera</span></div><div class="tx">Reel vom Samstag<small>instagram.com</small></div></div></div>
+    </div>
+    <div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="sh">Link</div>
+      <div class="fld"><small>Adresse</small>instagram.com/reel/C8x…</div>
+      <div class="fld"><small>Was ist das?</small>Reel vom Samstag</div>
+      <div class="swr"><span>Auf eurer Seite zeigen</span><div class="sw"></div></div>
+      <span class="pill w">Speichern</span>
+      <div class="rm">Link entfernen</div>
+    </div></div>
+    <p class="fx">The same sheet for a link, a special day, an act of the line-up, a deal step, a team member and one fact of the profile. <b>Fields, Save, the remove line under it.</b> Remove is in one place and looks one way (six ways today).</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Big thing: the page</b></p>
+    <div class="ph"><div class="scr" style="padding-bottom:90px">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><b>Deal</b><span class="sp"></span><div style="width:40px"></div></div>
+      <div class="g" style="margin-top:8px">So sehen es Gäste</div>
+      <div class="dealc"><div class="tp">Runde Shots aufs Haus<small>Weltecho · heute bis 23 Uhr</small></div><div class="hem"><b>4+</b>ab 4 Leuten</div></div>
+      <div class="h">Das Angebot</div>
+      <div class="grp">
+        <div class="r"><div class="t p"><span class="ic">sell</span></div><div class="tx">Runde Shots aufs Haus<small>Titel</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t o"><span class="ic">schedule</span></div><div class="tx">Di–Do, 18 bis 23 Uhr<small>Wann</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="h">Stufen</div>
+      <div class="grp">
+        <div class="r"><div class="t deal">4+</div><div class="tx">1 Runde Shots<small>ab 4 Leuten</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t deal">8+</div><div class="tx">2 Runden Shots<small>ab 8 Leuten</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Stufe dazu</div></div>
+      </div>
+    </div>
+    <div class="dock"><span class="dr">Entwurf</span><span class="pill w">Veröffentlichen</span></div></div>
+    <p class="fx">Event, deal, series, the bio link and the door sign: a modal page with the X, <b>the guest's view on top, the same on all five</b> (three different preview frames today). Each step is a row and opens the sheet on the left. The on/off switch leaves the form and lives on the list.</p>
+  </div>
+</div>
+
+<h2 class="sec">3 · One of each</h2>
+<p class="lead">The parts the pages above are made of. Each replaces several of today's looks.</p>
+
+<div class="kit">
+  <div class="box"><h4><b>Add row</b> · one</h4>
+    <div class="grp"><div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Link dazu</div></div></div>
+    <h4 style="margin-top:14px">replaces six</h4>
+    <div class="old">
+      <div><span class="ic">add</span><span>Plus, Pfeil</span><span class="ic">chevron_right</span></div>
+      <div><span class="ic">add</span><span>Plus, Plus</span><span class="ic">add</span></div>
+      <div><span>Nichts, Plus</span><span class="ic">add</span></div>
+      <div><span class="ic">storefront</span><span>Symbol, Plus</span><span class="ic">add</span></div>
+      <div><span class="ic">add</span><span>Plus, nichts</span></div>
+      <div><span></span><span class="tb">+ Als Knopf</span><span></span></div>
+    </div>
+  </div>
+  <div class="box"><h4><b>A row always leads with something</b></h4>
+    <div class="grp">
+      <div class="r"><div class="stub">20:00<small>Sa.</small></div><div class="tx">Hat eine Zeit<small>Event heute, Einlösung</small></div></div>
+      <div class="r"><div class="t deal">4+</div><div class="tx">Ist ein Deal<small>Plum, mit seiner Stufe</small></div></div>
+      <div class="r"><div class="t v"><span class="ic">link</span></div><div class="tx">Alles andere<small>Symbol auf einer Farbe</small></div></div>
+    </div>
+    <h4 style="margin-top:14px"><b>Status</b> · one set of words, seven looks today</h4>
+    <div class="bds"><span class="bd live">Live</span><span class="bd wait">Schauen wir an</span><span class="bd">Entwurf</span><span class="bd">Pause</span><span class="bd no">Bitte ändern</span></div>
+  </div>
+  <div class="box"><h4><b>Numbers</b> · one tile, five looks today</h4>
+    <div class="nums"><div><b>212</b>Aufrufe</div><div><b>48</b>eingelöst</div><div><b>31</b>Scans</div></div>
+    <h4 style="margin-top:14px"><b>Block title</b> on a tab · <b>group label</b> on a pushed page</h4>
+    <div class="h" style="margin-top:0">Heute Abend</div>
+    <div class="g" style="margin-top:0;margin-bottom:0">Wer mitmacht</div>
+  </div>
+  <div class="box"><h4><b>Empty</b> · one, five today</h4>
+    <div class="empty"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt=""><b>Noch hat keiner eingelöst.</b><p>Häng das Schild auf, dann geht’s los.</p><span class="pill"><span class="ic">qr_code_2</span>Schild holen</span></div>
+  </div>
+</div>
+
+<h2 class="sec">4 · Our voice, also behind the bar</h2>
+<p class="lead">Guests get "Bist du mitda?". Venues get "Änderung nicht übernommen". Same friend, du from the first sign-in. A sample:</p>
+<table class="v">
+  <tr><td>In Prüfung</td><td>Schauen wir uns an</td></tr>
+  <tr><td>Abgelehnt: noch anpassen</td><td>Bitte ändern</td></tr>
+  <tr><td>Änderung nicht übernommen</td><td>Das haben wir so nicht übernommen</td></tr>
+  <tr><td>Keine Termine in den nächsten 8 Wochen.</td><td>Die nächsten Wochen sind noch frei.</td></tr>
+  <tr><td>Noch keine Links.</td><td>Zeig, was über euch geschrieben wird.</td></tr>
+  <tr><td>Mitglieder · Rollen · Offene Einladungen</td><td>Wer mitmacht · Wer was darf · Noch nicht da</td></tr>
+  <tr><td>Das Wichtigste · Mehr Angaben · Vorsicht</td><td>Das Angebot · Noch mehr · Löschen</td></tr>
+  <tr><td>Gespeichert.</td><td>Ist drin.</td></tr>
+</table>
+
+</div>

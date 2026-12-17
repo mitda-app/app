@@ -27,9 +27,9 @@ import { confirm } from '@/utils/confirm';
 import { deviceValue } from '@/utils/device-value';
 import { formatShort, formatStamp } from '@/utils/format';
 
-import { Actions, NotFound, SegmentedRow } from '../page';
+import { DangerButton, NotFound, SegmentedRow } from '../page';
 import { copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
-import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, SearchField, StaggerRow, Submit, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, PaneHead, SearchField, StaggerRow, Submit, useSelection, type PaneProps } from './panes';
 
 type Stored = NonNullable<FunctionReturnType<typeof api.announcements.adminGet>>;
 type Row = FunctionReturnType<typeof api.announcements.adminList>[number];
@@ -501,6 +501,7 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
 
   return (
     <>
+      <PaneHead title={stored?.title || a('new')} />
       {moments.length > 1 ? <ChoiceChips single options={moments.map((value) => ({ value, label: a(`preview.${value}`) }))} value={[moment]} onChange={([next]) => next && change({ moment: next })} /> : null}
       {/* The card as people get it. A tap on the drawing, the words or the button opens what changes that part. It never ends here. */}
       <AnnouncementCard a={{ ...shown, title: shown.title.trim() || a('titleEmpty'), endsAt: Infinity }} at={at} lang={moment === 'en' ? 'en' : 'de'} onEdit={open} />
@@ -537,30 +538,25 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
       </Section>
       {draft.push && !noAccount && !stored?.pushedAt && draft.title.trim() ? <PushPreview {...pushText} /> : null}
 
-      <Submit label={published ? t('common.save') : a('publish')} busy={busy} error={error} disabled={!valid} onPress={published ? () => void commit('published', t('manage.admin.saved')) : () => open('publish')} />
-      <Actions>
-        <Button variant="tonal" icon="bell" label={a('testPush')} disabled={busy || !valid} style={{ flexGrow: 1 }} onPress={() => void run(() => test(fields), a('testSent'))} />
-        <Button variant="tonal" label={published ? a('unpublish') : a('saveDraft')} disabled={busy || !valid} style={{ flexGrow: 1 }} onPress={() => void commit('draft', published ? a('unpublished') : t('manage.admin.saved'))} />
-        {stored ? (
-          <Button
-            variant="plain"
-            tone="destructive"
-            icon="trash"
-            label={a('delete')}
-            disabled={busy}
-            style={{ flexGrow: 1 }}
-            onPress={() =>
-              confirm({
-                title: a('deleteConfirm', { name: stored.title }),
-                action: a('delete'),
-                onConfirm: async () => {
-                  if (await run(() => remove({ id: stored._id }), a('deleted'))) done(true);
-                },
-              })
-            }
-          />
-        ) : null}
-      </Actions>
+      {stored ? (
+        <DangerButton
+          label={a('delete')}
+          onPress={() =>
+            confirm({
+              title: a('deleteConfirm', { name: stored.title }),
+              action: a('delete'),
+              onConfirm: async () => {
+                if (await run(() => remove({ id: stored._id }), a('deleted'))) done(true);
+              },
+            })
+          }
+        />
+      ) : null}
+
+      <Submit label={published ? t('common.save') : a('publish')} busy={busy} error={error} disabled={!valid} onPress={published ? () => void commit('published', t('manage.admin.saved')) : () => open('publish')}>
+        <Button variant="plain" icon="bell" label={a('testPush')} disabled={busy || !valid} onPress={() => void run(() => test(fields), a('testSent'))} />
+        <Button variant="tonal" label={published ? a('unpublish') : a('saveDraft')} disabled={busy || !valid} onPress={() => void commit('draft', published ? a('unpublished') : t('manage.admin.saved'))} />
+      </Submit>
     </>
   );
 }
@@ -622,7 +618,7 @@ function List({ initial }: { initial?: string }) {
       {!rows ? (
         <ListSkeleton rows={4} />
       ) : rows.length === 0 ? (
-        <Message icon="bell" title={a('none')} body={a('noneBody')} action={{ label: a('new'), onPress: () => open('new') }} />
+        <Message icon="calm-blob" title={a('none')} body={a('noneBody')} action={{ label: a('new'), onPress: () => open('new') }} />
       ) : (
         // What is on now first, then what is planned, the drafts, and the past ones to copy.
         GROUPS.map((group) => {

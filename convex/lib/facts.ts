@@ -255,7 +255,7 @@ export function placeFacts(p: PlaceRow, o: { spot?: SpotSaid | null; person?: 'v
     categories: cell(p.categories.length > 0, s('categories'), from(p.categories.length === 1 && p.categories[0] === spot?.category)),
     tags: cell(p.tags.length > 0, s('tags'), who),
     // Hours without the OSM mark on a place OSM brought whose website was read: older rows do not say who set them, so the model's.
-    hours: cell(!!p.hours, s('hours'), p.hours?.source === 'osm' ? 'source' : from(!!p.websiteAt, 'ai'), { why }),
+    hours: cell(!!p.hours, s('hours'), p.hours?.source ? 'source' : from(!!p.websiteAt, 'ai'), { why }),
     picture: picture(p, s('picture'), who, { why }),
     description: cell(!!p.description, s('description'), who, { waiting: wait?.description !== undefined && wait.description !== p.description, why }),
     website: cell(!!p.website, s('website'), 'source', { optional: true }), // only OpenStreetMap and admins set one

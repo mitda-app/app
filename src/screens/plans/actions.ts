@@ -37,9 +37,11 @@ export function usePlanActions() {
             body: t('plans.fixConfirm', { title: leading(plan.options)?.title }),
             action: t('plans.fix'),
             destructive: false,
-            // Success needs no toast: the card moves up to "Als Nächstes", the page names the winner.
+            // The one ending: what stands now and that everyone hears of it. No way back: a fixed plan stays fixed.
             onConfirm: () =>
               lock({ token: plan.token, guestToken: device }).then(() => {
+                haptic.success();
+                toast.show(t('plans.fixed', { title: leading(plan.options)?.title }));
                 // The vote link did its job: a good moment for the store review (docs/tech/REVIEWS.md).
                 if (plan.voters >= 2) noteReview('fixed');
                 askReview();

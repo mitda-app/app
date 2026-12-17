@@ -31,7 +31,6 @@ import {
   Danger,
   detailArgs,
   detailsOf,
-  Done,
   EventPresets,
   MoreDetails,
   outcomeOf,
@@ -41,7 +40,6 @@ import {
   useDirty,
   usePlaces,
   type Details,
-  type Outcome,
   type Places,
 } from './shared';
 
@@ -141,19 +139,17 @@ function EventForm({
   const [acts, setActs] = useState(() => actsOf(source?.program, shift));
   const [openAct, setOpenAct] = useState<number>();
   const [more, setMore] = useState(!!source);
-  const [done, setDone] = useState<Outcome>();
   const [reason, setReason] = useState('');
   const [awareness, setAwareness] = useState(source?.awareness ?? []);
   const [subtitle, setSubtitle] = useState(source?.subtitle ?? '');
   const dirty = useDirty(JSON.stringify([d, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
-  const allowLeave = useLeaveGuard(dirty && !done);
+  const allowLeave = useLeaveGuard(dirty);
   const back = () => {
     allowLeave();
     router.back();
   };
 
   const title = t(existing ? 'manage.content.editEvent' : 'manage.content.newEvent');
-  if (done) return <Done title={title} outcome={done} />;
 
   // A private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
   const canDraft = !existing || (existing.status === 'draft' && !existing.review);
@@ -172,12 +168,13 @@ function EventForm({
     const args = { organizerId: org, ...detailArgs(d, existing?.description), subtitle: subtitle.trim(), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
-      // A new event ends on its closing page; an edit says what became of it and goes back.
+      // New or changed: the toast says what became of it, and back (docs/design/README.md, 2026-12-07 decision 3).
       (r) => {
-        if (!existing) return setDone(outcomeOf(r));
         back();
-        return savedText(outcomeOf(r), existing.status !== 'draft');
+        return savedText(outcomeOf(r), !!existing && existing.status !== 'draft');
       },
+      // Something of the venue's went out: the hand waves in the toast.
+      { hand: true },
     );
   };
   const setStatus = (status: 'cancelled' | 'published') => {

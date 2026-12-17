@@ -2,7 +2,7 @@ import { GlassView } from 'expo-glass-effect';
 import { Link, Stack, useIsFocused, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
-import { Children, createContext, Fragment, isValidElement, useCallback, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, {
   interpolate,
@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { WithAppBanner } from '@/components/app-banner';
+import { LinkFoot, useLinkFrame } from '@/components/link-frame';
 import { cardSurface } from '@/components/card';
 import { useLargeText } from '@/components/card-frame';
 import { IconButton } from '@/components/icon-button';
@@ -52,6 +53,25 @@ const os = process.env.EXPO_OS;
  * @not Outside a `DetailPage`: the default does nothing. Pointing someone at a block on another kind of screen (`Spotlight`).
  */
 export const DetailScroll = createContext<(y: number) => void>(() => {});
+
+/**
+ * The width of the desk pane a `DetailPage` sits in (wide web, beside a list): there it has no bar, no back button and
+ * no app banner of its own, its ··· sits on the picture's corner, and the pane's width decides what the window's does on a full page.
+ * @use Provided by the desk's pane (`Desk`, screens/desk) around an event or place screen.
+ * @not On a pushed page or a phone: without it `DetailPage` is the full page.
+ */
+export const DetailPane = createContext<number | undefined>(undefined);
+
+/**
+ * Opens another event or place from inside an event or place screen (an event's venue, a place's events): a pushed page,
+ * and in the desk's pane the next pick, in the address like a pick from the list (`?e=`, `?p=`), so the list stays.
+ */
+export function useOpenDetail() {
+  const pane = useContext(DetailPane);
+  const router = useRouter();
+  return (kind: 'e' | 'p', id: string) =>
+    pane === undefined ? router.push({ pathname: kind === 'e' ? '/e/[id]' : '/p/[id]', params: { id } }) : router.setParams({ e: undefined, p: undefined, [kind]: id } as object);
+}
 
 /**
  * The page of one event or one place (owner, 2026-11-26). Same skeleton for both, so the eye learns it once:
@@ -97,10 +117,13 @@ export function DetailPage({
   children: ReactNode;
 }) {
   const goBack = useGoBack();
+  const framed = useLinkFrame();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const focused = useIsFocused();
-  const { width, height: screen } = useWindowDimensions();
+  const pane = useContext(DetailPane);
+  const { width: windowWidth, height: screen } = useWindowDimensions();
+  const width = pane ?? windowWidth;
   // Web, wider than the column: the picture is a rounded block of the column, inset like the cards below it.
   const wide = os === 'web' && width > MaxContentWidth;
   const [banner, setBanner] = useState(0);
@@ -160,29 +183,43 @@ export function DetailPage({
   const side = Math.max(0, (width - MaxContentWidth) / 2) + (wide ? space.lg + space.sm : space.md);
   const webHeader = os === 'web' ? { headerStatusBarHeight: banner + (wide ? space.lg : 0), headerLeftContainerStyle: { paddingStart: side }, headerRightContainerStyle: { paddingEnd: side } } : {};
 
+  const inPane = pane !== undefined;
+  // In a pane the list's screen keeps its own bar options and its banner.
+  const Frame = inPane ? PaneFrame : WithAppBanner;
+
   return (
     <ThemedView style={{ flex: 1 }}>
-      <Stack.Screen
-        options={{
-          title,
-          headerTitle: noBarTitle,
-          ...(!hero && columnHeader),
-          ...(hero && {
-            headerTransparent: true,
-            ...(webHeader as object),
-            // iOS 26 draws the back button on glass, readable over any picture. Everywhere else it gets a solid disc.
-            ...(!liquidGlass && {
-              headerBackVisible: false,
-              headerLeft: () => (
-                <IconButton icon="back" label={t('common.goBack')} background={colors.surfaceRaised} onPress={goBack} />
-              ),
+      {inPane ? null : (
+        <Stack.Screen
+          options={{
+            title,
+            headerTitle: noBarTitle,
+            ...(!hero && columnHeader),
+            ...(hero && {
+              headerTransparent: true,
+              ...(webHeader as object),
+              // iOS 26 draws the back button on glass, readable over any picture. Everywhere else it gets a solid disc.
+              ...(!liquidGlass && {
+                headerBackVisible: false,
+                // Opened cold from a link (web): `LinkTop` is the way home, so no back button over the picture.
+                headerLeft: () => (framed ? null : <IconButton icon="back" label={t('common.goBack')} background={colors.surfaceRaised} onPress={goBack} />),
+              }),
             }),
-          }),
-        }}
-      />
+          }}
+        />
+      )}
       {os !== 'web' && hero && focused && !underBar ? <StatusBar style={art === 'light' ? 'dark' : 'light'} /> : null}
-      {menu?.length ? <PageMenu items={menu} onMedia={!!hero} /> : null}
-      <WithAppBanner onHeight={setBanner}>
+      {menu?.length ? (
+        inPane ? (
+          // Where the bar's button sits on the full page: the column's top end corner.
+          <View style={{ position: 'absolute', zIndex: 1, top: (wide ? space.lg : 0) + space.sm, right: side }}>
+            <PageMenu items={menu} onMedia={!!hero} inline />
+          </View>
+        ) : (
+          <PageMenu items={menu} onMedia={!!hero} />
+        )
+      ) : null}
+      <Frame onHeight={setBanner}>
         <Animated.ScrollView
           ref={ref}
           // With a picture the page starts at the very top, under the status bar and the back button.
@@ -266,8 +303,9 @@ export function DetailPage({
               {children}
             </Animated.View>
           </DetailScroll.Provider>
+          <LinkFoot next={!bar} padded />
         </Animated.ScrollView>
-        {hero ? (
+        {hero && !inPane ? (
           <Animated.View
             pointerEvents="none"
             // The page's h1 is the title block; this is the same words again.
@@ -300,10 +338,13 @@ export function DetailPage({
             <ActionBar bottom={insets.bottom}>{bar}</ActionBar>
           </View>
         ) : null}
-      </WithAppBanner>
+      </Frame>
     </ThemedView>
   );
 }
+
+// `WithAppBanner`'s place in a pane: the children alone.
+const PaneFrame = ({ children }: { children: ReactNode; onHeight?: (height: number) => void }) => children;
 
 /**
  * The pinned action bar: one filled button (flex 1) and at most two icon buttons. Each platform's own bar, like the
@@ -466,9 +507,9 @@ export function DetailAction({ icon, label, onPress, checked, link }: { icon: ke
  * A chapter of an event or place page: a plain bold title over its blocks (owner, 2026-12-09: one header style, more
  * room between chapters than inside them; the quiet labels with a hairline of 2026-12-01 are gone). A chapter with
  * nothing to show is left out with its title.
- * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show. The chapters of the Pläne tab, the same way (v1.47).
- * @not A header over grouped rows elsewhere (`SectionHeader`, `Section` `title`). The page's title (`PageTitle`). A divider between rows (`Section` draws its hairlines).
- * @limit Event and place pages and the Pläne tab. A few words, never a sentence. It is the page's only header level: no `editorial` or `group` header beside it (the way home and the rounds use it too). `accessory`: one small control for the chapter (the way home's moment).
+ * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show.
+ * @not A titled block of a tab root or a menu page (`Block`). A header over grouped rows elsewhere (`SectionHeader`, `Section` `title`). The page's title (`PageTitle`). A divider between rows (`Section` draws its hairlines).
+ * @limit Event and place pages. A few words, never a sentence. It is the page's only header level: no `editorial` or `group` header beside it (the way home and the rounds use it too). `accessory`: one small control for the chapter (the way home's moment).
  */
 export function DetailChapter({ title, accessory }: { title: string; accessory?: ReactNode }) {
   return (

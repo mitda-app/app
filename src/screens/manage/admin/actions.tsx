@@ -6,6 +6,7 @@ import type { Id } from '@convex/_generated/dataModel';
 
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section } from '@/components/form';
+import { RouteSheet } from '@/components/route-sheet';
 import { Sheet, SheetHost } from '@/components/sheet';
 import { useToast } from '@/components/toast';
 import { useRun } from '@/hooks/use-run';
@@ -53,24 +54,23 @@ export function TextSheet({ field, stored, save, onClose }: { field: Omit<Compon
     if (await run(() => save(text), t('manage.admin.saved'))) onClose();
   };
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={field.label}
-        onClose={onClose}
         status={{ text: error, error: true }}
         actions={<Button label={busy ? t('manage.shell.saving') : t('common.save')} busy={busy} disabled={text.trim() === stored.trim()} onPress={submit} />}>
         <Section>
           <Field {...field} value={text} onChangeText={setText} />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 
 type ReasonProps = {
   title: string;
   presets: readonly string[];
-  /** Label of the destructive button. */
+  /** Label of the sheet's one button: what happens. */
   action: string;
   /** Under the field; default: the reason goes to the venue. */
   hint?: string;
@@ -81,7 +81,7 @@ type ReasonProps = {
 export function ReasonForm({ title, presets, action, hint = t('manage.admin.reasonHint'), onSubmit, onClose }: ReasonProps & { onClose?: () => void }) {
   const [reason, setReason] = useState('');
   return (
-    <Sheet title={title} onClose={onClose} actions={<Button variant="plain" tone="destructive" label={action} onPress={() => onSubmit(reason.trim() || undefined)} />}>
+    <Sheet title={title} onClose={onClose} actions={<Button label={action} onPress={() => onSubmit(reason.trim() || undefined)} />}>
       <Section>
         <ChoiceChips options={presets.map((p) => ({ value: p, label: p }))} value={presets.includes(reason) ? [reason] : []} onChange={(picked) => setReason(picked.at(-1) ?? '')} />
         <Field label={t('manage.admin.reasonLabel')} hint={hint} value={reason} onChangeText={setReason} multiline maxLength={300} />
@@ -93,9 +93,9 @@ export function ReasonForm({ title, presets, action, hint = t('manage.admin.reas
 /** `ReasonForm` in its own sheet. Mount it while it is open, so every use starts empty. */
 export function ReasonSheet({ onClose, ...form }: ReasonProps & { onClose: () => void }) {
   return (
-    <SheetHost onClose={onClose}>
-      <ReasonForm {...form} onClose={onClose} />
-    </SheetHost>
+    <RouteSheet onClose={onClose}>
+      <ReasonForm {...form} />
+    </RouteSheet>
   );
 }
 

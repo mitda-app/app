@@ -4,10 +4,9 @@ import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { Card, SectionHeader } from '@/components/card';
-import { ListRow, type BadgeSpec } from '@/components/form';
+import { Card } from '@/components/card';
+import { ListRow, thumbTile, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { Media, type Kind } from '@/components/media';
 import { Appear, Swap, skeletonOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
@@ -18,7 +17,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, manageLayout, MaxWideWidth, radius, space, touchTarget, WideBreakpoint, type icons } from '@/constants/theme';
+import { colors, control, manageLayout, MaxWideWidth, space, touchTarget, useBrand, WideBreakpoint, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDay, formatTime } from '@/utils/format';
 
@@ -111,25 +110,9 @@ export function Hero({ title, line, children }: { title: string; line?: string; 
   );
 }
 
-/** A titled part of an overview page (`SectionHeader` editorial). Rows, settings and forms use `Section` instead. */
-export function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    // A block above that comes, goes or grows (a late query, a live list): this one glides to its new place.
-    <Animated.View layout={slide} style={{ gap: space.md }}>
-      <View style={{ gap: space.xxs }}>
-        <SectionHeader title={title} level="editorial" />
-        {hint ? (
-          <Swap id={hint}>
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {hint}
-            </ThemedText>
-          </Swap>
-        ) : null}
-      </View>
-      {children}
-    </Animated.View>
-  );
-}
+// The titled block and the row tile are the guest side's too: they live with the shared components.
+export { Block } from '@/components/card';
+export { ThumbIcon } from '@/components/form';
 
 /** Two columns on wide web, one after the other on a phone (left first). */
 export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) {
@@ -241,21 +224,27 @@ export function StubRow({
   );
 }
 
-/** Square picture of a list row: the entry's photo or its brand art. */
-export function Thumb({ image, kind, seed, categories = [] }: { image: string | null; kind: Kind; seed: string; categories?: readonly string[] }) {
-  return (
-    <View style={{ width: THUMB, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
-      <Media image={image} kind={kind} seed={seed} categories={categories} aspect={1} />
-    </View>
-  );
-}
+// The square picture of a list row: shared with the guest side's compact rows.
+export { Thumb } from '@/components/thumb';
 
-/** Same footprint as `Thumb` for rows without a picture (deals, series, people). */
-export function ThumbIcon({ icon }: { icon: keyof typeof icons }) {
+/**
+ * The dashboard's one "add to this list" row: the blue plus tile and what it adds, last in its `Section`. Nothing at
+ * its end: it opens the same editor a row of the list opens.
+ */
+export function AddRow({ label, subtitle, onPress }: { label: string; subtitle?: string; onPress: () => void }) {
+  const brand = useBrand();
   return (
-    <View style={{ width: THUMB, height: THUMB, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
-      <Icon name={icon} size="button" color={colors.secondaryLabel} />
-    </View>
+    <ListRow
+      leading={
+        <View style={[thumbTile, { backgroundColor: brand.accent }]}>
+          <Icon name="add" size="button" color={brand.onAccent} />
+        </View>
+      }
+      title={label}
+      subtitle={subtitle}
+      accessory={null}
+      onPress={onPress}
+    />
   );
 }
 

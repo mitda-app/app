@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A card names its icons (CardView.kt looks `mitda_ic_<name>` up by name), so resource shrinking must not drop them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/mitda_ic_*" />

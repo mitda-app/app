@@ -11,15 +11,15 @@ import { Chip } from '@/components/chip';
 import { Field, Section } from '@/components/form';
 import { openLink } from '@/components/link-card';
 import { Appear } from '@/components/motion';
-import { Sheet, SheetHost } from '@/components/sheet';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { Actions } from '../../page';
 import { Fact, Facts, type FactState } from '../../tile';
-import type { Line } from '../panes';
+import { Dock, type Line } from '../panes';
 import type { Entry, EntryOf } from './decide';
 
 /** What a key press does on the open tile (wide web). Only the keys the tile offers. */
@@ -84,7 +84,7 @@ export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] })
 type Choice = { label: string; run: () => void };
 
 /**
- * The decisions of a tile, inside the tile. While an editor holds unsaved changes (`state.dirty`) they wait: a decision
+ * The decisions of a tile, in the pinned bar of its page or pane (`Dock`). While an editor holds unsaved changes (`state.dirty`) they wait: a decision
  * is about what you see. `gaps`: the main one asks first when facts are missing, and names them. `mainKey` 'seen': the
  * look lane's "Gesehen" (A and S). `no.key` false: only by hand.
  */
@@ -118,18 +118,11 @@ export function Decide({
   if (locked) return null;
   return (
     <>
-      <Actions>
-        <Button variant="tonal" icon="check" label={main.label} style={grow} disabled={state.dirty} onPress={go} />
-        {edit ? <Button variant="plain" icon="edit" label={edit.label} style={grow} onPress={edit.run} /> : null}
-        {no ? <Button variant="plain" tone="destructive" label={no.label} style={grow} disabled={state.dirty} onPress={no.run} /> : null}
-      </Actions>
-      {state.dirty ? (
-        <Appear>
-          <ThemedText variant="caption" tone="secondaryLabel">
-            {t('manage.inbox.saveFirst')}
-          </ThemedText>
-        </Appear>
-      ) : null}
+      {/* Pinned under the tile's column: the decision never scrolls away (owner, 2026-12-15). */}
+      <Dock state={state.dirty ? t('manage.inbox.saveFirst') : undefined} main={<Button icon="check" label={main.label} disabled={state.dirty} onPress={go} />}>
+        {edit ? <Button variant="plain" icon="edit" label={edit.label} onPress={edit.run} /> : null}
+        {no ? <Button variant="tonal" label={no.label} disabled={state.dirty} onPress={no.run} /> : null}
+      </Dock>
       {children}
       <KeyLine wide={wide} keys={[[mainKey, main.label], ...(byKey ? [['return', byKey.label] as [keyof CardKeys, string]] : []), ...(edit ? [['edit', edit.label] as [keyof CardKeys, string]] : [])]} />
     </>
@@ -166,8 +159,8 @@ export function WordsSheet({
     onSubmit(reason || undefined);
   };
   return (
-    <SheetHost onClose={onClose}>
-      <Sheet title={title} onClose={onClose} actions={<Button variant="plain" tone="destructive" label={action} disabled={required && !reason} onPress={submit} />}>
+    <RouteSheet onClose={onClose}>
+      <Sheet title={title} actions={<Button label={action} disabled={required && !reason} onPress={submit} />}>
         {replies && replies.length > 0 ? (
           <Appear>
             <View accessibilityLabel={t('manage.threads.replies.pick')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -181,6 +174,6 @@ export function WordsSheet({
           <Field label={t('manage.inbox.message')} hint={hint} value={text} onChangeText={setText} multiline maxLength={300} />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useLargeText } from '@/components/card-frame';
-import { Appear, Swap } from '@/components/motion';
+import { Appear, slide, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { colors, liveStyle, radius, space } from '@/constants/theme';
 
@@ -60,5 +60,31 @@ export function SectionHeader({ title, level = 'group', accessory }: { title: st
       {/* Beside the title at most half the row, so it never pushes the title; a long label truncates (Button `truncate`). */}
       <LayoutAnimationConfig skipEntering>{accessory ? <Appear style={stack ? undefined : { flexShrink: 1, maxWidth: '50%' }}>{accessory}</Appear> : null}</LayoutAnimationConfig>
     </View>
+  );
+}
+
+/**
+ * A titled part of a page: the title in the display font above its card or rows (`SectionHeader` `editorial`), an
+ * optional quiet line under it.
+ * @use A titled block of a tab root, a menu or settings page, or a dashboard overview: "Deins", "Du", "Deine Leute", over a `Section`, a `Card` or a rail.
+ * @not A chapter of an event or place page (`DetailChapter`). A `Section` `title` on these pages: the block carries the title. The page's own title.
+ * @limit A few words. It glides by itself when something above it changes. `accessory`: one small control for the block ("Alle").
+ */
+export function Block({ title, hint, accessory, children }: { title: string; hint?: string; accessory?: ReactNode; children: ReactNode }) {
+  return (
+    // A block above that comes, goes or grows (a late query, a live list): this one glides to its new place.
+    <Animated.View layout={slide} style={{ gap: space.md }}>
+      <View style={{ gap: space.xxs }}>
+        <SectionHeader title={title} level="editorial" accessory={accessory} />
+        {hint ? (
+          <Swap id={hint}>
+            <ThemedText variant="subhead" tone="secondaryLabel">
+              {hint}
+            </ThemedText>
+          </Swap>
+        ) : null}
+      </View>
+      {children}
+    </Animated.View>
   );
 }

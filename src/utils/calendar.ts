@@ -7,10 +7,11 @@ import { ALARM_MIN, notesFor, type CalendarEntry } from './ics';
  * app needs no calendar permission (iOS 17+; Android fires the insert intent). Web: calendar.web.ts.
  * Imported on press: a dev build from before expo-calendar has no native module, and only this button should fail there.
  */
-export async function addToCalendar(e: CalendarEntry) {
+/** Resolves to the toast's words once the entry is known to be in (iOS says so; Android's calendar app answers itself). */
+export async function addToCalendar(e: CalendarEntry): Promise<'calendar.added' | 'calendar.file' | undefined> {
   // The root import is SDK 58's object API, which needs a calendar (and so the permission) first.
   const { createEventInCalendarAsync } = await import('expo-calendar/legacy');
-  await createEventInCalendarAsync({
+  const { action } = await createEventInCalendarAsync({
     title: e.title,
     startDate: new Date(e.startsAt),
     endDate: new Date(e.endsAt),
@@ -20,4 +21,5 @@ export async function addToCalendar(e: CalendarEntry) {
     alarms: [{ relativeOffset: -ALARM_MIN }],
     timeZone: CITY_TZ, // the city's, as in src/utils/format.ts
   });
+  return action === 'saved' ? 'calendar.added' : undefined;
 }

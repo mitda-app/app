@@ -1,6 +1,6 @@
 {
   "name": "mitda",
-  "version": "1.53.0",
+  "version": "1.67.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
@@ -82,6 +82,8 @@
     "api:check": "node scripts/api-check.mjs",
     "api:save": "node scripts/api-check.mjs --save",
     "reader:check": "node --no-warnings scripts/reader-check.mjs",
+    "maps:browser": "node --no-warnings scripts/maps-browser.mjs",
+    "store:shots": "node --no-warnings scripts/store-shots.mjs",
     "design:check": "node --no-warnings scripts/design-check.mjs",
     "design:test": "node --no-warnings --test scripts/design-check.test.mjs src/constants/palette.test.ts",
     "flags:check": "node --no-warnings scripts/flags-check.mjs",

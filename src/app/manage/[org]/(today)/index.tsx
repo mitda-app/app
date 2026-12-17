@@ -5,7 +5,7 @@ export default function ManageHomeRoute() {
   const org = useOrg();
   return (
     <>
-      <VenueMenu org={org} />
+      <VenueMenu org={org} bell />
       <ManageHome org={org} />
     </>
   );

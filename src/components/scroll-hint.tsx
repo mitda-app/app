@@ -88,7 +88,7 @@ export function useRevealStrip<T>(value: T, onMove?: (frame: StripFrame, animate
 }
 
 // The library's own types predate React 19's JSX checks.
-const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle; maskElement: ReactElement; children: ReactNode }>;
+export const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle; maskElement: ReactElement; children: ReactNode }>;
 
 /** The clear room at each end of `EdgeMask` that a `ScrollHint` floats over, with air before it, so a cut word is gone before the chevron. */
 const clear = scrollHint.inset + iconSize.inline + space.sm;

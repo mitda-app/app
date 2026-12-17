@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { TASTE_FULL, tasteOf } from './taste.ts';
+import { TASTE_FULL, TASTE_HALF_LIFE, tasteOf, traitsOf } from './taste.ts';
 
 const LIKED = 0.3; // rank(): from here a category counts as liked
 
@@ -47,4 +47,18 @@ test('tasteOf: "War super" counts like a redemption, "Nicht meins" takes it back
   assert.equal(tasteOf([no, no]).club, 0);
   // The order doesn't matter: the sum is cut, not each step.
   assert.equal(tasteOf([no, loved, loved]).club, tasteOf([loved, loved, no]).club);
+});
+
+test('traitsOf: price, in- or outdoors, tags and town as keys; "mixed" and an unset town say nothing', () => {
+  assert.deepEqual(traitsOf({ priceLevel: 1, setting: 'outdoor', tags: ['student'], townId: 't1' }), ['price:1', 'setting:outdoor', 'tag:student', 'town:t1']);
+  assert.deepEqual(traitsOf({ priceLevel: 2, setting: 'mixed', tags: [] }), ['price:2']);
+  assert.deepEqual(traitsOf({ setting: 'indoor' }), ['setting:indoor']);
+});
+
+test('tasteOf: what they did a half-life ago counts half; a save has no date and stays', () => {
+  const now = 10 * TASTE_HALF_LIFE;
+  const plan = (at?: number) => tasteOf([{ signal: 'plan', categories: ['x'], at }], now).x;
+  assert.ok(Math.abs(plan(now - TASTE_HALF_LIFE) - plan(now) / 2) < 1e-9);
+  assert.equal(plan(undefined), plan(now));
+  assert.equal(tasteOf([{ signal: 'plan', categories: ['x'], at: 0 }]).x, plan(now)); // without a clock nothing ages
 });

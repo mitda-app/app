@@ -578,7 +578,8 @@ export function ChatFrame({ children, bar, tabBar = true }: { children: ReactNod
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         scrollIndicatorInsets={liquidGlass ? { bottom: room } : undefined}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: space.md, paddingVertical: space.lg }}
+        // A conversation shorter than the screen starts at the top, like every page: its greeting is not pushed out of sight.
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.md, paddingVertical: space.lg }}
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - space.xxxl;

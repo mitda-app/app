@@ -203,7 +203,7 @@ export function AuthorSheet({ slug, from, now }: { slug?: string; /** The list t
         </Section>
       ) : null}
       {link ? (
-        <Section>
+        <Section tiles>
           <ListRow accessibilityRole="link" icon="link" title={linkLabel(link)} accessory="external" onPress={() => void openUrl(link)} />
         </Section>
       ) : null}

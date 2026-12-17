@@ -97,22 +97,31 @@ export function ManageSign({ org, placeId }: { org: string; placeId: string }) {
   const paper = SIGN_PAPER[source];
   const scanned = sign.door + sign.table > 0;
   return (
-    <FormScreen title={title} submitLabel={t('manage.sign.print')} busyLabel={t('manage.sign.preparing')} busy={busy} error={error} onSubmit={() => void run(() => print(url, source, bw))}>
+    <FormScreen
+      title={title}
+      submitLabel={t('manage.sign.print')}
+      busyLabel={t('manage.sign.preparing')}
+      busy={busy}
+      error={error}
+      onSubmit={() => void run(() => print(url, source, bw))}
+      asideTitle={t('manage.sign.previewTitle')}
+      // A well of one height for both sheets: nothing below moves when the sign is switched.
+      aside={
+        <View style={{ height: signPreview.well, alignItems: 'center', justifyContent: 'center' }}>
+          <Swap id={url}>
+            <View
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t(`manage.sign.preview.${source}`)}
+              style={{ width: signPreview[source], aspectRatio: paper.width / paper.height, borderRadius: radius.xs, overflow: 'hidden', backgroundColor: colors.fill, boxShadow: shadow.sticker }}>
+              <Photo uri={url} frame={paper.width / paper.height} />
+            </View>
+          </Swap>
+        </View>
+      }>
       <Section bare>
         <Segmented options={SOURCES} value={source} onChange={setSource} />
       </Section>
-      {/* A well of one height for both sheets: nothing below moves when the sign is switched. */}
-      <View style={{ height: signPreview.well, alignItems: 'center', justifyContent: 'center' }}>
-        <Swap id={url}>
-          <View
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={t(`manage.sign.preview.${source}`)}
-            style={{ width: signPreview[source], aspectRatio: paper.width / paper.height, borderRadius: radius.xs, overflow: 'hidden', backgroundColor: colors.fill, boxShadow: shadow.sticker }}>
-            <Photo uri={url} frame={paper.width / paper.height} />
-          </View>
-        </Swap>
-      </View>
       <View style={{ gap: space.sm }}>
         <SectionHeader
           title={t('manage.sign.scans')}

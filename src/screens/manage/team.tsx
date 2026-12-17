@@ -19,7 +19,7 @@ import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { useRowAction } from './admin/actions';
-import { Actions, DangerButton, ListSkeleton, Page } from './page';
+import { Actions, AddRow, DangerButton, ListSkeleton, Page } from './page';
 
 const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
 
@@ -96,7 +96,7 @@ export function ManageTeam({ org }: { org: string }) {
 
       {isOwner ? (
         <Section>
-          <ListRow icon="add" title={t('manage.team.invite')} subtitle={t('manage.team.inviteHint')} accessory="add" onPress={() => sheet(`/team-invite?org=${org}`)} />
+          <AddRow label={t('manage.team.invite')} subtitle={t('manage.team.inviteHint')} onPress={() => sheet(`/team-invite?org=${org}`)} />
         </Section>
       ) : null}
       {team.invites.length > 0 ? (

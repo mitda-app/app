@@ -114,8 +114,8 @@ export function RevierBlock({ revier, crew, now }: { revier: Revier | undefined;
         </Card>
       )}
       {crew?.length ? (
-        <Section>
-          <ListRow leading={<AvatarStack names={crew} size="md" max={3} />} title={t('social.crew.strip')} subtitle={people(crew)} href={'/crew' as Href} />
+        <Section tiles>
+          <ListRow icon="crew" title={t('social.crew.strip')} subtitle={people(crew)} trailing={<AvatarStack names={crew} size="sm" max={3} />} href={'/crew' as Href} />
         </Section>
       ) : null}
     </Appear>

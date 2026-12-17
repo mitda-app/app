@@ -9,7 +9,8 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { Message } from '@/components/screen-state';
-import { Sheet, SheetHost } from '@/components/sheet';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
@@ -49,11 +50,10 @@ export function PickRow({ pick, index, line, onPress }: { pick: Picked; index: n
  */
 export function PickSheet({ pick, onRemove, onClose, children }: { pick: Picked; onRemove: () => void; onClose: () => void; children: ReactNode }) {
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={pick.title ?? t('manage.admin.pickGone')}
         body={pick.missing ? t('manage.admin.pickMissing') : when(pick)}
-        onClose={onClose}
         actions={
           <>
             <Button label={t('common.done')} onPress={onClose} />
@@ -62,7 +62,7 @@ export function PickSheet({ pick, onRemove, onClose, children }: { pick: Picked;
         }>
         {children}
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 

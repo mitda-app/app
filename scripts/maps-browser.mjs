@@ -1,0 +1,230 @@
+// Google Maps in headless Chrome, as a small HTTP service the backend's finder calls (convex/finder.ts, source kind
+// 'maps'; docs/tech/FINDS.md "Google Maps"). It only reads and reports what the page shows; every rule is the backend's.
+// Runs in its own container (maps/Dockerfile) on the server's internal network, like the route planner: no public port.
+//
+//   GET /search?q=Bar&lat=50.83&lng=12.92   → { items: [{ key, name, lat, lng, lines }] }   the result list, scrolled to its end
+//   GET /place?q=Name, Adresse&name=…&lat=…&lng=…[&key=0x…:0x…]
+//                                           → { place: { key, name, lat, lng, url, address, website, phone, hours, category, closed } | null }
+//     found by a search; from a result list the entry with that Maps id, else the one with that name nearest the pin.
+//     (A place opened by its id alone has no pin in its address: hence always the search.)
+//   503 { error: 'blocked' } when Google shows its bot check; 500 { error } on anything else.
+//
+//   node scripts/maps-browser.mjs                     serves on PORT (default 8080)
+//   node scripts/maps-browser.mjs --try "Brauclub, Neumarkt 2, Chemnitz"   one place, printed
+//   node scripts/maps-browser.mjs --search Bar        one list, printed
+//
+// Env: CHROME (browser binary), MAPS_PROFILE (browser profile: keeps the consent answer), PORT.
+import { rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { connect, launchChrome } from './lib/chrome.mjs';
+
+const GAP_MS = [2000, 5000]; // between two requests, at random: one person clicking through, not a burst
+const WAIT_MS = 15000;
+const SCROLL_MAX = 25; // list pages of ~5 results; Maps stops at 120 results anyway
+const HOME = { lat: 50.8323, lng: 12.9253 }; // only for --try / --search
+
+/** The pin in a Maps address: the place's own (`!3d…!4d…`) before the map's centre (`@lat,lng`). */
+export function coordsOf(url) {
+  const m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(url) ?? /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(url);
+  return m ? { lat: Number(m[1]), lng: Number(m[2]) } : null;
+}
+
+/** Google's id of a place in a Maps address ('0x47a7…:0x8d66…'): the find's key, and how the place is opened again. */
+export const keyOf = (url) => /!1s(0x[0-9a-f]+:0x[0-9a-f]+)/.exec(url)?.[1];
+
+/** A link Google routes through its redirect (`/url?q=…`) is the address it points at. */
+export function unwrap(href) {
+  if (!href) return undefined;
+  const u = new URL(href);
+  return /(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname === '/url' ? (u.searchParams.get('q') ?? undefined) : href;
+}
+
+const fold = (s) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// --- In the page (these run in Chrome: no closures over this file) ---
+
+/** What the page is showing: the consent wall, Google's bot wall, a result list, one place, or still loading. */
+const stateOf = () =>
+  location.hostname.startsWith('consent.') ? 'consent'
+  : location.pathname.startsWith('/sorry') ? 'blocked'
+  // The panel can stand before the address moves to /maps/place/…, which holds the pin.
+  : document.querySelector('[data-item-id="address"], [data-item-id="authority"], h1') && location.pathname.startsWith('/maps/place/') ? 'place'
+  : document.querySelector('a.hfpxzc') ? 'list'
+  : /Google Maps kann .* nicht finden|keine Ergebnisse/i.test(document.body?.innerText ?? '') ? 'none'
+  : 'loading';
+
+/** The place panel as Maps shows it. Selectors seen 2026-12-17; `hours` are the rows' aria-labels (convex/lib/maps.ts). */
+const panelOf = () => {
+  const label = (sel) => document.querySelector(sel)?.getAttribute('aria-label')?.replace(/^[^:]+:\s*/, '').trim() || undefined;
+  const main = document.querySelector('[role="main"]') ?? document.body;
+  return {
+    name: document.querySelector('h1')?.textContent?.trim() ?? '',
+    category: document.querySelector('button[jsaction*="category"]')?.textContent?.trim() || undefined,
+    address: label('[data-item-id="address"]'),
+    website: document.querySelector('a[data-item-id="authority"]')?.href || undefined,
+    phone: document.querySelector('[data-item-id^="phone:tel:"]')?.getAttribute('data-item-id')?.slice('phone:tel:'.length) || undefined,
+    hours: [...main.querySelectorAll('[aria-label$="Öffnungszeiten kopieren"]')].map((e) => e.getAttribute('aria-label')),
+    closed: /Dauerhaft geschlossen/.test(main.innerText) || undefined,
+  };
+};
+
+/** The result list: each entry's name, address (pin and id) and its text lines (category, street, "Dauerhaft geschlossen"). */
+const listOf = () =>
+  [...document.querySelectorAll('a.hfpxzc')].map((a) => ({
+    name: a.getAttribute('aria-label') ?? '',
+    href: a.href,
+    lines: (a.parentElement?.innerText ?? '').split('\n').map((l) => l.trim()).filter(Boolean),
+  }));
+
+// --- The browser ---
+
+let browser = null; // { proc, send, run }
+let queue = Promise.resolve();
+let last = 0;
+
+async function open() {
+  if (browser && browser.proc.exitCode === null) return browser;
+  const profile = process.env.MAPS_PROFILE ?? join(tmpdir(), 'mitda-maps-profile');
+  rmSync(join(profile, 'DevToolsActivePort'), { force: true }); // a killed browser leaves it behind, and launchChrome would read its dead port
+  // shortcut: no sandbox on Linux, where the container runs Chrome as a user without one; it only ever opens google.com.
+  const { proc, port } = await launchChrome(profile, ['--lang=de-DE', '--window-size=1280,900', ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [])]);
+  const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  const { send } = await connect(tab.webSocketDebuggerUrl);
+  // Maps serves "HeadlessChrome" a panel without the week's hours.
+  await send('Network.setUserAgentOverride', { userAgent: version['User-Agent'].replace('HeadlessChrome', 'Chrome'), acceptLanguage: 'de-DE,de' });
+  const run = async (fn, ...args) => {
+    const r = await send('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
+    return r.result.value;
+  };
+  browser = { proc, send, run };
+  return browser;
+}
+
+/** One request at a time, a few seconds apart; a browser that broke is started again for the next. */
+function serially(job) {
+  const next = queue.then(async () => {
+    const wait = last + GAP_MS[0] + Math.random() * (GAP_MS[1] - GAP_MS[0]) - Date.now();
+    if (wait > 0) await sleep(wait);
+    try {
+      return await job(await open());
+    } catch (e) {
+      if (!/bot check/.test(e.message)) {
+        browser?.proc.kill();
+        browser = null;
+      }
+      throw e;
+    } finally {
+      last = Date.now();
+    }
+  });
+  queue = next.catch(() => {});
+  return next;
+}
+
+async function waitFor({ run }, states) {
+  for (let t = 0; t < WAIT_MS; t += 500) {
+    const s = await run(stateOf);
+    if (s === 'blocked') throw new Error('bot check');
+    if (states.includes(s)) return s;
+    if (s === 'consent') {
+      // Reject all: we need no personalisation, and the answer stays in the profile.
+      await run(() => [...document.querySelectorAll('button')].find((b) => /Alle ablehnen|Reject all/.test(b.textContent))?.click());
+      await sleep(2500);
+    } else await sleep(500);
+  }
+  return 'timeout';
+}
+
+const go = (b, url) => b.send('Page.navigate', { url });
+const searchUrl = (q, at) => `https://www.google.com/maps/search/${encodeURIComponent(q)}/@${at.lat},${at.lng},13z?hl=de`;
+
+/** The whole result list for a search around a point. */
+export const search = (q, at) =>
+  serially(async (b) => {
+    await go(b, searchUrl(q, at));
+    const state = await waitFor(b, ['list', 'place', 'none']);
+    if (state === 'place') return [await placeHere(b)].filter(Boolean).map(({ key, name, lat, lng, category, address, closed }) => ({ key, name, lat, lng, lines: [category, address, closed && 'Dauerhaft geschlossen'].filter(Boolean) }));
+    if (state !== 'list') return [];
+    for (let i = 0, seen = -1; i < SCROLL_MAX; i++) {
+      const { count, end } = await b.run(() => {
+        const feed = document.querySelector('[role="feed"]');
+        if (feed) feed.scrollTop = feed.scrollHeight;
+        return { count: document.querySelectorAll('a.hfpxzc').length, end: !feed || /Ende der Liste/.test(feed.innerText) };
+      });
+      if (end || count === seen) break;
+      seen = count;
+      await sleep(1200);
+    }
+    return (await b.run(listOf)).flatMap(({ name, href, lines }) => {
+      const [key, pin] = [keyOf(href), coordsOf(href)];
+      return key && pin && name ? [{ key, name, ...pin, lines: lines.filter((l) => l !== name).slice(0, 8) }] : [];
+    });
+  });
+
+/** One place, found by a search for `q`: from a list the entry with Maps id `key`, else the one named `name` nearest `at`. */
+export const place = ({ key, q, name, at }) =>
+  serially(async (b) => {
+    await go(b, `https://www.google.com/maps/search/?api=1&hl=de&query=${encodeURIComponent(q)}`);
+    let state = await waitFor(b, ['place', 'list', 'none']);
+    if (state === 'list') {
+      const ours = fold(name ?? q.split(',')[0]);
+      const far = (i) => { const c = coordsOf(i.href); return c && at ? Math.hypot(c.lat - at.lat, (c.lng - at.lng) * Math.cos((at.lat * Math.PI) / 180)) : 0; };
+      const items = await b.run(listOf);
+      const pick = items.find((i) => key && keyOf(i.href) === key) ?? items.filter((i) => { const n = fold(i.name); return n && (n.includes(ours) || ours.includes(n)); }).sort((x, y) => far(x) - far(y))[0];
+      if (!pick) return null;
+      await go(b, pick.href);
+      state = await waitFor(b, ['place']);
+    }
+    return state === 'place' ? placeHere(b) : null;
+  });
+
+async function placeHere(b) {
+  // The week's rows come with the panel; a click on today's row opens them where they don't.
+  const at = await b.run(() => { const r = document.querySelector('[aria-label*="Öffnungszeiten für die Woche"]')?.closest('[jsaction]')?.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + r.height / 2] : null; });
+  if (at) {
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await b.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
+    await sleep(1200);
+  }
+  const panel = await b.run(panelOf);
+  const url = await b.run(() => location.href);
+  const [pin, key] = [coordsOf(url), keyOf(url)];
+  if (!panel.name || !pin || !key) return null;
+  return { ...panel, ...pin, key, url: url.split('?')[0], website: unwrap(panel.website) };
+}
+
+// --- HTTP ---
+
+function serve(port) {
+  createServer(async (req, res) => {
+    const u = new URL(req.url ?? '/', 'http://x');
+    const q = (k) => u.searchParams.get(k)?.slice(0, 300) || undefined;
+    const at = q('lat') && q('lng') ? { lat: Number(q('lat')), lng: Number(q('lng')) } : undefined;
+    const reply = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+    try {
+      if (req.method === 'GET' && u.pathname === '/search' && q('q') && at) return reply(200, { items: await search(q('q'), at) });
+      if (req.method === 'GET' && u.pathname === '/place' && q('q')) return reply(200, { place: await place({ key: q('key'), q: q('q'), name: q('name'), at }) });
+      if (u.pathname === '/health') return reply(200, { ok: true });
+      return reply(404, { error: 'not found' });
+    } catch (e) {
+      console.warn(`maps: ${u.pathname}: ${e.message}`);
+      return /bot check/.test(e.message) ? reply(503, { error: 'blocked' }) : reply(500, { error: String(e.message).slice(0, 200) });
+    }
+  }).listen(port, () => console.log(`maps: listening on ${port}`));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { values } = parseArgs({ options: { try: { type: 'string' }, search: { type: 'string' } } });
+  if (values.try || values.search) {
+    const out = values.try ? await place({ q: values.try, at: HOME }) : await search(values.search, HOME);
+    console.log(JSON.stringify(out, null, 2));
+    browser?.proc.kill();
+  } else serve(Number(process.env.PORT) || 8080);
+}

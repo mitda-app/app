@@ -18,6 +18,16 @@ export const de = {
   standing: { live: 'Alles geht sofort live', setup: 'Im Aufbau: Die ersten Einträge schauen wir kurz an', suspended: 'Pausiert. Schreib uns, wenn du Fragen hast.' },
   // The venue's tabs (screens/manage/venue/shell.tsx) and the way out of a tab's first page.
   tab: { today: 'Heute', program: 'Programm', messages: 'Nachrichten', place: 'Place', unread: { one: '1 ungelesen', other: '%{count} ungelesen' } },
+  // The blue "+" of every tab root (venue/shell.tsx `VenueMenu`): what a venue can make.
+  add: { event: 'Event', deal: 'Deal', series: 'Serie' },
+  // "Heute", running: the one card on top when tonight or tomorrow is still empty.
+  next: {
+    cta: 'Event eintragen',
+    tonight: { title: 'Heute ist noch frei.', body: 'Trag ein, was heute bei dir läuft. Dauert zwei Minuten.' },
+    tomorrow: { title: 'Morgen ist noch frei.', body: 'Trag ein, was morgen bei dir läuft. Dauert zwei Minuten.' },
+  },
+  // The tab "Place": its status line and its blocks.
+  placeTab: { live: 'Live', view: 'Ansehen', share: 'Teilen', profile: 'Dein Profil', web: 'Deine Seite im Netz', know: 'Gut zu wissen' },
   leave: { list: 'Zu allen Places', app: 'Zurück zur App' },
   // The venue area waits for the Partnerbedingungen (venue/terms.tsx): new venues, and everyone again when they change.
   terms: {
@@ -50,7 +60,7 @@ export const de = {
     profile: 'Dein Profil',
     profileMissing: { one: '1 fehlt noch. Tipp drauf und trag es gleich hier ein.', other: '%{count} fehlen noch. Tipp drauf und trag sie gleich hier ein.' },
     profileDone: 'Alles da.',
-    waiting: 'In Prüfung',
+    waiting: 'Schauen wir uns an',
     tonight: 'Heute Abend',
   },
   // The tab "Place" (place.tsx)
@@ -240,8 +250,8 @@ export const de = {
   allEvents: 'Alle Events',
   series: 'Serien',
   team: 'Team',
-  pending: 'In Prüfung',
-  rejected: 'Abgelehnt',
+  pending: 'Schauen wir an',
+  rejected: 'Bitte ändern',
   draft: 'Entwurf',
   paused: 'Pausiert',
   cancelled: 'Abgesagt',
@@ -256,7 +266,7 @@ export const de = {
   address: 'Adresse',
   identityHint: 'Änderungen an Name und Adresse prüfen wir kurz, bevor sie live gehen.',
   pendingChange: 'In Prüfung: %{name}, %{address}',
-  placeRejected: 'Änderung nicht übernommen',
+  placeRejected: 'Das haben wir so nicht übernommen',
   placeRejectedHint: 'Pass Name oder Adresse an und speicher noch mal.',
   placeHidden: 'Von uns ausgeblendet',
   viewPublic: 'Öffentliche Seite ansehen',
@@ -265,7 +275,7 @@ export const de = {
   linkCopied: 'Link kopiert.',
   notPublic: 'Noch nicht live',
   notPublicHint: 'Wir setzen deinen Place auf die Karte und schalten ihn frei. Danach findest du hier den Link zum Teilen. Dein Profil kannst du jetzt schon ausfüllen.',
-  saved: 'Gespeichert.',
+  saved: 'Ist drin.',
   savedPending: 'Gespeichert. Name und Adresse sind jetzt in Prüfung.',
   categories: 'Kategorien',
   tags: 'Gut zu wissen',
@@ -331,6 +341,13 @@ export const en: typeof de = {
   inSetup: 'Setting up',
   standing: { live: 'Everything goes live at once', setup: 'Setting up: we take a quick look at the first entries', suspended: 'Paused. Write to us if you have questions.' },
   tab: { today: 'Today', program: 'Programme', messages: 'Messages', place: 'Place', unread: { one: '1 unread', other: '%{count} unread' } },
+  add: { event: 'Event', deal: 'Deal', series: 'Series' },
+  next: {
+    cta: 'Add an event',
+    tonight: { title: 'Tonight is still free.', body: 'Put in what’s on at yours tonight. Takes two minutes.' },
+    tomorrow: { title: 'Tomorrow is still free.', body: 'Put in what’s on at yours tomorrow. Takes two minutes.' },
+  },
+  placeTab: { live: 'Live', view: 'View', share: 'Share', profile: 'Your profile', web: 'Your page on the web', know: 'Good to know' },
   leave: { list: 'To all Places', app: 'Back to the app' },
   terms: {
     page: 'Partner terms',
@@ -541,8 +558,8 @@ export const en: typeof de = {
   allEvents: 'All events',
   series: 'Series',
   team: 'Team',
-  pending: 'In review',
-  rejected: 'Rejected',
+  pending: 'We’re looking',
+  rejected: 'Please change',
   draft: 'Draft',
   paused: 'Paused',
   cancelled: 'Cancelled',

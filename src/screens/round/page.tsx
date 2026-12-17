@@ -86,7 +86,7 @@ function Gone({ why }: { why: 'age' | 'young' | 'gone' }) {
   const toFeed = { label: t('common.toFeed'), onPress: () => router.replace('/') };
   if (why === 'age') return <ScreenMessage link icon="group" title={t('social.rounds.ageTitle')} body={t('social.rounds.ageBody')} action={{ label: t('social.rounds.ageAction'), onPress: () => router.push('/age?from=round' as Href) }} />;
   if (why === 'young') return <ScreenMessage link icon="group" title={t('social.rounds.young')} body={t('social.rounds.youngBody')} action={toFeed} />;
-  return <ScreenMessage link icon="empty" title={t('social.rounds.gone')} body={t('social.rounds.goneBody')} action={toFeed} />;
+  return <ScreenMessage link icon="cheeky-blob" title={t('social.rounds.gone')} body={t('social.rounds.goneBody')} action={toFeed} />;
 }
 
 function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: boolean) => void }) {
@@ -244,7 +244,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
 
       {inside && meet ? (
         // Each fact has one action: Route for people in it; the host changes it (Route stays on a long press).
-        <Section title={t('social.rounds.meetHeading')}>
+        <Section tiles title={t('social.rounds.meetHeading')}>
           <ListRow
             key="spot"
             icon="place"
@@ -298,7 +298,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
 
       {/* "Hilfe": who to turn to on site and the numbers that answer at night. Quiet, for people in the round. */}
       {inside ? (
-        <Section>
+        <Section tiles>
           <ListRow accessibilityRole="button" icon="help" title={t('social.rounds.help.row')} subtitle={t('social.rounds.help.rowHint')} onPress={() => router.push(`/round/help?id=${round._id}` as Href)} />
         </Section>
       ) : null}

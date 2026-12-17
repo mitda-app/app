@@ -133,7 +133,7 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
     <>
       {/* A chapter of the event page like the others (owner, 2026-12-09: one header size). */}
       {titled ? <DetailChapter title={t('social.rounds.heading')} /> : null}
-      <Section>
+      <Section tiles>
       {/* One row that is its own action, for guests, people without an age, and an event without rounds. A button
           beside the line squeezed the text into a narrow column. */}
       {viewer === 'guest' ? (

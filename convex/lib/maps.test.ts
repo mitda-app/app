@@ -1,0 +1,60 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/maps.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { listItem, mapsCategory, mapsWeek } from './maps.ts';
+
+const item = (lines: string[]) => ({ key: '0x1:0x2', name: 'X', lat: 50.8, lng: 12.9, lines });
+
+test('a list entry as Maps shows it (2026-12-17)', () => {
+  assert.deepEqual(listItem(item(['4,5(958)', 'Irish Pub ·  · Brückenstraße 17/Terminal 3 / Stadthalle', 'Irish Pub mit Whiskey und Livemusik', 'Geöffnet · Schließt um 00:00'])), {
+    label: 'Irish Pub',
+    address: 'Brückenstraße 17/Terminal 3 / Stadthalle',
+    closed: false,
+  });
+  assert.deepEqual(listItem(item(['4,1(88)', 'Bar · 10–20 € · Hartmannstraße 7d', 'Dauerhaft geschlossen'])), { label: 'Bar', address: 'Hartmannstraße 7d', closed: true });
+  assert.deepEqual(listItem(item(['Kino', 'Geschlossen · Öffnet Fr um 18:00'])), { label: undefined, address: undefined, closed: false });
+});
+
+test("Google's categories as ours", () => {
+  const cases: [string, string | undefined][] = [
+    ['Irish Pub', 'bar'], ['Cocktailbar', 'bar'], ['Shisha-Bar', 'bar'], ['Bar', 'bar'], ['Kneipe', 'bar'],
+    ['Diskothek', 'club'], ['Nachtclub', 'club'], ['Biergarten', 'beergarden'], ['Café', 'cafe'], ['Kino', 'film'],
+    ['Kulturzentrum', 'culture'], ['Theater', 'culture'], ['Italienisches Restaurant', 'food'], ['Döner-Imbiss', 'food'],
+    ['Hotel', undefined], ['Supermarkt', undefined], ['Barbier', undefined],
+  ];
+  for (const [label, kind] of cases) assert.equal(mapsCategory(label), kind, label);
+});
+
+const h = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
+const row = (day: string, value: string) => `${day},${value}, Öffnungszeiten kopieren`;
+
+test('a full week as the panel shows it (seen on Brauclub, 2026-12-17)', () => {
+  const rows = [
+    row('Donnerstag', 'Geschlossen'),
+    row('Freitag', '23:00 bis 05:00'),
+    row('Samstag', '23:00 bis 05:00'),
+    row('Sonntag', 'Geschlossen'),
+    row('Montag', 'Geschlossen'),
+    row('Dienstag', '11:30 bis 14:00, 17:00 bis 22:30'),
+    row('Mittwoch', '24 Stunden geöffnet'),
+    'Adresse kopieren',
+  ];
+  assert.deepEqual(mapsWeek(rows), { week: [[], [{ from: 690, to: 840 }, { from: 1020, to: 1350 }], [{ from: 0, to: 0 }], [], [h(23, 5)], [h(23, 5)], []] });
+});
+
+test('a day with a holiday note or unreadable hours is unset, not closed', () => {
+  const rows = ['Montag', 'Dienstag', 'Mittwoch', 'Freitag', 'Samstag', 'Sonntag'].map((d) => row(d, '18:00 bis 24:00'));
+  rows.push(row('Donnerstag (Heiligabend)', '10:00 bis 14:00'));
+  const got = mapsWeek(rows);
+  assert.deepEqual(got?.unset, [3]);
+  assert.deepEqual(got?.week[0], [{ from: 1080, to: 0 }]);
+  assert.deepEqual(mapsWeek([...rows.slice(0, 5), row('Sonntag', 'Nach Vereinbarung')])?.unset, [3, 6]); // Donnerstag missing, Sonntag unreadable
+});
+
+test('too little to go on: nothing', () => {
+  assert.equal(mapsWeek([row('Donnerstag', 'Geschlossen')]), null);
+  assert.equal(mapsWeek([]), null);
+  assert.equal(mapsWeek(['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((d) => row(d, '25:00 bis 26:00'))), null);
+});

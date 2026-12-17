@@ -3,17 +3,20 @@
 // changes what gets a poster: nothing leaves the timeline, the map or search.
 import { v } from 'convex/values';
 
+import type { Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
 import { optionalUser, requireUser } from './lib/access';
 import { labels } from './lib/manage';
+import { LESS_KINDS } from './lib/rank';
 
 // A full list drops its oldest entry: nobody mutes this much on purpose, and an error would help no one.
 const MAX = { categories: 20, places: 50, series: 50 };
-const NONE = { categories: [], places: [], series: [] };
+const NONE: { categories: string[]; places: Id<'places'>[]; series: Id<'eventSeries'>[]; kinds?: string[] } = { categories: [], places: [], series: [] };
+const kindOf = (kind: string | undefined) => ((LESS_KINDS as readonly string[]).includes(kind ?? '') ? kind : undefined);
 const INTERESTS_MAX = 40; // as in `users.updateProfile`
 
-/** One thing per call: a category key, a place or a series. */
-const what = { category: v.optional(v.string()), placeId: v.optional(v.id('places')), seriesId: v.optional(v.id('eventSeries')) };
+/** One thing per call: a category key, a place, a series, or a kind of suggestion (`LESS_KINDS`; one we don't know is ignored). */
+const what = { category: v.optional(v.string()), placeId: v.optional(v.id('places')), seriesId: v.optional(v.id('eventSeries')), kind: v.optional(v.string()) };
 
 const put = <T>(list: T[], item: T | undefined, max: number) => (item === undefined ? list : [...list.filter((x) => x !== item), item].slice(-max));
 const drop = <T>(list: T[], item: T | undefined) => list.filter((x) => x !== item);
@@ -36,6 +39,7 @@ export const add = mutation({
         categories: put(less.categories, category, MAX.categories),
         places: put(less.places, place?._id, MAX.places),
         series: put(less.series, series?._id, MAX.series),
+        kinds: put(less.kinds ?? [], kindOf(args.kind), LESS_KINDS.length),
       },
       ...(interest ? { interests: drop(user.interests!, category) } : {}),
     });
@@ -51,7 +55,7 @@ export const remove = mutation({
     const less = user.less ?? NONE;
     const back = args.interest && args.category !== undefined && less.categories.includes(args.category);
     await ctx.db.patch(user._id, {
-      less: { categories: drop(less.categories, args.category), places: drop(less.places, args.placeId), series: drop(less.series, args.seriesId) },
+      less: { categories: drop(less.categories, args.category), places: drop(less.places, args.placeId), series: drop(less.series, args.seriesId), kinds: drop(less.kinds ?? [], args.kind) },
       ...(back ? { interests: labels([...(user.interests ?? []), args.category!], INTERESTS_MAX, 'bad interests') } : {}),
     });
   },
@@ -65,6 +69,7 @@ export const mine = query({
     const [places, series] = await Promise.all([Promise.all(less.places.map((id) => ctx.db.get(id))), Promise.all(less.series.map((id) => ctx.db.get(id)))]);
     return {
       categories: less.categories,
+      kinds: less.kinds ?? [],
       places: places.flatMap((p) => (p ? [{ _id: p._id, name: p.name }] : [])),
       series: series.flatMap((s) => (s ? [{ _id: s._id, title: s.title }] : [])),
     };

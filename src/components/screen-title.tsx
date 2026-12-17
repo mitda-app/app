@@ -9,6 +9,7 @@ import { WithAppBanner } from '@/components/app-banner';
 import { slide, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Masked } from '@/components/scroll-hint';
 import { useToastClearance } from '@/components/toast';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { colors, duration, liquidGlass, MaxContentWidth, nativeTabBar, radius, shadow, space, titleBar, touchTarget } from '@/constants/theme';
@@ -94,6 +95,7 @@ export const titleBreak = (): Pick<TextProps, 'android_hyphenationFrequency' | '
 export function TitledScreen({
   title,
   titleFrom,
+  titleEnd,
   below,
   scrollY,
   pinAt,
@@ -104,6 +106,8 @@ export function TitledScreen({
   /** The content starts with a surface of its own up to the screen's top (Konto's stage): Android's solid status bar only comes in once that scrolls under it. */
   bleed?: boolean;
   titleFrom?: number;
+  /** Room kept free at the title's end, for the one control drawn over the tab there (Pläne's +): the title wraps before it. */
+  titleEnd?: number;
   below?: ReactNode;
   /** The content's scroll offset, 0 at rest (`useTitleScroll`). */
   scrollY?: SharedValue<number>;
@@ -142,6 +146,7 @@ export function TitledScreen({
   }));
   // Android and web: once content scrolls under the pinned bar (or the status bar), it steps up a tone (the M3 app bar on scroll).
   const scrolledUnder = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [travel, travel + titleBar.gap], [0, 1], Extrapolation.CLAMP) }));
+  const underStatusBar = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [0, space.lg], [0, 1], Extrapolation.CLAMP) }));
   const tone = <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.surface }, scrolledUnder]} />;
   // The column, with the content's side padding inside it, so titles and controls line up with the cards at any width.
   const width = {
@@ -169,15 +174,24 @@ export function TitledScreen({
             ]}>
             <View style={[width, { paddingHorizontal: space.lg }]}>
               {/* Room to break, so a long day or name wraps instead of shrinking. */}
-              <ScreenTitle lines={2} from={titleFrom}>
+              <ScreenTitle lines={2} from={titleFrom} accessory={titleEnd ? <View style={{ width: titleEnd }} /> : undefined}>
                 {title}
               </ScreenTitle>
             </View>
           </Animated.View>
         ) : null}
         {os === 'ios' && scrollY ? (
-          // The system's scroll edge effect under the status bar (iOS 26; a plain view before).
-          <ScrollEdge pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
+          <>
+            {/* The canvas under the status bar, fading out below it, once content scrolls up into it (owner, 2026-12-17):
+                the system's soft edge alone left the clock on top of text. A mask, so the dynamic colour (and Increase Contrast) holds. */}
+            <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + space.xl }, underStatusBar]}>
+              <Masked style={{ flex: 1 }} maskElement={<View style={{ flex: 1, backgroundImage: `linear-gradient(black, black ${insets.top * 0.6}px, transparent)` } as ViewStyle} />}>
+                <View style={{ flex: 1, backgroundColor: colors.background }} />
+              </Masked>
+            </Animated.View>
+            {/* The system's scroll edge effect under the status bar (iOS 26; a plain view before). */}
+            <ScrollEdge pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
+          </>
         ) : null}
         {os === 'android' ? (
           // The status bar stays solid: content never shows through it.

@@ -1,10 +1,9 @@
 import { useQuery } from 'convex/react';
 import { Stack, useLocalSearchParams, useNavigation, useRoute, useRouter, type Href } from 'expo-router';
-import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Fragment, useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { TabTrigger } from 'expo-router/ui';
+import { Children, createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { useAnimatedReaction, useAnimatedRef, useScrollViewOffset } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -12,7 +11,6 @@ import { MIN } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
-import { Fab } from '@/components/fab';
 import { SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
@@ -20,21 +18,23 @@ import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
 import { pageBottom, pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
+import { Swap } from '@/components/motion';
 import { ScreenTitle } from '@/components/screen-title';
+import { StatusLine } from '@/components/status-line';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Touchable } from '@/components/touchable';
-import { colors, control, fab as fabSize, manageLayout, MaxWideWidth, noBarTitle, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
+import { SideTab } from '@/components/web-tabs';
+import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
-import { countText } from '@/utils/format';
 
-import { Actions, useWide as useWidePage } from '../page';
+import { useWide as useWidePage } from '../page';
 import { AdminBar } from './search/bar';
 import { FrameSearch } from './search/frame';
 
 // The row kit lives with the rest of the dashboard's page kit.
-export { ListSkeleton, Submit, Thumb, ThumbIcon } from '../page';
+export { ListSkeleton, Thumb } from '../page';
+export { ThumbIcon } from './thumb';
 
 /**
  * The five destinations (docs/tech/ADMIN.md "Rework v4"): tabs on a phone, the sidebar at the desk. `tab`: its route
@@ -124,54 +124,49 @@ export function useSelection(initial: string | undefined, path: (id: string) => 
 
 // A column of the desk: the page's padding, section gap and room at the end, without its width cap.
 const scroll = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
+// A column that has the room to itself: no line of a form or a row runs wider than a page does (owner, 2026-12-15).
+const capped = { ...scroll, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' } as const;
 const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator } as const;
 
 /**
  * Frame of every admin screen, inside the stack of its tab. Phone: one scrolling column under the native bar, whose
  * buttons search everything (`/manage/admin/search`) and, at a tab's first screen, lead out of the admin area.
  * Desk (wide web, beside `AdminSide`): no bar; the screen and, when `detail` is passed (null = nothing picked yet),
- * the detail beside it. Programm keeps the room for its week and shows the pick in a side column; every other list is
- * the narrow column and the pick gets the room.
+ * the detail beside it, both at the list's width or wider. Programm keeps the room for its week; every other list is
+ * the narrow column and the pick gets the room. The frame is centred, and a column alone is no wider than a page
+ * (`broad`: a page of columns or figures takes all of it).
  * `section`: the page this is, which says the tab it lives in (none: the search page).
- * `hero`: the inbox shows its title in the display font instead of the bar; every other screen keeps the bar title.
+ * A tab's first screen shows its title in the display font, as a sentence, with `line` (what is going on) under it;
+ * a pushed screen keeps the bar title (docs/design/README.md, 2026-12-07 decision 2, 2026-12-15 decision 1).
  * `accessory`: the screen's own control, next to the title in the content or as the first row.
- * `add`: a list's "Neu". On an Android phone the extended FAB, bottom right, folded to its icon while the list
- * scrolls down and unfolded when it scrolls up (M3 Expressive); elsewhere a tonal button where `accessory` goes.
+ * `add`: a list's "Neu", the one blue button: in the bar on a phone, by the title at the desk.
  */
 export function AdminScreen({
   title,
   section,
-  hero,
+  line,
   accessory: own,
   add,
   detail,
+  broad,
   fill,
   children,
 }: {
   title: string;
   section?: SectionKey;
-  hero?: boolean;
+  line?: string;
   accessory?: ReactNode;
   add?: { label: string; onPress: () => void };
   detail?: ReactNode;
+  broad?: boolean;
   /** The content fills the screen and scrolls by itself (a conversation with its pinned bar): no page scroll, no title in the content. */
   fill?: boolean;
   children: ReactNode;
 }) {
   const wide = useWide();
-  const floating = process.env.EXPO_OS === 'android' && !wide ? add : undefined;
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const scrollY = useScrollViewOffset(scrollRef);
-  const [unfolded, setUnfolded] = useState(true);
-  useAnimatedReaction(
-    () => scrollY.get(),
-    (now, before) => {
-      if (before === null || now === before) return;
-      // Folds while the list moves down, unfolds as soon as it moves back up (or is back at the top).
-      const next = now < before || now <= 0;
-      if (next !== unfolded) scheduleOnRN(setUnfolded, next);
-    },
-  );
+  // What the page and the picked thing pin under their column (`Dock`).
+  const [dock, setDock] = useState<ReactNode>(null);
+  const [paneDock, setPaneDock] = useState<ReactNode>(null);
   const router = useRouter();
   const route = useRoute();
   const navigation = useNavigation();
@@ -185,16 +180,29 @@ export function AdminScreen({
     : orphan
       ? { label: t(`manage.frame.nav.${home.key}`), onPress: up }
       : undefined;
-  const accessory = add && !floating ? <Button variant="tonal" icon="add" label={add.label} onPress={add.onPress} /> : own;
-  const inContent = hero || wide;
+  // The desk has no bar: its "Neu" sits by the title. The page's one filled button.
+  const accessory = add && wide ? <Button icon="add" label={add.label} onPress={add.onPress} /> : own;
+  const inContent = root || wide;
   const body = (
     <>
-      {wide && !root ? (
-        <Actions>
-          <Button variant="plain" icon="back" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : up())} />
-        </Actions>
+      {inContent ? (
+        <View style={{ gap: space.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {/* The way back is part of the title's line, so it never pushes the page down. */}
+            {wide && !root ? <IconButton icon="back" variant="plain" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : up())} /> : null}
+            <View style={{ flex: 1 }}>
+              <ScreenTitle accessory={accessory}>{root ? sentence(title) : title}</ScreenTitle>
+            </View>
+          </View>
+          {line ? (
+            <Swap id={line}>
+              <ThemedText tone="secondaryLabel">{line}</ThemedText>
+            </Swap>
+          ) : null}
+        </View>
+      ) : accessory ? (
+        <View style={{ flexDirection: 'row' }}>{accessory}</View>
       ) : null}
-      {inContent ? <ScreenTitle accessory={accessory}>{title}</ScreenTitle> : accessory ? <Actions>{accessory}</Actions> : null}
       {children}
     </>
   );
@@ -202,41 +210,131 @@ export function AdminScreen({
   return (
     <ThemedView style={{ flex: 1 }}>
       {/* `title` still names the browser tab and the back entry. */}
-      <Stack.Screen options={{ title, headerTitle: hero ? noBarTitle : title }} />
-      {wide ? null : <AdminBar search={section !== undefined} leading={leading} />}
+      <Stack.Screen options={{ title, headerTitle: root ? noBarTitle : title }} />
+      {wide ? null : <AdminBar search={section !== undefined} leading={leading} add={add} />}
       {fill ? (
-        <View style={{ flex: 1, width: '100%', maxWidth: MaxWideWidth }}>{children}</View>
+        <View style={{ flex: 1, width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>{children}</View>
       ) : wide ? (
-        <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth }}>
-          <ScrollView style={detail === undefined || side ? { flex: 1 } : { width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={scroll}>
-            {body}
-          </ScrollView>
-          {detail === undefined ? null : (
-            <ScrollView style={side ? [divider, { width: manageLayout.side, flexGrow: 0 }] : [divider, { flex: 1 }]} keyboardShouldPersistTaps="handled" contentContainerStyle={scroll}>
-              {detail ?? <Message icon="edit" title={t('manage.admin.pickTitle')} body={t('manage.admin.pick')} />}
+        <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>
+          <View style={detail === undefined || side ? { flex: 1 } : { width: manageLayout.list }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={detail === undefined && !broad ? capped : scroll}>
+              <DockContext value={setDock}>{body}</DockContext>
             </ScrollView>
+            <Pinned capped={detail === undefined && !broad}>{dock}</Pinned>
+          </View>
+          {detail === undefined ? null : (
+            <View style={side ? [divider, { width: manageLayout.list }] : [divider, { flex: 1 }]}>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={side ? scroll : capped}>
+                <DockContext value={setPaneDock}>{detail ?? <Message icon="calm-blob" title={t('manage.admin.pickTitle')} body={t('manage.admin.pick')} />}</DockContext>
+              </ScrollView>
+              <Pinned capped={!side}>{detail ? paneDock : null}</Pinned>
+            </View>
           )}
         </View>
       ) : (
-        <Animated.ScrollView
-          ref={scrollRef}
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-          // The last row clears the FAB.
-          contentContainerStyle={floating ? [pageContent, { paddingBottom: pageBottom + fabSize.size }] : pageContent}>
-          {body}
-        </Animated.ScrollView>
+        <>
+          <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={pageContent}>
+            <DockContext value={setDock}>{body}</DockContext>
+          </ScrollView>
+          <Pinned phone>{dock}</Pinned>
+        </>
       )}
-      {floating ? (
-        // The tab bar below takes the navigation bar's inset itself, as under the feed's plan tray.
-        <View pointerEvents="box-none" style={{ position: 'absolute', right: space.lg, bottom: space.lg }}>
-          <Fab icon="add" label={floating.label} expanded={unfolded} onPress={floating.onPress} />
-        </View>
-      ) : null}
     </ThemedView>
   );
 }
+
+const DockContext = createContext<((node: ReactNode) => void) | null>(null);
+
+/**
+ * The pinned bar of a page or a pane (owner, 2026-12-15: the decision never scrolls away): what the thing is doing on
+ * the left (`state`, or the action's `error`), its actions on the right, the one filled button (`main`) last. Render it anywhere
+ * inside an `AdminScreen`; the frame shows it under the column it belongs to. Outside one it is a row in place.
+ */
+export function Dock({ state, error, main, children }: { state?: string; error?: string; /** The one filled button. */ main?: ReactNode; /** Quiet actions beside it. */ children?: ReactNode }) {
+  const pin = useContext(DockContext);
+  const wide = useWide();
+  const quiet = Children.toArray(children);
+  const bar = wide ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <StatusLine text={error ?? state} error={!!error} />
+      </View>
+      {quiet}
+      {main}
+    </View>
+  ) : (
+    // A phone: the filled button is as wide as it can be, under the thumb. Two quiet ones get a row of their own
+    // above it, side by side, so the bar is never three buttons under each other.
+    <View style={{ gap: space.sm }}>
+      <StatusLine text={error ?? state} error={!!error} />
+      {quiet.length > 1 ? (
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          {quiet.map((q, i) => (
+            <View key={i} style={{ flex: 1 }}>
+              {q}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        {quiet.length === 1 ? quiet : null}
+        {main ? <View style={{ flex: 1 }}>{main}</View> : null}
+      </View>
+    </View>
+  );
+  // Every render hands the frame the bar as it is now (a busy button, an error), as `RouteSheet` does with its sheet.
+  useLayoutEffect(() => pin?.(bar));
+  useEffect(() => () => pin?.(null), [pin]);
+  return pin ? null : bar;
+}
+
+/** Where a `Dock` lands: under its column, above the tab bar and the home indicator on a phone. */
+function Pinned({ children, capped: narrow, phone }: { children: ReactNode; capped?: boolean; phone?: boolean }) {
+  if (!children) return null;
+  return (
+    <SafeAreaView edges={phone ? ['bottom'] : []} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator, backgroundColor: colors.background, paddingBottom: phone && process.env.EXPO_OS === 'web' ? tabBarInset : 0 }}>
+      <View style={[{ paddingHorizontal: pageContent.padding, paddingVertical: space.md, width: '100%' }, narrow ? { maxWidth: MaxContentWidth, alignSelf: 'center' } : null]}>{children}</View>
+    </SafeAreaView>
+  );
+}
+
+/**
+ * The one save of an admin form, in the pinned bar (`Dock`): `note` or the error on its left, `children` (a quiet
+ * second action) before the filled button. Same props as the dashboard's `Submit`.
+ */
+export function Submit({ error, note, busyLabel, children, ...button }: ComponentProps<typeof Button> & { error?: string; note?: string; busyLabel?: string; children?: ReactNode }) {
+  return (
+    <Dock state={note} error={error} main={<Button {...button} label={button.busy ? (busyLabel ?? t('manage.shell.saving')) : button.label} />}>
+      {children}
+    </Dock>
+  );
+}
+
+/**
+ * The head of an opened thing, in a pane and on its pushed page alike: its name, one line about it, its state.
+ * The bar (phone) names the kind; this names the thing.
+ */
+export function PaneHead({ title, line, badge, leading }: { title: string; line?: string; badge?: BadgeSpec; leading?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      {leading}
+      <View style={{ flex: 1, gap: space.xxs }}>
+        <SectionHeader title={title} level="editorial" />
+        {line ? (
+          <Swap id={line}>
+            <ThemedText variant="subhead" tone="secondaryLabel">
+              {line}
+            </ThemedText>
+          </Swap>
+        ) : null}
+      </View>
+      {badge ? <Badge label={badge.label} muted={badge.tone === 'muted'} family={badge.tone === 'live' ? 'green' : badge.tone === 'wait' ? 'yellow' : badge.tone === 'alert' ? 'orange' : undefined} /> : null}
+    </View>
+  );
+}
+
+/** A tab root's title is a sentence: "Eingang." */
+const sentence = (title: string) => (/[.!?]$/.test(title) ? title : `${title}.`);
 
 /**
  * The desk's sidebar, in place of the tab bar (`WebTabs` `side`, so its rows are the tabs' own triggers): the way out
@@ -261,41 +359,12 @@ export function AdminSide() {
           <Fragment key={d.key}>
             {d.key === 'more' ? <View style={{ flex: 1 }} /> : null}
             <TabTrigger name={d.tab} asChild>
-              <SideItem icon={d.icon} label={t(`manage.frame.nav.${d.key}`)} count={d.key === 'inbox' ? waiting : 0} />
+              <SideTab icon={d.icon} label={t(`manage.frame.nav.${d.key}`)} count={d.key === 'inbox' ? waiting : 0} countLabel={t('manage.frame.waiting', { count: waiting })} />
             </TabTrigger>
           </Fragment>
         ))}
       </View>
     </View>
-  );
-}
-
-// The trigger's press switches the tab. Its `href` stays out: `Touchable` would turn it into a link that pushes.
-function SideItem({ icon, label, count, isFocused, onPress, onLongPress }: Pick<TabTriggerSlotProps, 'isFocused' | 'onPress' | 'onLongPress'> & { icon: keyof typeof icons; label: string; count: number }) {
-  return (
-    <Touchable
-      row
-      onPress={onPress}
-      onLongPress={onLongPress}
-      accessibilityRole="link"
-      aria-current={isFocused ? 'page' : undefined}
-      aria-label={count ? `${label}, ${t('manage.frame.waiting', { count })}` : undefined}
-      style={{
-        minHeight: control.md,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-        paddingHorizontal: space.md,
-        borderRadius: radius.md,
-        borderCurve: 'continuous',
-        backgroundColor: isFocused ? colors.fill : 'transparent',
-      }}>
-      <Icon name={icon} color={isFocused ? colors.label : colors.secondaryLabel} />
-      <ThemedText variant={isFocused ? 'label' : 'subhead'} tone={isFocused ? 'label' : 'secondaryLabel'} numberOfLines={1} style={{ flex: 1 }}>
-        {label}
-      </ThemedText>
-      {count > 0 ? <Badge label={countText(count)} /> : null}
-    </Touchable>
   );
 }
 

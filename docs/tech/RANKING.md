@@ -18,10 +18,12 @@ Goal: a 19-year-old and a 35-year-old open the same city and each sees what suit
 | Fit | "Weniger davon": the categories the person turned down, the places and series they muted | `users.less`, chosen on a pick (account only, `convex/less.ts`) | Category ×0.5 (`LESS`), and it is never "liked" or the pick's reason; the item's other categories still count. A muted place or series keeps its score but is **never a pick**. Neither is ever the lead or "Mal was anderes". In Überrasch mich (1.45) a muted place or series is never a stop, and a turned-down category only when no evening can be built without it. |
 | Fit | Age prior: `fitAgeMin` / `fitAgeMax` on events ("suits best") | The model proposes it for every found event ([FINDS.md](FINDS.md) "Details"); the admin's value wins. Events entered by hand: admin only. | Inside ×1.2; outside −10 % per year, floor ×0.4. **Ignored when an interest matches.** |
 | Context | Deal, crew signal, weather badge, free + viewer under 20 | Already in the feed rows | ×1.2, ×1.5, rain ×0.6 / sun ×1.2 / cold ×0.9, ×1.2 |
-| Context | Distance | Measured on the device (`useNear`); the position is never sent | ≤ 1 km ×1.15, > 5 km ×0.9 |
+| Context | Distance | Measured on the device (`useNear`); the position is never sent | Events: ≤ 1 km ×1.15, > 5 km ×0.9. Places (1.62, `nearness`): smooth, ×1.25 next door, ×1 at 2 km, ×0.6 from 6 km on |
+| Fit | Learned traits (1.62): what the places they like are like, key → 0..1 | The same signals as the taste, counted per price level, in- or outdoors, tag and town (`traitsOf`, `taste.mine` → `traits`); an event counts for in- or outdoors only | ×(1 + 0.15 per fitting trait), up to ×1.45. Never a reason on its own. |
+| Fit | "Others also liked" (1.62) | The hourly job (`convex/hype.ts`, `alsoLiked`) writes up to 5 neighbours per place (`places.also`): places that at least 5 of the same people did something with, closest crowd first. `taste.mine` → `also`: the neighbours of the places the viewer did something with. | ×1.3 for the place and its events; reason "Mögen Leute wie du", below an interest. Silent until enough people overlap. |
 | Time | Already running (started over 30 min ago) | The clock | ×0.6 |
 | Fit | "Wie war's?" the morning after ([VISITS.md](VISITS.md)) | `visits.rating` via `convex/taste.ts` | "War super" adds to the taste of the item's categories like a redemption (5) and lifts *Seen* for that series or place (`taste.mine` → `again`): it should come up again. "Nicht meins" takes 5 away, never below 0. |
-| Fatigue | Seen: opened on this device in an earlier session, or saved / planned on the account. A repeating event counts as one thing (its series). | `mitda.opened` on the device, `taste.mine` | ×0.5 |
+| Fatigue | Seen: opened on this device in an earlier session, or saved / planned on the account. A repeating event counts as one thing (its series). | `mitda.opened` on the device, `taste.mine` | ×0.5. Not for a Place the viewer follows (1.62). |
 | Quality | Hype: `proof` is `angesagt` / `beliebt` ([HYPE.md](HYPE.md)) | Hourly job | ×1.3 / ×1.15. Below an interest match on purpose. |
 
 Outside the legal age ([AGE.md](AGE.md)) the score is 0; the card is greyed as before.
@@ -37,6 +39,34 @@ Outside the legal age ([AGE.md](AGE.md)) the score is 0; the card is greyed as b
 ## Where it runs
 
 The feed queries stay viewer-independent (one cached result for everyone): they return `tier` and `fitAge*`, and the **client** scores with the viewer's age (which may live only on the device) and interests. Only the places query uses the tier on the server, because it pages (`feed.placePage`: the first `limit` rows and the total; `feed.places` is the fixed top 30 of builds before 1.45); it puts the places that are open (or open later today) at the query's `now` first, so the first page is the open ones. "Alle Places" asks for 30 more as the list nears its end (`useFeed().morePlaces`), and the client sorts each page of 30 by distance on its own, so a later page never reorders the rows above it.
+
+## Learning (1.63)
+
+Owner, 2026-12-17: the weights were guesses and the model only counted what people did. Since 1.63 it sees what it showed and what came of it. `rank()` is now a product of named factors (`FACTORS`), each raised to an exponent that is 1 until a fit says otherwise.
+
+| What | How | Where |
+|---|---|---|
+| **Outcome rows** | Every card of the lead, "Für dich" and the places rail is posted once per session when its row comes near the screen: its factors, its position, main category, part of the day, and for a Place its id, under a key the app makes up. Opening the card's page posts the key again. No user, no device; not sent while "Nutzung mitzählen" is off; 60 calls per IP in 10 minutes; gone after 90 days. | `src/utils/learn.ts`, `POST /learn`, `convex/learn.ts`, table `outcomes` |
+| **Ignored, on the device** | How many sessions something was among the first three cards of a rail without being opened (`mitda.shown`, 300 entries, sent only into the person's own data export). From the second session on ×0.9 each, floor ×0.5 (`tired`). Opening it clears the count. Read once per start, so the feed does not reshuffle. | `src/utils/learn.ts`, `Viewer.ignored` |
+| **Forgetting** | What they planned, voted for, redeemed or rated counts half after 120 days (`TASTE_HALF_LIFE`). A save or a follow has no date and holds while it stands. | `convex/lib/taste.ts`, `taste.mine` |
+| **The hour** | From the rows: how much better a Place of a main category is opened in a part of the day (morning 5–11, day, evening 17–22, night) than on average, 0.7–1.3, from 50 cards per cell. Places only. | `fitHours`, `Viewer.hours` |
+| **Similar Places** | Each Place's name, categories, tags and description become a vector (`gemini-embedding-2`, 256 numbers, table `placeVectors`); per Place the up to 5 nearest of its region above `LIKE_MIN` are written to `places.like`. The neighbours of the Places the viewer did something with get ×1.25 and the reason "Ähnlich wie {Place}". Works from the first save. Needs `GEMINI_API_KEY`. | `convex/embed.ts`, `nearest`, `taste.mine` → `like` |
+| **Fitted weights** | Daily, logistic regression on the newest 8000 rows: first how well the score as a whole predicts an open, then an exponent per factor held near 1 (0.5–2). The position is fitted and thrown away. Not before 2000 rows with 100 opens, and not at all while the score does not predict opens. | `fitWeights`, `learn.fit`, table `learned`, `learn.current` |
+| **Exploration** | Places shown fewer than 10 times in the window are `rare` and get ×1.15 (`novel`), so there is something to learn about them. | `rareOf`, `Viewer.rare` |
+
+**Every signal can be seen and turned down (owner, 2026-12-17, 1.64).** "Warum sehe ich das?" now says, under its one sentence, what else spoke for the item and against it ("Dafür spricht auch: in deiner Nähe, hat einen Deal." / "Dagegen: kennst du schon."; `whyOf`, from the factors of that very score; the editorial tier is never named as a minus). The new signals are reasons of their own with their own sentence: "Mögen Leute wie du", "Ähnlich wie {Place}", "Passt zu deinen Places" (learned traits, from ×1.3), "Noch wenig gezeigt" (exploration). The sheet opens from a Place on the Places rail and from a Place row too (long-press menu on iOS and Android; a Place without a reason gets a sentence on the order). And it offers to switch that kind of suggestion off: `users.less.kinds` (`LESS_KINDS`: `also`, `like`, `trait`, `novel`; `less.add({ kind })`), after which the factor is 1 and never the reason. Konto → Interessen lists it as a chip to take back. The data export names all of it ([LEGAL.md](LEGAL.md) "Data access").
+
+By hand: `npx convex run learn:fit` (says what it learned), `learn:reset` (back to the guesses until the next fit), `embed:sweep` (`{"force": true}` after changing `LIKE_MIN`), `embed:report` (each Place's three nearest with how near: look at it before trusting `LIKE_MIN`, which is a first value).
+
+Limits: a card counts as shown when its row is mounted, which is near the screen, not in view. Only opens are an outcome, not saves or visits. The rows are anonymous and the route is public: someone could post made-up rows, which the rate limit, the floors and the 0.5–2 clamp bound. The widgets and the Pläne starter picks rank without the learned values.
+
+## Places (1.62)
+
+Owner, 2026-12-17. Until 1.61 a Place's personal score only chose the label on its card; the order was the same for everyone (the server's, then nearest first).
+
+- **The order** of every Places list and rail on Entdecken: open first (as the server ranks them), then the viewer's score, which holds taste, interests, traits, follows, "others also liked", "Weniger davon", seen, the deal, the weather and the way there. Distance is one factor of it, no longer the sort: a Place they would love 1.5 km away beats a so-so one next door, but not one across town. A muted Place counts half in this order. Still page by page of 30, so a later page never reorders the rows above it.
+- **In "Für dich":** up to two Places next to the events, only for a reason of the viewer's own (their thing, followed, "others also liked"), never for the editorial tier alone: a Place is there every day and would be on the rail every night. On "Heute" only one that is open or opens later. One per place holds across both (an event at a bar and the bar are one). The lead stays an event. A Place on the rail is not on the Places rail again; its long-press menu has "Warum sehe ich das?" like an event's.
+- **Not built:** the server's first page of 30 is still the same for everyone, so a Place that only this viewer would love and that ranks below 30 for all comes up only in "Alle Places". A "Similar places" rail on a Place page from `places.also`.
 
 ## What the user sees (Entdecken)
 
@@ -95,6 +125,7 @@ The search tab ranks by fit, not by taste (`convex/search.ts`, pure part in `con
 |---|---|
 | 3 | LLM pass on publish for events entered by hand (found events have it: [FINDS.md](FINDS.md) "Details"), and "long-running"; admin override wins |
 | 5 | Behaviour per age group correcting the prior ("Weniger davon" is built, see above) |
+| 6 | Outcomes beyond the open (saved, planned, "War super") in the fit; "alone or with the crew" as context |
 
 ## Measuring it
 

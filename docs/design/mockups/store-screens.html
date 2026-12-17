@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store screenshots, round 1: six slides and the Play feature graphic</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Round 1, 2026-12-17. Owner: store screenshots as HTML pages, rendered to PNG. Every size inside a slide is in cqw
+     (1 % of the slide's width), so this same markup renders at 1320 x 2868 for the App Store and 1080 x 1920 for Play.
+     The pictures in the phones are stand-ins (web captures and drawn screens) until the simulator captures exist. */
+  .wrap{font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,CanvasText)}
+  .wrap *{box-sizing:border-box}
+  h2{font:800 16px/1.2 Unbounded,system-ui;margin:36px 0 4px} h2:first-child{margin-top:0}
+  p.lead{margin:0 0 14px;font-size:13.5px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:640px}
+  .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:520px){.strip{grid-template-columns:repeat(2,1fr)}}
+  figure{margin:0} figcaption{margin:7px 2px 10px;font-size:12.5px;line-height:1.4;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))}
+  figcaption b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* one slide */
+  .s{--ink:#2A0A1E;--fg:var(--ink);--body:var(--ink);container-type:inline-size;aspect-ratio:1320/2868;position:relative;overflow:hidden;border-radius:10px;background:var(--g);color:var(--fg)}
+  .s.flamingo{--g:#FAC7E1} .s.yellow{--g:#FFE9A3} .s.blue{--g:#C9D8FF}
+  .s.plum{--g:#A5467C;--fg:#fff;--body:#2A0A1E}
+  .s.night{--g:#2A0A1E;--fg:#FAC7E1;--body:#FAC7E1}
+  .q{position:absolute;left:8cqw;right:8cqw;top:11cqw;font:800 7cqw/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:0}
+  .a{display:block;font-size:19cqw;line-height:1;letter-spacing:-.04em;margin-top:3cqw}
+  .ph{position:absolute;left:11cqw;width:78cqw;top:70cqw;padding:2.4cqw;border-radius:13cqw;background:var(--body);box-shadow:0 5cqw 12cqw rgba(42,10,30,.28)}
+  .sc{position:relative;aspect-ratio:1179/2556;border-radius:10.6cqw;overflow:hidden;background:#FFFCFD;color:#2A0A1E}
+  .sc::after{content:"";position:absolute;top:2.6cqw;left:50%;width:21cqw;height:6cqw;margin-left:-10.5cqw;border-radius:9cqw;background:#000}
+  .sc>img{display:block;width:100%}
+  .sc>img.web{width:109%;max-width:none;margin:-6.7% 0 0 -4.5%} /* a web capture: the "comes to your phone" banner is cut off the top, */
+  .sc.web::before{content:"";position:absolute;inset:0 0 auto;height:9.6cqw;background:#FFFCFD} /* and a blank status bar covers the rest of it */
+  .s.night .ph{box-shadow:none}
+
+  /* the deal screen, drawn: card hem and tier list as in the app (stand-in for the capture) */
+  .d{padding:13cqw 4.5cqw 0;font-family:system-ui}
+  .d .art{height:27cqw;border-radius:6cqw 6cqw 0 0;background:#FFE9A3;position:relative;overflow:hidden}
+  .d .art::before{content:"";position:absolute;width:74cqw;height:74cqw;border-radius:50%;background:#D99A00;left:9cqw;top:7cqw}
+  .d .art::after{content:"";position:absolute;width:9cqw;height:9cqw;border-radius:50%;background:#2A0A1E;left:6cqw;top:9cqw}
+  .d .card{background:#F5EFF2;padding:4cqw 4.5cqw 4.5cqw}
+  .d .t{font-size:5.4cqw;line-height:1.2} .d .m{font-size:3.5cqw;opacity:.66;margin-top:1cqw} .d .m b{font:800 3.8cqw Unbounded;opacity:1;margin-right:1.5cqw}
+  .d .hem{background:#A5467C;color:#fff;border-radius:0 0 6cqw 6cqw;padding:4cqw 4.5cqw 4.5cqw}
+  .d .hem h3{margin:0 0 3cqw;font:800 4.4cqw Unbounded;letter-spacing:-.02em}
+  .d .tier{display:flex;align-items:center;gap:3cqw;padding:2cqw;border-radius:4cqw;font-size:3.7cqw;font-weight:600;line-height:1.25}
+  .d .tier small{display:block;font-weight:400;font-size:3.1cqw;opacity:.8}
+  .d .tier i{flex:none;width:10.5cqw;height:10.5cqw;border-radius:3cqw;background:rgba(255,255,255,.16);display:grid;place-items:center;font:800 3.6cqw Unbounded;font-style:normal}
+  .d .tier.on{background:#fff;color:#2A0A1E} .d .tier.on i{background:#FAC7E1}
+  .d .btn{margin-top:4.5cqw;height:12cqw;border-radius:9cqw;background:#004AFD;color:#fff;display:grid;place-items:center;font-weight:700;font-size:4.2cqw}
+
+  /* the closer */
+  .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 8cqw}
+  .end .wm{width:56cqw} .end h3{font:800 11.5cqw/1.05 Unbounded;letter-spacing:-.03em;margin:14cqw 0 0}
+  .end .faces{display:flex;margin-top:9cqw} .end .faces img{width:19cqw;height:19cqw;border-radius:50%;background:#FFFCFD;padding:2.4cqw;margin:0 -1.6cqw;box-shadow:0 0 0 1.2cqw #FAC7E1}
+  .end p{font:700 5.4cqw/1.3 "DM Sans",system-ui;margin:10cqw 0 0}
+
+  /* Play feature graphic, 1024 x 500 */
+  .fg{container-type:inline-size;aspect-ratio:1024/500;border-radius:10px;background:#FAC7E1;color:#2A0A1E;position:relative;overflow:hidden}
+  .fg p{position:absolute;left:6cqw;top:50%;transform:translateY(-50%);margin:0;font:800 4.2cqw/1.1 Unbounded;letter-spacing:-.02em}
+  .fg p b{display:block;font-size:13cqw;line-height:1;letter-spacing:-.04em;margin-top:1.4cqw}
+  .fg img{position:absolute;right:6cqw;top:50%;transform:translateY(-50%);width:30cqw}
+</style>
+
+<div class="wrap">
+<h2>The six slides</h2>
+<p class="lead">One objection, one "Doch.", one screen. The first three are what people see in the store's search results, so they carry what's on, where, and the deal.</p>
+
+<div class="strip">
+  <figure>
+    <div class="s flamingo"><p class="q">Hier ist nix los?<span class="a">Doch.</span></p>
+      <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-shot.png" alt=""></div></div></div>
+    <figcaption><b>1 · Entdecken.</b> Approved line. Capture: tonight's feed, with a photo card on top.</figcaption>
+  </figure>
+  <figure>
+    <div class="s yellow"><p class="q">Heute noch was?<span class="a">Doch.</span></p>
+      <div class="ph"><div class="sc web"><img class="web" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/store-shots/map-web.png" alt=""></div></div></div>
+    <figcaption><b>2 · Karte.</b> Approved line. Capture: the map on a busy evening.</figcaption>
+  </figure>
+  <figure>
+    <div class="s plum"><p class="q">Zu viert was aufs Haus?<span class="a">Doch.</span></p>
+      <div class="ph"><div class="sc"><div class="d">
+        <div class="art"></div>
+        <div class="card"><div class="t">Quizabend</div><div class="m"><b>20:00</b>Do. · 6 Min. zu Fuß</div></div>
+        <div class="hem"><h3>Gruppen-Deal</h3>
+          <div class="tier on"><i>4+</i><div>Nachos aufs Haus<small>Ihr seid 5: das ist eure Staffel</small></div></div>
+          <div class="tier"><i>6+</i><div>dazu ein Limo-Pitcher</div></div>
+          <div class="tier"><i>8+</i><div>und euer Tisch ist reserviert</div></div>
+          <div class="btn">Deal sichern</div></div>
+      </div></div></div></div>
+    <figcaption><b>3 · Gruppen-Deal.</b> New line, yours to approve. Screen is drawn here; the capture needs a demo deal. Alcohol-free, because the store shows it to every age.</figcaption>
+  </figure>
+  <figure>
+    <div class="s blue"><p class="q">Die Gruppe wird sich nie einig?<span class="a">Doch.</span></p>
+      <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-vote.png" alt=""></div></div></div>
+    <figcaption><b>4 · Abstimmung.</b> New line, yours to approve. Capture: a vote with three plans and friends' faces on them.</figcaption>
+  </figure>
+  <figure>
+    <div class="s night"><p class="q">Kommt man da nachts heim?<span class="a">Doch.</span></p>
+      <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-home.png" alt=""></div></div></div>
+    <figcaption><b>5 · Heimweg.</b> Approved line. Capture: the last connection home on an event.</figcaption>
+  </figure>
+  <figure>
+    <div class="s flamingo"><div class="end">
+      <img class="wm" src="C:/Users/Felix/Coding Projects/chems/docs/design/logo/final/mitda-wordmark.svg" alt="mitda">
+      <h3>Bist du mitda?</h3>
+      <div class="faces"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt=""></div>
+      <p>Kostenlos. Kein Abo. Nie.</p></div></div>
+    <figcaption><b>6 · The closer.</b> The brand line and the promise. No phone.</figcaption>
+  </figure>
+</div>
+
+<h2>Play feature graphic</h2>
+<p class="lead">Google Play shows this banner above the screenshots. Same line as slide 1.</p>
+<div class="fg"><p>Hier ist nix los?<b>Doch.</b></p><img src="C:/Users/Felix/Coding Projects/chems/docs/design/logo/final/mitda-wordmark.svg" alt="mitda"></div>
+</div>

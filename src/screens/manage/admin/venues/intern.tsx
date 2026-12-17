@@ -11,12 +11,13 @@ import { Button } from '@/components/button';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
+import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { SheetHost, TextSheet, useRowAction } from '../actions';
+import { TextSheet, useRowAction } from '../actions';
 import { dots } from '../panes';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
@@ -43,12 +44,11 @@ function TrustSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
     void act(() => setTrust({ organizerId: v._id, trust }), t('manage.venues.trust.done'));
   };
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={t('manage.venues.trust.sheet', { name: v.name })}
         body={t('manage.venues.trust.confirmBody')}
         footnote={t(`manage.venues.trust.what.${level}`)}
-        onClose={onClose}
         actions={
           <>
             <Button label={t('common.save')} disabled={level === v.trust} onPress={() => set(level)} />
@@ -59,7 +59,7 @@ function TrustSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
           <ChoiceChips single options={LEVELS} value={[level]} onChange={([next]) => setLevel(next)} />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 

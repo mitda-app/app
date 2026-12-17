@@ -13,7 +13,6 @@ import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { IconButton } from '@/components/icon-button';
 import { ShareButton } from '@/components/share-button';
 import { stubLine } from '@/components/card-frame';
 import { phaseLabel } from '@/hooks/use-tonight';
@@ -40,6 +39,7 @@ import { planEntry, type CalendarStop } from './calendar';
 import { EveningRows } from './evening-rows';
 import { Night } from './night';
 import { perkText } from '@convex/lib/perk';
+import { missingFor } from '@convex/lib/social';
 
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
 /** What `Media` needs of an entry, as the queries hand it out. */
@@ -193,7 +193,10 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
             <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
               <Icon name="deal" size="inline" />
               <ThemedText variant="label" style={{ flex: 1 }}>
-                {t('feed.deal', { count: item.deal.minGroupSize, perk: perkText(item.deal.perk) })}
+                {/* Still counting once the plan stands: one more friend can still pay off (PSYCHOLOGY.md G3). */}
+                {missingFor(item.deal.minGroupSize, item.people) > 0
+                  ? t('vote.dealMore', { count: missingFor(item.deal.minGroupSize, item.people), perk: perkText(item.deal.perk) })
+                  : t('vote.dealHave', { perk: perkText(item.deal.perk) })}
               </ThemedText>
             </Animated.View>
           ) : null}
@@ -262,16 +265,16 @@ export function VoteCard({ plan, ready, onFix, onRemove }: { plan: Plan; ready?:
                 <StatusLine text={vote.error} error />
               </Appear>
             ) : null}
-            <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
-              <Button variant="plain" icon="share" label={t('action.shareLink')} onPress={() => router.push({ pathname: '/share/[token]', params: { token: plan.token } })} />
+            {/* The one step the card asks for is the one that stands out (PSYCHOLOGY.md V1): "Festmachen" once it is
+                time, the link while nobody has voted on my plan. Removing is the swipe and the vote page's last line. */}
+            <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs }}>
+              <Button variant={plan.mine && counted === 0 ? 'tonal' : 'plain'} icon="share" label={t('action.shareLink')} onPress={() => router.push({ pathname: '/share/[token]', params: { token: plan.token } })} />
               {/* The first vote makes the plan fixable. */}
               {onFix ? (
                 <Appear>
-                  <Button variant="plain" icon="check" label={t('plans.fix')} onPress={onFix} />
+                  <Button variant={ready ? 'filled' : 'plain'} icon="check" label={t('plans.fix')} onPress={onFix} />
                 </Appear>
               ) : null}
-              <View style={{ flex: 1 }} />
-              <IconButton variant="plain" icon="trash" color={colors.secondaryLabel} label={t(plan.mine ? 'plans.delete' : 'plans.leave')} onPress={onRemove} />
             </Animated.View>
           </View>
         </Animated.View>
@@ -281,7 +284,7 @@ export function VoteCard({ plan, ready, onFix, onRemove }: { plan: Plan; ready?:
 }
 
 /** A small poster for a rail: picture, title, one line. iOS: the picture zooms into the detail page, long-press peeks. */
-export function RailPoster({ item }: { item: PosterItem }) {
+export function RailPoster({ item, signal }: { item: PosterItem; signal?: string[] }) {
   const event = item.kind === 'event';
   const place = event ? item.placeName : item.title;
   const share = useShareLink();
@@ -299,6 +302,7 @@ export function RailPoster({ item }: { item: PosterItem }) {
       noImage={item.noImage}
       categories={item.categories}
       line={when ? [when, item.placeName].filter(Boolean).join(' · ') : t('kind.place')}
+      signal={signal}
       actions={[
         { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/${event ? 'e' : 'p'}/${item._id}`, item.title) },
         ...(place ? [{ title: t('action.maps'), icon: 'map' as const, onPress: () => void openPlaceInMaps(place, null) }] : []),

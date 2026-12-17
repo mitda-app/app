@@ -81,7 +81,7 @@ export function RoundHelpSheet() {
           </ThemedText>
         </View>
       ) : null}
-      <Section>
+      <Section tiles>
         {line('emergency', t('social.rounds.help.emergency'))}
         {line('police', t('social.rounds.help.police'))}
         {line('heimweg', t('social.rounds.help.heimweg'), t('social.rounds.help.heimwegHours'))}

@@ -10,6 +10,7 @@ import { tied } from '@convex/lib/plan';
 import { Button } from '@/components/button';
 import { Media } from '@/components/media';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { toast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
 import { ThemedText } from '@/components/themed-text';
 import { brandSurface, coin, duration, ease, pop, radius, selectFade, space, spring } from '@/constants/theme';
@@ -191,6 +192,8 @@ export function CoinSheet() {
     run(() => lock({ token: plan.token, guestToken: guestToken(), winnerId: winner._id })).then((ok) => {
       if (!ok) return;
       close();
+      // The one ending of every commit, as the plain "Festmachen" has it (actions.ts).
+      toast.show(t('plans.fixed', { title: winner.title }));
       // As the plain confirm does: the vote link did its job (docs/tech/REVIEWS.md).
       if (plan.voters >= 2) noteReview('fixed');
       askReview();

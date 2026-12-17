@@ -9,9 +9,9 @@ export type Range = { from: number; to: number };
 /**
  * `week`: Mon … Sun, [] = closed that day. `unset`: weekdays (0 = Mon) nobody has answered yet; their `week` entry is []
  * and counts as closed in the arithmetic, but nobody says "closed" for them. `exceptions`: these dates replace the
- * weekday, [] = closed. `source: 'osm'` until someone edits them.
+ * weekday, [] = closed. `source`: 'osm' / 'maps' (where they were imported from) until someone edits them.
  */
-export type Hours = { week: Range[][]; unset?: number[]; exceptions?: { date: string; ranges: Range[] }[]; source?: 'osm' };
+export type Hours = { week: Range[][]; unset?: number[]; exceptions?: { date: string; ranges: Range[] }[]; source?: 'osm' | 'maps' };
 /** `wallClock()` of lib/time.ts. weekday: 1 = Mon … 7 = Sun. */
 export type Clock = { y: number; m: number; d: number; h: number; min: number; weekday: number };
 export type Span = [from: number, to: number];

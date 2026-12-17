@@ -223,7 +223,7 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
       {dealClaim && top !== 'deal' ? <DealBox claim={dealClaim} /> : null}
 
       {rows.length ? (
-        <Section>
+        <Section tiles>
           {rows.map((r) => (
             <ListRow key={r.key} accessibilityRole="link" icon={r.icon} title={r.label} accessory="external" onPress={() => open(r.what, r.url, r.tel)} />
           ))}

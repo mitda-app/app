@@ -74,7 +74,7 @@ const THEME_ROOTS = new Set(['colors', 'brandSurface', 'brandArt', 'onSoft', 'on
 /** Elements that draw nothing of their own: text inside them stands on whatever is behind. */
 const SEE_THROUGH = new Set(['View', 'ScrollView', 'Pressable', 'Touchable', 'SafeAreaView', 'KeyboardAvoidingView', 'Fragment', 'Appear', 'Swap', 'StaggerIn', 'Pop', 'ThemedText', 'Provider', 'OnSoft']);
 /** Components that are a surface. */
-const SURFACE_COMPONENTS = { Poster: 'poster.bg', Card: 'colors.surface' };
+const SURFACE_COMPONENTS = { Poster: 'poster.bg', PosterBase: 'poster.base', Card: 'colors.surface' };
 const SURFACE_STYLES = { cardSurface: 'colors.surface' };
 const UNKNOWN = '?';
 /** `transparent` or no value: the ground is whatever is behind. */
@@ -232,9 +232,11 @@ export function check(rel, source) {
 
     if (tag === 'OnSoft.Provider' || tag === 'OnSoft') {
       const value = unwrap(attrExpr(attr(el, 'value')));
-      const soft = !value || value.kind === ts.SyntaxKind.TrueKeyword ? 'soft' : value.kind === ts.SyntaxKind.FalseKeyword ? false : ts.isStringLiteralLike(value) && value.text === 'poster' ? 'poster' : UNKNOWN;
+      const soft = !value || value.kind === ts.SyntaxKind.TrueKeyword ? 'soft' : value.kind === ts.SyntaxKind.FalseKeyword ? false : ts.isStringLiteralLike(value) && (value.text === 'poster' || value.text === 'ink') ? value.text : UNKNOWN;
       next = { ...ctx, soft };
     }
+    // The ink base turns its text flamingo by itself (`PosterBase` sets `OnSoft` to 'ink').
+    if (tag === 'PosterBase') next = { ...next, soft: 'ink' };
 
     const own = [...(SURFACE_COMPONENTS[tag] ? [SURFACE_COMPONENTS[tag]] : []), ...styleTokens(style, 'backgroundColor')];
     const painted = styleObjects(style).some((o) => propsNamed(o, 'experimental_backgroundImage').length);
@@ -253,7 +255,7 @@ export function check(rel, source) {
         if (plain) report('tone', node, `Write \`tone="${plain}"\`.`);
       } else if (next.soft !== UNKNOWN) {
         const tones = tone ? literals(attrExpr(tone)) : ['label'];
-        const onSoft = (name) => (next.soft && (name === 'label' || name === 'secondaryLabel') ? `${next.soft === 'poster' ? 'onPoster' : 'onSoft'}.${name}` : (TONES[name] ?? UNKNOWN));
+        const onSoft = (name) => (next.soft && (name === 'label' || name === 'secondaryLabel') ? (next.soft === 'ink' ? `brandSurface.${name === 'label' ? 'onInk' : 'onInkMuted'}` : `${next.soft === 'poster' ? 'onPoster' : 'onSoft'}.${name}`) : (TONES[name] ?? UNKNOWN));
         pair(node, tones.map((name) => (name === UNKNOWN ? UNKNOWN : onSoft(name))), next, !tone && !next.soft);
       }
     } else {

@@ -120,7 +120,7 @@ export function GatherPublishSheet() {
       title: a('who.title'),
       action: <Button label={t('gather.next')} disabled={home && !consent} onPress={() => setStep('contact')} />,
       children: (
-        <Section>
+        <Section tiles>
           <ListRow
             icon="crew"
             title={a('who.seats')}
@@ -137,13 +137,13 @@ export function GatherPublishSheet() {
       action: <Button label={a('contact.send')} busy={busy} disabled={name.trim().length < 2 || !isEmail(email.trim()) || !adult} onPress={send} />,
       children: (
         <View style={column}>
-          <Section>
+          <Section tiles>
             <Field label={a('contact.name')} value={name} onChangeText={(v) => set({ name: v })} autoCapitalize="words" autoComplete="name" maxLength={60} />
             <Field label={a('contact.email')} value={email} onChangeText={(v) => set({ email: v })} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />
             <Field label={a('contact.phone')} value={phone} onChangeText={(v) => set({ phone: v })} keyboardType="phone-pad" autoComplete="tel" maxLength={30} />
             <SwitchRow icon="person" label={a('contact.adult')} value={adult} onValueChange={setAdult} />
           </Section>
-          <Section>
+          <Section tiles>
             {info('shield', 'contact.ours')}
             {info('time', 'contact.wait')}
           </Section>
@@ -154,7 +154,7 @@ export function GatherPublishSheet() {
       title: a('sent.title'),
       action: <Button label={t('gather.done')} onPress={back} />,
       children: (
-        <Section>
+        <Section tiles>
           {info('share', 'sent.link')}
           {info('mail', 'sent.answer')}
         </Section>

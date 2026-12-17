@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { RouteError } from '@/components/page';
 import { t } from '@/i18n';
+import { Desk } from '@/screens/desk';
 import { Feed } from '@/screens/feed';
 import { markSeen } from '@/utils/start';
 import { appMeta } from '@/utils/seo';
@@ -18,7 +19,11 @@ export default function FeedRoute() {
   useEffect(() => {
     if (process.env.EXPO_OS === 'web' && path === '/') markSeen();
   }, [path]);
-  return <Feed />;
+  return (
+    <Desk>
+      <Feed />
+    </Desk>
+  );
 }
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {

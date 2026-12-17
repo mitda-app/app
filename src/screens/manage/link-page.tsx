@@ -16,7 +16,8 @@ import { Photo } from '@/components/media';
 import { Appear, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { OfflineMessage, useOffline } from '@/components/screen-state';
-import { Sheet, SheetHost } from '@/components/sheet';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { SocialMark } from '@/components/social-links';
 import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
@@ -30,7 +31,7 @@ import { errorText } from '@/utils/manage-error';
 import { pickImage } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
-import { NotFound, Page, PageSkeleton, SegmentedRow } from './page';
+import { AddRow, NotFound, Page, PageSkeleton, SegmentedRow } from './page';
 
 type Settings = NonNullable<ReturnType<typeof useQuery<typeof api.placePage.forPlace>>>;
 
@@ -131,10 +132,9 @@ function LinkSheet({ link, at, of, onApply, onMove, onRemove, onClose }: { link:
   const address = url.trim();
   const ready = isUrl(address) && (!own || label.trim().length >= 2);
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={t(link ? 'manage.link.sheet.edit' : 'manage.link.sheet.add')}
-        onClose={onClose}
         footnote={t('manage.link.sheet.note')}
         actions={
           <>
@@ -177,7 +177,7 @@ function LinkSheet({ link, at, of, onApply, onMove, onRemove, onClose }: { link:
           </Section>
         ) : null}
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 
@@ -340,7 +340,7 @@ function LinkForm({ org, placeId, page, now }: { org: string; placeId: string; p
               />
             );
           })}
-          {links.length < MAX_LINKS ? <ListRow icon="add" title={t('manage.link.add')} accessory={null} onPress={() => setEditing('new')} /> : null}
+          {links.length < MAX_LINKS ? <AddRow label={t('manage.link.add')} onPress={() => setEditing('new')} /> : null}
         </Section>
 
         {/* The next steps that bring guests onto the page; each is done or one tap away. */}

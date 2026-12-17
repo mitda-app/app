@@ -7,9 +7,24 @@ import { IconButton } from '@/components/icon-button';
 import { Floating } from '@/components/screen-title';
 import { TipSpot } from '@/components/tip';
 import { MaxContentWidth, space, tabBarInset } from '@/constants/theme';
+import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
+
+/**
+ * Opens the invitation sheet, for every way into it (Pläne's +, the feed's row, a Place's page). Making one needs an
+ * account (owner, 2026-12-16): a guest gets the sign-in sheet, and the invitation sheet once they are in.
+ * `query`: the sheet's start (`place=…&placeName=…`).
+ */
+export function useGatherStart() {
+  const router = useRouter();
+  const gate = useGate();
+  return (query?: string) => {
+    const go = () => router.push(`/gather${query ? `?${query}` : ''}` as Href);
+    if (gate('gather', undefined, go)) go();
+  };
+}
 
 /**
  * "Selbst was starten" on Pläne (docs/tech/INVITATIONS.md; mock-up einladungen-2.html section 1): the tab's one way
@@ -19,9 +34,9 @@ const os = process.env.EXPO_OS;
  * `shown`: the tab is on screen, the moment the tip is useful.
  */
 export function GatherStart({ shown }: { shown: boolean }) {
-  const router = useRouter();
+  const start = useGatherStart();
   const insets = useSafeAreaInsets();
-  const open = () => router.push('/gather' as Href);
+  const open = () => start();
   const android = os === 'android';
   return (
     // The content's column, so on a wide window the button sits at the column's edge, not the window's.

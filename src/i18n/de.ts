@@ -74,6 +74,8 @@ export const de = {
     runsUntil: 'läuft noch bis %{date}',
     // The same run on a rail card, which it only gets in its last 14 days.
     lastDays: 'Nur noch bis %{date}',
+    // The desk's compact row, at the end of its line: "20:00 · Weltecho · mit Lena und Max".
+    rowCrew: 'mit %{who}',
     sample: 'Beispieldaten',
     weatherRain: 'Regen erwartet',
     weatherSun: 'Perfektes Wetter',
@@ -81,7 +83,7 @@ export const de = {
     rainPlan: 'Regenplan: drinnen heute',
     weatherSource: 'Wetter: Deutscher Wetterdienst',
     surprise: 'Überrasch mich',
-    reason: { interest: 'Dein Ding', tier: 'Tipp der Redaktion', follow: 'Folge ich', explore: 'Mal was anderes' },
+    reason: { interest: 'Dein Ding', tier: 'Tipp der Redaktion', follow: 'Folge ich', explore: 'Mal was anderes', also: 'Mögen Leute wie du', like: 'Ähnlich wie %{name}', trait: 'Passt zu deinen Places', novel: 'Noch wenig gezeigt' },
     eagerPull: 'Alles schon frisch. %{city} läuft live, öfter ziehen macht’s nicht voller.',
   },
   surprise: {
@@ -252,7 +254,14 @@ export const de = {
   },
   common: {
     notFound: 'Nicht gefunden. Vielleicht wurde es entfernt.',
+    // A link that leads to nothing any more (`DetailMissing`): what is gone, then this line, then `toFeed`.
+    goneEvent: 'Dieses Event gibt’s nicht (mehr).',
+    gonePlace: 'Diesen Place gibt’s nicht (mehr).',
+    goneBody: 'Der Link gilt nicht mehr. Schau, was heute sonst geht.',
     goBack: 'Zurück',
+    // The toast's way back (one word everywhere).
+    undo: 'Zurück',
+    create: 'Neu anlegen',
     more: 'Mehr',
     // The web tab bar's landmark, read out by screen readers.
     mainNav: 'Hauptnavigation',
@@ -351,7 +360,12 @@ export const de = {
     remove: 'Aus dem Plan entfernen',
     inPlan: 'Im Plan',
     count: { one: '1 im Plan', other: '%{count} im Plan' },
+    // After a +: what happened and what is next (one is enough to ask; five is the most).
+    added: { one: 'Im Plan. Noch was, oder Leute fragen.', other: '%{count} im Plan. Jetzt Leute fragen.' },
+    addedFull: '%{count} im Plan, mehr geht nicht. Jetzt Leute fragen.',
     ask: 'Wer ist mitda?',
+    // The plan card in the desk's rail, under "1 im Plan": two picks make a vote.
+    oneMore: 'Noch 1, dann abstimmen',
     // The plan bar and the plan sheet (`/plan`).
     yours: 'Dein Plan',
     roomForMore: 'Noch was?',
@@ -409,7 +423,7 @@ export const de = {
     now: 'Läuft gerade',
     in: { one: '%{who} ist dabei', other: '%{who} sind dabei' },
     needs: 'Braucht dich',
-    draft: { one: '1 Sache gesammelt', other: '%{count} Sachen gesammelt' },
+    collected: 'Gesammelt',
     draftReady: 'Schick sie deinen Leuten zur Abstimmung.',
     draftOne: 'Frag deine Leute, wer mitkommt. Mit mehr Sachen wird abgestimmt.',
     running: 'Läuft',
@@ -422,6 +436,7 @@ export const de = {
     voted: { one: '1 Person hat abgestimmt', other: '%{count} Personen haben abgestimmt' },
     fix: 'Festmachen',
     fixConfirm: '„%{title}“ steht dann fest, die Abstimmung ist zu.',
+    fixed: '„%{title}“ steht fest. Alle kriegen Bescheid.',
     // Festmachen on a tie of two: a coin decides (src/screens/plans/coin.tsx). Its faces are the two options' pictures.
     tie: {
       title: 'Gleichstand.',
@@ -442,6 +457,7 @@ export const de = {
     savedCount: { one: '1 Sache gemerkt', other: '%{count} Sachen gemerkt' },
     badge: { one: '1 im Plan', other: '%{count} im Plan' },
     crewHint: 'Mit wem du planst',
+    surpriseHint: 'Ein Abend, den wir aussuchen',
     crew: 'Crew',
     crewAll: 'Alle',
     // A round on the hero: when it meets (before the start).
@@ -454,9 +470,9 @@ export const de = {
     weekAll: 'Alle %{count} Termine',
     weekFewer: 'Weniger zeigen',
     mine: 'Deins',
-    codes: { one: 'Deal-Code', other: 'Deal-Codes' },
-    emptyTitle: 'Worauf hast du Lust?',
-    empty: 'Merk dir was, sammel zwei Sachen für eine Abstimmung oder lass den Zufall ran.',
+    // The empty tab's poster (mock-up plaene-polish-2.html, B): the rows under it are the way in.
+    emptyTitle: 'Noch nichts vor.',
+    empty: 'Tipp auf +, wenn dir was gefällt. Dann fragst du deine Leute, wer mitkommt.',
     tonight: 'Heute Abend',
     closed: 'Beendet',
     signInHint: 'Mit Konto kriegst du eine Mitteilung, sobald jemand abstimmt, und siehst deine Pläne auf jedem Handy.',
@@ -623,10 +639,6 @@ export const de = {
   },
   welcome: {
     title: 'Bist du mitda?',
-    body: 'Mit Konto hast du deine Pläne, Abstimmungen und Deals überall dabei.',
-    // Why the sign-in opened (/welcome?from=…&name=…): what you tapped, by name. Without a name the nudge's line.
-    followName: 'Folge %{name}: Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.',
-    saveName: 'Merk dir %{name}: Mit Konto bleibt deine Liste, auf jedem Handy.',
   },
   nudge: {
     round: { title: 'Komm mit.', body: 'Mit Konto weiß die Runde, wer kommt, und du erfährst sofort, ob’s klappt.', almost: 'Fast dabei' },
@@ -644,6 +656,8 @@ export const de = {
     },
     less: less.nudge,
     visit: visits.nudge,
+    // "Selbst was starten", tapped without an account.
+    gather: { title: 'Lad deine Leute ein.', body: 'Mit Konto siehst du, wer zusagt, und deine Einladung bleibt, auf jedem Handy.' },
   },
   banned: {
     title: 'Dein Konto ist gesperrt.',
@@ -676,6 +690,7 @@ export const de = {
     noResults: 'Nichts gefunden.',
     remove: 'Zuhause löschen',
     removed: 'Zuhause gelöscht.',
+    saved: 'Gemerkt. Events zeigen dir jetzt den Heimweg.',
     private: 'Bleibt auf deinem Handy. Wir speichern es nicht.',
     section: 'Wie komm ich heim?',
     ask: 'Heimweg einrichten',
@@ -760,6 +775,7 @@ export const de = {
     save: 'Passt',
     remove: 'Angabe löschen',
     removed: 'Angabe gelöscht.',
+    saved: 'Gespeichert. Entdecken passt sich an dein Alter an.',
     locked: 'Dein Alter lässt sich nur so ändern, dass du in deiner Altersgruppe bleibst. Schreib uns, wenn es falsch ist.',
     cardTitle: 'Was geht für dich?', // no break before "dich", it never stands alone on line two
     card: 'Sag uns dein Alter. Dann siehst du nur, wo du auch reinkommst, und die Deals, die für dich gelten.',
@@ -776,11 +792,14 @@ export const de = {
     youAreIn: 'Du bist mitda.',
     nameHint: 'So sehen dich deine Leute, wenn ihr abstimmt.',
     interestsTitle: 'Worauf hast du Bock?',
-    interestsHint: 'Tipp an, was dich rausholt. Kannst du jederzeit ändern.',
-    dropAsk: 'Eins noch: der Wochenend-Drop. Jeden Donnerstag um 17:00, 5 Tipps mit Deals. Mehr schicken wir nicht.',
+    // The one question on the ending. It names every kind of message the yes turns on, and that each can be switched off.
+    dropTitle: 'Eins noch: der Wochenend-Drop.',
+    dropBody: 'Donnerstags um 17 Uhr, 5 Tipps für dein Wochenende. Dazu Bescheid zu deinen Plänen und Places. Alles einzeln abschaltbar.',
     dropPreviewTitle: '%{name}, dein Wochenende ist da.',
     dropPreviewTitleAnon: 'Dein Wochenende ist da.',
-    dropPreviewBody: '5 Tipps, 2 Deals. Schau rein, bevor’s voll wird.',
+    dropPreviewBody: '5 Tipps, 2 mit Deal.',
+    // `picks`: up to three of the person's own interests ("Quiz, Musik, Markt").
+    dropPreviewPicks: '%{picks}: 5 Tipps, 2 mit Deal.',
     dropPreviewTime: 'Do., 17:00',
     dropYes: 'Ja, schick mir den Drop',
     doneBody: 'Heute geht was. Wir zeigen dir, wo.',
@@ -788,7 +807,6 @@ export const de = {
     // What was tapped before signing in: the quiet button of the last screen leads back to it.
     backTo: 'Zurück zu %{name}',
     // A guest's interest poster (src/screens/start): the same stickers, before any account.
-    firstHint: 'Tipp an, was dich rausholt. Das zeigen wir dir dann zuerst.',
     firstGo: 'Zeig mir, was geht',
     error: 'Speichern hat nicht geklappt. Versuch’s noch mal.',
   },
@@ -986,6 +1004,8 @@ export const de = {
   },
   get: {
     eyebrow: '%{city} · Kostenlos',
+    // The one button in the top of a page from a link, until the app is in a store (`LinkTop`); after that `site.nav.app`.
+    soonCta: 'Bald als App',
     soonLead: 'Bald im App Store und bei Google Play. Lass deine Adresse da, dann schreiben wir dir genau eine Mail, wenn es so weit ist.',
     title: 'Hol dir mitda.',
     body: 'Was geht in %{city}, Deals für eure Runde und der Weg heim. Kostenlos.',

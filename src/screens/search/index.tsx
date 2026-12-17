@@ -8,6 +8,7 @@ import type { SearchBarCommands } from 'react-native-screens';
 import { api } from '@convex/_generated/api';
 import { labelHits, MIN_QUERY } from '@convex/lib/search';
 import { HOUR, NIGHT_CUT_H } from '@convex/lib/time';
+import { Section } from '@/components/form';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
@@ -27,6 +28,9 @@ import { useNear } from '@/hooks/use-near';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
+import { useSignals } from '@/screens/crew';
+import { useDesk } from '@/screens/desk';
+import { CompactRow } from '@/screens/feed/compact-row';
 import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
 import { kmIn, originOf, placeLabel, townIn, townsWithin, useFilters, useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, type Category } from '@/utils/categories';
@@ -37,7 +41,16 @@ import { SearchField } from './field';
 import { SearchIdle } from './idle';
 import { rememberSearch } from './recents';
 
-type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } | { key: string; day: string } | { key: 'events' | 'places' };
+type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } | { key: string; day: string } | { key: 'events' | 'places' } | /** The desk: the results that follow each other, as the compact rows of one card. */ { key: string; set: (FeedItem | FeedPlace)[] };
+/** The desk's list column: results under one heading become one card of compact rows (as on Entdecken there). */
+const fold = (rows: Row[]) =>
+  rows.reduce<Row[]>((out, row) => {
+    const item = 'event' in row ? row.event : 'place' in row ? row.place : undefined;
+    const last = out.at(-1);
+    if (item && last && 'set' in last) last.set.push(item);
+    else out.push(item ? { key: `set:${row.key}`, set: [item] } : row);
+    return out;
+  }, []);
 
 const TYPING_PAUSE = 250; // ms after the last key before the search runs
 const os = process.env.EXPO_OS;
@@ -103,6 +116,7 @@ export function Search() {
   useToastClearance(nativeTabBar);
   const { now } = useWhen();
   const { age } = useAge();
+  const signals = useSignals();
   const chips = useScrollHints();
   const chipsFade = useEdgeFade(chips.more);
   const tabFocused = useTabFocused();
@@ -158,7 +172,8 @@ export function Search() {
 
   // One list like Entdecken: a heading per kind, then the feed's compact rows (a name is what people scan for here). Keys are the ids, so a card that survives the next
   // letter stays where it is and only the new ones arrive.
-  const rows: Row[] = results
+  const desk = useDesk();
+  const flat: Row[] = results
     ? [
         ...(results.events.length > 0 ? [{ key: 'events' as const }] : []),
         ...byDay(results.events),
@@ -166,6 +181,7 @@ export function Search() {
         ...results.places.map((place) => ({ key: place._id, place })),
       ]
     : [];
+  const rows = desk ? fold(flat) : flat;
   const state = !active ? 'idle' : offline ? 'offline' : results === undefined ? 'loading' : 'empty';
   // The rows of the first results arrive (stagger); a row a later letter brings only fades in.
   const [arrived, setArrived] = useState<ReadonlySet<string>>();
@@ -190,10 +206,18 @@ export function Search() {
           // A card the next letter adds or drops: a plain crossfade, no stagger per keystroke.
           <Animated.View entering={first || !top ? undefined : fadeIn} exiting={top ? fadeOut : undefined}>
             <StaggerIn index={first ? index + 1 : stagger.max} play={tabFocused}>
-              {'event' in item ? (
-                <FeedRow item={item.event} age={age} />
+              {'set' in item ? (
+                <View style={{ paddingTop: space.sm }}>
+                  <Section>
+                    {item.set.map((x) => (
+                      <CompactRow key={x._id} item={x} age={age} when="time" signal={signals.events[x._id] ?? signals.places[x._id]} />
+                    ))}
+                  </Section>
+                </View>
+              ) : 'event' in item ? (
+                <FeedRow item={item.event} age={age} signal={signals.events[item.event._id]} />
               ) : 'place' in item ? (
-                <FeedRow item={item.place} age={age} />
+                <FeedRow item={item.place} age={age} signal={signals.places[item.place._id]} />
               ) : 'day' in item ? (
                 <View style={{ paddingTop: space.sm }}>
                   <SectionHeader title={item.day} />

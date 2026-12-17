@@ -17,8 +17,10 @@ export const cleanup = internalMutation({
       ctx.db.query('auditLog').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200),
       ctx.db.query('redemptions').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200),
     ]);
-    await Promise.all([...limits, ...logs, ...redeemed].map((r) => ctx.db.delete(r._id)));
+    // The feed's anonymous outcome rows (convex/learn.ts): the fit reads the newest, nothing needs the rest.
+    const outcomes = await ctx.db.query('outcomes').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY)).take(500);
+    await Promise.all([...limits, ...logs, ...redeemed, ...outcomes].map((r) => ctx.db.delete(r._id)));
     // More left than one batch: continue right away instead of waiting a day.
-    if (limits.length === 500 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.retention.cleanup, {});
+    if (outcomes.length === 500 || limits.length === 500 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.retention.cleanup, {});
   },
 });

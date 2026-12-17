@@ -6,24 +6,24 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
+import { DealMark } from '@/components/deal-box';
 import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { DealPreview } from '@/components/preview';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatTime } from '@/utils/format';
-import { haptic } from '@/utils/haptics';
 import { endOfDay, fromHHMM, isoWeekday, nightDay, startOfDay, toHHMM } from '@/utils/manage-dates';
-import { errorText } from '@/utils/manage-error';
 
-import { DangerButton, InfoCard, PageState } from '../page';
+import { AddRow, InfoCard, PageState } from '../page';
 import { guessAgeMin } from './alcohol';
 import { tierProblems } from './program';
-import { Danger, Done, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Outcome, type Places } from './shared';
+import { Danger, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
 
 type DealData = NonNullable<FunctionReturnType<typeof api.manage.deal>>;
 type Alcohol = 0 | 16 | 18;
@@ -108,7 +108,7 @@ function DealForm({
   const updateDeal = useMutation(api.manage.updateDeal);
   const setDealStatus = useMutation(api.manage.setDealStatus);
   const deleteDeal = useMutation(api.manage.deleteDeal);
-  const { busy, error, setError, run, fail } = useRun();
+  const { busy, error, run, fail } = useRun();
   const [now] = useState(() => Date.now());
   // "Deal für heute" is for this night: after midnight that is still yesterday's date and weekday.
   const today = nightDay(now);
@@ -138,23 +138,23 @@ function DealForm({
   const [cap, setCap] = useState(source?.cap == null ? '' : String(source.cap.count));
   // The shared limit type allows 'ever'; a cap never has it (convex/manage.ts dealFields).
   const [capPeriod, setCapPeriod] = useState<'day' | 'week' | 'month'>(source?.cap?.period === 'ever' ? 'day' : (source?.cap?.period ?? 'day'));
-  const [active, setActive] = useState(existing?.status === 'active');
   const [more, setMore] = useState(!!source);
   const [preset, setPreset] = useState<string>();
   // Empty perks only turn red after the first try to save; a group size used twice shows at once.
   const [tried, setTried] = useState(false);
-  const [done, setDone] = useState<Outcome>();
   const dirty = useDirty(JSON.stringify([placeId, title, description, weekdays, fromTime, toTime, fromDate, toDate, tiers, picked, titleFree, rules, finePrint, perGuest, cap, capPeriod]));
-  const allowLeave = useLeaveGuard(dirty && !done);
+  const allowLeave = useLeaveGuard(dirty);
   const back = () => {
     allowLeave();
     router.back();
   };
 
   const formTitle = t(existing ? 'manage.content.editDeal' : tonight ? 'manage.content.tonight' : 'manage.content.newDeal');
-  if (done) return <Done title={formTitle} outcome={done} />;
 
   const alcohol = picked ?? guessAgeMin([title, description, ...tiers.map((x) => x.perk)].join(' '));
+  // The step that is open in the editor sheet.
+  const [openTier, setOpenTier] = useState<number>();
+  const editing = tiers.find((x) => x.key === openTier);
   const setTier = (key: number, patch: Partial<Tier>) => setTiers((list) => list.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const problems = tierProblems(tiers);
   const sorted = [...tiers].sort(bySize);
@@ -220,29 +220,14 @@ function DealForm({
         // A deal an admin hid is paused + rejected: for a trusted venue saving alone doesn't resubmit it, switching it on does.
         return saved.review === 'rejected' ? setDealStatus({ organizerId: org, dealId: existing._id, status: 'active' }) : saved;
       },
-      // A new deal ends on its closing page; an edit says what became of it and goes back.
+      // New or changed: the toast says what became of it, and back.
       (r) => {
-        if (!existing) return setDone(outcomeOf(r));
         back();
-        return savedText(outcomeOf(r), existing.status !== 'draft' && !rejected);
+        return savedText(outcomeOf(r), !!existing && existing.status !== 'draft' && !rejected);
       },
+      // Something of the venue's went out: the hand waves in the toast.
+      { hand: true },
     );
-  };
-  const toggle = (on: boolean) => {
-    if (!existing) return;
-    // The iOS switch brings its own haptic.
-    if (process.env.EXPO_OS !== 'ios') haptic.toggle(on);
-    setActive(on);
-    setError(undefined);
-    const fail = (e: unknown) => {
-      haptic.error();
-      setActive(!on);
-      setError(errorText(e));
-    };
-    setDealStatus({ organizerId: org, dealId: existing._id, status: on ? 'active' : 'paused' }).then((r) => {
-      // Only the plain pause can come back by itself; a deal an admin hid stays off.
-      if (!on && !r.review) offerPauseUntilMorning(existing.title, () => void setDealStatus({ organizerId: org, dealId: existing._id, status: 'paused', untilMorning: true }).catch((e) => setError(errorText(e))));
-    }, fail);
   };
   const remove = async () => {
     if (!existing) return;
@@ -288,17 +273,7 @@ function DealForm({
           action={{ label: t('manage.content.dealHowMore'), onPress: () => router.push(`/manage/${org}/guide` as Href) }}
         />
       )}
-      {existing && existing.status !== 'draft' ? (
-        <Section>
-          <SwitchRow
-            label={t('manage.content.active')}
-            // Paused until the morning: say when it comes back, instead of "until you switch it on".
-            hint={!active && existing.resumeAt ? t('manage.shell.dealResumes', { time: formatTime(existing.resumeAt) }) : t('manage.content.activeHint')}
-            value={active}
-            onValueChange={toggle}
-          />
-        </Section>
-      ) : null}
+      {/* On and off is the switch on "Heute", where it saves at once: nothing inside this form saves by itself. */}
       {!source && !tonight ? (
         <Section title={t('manage.content.presets')} footer={t('manage.content.presetsHint')}>
           <PickOne options={PRESET_CHIPS} value={preset} onChange={applyPreset} />
@@ -311,80 +286,89 @@ function DealForm({
       </Section>
       {places.length > 0 ? <PlaceChips places={places} value={placeId} onChange={setPlaceId} /> : null}
 
-      <View style={{ gap: space.md }}>
+      {/* Each step is a row with its group size; a tap opens it in the dashboard's one editor sheet. */}
+      <Section title={t('manage.content.tiers')}>
         {tiers.map((x, i) => {
           const problem = problems[i];
+          const wrong = problem === 'duplicate' ? t('manage.content.tierDuplicate') : problem === 'price' ? t('manage.content.tierPriceBad') : tried && problem === 'perk' ? t('manage.content.perkMissing') : undefined;
           return (
-            <Appear key={x.key}>
-              <Section
-                title={i === 0 ? t('manage.content.tiers') : undefined}
-                footer={problem === 'duplicate' ? t('manage.content.tierDuplicate') : problem === 'price' ? t('manage.content.tierPriceBad') : undefined}>
-                <View>
-                  <ThemedText variant="subhead" tone={problem === 'duplicate' ? 'destructive' : 'secondaryLabel'} style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
-                    {t('manage.content.groupSize')}
-                  </ThemedText>
-                  <ChoiceChips single options={sizes(x.size)} value={[x.size]} onChange={([size]) => setTier(x.key, { size })} />
-                </View>
-                <Field
-                  label={t('manage.content.perk')}
-                  value={x.perk}
-                  onChangeText={(perk) => setTier(x.key, { perk })}
-                  placeholder={t('manage.content.perkPlaceholder')}
-                  maxLength={120}
-                  error={tried && problem === 'perk' ? t('manage.content.perkMissing') : undefined}
-                />
-                {existing ? null : (
-                  <View>
-                    <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
-                      {t('manage.content.perkExamples')}
-                    </ThemedText>
-                    <PickOne options={PERK_CHIPS} value={PERK_CHIPS.find((c) => c.value === x.perk)?.value} onChange={(perk) => setTier(x.key, { perk: perk ?? '' })} />
-                  </View>
-                )}
-                <Field
-                  label={t('manage.content.condition')}
-                  value={x.condition}
-                  onChangeText={(condition) => setTier(x.key, { condition })}
-                  placeholder={t('manage.content.conditionPlaceholder')}
-                  hint={t('manage.content.conditionHint')}
-                  maxLength={80}
-                />
-                {alcohol ? (
-                  <Field
-                    label={t('manage.content.perkFree')}
-                    value={x.perkFree}
-                    onChangeText={(perkFree) => setTier(x.key, { perkFree })}
-                    placeholder={t('manage.content.perkFreePlaceholder')}
-                    maxLength={120}
-                  />
-                ) : null}
-                {more ? <MoneyField label={t('manage.content.tierPrice')} cents={x.price} onChange={(price) => setTier(x.key, { price })} /> : null}
-                {more ? <MoneyField label={t('manage.content.tierRegular')} cents={x.regularPrice} onChange={(regularPrice) => setTier(x.key, { regularPrice })} /> : null}
-                {tiers.length > 1 ? (
-                  <DangerButton label={t('manage.content.removeTier')} onPress={() => setTiers((list) => list.filter((y) => y.key !== x.key))} />
-                ) : null}
-              </Section>
-            </Appear>
+            <ListRow
+              key={x.key}
+              leading={<DealMark minGroupSize={x.size} />}
+              title={x.perk.trim() || t('manage.content.perk')}
+              subtitle={wrong ?? (x.condition.trim() || undefined)}
+              badge={wrong ? { label: t('manage.content.tierFix'), tone: 'default' } : undefined}
+              onPress={() => setOpenTier(x.key)}
+            />
           );
         })}
-        {/* Both buttons come and go with the tiers above, and glide when one is added or removed. */}
-        {inOrder ? null : (
-          <Appear>
-            <Button variant="tonal" icon="filter" label={t('manage.content.sortTiers')} onPress={() => setTiers(sorted)} />
-          </Appear>
-        )}
         {tiers.length < MAX_TIERS ? (
-          <Appear>
-            <Button
-              variant="tonal"
-              icon="add"
-              label={t('manage.content.addTier')}
-              // The next bigger group: two more than the biggest so far.
-              onPress={() => setTiers((list) => [...list, { key: nextKey, size: Math.min(50, Math.max(...list.map((y) => y.size)) + 2), perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }])}
-            />
-          </Appear>
+          <AddRow
+            label={t('manage.content.addTier')}
+            // The next bigger group: two more than the biggest so far. It opens at once: a step without a perk is no step.
+            onPress={() => {
+              setTiers((list) => [...list, { key: nextKey, size: Math.min(50, Math.max(...list.map((y) => y.size)) + 2), perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }]);
+              setOpenTier(nextKey);
+            }}
+          />
         ) : null}
-      </View>
+      </Section>
+      {/* Comes and goes with the order of the steps above. */}
+      {inOrder ? null : (
+        <Appear>
+          <Button variant="tonal" icon="filter" label={t('manage.content.sortTiers')} onPress={() => setTiers(sorted)} />
+        </Appear>
+      )}
+      {editing ? (
+        // Changes land in the form's draft as they are typed: nothing is saved until the form is.
+        <RouteSheet onClose={() => setOpenTier(undefined)}>
+          <Sheet
+            title={editing.perk.trim() || t('manage.content.perk')}
+            actions={
+              <>
+                <Button label={t('common.done')} onPress={() => setOpenTier(undefined)} />
+                {tiers.length > 1 ? (
+                  <Button
+                    variant="plain"
+                    tone="destructive"
+                    icon="trash"
+                    label={t('manage.content.removeTier')}
+                    onPress={() => {
+                      setTiers((list) => list.filter((y) => y.key !== editing.key));
+                      setOpenTier(undefined);
+                    }}
+                  />
+                ) : null}
+              </>
+            }>
+            <Section title={t('manage.content.groupSize')}>
+              <ChoiceChips single options={sizes(editing.size)} value={[editing.size]} onChange={([size]) => setTier(editing.key, { size })} />
+            </Section>
+            <Section>
+              <Field label={t('manage.content.perk')} value={editing.perk} onChangeText={(perk) => setTier(editing.key, { perk })} placeholder={t('manage.content.perkPlaceholder')} maxLength={120} />
+              {existing ? null : (
+                <View>
+                  <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
+                    {t('manage.content.perkExamples')}
+                  </ThemedText>
+                  <PickOne options={PERK_CHIPS} value={PERK_CHIPS.find((c) => c.value === editing.perk)?.value} onChange={(perk) => setTier(editing.key, { perk: perk ?? '' })} />
+                </View>
+              )}
+              <Field
+                label={t('manage.content.condition')}
+                value={editing.condition}
+                onChangeText={(condition) => setTier(editing.key, { condition })}
+                placeholder={t('manage.content.conditionPlaceholder')}
+                hint={t('manage.content.conditionHint')}
+                maxLength={80}
+              />
+              {alcohol ? <Field label={t('manage.content.perkFree')} value={editing.perkFree} onChangeText={(perkFree) => setTier(editing.key, { perkFree })} placeholder={t('manage.content.perkFreePlaceholder')} maxLength={120} /> : null}
+              {more ? <MoneyField label={t('manage.content.tierPrice')} cents={editing.price} onChange={(price) => setTier(editing.key, { price })} /> : null}
+              {more ? <MoneyField label={t('manage.content.tierRegular')} cents={editing.regularPrice} onChange={(regularPrice) => setTier(editing.key, { regularPrice })} /> : null}
+            </Section>
+          </Sheet>
+        </RouteSheet>
+      ) : null}
 
       <Section title={t('manage.content.alcoholQuestion')} footer={t('manage.content.alcoholHint')}>
         <ChoiceChips single options={ALCOHOL} value={alcohol === undefined ? [] : [alcohol]} onChange={([next]) => setPicked(next)} />

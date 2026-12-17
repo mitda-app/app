@@ -1,0 +1,369 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Guest side, round 1: one mould for the app and the web, phone and desk</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 1, 2026-12-16. Owner: do for the guest side what mein-place-rework.html and admin-rework-3.html did, on phone and web,
+     with the behaviour principles named. Basis: a code read of every guest screen plus screenshots of the web build. Not built yet. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.66);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--red:#C8102E;
+     font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* shared parts, as in mein-place-rework.html */
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--plum);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px;overflow:hidden;text-overflow:ellipsis}
+  .r>.ic.ch{color:var(--l3);font-size:18px} .r.sel{background:var(--fill)}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .pic{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} .pic2{background:linear-gradient(135deg,#9DB8FF,#004AFD)} .pic3{background:linear-gradient(135deg,#FFE9A3,#D99A00)} .pic4{background:linear-gradient(135deg,#C6F0D6,#1F8F5F)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.deal{background:var(--plum);color:#fff}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px} .pill.rnd{width:40px;padding:0;justify-content:center}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip.on{background:var(--ink);color:#FFF0F8} .chip.ico{width:34px;padding:0;justify-content:center}
+  .empty{margin:0 14px;border-radius:24px;background:var(--sf);padding:18px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px} .empty img{width:84px;height:84px;object-fit:contain} .empty b{font-size:16.5px} .empty p{margin:0 0 10px;font-size:14px;color:var(--l2)}
+  .rm{text-align:center;color:var(--red);font-weight:600;font-size:14.5px;margin-top:14px}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:rgba(255,252,253,.94);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .sp{flex:1} .dock.two{flex-wrap:wrap} .dock.two .proof{width:100%;padding:0 2px 2px} .dock.two .pill:last-child{flex:1;justify-content:center}
+  .toast{position:absolute;height:50px;border-radius:99px;background:#fff;color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none;padding-left:14px}
+
+  /* guest parts */
+  .faces{display:inline-flex;flex:none} .faces i{width:24px;height:24px;border-radius:50%;border:2px solid var(--flamingo);margin-left:-7px;display:block} .faces i:first-child{margin-left:0}
+  .f1{background:radial-gradient(circle at 40% 35%,#FF8A4C,#E8591C)} .f2{background:radial-gradient(circle at 40% 35%,#FFD84C,#D99A00)} .f3{background:radial-gradient(circle at 40% 35%,#4CC98A,#1F8F5F)}
+  .proof{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--l2);min-width:0} .proof span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden;position:relative} .card .im{height:132px} .card .bo{padding:11px 14px 13px} .card b{font-size:17px;line-height:1.2;display:block} .card .me{font-size:13.5px;color:var(--l2);margin-top:2px}
+  .card .plus{position:absolute;right:12px;bottom:14px;width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 6px rgba(42,10,30,.12)}
+  .hem{background:var(--plum);color:#fff;padding:8px 14px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px} .hem b{font:800 15px Unbounded,system-ui;display:inline}
+  .rail2{display:flex;gap:10px;margin:0 14px;overflow:hidden} .rail2 .card{margin:0;width:190px;flex:none} .rail2 .card .im{height:104px} .rail2 .card b{font-size:15px}
+  .story{margin:14px 14px 0;border-radius:24px;background:linear-gradient(160deg,#FAC7E1,#E9A3C9);padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px} .story img{width:44px;height:44px;object-fit:contain;flex:none} .story div{flex:1;min-width:0;font-size:13.5px;line-height:1.3} .story b{display:block;font-size:15px}
+  .tray{position:absolute;left:10px;right:10px;bottom:80px;height:54px;border-radius:27px;background:var(--ink);color:#FFF0F8;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.25)} .tray small{display:block;font-weight:500;font-size:12px;opacity:.75} .tray .sp{flex:1}
+  .trk{display:flex;gap:4px} .trk i{width:22px;height:6px;border-radius:3px;background:rgba(255,240,248,.28);display:block} .trk i.on{background:#FAC7E1} .trk.dk i{background:var(--fill)} .trk.dk i.on{background:var(--plum)}
+  .hero{height:210px;position:relative} .hero .gb{position:absolute;top:14px} .tb{background:#FFE9A3;padding:14px 16px 16px} .tb .ey{font-size:12.5px;font-weight:700;letter-spacing:.02em} .tb h3{font:800 24px/1.08 Unbounded,system-ui;letter-spacing:-.02em;margin:4px 0 6px} .tb .me{font-size:14px;font-weight:600}
+  .qa4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 14px 0} .qa4 div{background:var(--sf);border-radius:16px;padding:9px 4px;text-align:center;font-size:12px;font-weight:600} .qa4 .ic{display:block;margin:0 auto 3px;font-size:22px}
+  .deal{margin:0 14px;border-radius:24px;overflow:hidden;background:var(--sf)} .deal .top{background:var(--plum);color:#fff;padding:12px 14px} .deal .top b{font:800 17px Unbounded,system-ui;display:block} .deal .top small{font-size:13px;opacity:.9} .deal .lad{padding:11px 14px 13px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .web{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--sep);font:800 17px Unbounded,system-ui;letter-spacing:-.03em} .web img{width:24px;height:24px} .web .sp{flex:1} .web .pill{height:34px;font:700 13.5px system-ui;letter-spacing:0}
+  .foot{border-top:1px solid var(--sep);padding:14px 16px;font-size:12.5px;color:var(--l2);display:flex;gap:14px;align-items:center} .foot b{font:800 14px Unbounded,system-ui;color:var(--label);letter-spacing:-.03em}
+
+  /* phone */
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:150px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center;position:relative} .gb.act{background:var(--blue);color:#fff}
+  .tabs{position:absolute;left:10px;right:10px;bottom:10px;height:62px;border-radius:31px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;font-size:11px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:48px;padding:2px 0}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 18px} .sheet .grp{margin:0 0 12px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 2px 6px}
+  .note{font-size:13px;color:var(--l2);margin:0 2px 12px;line-height:1.4}
+
+  /* desk: drawn at 1040, shrunk to fit the chat, full size in a wide window */
+  .desk{width:1040px;height:680px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:200px 380px 1fr;position:relative}
+  @media (min-width:1100px){.desk{zoom:1}}
+  .rail{background:var(--sf);padding:16px 10px;display:flex;flex-direction:column;gap:2px} .rail .wm{font:800 19px Unbounded,system-ui;letter-spacing:-.03em;padding:2px 10px 14px;display:flex;align-items:center;gap:8px} .rail .wm img{width:26px;height:26px}
+  .rail .se{height:38px;border-radius:99px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:14px;margin-bottom:12px}
+  .rail a{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:14px;font-weight:600;font-size:14.5px;color:var(--l2)} .rail a.on{background:var(--ink);color:#FFF0F8} .rail a u{margin-left:auto;text-decoration:none;min-width:22px;height:22px;border-radius:11px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .rail .gap{flex:1}
+  .rail .mini{border-radius:18px;background:var(--ink);color:#FFF0F8;padding:11px 12px;font-size:13px;font-weight:700;margin-bottom:8px} .rail .mini small{display:block;font-weight:500;opacity:.75;margin:1px 0 8px}
+  .rail .get{border-radius:18px;background:#fff;padding:11px 12px;font-size:12.5px;color:var(--l2);line-height:1.35} .rail .get b{display:block;color:var(--label);font-size:13.5px}
+  .list{border-right:1px solid var(--sep);overflow:hidden;position:relative} .list .disp{padding-top:22px}
+  .pane{position:relative;overflow:hidden} .pane .in{max-width:620px;margin:0 auto;padding-bottom:90px}
+  .pane .hero{height:190px;margin:14px 14px 0;border-radius:24px} .pane .tb{margin:0 14px;border-radius:0 0 24px 24px} .pane .hero{border-radius:24px 24px 0 0}
+  .wide{grid-template-columns:1fr;grid-template-rows:auto 1fr auto} .wide .web{height:60px;padding:0 max(24px,calc(50% - 470px))} .wide .foot{padding:14px max(24px,calc(50% - 470px))}
+  .wide .body{display:grid;grid-template-columns:1fr 330px;gap:22px;max-width:940px;width:100%;margin:0 auto;padding:18px 0 0;overflow:hidden} .wide .body .grp,.wide .body .deal,.wide .body .qa4{margin-left:0;margin-right:0} .wide .body .h{margin-left:2px}
+  .side{border-radius:24px;background:var(--sf);padding:14px;align-self:start} .side .pill{margin-top:8px}
+
+  /* one of each */
+  .kit{max-width:692px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border-radius:22px;background:var(--bg);color:var(--label);border:1px solid var(--sep);padding:14px 0 16px} .box .grp,.box .empty{margin-left:12px;margin-right:12px}
+  .box h4{font:700 12.5px system-ui;margin:0 14px 10px;color:var(--l2)} .box h4 b{color:var(--label)}
+  .old{margin:0 12px 10px;display:flex;flex-direction:column;gap:5px} .old div{display:flex;align-items:center;gap:8px;min-height:32px;border-radius:11px;background:var(--sf);padding:4px 10px;font-size:12.5px;color:var(--l2)} .old .ic{font-size:16px}
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{font-weight:600;width:24%} table.v td:nth-child(2){color:var(--muted-foreground,color-mix(in srgb,CanvasText 62%,Canvas));width:34%}
+  @media (max-width:700px){.kit{grid-template-columns:1fr}}
+</style>
+
+<div class="m">
+
+<h2 class="sec">1 · The tabs: one way to open, the evening first</h2>
+<p class="lead">Today each tab opens its own way: "Heute Abend." with a full stop, "Pläne" without, Konto with no title; block titles come in six styles; rows lead with a grey glyph; a new guest's first screen is a poster and the first event is below the fold. New: <b>title as a sentence, one status line, at most one small card, then titled blocks</b>, the same mould Mein Place has. The status line says what is on before anyone scrolls.</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Entdecken</b> · new guest, one thing in the plan</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"></div>
+      <div class="disp">Heute Abend.</div>
+      <div class="st"><i></i>14 Sachen · 3 mit Deal · 3°, wolkig</div>
+      <div class="chips"><span class="chip ico"><span class="ic">tune</span></span><span class="chip ico"><span class="ic">location_on</span></span><span class="chip on">Heute</span><span class="chip">Morgen</span><span class="chip">Wochenende</span></div>
+      <div class="story"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""><div><b>Neu hier?</b>Sammeln, Link schicken, abstimmen.</div><span class="pill q">So geht’s</span></div>
+      <div class="h">Jetzt gleich</div>
+      <div class="card"><div class="im pic3" style="height:84px"></div><div class="bo"><b>Kneipenquiz</b><div class="me">20:00 · Weltecho</div><div class="proof" style="margin-top:6px"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Lena und Max sind dabei</span></div></div><div class="plus"><span class="ic">add</span></div></div>
+      <div class="h">Mit Gruppen-Deal <small>Alle</small></div>
+      <div class="rail2">
+        <div class="card"><div class="im pic"></div><div class="bo"><b>Maroon Bar</b><div class="me">Offen bis 1 Uhr</div></div><div class="hem"><b>4+</b>Runde Shots</div></div>
+        <div class="card"><div class="im pic2"></div><div class="bo"><b>Satir</b><div class="me">Offen bis 1 Uhr</div></div><div class="hem"><b>4+</b>Eintritt frei</div></div>
+      </div>
+    </div>
+    <div class="tray"><div>1 im Plan<small>Noch 1, dann abstimmen</small></div><span class="sp"></span><span class="trk"><i class="on"></i><i></i></span><span class="pill rnd q"><span class="ic">arrow_forward</span></span></div>
+    <div class="tabs"><div class="on"><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div><div><span class="ic">search</span>Suche</div></div></div>
+    <p class="fx"><b>The first event is on the first screen.</b> The welcome poster becomes one card with one step. The plan bar always says what is missing, on every tab that has a "+".</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Pläne</b> · something needs you</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="sp"></span><span class="gb act"><span class="ic">add</span></span></div>
+      <div class="disp">Pläne.</div>
+      <div class="st"><i></i>1 braucht dich · Freitag steht</div>
+      <div class="h">Braucht dich</div>
+      <div class="grp">
+        <div class="r"><div class="t pic3"></div><div class="tx">Freitagabend<small>3 von 5 haben abgestimmt</small></div><span class="faces" style="--flamingo:#F5EFF2"><i class="f1"></i><i class="f2"></i><i class="f3"></i></span></div>
+        <div style="display:flex;gap:8px;padding:2px 12px 12px"><span class="pill" style="flex:1;justify-content:center">Festmachen</span><span class="pill q rnd"><span class="ic">ios_share</span></span></div>
+      </div>
+      <div class="h">Steht</div>
+      <div class="grp">
+        <div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">Kneipenquiz<small>Weltecho · in 2 Tagen</small></div><span class="bd live">Steht</span></div>
+        <div class="hem"><b>4+</b><span style="white-space:nowrap;flex:1">Noch 1, dann: Pitcher</span><span class="trk"><i class="on" style="width:14px"></i><i class="on" style="width:14px"></i><i class="on" style="width:14px"></i><i style="width:14px"></i></span></div>
+      </div>
+      <div class="h">Deins</div>
+      <div class="grp">
+        <div class="r"><div class="t p"><span class="ic">bookmark</span></div><div class="tx">Gemerkt<small>4 Sachen, 1 davon heute</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t gr"><span class="ic">group</span></div><div class="tx">Deine Crew<small>Lena, Max und 3 andere</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t v"><span class="ic">shuffle</span></div><div class="tx">Überrasch mich<small>Ein Abend, den wir aussuchen</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div class="on"><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div><div><span class="ic">search</span>Suche</div></div></div>
+    <p class="fx">The card that asks for something has <b>the one blue button</b>; today "Link teilen", "Festmachen" and the bin all weigh the same. "Neu" is the blue "+" in the bar on every platform. The deal keeps counting after the plan is fixed.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Konto</b> · signed in</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"></div>
+      <div class="disp">Lena ist mitda.</div>
+      <div class="st"><i></i>Seit März · 7 Places besucht</div>
+      <div class="h">Du</div>
+      <div class="grp">
+        <div class="r"><div class="t y"><span class="ic">person</span></div><div class="tx">Für dich<small>Interessen, Alter, Zuhause</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t gr"><span class="ic">group</span></div><div class="tx">Deine Crew<small>5 Leute</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t o"><span class="ic">notifications</span></div><div class="tx">Mitteilungen<small>Pläne, Places, Drop</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="h">Dein Revier</div>
+      <div class="grp"><div class="r"><div class="t b"><span class="ic">location_city</span></div><div class="tx">7 von 42 Places<small>Zuletzt: Weltecho</small></div><span class="ic ch">chevron_right</span></div></div>
+      <div class="h">mitda</div>
+      <div class="grp">
+        <div class="r"><div class="t p"><span class="ic">chat</span></div><div class="tx">Feedback an uns<small>Was fehlt, was nervt</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t v"><span class="ic">settings</span></div><div class="tx">Einstellungen<small>App, Sprache, deine Daten</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t n"><span class="ic">storefront</span></div><div class="tx">Das ist mein Place</div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="rm" style="color:var(--l2)">Abmelden</div>
+    </div>
+    <div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div class="on"><span class="ic">account_circle</span>Konto</div><div><span class="ic">search</span>Suche</div></div></div>
+    <p class="fx">13 rows in five untitled groups become <b>three titled blocks</b>, each row with a tile whose colour means its kind. The skyline with the lit windows stays as the foot. A guest keeps the sign-in poster on top.</p>
+  </div>
+</div>
+
+<h2 class="sec">2 · An opened event or place: the decision under the thumb</h2>
+<p class="lead">The event and place pages are the best-kept part already (one chapter style, fixed quick actions). What is missing is the last step: the pinned bar says "In den Plan" and nothing else, saving ends on an icon swap, and round, list, Drop and Überrasch mich each put their main action somewhere else. New: <b>every opened thing has one pinned bar: who is in or what is missing, then the one blue button.</b></p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Event</b> · two of the crew are in, deal needs four</p>
+    <div class="ph"><div class="scr">
+      <div class="hero pic3"><span class="gb" style="left:14px"><span class="ic">arrow_back</span></span><span class="gb" style="right:14px"><span class="ic">more_horiz</span></span></div>
+      <div class="tb"><div class="ey">QUIZ · HEUTE</div><h3>Kneipenquiz</h3><div class="me">20:00 Uhr · Weltecho · Eintritt frei</div></div>
+      <div class="qa4"><div><span class="ic">directions</span>Route</div><div><span class="ic">add_circle</span>Folgen</div><div><span class="ic">event</span>Kalender</div><div><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="h">Der Deal</div>
+      <div class="deal"><div class="top"><b>4+ · 1 Pitcher aufs Haus</b><small>Heute bis 22 Uhr · noch 6 übrig</small></div><div class="lad"><span class="trk dk"><i class="on"></i><i class="on"></i><i></i><i></i></span>Ihr seid 2. Noch 2, dann gilt er.</div></div>
+      <div class="h">Der Abend</div>
+      <div class="grp">
+        <div class="r"><div class="t b"><span class="ic">location_on</span></div><div class="tx">Weltecho<small>Annaberger Str. 24 · 12 Min.</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t v"><span class="ic">train</span></div><div class="tx">Letzte Bahn heim<small>0:12 Uhr ab Zentralhaltestelle</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="dock two"><div class="proof" style="--flamingo:#fff"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Lena und Max sind dabei</span></div><span class="pill q rnd"><span class="ic">bookmark</span></span><span class="pill"><span class="ic">add</span>In den Plan</span></div></div>
+    <p class="fx">The line over the buttons is never empty when we know something true: crew names, "Noch 2, dann gilt der Deal", "Fängt in 40 Min. an". Nothing known, nothing shown. No counts of strangers.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>After a tap</b> · the ending is said</p>
+    <div class="ph"><div class="scr">
+      <div class="hero pic3"><span class="gb" style="left:14px"><span class="ic">arrow_back</span></span><span class="gb" style="right:14px"><span class="ic">more_horiz</span></span></div>
+      <div class="tb"><div class="ey">QUIZ · HEUTE</div><h3>Kneipenquiz</h3><div class="me">20:00 Uhr · Weltecho · Eintritt frei</div></div>
+      <div class="qa4"><div><span class="ic">directions</span>Route</div><div><span class="ic">add_circle</span>Folgen</div><div><span class="ic">event</span>Kalender</div><div><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="h">Der Deal</div>
+      <div class="deal"><div class="top"><b>4+ · 1 Pitcher aufs Haus</b><small>Heute bis 22 Uhr · noch 6 übrig</small></div><div class="lad"><span class="trk dk"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>Ihr seid 3. Noch 1, dann gilt er.</div></div>
+    </div>
+    <div class="toast" style="left:14px;right:14px;bottom:112px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">Im Plan. Noch 1 dazu.<u>Zurück</u></div>
+    <div class="dock two"><div class="proof" style="--flamingo:#fff"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Du, Lena und Max seid dabei</span></div><span class="pill q rnd"><span class="ic">bookmark</span></span><span class="pill q"><span class="ic">check</span>Im Plan</span></div></div>
+    <p class="fx">Every commit answers in the same place: the toast says <b>what happened and what is next</b>, with "Zurück". Saving says where it went ("Gemerkt. Liegt in Pläne."). A returning sign-in says "Da bist du wieder, Lena."</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>A sheet</b> · one button, nothing under it</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"></div><div class="disp">Heute Abend.</div><div class="st"><i></i>14 Sachen · 3 mit Deal</div>
+    </div><div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="sh">Dein Plan.</div>
+      <div class="note">Schick den Link in eure Gruppe. Abstimmen geht ohne App und ohne Konto.</div>
+      <div class="grp">
+        <div class="r"><div class="t pic3"></div><div class="tx">Kneipenquiz<small>20:00 · Weltecho</small></div><span class="bd deal">4+</span></div>
+        <div class="r"><div class="t pic"></div><div class="tx">Maroon Bar<small>Offen bis 1 Uhr</small></div><span class="bd deal">4+</span></div>
+        <div class="r"><div class="t n"><span class="ic">add</span></div><div class="tx" style="color:var(--l2);font-weight:500">Noch was dazu<small>Bis zu 5</small></div></div>
+      </div>
+      <span class="pill w"><span class="ic">ios_share</span>Link teilen</span>
+      <div class="rm">Plan leeren</div>
+    </div></div>
+    <p class="fx">The guest side already runs on the real sheet. What changes: <b>the explaining line sits above the button, never under it</b> (five sheets have a footnote below), one label for "save" instead of ten, and removing is always the red line last.</p>
+  </div>
+</div>
+
+<h2 class="sec">3 · At the desk: the web app gets a frame</h2>
+<p class="lead">Today the web app on a laptop is the phone page in a 720 px column: a phone tab bar across the bottom of a 1440 px screen, an app banner across the top, and an event opens as a full page so the list is gone. New: <b>rail, list, pane</b>, the frame the admin area has. The rail carries the plan and the way to the app; a picked event opens beside the list; the map takes the list's and the pane's room.</p>
+
+<p class="cap"><b>Entdecken at the desk</b> · an event is picked</p>
+<div class="desk">
+  <div class="rail">
+    <div class="wm"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+    <div class="se"><span class="ic">search</span>Events und Places</div>
+    <a class="on"><span class="ic">explore</span>Entdecken</a>
+    <a><span class="ic">map</span>Karte</a>
+    <a><span class="ic">waving_hand</span>Pläne<u>1</u></a>
+    <a><span class="ic">account_circle</span>Konto</a>
+    <div class="gap"></div>
+    <div class="mini">1 im Plan<small>Noch 1, dann abstimmen</small><span class="trk"><i class="on"></i><i></i></span></div>
+    <div class="get"><b>mitda aufs Handy</b>Deals einlösen und Bescheid kriegen.</div>
+  </div>
+  <div class="list">
+    <div class="disp">Heute Abend.</div>
+    <div class="st"><i></i>14 Sachen · 3 mit Deal · 3°, wolkig</div>
+    <div class="chips"><span class="chip ico"><span class="ic">tune</span></span><span class="chip on">Heute</span><span class="chip">Morgen</span><span class="chip">Wochenende</span><span class="chip">Fr.</span></div>
+    <div class="h">Jetzt gleich</div>
+    <div class="grp">
+      <div class="r sel"><div class="t pic3"></div><div class="tx">Kneipenquiz<small>20:00 · Weltecho · mit Lena, Max</small></div><span class="bd deal">4+</span></div>
+      <div class="r"><div class="t pic2"></div><div class="tx">Umsonst &amp; Drinnen<small>18:00 · Café im Weltecho</small></div><span class="ic ch">add_circle</span></div>
+      <div class="r"><div class="t pic4"></div><div class="tx">Jazz im Keller<small>21:00 · Aaltra</small></div><span class="ic ch">add_circle</span></div>
+    </div>
+    <div class="h">Mit Gruppen-Deal <small>Alle</small></div>
+    <div class="grp">
+      <div class="r"><div class="t pic"></div><div class="tx">Maroon Bar<small>Offen bis 1 Uhr · Runde Shots</small></div><span class="bd deal">4+</span></div>
+      <div class="r"><div class="t pic2"></div><div class="tx">Satir<small>Offen bis 1 Uhr · Eintritt frei</small></div><span class="bd deal">4+</span></div>
+    </div>
+  </div>
+  <div class="pane">
+    <div class="in">
+      <div class="hero pic3"></div>
+      <div class="tb"><div class="ey">QUIZ · HEUTE</div><h3>Kneipenquiz</h3><div class="me">20:00 Uhr · Weltecho · Eintritt frei</div></div>
+      <div class="qa4"><div><span class="ic">directions</span>Route</div><div><span class="ic">add_circle</span>Folgen</div><div><span class="ic">event</span>Kalender</div><div><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="h">Der Deal</div>
+      <div class="deal"><div class="top"><b>4+ · 1 Pitcher aufs Haus</b><small>Heute bis 22 Uhr · noch 6 übrig</small></div><div class="lad"><span class="trk dk"><i class="on"></i><i class="on"></i><i></i><i></i></span>Ihr seid 2. Noch 2, dann gilt er.</div></div>
+    </div>
+    <div class="dock"><div class="proof" style="--flamingo:#fff"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Lena und Max sind dabei</span></div><span class="sp"></span><span class="pill q"><span class="ic">bookmark</span>Merken</span><span class="pill"><span class="ic">add</span>In den Plan</span></div>
+  </div>
+</div>
+<p class="fx" style="max-width:692px;margin:8px auto 0">Below 1000 px the page is the phone page, as now. Nothing picked: the pane shows the first event of the list, so the right half is never empty. Sheets open as a dialog of about 480 px instead of a 720 px card.</p>
+
+<h2 class="sec">4 · Pages from a link: one top, one way on, one foot</h2>
+<p class="lead">A friend's link is where most people meet mitda first. Today these pages have five different tops (an event opened cold has a back arrow and no name at all), four footers, seven "get the app" variants, and a dead link is a grey glyph in an empty screen. New: <b>every public page has the same top (wordmark, one button), the same foot, and a next step.</b></p>
+
+<p class="cap"><b>An event opened from a link, at the desk</b></p>
+<div class="desk wide" style="height:560px">
+  <div class="web"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda<span class="sp"></span><span style="font:600 14px system-ui;letter-spacing:0;color:var(--l2)">Was geht heute?</span><span class="pill">App holen</span></div>
+  <div class="body">
+    <div>
+      <div class="hero pic3" style="height:170px;border-radius:24px 24px 0 0"></div>
+      <div class="tb" style="border-radius:0 0 24px 24px"><div class="ey">QUIZ · HEUTE</div><h3>Kneipenquiz</h3><div class="me">20:00 Uhr · Weltecho · Eintritt frei</div></div>
+      <div class="qa4"><div><span class="ic">directions</span>Route</div><div><span class="ic">add_circle</span>Folgen</div><div><span class="ic">event</span>Kalender</div><div><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="h">Der Abend</div>
+      <div class="grp"><div class="r"><div class="t b"><span class="ic">location_on</span></div><div class="tx">Weltecho<small>Annaberger Str. 24</small></div><span class="ic ch">chevron_right</span></div></div>
+    </div>
+    <div>
+      <div class="deal" style="margin:0 0 12px"><div class="top"><b>4+ · 1 Pitcher aufs Haus</b><small>Heute bis 22 Uhr · noch 6 übrig</small></div><div class="lad">Ab vier Leuten. Frag deine Gruppe.</div></div>
+      <div class="side"><b style="font-size:15.5px">Mit wem gehst du hin?</b><div class="note" style="margin:3px 0 0">Schick es in eure Gruppe. Abstimmen geht ohne App und ohne Konto.</div><span class="pill w"><span class="ic">add</span>In den Plan</span><span class="pill q w"><span class="ic">bookmark</span>Merken</span></div>
+    </div>
+  </div>
+  <div class="foot"><b>mitda</b><span>Rausgehen. Mit deinen Leuten.</span><span style="margin-left:auto">Für Places · Über uns · Datenschutz · Impressum</span></div>
+</div>
+
+<div class="rowx" style="margin-top:22px">
+  <div class="col"><p class="cap"><b>The same page on a phone</b></p>
+    <div class="ph"><div class="web"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda<span class="sp"></span><span class="pill">App holen</span></div>
+      <div class="hero pic3" style="height:150px"></div>
+      <div class="tb"><div class="ey">QUIZ · HEUTE</div><h3>Kneipenquiz</h3><div class="me">20:00 Uhr · Weltecho · Eintritt frei</div></div>
+      <div class="qa4"><div><span class="ic">directions</span>Route</div><div><span class="ic">add_circle</span>Folgen</div><div><span class="ic">event</span>Kalender</div><div><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="h">Der Deal</div>
+      <div class="deal"><div class="top"><b>4+ · 1 Pitcher aufs Haus</b><small>Heute bis 22 Uhr · noch 6 übrig</small></div></div>
+      <div class="dock"><div class="proof"><span>Ohne App, ohne Konto</span></div><span class="sp"></span><span class="pill"><span class="ic">add</span>In den Plan</span></div></div>
+    <p class="fx">The top bar replaces the grey banner strip: the wordmark goes home, the button is the one way to the app. Inside the app the page keeps its native bar.</p>
+  </div>
+  <div class="col"><p class="cap"><b>A dead link</b></p>
+    <div class="ph"><div class="web"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda<span class="sp"></span><span class="pill">App holen</span></div>
+      <div class="empty" style="margin-top:110px;background:none"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheeky-blob.png" alt="" style="width:120px;height:120px"><b style="font:800 21px/1.15 Unbounded,system-ui;letter-spacing:-.02em">Die Abstimmung ist durch.</b><p>Der Link gilt nicht mehr. Heute Abend ist trotzdem was los.</p><span class="pill">Was geht heute?</span></div>
+      <div class="foot" style="position:absolute;left:0;right:0;bottom:0"><b>mitda</b><span>Über uns · Datenschutz</span></div></div>
+    <p class="fx">One look for every missing or expired page: a friend, a sentence in our voice, the way to tonight. The venue link leaves this page; the person came from a friend.</p>
+  </div>
+  <div class="col"><p class="cap"><b>Nothing there yet</b> · in the app</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="gb"><span class="ic">arrow_back</span></span><b style="margin-left:6px">Gemerkt</b></div>
+      <div class="empty" style="margin-top:60px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""><b>Noch nichts gemerkt.</b><p>Tipp zweimal auf ein Bild, dann liegt es hier.</p><span class="pill">Was geht heute?</span></div>
+      <div class="h">Suche, ohne Eingabe</div>
+      <div class="grp">
+        <div class="r"><div class="t y"><span class="ic">quiz</span></div><div class="tx">Kneipenquiz<small>3 diese Woche</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t p"><span class="ic">mic</span></div><div class="tx">Karaoke<small>Heute im Flowerpower</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div></div>
+    <p class="fx">Six looks for "empty" become one: a friend, a line, one step. The grey glyph stays for errors and no connection only. Search suggestions say what a tap finds.</p>
+  </div>
+</div>
+
+<h2 class="sec">5 · One of each</h2>
+<p class="lead">What the code read found, and the one answer. Left in each box is today, right below it is the part that replaces it.</p>
+<div class="kit">
+  <div class="box"><h4><b>Block titles</b> · 6 looks today</h4>
+    <div class="old"><div>display small · title · headline in a section · bare headline · "PlacesHeader" · none</div></div>
+    <div class="h" style="margin-top:6px">Mit Gruppen-Deal <small>Alle</small></div>
+    <div class="grp"><div class="r"><div class="t pic"></div><div class="tx">Maroon Bar<small>Offen bis 1 Uhr</small></div><span class="bd deal">4+</span></div></div>
+  </div>
+  <div class="box"><h4><b>What a row leads with</b> · 5 looks today</h4>
+    <div class="old"><div><span class="ic">shuffle</span>grey tile · plain glyph · category stub · thumb · faces</div></div>
+    <div class="grp">
+      <div class="r"><div class="t pic3"></div><div class="tx">A thing with a picture</div></div>
+      <div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">A thing with a time</div></div>
+      <div class="r"><div class="t v"><span class="ic">shuffle</span></div><div class="tx">A way on: a tile in its colour</div></div>
+    </div>
+  </div>
+  <div class="box"><h4><b>The main action</b> · 5 places today</h4>
+    <div class="old"><div>pinned bar · inline button · in the header · in the content · none</div></div>
+    <div style="position:relative;height:66px;margin:0 12px;border-radius:18px;overflow:hidden;border:1px solid var(--sep)"><div class="dock" style="border-top:0"><div class="proof" style="--flamingo:#fff"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Wer dabei ist</span></div><span class="sp"></span><span class="pill">Der Schritt</span></div></div>
+  </div>
+  <div class="box"><h4><b>After a save</b> · 4 endings today</h4>
+    <div class="old"><div>toast and back · silent back · a done page · on to another page</div></div>
+    <div style="position:relative;height:60px;margin:0 12px"><div class="toast" style="left:0;right:0;top:4px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">Was war, was kommt.<u>Zurück</u></div></div>
+  </div>
+</div>
+
+<h2 class="sec">6 · The behaviour principles, and where each one lands</h2>
+<p class="lead">Every one keeps the house rules: no invented waiting, no fake scarcity, no public low counts, nothing that is not true for this person right now. Most of these are open items in <b>PSYCHOLOGY.md</b>; this rework is where they get built.</p>
+<table class="v">
+  <tr><td>Goal-gradient</td><td>People speed up when the goal is in sight.</td><td>The plan bar says "Noch 1, dann abstimmen" on every tab with a "+". The deal ladder keeps counting after the plan is fixed.</td></tr>
+  <tr><td>Social proof</td><td>We go where our own people go.</td><td>Crew names in the pinned bar, on search results and on the map preview. Only people you know, never a number of strangers.</td></tr>
+  <tr><td>Peak-end</td><td>An experience is remembered by its best moment and its end.</td><td>Sharing a plan ends on its vote page, not on the feed. Saving, joining and signing back in each say so.</td></tr>
+  <tr><td>Von Restorff</td><td>The one thing that looks different is the one that gets tapped.</td><td>One blue button per screen, and it is always the step the screen asks for ("Festmachen" on a card that needs you).</td></tr>
+  <tr><td>Fitts</td><td>Near and big is fast.</td><td>The decision is pinned under the thumb on every opened thing; at the desk it sits in the pane's bar, beside the list.</td></tr>
+  <tr><td>Serial position</td><td>First and last are what stays.</td><td>The status line is the first thing read; the first event is on the first screen; the welcome is a card, not a poster.</td></tr>
+  <tr><td>Hick</td><td>More choices, slower choice.</td><td>Konto in three titled blocks. Search chips in two groups, events and places. One "get the app" instead of seven.</td></tr>
+  <tr><td>Zeigarnik</td><td>An open task stays in the head.</td><td>A started plan survives closing the app and shows in the rail and the bar ("Fast ein Plan.").</td></tr>
+  <tr><td>Endowment, loss aversion</td><td>What is already mine is worth keeping.</td><td>A guest's sign-in card names what they have: "2 gemerkt, 1 Abstimmung. Mit Konto bleiben sie." Only when it is true.</td></tr>
+  <tr><td>Labor illusion</td><td>Work that is shown is trusted.</td><td>Signing in, activating a deal and building the share picture say what they are doing instead of dimming a button.</td></tr>
+  <tr><td>Jakob</td><td>People expect what they know from elsewhere.</td><td>A web app at the desk has a rail; a public page has a top bar and a foot; a dialog is dialog-sized.</td></tr>
+  <tr><td>Recognition over recall</td><td>Seeing beats remembering.</td><td>A tile's colour means its kind everywhere (crew is green, saved is pink), the same map as the dashboard.</td></tr>
+</table>
+
+</div>

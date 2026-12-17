@@ -5,7 +5,7 @@
     <item name="android:layout_width">match_parent</item>
     <item name="android:layout_height">match_parent</item>
     <item name="android:orientation">vertical</item>
-    <item name="android:gravity">center_vertical</item>
+    <item name="android:gravity">bottom</item>
     <item name="android:paddingStart">14dp</item>
     <item name="android:paddingEnd">14dp</item>
     <item name="android:paddingTop">13dp</item>
@@ -20,15 +20,24 @@
     <item name="android:maxLines">2</item>
     <item name="android:ellipsize">end</item>
   </style>
-  <style name="MitdaWidgetPreviewKicker" parent="MitdaWidgetPreviewText">
-    <item name="android:alpha">0.8</item>
-    <item name="android:paddingBottom">4dp</item>
-    <item name="android:maxLines">1</item>
+  <!-- The card's sign in its top corner; the space under it pushes the words to the foot. -->
+  <style name="MitdaWidgetPreviewMark">
+    <item name="android:layout_width">28dp</item>
+    <item name="android:layout_height">28dp</item>
+    <item name="android:tint">@color/mitda_widget_fg</item>
+    <item name="android:importantForAccessibility">no</item>
+  </style>
+  <style name="MitdaWidgetPreviewGap">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">0dp</item>
+    <item name="android:layout_weight">1</item>
   </style>
   <style name="MitdaWidgetPreviewTitle" parent="MitdaWidgetPreviewText">
     <item name="android:textSize">17sp</item>
     <item name="android:textStyle">bold</item>
     <item name="android:maxLines">3</item>
   </style>
-  <style name="MitdaWidgetPreviewLine" parent="MitdaWidgetPreviewText" />
+  <style name="MitdaWidgetPreviewLine" parent="MitdaWidgetPreviewText">
+    <item name="android:alpha">0.8</item>
+  </style>
 </resources>

@@ -226,13 +226,14 @@ export const acceptTerms = mutation({
 
 /** "Meine Daten" in Konto (GDPR Art. 15 and 20): everything tied to the account as one JSON text (convex/myData.ts). A banned account may ask too. */
 export const exportData = mutation({
-  args: {},
+  // `device` (1.64): what the phone keeps for the ranking, so the file names it too. Read for the file, never stored.
+  args: { device: v.optional(v.object({ opened: v.array(v.string()), shown: v.record(v.string(), v.number()) })) },
   returns: v.string(),
-  handler: async (ctx) => {
+  handler: async (ctx, { device }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError('signed out');
     await hit(ctx, `export:${userId}`, 5, DAY);
-    return myData(ctx, userId);
+    return myData(ctx, userId, device && { opened: device.opened.slice(0, 200), shown: Object.fromEntries(Object.entries(device.shown).slice(0, 300)) });
   },
 });
 

@@ -3,24 +3,25 @@ import * as Application from 'expo-application';
 import * as Linking from 'expo-linking';
 import { useIsFocused, useNavigation, usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { AvatarStack } from '@/components/avatar-stack';
+import { Block } from '@/components/card';
 import { IconButton } from '@/components/icon-button';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Appear, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { TitledScreen, useTitleScroll, type TitleInset } from '@/components/screen-title';
-import { ProviderButtons } from '@/components/sign-in';
+import { Gains, MailWay, ProviderButtons } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { avatar, colors, control, markSize, radius, space, useBrand, usePoster } from '@/constants/theme';
+import { avatar, markSize, radius, space, useBrand, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useHomeStop } from '@/hooks/use-home';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
@@ -130,11 +131,6 @@ export function Me({ name, created, interests, now }: { name?: string; created: 
  * answers the question in place: the page stays, the line turns into the name and the hand waves. A guest's interests
  * are on "Für dich".
  */
-const GAINS = [
-  ['calendar', 'konto.guestKeep'],
-  ['bell', 'konto.guestHear'],
-  ['deal', 'konto.guestDeals'],
-] as const;
 function Guest() {
   const router = useRouter();
   const pathname = usePathname();
@@ -167,32 +163,10 @@ function Guest() {
           </Swap>
         </View>
       </View>
-      {/* Lighter than the rows below and the buttons: these are reasons, nothing to press. */}
-      <View style={{ gap: space.sm }}>
-        {GAINS.map(([icon, text]) => (
-          <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            <Icon name={icon} color={p.fg} />
-            <ThemedText variant="subhead" style={{ flex: 1, color: p.muted }}>
-              {t(text)}
-            </ThemedText>
-          </View>
-        ))}
-      </View>
-      <ProviderButtons
-        more={
-          // The third way in: the whole sentence is the target, the underlined words say where it goes.
-          <Touchable accessibilityRole="button" onPress={mail} style={{ minHeight: control.md, alignItems: 'center', justifyContent: 'center' }}>
-            <ThemedText variant="subhead" style={{ color: p.muted, textAlign: 'center' }}>
-              {t('konto.guestMailPre')}
-              {/* Full strength: grey on the poster reads as switched off (as on the welcome poster). */}
-              <ThemedText variant="label" style={{ color: p.fg, textDecorationLine: 'underline' }}>
-                {t('konto.guestMail')}
-              </ThemedText>
-              {t('konto.guestMailPost')}
-            </ThemedText>
-          </Touchable>
-        }
-      />
+      {/* A hairline sets the question apart from its reasons (owner, 2026-12-16). */}
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: p.card }} />
+      <Gains fg={p.fg} muted={p.muted} />
+      <ProviderButtons more={<MailWay fg={p.fg} muted={p.muted} onPress={mail} />} />
     </>
   );
 }
@@ -206,7 +180,7 @@ export function AskHome() {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: brand.accentContainer, paddingRight: space.xs }}>
       <Touchable href={'/home' as Href} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg }}>
-        <Icon name="home" size="button" color={brand.onAccentContainer} />
+        <ThumbIcon icon="home" light="act" />
         <View style={{ flex: 1, gap: space.xxs }}>
           <ThemedText variant="headline" tone="onAccentContainer">
             {t('konto.ask.home.title')}
@@ -231,8 +205,9 @@ export function AskHome() {
 }
 
 /**
- * Konto (mock-up docs/design/mockups/konto-rework.html): who you are and where you have been, then four doors with
- * their state (Für dich, Mitteilungen, App, Konto & Daten), then us (rate, feedback, legal, the door for venues), and at
+ * Konto (mock-ups docs/design/mockups/konto-rework.html, guest-rework-2.html): who you are, then three titled blocks
+ * whose rows lead with a quiet tile, red where something needs you: "Du" (Für dich, Mitteilungen, Konto & Daten, each with its state), "Dein
+ * Revier" (where you have been), "mitda" (App, rate, feedback, legal, the door for venues), and at
  * the foot the city, with one window lit per place you have been to. Signing out and deleting live behind "Konto &
  * Daten". Signed out: the same head as a question with the ways in (`Guest`), and the doors a device has without an account.
  * The head stands on the stage (`Stage`), which takes the tab title's place: the name is the title.
@@ -262,20 +237,23 @@ export function Account() {
   const pushOn = push.kinds.filter((k) => push.on(k)).length;
   const pushLine = me === null ? t('konto.pushGuest') : push.loading ? ' ' : push.off ? t('konto.pushOff') : pushOn === push.kinds.length ? t('konto.pushAll') : pushOn === 0 ? t('konto.pushNone') : t('konto.pushSome', { on: pushOn, all: push.kinds.length });
   const doors = (
-    <Section>
-      <ListRow icon="person" title={t('konto.you')} subtitle={you} href={'/for-you' as Href} />
+    <Block title={t('konto.youBlock')}>
+    <Section tiles>
+      <ListRow icon="person" light={age === undefined || !home ? 'act' : undefined} title={t('konto.you')} subtitle={you} href={'/for-you' as Href} />
       {/* Push only: the web has none. A phone that blocks them is the one state worth a mark on this page. */}
       {native ? (
-        <ListRow icon="bell" title={t('konto.push')} subtitle={pushLine} trailing={me && push.off ? <Icon name="warning" color={colors.destructive} /> : null} href={'/notifications' as Href} />
+        <ListRow icon="bell" light={me && push.off ? 'act' : undefined} title={t('konto.push')} subtitle={pushLine} href={'/notifications' as Href} />
       ) : null}
-      <ListRow icon="phone" title={t('konto.app')} subtitle={(native ? [appearanceName(savedAppearance()), languageName(savedLanguage())] : [languageName(savedLanguage())]).join(' · ')} href={'/app-settings' as Href} />
       {me ? <ListRow icon="idCard" title={t('konto.data')} subtitle={signInSummary(ways) ?? ' '} href={'/account-data' as Href} /> : null}
     </Section>
+    </Block>
   );
   // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
   const venue = !!mine && (mine.isAdmin || mine.organizers.length > 0);
   const us = (
-    <Section>
+    <Block title={t('konto.usBlock')}>
+    <Section tiles>
+      <ListRow icon="phone" title={t('konto.app')} subtitle={native && savedAppearance() === 'system' && savedLanguage() === 'system' ? t('konto.appSystem') : (native ? [appearanceName(savedAppearance()), languageName(savedLanguage())] : [languageName(savedLanguage())]).join(' · ')} href={'/app-settings' as Href} />
       {rateUrl ? (
         <ListRow
           icon="rate"
@@ -295,6 +273,7 @@ export function Account() {
       {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). Venue people have their door at the top. */}
       {venue ? null : <ListRow icon="store" title={t('manage.shell.accountJoin')} subtitle={t('manage.shell.accountJoinHint')} href={'/manage/join' as Href} />}
     </Section>
+    </Block>
   );
   const lit = Math.min(reach.here, WINDOWS);
   const foot = (
@@ -343,8 +322,8 @@ export function Account() {
                 {/* What needs you or is your work comes first under the stage: changed terms someone closed without
                     agreeing (docs/tech/LEGAL.md), and a venue person's way into "Mein Place". */}
                 {termsDue || venue ? (
-                  <Section>
-                    {termsDue ? <ListRow key="terms" icon="terms" title={t('privacy.terms.row')} subtitle={t('privacy.terms.rowHint')} href={'/terms-update' as Href} /> : null}
+                  <Section tiles>
+                    {termsDue ? <ListRow key="terms" icon="terms" light="act" title={t('privacy.terms.row')} subtitle={t('privacy.terms.rowHint')} href={'/terms-update' as Href} /> : null}
                     {venue ? (
                       <ListRow
                         key="place"
@@ -361,10 +340,10 @@ export function Account() {
                     <AskHome />
                   </Appear>
                 ) : null}
-                <StaggerIn index={1}>
+                <StaggerIn index={1}>{doors}</StaggerIn>
+                <StaggerIn index={2}>
                   <RevierBlock revier={revier ?? undefined} crew={crew?.members.map((m) => m.name)} now={now} />
                 </StaggerIn>
-                <StaggerIn index={2}>{doors}</StaggerIn>
                 {us}
                 {foot}
               </>

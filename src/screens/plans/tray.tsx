@@ -3,11 +3,10 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { DetailChapter } from '@/components/detail';
+import { Block } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { slide } from '@/components/motion';
-import { pageContent } from '@/components/page';
 import { StatusLine } from '@/components/status-line';
 import { SwipeAction } from '@/components/swipe-action';
 import { useToast } from '@/components/toast';
@@ -75,8 +74,7 @@ export function PickRows({ links, footer, titleLines }: { links?: boolean; foote
 export function TrayRows({ draft }: { draft: ReturnType<typeof useSharePlan> }) {
   const count = usePlanCount();
   return (
-    <View style={{ gap: pageContent.gap }}>
-      <DetailChapter title={t('plans.draft', { count })} />
+    <Block title={t('plans.collected')}>
       <View style={{ gap: space.sm }}>
         <PickRows links footer={t(count === 1 ? 'plans.draftOne' : 'plans.draftReady')} />
         <StatusLine text={draft.error ? t(draft.error) : undefined} error />
@@ -85,6 +83,6 @@ export function TrayRows({ draft }: { draft: ReturnType<typeof useSharePlan> }) 
           <Button icon="share" label={t('plan.ask')} busy={draft.busy} onPress={draft.share} />
         </Animated.View>
       </View>
-    </View>
+    </Block>
   );
 }

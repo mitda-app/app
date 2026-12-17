@@ -1,7 +1,7 @@
-import { useToast } from '@/components/toast';
+import { toast } from '@/components/toast';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
-import { planSize, togglePlan, type PlanFace } from '@/utils/plan-tray';
+import { PLAN_MAX, planSize, togglePlan, type PlanFace } from '@/utils/plan-tray';
 import { learn } from '@/utils/tips';
 
 /** The tap of a press event as the point a pick flies from; undefined for anything else (a menu item, a swipe). */
@@ -12,7 +12,8 @@ export const tapOf = (e: unknown) => {
 };
 
 /**
- * Toggles the event (or, with `kind`, the place) in the plan tray; one haptic, the icon swap is the visual.
+ * Toggles the event (or, with `kind`, the place) in the plan tray; one haptic, the icon swap is the visual, and the one
+ * ending of every commit: a toast that says what happened and what is next, with the way back (or that the plan is full).
  * `face`: how it looks, so the tray shows it at once. `from`: where it was tapped, so its picture flies from there.
  */
 export function addToPlan(id: string, kind?: 'place', face?: PlanFace, from?: { x: number; y: number }) {
@@ -21,19 +22,12 @@ export function addToPlan(id: string, kind?: 'place', face?: PlanFace, from?: { 
   else haptic.select();
   // The first + is what Entdecken's intro tip explains: done.
   if (result === 'added') learn('intro');
+  // The undo is the bare toggle: taking it back says nothing more.
+  const undo = () => void togglePlan(id, kind, face);
+  if (result === 'full') toast.show(t('plan.max'));
+  else toast.show(result === 'removed' ? t('plan.removed') : t(planSize() < PLAN_MAX ? 'plan.added' : 'plan.addedFull', { count: planSize() }), { undo });
   return result;
 }
 
-/**
- * `addToPlan` for an event or place page, where no plan bar shows the tray (W17): a toast says how many are in the plan
- * now (with an undo), or that it is full. Taking it out again is the button's own change, no toast.
- */
-export function useAddToPlan() {
-  const toast = useToast();
-  return (id: string, kind?: 'place', face?: PlanFace) => {
-    const result = addToPlan(id, kind, face);
-    if (result === 'added') toast.show(t('plan.count', { count: planSize() }), { undo: () => togglePlan(id, kind) });
-    else if (result === 'full') toast.show(t('plan.max'));
-    return result;
-  };
-}
+/** `addToPlan` for an event or place page: the toast is `addToPlan`'s own now, this only keeps the pages' call. */
+export const useAddToPlan = () => (id: string, kind?: 'place', face?: PlanFace) => addToPlan(id, kind, face);

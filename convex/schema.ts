@@ -63,7 +63,7 @@ export const hours = v.object({
   week: v.array(hourRanges), // Mon … Sun
   unset: v.optional(v.array(v.number())), // weekdays (0 = Mon) nobody has answered: not "closed", missing
   exceptions: v.optional(v.array(v.object({ date: v.string(), ranges: hourRanges }))), // 'YYYY-MM-DD', [] = closed
-  source: v.optional(v.literal('osm')), // imported from OpenStreetMap and not edited since (credit on the place page)
+  source: v.optional(v.union(v.literal('osm'), v.literal('maps'))), // imported from OpenStreetMap / Google Maps and not edited since (credit on the place page)
 });
 
 // A way into a big site: a point with an optional name ("Eingang Nord").
@@ -111,7 +111,7 @@ export const fact = v.object({
   image: v.optional(v.string()),
   imageCredit: v.optional(v.string()),
 });
-// A place as OpenStreetMap has it. key = 'node/123'.
+// A place as OpenStreetMap or Google Maps has it. key = 'node/123' (OSM), '0x47a7…:0x8d66…' (Maps).
 export const spot = v.object({
   key: v.string(),
   name: v.string(),
@@ -119,8 +119,12 @@ export const spot = v.object({
   lng: v.number(),
   address: v.optional(v.string()),
   category: v.optional(v.string()),
-  hours: v.optional(v.string()), // its `opening_hours`, as written there
+  hours: v.optional(v.string()), // its `opening_hours`, as written there (OSM)
   website: v.optional(v.string()),
+  // Google Maps only (convex/maps.ts):
+  week: v.optional(v.array(hourRanges)), // the week's hours, read from the place panel
+  phone: v.optional(v.string()), // '+49…'
+  closed: v.optional(v.boolean()), // "Dauerhaft geschlossen"
 });
 
 // Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →
@@ -178,6 +182,8 @@ export default defineSchema({
     setting,
     priceLevel: v.number(), // 1–3
     tags: v.array(v.string()), // e.g. alcohol_free_friendly, student, free
+    like: v.optional(v.array(v.id('places'))), // places whose description resembles this one's (convex/embed.ts), closest first; unset = none
+    also: v.optional(v.array(v.id('places'))), // "others also liked" (lib/hype.ts `alsoLiked`), written by the hourly job; unset = none
     verifiedAt: v.number(),
     status: v.union(v.literal('published'), v.literal('hidden')),
     tier,
@@ -193,6 +199,7 @@ export default defineSchema({
     website: v.optional(v.string()), // the venue's own site, from OpenStreetMap (docs/tech/FINDS.md "Places")
     websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
     websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
+    mapsAt: v.optional(v.number()), // when its Google Maps panel was last read (convex/maps.ts `lookup`): again after 30 days
     // "Reservieren" on a deal with the rule "Nur mit Reservierung": set by the Place or an admin, never guessed or imported.
     bookingUrl: v.optional(v.string()),
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
@@ -446,7 +453,8 @@ export default defineSchema({
     crewToken: v.optional(v.string()), // my crew link /c/<token> (convex/crew.ts `inviteLink`); made on first use
     crewSeen: v.optional(v.array(v.id('users'))), // crew members I was told about (`crew.seen`): "new in your crew" shows once per person
     // "Weniger davon" (docs/tech/RANKING.md, convex/less.ts): turned-down categories, muted places and series. Picks only; nothing is hidden.
-    less: v.optional(v.object({ categories: v.array(v.string()), places: v.array(v.id('places')), series: v.array(v.id('eventSeries')) })),
+    // `kinds` (1.64): the kinds of suggestion switched off (`LESS_KINDS` of lib/rank.ts: "others also liked", "similar to", …).
+    less: v.optional(v.object({ categories: v.array(v.string()), places: v.array(v.id('places')), series: v.array(v.id('eventSeries')), kinds: v.optional(v.array(v.string())) })),
     bannedAt: v.optional(v.number()), // set by an admin ban (docs/tech/SECURITY.md); requireUser refuses the account
     banFull: v.optional(v.boolean()), // full ban: the app shows only src/app/blocked.tsx; unset = account functions only
     terms: v.optional(v.object({ version: v.string(), at: v.number() })), // the Nutzungsbedingungen this account agreed to (convex/lib/terms.ts); unset = the first version
@@ -955,6 +963,31 @@ export default defineSchema({
   // Anonymous day counters (convex/funnel.ts): the vote page's funnel and the feed's pick counts (docs/tech/CONVERSION.md).
   // How often a step happened per day (YYYY-MM-DD, UTC). No token, no user, no item, no IP.
   funnel: defineTable({ day: v.string(), step: v.string(), count: v.number() }).index('by_day_step', ['day', 'step']),
+  // One card the feed showed and whether it was opened (convex/learn.ts, docs/tech/RANKING.md "Learning"). Anonymous:
+  // `key` is made up by the app per card and session, no user, no device. `x`: the factors of rank() that said something.
+  // Gone after 90 days (convex/retention.ts).
+  outcomes: defineTable({
+    key: v.string(),
+    opened: v.boolean(),
+    pos: v.number(),
+    isPlace: v.boolean(),
+    item: v.optional(v.string()), // places only: which one, for "hardly shown yet"
+    cat: v.string(),
+    part: v.string(),
+    x: v.record(v.string(), v.number()),
+  }).index('by_key', ['key']),
+  // What the daily fit learned from them: one row, replaced each time. Unset `weights` = the guessed ones still hold.
+  learned: defineTable({
+    at: v.number(),
+    rows: v.number(),
+    opened: v.number(),
+    scale: v.optional(v.number()),
+    weights: v.optional(v.record(v.string(), v.number())),
+    hours: v.record(v.string(), v.number()),
+    rare: v.array(v.string()),
+  }),
+  // A place's description as a vector (convex/embed.ts). Its own table: the feed never reads it. `hash`: of the text it was made from.
+  placeVectors: defineTable({ placeId: v.id('places'), hash: v.string(), vector: v.array(v.float64()) }).index('by_place', ['placeId']),
 
   // Scans of a Place's printed sign (convex/scans.ts, docs/tech/MANAGE.md "The sign"): how often per day (YYYY-MM-DD, UTC)
   // and sign (door or table). No user, no device, no IP, no time of day.
@@ -1054,7 +1087,7 @@ export default defineSchema({
   // Read hourly (OSM daily) by convex/finder.ts.
   sources: defineTable({
     cityId: v.id('cities'),
-    kind: v.union(v.literal('web'), v.literal('osm')),
+    kind: v.union(v.literal('web'), v.literal('osm'), v.literal('maps')), // maps: Google Maps (convex/maps.ts)
     name: v.string(), // "Weltecho": shown in the queue, and the `source` of the events it finds
     url: v.optional(v.string()), // web only
     placeId: v.optional(v.id('places')), // a venue's own calendar: every event of it happens here
@@ -1071,7 +1104,7 @@ export default defineSchema({
     later: v.optional(v.number()), // events of the last good read further out than the window (`AHEAD` in finder.ts): they come when nearer
     dropped: v.optional(v.number()), // events of the last good read the model reported but the page did not back
     count: v.optional(v.number()), // events (places) on the last good read
-    reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
+    reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm' | 'maps': how the last good read went
     siteImage: v.optional(v.string()), // the page's own preview picture at the last good read: the site's, never an event's
     // How often admins had to correct what it found, since `since` (convex/lib/findStats.ts): live = approved or published
     // on its own, fixed = of those, corrected; fields: 'time' corrected, '+age' filled in, per event.

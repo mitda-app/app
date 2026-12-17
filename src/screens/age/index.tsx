@@ -113,7 +113,7 @@ export function AgeSheet({ from }: { from: AgeFrom }) {
             disabled={!valid}
             onPress={() => {
               haptic.success();
-              void setBirth({ year, month }).then((ok) => ok || toast.show(t('age.locked')));
+              void setBirth({ year, month }).then((ok) => toast.show(t(ok ? 'age.saved' : 'age.locked')));
               close();
             }}
           />
@@ -126,7 +126,7 @@ export function AgeSheet({ from }: { from: AgeFrom }) {
               onPress={() => {
                 setBirth(null);
                 haptic.success();
-                toast.show(t('age.removed'));
+                toast.show(t('age.removed'), { undo: () => void setBirth(birth ?? null).then((ok) => ok || toast.show(t('age.locked'))) });
                 close();
               }}
             />

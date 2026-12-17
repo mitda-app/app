@@ -13,6 +13,7 @@ import { OVERRIDES, type HypeOverride } from '@convex/lib/hype';
 import { TIERS } from '@convex/lib/rank';
 import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
 import type { LatLng } from '@/components/pin-picker';
+import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
@@ -30,7 +31,7 @@ import { gapLabel } from '../gaps';
 import { LinksSection } from '../links';
 import { NotFound, PageSkeleton } from '../page';
 import { Fact, Facts } from '../tile';
-import { SheetHost, useRowAction } from './actions';
+import { useRowAction } from './actions';
 import { AdminScreen, DetailTitle, dots, Submit, VenueFilter, type PaneProps } from './panes';
 import { EntrancesSection, PinField, type Entrance } from './pin';
 import { TipSection } from './tip';
@@ -89,11 +90,7 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
           <VenueFilter organizers={organizers} value={organizerId} active={!!picked} onChange={setPicked} />
         </View>
       </Section>
-      <Submit label={t('manage.admin.createPlace')} onPress={submit} busy={busy} error={error}>
-        <ThemedText variant="caption" tone="secondaryLabel">
-          {t('manage.venues.place.createHint')}
-        </ThemedText>
-      </Submit>
+      <Submit label={t('manage.admin.createPlace')} onPress={submit} busy={busy} error={error} note={t('manage.venues.place.createHint')} />
     </>
   );
 }
@@ -101,8 +98,8 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
 /** One choice in a sheet: a tap on another option saves it and closes. `hint`: what the choice means, as fine print. */
 function ChoiceSheet<T extends string>({ title, hint, options, value, onPick, onClose }: { title: string; hint: string; options: readonly { value: T; label: string }[]; value: T; onPick: (value: T) => void; onClose: () => void }) {
   return (
-    <SheetHost onClose={onClose}>
-      <Sheet title={title} footnote={hint} onClose={onClose}>
+    <RouteSheet onClose={onClose}>
+      <Sheet title={title} footnote={hint}>
         <Section>
           <ChoiceChips
             single
@@ -115,7 +112,7 @@ function ChoiceSheet<T extends string>({ title, hint, options, value, onPick, on
           />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 

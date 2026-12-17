@@ -19,7 +19,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { Actions, NotFound } from '../page';
+import { Actions, DangerButton, NotFound } from '../page';
 import { useRowAction } from './actions';
 import { AdminScreen, ListOrDetail, ListSkeleton, StaggerRow, Submit, useSelection, type PaneProps } from './panes';
 
@@ -102,11 +102,10 @@ function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {
           </Section>
         </Appear>
       ) : null}
-      <Submit label={t('common.save')} busy={busy} disabled={!title.trim() || !body.trim()} error={error} onPress={submit} />
-      <Actions>
+      {reply ? <DangerButton label={t('common.delete')} onPress={ask} /> : null}
+      <Submit label={t('common.save')} busy={busy} disabled={!title.trim() || !body.trim()} error={error} onPress={submit}>
         <Button variant="plain" label={t('common.discard')} onPress={() => leave(true)} />
-        {reply ? <Button variant="plain" tone="destructive" icon="trash" label={t('common.delete')} onPress={ask} /> : null}
-      </Actions>
+      </Submit>
     </>
   );
 }
@@ -134,7 +133,7 @@ function List({ initial }: { initial?: string }) {
       {!all ? (
         <ListSkeleton rows={4} thumb={false} />
       ) : all.length === 0 ? (
-        <Message icon="edit" title={t('manage.threads.replies.emptyTitle')} body={t('manage.threads.replies.empty')} action={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }} />
+        <Message icon="calm-blob" title={t('manage.threads.replies.emptyTitle')} body={t('manage.threads.replies.empty')} action={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }} />
       ) : (
         // By kind, so the replies for the same moment sit together; the badge names the kind on each card.
         KINDS.flatMap((k) => all.filter((r) => r.kind === k)).map((r, i) => (

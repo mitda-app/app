@@ -191,7 +191,7 @@ function Content({ g, device }: { g: Gathering; device: string }) {
 
       {/* The host's line on "In Entdecken zeigen": the way into the request, then where it stands (a tap changes it or asks again). */}
       {g.mine && live && !past ? (
-        <Section>
+        <Section tiles>
           {g.publish ? (
             <ListRow
               icon={g.publish === 'public' ? 'eye' : g.publish === 'asked' ? 'time' : 'eyeOff'}
@@ -211,7 +211,7 @@ function Content({ g, device }: { g: Gathering; device: string }) {
         </Section>
       ) : null}
 
-      <Section>
+      <Section tiles>
         <ListRow key="when" icon="calendar" title={whenTitle} accessory={g.mine && live ? 'chevron' : null} onPress={g.mine && live ? () => edit('when') : undefined} />
         {/* What the listing in Entdecken promised a stranger. */}
         {g.publish === 'public' && g.adultsOnly ? <ListRow key="adults" icon="shield" title={t('gather.ask.adultsOnly')} accessory={null} /> : null}

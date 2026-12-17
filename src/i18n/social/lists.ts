@@ -3,6 +3,9 @@ export const de = {
   save: 'Merken',
   saved: 'Gemerkt',
   unsaved: 'Von der Liste entfernt.',
+  // The toast after a save: where it went.
+  savedToast: 'Gemerkt. Liegt in Pläne.',
+  savedIn: 'Gemerkt. Liegt in „%{title}“.',
   pickHint: 'Gedrückt halten, um eine Liste auszusuchen',
   pick: 'Liste aussuchen',
 
@@ -58,6 +61,8 @@ export const en: typeof de = {
   save: 'Save',
   saved: 'Saved',
   unsaved: 'Removed from the list.',
+  savedToast: 'Saved. It’s in Plans.',
+  savedIn: 'Saved. It’s in “%{title}”.',
   pickHint: 'Touch and hold to pick a list',
   pick: 'Pick a list',
 

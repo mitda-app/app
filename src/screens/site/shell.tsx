@@ -135,7 +135,7 @@ export function SitePage({ children, overlay, top = 'poster', curtain }: { child
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[web ? null : { flexGrow: 1 }, overlay ? { paddingBottom: control.lg + space.xl } : null]}>
         {web ? null : <View style={[fills[top], { position: 'absolute', left: 0, right: 0, bottom: '100%', height: '100%' }]} />}
         {children}
-        <Footer />
+        <SiteFooter />
       </ScrollView>
       {overlay}
       {curtain ? <Curtain /> : null}
@@ -184,9 +184,10 @@ function Home() {
 /** Inside the footer's band, so the logos take its colour. */
 const FooterSocial = () => <SocialLinks color={useOn().fg} />;
 
-function Footer() {
+/** The one foot of every public page: the site's own pages (`SitePage`) and the pages from a link (`LinkFoot`, which passes its side room as `style`). */
+export function SiteFooter({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
-    <Band style={{ gap: space.lg, paddingVertical: space.xxxl }}>
+    <Band style={[{ gap: space.lg, paddingVertical: space.xxxl }, style]}>
       <View role="contentinfo" style={{ gap: space.lg }}>
         {web ? (
           <>

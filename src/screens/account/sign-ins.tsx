@@ -2,6 +2,7 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 
 import { api } from '@convex/_generated/api';
+import { Block } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { ProviderButtons } from '@/components/sign-in';
@@ -35,11 +36,13 @@ export function SignInWays() {
       {ways ? (
         <Appear>
           {ways.length ? (
-            <Section title={t('konto.dataWays')}>
+            <Block title={t('konto.dataWays')}>
+            <Section tiles>
               {ways.map((w) => (
                 <ListRow key={`${w.method} ${w.email ?? ''}`} icon={w.method === 'email' ? 'mail' : 'account'} title={t(`signIns.${w.method}`)} subtitle={addressOf(w)} />
               ))}
             </Section>
+            </Block>
           ) : (
             <ThemedText tone="secondaryLabel">{t('signIns.unknown')}</ThemedText>
           )}
@@ -47,9 +50,11 @@ export function SignInWays() {
       ) : null}
       {missing.length ? (
         <Appear>
-          <Section bare title={t('signIns.add')} footer={t('signIns.addHint')}>
-            <ProviderButtons link={missing} />
-          </Section>
+          <Block title={t('signIns.add')}>
+            <Section bare footer={t('signIns.addHint')}>
+              <ProviderButtons link={missing} />
+            </Section>
+          </Block>
         </Appear>
       ) : null}
     </>

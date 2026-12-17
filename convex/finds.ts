@@ -20,9 +20,11 @@ import { fetchableUrl, imageFor } from './lib/images';
 import { eventFacts, marked, noteOrigins, originsOf, placeFacts } from './lib/facts';
 import { countFind, noteEdit } from './lib/findStats';
 import { checkEvent, labels, text } from './lib/manage';
+import { mapsPlaceUrl } from './lib/maps';
 import { parseOpeningHours } from './lib/osmHours';
 import { partsOf } from './lib/subtitle';
-import { applied, bestEvent, bestPlace, CLOSE_MS, differs, placeByName, wouldNotify, type Field } from './lib/match';
+import { applied, bestEvent, bestPlace, CLOSE_MS, differs, NEARBY_M, placeByName, placeMatch, wouldNotify, type Field } from './lib/match';
+import { metersBetween } from '../src/utils/near';
 import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
 import { CITY_TZ, DAY, HOUR } from './lib/time';
@@ -258,56 +260,103 @@ export async function markGone(ctx: MutationCtx, source: Source, at: number) {
   return { gone, urgent };
 }
 
-// --- Places (OpenStreetMap) ---
+// --- Places (OpenStreetMap, Google Maps) ---
 
 // The places of the night are taken in unasked (owner, 2026-11-30): OSM's bar and pub, nightclub, biergarten. A café, a
-// restaurant or a stage is asked about, and so is every place that looks like one we have.
+// restaurant or a stage is asked about, and so is every place that looks like one we have. Google Maps always asks: its
+// category is the one the search asked for, so a restaurant with a beer garden comes as a "Biergarten".
 const NIGHT_PLACES = ['bar', 'club', 'beergarden'];
 
-/** One place of the OSM source. Returns 'asked' when a question was opened, 'added' when it was taken in unasked. */
-export async function takeSpot(ctx: MutationCtx, source: Source, spot: Spot, places: Doc<'places'>[]) {
+/** Which of the two place sources a spot comes from: what its hours are credited to, and which rules hold. */
+export type SpotKind = 'osm' | 'maps';
+export const spotKind = (source: Pick<Doc<'sources'>, 'kind'> | null | undefined): SpotKind => (source?.kind === 'maps' ? 'maps' : 'osm');
+
+/**
+ * One place of a place source (OpenStreetMap, Google Maps). Returns 'asked' when a question was opened, 'added' when it
+ * was taken in unasked. `pending`: the open "Neuer Place" questions of the city, so the two sources never ask about one
+ * place twice: a place the other source already asks about is kept quiet here, and linked once an admin took it in.
+ */
+export async function takeSpot(ctx: MutationCtx, source: Source, spot: Spot, places: Doc<'places'>[], pending: Doc<'finds'>[] = []) {
+  const kind = spotKind(source);
   const find = await ctx.db
     .query('finds')
     .withIndex('by_source_key', (q) => q.eq('sourceId', source._id).eq('key', spot.key))
     .first();
   if (find) {
+    // Not ours yet, and since then an admin took it in through the other source or by hand: it is that place.
+    const now = !find.placeId && !find.otherPlaceId && (!find.ask || find.ask === 'new') ? bestPlace(spot, places) : null;
+    if (now?.verdict === 'same') {
+      await ctx.db.patch(find._id, { spot, seenAt: Date.now(), placeId: now.hit._id, ...noAsk });
+      if (!spot.closed) await fillPlace(ctx, source, now.hit, spot, kind);
+      return undefined;
+    }
     const place = find.placeId && (!find.ask || find.ask === 'gone') ? places.find((p) => p._id === find.placeId) : undefined;
-    // OpenStreetMap renamed or moved a place that still reads as it did there before: a question, never done unasked.
+    // The source renamed or moved a place that still reads as it did there before: a question, never done unasked.
     const was = find.spot;
-    const moved = !!place && !!was && ((spot.name !== was.name && place.name === was.name) || (!!spot.address && spot.address !== was.address && place.address === was.address));
-    await ctx.db.patch(find._id, { spot, seenAt: Date.now(), ...(find.ask === 'gone' && noAsk), ...(moved && ask('change')) });
-    if (place) await fillPlace(ctx, source, place, spot);
-    return moved ? 'asked' : undefined;
+    // Maps' address differs between its list ("Neumarkt 2") and its panel ("Neumarkt 2, 09111 Zentrum"): only a new name counts there.
+    const moved =
+      !spot.closed && !!place && !!was && ((spot.name !== was.name && place.name === was.name) || (kind === 'osm' && !!spot.address && spot.address !== was.address && place.address === was.address));
+    // Maps calls a place of ours closed for good: "Verschwunden", once; listed open again, the question goes.
+    const closes = !!spot.closed && place?.status === 'published' && !find.ask && !find.quiet;
+    await ctx.db.patch(find._id, { spot, seenAt: Date.now(), ...(find.ask === 'gone' && !spot.closed && noAsk), ...(moved && ask('change')), ...(closes && ask('gone')) });
+    if (place && !spot.closed) await fillPlace(ctx, source, place, spot, kind);
+    return moved || closes ? 'asked' : undefined;
   }
   const base = { cityId: source.cityId, sourceId: source._id, key: spot.key, spot, seenAt: Date.now() };
-  const match = bestPlace(spot, places); // hidden ones too: an admin's "no" to a place holds for OSM as well
+  const best = bestPlace(spot, places); // hidden ones too: an admin's "no" to a place holds for every source
+  // Google's pin of a place with our name, close by, is that place: Maps and OSM pins of one building differ by more than SAME_SPOT_M.
+  const match = best && kind === 'maps' && metersBetween(spot, best.hit) <= NEARBY_M ? { ...best, verdict: 'same' as const } : best;
+  if (spot.closed) {
+    // Closed for good is no new place; one of ours is asked about.
+    if (match?.verdict !== 'same') return undefined;
+    const open = match.hit.status === 'published';
+    await ctx.db.insert('finds', { ...base, placeId: match.hit._id, ...(open && ask('gone')) });
+    return open ? 'asked' : undefined;
+  }
   if (match?.verdict === 'same') {
     await ctx.db.insert('finds', { ...base, placeId: match.hit._id });
-    await fillPlace(ctx, source, match.hit, spot);
+    await fillPlace(ctx, source, match.hit, spot, kind);
   } else if (match) await ctx.db.insert('finds', { ...base, otherPlaceId: match.hit._id, ...ask('duplicate') });
-  else if (NIGHT_PLACES.includes(spot.category ?? '')) {
-    await ctx.db.insert('finds', { ...base, placeId: await placeFromSpot(ctx, source.cityId, spot, source) });
+  else if (kind === 'osm' && NIGHT_PLACES.includes(spot.category ?? '')) {
+    await ctx.db.insert('finds', { ...base, placeId: await placeFromSpot(ctx, source.cityId, spot, source, kind) });
     return 'added';
+  } else if (pending.some((f) => f.sourceId !== source._id && f.spot && placeMatch(spot, f.spot))) {
+    await ctx.db.insert('finds', base); // the other source asks already
+    return undefined;
   } else await ctx.db.insert('finds', { ...base, ...ask('new') });
   return match?.verdict === 'same' ? undefined : 'asked';
 }
 
+/** The city's open "Neuer Place" questions, for `takeSpot`. */
+export const pendingPlaces = async (ctx: QueryCtx, cityId: Id<'cities'>) =>
+  (
+    await ctx.db
+      .query('finds')
+      .withIndex('by_ask', (q) => q.eq('ask', 'new'))
+      .take(2000)
+  ).filter((f) => f.cityId === cityId && f.spot);
+
 /**
- * What OpenStreetMap knows beyond name and pin, into a place of ours, and only where we have nothing: hours, address,
- * website. Hours we took from there and nobody edited since follow it. A website nobody read yet is read (`finder.website`).
+ * What a place source knows beyond name and pin, into a place of ours, and only where we have nothing: hours, address,
+ * website, phone. Hours we took from a source and nobody edited since follow it; Google Maps' hours also replace
+ * OpenStreetMap's (venues keep their Maps listing up to date), never the other way round, and nothing replaces a
+ * person's. A website nobody read yet is read (`finder.website`).
  * `queue`: counts the reads asked for in this run, so they go one after the other.
  */
-async function fillPlace(ctx: MutationCtx, queue: { details?: number }, place: Doc<'places'>, spot: Spot) {
-  const week = spot.hours ? parseOpeningHours(spot.hours) : null;
-  const follows = !place.hours || (place.hours.source === 'osm' && JSON.stringify(place.hours.week) !== JSON.stringify(week));
+export async function fillPlace(ctx: MutationCtx, queue: { details?: number }, place: Doc<'places'>, spot: Spot, kind: SpotKind = 'osm') {
+  const week = spot.week ?? (spot.hours ? parseOpeningHours(spot.hours) : null);
+  const ours = place.hours?.source === kind || (kind === 'maps' && place.hours?.source === 'osm');
+  const follows = !place.hours || (ours && JSON.stringify(place.hours.week) !== JSON.stringify(week));
   const fill = {
-    ...(week && follows && { hours: { week, source: 'osm' as const } }),
+    ...(week && follows && { hours: { week, source: kind } }),
     ...(!place.address && spot.address && { address: spot.address, townId: await townIdFor(ctx, place.cityId, spot.address) }),
     ...(!place.website && spot.website && { website: spot.website }),
+    ...(!place.phone && spot.phone && { phone: spot.phone }),
   };
-  // What it filled is the source's; hours OpenStreetMap does not have are marked so, once (lib/facts.ts `Mark`).
-  const noHours = !week && !place.hours && !place.origins?.hours;
-  const filled = ['hours', 'address', 'website'].filter((k) => k in fill);
+  // What it filled is the source's; hours OpenStreetMap does not have are marked so, once (lib/facts.ts `Mark`). A Maps
+  // list entry has no hours to tell: only its panel does (convex/maps.ts).
+  const noHours = kind === 'osm' && !week && !place.hours && !place.origins?.hours;
+  const filled = ['hours', 'address', 'website', 'phone'].filter((k) => k in fill);
   const patch = { ...fill, ...((filled.length > 0 || noHours) && { origins: { ...marked(place.origins, filled, 'source'), ...(noHours && { hours: 'none:source' }) } }) };
   if (Object.keys(patch).length > 0) await ctx.db.patch(place._id, patch);
   const url = place.website ?? spot.website;
@@ -316,7 +365,7 @@ async function fillPlace(ctx: MutationCtx, queue: { details?: number }, place: D
   await ctx.scheduler.runAfter(queue.details * WEBSITE_GAP_MS, internal.finder.website, { placeId: place._id, name: place.name, url });
 }
 
-async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot, queue: { details?: number } = {}) {
+async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot, queue: { details?: number } = {}, kind: SpotKind = 'osm') {
   const address = spot.address ?? '';
   const doc = {
     cityId,
@@ -335,7 +384,7 @@ async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot,
   };
   const placeId = await ctx.db.insert('places', { ...doc, origins: originsOf(placeFacts(doc, { spot })) });
   await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
-  await fillPlace(ctx, queue, (await ctx.db.get(placeId))!, spot);
+  await fillPlace(ctx, queue, (await ctx.db.get(placeId))!, spot, kind);
   return placeId;
 }
 
@@ -634,9 +683,10 @@ export const queue = query({
           kind: f.spot || f.placeId || f.otherPlaceId ? ('place' as const) : ('event' as const),
           askedAt: f.askedAt ?? f._creationTime,
           urgent: starts !== undefined && starts > now && starts - now < URGENT_MS,
-          source: source ? { name: source.name, url: f.fact?.url ?? source.url ?? null, auto: source.auto } : null,
+          source: source ? { name: source.name, url: f.fact?.url ?? (source.kind === 'maps' && f.key ? mapsPlaceUrl(f.key) : source.url) ?? null, auto: source.auto } : null,
           fact: f.fact ?? null,
           spot: f.spot ?? null,
+          closed: !!f.spot?.closed, // 'gone': Google Maps calls the place permanently closed (convex/maps.ts)
           fields: full ? (differs(full, f.fact!) as Field[]) : [], // 'change': what the source says differently
           event,
           other,
@@ -798,7 +848,7 @@ export const decide = mutation({
       await ctx.db.patch(findId, done);
     } else if (find.ask === 'new') {
       if (!find.spot) throw new ConvexError('not pending');
-      const placeId = yes ? await placeFromSpot(ctx, find.cityId, find.spot) : undefined;
+      const placeId = yes ? await placeFromSpot(ctx, find.cityId, find.spot, {}, spotKind(source)) : undefined;
       target = placeId;
       await ctx.db.patch(findId, { ...done, placeId });
     } else if (find.sourceId && source) {
@@ -821,8 +871,8 @@ export const decide = mutation({
         }
       } else if (find.spot) {
         const same = yes && find.otherPlaceId ? await ctx.db.get(find.otherPlaceId) : null;
-        if (same) await fillPlace(ctx, {}, same, find.spot);
-        const placeId = same?._id ?? (await placeFromSpot(ctx, find.cityId, find.spot));
+        if (same) await fillPlace(ctx, {}, same, find.spot, spotKind(source));
+        const placeId = same?._id ?? (await placeFromSpot(ctx, find.cityId, find.spot, {}, spotKind(source)));
         await ctx.db.patch(findId, { ...noAsk, placeId, otherPlaceId: undefined });
         target = placeId;
       }
@@ -897,7 +947,7 @@ export const sources = query({
         later: s.later ?? 0,
         dropped: s.dropped ?? 0, // events the model reported that the page did not back
         count: s.count ?? null,
-        reader: s.reader ?? null, // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
+        reader: s.reader ?? null, // 'ical' | 'jsonld' | 'llm' | 'osm' | 'maps': how the last good read went
         stats: s.stats ?? null, // how often admins had to correct what it found (lib/findStats.ts)
       })),
     );
@@ -906,14 +956,14 @@ export const sources = query({
 
 /**
  * Add or edit a source and read it at once. `kind` 'web' = a page or an iCal feed (`url`); 'osm' = the city's bars, cafés,
- * clubs and stages on OpenStreetMap (one per city). `placeId`: every event of this source happens there (a venue's own
+ * clubs and stages on OpenStreetMap, 'maps' = the same on Google Maps (one of each per city). `placeId`: every event of this source happens there (a venue's own
  * calendar); left out, a source named like exactly one published place gets that place). `categories`: what its events are, set on every new one.
  */
 export const saveSource = mutation({
   args: {
     sourceId: v.optional(v.id('sources')),
     cityId: v.id('cities'),
-    kind: v.union(v.literal('web'), v.literal('osm')),
+    kind: v.union(v.literal('web'), v.literal('osm'), v.literal('maps')),
     name: v.string(),
     url: v.optional(v.string()),
     placeId: v.optional(v.union(v.id('places'), v.null())), // null = no place; left out = keep it (new: the place it is named after)
@@ -933,7 +983,7 @@ export const saveSource = mutation({
       .query('sources')
       .withIndex('by_city', (q) => q.eq('cityId', cityId))
       .take(500);
-    if (all.some((s) => s._id !== sourceId && (kind === 'osm' ? s.kind === 'osm' : s.url === url))) throw new ConvexError('exists');
+    if (all.some((s) => s._id !== sourceId && (kind === 'web' ? s.url === url : s.kind === kind))) throw new ConvexError('exists'); // one OSM and one Maps per city
     const name = text(args.name, 2, 60, 'bad name');
     // No place given: a source named like exactly one of our places is that venue's own calendar ("Weltecho").
     const named = kind === 'web' && !old && args.placeId === undefined ? placeByName(name, (await allPlaces(ctx, [{ _id: cityId }])).filter((p) => p.status === 'published')) : undefined;

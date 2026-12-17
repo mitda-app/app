@@ -16,8 +16,7 @@ import { api } from "@convex/_generated/api";
 import { HOUR } from "@convex/lib/time";
 import { byEvidence, type Rating } from "@convex/lib/visits";
 import { Button } from "@/components/button";
-import { cardSurface } from "@/components/card";
-import { DetailChapter } from "@/components/detail";
+import { cardSurface, SectionHeader } from "@/components/card";
 import { RoundChoice } from "@/components/icon-button";
 import {
   fadeIn,
@@ -244,7 +243,10 @@ export function VisitCards({
     <Fold gap={pageContent.gap} style={{ gap: pageContent.gap }}>
       {cards.length === 0 ? null : (
         <>
-      <DetailChapter title={t(allYesterday ? "visits.title" : "visits.titleOlder")} />
+      {/* The tab's block title (`Block`'s), closer to its cards than the page's gap. */}
+      <View style={{ marginBottom: -space.md }}>
+        <SectionHeader level="editorial" title={t(allYesterday ? "visits.title" : "visits.titleOlder")} />
+      </View>
       <View>
         {/* Nothing on the first frame: the stack is simply there. */}
         <LayoutAnimationConfig skipEntering>

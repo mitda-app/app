@@ -6,10 +6,11 @@ import { clock, validHours, type Hours, type Range } from '@convex/lib/hours';
 import { Button } from '@/components/button';
 import { ChoiceChips, DateTimeField, ListRow, Section, SwitchRow } from '@/components/form';
 import { weekday } from '@/components/hours';
-import { IconButton } from '@/components/icon-button';
 import { Appear, slide } from '@/components/motion';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
-import { colors, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { toYmd } from '@/utils/manage-dates';
 
@@ -26,7 +27,7 @@ import {
   toHours,
   withExceptions,
 } from './hours-model';
-import { DangerButton, ExpandRow, Submit } from './page';
+import { AddRow, DangerButton } from './page';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -65,14 +66,14 @@ function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]) => vo
     )),
     ranges.length < MAX_RANGES ? (
       // Lunch, then the evening: the next span starts four hours after the last one ended.
-      <ListRow key={`${id}a`} title={t('hours.addSpan')} accessory="add" onPress={() => onChange([...ranges, { from: (last.to + 240) % 1440, to: (last.to + 480) % 1440 }])} />
+      <AddRow key={`${id}a`} label={t('hours.addSpan')} onPress={() => onChange([...ranges, { from: (last.to + 240) % 1440, to: (last.to + 480) % 1440 }])} />
     ) : null,
   ];
 }
 
 /**
- * Opening hours in the place form: a row per weekday that opens its controls (open / closed, time pickers, copy to other
- * days), and the special days (dated exceptions) as their own group. A weekday nobody answered says so.
+ * Opening hours in the place form: a row per weekday and per special day (a dated exception). A tap opens it in the
+ * dashboard's one editor sheet (open / closed, time pickers, copy to other days); nothing unfolds inside the list. A weekday nobody answered says so.
  * `value` is what `manage.updatePlace` takes: undefined while untouched (imported hours keep their OpenStreetMap
  * credit), null when nothing at all is answered (= unknown). `bad`: don't send (a special day is still being entered).
  */
@@ -80,7 +81,8 @@ export function useHours(initial: Hours | null) {
   const [today] = useState(() => toYmd(Date.now()));
   const [form, setForm] = useState(() => fromHours(initial, today));
   const [start] = useState(() => JSON.stringify(form));
-  const [open, setOpen] = useState<number>(); // the weekday whose controls show
+  const [open, setOpen] = useState<number>(); // the weekday in the editor sheet
+  const [special, setSpecial] = useState<string>(); // the special day (its first date) in the sheet
   const [draft, setDraft] = useState<Draft>();
 
   const hours = toHours(form);
@@ -103,6 +105,11 @@ export function useHours(initial: Hours | null) {
             ? t('hours.tooMany')
             : undefined;
 
+  const day = open === undefined ? undefined : form.week[open];
+  const others = missing.filter((m) => m !== open);
+  const groups = groupExceptions(form.exceptions);
+  const shown = groups.find((g) => g.from === special);
+
   return {
     bad: draft?.date !== undefined || (hours !== null && !validHours(hours)),
     value: JSON.stringify(form) === start ? undefined : hours,
@@ -111,67 +118,83 @@ export function useHours(initial: Hours | null) {
         <Section
           title={t('hours.title')}
           footer={[missing.length > 0 && t('hours.missing', { count: missing.length, days: missing.map((d) => weekday(d)).join(', ') }), t('hours.live')].filter(Boolean).join(' ')}>
-          {DAYS.flatMap((d) => {
+          {DAYS.map((d) => {
             const ranges = form.week[d];
-            const row = (
-              <ExpandRow
-                key={d}
-                title={weekday(d, 'long')}
-                subtitle={ranges ? summary(ranges) : undefined}
-                badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }}
-                open={open === d}
-                onToggle={() => setOpen(open === d ? undefined : d)}
-              />
-            );
-            if (open !== d) return [row];
-            const others = missing.filter((m) => m !== d);
-            return [
-              row,
-              <ChoiceChips
-                key={`${d}c`}
-                single
-                options={[
-                  { value: 'open', label: t('hours.openDay') },
-                  { value: 'closed', label: t('hours.closedDay') },
-                ]}
-                value={ranges ? [ranges.length ? 'open' : 'closed'] : []}
-                onChange={([next]) => setDay(d, next === 'closed' ? [] : ranges?.length ? ranges : defaultRanges(form.week, d))}
-              />,
-              ...(ranges?.length ? spanRows(String(d), ranges, (next) => setDay(d, next)) : []),
-              ranges ? <ListRow key={`${d}all`} title={t('hours.copyAll')} accessory="copy" onPress={() => copy(d, 'all')} /> : null,
-              // Only when it is not the same thing as "all other days".
-              ranges && others.length > 0 && others.length < 6 ? <ListRow key={`${d}miss`} title={t('hours.copyMissing')} accessory="copy" onPress={() => copy(d, 'missing')} /> : null,
-            ];
+            return <ListRow key={d} title={weekday(d, 'long')} subtitle={ranges ? summary(ranges) : undefined} badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }} onPress={() => setOpen(d)} />;
           })}
         </Section>
         <Section title={t('hours.special')} footer={t('hours.specialHint')}>
-          {groupExceptions(form.exceptions).map((g) => {
-            const label = dateLabel(g.from, g.to);
-            return (
-              <ListRow
-                key={g.from}
-                title={label}
-                subtitle={summary(g.ranges)}
-                trailing={
-                  <IconButton
-                    variant="plain"
-                    icon="trash"
-                    color={colors.destructive}
-                    label={t('hours.removeSpecial', { date: label })}
-                    // Not asked about: nothing is saved until the form is.
-                    onPress={() => setForm({ ...form, exceptions: form.exceptions.filter((e) => e.date < g.from || e.date > g.to) })}
-                  />
-                }
-              />
-            );
-          })}
-          {draft
-            ? [
-                <DateTimeField key="xd" label={t(draft.several ? 'hours.firstDay' : 'hours.date')} mode="date" value={draft.date} onChange={(date) => patch({ date })} />,
-                <SwitchRow key="xs" label={t('hours.several')} hint={t('hours.severalHint')} value={draft.several} onValueChange={(several) => patch({ several })} />,
-                draft.several ? <DateTimeField key="xe" label={t('hours.lastDay')} mode="date" value={draft.end} onChange={(end) => patch({ end })} /> : null,
+          {groups.map((g) => (
+            <ListRow key={g.from} title={dateLabel(g.from, g.to)} subtitle={summary(g.ranges)} onPress={() => setSpecial(g.from)} />
+          ))}
+          <AddRow key="add" label={t('hours.addSpecial')} onPress={() => setDraft({ several: false, ranges: [] })} />
+        </Section>
+        {/* Everything below lands in the form's draft: nothing is saved until the form is, so removing asks nothing. */}
+        {open !== undefined ? (
+          <RouteSheet onClose={() => setOpen(undefined)}>
+            <Sheet title={weekday(open, 'long')} actions={<Button label={t('common.done')} onPress={() => setOpen(undefined)} />}>
+              <Section>
                 <ChoiceChips
-                  key="xc"
+                  single
+                  options={[
+                    { value: 'open', label: t('hours.openDay') },
+                    { value: 'closed', label: t('hours.closedDay') },
+                  ]}
+                  value={day ? [day.length ? 'open' : 'closed'] : []}
+                  onChange={([next]) => setDay(open, next === 'closed' ? [] : day?.length ? day : defaultRanges(form.week, open))}
+                />
+                {day?.length ? spanRows(String(open), day, (next) => setDay(open, next)) : null}
+              </Section>
+              {day ? (
+                <Section>
+                  <ListRow title={t('hours.copyAll')} accessory="copy" onPress={() => (copy(open, 'all'), setOpen(undefined))} />
+                  {/* Only when it is not the same thing as "all other days". */}
+                  {others.length > 0 && others.length < 6 ? <ListRow title={t('hours.copyMissing')} accessory="copy" onPress={() => (copy(open, 'missing'), setOpen(undefined))} /> : null}
+                </Section>
+              ) : null}
+            </Sheet>
+          </RouteSheet>
+        ) : null}
+        {shown ? (
+          <RouteSheet onClose={() => setSpecial(undefined)}>
+            <Sheet
+              title={dateLabel(shown.from, shown.to)}
+              body={summary(shown.ranges)}
+              actions={
+                <Button
+                  variant="tonal"
+                  tone="destructive"
+                  icon="trash"
+                  label={t('hours.removeSpecial', { date: dateLabel(shown.from, shown.to) })}
+                  onPress={() => {
+                    setForm({ ...form, exceptions: form.exceptions.filter((e) => e.date < shown.from || e.date > shown.to) });
+                    setSpecial(undefined);
+                  }}
+                />
+              }
+            />
+          </RouteSheet>
+        ) : null}
+        {draft ? (
+          <RouteSheet onClose={() => setDraft(undefined)}>
+            <Sheet
+              title={t('hours.addSpecial')}
+              status={{ text: problem, error: true }}
+              actions={
+                <Button
+                  label={t('hours.add')}
+                  disabled={dates.length === 0 || !!problem}
+                  onPress={() => {
+                    setForm({ ...form, exceptions: withExceptions(form.exceptions, dates, draft.ranges) });
+                    setDraft(undefined);
+                  }}
+                />
+              }>
+              <Section>
+                <DateTimeField label={t(draft.several ? 'hours.firstDay' : 'hours.date')} mode="date" value={draft.date} onChange={(date) => patch({ date })} />
+                <SwitchRow label={t('hours.several')} hint={t('hours.severalHint')} value={draft.several} onValueChange={(several) => patch({ several })} />
+                {draft.several ? <DateTimeField label={t('hours.lastDay')} mode="date" value={draft.end} onChange={(end) => patch({ end })} /> : null}
+                <ChoiceChips
                   single
                   options={[
                     { value: 'closed', label: t('hours.closedDay') },
@@ -179,24 +202,12 @@ export function useHours(initial: Hours | null) {
                   ]}
                   value={[draft.ranges.length ? 'open' : 'closed']}
                   onChange={([next]) => patch({ ranges: next === 'closed' ? [] : draft.ranges.length ? draft.ranges : defaultRanges(form.week, 0) })}
-                />,
-                ...(draft.ranges.length ? spanRows('x', draft.ranges, (ranges) => patch({ ranges })) : []),
-                <View key="xb" style={{ padding: space.lg }}>
-                  <Submit
-                    variant="tonal"
-                    label={t('hours.add')}
-                    error={problem}
-                    disabled={dates.length === 0 || !!problem}
-                    onPress={() => {
-                      setForm({ ...form, exceptions: withExceptions(form.exceptions, dates, draft.ranges) });
-                      setDraft(undefined);
-                    }}>
-                    <Button variant="plain" tone="secondaryLabel" label={t('common.discard')} onPress={() => setDraft(undefined)} />
-                  </Submit>
-                </View>,
-              ]
-            : [<ListRow key="add" title={t('hours.addSpecial')} accessory="add" onPress={() => setDraft({ several: false, ranges: [] })} />]}
-        </Section>
+                />
+                {draft.ranges.length ? spanRows('x', draft.ranges, (ranges) => patch({ ranges })) : null}
+              </Section>
+            </Sheet>
+          </RouteSheet>
+        ) : null}
       </>
     ),
   };

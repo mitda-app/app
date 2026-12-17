@@ -28,6 +28,7 @@ export const de = {
   unfollow: 'Entfolgen',
   unfollowLabel: '%{name} entfolgen',
   unfollowed: 'Du folgst %{name} nicht mehr.',
+  unfollowedHere: 'Du folgst hier nicht mehr.',
 
   // Nobody yet: what a crew is good for, then the three ways in. A crew is not created, it comes about.
   emptyTitle: 'Hol deine Leute dazu.',
@@ -137,6 +138,7 @@ export const en: typeof de = {
   unfollow: 'Unfollow',
   unfollowLabel: 'Unfollow %{name}',
   unfollowed: 'You no longer follow %{name}.',
+  unfollowedHere: 'You no longer follow this.',
 
   emptyTitle: 'Bring your people in.',
   empty: 'Then you all see who is out tonight and what the others are up to.',

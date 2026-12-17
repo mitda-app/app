@@ -39,7 +39,10 @@ export function useAddToCalendar({ id, title, startsAt, endsAt, location, descri
     trackUse('calendar');
     // A sign they mean to go: "Wie war's?" asks the morning after (docs/tech/VISITS.md). Signed in only; other ids than an event's are ignored.
     hint?.(id, 'calendar');
-    return addToCalendar({ id, title, startsAt, endsAt: end, location, description, url: publicUrl(path) }).catch(() => {
+    return addToCalendar({ id, title, startsAt, endsAt: end, location, description, url: publicUrl(path) }).then(
+      // The one ending: it is in (iOS), or what to do with the file (web).
+      (done) => done && toast.show(t(done)),
+    ).catch(() => {
       // No form around it: a failure shows as a toast (COMPONENTS.md "Feedback").
       haptic.error();
       toast.show(t('calendar.error'));

@@ -14,6 +14,7 @@ import { SectionHeader } from '@/components/card';
 import { Field, ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';
+import { useLinkFrame } from '@/components/link-frame';
 import { Appear, fadeOut, skeletonOut, slide, Swap } from '@/components/motion';
 import { Page, pageContent, PageTitle } from '@/components/page';
 import { DetailMissing } from '@/components/detail';
@@ -35,6 +36,7 @@ import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
+import { useSignals } from '@/screens/crew';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
@@ -113,10 +115,15 @@ export function useSave({ kind, id, name }: Item) {
   const save = () => {
     haptic.select();
     // A refusal (a full list) rolls the icon back; the toast names the reason.
-    toggle({ kind, id }).catch((e) => {
-      haptic.error();
-      toast.show(errorText(e));
-    });
+    const was = saved;
+    const flip = () => toggle({ kind, id });
+    // The one ending: where it went (or that it is gone), with the way back.
+    flip()
+      .then(() => toast.show(t(was ? 'social.lists.unsaved' : 'social.lists.savedToast'), { undo: () => void flip().catch(() => toast.show(t('common.error'))) }))
+      .catch((e) => {
+        haptic.error();
+        toast.show(errorText(e));
+      });
   };
   const press = () => {
     // A guest's tap is kept: it is saved to the default list once they are signed in.
@@ -165,7 +172,7 @@ export function SaveSheet({ kind, id }: { kind: Item['kind']; id?: string }) {
   const { run, busy, error, setError, fail } = useListRun();
   // A guest who reached the sheet by a link: the sign-in first, as the bookmark does.
   const add = async () => {
-    if (id && gate('save') && (await run(() => create({ title, kind, id })))) close();
+    if (id && gate('save') && (await run(() => create({ title, kind, id }), t('social.lists.savedIn', { title: title.trim() })))) close();
   };
 
   if (!id) {
@@ -289,12 +296,15 @@ function Frame({ title, state, children }: { title: string; state: 'loading' | '
 
 /** A list by its link (/l/<token>): public like a vote link, so it works on the web without an account. */
 export function ListPage({ token }: { token: string }) {
+  // Opened cold from the link (web): the page's foot has the legal pages.
+  const framed = useLinkFrame();
   const router = useRouter();
   const back = useGoBack();
   const gate = useGate();
   const toast = useToast();
   const shareLink = useShareLink();
   const { age } = useAge();
+  const signals = useSignals();
   const { isAuthenticated, isLoading } = useConvexAuth();
   // Fixed per mount: a moving clock would resubscribe the query on every render.
   const [now] = useState(() => queryClock());
@@ -420,13 +430,13 @@ export function ListPage({ token }: { token: string }) {
           {/* An entry swiped off fades and the ones below close the gap (undo brings it back the same way). Reduce Motion: only the fade. */}
           {list.events.map((item, i) => (
             <Animated.View key={item._id} layout={slide} exiting={fadeOut}>
-              <StaggerIn index={i}>{swipeOff('event', item._id, <EventCard item={item} age={age} />)}</StaggerIn>
+              <StaggerIn index={i}>{swipeOff('event', item._id, <EventCard item={item} age={age} signal={signals.events[item._id]} />)}</StaggerIn>
             </Animated.View>
           ))}
           {both ? <SectionHeader level="editorial" title={t('social.lists.places')} /> : null}
           {list.places.map((item, i) => (
             <Animated.View key={item._id} layout={slide} exiting={fadeOut}>
-              <StaggerIn index={list.events.length + i}>{swipeOff('place', item._id, <PlaceCard item={item} age={age} />)}</StaggerIn>
+              <StaggerIn index={list.events.length + i}>{swipeOff('place', item._id, <PlaceCard item={item} age={age} signal={signals.places[item._id]} />)}</StaggerIn>
             </Animated.View>
           ))}
         </Animated.View>
@@ -465,7 +475,7 @@ export function ListPage({ token }: { token: string }) {
         </Appear>
       ) : null}
       <Animated.View layout={slide}>
-        <LegalNote />
+        {framed ? null : <LegalNote />}
       </Animated.View>
     </Frame>
   );

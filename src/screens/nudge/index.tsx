@@ -4,19 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
+import { ThumbIcon } from '@/components/form';
 import { Sheet } from '@/components/sheet';
 import { ProviderButtons } from '@/components/sign-in';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { colors, control, markSize, radius, space, useBrand, type icons } from '@/constants/theme';
+import { colors, markSize, radius, space, type icons } from '@/constants/theme';
 import { clearAsk, pendingAsk, type AskThing } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { track } from '@/utils/funnel';
 import { nudgeState, saveNudgeState } from '@/utils/guest';
 import { dismissed, type NudgeTrigger } from '@/utils/nudge';
 
-const ICON: Record<NudgeTrigger, keyof typeof icons> = {
+/** The mark of what was tapped, per trigger: the sheet's thing row and the sign-in poster's. */
+export const ICON: Record<NudgeTrigger, keyof typeof icons> = {
   save: 'saved',
   follow: 'following',
   deal: 'deal',
@@ -25,21 +26,18 @@ const ICON: Record<NudgeTrigger, keyof typeof icons> = {
   plan: 'plans',
   push: 'bell',
   less: 'thumbDown',
-  visit: 'thanks',
+  visit: 'thanks', gather: 'group',
 };
 
 /** What was tapped, in the hero's place: the sheet is about this thing, and it is one tap from being theirs. */
 function Thing({ from, thing }: { from: NudgeTrigger; thing: AskThing }) {
-  const brand = useBrand();
   // "Fast gemerkt": the action as started, for the triggers that have such a word.
   const almost = t(`nudge.${from}.almost`, { defaultValue: '' });
   const line = [thing.sub, almost].filter(Boolean).join(' · ');
   return (
     <View
       style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.fill }}>
-      <View style={{ width: control.md, height: control.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: brand.accentContainer }}>
-        <Icon name={ICON[from]} size="button" color={brand.onAccentContainer} />
-      </View>
+      <ThumbIcon icon={ICON[from]} />
       <View style={{ flex: 1, gap: space.xxs }}>
         <ThemedText variant="headline" numberOfLines={2}>
           {thing.title}

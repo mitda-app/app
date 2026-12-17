@@ -11,17 +11,18 @@ import { CITY_TZ, nightOf } from '@convex/lib/time';
 import { Announcement, useAnnouncement } from '@/components/announcement';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { DealMark } from '@/components/deal-box';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
 import { Appear, Swap } from '@/components/motion';
 import { hoursLabel } from '@/components/hours';
 import { Message } from '@/components/screen-state';
 import { StoryCard, type BlobName } from '@/components/story-card';
-import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
-import { countText, formatDate, formatTime } from '@/utils/format';
+import { formatDate, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
+import { toYmd } from '@/utils/manage-dates';
 import { errorText } from '@/utils/manage-error';
 
 import { offerPauseUntilMorning } from './content/deal';
@@ -30,7 +31,7 @@ import { profileDone, stageOf, type Stage } from './journey';
 import { Recap, type RecapData } from './recap';
 import { factHref } from './facts/model';
 import { PlaceFacts } from './facts/place';
-import { Actions, Block, Columns, Hero, InfoCard, Page, PageSkeleton, StubRow, useWide } from './page';
+import { Actions, Block, Columns, Hero, InfoCard, Page, PageSkeleton, StubRow, ThumbIcon, useWide } from './page';
 import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './redemptions';
 import { useVenue } from './venue/shell';
 
@@ -87,7 +88,7 @@ function Redeemed({ org, red, how }: { org: string; red: Redemptions; how: boole
         <Appear>
           <Section>
             <ListRow
-              icon="chart"
+              leading={<ThumbIcon icon="chart" family="violet" />}
               title={t('manage.shell.redemptions.all')}
               subtitle={more > 0 ? t('manage.shell.redemptions.more', { count: more }) : undefined}
               onPress={() => router.push(`/manage/${org}/redemptions` as Href)}
@@ -152,15 +153,15 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
           total: organizer.trustAfter,
         })}
       >
-        {/* One line: the step at the start, the guide at the end in the poster's own text colour. */}
-        <Actions style={{ justifyContent: 'space-between' }}>
-          <Actions>
-            {/* The screen's one brand-filled button while it is there. */}
-            {action ? <Button icon={stage === 'first' ? 'add' : undefined} label={action.label} onPress={action.onPress} /> : null}
-            {stage === 'first' ? <Button variant="tonal" icon="add" label={t('manage.shell.newDeal')} onPress={go('deal/new')} /> : null}
-          </Actions>
-          <Button variant="plain" color={poster.fg} label={t('manage.shell.journey.guideShort')} onPress={go('guide')} />
-        </Actions>
+        {/* One line that never wraps: the step, and the guide right beside it in the poster's own text colour (owner, 2026-12-15: not under it). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          {/* The screen's one brand-filled button while it is there. A deal is in the bar's "+". */}
+          {action ? <Button icon={stage === 'first' ? 'add' : undefined} label={action.label} onPress={action.onPress} /> : null}
+          {/* Shrinks before it wraps: at large text its label breaks inside, the button stays beside it. */}
+          <View style={{ flexShrink: 1 }}>
+            <Button variant="plain" color={poster.fg} label={t('manage.shell.journey.guideShort')} onPress={go('guide')} />
+          </View>
+        </View>
       </StoryCard>
     </Swap>
   );
@@ -303,7 +304,6 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
   const router = useRouter();
   const toast = useToast();
   const wide = useWide();
-  const unread = useQuery(api.notify.unreadCount) ?? 0;
   const setDealStatus = useMutation(api.manage.setDealStatus).withOptimisticUpdate((store, { dealId, status }) => {
     const cur = store.getQuery(api.manage.home, { organizerId: org, now });
     if (cur)
@@ -403,6 +403,10 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
       ? `${running}\n${t('manage.shell.asAdmin', { name: organizer.name })}`
       : running;
 
+  // Running and nothing sent back: the one card on top is the hole in the next two evenings, if there is one.
+  const tomorrow = now + 24 * 60 * 60 * 1000;
+  const gap = setup || rejected.length > 0 ? null : tonight.length === 0 ? ('tonight' as const) : events.some((e) => night(e.startsAt) === night(tomorrow)) ? null : ('tomorrow' as const);
+
   const toggle = (d: Deal, on: boolean) => {
     // The iOS switch brings its own haptic.
     if (process.env.EXPO_OS !== 'ios') haptic.toggle(on);
@@ -445,6 +449,16 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
   const top = (
     <>
       {setup ? <StatusCard org={org} home={home} stage={stage} waiting={waiting} /> : null}
+      {gap ? (
+        // Comes and goes live, as events are put in.
+        <Appear>
+          <StoryCard crew={['cheeky']} align="start" title={t(`manage.shell.next.${gap}.title`)} body={t(`manage.shell.next.${gap}.body`)}>
+            <Actions>
+              <Button icon="add" label={t('manage.shell.next.cta')} onPress={go(`event/new?date=${toYmd(gap === 'tonight' ? now : tomorrow)}`)} />
+            </Actions>
+          </StoryCard>
+        </Appear>
+      ) : null}
       {profile ? (
         <Block
           title={t('manage.shell.home.profile')}
@@ -475,10 +489,10 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
                 <StubRow key={e._id} time={e.startsAt} day title={e.title} subtitle={e.placeName ?? undefined} onPress={go(`event/${e._id}`)} />
               ))}
               {waitingDeals.map((d) => (
-                <ListRow key={d._id} icon="deal" title={d.title} subtitle={d.placeName} onPress={go(`deal/${d._id}`)} />
+                <ListRow key={d._id} leading={d.tiers[0] ? <DealMark minGroupSize={d.tiers[0].minGroupSize} /> : undefined} title={d.title} subtitle={d.placeName} onPress={go(`deal/${d._id}`)} />
               ))}
               {waitingPlaces.map((p) => (
-                <ListRow key={p._id} icon="store" title={p.name} subtitle={t('manage.shell.changePending')} onPress={go(placePath(places, p._id))} />
+                <ListRow key={p._id} leading={<ThumbIcon icon="store" family="orange" />} title={p.name} subtitle={t('manage.shell.changePending')} onPress={go(placePath(places, p._id))} />
               ))}
             </Section>
           </Block>
@@ -502,25 +516,14 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
 
   const program = (
     <>
-      {/* A venue that is still setting up has "+ Event" below instead of an empty evening. */}
-      {tonight.length > 0 || !setup ? (
+      {/* An empty evening is the card on top (`gap`), or the next setup step: never an empty block. */}
+      {tonight.length > 0 ? (
         <Block title={t('manage.shell.home.tonight')}>
-          {tonight.length > 0 ? (
-            <Section>
-              {tonight.map((e) => (
-                <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status)} onPress={go(`event/${e._id}`)} />
-              ))}
-            </Section>
-          ) : (
-            <Message
-              icon="calendar"
-              title={t('manage.shell.noTonight')}
-              action={{
-                label: t('manage.shell.newEvent'),
-                onPress: go('event/new'),
-              }}
-            />
-          )}
+          <Section>
+            {tonight.map((e) => (
+              <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status, true)} onPress={go(`event/${e._id}`)} />
+            ))}
+          </Section>
         </Block>
       ) : null}
       {deals.length > 0 || !setup ? (
@@ -532,9 +535,10 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
                   {/* Its line changes with the clock and the switch (paused until the morning, ended): it cross-fades. */}
                   <Swap id={dealNote(d) ?? ''}>
                     <ListRow
+                      leading={d.tiers[0] ? <DealMark minGroupSize={d.tiers[0].minGroupSize} /> : undefined}
                       title={d.title}
                       subtitle={[d.placeName, dealNote(d)].filter(Boolean).join(' · ')}
-                      badge={d.phase === 'ended' ? { label: t('manage.shell.dealEnded'), tone: 'muted' } : reviewBadge(d.review, d.status)}
+                      badge={d.phase === 'ended' ? { label: t('manage.shell.dealEnded'), tone: 'muted' } : reviewBadge(d.review, d.status, !d.phase && !d.behind)}
                       onPress={go(`deal/${d._id}`)}
                     />
                   </Swap>
@@ -545,7 +549,7 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
             </Section>
           ) : (
             <Message
-              icon="deal"
+              icon="cheering-blob"
               title={t('manage.shell.noDeals')}
               action={{
                 label: t('manage.shell.newDeal'),
@@ -563,39 +567,15 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
       {deals.length > 0 || red.data.counts.month > 0 ? <Redeemed org={org} red={red} how={false} /> : null}
       {/* The month so far, once the venue is running (docs/tech/MANAGE.md "Free now, paid later"). */}
       {recap && !setup ? <Recap data={recap} noDeal={deals.length === 0} go={go} /> : null}
-      <Block title={t('manage.shell.actions')}>
-        <View style={{ gap: space.sm }}>
-          {/* The screen's one brand-filled button, unless the status card above asks for something first. */}
-          <Button
-            variant={stage === 'hidden' || stage === 'profile' || stage === 'first' ? 'tonal' : 'filled'}
-            icon="bolt"
-            label={t('manage.shell.tonightCta')}
-            onPress={go('deal/new?preset=tonight')}
-          />
-          <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-            {/* A Place whose entries we still look at first is not live in a minute (MANAGE.md "Trust and review"). */}
-            {t(organizer.trusted || organizer.asAdmin ? 'manage.shell.tonightHint' : 'manage.shell.tonightHintReview')}
-          </ThemedText>
-          <Actions style={{ paddingTop: space.xs }}>
-            <Button variant="tonal" icon="add" label={t('manage.shell.newEvent')} onPress={go('event/new')} style={{ flexGrow: 1 }} />
-            <Button variant="tonal" icon="add" label={t('manage.shell.newDeal')} onPress={go('deal/new')} style={{ flexGrow: 1 }} />
-          </Actions>
-        </View>
-      </Block>
+      {/* Making something new is the bar's "+" (`VenueMenu`), on every tab. */}
     </>
   );
 
   return (
     // Setting up, the venue's name is the title; running, the page is "Heute" and the name moves into the bar.
     <Page title={setup ? '' : organizer.name} wide>
-      <Hero title={setup ? organizer.name : t('manage.shell.tab.today')} line={line}>
-        <Button
-          variant="tonal"
-          icon="bell"
-          label={unread > 0 ? t('manage.shell.activityUnread', { n: countText(unread) }) : t('manage.shell.activity')}
-          onPress={() => router.push(`/manage/${org}/activity` as Href)}
-        />
-      </Hero>
+      {/* The notices are the bell in the bar (`VenueMenu` `bell`). */}
+      <Hero title={setup ? organizer.name : `${t('manage.shell.tab.today')}.`} line={line} />
       {news ? <Announcement a={news} org={org} /> : null}
       {wide ? (
         <Columns

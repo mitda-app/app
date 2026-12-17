@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import type { Reason } from '@convex/lib/rank';
+import { LESS_KINDS, whyOf, type Factor, type Reason } from '@convex/lib/rank';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
@@ -28,7 +28,7 @@ type Target = Pick<FeedItem, 'categories'> & { place?: { _id: Id<'places'>; name
 type Ask = {
   item: Target;
   /** A pick in the feed: the sheet says why it is there ("Warum sehe ich das?"). Left out on event and place pages. */
-  why?: { reason: Reason | undefined; /** Someone from the crew has it on their radar. */ crew: boolean };
+  why?: { reason: Reason | undefined; /** Someone from the crew has it on their radar. */ crew: boolean; /** Everything that counted (`Ranked.factors`). */ factors?: Record<Factor, number>; /** A Place in a list, not a pick. */ listed?: boolean };
 };
 /** The pick the /why sheet is about. One at a time, like `confirm()`. */
 let pending: Ask | undefined;
@@ -73,7 +73,22 @@ export function WhySheet() {
       .map((c) => ({ title: t('less.category', { category: categoryName(c) }), args: { category: c } })),
     ...(item.place ? [{ title: t('less.place', { place: item.place.name }), args: { placeId: item.place._id } }] : []),
     ...(item.series ? [{ title: t('less.series'), args: { seriesId: item.series } }] : []),
+    // The kind of suggestion itself ("others also liked", "similar to", …): the reason's, and any other that counted.
+    ...LESS_KINDS.filter((kind) => why?.reason?.kind === kind || (why?.factors?.[kind] ?? 1) > 1).map((kind) => ({ title: t(`less.kind.${kind}`), args: { kind } })),
   ];
+  // The sentence, then what else spoke for it and against it.
+  const also = why?.factors ? whyOf(why.factors, why.reason) : undefined;
+  const list = (keys: Factor[], side: 'for' | 'against') => keys.map((key) => t(`less.${side}.${key}`, { defaultValue: '' })).filter(Boolean).join(', ');
+  const body = why && [
+    t(`less.why.${why.reason?.kind ?? (why.crew ? 'crew' : why.listed ? 'places' : 'none')}`, {
+      category: why.reason?.kind === 'interest' ? categoryName(why.reason.category) : undefined,
+      name: why.reason?.kind === 'like' ? why.reason.name : undefined,
+    }),
+    also && list(also.plus, 'for') && t('less.plus', { list: list(also.plus, 'for') }),
+    also && list(also.minus, 'against') && t('less.minus', { list: list(also.minus, 'against') }),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const choose = async ({ title, args }: Choice) => {
     // Account only. A guest gets the sign-up sheet on top and can choose again after it.
     if (!gate('less')) return;
@@ -90,11 +105,7 @@ export function WhySheet() {
   return (
     <Sheet
       title={t(why ? 'less.title' : 'less.mine')}
-      body={
-        why
-          ? t(`less.why.${why.reason?.kind ?? (why.crew ? 'crew' : 'none')}`, { category: why.reason?.kind === 'interest' ? categoryName(why.reason.category) : undefined })
-          : undefined
-      }
+      body={body || undefined}
       status={{ text: error, error: true }}
       footnote={t('less.note')}>
       {choices.length > 0 ? (
@@ -124,6 +135,7 @@ export function LessList() {
     setChips(
       [
         ...less.categories.map((c) => ({ value: c, label: categoryName(c), args: { category: c } })),
+        ...less.kinds.map((kind) => ({ value: kind, label: t(`less.kindChip.${kind}`, { defaultValue: kind }), args: { kind } })),
         ...less.places.map((p) => ({ value: p._id, label: p.name, args: { placeId: p._id } })),
         ...less.series.map((s) => ({ value: s._id, label: s.title, args: { seriesId: s._id } })),
       ].slice(0, SHOWN),
@@ -131,7 +143,7 @@ export function LessList() {
   }
   // Nothing while it loads or when nothing is turned down: the section fades in, no skeleton.
   if (!less || !chips?.length) return null;
-  const on = new Set<string>([...less.categories, ...less.places.map((p) => p._id), ...less.series.map((s) => s._id)]);
+  const on = new Set<string>([...less.categories, ...less.kinds, ...less.places.map((p) => p._id), ...less.series.map((s) => s._id)]);
   return (
     <Appear>
       <Section title={t('less.mine')} footer={t('less.mineHint')}>

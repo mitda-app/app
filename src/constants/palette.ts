@@ -42,6 +42,12 @@ export const categoryColors = {
   on: '#2A0A1E',
 } as const;
 
+/**
+ * The traffic light of a row's tile or a card's mark (`ThumbIcon` `light`): all is well, something waits, you need to
+ * act. Soft like the category colours, with the same ink on top. Everything without a light stays quiet.
+ */
+export const lightColors = { ok: categoryColors.green.soft, wait: categoryColors.yellow.soft, act: '#FFC2C4' } as const;
+
 /** Text and fills on a fixed soft colour (a detail page's title block): ink in light and dark, like a poster. */
 export const onSoft = { label: '#2A0A1E', secondaryLabel: 'rgba(42, 10, 30, 0.72)', fill: 'rgba(42, 10, 30, 0.08)' } as const;
 
@@ -116,10 +122,11 @@ export const brandSurface = {
 
 /**
  * Full-screen brand poster: sign-in and setup only (BRAND.md "Full-screen brand moments"). No chrome, seen once.
- * Light = the flamingo poster; dark = ink with a plum glow, flamingo text.
+ * Light = the flamingo poster; dark = ink with a plum glow, flamingo text. `base`: the band under it that holds the
+ * action (`PosterBase`): ink under flamingo, a step darker under the ink poster; `brandSurface.onInk` text on both.
  */
 export const posterPalette = {
-  light: { bg: '#FAC7E1', gradient: brandSurface.gradient, fg: '#2A0A1E', muted: 'rgba(42, 10, 30, 0.72)', card: 'rgba(255, 255, 255, 0.55)', on: '#2A0A1E', onFg: '#FAC7E1' },
+  light: { bg: '#FAC7E1', gradient: brandSurface.gradient, fg: '#2A0A1E', muted: 'rgba(42, 10, 30, 0.72)', card: 'rgba(255, 255, 255, 0.55)', on: '#2A0A1E', onFg: '#FAC7E1', base: '#2A0A1E' },
   dark: {
     bg: '#2A0A1E',
     gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #5A1D42 40%, #2A0A1E 75%)',
@@ -128,6 +135,7 @@ export const posterPalette = {
     card: 'rgba(255, 255, 255, 0.1)',
     on: '#FAC7E1',
     onFg: '#2A0A1E',
+    base: '#140810',
   },
 } as const;
 
@@ -161,13 +169,13 @@ export const pairings = {
   },
   // Fixed light colours, the same in dark mode: ink only. Never blue, never plum, never the canvas labels.
   soft: {
-    surfaces: ['brandSurface.flamingo', 'categoryColors.*.soft', 'brandArt.proofSticker.bg', 'brandArt.pill.place.bg'],
+    surfaces: ['brandSurface.flamingo', 'categoryColors.*.soft', 'lightColors.*', 'brandArt.proofSticker.bg', 'brandArt.pill.place.bg'],
     text: ['brandSurface.ink', 'categoryColors.on', 'onSoft.label', 'onSoft.secondaryLabel', 'brandArt.proofSticker.fg', 'brandArt.pill.place.fg'],
   },
   // The sign of the night: bright, some mid-tone, so only full ink.
   sign: { surfaces: ['signColors.*'], text: ['brandSurface.ink', 'categoryColors.on', 'onSoft.label'] },
   ink: {
-    surfaces: ['brandSurface.ink', 'categoryColors.on', 'brandArt.pill.event.bg'],
+    surfaces: ['brandSurface.ink', 'poster.base', 'categoryColors.on', 'brandArt.pill.event.bg'],
     text: ['brandSurface.onInk', 'brandSurface.onInkMuted', 'brandSurface.flamingo', 'categoryColors.*.soft', 'brandArt.pill.event.fg'],
     // The certificate's big number: decorative and hidden from screen readers.
     quiet: ['brandSurface.inkFaint'],
@@ -184,4 +192,4 @@ export const pairings = {
 
 /** Every colour name a `pairings` entry may use, resolved for one scheme. */
 export const paletteFor = (scheme: 'light' | 'dark') =>
-  ({ colors: canvas[scheme], brand: brandPalette[scheme], poster: posterPalette[scheme], brandSurface, categoryColors, signColors, onSoft, brandArt }) as const;
+  ({ colors: canvas[scheme], brand: brandPalette[scheme], poster: posterPalette[scheme], brandSurface, categoryColors, lightColors, signColors, onSoft, brandArt }) as const;

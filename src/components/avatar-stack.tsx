@@ -8,7 +8,7 @@ import { avatar, colors, useBrand } from '@/constants/theme';
 import { hashString } from '@/utils/hash';
 
 /** Kitbitz "Pointed Happy Bush", every colour: each person gets one, picked from their name. */
-const pictures = [
+export const pictures = [
   require('@/assets/images/avatars/bush-grass600.png'),
   require('@/assets/images/avatars/bush-green600.png'),
   require('@/assets/images/avatars/bush-lime600.png'),
@@ -18,7 +18,8 @@ const pictures = [
 ];
 
 // shortcut: keyed on the display name (all callers have only names), so a rename or two same-named people share a bush; store a pick per user if that matters.
-export const pictureFor = (name: string) => pictures[hashString(name.trim()) % pictures.length];
+export const pictureIndexFor = (name: string) => hashString(name.trim()) % pictures.length;
+export const pictureFor = (name: string) => pictures[pictureIndexFor(name)];
 
 /**
  * Overlapping bush pictures: the one motif for people (crew, rounds, friend signals; docs/tech/SOCIAL.md).

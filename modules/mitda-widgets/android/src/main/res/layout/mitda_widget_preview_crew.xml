@@ -2,7 +2,8 @@
 <!-- The widget picker's preview (Android 12+): the card this widget shows before the app has run. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   style="@style/MitdaWidgetPreview">
-  <TextView style="@style/MitdaWidgetPreviewKicker" android:text="@string/mitda_widget_crew" />
+  <ImageView style="@style/MitdaWidgetPreviewMark" android:src="@drawable/mitda_ic_group" />
+  <Space style="@style/MitdaWidgetPreviewGap" />
   <TextView style="@style/MitdaWidgetPreviewTitle" android:text="@string/mitda_widget_no_crew_title" />
   <TextView style="@style/MitdaWidgetPreviewLine" android:text="@string/mitda_widget_sign_in_line" />
 </LinearLayout>

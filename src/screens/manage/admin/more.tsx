@@ -4,18 +4,16 @@ import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
-import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
 
-import { Actions, Columns } from '../page';
+import { Actions, Block, Columns } from '../page';
 import { useRowAction } from './actions';
 import { OsmHours } from './osm-hours';
-import { AdminScreen } from './panes';
+import { AdminScreen, dots, ThumbIcon } from './panes';
 
 const to = (page: string) => `/manage/admin/${page}` as Href;
 
@@ -54,45 +52,50 @@ export function AdminMore() {
         : t('manage.frame.more.sourcesOk', { count: reading.length });
 
   return (
-    <AdminScreen title={t('manage.frame.nav.more')} section="more">
+    // What needs a look, before any tap: a drop that waits, a source that fails.
+    <AdminScreen title={t('manage.frame.nav.more')} section="more" broad line={dots((next || draft) && dropLine, broken > 0 && sourceLine) || undefined}>
       {/* The desk has the room: the setup tools sit beside the pages instead of a screen further down. */}
       <Columns
         left={
           <>
-            <Section title={t('manage.frame.more.out')}>
-              <ListRow icon="drop" title={t('manage.frame.more.drop')} subtitle={dropLine} href={to('drop')} />
-              <ListRow icon="bell" title={t('manage.announce.title')} subtitle={t('manage.announce.hint')} href={to('announcements')} />
-              <ListRow icon="list" title={t('manage.frame.more.guides')} subtitle={t('manage.frame.more.guidesHint')} href={to('guides')} />
-              <ListRow icon="link" title={t('manage.frame.more.links')} subtitle={links?.length ? t('manage.frame.more.linksCount', { count: links.length }) : t('manage.frame.more.linksHint')} href={to('links')} />
+            <Block title={t('manage.frame.more.out')}>
+<Section>
+              <ListRow leading={<ThumbIcon icon="drop" />} title={t('manage.frame.more.drop')} subtitle={dropLine} href={to('drop')} />
+              <ListRow leading={<ThumbIcon icon="bell" />} title={t('manage.announce.title')} subtitle={t('manage.announce.hint')} href={to('announcements')} />
+              <ListRow leading={<ThumbIcon icon="list" />} title={t('manage.frame.more.guides')} subtitle={t('manage.frame.more.guidesHint')} href={to('guides')} />
+              <ListRow leading={<ThumbIcon icon="link" />} title={t('manage.frame.more.links')} subtitle={links?.length ? t('manage.frame.more.linksCount', { count: links.length }) : t('manage.frame.more.linksHint')} href={to('links')} />
             </Section>
-            <Section title={t('manage.frame.more.in')}>
+</Block>
+            <Block title={t('manage.frame.more.in')}>
+<Section>
               <ListRow
-                icon="search"
+                leading={<ThumbIcon icon="search" />}
                 title={t('manage.frame.more.sources')}
                 subtitle={sourceLine}
                 badge={broken > 0 ? { label: t('manage.frame.more.problem'), tone: 'default' } : undefined}
                 href={to('sources')}
               />
             </Section>
-            <Section title={t('manage.frame.more.people')}>
-              <ListRow icon="person" title={t('manage.frame.more.users')} subtitle={t('manage.frame.more.usersHint')} href={to('users')} />
-              <ListRow icon="list" title={t('manage.frame.more.replies')} subtitle={replies?.length ? t('manage.frame.more.repliesCount', { count: replies.length }) : t('manage.frame.more.repliesHint')} href={to('replies')} />
-              <ListRow icon="history" title={t('manage.frame.more.log')} subtitle={t('manage.frame.more.logHint')} href={to('log')} />
+</Block>
+            <Block title={t('manage.frame.more.people')}>
+<Section>
+              <ListRow leading={<ThumbIcon icon="person" />} title={t('manage.frame.more.users')} subtitle={t('manage.frame.more.usersHint')} href={to('users')} />
+              <ListRow leading={<ThumbIcon icon="replies" />} title={t('manage.frame.more.replies')} subtitle={replies?.length ? t('manage.frame.more.repliesCount', { count: replies.length }) : t('manage.frame.more.repliesHint')} href={to('replies')} />
+              <ListRow leading={<ThumbIcon icon="history" />} title={t('manage.frame.more.log')} subtitle={t('manage.frame.more.logHint')} href={to('log')} />
             </Section>
-            <Section title={t('manage.frame.more.system')}>
-              <ListRow icon="power" title={t('manage.flags.title')} subtitle={t('manage.flags.hubHint')} href={to('flags')} />
+</Block>
+            <Block title={t('manage.frame.more.system')}>
+<Section>
+              <ListRow leading={<ThumbIcon icon="power" />} title={t('manage.flags.title')} subtitle={t('manage.flags.hubHint')} href={to('flags')} />
             </Section>
+</Block>
           </>
         }
         right={
-          <>
-            <SectionHeader title={t('manage.frame.more.setup')} level="editorial" />
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {t('manage.frame.more.setupHint')}
-            </ThemedText>
+          <Block title={t('manage.frame.more.setup')} hint={t('manage.frame.more.setupHint')}>
             <House missing={house === null} />
             <OsmHours />
-          </>
+          </Block>
         }
       />
     </AdminScreen>

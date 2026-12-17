@@ -26,6 +26,7 @@ Admins keep them under *Admin → Funde → Quellen* (`sources` table, `finds.sa
 | Kind | What | Read |
 |---|---|---|
 | `web` | A venue's or the city's programme page, or an iCal link. One address; we tell by the content what it is. | hourly |
+| `maps` | The same kinds of place on Google Maps, and for places we have their hours, website, phone and closures ([Google Maps](#google-maps)). One per city. | daily; each place's panel every 30 days |
 | `osm` | Bars, pubs, clubs, beer gardens, cafés, restaurants and fast food (category `food`), cinemas (`film`), theatres and arts centres with a name within 7 km of the city centre on OpenStreetMap (Overpass, ODbL, no key). One per city. | daily |
 
 Per web source: an optional **place** (a venue's own calendar: every event happens there), picked on the source's page (search, tap to remove). A new source saved without one gets the place it is named after, when exactly one published place fits; after that only the admin's pick counts. Also **categories**, set on each new event. A source without a place names the venue per event; we take it only when exactly one published place fits the name (`placeByName`), else the event comes without a place for an admin to fill in.
@@ -207,7 +208,40 @@ The OSM source takes in **bars, pubs, clubs and beer gardens unasked** (owner, 2
 
 **Checking what came in** (Funde, "Neue Places prüfen"; `finds.foundPlaces`, `finds.checkPlace`): every place OSM brought that no admin has looked at, 15 at a time, with what was found (hours and where from, address, website, photo, events page as a source), what is missing (a stock photo counts as a missing photo), and links to prove it: Google Maps (a search for name and address), the website, the OSM object. The website read also asks the model what kind of place the site makes it sound like (`places.websiteKind`); when that is none of the place's categories the card says so. It is never applied: the admin edits the place. "Passt" takes the place off the list (`finds.checkedAt`), "Ausblenden" hides it and is remembered. The "Neuer Ort" cards carry the same Google Maps and website links and OSM's hours. The model is asked once per place, 5 s apart, with the back-off of `gemini`; a place without a website is not judged by it at all. `npx convex run finds:rewebsite` has every website read again at the next OSM run.
 
-shortcut: a website is read once; a place whose site changes is not read again (clear `websiteAt` to do so). No phone number, no Instagram: places have no field for them. A place's description is written by the venue or an admin, never taken from its site ([DESCRIPTIONS.md](DESCRIPTIONS.md)).
+shortcut: a website is read once; a place whose site changes is not read again (clear `websiteAt` to do so). No Instagram: places have no field for it. Phone numbers come from Google Maps ([below](#google-maps)). A place's description is written by the venue or an admin, never taken from its site ([DESCRIPTIONS.md](DESCRIPTIONS.md)).
+
+## Google Maps
+
+Owner, 2026-12-17: the scraper should find much more, by reading Google Maps in a headless browser; then (same day) it should work like the OpenStreetMap source and together with it, without a token. Built 2026-12-17. The browser part was tried that day on real Chemnitz places (a "Bar" search: 112 results, 102 of our kinds; panels of Brauclub, Lokomov, Atomino with website, address, phone and the whole week's hours; Moe's Bar and Atomino's old address listed as "Dauerhaft geschlossen"). The backend part has not yet run against a deployment.
+
+**A source like OpenStreetMap's.** Admins add it under *Admin → Funde → Quellen* as "Google Maps (Places)", one per city (`sources.kind: 'maps'`). It is read once a day by the same cron, shows its count, last read and problems like every source, and what it finds goes through the same steps as OSM's spots (`finds.takeSpot`, `finds.fillPlace`): a place we have is linked and its gaps filled, a place that looks like one of ours is a "Doppelt?", one we don't have is a "Neuer Place".
+
+**The browser.** Convex functions cannot run one, so our own small service does: `scripts/maps-browser.mjs` (`npm run maps:browser`), its own container (`maps/Dockerfile`, Coolify), reached on the server's internal network through `MAPS_URL` (e.g. `http://maps:8080`), exactly like the route planner's `TRANSIT_URL`. It has no public address, so there is no token. It only reports what the page shows; every rule is the backend's (`convex/maps.ts`, `convex/lib/maps.ts`, tested). It does one request at a time, 2–5 s apart. Two things the page needs: a browser that does not call itself `HeadlessChrome` (Maps then leaves the week's hours out), and the cookie wall answered "Alle ablehnen" (kept in its profile). Google's bot check (`/sorry`) is the error `maps blocked`; the next day tries again.
+
+```
+finder.tick ─daily─▶ finder.read (kind 'maps') ─▶ maps.search ×9, 20 s apart: "Bar", "Kneipe", "Club", "Biergarten", "Café", "Restaurant", "Kino", "Theater", "Kulturzentrum"
+                                                    └─▶ maps.ingest: each result list (up to 120) through takeSpot
+                                                 ─▶ maps.planLookups ─▶ maps.lookup ×40, 15 s apart: one place panel each ─▶ maps.took
+```
+
+1. **Searches** (around the city centre; results further out than OSM's 7 km are left out). A result's kind is Google's own category label mapped to ours (`mapsCategory`: "Irish Pub" → bar, "Diskothek" → club, "Hotel" → none, left out). Google names the category the search asked for when a place has several ("Heck-Art": Restaurant under "Bar", Biergarten under "Biergarten"), so **Maps never takes a place in unasked**; OSM still does for bars, clubs and beer gardens. A list entry gives name, pin, Google's id (the find's key, `0x…:0x…`), category, street and "Dauerhaft geschlossen".
+2. **Place panels**: up to 40 published places a day, never read first, then the longest ago (`places.mapsAt`, again after 30 days): a search for name and address, from a list the entry with the place's Maps id, else its name nearest our pin. Taken only when the name matches ours and the pin is within 300 m. From the panel: address, website, phone (`+49…`), the week's hours (the rows' aria-labels, `mapsWeek`; a week with a day Maps leaves open, as with a holiday's note, waits for a later read), category.
+
+**Together with OpenStreetMap:**
+
+- **One place, both sources.** Each source keeps its own find per place; both link to the same place of ours. A Maps pin with our name within 300 m is that place (OSM's and Google's pins of one building often differ by more than the 60 m that count as "same" between two sources' strangers).
+- **Never asked twice.** A place the other source already asks about ("Neuer Place") is kept quiet here. Once an admin takes it in through either source or adds it by hand, the next read links the other source's find to it and its question, if any, goes.
+- **Who wins:** a person's value always. Gaps are filled by whichever source has it first (address, website, phone). Hours: Google Maps' replace OpenStreetMap's (venues keep their Maps listing up to date, OSM's hours are often old), never the other way round; each source's hours follow it while nobody edited them (`hours.source`: `osm` / `maps`, credited on the place page as "Zeiten: Google Maps").
+- **Closed for good.** A published place of ours Maps calls "Dauerhaft geschlossen" (in a list or its panel) becomes "Verschwunden" on its Maps find, asked once ("Bleibt" is remembered); listed open again, the question goes. The card says "Laut Google Maps dauerhaft geschlossen." OSM has no such mark (a closed place simply leaves it), so this is new. A closed place we don't have is not asked about. "Vorübergehend geschlossen" is not acted on.
+- Only rename counts as a "Änderung" from Maps: its address differs between list ("Neumarkt 2") and panel ("Neumarkt 2, 09111 Zentrum").
+
+Facts only, as with every source (PRODUCT §8): no reviews, ratings, photos or texts are read or stored.
+
+Errors on the source (Quellen explains them): `maps off` (no `MAPS_URL`), `maps unreachable`, `maps blocked`, `maps 500`, `maps none` (nothing of our kinds found).
+
+Setup: deploy `maps/Dockerfile` on Coolify (base directory `/`, no domain), then `npx convex env set MAPS_URL http://<its service name>:8080`, then add the source in Quellen. Try the browser alone: `npm run maps:browser -- --try "Brauclub, Neumarkt 2, Chemnitz"` or `-- --search Bar`.
+
+shortcut: the selectors and German labels are what Maps showed on 2026-12-17; when Maps changes its page, searches find nothing (`maps none`) or panels stop matching, and `--try` / `--search` show what is missing. shortcut: searches cover the city centre's 7 km like OSM; the towns around need searches of their own.
 
 ## Merging (`convex/merge.ts`)
 
@@ -233,7 +267,7 @@ What an admin still has to fill in is listed on the event's card in Funde ("Fehl
 
 ## Warnings
 
-A source's last read leaves a code in `error` (`http 403`, `unreachable`, `gemini 429`, `no key`, `no events`, `no places`, `overpass 504`) and, for pages the model read, `dropped`: how many events it reported that the page did not back. The Funde screen turns them into words: a "Probleme mit Quellen" block at the top, a warning icon on the source's row, and the reason at the top of the source's page. Also a warning: a read that worked but found nothing (usually the wrong link).
+A source's last read leaves a code in `error` (`http 403`, `unreachable`, `gemini 429`, `no key`, `no events`, `no places`, `overpass 504`, `maps blocked`, …) and, for pages the model read, `dropped`: how many events it reported that the page did not back. The Funde screen turns them into words: a "Probleme mit Quellen" block at the top, a warning icon on the source's row, and the reason at the top of the source's page. Also a warning: a read that worked but found nothing (usually the wrong link).
 
 ## What admins hear
 

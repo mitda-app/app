@@ -36,6 +36,7 @@ import { DealLiveSync } from '@/live/deal-live-sync';
 import { HeimwegSync } from '@/live/heimweg-sync';
 import { HomeNudge } from '@/live/home-nudge';
 import { RoundLiveSync } from '@/live/round-live-sync';
+import { WelcomeBack } from '@/live/welcome-back';
 import { QuickActionRoutes } from '@/utils/quick-actions';
 import { noteReview } from '@/utils/store-review';
 // Sets up the Android Heimweg push task before any push arrives (docs/tech/TRANSIT.md "Live surface (native)").
@@ -122,6 +123,7 @@ function RootLayout() {
         <ToastProvider key={process.env.EXPO_OS === 'android' ? (colorScheme ?? 'light') : undefined}>
         {/* "Gut heimgekommen?": its toast needs the provider; web has no local notifications. */}
         {process.env.EXPO_OS === 'web' ? null : <HomeNudge />}
+        <WelcomeBack />
         <Stack screenOptions={stackScreenOptions}>
           {/* Bottom tab bar; each tab's own stack owns its header. */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -154,6 +156,8 @@ function RootLayout() {
           <Stack.Screen name="my-data" options={{ title: t('privacy.data.row'), ...sheetScreenOptions }} />
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />
+          {/* The dashboard's one sheet for a small editor (src/components/route-sheet.tsx `RouteSheet`). */}
+          <Stack.Screen name="edit-sheet" options={sheetScreenOptions} />
           {/* Festmachen on a tie of two: the coin decides (src/screens/plans/coin.tsx). */}
           <Stack.Screen name="coin" options={sheetScreenOptions} />
           {/* The admin chat's Antwort-Knöpfe and saved replies (src/screens/manage/admin/chat-sheet). */}

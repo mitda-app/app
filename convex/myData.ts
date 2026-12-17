@@ -4,12 +4,16 @@
 import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
+import { tasteFor } from './taste';
 
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
 const GONE = '(gelöscht)';
 
+/** What the phone keeps for the ranking and sends along for this file only (src/utils/learn.ts, src/hooks/use-seen.ts). Nothing of it is stored. */
+export type DeviceData = { opened: string[]; shown: Record<string, number> };
+
 /** Called by `users.exportData`, which checks who asks and how often. */
-export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<string> {
+export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: DeviceData): Promise<string> {
   const user = await ctx.db.get(userId);
   if (!user) return '{}';
   const titles = new Map<string, Promise<string>>();
@@ -29,6 +33,12 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
     }
     return titles.get(id);
   };
+  /** A `seenKey` of the ranking: an event, a place or a series. */
+  const seenName = async (key: string) => {
+    const table = (['events', 'places', 'eventSeries'] as const).find((name) => ctx.db.normalizeId(name, key));
+    return table ? named(table, key) : GONE;
+  };
+  const learned = await tasteFor(ctx, userId);
   const item = (x: { eventId?: string; placeId?: string }) => (x.eventId ? named('events', x.eventId) : named('places', x.placeId));
   const all = <T>(rows: T[], out: (row: T) => Promise<Record<string, unknown>> | Record<string, unknown>) => Promise.all(rows.map(out));
   const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks' | 'signIns' | 'messages'>(table: T, n: number) =>
@@ -69,6 +79,8 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
       `Alles, was mitda zu deinem Konto gespeichert hat. Stand: ${iso(Date.now())}. Zeiten sind in UTC.`,
       'Die Namen der Felder sind deutsch, einzelne Werte sind Kürzel aus der App (zum Beispiel „open“ für offen).',
       'Nicht enthalten, weil es nur auf deinem Gerät liegt: dein Zuhause für den Heimweg, deine Gast-Kennung, deine Einstellungen.',
+      'Unter „Für deine Tipps“ steht, was mitda aus deinen Plänen, Listen, Deals und Antworten über deinen Geschmack ableitet, und was dieses Gerät sich dafür merkt. Das Gerät hat seinen Teil nur für diese Datei mitgeschickt; gespeichert haben wir ihn nicht.',
+      'Nicht enthalten, weil es keiner Person zugeordnet ist: die anonyme Zählung, welche Tipps gezeigt und geöffnet wurden. Sie trägt weder dein Konto noch dein Gerät und lässt sich deshalb auch nicht heraussuchen. Du schaltest sie unter Konto → App → „Nutzung mitzählen“ ab.',
       'Nicht enthalten, aber auf Anfrage per Mail an hallo@mitda.de: die Kennung deiner Anmeldung mit Apple oder Google, Einträge im Sicherheitsprotokoll, Sperren und, wenn du zum Team eines Places gehörst, das Änderungsprotokoll.',
       'Andere Personen stehen hier nur, wo du sie in der App ohnehin siehst. Bei Nachrichten stehen deshalb nur deine eigenen; unsere Antworten und die deines Teams liest du in der Unterhaltung in der App.',
     ],
@@ -90,10 +102,23 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
         Kategorien: user.less.categories,
         Places: await Promise.all(user.less.places.map((id) => named('places', id))),
         Reihen: await Promise.all(user.less.series.map((id) => named('eventSeries', id))),
+        'Abgeschaltete Arten von Tipps': user.less.kinds ?? [],
       },
       'Nutzungsbedingungen zugestimmt': user.terms && { Version: user.terms.version, Am: iso(user.terms.at) },
       'Aus meiner Crew entfernt': user.crewRemoved?.length ? `${user.crewRemoved.length} Personen` : undefined,
       'Gesperrt seit': iso(user.bannedAt),
+    },
+    // The profile the ranking works with (convex/taste.ts, docs/tech/RANKING.md): derived, so it is listed as what it is.
+    'Für deine Tipps': {
+      Hinweis: 'Werte von 0 bis 1: wie sehr etwas nach dem, was du in mitda getan hast, dein Ding ist. Ab 0,3 zählt eine Kategorie als „Dein Ding“.',
+      'Kategorien, die du magst': learned.taste,
+      'Eigenschaften von Places, die du magst (Preis, drinnen oder draußen, Stichworte, Ort)': learned.traits,
+      'Places, die einem deiner Places ähneln': await Promise.all(Object.entries(learned.like).map(async ([id, from]) => ({ Place: await named('places', id), 'Ähnelt': from }))),
+      'Places, die Leute mit ähnlichem Geschmack mögen': await Promise.all(learned.also.map((id) => named('places', id))),
+      'Auf diesem Gerät gemerkt': device && {
+        'Schon geöffnet (wird seltener empfohlen)': await Promise.all(device.opened.map(seenName)),
+        'Gezeigt und nicht geöffnet (rutscht nach unten)': await Promise.all(Object.entries(device.shown).map(async ([key, times]) => ({ Was: await seenName(key), 'In so vielen Sitzungen': times }))),
+      },
     },
     Pläne: await all(plans, async (p) => ({
       'Erstellt am': iso(p._creationTime),

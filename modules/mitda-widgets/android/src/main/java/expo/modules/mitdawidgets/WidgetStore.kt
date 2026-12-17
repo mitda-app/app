@@ -5,18 +5,43 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** One face of a widget, worded by the app (`Card` in src/widgets/core.ts). */
+/** A row of Heute Abend's programme in 4×2. */
+class Listed(val title: String, val time: String, val where: String, val deal: String?)
+
+/** A row of Crew in 4×2: one person, or those who did not say where. */
+class Person(val faces: List<String>, val name: String, val line: String)
+
+/** Brand art, when there is no photo: the category's ground and circle, and the text colour on it. */
+class Art(val bg: String, val shape: String, val on: String)
+
+/**
+ * One face of a widget, worded by the app (`Card` in src/widgets/core.ts, which says what each part is). An icon is a
+ * Material Symbol's name (drawable `mitda_ic_<name>`), a face a picture file.
+ */
 class Card(
-  val kicker: String,
+  val label: String? = null,
+  val labelIcon: String? = null,
+  val big: String? = null,
+  val bigNote: String? = null,
   val title: String,
-  val line: String?,
-  val badge: String?,
-  val image: String?,
-  val credit: String?,
-  val rows: List<Pair<String, String>>,
-  val faces: List<String>,
-  val sideFaces: List<String>,
-  val sideLine: String?,
+  val quiet: Boolean = false,
+  val time: String? = null,
+  val where: String? = null,
+  val line: String? = null,
+  val lineIcon: String? = null,
+  val more: List<String> = emptyList(),
+  val dealSize: String? = null,
+  val dealLabel: String? = null,
+  val image: String? = null,
+  val tile: Boolean = false,
+  val credit: String? = null,
+  val art: Art? = null,
+  val mark: String? = null,
+  val faces: List<String> = emptyList(),
+  val facesMore: Int = 0,
+  val rows: List<Listed> = emptyList(),
+  val rowsLabel: String? = null,
+  val people: List<Person> = emptyList(),
   val url: String,
 )
 
@@ -96,32 +121,44 @@ object WidgetStore {
    */
   private fun starter(ctx: Context, kind: String): Card =
     when (kind) {
-      "AlsNaechstes" -> plain(ctx, R.string.mitda_widget_next, R.string.mitda_widget_plans_title, R.string.mitda_widget_sign_in_line, "mitda://account")
-      "Crew" -> plain(ctx, R.string.mitda_widget_crew, R.string.mitda_widget_no_crew_title, R.string.mitda_widget_sign_in_line, "mitda://account")
-      else -> plain(ctx, R.string.mitda_widget_tonight, R.string.mitda_widget_empty_title, R.string.mitda_widget_empty_line, "mitda://")
+      "AlsNaechstes" -> Card(mark = "waving_hand", title = ctx.getString(R.string.mitda_widget_plans_title), line = ctx.getString(R.string.mitda_widget_sign_in_line), url = "mitda://account")
+      "Crew" -> Card(mark = "group", title = ctx.getString(R.string.mitda_widget_no_crew_title), line = ctx.getString(R.string.mitda_widget_sign_in_line), url = "mitda://account")
+      else -> Card(mark = "event", title = ctx.getString(R.string.mitda_widget_empty_title), quiet = true, url = "mitda://")
     }
-
-  private fun plain(ctx: Context, kicker: Int, title: Int, line: Int, url: String) =
-    Card(ctx.getString(kicker), ctx.getString(title), ctx.getString(line), null, null, null, emptyList(), emptyList(), emptyList(), null, url)
 
   private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
 
   private fun JSONArray?.texts(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
 
+  private fun <T : Any> JSONArray?.items(make: (JSONObject) -> T): List<T> = if (this == null) emptyList() else (0 until length()).mapNotNull { i -> optJSONObject(i)?.let(make) }
+
   private fun parse(card: JSONObject): Card {
-    val rows = card.optJSONArray("rows")
-    val side = card.optJSONObject("side")
+    val deal = card.optJSONObject("deal")
+    val art = card.optJSONObject("art")
     return Card(
-      kicker = card.optString("kicker"),
+      label = card.text("label"),
+      labelIcon = card.text("labelIcon"),
+      big = card.text("big"),
+      bigNote = card.text("bigNote"),
       title = card.optString("title"),
+      quiet = card.optBoolean("quiet"),
+      time = card.text("time"),
+      where = card.text("where"),
       line = card.text("line"),
-      badge = card.text("badge"),
+      lineIcon = card.text("lineIcon"),
+      more = card.optJSONArray("more").texts(),
+      dealSize = deal?.text("size"),
+      dealLabel = deal?.text("label"),
       image = card.text("image"),
+      tile = card.optBoolean("tile"),
       credit = card.text("credit"),
-      rows = if (rows == null) emptyList() else (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { it.optString("title") to it.optString("line") } },
+      art = art?.let { Art(it.optString("bg"), it.optString("shape"), it.optString("on")) },
+      mark = card.text("mark"),
       faces = card.optJSONArray("faces").texts(),
-      sideFaces = side?.optJSONArray("faces").texts(),
-      sideLine = side?.text("line"),
+      facesMore = card.optInt("facesMore"),
+      rows = card.optJSONArray("rows").items { Listed(it.optString("title"), it.optString("time"), it.optString("where"), it.text("deal")) },
+      rowsLabel = card.text("rowsLabel"),
+      people = card.optJSONArray("people").items { Person(it.optJSONArray("faces").texts(), it.optString("name"), it.optString("line")) },
       url = card.text("url") ?: "mitda://",
     )
   }

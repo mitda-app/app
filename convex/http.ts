@@ -6,6 +6,7 @@ import { httpAction, type ActionCtx } from './_generated/server';
 import { appReturnUrl } from './lib/authReturn';
 import { env } from './lib/env';
 import { isExperimentStep } from './lib/flags';
+import { outcomeOf, SHOWN_MAX } from './lib/learn';
 import { FUNNEL_STEPS } from './lib/plan';
 import { clientIp, saltedHash } from './lib/rateLimit';
 import { verifySvix } from './lib/reply';
@@ -74,6 +75,15 @@ postRoute('/funnel', async (ctx, body, req) => {
   if (typeof step !== 'string' || !((FUNNEL_STEPS as readonly string[]).includes(step) || isExperimentStep(step))) return 'bad step';
   // `city`: only the app's `use_` steps count per city.
   await ctx.runMutation(internal.funnel.count, { step, ipHash: await ipOf(req), city: strOf(body)('city').slice(0, 60) || undefined });
+});
+
+/** The feed's outcome rows (convex/learn.ts): the cards it showed (`shown`), or one of them that was opened (`opened`: its key). */
+postRoute('/learn', async (ctx, body, req) => {
+  const ipHash = await ipOf(req);
+  if (typeof body.opened === 'string') return void (await ctx.runMutation(internal.learn.opened, { key: body.opened.slice(0, 40), ipHash }));
+  const rows = (Array.isArray(body.shown) ? body.shown.slice(0, SHOWN_MAX) : []).flatMap((raw) => outcomeOf(raw) ?? []);
+  if (rows.length === 0) return 'bad rows';
+  await ctx.runMutation(internal.learn.shown, { rows, ipHash });
 });
 
 /** The app's sign of life (convex/pulse.ts): this install was open, on this platform and version, with or without an account. */

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FLOOR, heirsOf, levels, proofOf, tally } from './hype.ts';
+import { alsoLiked, FLOOR, heirsOf, levels, proofOf, tally } from './hype.ts';
 
 const DAY = 86_400_000;
 const now = 100 * DAY;
@@ -90,4 +90,15 @@ test('series hype: the upcoming date draws on its recent dates, each person once
   assert.equal(t.items.get('quiz3')!.people.size, FLOOR);
   assert.equal(t.items.get('quiz3')!.did.score, FLOOR * 3);
   assert.equal(levels(['quiz3', ...ids(9)], t.items).get('quiz3'), 'beliebt');
+});
+
+test('alsoLiked: a pair needs FLOOR people in common, and the closest crowd comes first', () => {
+  const t = tally(0);
+  const people = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `u${from + i}`);
+  for (const u of people(5)) for (const p of ['a', 'b']) t.add(p, 'save', u);
+  for (const u of people(4)) t.add('c', 'save', u); // one short of the floor with a and b
+  for (const u of people(40)) t.add('big', 'save', u); // everybody's place
+  const also = alsoLiked(['a', 'b', 'c', 'big'], t.items);
+  assert.deepEqual(also.get('a'), ['b', 'big']);
+  assert.equal(also.has('c'), false);
 });

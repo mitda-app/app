@@ -2,15 +2,15 @@ import { useContext } from 'react';
 import { View } from 'react-native';
 
 import { OnSoft, ThemedText } from '@/components/themed-text';
-import { colors, onSoft, radius, space } from '@/constants/theme';
+import { categoryColors, colors, onSoft, radius, space, type CategoryFamily } from '@/constants/theme';
 
 /**
  * Small factual tag (price, age, category). Not interactive.
  * @use A short fact as a tag on a card, a row (`ListRow` `badges`), a deal ticket or a detail page's title block: price, age, category, a deal's term.
  * @not Anything pressable or a filter (`Chip`). A sticker on a picture (`ProofSticker`). A deal (`DealHem`, `DealMark`). A live signal ("Heute was los"): it takes a line that is already there, never a new badge.
- * @limit Not interactive. On a title block's soft colour it takes the translucent ink fill by itself (`OnSoft`).
+ * @limit Not interactive. `family`: a state that should be seen at a glance in a list of the dashboard (live, waiting, sent back) takes one of the category colours, soft with ink on it; the word still says it. On a title block's soft colour it takes the translucent ink fill by itself (`OnSoft`).
  */
-export function Badge({ label, muted }: { label: string; muted?: boolean }) {
+export function Badge({ label, muted, family }: { label: string; muted?: boolean; family?: CategoryFamily }) {
   const soft = useContext(OnSoft);
   return (
     <View
@@ -19,13 +19,16 @@ export function Badge({ label, muted }: { label: string; muted?: boolean }) {
         borderCurve: 'continuous',
         paddingHorizontal: space.sm,
         paddingVertical: space.xxs,
-        backgroundColor: muted ? 'transparent' : soft ? onSoft.fill : colors.fill,
-        borderWidth: muted ? 1 : 0,
+        backgroundColor: family ? categoryColors[family].soft : muted ? 'transparent' : soft ? onSoft.fill : colors.fill,
+        borderWidth: muted && !family ? 1 : 0,
         borderColor: soft ? onSoft.fill : colors.separator,
       }}>
-      <ThemedText variant="caption" tone={muted ? 'secondaryLabel' : 'label'}>
-        {label}
-      </ThemedText>
+      {/* On a fixed soft colour the words are ink in light and dark. */}
+      <OnSoft.Provider value={family ? true : soft}>
+        <ThemedText variant="caption" tone={muted && !family ? 'secondaryLabel' : 'label'}>
+          {label}
+        </ThemedText>
+      </OnSoft.Provider>
     </View>
   );
 }

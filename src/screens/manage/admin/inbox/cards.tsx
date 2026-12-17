@@ -16,7 +16,8 @@ import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Photo } from '@/components/media';
 import { Appear } from '@/components/motion';
-import { Sheet, SheetHost } from '@/components/sheet';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { avatar, radius, space } from '@/constants/theme';
@@ -28,7 +29,8 @@ import { formatEuro } from '@/utils/money';
 import { EventTile } from '../../facts/event';
 import { PlaceTile } from '../../facts/place';
 import { gapLabel } from '../../gaps';
-import { Actions, InfoCard, ThumbIcon } from '../../page';
+import { Actions, InfoCard } from '../../page';
+import { ThumbIcon } from '../thumb';
 import { Diff, Tile } from '../../tile';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
 import { dots, VenueFilter } from '../panes';
@@ -682,14 +684,14 @@ function DecisionSheet({ to, onClose, onSubmit }: { to: string; onClose: () => v
     onSubmit({ outcome, reason: reason.trim() || undefined });
   };
   return (
-    <SheetHost onClose={onClose}>
-      <Sheet title={t('report.admin.decideTitle', { to })} onClose={onClose} actions={<Button icon="send" label={t('report.admin.decideSend')} disabled={!outcome} onPress={submit} />}>
+    <RouteSheet onClose={onClose}>
+      <Sheet title={t('report.admin.decideTitle', { to })} actions={<Button icon="send" label={t('report.admin.decideSend')} disabled={!outcome} onPress={submit} />}>
         <Section>
           <ChoiceChips single options={OUTCOMES.map((o) => ({ value: o, label: t(`report.admin.outcome.${o}`) }))} value={outcome ? [outcome] : []} onChange={([o]) => setOutcome(o)} />
           <Field label={t('report.admin.decideReason')} hint={t('report.admin.decideHint')} value={reason} onChangeText={setReason} multiline maxLength={REASON_MAX} />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 
@@ -718,10 +720,9 @@ function AttachSheet({ onClose, onPick }: { onClose: () => void; onPick: (organi
   const organizers = useQuery(api.admin.organizers);
   const [venue, setVenue] = useState<Id<'organizers'>>();
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={t('manage.inbox.attachTo')}
-        onClose={onClose}
         actions={
           <Button
             icon="check"
@@ -737,7 +738,7 @@ function AttachSheet({ onClose, onPick }: { onClose: () => void; onPick: (organi
           <VenueFilter organizers={organizers} value={venue} onChange={setVenue} />
         </View>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 

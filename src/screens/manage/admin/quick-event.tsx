@@ -21,8 +21,7 @@ import { EVENT_CATEGORIES } from '@/utils/categories';
 
 import { EventPresets, PickOne } from '../content/shared';
 import { DescriptionField } from '../description';
-import { Submit } from '../page';
-import { AdminScreen, ListSkeleton } from './panes';
+import { AdminScreen, ListSkeleton, Submit } from './panes';
 
 type Found = FunctionReturnType<typeof api.finds.newEvents>[number];
 type Picked = { _id: Id<'places'>; name: string };

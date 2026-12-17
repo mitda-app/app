@@ -7,9 +7,11 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-re
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WithAppBanner } from '@/components/app-banner';
+import { LiveBlob } from '@/components/blob';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { LinkFoot } from '@/components/link-frame';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -26,6 +28,9 @@ const illustrations = {
   'bus-stop': { src: require('@/assets/images/illustrations/bus-stop.png'), ar: 1209 / 1007 },
   'kitten-lamp': { src: require('@/assets/images/illustrations/kitten-lamp.png'), ar: 379 / 405 },
   'smiling-blob': { src: require('@/assets/images/illustrations/smiling-blob.png'), ar: 384 / 366 },
+  'calm-blob': { src: require('@/assets/images/illustrations/calm-blob.png'), ar: 432 / 422 },
+  'cheering-blob': { src: require('@/assets/images/illustrations/cheering-blob.png'), ar: 416 / 406 },
+  'cheeky-blob': { src: require('@/assets/images/illustrations/cheeky-blob.png'), ar: 432 / 422 },
   clock: { src: require('@/assets/images/illustrations/clock.png'), ar: 184 / 220 },
   'heart-stool': { src: require('@/assets/images/illustrations/heart-stool.png'), ar: 386 / 384 },
   'desert-cacti': { src: require('@/assets/images/illustrations/desert-cacti.png'), ar: 461 / 396 },
@@ -36,6 +41,13 @@ const illustrations = {
 };
 
 export type IllustrationName = keyof typeof illustrations;
+
+// In a `Message` the three friends are alive (BRAND.md "The blob"): who stands there, and what he does once on arriving.
+const friends = {
+  'calm-blob': { friend: 'teal' },
+  'cheering-blob': { friend: 'blue', act: 'cheer' },
+  'cheeky-blob': { friend: 'pink', act: 'shrug' },
+} as const;
 
 /**
  * Same visual weight for every shape: the area of an `iconSize.illustration` square, a tall one capped at 1.25× that height.
@@ -74,6 +86,11 @@ export function Message({
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl, paddingHorizontal: space.xl }}>
       {icon === 'hand' ? (
         <BrandMark kind="symbol" size={markSize.lg} />
+      ) : icon in friends ? (
+        // His box is the picture's: the same size and the same gap to the title as `Illustration`.
+        <View style={{ marginBottom: space.sm }}>
+          <LiveBlob size={iconSize.illustration} enter="hop" {...friends[icon as keyof typeof friends]} />
+        </View>
       ) : icon in illustrations ? (
         <Illustration name={icon as IllustrationName} />
       ) : (
@@ -156,7 +173,8 @@ export function VisibleCenter({ children, aboveKeyboard = 0, tabBar = true }: { 
 
 /**
  * Web: what a page opened from a shared link keeps while it is only a message or a skeleton (PLATFORMS.md "Web rules"):
- * the app banner, and the wordmark where the page's eyebrow has it. Native: the children alone.
+ * the app banner, and the wordmark where the page's eyebrow has it; opened cold, the link pages' top and foot instead
+ * (`LinkTop`, `LinkFoot`). Native: the children alone.
  */
 function LinkChrome({ on, children }: { on?: boolean; children: ReactNode }) {
   if (!on) return children;
@@ -167,6 +185,7 @@ function LinkChrome({ on, children }: { on?: boolean; children: ReactNode }) {
         <WebHomeMark />
       </View>
       {children}
+      <LinkFoot padded />
     </WithAppBanner>
   );
 }
@@ -213,8 +232,8 @@ export function DetailState({ loading, notFound }: { loading: boolean; notFound:
               <Skeleton height={96} />
             </View>
           ) : (
-            // The screen's one way on.
-            <Message icon="empty" title={notFound.title} action={{ label: notFound.back, onPress: notFound.onBack, variant: 'filled' }} />
+            // Gone is no error: the friend, what happened, and the screen's one way on (owner, 2026-12-17).
+            <Message icon="cheeky-blob" title={notFound.title} body={t('common.goneBody')} action={{ label: notFound.back, onPress: notFound.onBack, variant: 'filled' }} />
           )}
         </View>
       </LinkChrome>

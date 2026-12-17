@@ -8,7 +8,7 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
+import { Block, Card } from '@/components/card';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
@@ -92,7 +92,7 @@ export function ForYouScreen() {
         {me ? <InterestWall interests={interestsOf(me)} /> : me === null ? <InterestWall interests={guest} href={'/start' as Href} /> : null}
         {/* "Weniger davon": what they turned down on a pick, each to take back. Nothing without any. */}
         {me ? <LessList /> : null}
-        <Section footer={t('konto.homeNote')}>
+        <Section tiles footer={t('konto.homeNote')}>
           {/* Changing and removing both happen in the sheets. */}
           <ListRow icon="calendar" title={t('account.age')} trailing={value(birth ? formatBirth(birth) : t('account.ageUnset'))} href={'/age' as Href} />
           <ListRow icon="home" title={t('account.home')} trailing={value(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />
@@ -100,7 +100,7 @@ export function ForYouScreen() {
         </Section>
         {crew ? (
           <Appear>
-            <Section>
+            <Section tiles>
               <CrewVisibleSwitch visible={crew.visible} />
             </Section>
           </Appear>
@@ -138,7 +138,7 @@ export function NotificationsScreen() {
             </Card>
           </Appear>
         ) : null}
-        <Section>
+        <Section tiles>
           {push.kinds.map((kind) =>
             // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
             me === null ? (
@@ -157,7 +157,7 @@ export function NotificationsScreen() {
           )}
         </Section>
         {push.off ? null : (
-          <Section>
+          <Section tiles>
             <ListRow icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />
           </Section>
         )}
@@ -179,7 +179,8 @@ export function AppScreen() {
   return (
     <Page title={t('konto.app')}>
       {native ? (
-        <Section bare title={t('settings.appearance')}>
+        <Block title={t('settings.appearance')}>
+        <Section bare>
           <Segmented<Appearance>
             options={[
               { value: 'system', label: t('settings.system') },
@@ -193,8 +194,9 @@ export function AppScreen() {
             }}
           />
         </Section>
+        </Block>
       ) : null}
-      <Section>
+      <Section tiles>
         <ListRow icon="language" title={t('settings.language')} trailing={value(languageName(savedLanguage()))} href={'/language' as Href} />
         {native ? (
           <SwitchRow
@@ -222,7 +224,7 @@ export function AppScreen() {
           }}
         />
       </Section>
-      <Section>
+      <Section tiles>
         <SwitchRow
           icon="chart"
           label={t('privacy.counting.label')}
@@ -251,10 +253,10 @@ export function AccountDataScreen() {
     <Page title={t('konto.data')}>
       <LayoutAnimationConfig skipEntering>
         <SignInWays />
-        <Section>
+        <Section tiles>
           <ListRow icon="file" title={t('privacy.data.row')} subtitle={t('privacy.data.rowHint')} href={'/my-data' as Href} />
         </Section>
-        <Section>
+        <Section tiles>
           <ListRow icon="signOut" title={t('account.signOut')} href={'/sign-out' as Href} />
         </Section>
         <Button variant="plain" tone="destructive" icon="trash" label={t('account.delete')} onPress={() => router.push('/delete-account' as Href)} />
@@ -267,7 +269,7 @@ export function AccountDataScreen() {
 export function LegalScreen() {
   return (
     <Page title={t('settings.legal')}>
-      <Section>
+      <Section tiles>
         <ListRow icon="idCard" title={t('settings.imprint')} href={'/legal/imprint' as Href} />
         <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
         <ListRow icon="terms" title={t('settings.terms')} href={'/legal/terms' as Href} />

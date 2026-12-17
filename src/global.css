@@ -53,6 +53,7 @@
   --poster-card: rgba(255, 255, 255, 0.55);
   --poster-on: #2a0a1e;
   --poster-on-fg: #fac7e1;
+  --poster-base: #2a0a1e;
   --apple-bg: #000000;
   --apple-fg: #ffffff;
   --apple-border: #000000;
@@ -76,6 +77,7 @@
     --poster-card: rgba(255, 255, 255, 0.1);
     --poster-on: #fac7e1;
     --poster-on-fg: #2a0a1e;
+    --poster-base: #140810;
     --apple-bg: #ffffff;
     --apple-fg: #000000;
     --apple-border: #ffffff;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A crew member's circle; the card tints it. -->
+<!-- The bubble behind a person's picture, and its ring; the card tints it. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
   <solid android:color="#FFFFFF" />
 </shape>

@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { useCity } from '@/hooks/use-city';
@@ -12,6 +12,8 @@ import { filterArgs, kmIn, originOf, townIn, townsWithin, useFilters, useWhen } 
 export const RAIL_MAX = 12;
 /** How many places one step of the list loads: the rails and a quiet day's rows need the first, "Alle Places" asks for more as it is scrolled. */
 export const PLACE_PAGE = 30;
+/** How long the filters rest before a covered screen follows them (ms): about the time the filter page's chips take to settle. */
+const REST = 400;
 
 // How far "Alle Places" is loaded, for one set of filters (`key`): another filter or day starts at the first page again.
 // One store, so the feed, the map and the filter sheet keep sharing one subscription.
@@ -28,10 +30,18 @@ const getLoaded = () => loaded;
  * subscription), so the sheet's "23 Sachen zeigen" is exactly what the feed then shows.
  * `places` are the best ones as far as loaded, `morePlaces` loads the next page while there is one (the list's end calls it).
  * `args` and `key`: the events' filters as query arguments and what they are kept under, for the "Bald" rail (`feed.soon`).
+ * `covered`: this screen lies under the filter page (or is a tab in the back). It follows the filters only once they
+ * have rested for `REST`, so a whole page of rows is not rebuilt in the frames in which the filter page's chips move.
  */
-export function useFeed() {
+export function useFeed(covered = false) {
   const { range, now } = useWhen();
-  const filters = useFilters();
+  const live = useFilters();
+  const [rested, setRested] = useState(live);
+  useEffect(() => {
+    const id = setTimeout(() => setRested(live), REST);
+    return () => clearTimeout(id);
+  }, [live]);
+  const filters = covered ? rested : live;
   const { kind } = filters;
   const { slug, city } = useCity();
   const { from } = useNear();

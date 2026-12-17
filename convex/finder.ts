@@ -7,7 +7,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation, internalQuery } from './_generated/server';
 import { allPlaces } from './admin';
-import { markGone, nightAge, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
+import { markGone, nightAge, pendingPlaces, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
@@ -115,7 +115,7 @@ const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'st
 // The public Overpass servers are often busy (502, 504, 429): the next one is asked, in this order.
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 // shortcut: 7 km around the city's centre, so the towns of the region are not covered; add a query per town when they matter.
-const OSM_RADIUS = 7000;
+export const OSM_RADIUS = 7000; // also Google Maps' (convex/maps.ts): both sources cover the same ground
 const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'food', fast_food: 'food', cinema: 'film', theatre: 'culture', arts_centre: 'culture' };
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
@@ -174,6 +174,8 @@ export const read = internalAction({
         await ctx.runMutation(internal.finder.ingestSpots, { sourceId, spots: await overpass(s.city), at });
         return;
       }
+      // Google Maps: one search after the other, each its own action (convex/maps.ts), then the place panels.
+      if (s.kind === 'maps') return void (await ctx.scheduler.runAfter(0, internal.maps.search, { sourceId, at, step: 0, count: 0 }));
       // An Instagram account (lib/instagram.ts): its latest posts become the page. The pictures are only read when a
       // post or a caption is new, so an unchanged account costs one call to Meta and none to the model.
       const handle = instagramHandle(s.url ?? '');
@@ -439,9 +441,10 @@ export const ingestSpots = internalMutation({
       return;
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
+    const pending = await pendingPlaces(ctx, s.cityId);
     let [asked, added] = [0, 0];
     for (const spot of spots) {
-      const did = await takeSpot(ctx, s, spot, places);
+      const did = await takeSpot(ctx, s, spot, places, pending);
       places.push(...(did === 'added' ? await ctx.db.query('places').order('desc').take(1) : [])); // so a second spot of the same bar matches it
       asked += Number(did === 'asked');
       added += Number(did === 'added');

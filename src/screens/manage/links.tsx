@@ -8,15 +8,15 @@ import { MAX_TITLE } from '@convex/lib/links';
 import { Button } from '@/components/button';
 import { Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { openLink, sourceText } from '@/components/link-card';
-import { Sheet, SheetHost } from '@/components/sheet';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { confirm } from '@/utils/confirm';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 
 import { useRowAction } from './admin/actions';
-import { ListSkeleton, Thumb, ThumbIcon } from './page';
+import { AddRow, ListSkeleton, Thumb, ThumbIcon } from './page';
 
 type EditorLink = FunctionReturnType<typeof api.links.forEditor>['links'][number];
 type AdminLink = FunctionReturnType<typeof api.links.adminList>[number];
@@ -50,12 +50,35 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
   const custom = 'customTitle' in link ? (link.customTitle ?? '') : undefined;
   const [title, setTitle] = useState(custom ?? '');
   const saved = t('manage.shell.saved');
+  // The question before removing is a step of this sheet, not a second one over it.
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <RouteSheet onClose={onClose}>
+        <Sheet
+          title={t('links.edit.removeAsk')}
+          onBack={() => setAsking(false)}
+          actions={
+            <Button
+              variant="tonal"
+              tone="destructive"
+              icon="trash"
+              label={t('common.remove')}
+              onPress={() => {
+                onClose();
+                void act(() => remove({ id: link._id }), t('links.edit.removed'));
+              }}
+            />
+          }
+        />
+      </RouteSheet>
+    );
+  }
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={titleOf(link)}
         body={link.pending ? t('links.edit.reading') : sourceText(link)}
-        onClose={onClose}
         actions={
           <>
             {custom === undefined || title.trim() === custom ? null : <Button label={t('common.save')} onPress={() => act(() => update({ id: link._id, customTitle: title.trim() }), saved)} />}
@@ -65,11 +88,7 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
               tone="destructive"
               icon="trash"
               label={t('common.remove')}
-              onPress={() => {
-                // The question is a sheet of its own: this one makes room first.
-                onClose();
-                confirm({ title: t('links.edit.removeAsk'), action: t('common.remove'), onConfirm: () => act(() => remove({ id: link._id }), t('links.edit.removed')) });
-              }}
+              onPress={() => setAsking(true)}
             />
           </>
         }>
@@ -80,7 +99,7 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
           {asAdmin ? <SwitchRow label={t('links.edit.inFeed')} value={link.inFeed} onValueChange={(inFeed) => act(() => update({ id: link._id, inFeed }), saved)} /> : null}
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 
@@ -93,18 +112,17 @@ function AddLinkSheet({ target, onClose }: { target: Target; onClose: () => void
     if (await run(() => add({ ...target, url: url.trim() }))) onClose();
   };
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={t('manage.shell.links.add')}
         body={t('manage.shell.links.addHint')}
-        onClose={onClose}
         status={{ text: error, error: true }}
         actions={<Button icon="add" label={t('links.edit.add')} busy={busy} disabled={!url.trim()} onPress={submit} />}>
         <Section>
           <Field label={t('links.edit.url')} value={url} onChangeText={setUrl} placeholder={t('links.edit.urlPlaceholder')} keyboardType="url" autoCapitalize="none" />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 
@@ -124,7 +142,7 @@ export function LinksSection(target: Target) {
         {data.links.map((l) => (
           <LinkRow key={l._id} link={l} asAdmin={data.asAdmin} onPress={() => setOpenId(l._id)} />
         ))}
-        <ListRow icon="add" title={t('manage.shell.links.add')} accessory="add" onPress={() => setAdding(true)} />
+        <AddRow label={t('manage.shell.links.add')} onPress={() => setAdding(true)} />
       </Section>
       {open ? <LinkSheet key={open._id} link={open} asAdmin={data.asAdmin} onClose={() => setOpenId(undefined)} /> : null}
       {adding ? <AddLinkSheet target={target} onClose={() => setAdding(false)} /> : null}

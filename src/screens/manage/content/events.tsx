@@ -11,6 +11,7 @@ import { CITY_TZ, localDate } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
+import { MenuPill } from '@/components/menu-pill';
 import { Appear, skeletonOut, slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
@@ -18,7 +19,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, duration, ease, radius, space, touchTarget } from '@/constants/theme';
+import { duration, ease, radius, space, touchTarget, useBrand } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -26,23 +27,26 @@ import { formatDay, formatDayLong, formatDayMonth, formatLong, formatTime } from
 import { haptic } from '@/utils/haptics';
 import { startOfDay, toYmd } from '@/utils/manage-dates';
 
-import { ListSkeleton, Page, Thumb } from '../page';
+import { AddRow, Hero, ListSkeleton, Page, Thumb, ThumbIcon } from '../page';
 import { addDays, weekStartOf } from './program';
-import { PickOne, SkipButton } from './shared';
+import { SkipButton } from './shared';
 
 type Row = FunctionReturnType<typeof api.manage.events>[number];
 type Filter = 'live' | 'review' | 'draft' | 'past';
 
-const FILTERS = (['live', 'review', 'draft', 'past'] as const).map((value) => ({ value, label: t(`manage.content.filter.${value}`) }));
+const FILTER_MENU = [{ options: [{ value: 'all', label: t('manage.content.filterAll') }, ...(['live', 'review', 'draft', 'past'] as const).map((value) => ({ value, label: t(`manage.content.filter.${value}`) }))] }];
 const matches = (e: Row, filter: Filter) =>
   filter === 'review' ? !!e.review : filter === 'draft' ? e.status === 'draft' && !e.review : filter === 'live' ? e.status === 'published' && !e.review : true;
+
+// A tab root's title is a sentence (docs/design/README.md, 2026-12-07 decision 9).
+const TITLE = `${t('manage.content.program')}.`;
 
 // How far a sideways swipe on the week has to travel to count.
 const SWIPE = touchTarget * 1.5;
 
 /** One event: picture (or its brand art), when and where above the title, state badges. `trailing` sits before the chevron. */
 function EventRow({ e, index, withDate, onPress, trailing }: { e: Row; index: number; withDate?: boolean; onPress: () => void; trailing?: ReactNode }) {
-  const badges = [reviewBadge(e.review, e.status), e.seriesId ? { label: t('manage.content.repeatMark'), tone: 'muted' as const } : undefined].filter((b): b is BadgeSpec => !!b);
+  const badges = [reviewBadge(e.review, e.status, true), e.seriesId ? { label: t('manage.content.repeatMark'), tone: 'muted' as const } : undefined].filter((b): b is BadgeSpec => !!b);
   return (
     <StaggerIn index={index}>
       <ListRow
@@ -70,6 +74,7 @@ function ProgramSkeleton({ rowsOnly }: { rowsOnly?: boolean }) {
 /** "Programm": the venue's week at a glance. Tap a day for its events, a free day for a new event on that date. */
 export function ManageEvents({ org }: { org: string }) {
   const router = useRouter();
+  const brand = useBrand();
   // Fixed per mount so the subscriptions aren't recreated every render.
   const [now] = useState(() => Date.now());
   const today = startOfDay(now);
@@ -102,7 +107,8 @@ export function ManageEvents({ org }: { org: string }) {
   });
   if (!upcoming) {
     return (
-      <Page title={t('manage.content.program')}>
+      <Page title="">
+        <Hero title={TITLE} />
         <ProgramSkeleton />
       </Page>
     );
@@ -125,6 +131,11 @@ export function ManageEvents({ org }: { org: string }) {
     setDay(today);
   };
   const newOn = (ms: number) => go(`event/new?date=${toYmd(ms)}`);
+  // The line under the title: this week (the real one, whichever week is shown) and what we still look at.
+  const thisWeek = weekStartOf(now);
+  const inWeek = upcoming.filter((e) => e.startsAt < addDays(thisWeek, 7)).length;
+  const inReview = upcoming.filter((e) => e.review === 'pending').length;
+  const line = [t('manage.content.line.week', { count: inWeek }), inReview > 0 ? t('manage.content.line.review', { count: inReview }) : null].filter(Boolean).join(' · ');
   const flat = filter === 'past' ? past : upcoming.filter((e) => filter && matches(e, filter));
 
   /** Series dates can be left out right here (convex/series.ts skip / unskip). */
@@ -135,9 +146,19 @@ export function ManageEvents({ org }: { org: string }) {
   };
 
   return (
-    <Page title={t('manage.content.program')}>
+    <Page title="">
+      <Hero title={TITLE} line={line} />
+      {/* The list's one filter: a menu pill, as everywhere in the dashboard. */}
+      <View style={{ alignItems: 'flex-start' }}>
+        <MenuPill
+          label={t(filter ? `manage.content.filter.${filter}` : 'manage.content.filterAll')}
+          active={!!filter}
+          sections={FILTER_MENU}
+          selected={[filter ?? 'all']}
+          onSelect={(v) => setFilter(v === 'all' ? undefined : (v as Filter))}
+        />
+      </View>
       <Section>
-        <PickOne options={FILTERS} value={filter} onChange={setFilter} />
         {filter ? null : (
           <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm }}>
             {/* The theme has one chevron: mirrored for "back". On a wrapper, because Touchable owns its own transform. */}
@@ -187,20 +208,20 @@ export function ManageEvents({ org }: { org: string }) {
                             right: 0,
                             borderRadius: radius.md,
                             borderCurve: 'continuous',
-                            backgroundColor: colors.fill,
+                            backgroundColor: brand.selected,
                             opacity: selected ? 1 : 0,
                             transitionProperty: 'opacity',
                             transitionDuration: duration.small,
                             transitionTimingFunction: ease.cssOut,
                           }}
                         />
-                        <ThemedText variant="caption" tone="secondaryLabel">
+                        <ThemedText variant="caption" tone="secondaryLabel" style={selected ? { color: brand.onSelected } : undefined}>
                           {formatDay(ms)}
                         </ThemedText>
-                        <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
+                        <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={[{ fontVariant: ['tabular-nums'] }, selected ? { color: brand.onSelected } : null]}>
                           {new Date(ms).getDate()}
                         </ThemedText>
-                        <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: count > 0 ? colors.label : 'transparent' }} />
+                        <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: count === 0 ? 'transparent' : selected ? brand.onSelected : brand.deal }} />
                       </Touchable>
                     );
                   })}
@@ -249,15 +270,14 @@ export function ManageEvents({ org }: { org: string }) {
               {dayEvents.map((e, i) => (
                 <EventRow key={e._id} e={e} index={i} onPress={go(`event/${e._id}`)} trailing={skipAction(e)} />
               ))}
-              {day >= today ? <ListRow icon="add" title={t('manage.content.addOnDay')} onPress={newOn(day)} /> : null}
+              {day >= today ? <AddRow label={t('manage.content.addOnDay')} onPress={newOn(day)} /> : null}
             </Section>
           ) : upcoming.length === 0 && day >= today ? (
             // Nothing planned at all: the first step, not an empty day.
-            <Message icon="calendar" title={t('manage.content.noUpcoming')} body={t('manage.content.programEmpty')} action={{ label: t('manage.content.newEvent'), onPress: newOn(day) }} />
+            <Message icon="cheering-blob" title={t('manage.content.noUpcoming')} body={t('manage.content.programEmpty')} action={{ label: t('manage.content.dayFreeAdd'), onPress: newOn(day), variant: 'filled' }} />
           ) : day >= today ? (
-            <Section title={formatDayLong(day)}>
-              <ListRow icon="add" title={t('manage.content.dayFreeAdd')} subtitle={t('manage.content.dayFreeSub')} onPress={newOn(day)} />
-            </Section>
+            // A free day: the dashboard's one empty state, a friend, a line and the one action.
+            <Message icon="calm-blob" title={t('manage.content.dayFreeTitle')} body={t('manage.content.dayFreeSub')} action={{ label: t('manage.content.dayFreeAdd'), onPress: newOn(day), variant: 'filled' }} />
           ) : (
             <Message icon="history" title={formatDayLong(day)} body={t('manage.content.dayPast')} action={{ label: t('manage.content.thisWeek'), onPress: toToday }} />
           )}
@@ -266,8 +286,8 @@ export function ManageEvents({ org }: { org: string }) {
 
       <Animated.View layout={slide}>
         <Section>
-          <ListRow icon="add" title={t('manage.content.newEvent')} onPress={go('event/new')} />
-          <ListRow icon="repeat" title={t('manage.content.series')} subtitle={t('manage.content.seriesHint')} onPress={go('series')} />
+          {/* A new event is the bar's "+" (`VenueMenu`), on every tab. */}
+          <ListRow leading={<ThumbIcon icon="repeat" family="orange" />} title={t('manage.content.series')} subtitle={t('manage.content.seriesHint')} onPress={go('series')} />
         </Section>
       </Animated.View>
     </Page>

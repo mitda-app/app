@@ -17,6 +17,7 @@ export const de = {
   uploading: 'Fotos gehen raus · %{n} von %{count}',
   // Who answers, on the venue's side ("Was kostet mitda?" names the same two)
   team: 'Felix und Leon · meist am selben Tag',
+  soon: 'Antwort meist am selben Tag',
   helloTitle: 'Felix und Leon',
   helloBody: 'Wir haben mitda gebaut und lesen jede Nachricht selbst. Frag uns alles, schick uns Fotos, Flyer oder dein Programm.',
   choicesLabel: 'Schnell antworten',
@@ -123,6 +124,7 @@ export const en: typeof de = {
   removePhoto: 'Remove photo %{n}',
   uploading: 'Sending photos · %{n} of %{count}',
   team: 'Felix and Leon · usually the same day',
+  soon: 'We usually answer the same day',
   helloTitle: 'Felix and Leon',
   helloBody: 'We built mitda and read every message ourselves. Ask us anything, send us photos, flyers or your programme.',
   choicesLabel: 'Quick answers',

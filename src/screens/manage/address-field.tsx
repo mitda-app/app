@@ -91,7 +91,8 @@ export function AddressField({
   return (
     <View>
       <Field label={label} value={value} onChangeText={type} placeholder={placeholder} autoComplete="street-address" maxLength={maxLength} />
-      {asking && hits?.q === q
+      {/* The last answer stays until the next is there: rows that left with every letter made a sheet jump (and lose its keyboard). */}
+      {asking && hits
         ? hits.spots.map((s) => (
             // They come and go with the typing: each fades, what is below glides.
             <Appear key={`${s.name}|${s.area}`}>

@@ -9,7 +9,6 @@ import { Field, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
-import { Actions } from '../page';
 import { AdminScreen, Submit, useWide } from './panes';
 import { threadHref } from './thread';
 
@@ -48,8 +47,7 @@ export function AdminNewMail() {
       <Section>
         <SwitchRow icon="mail" label={t('manage.talk.newMail.plain')} hint={t('manage.talk.newMail.plainHint')} value={plain} onValueChange={setPlain} />
       </Section>
-      <Submit label={t('manage.talk.newMail.send')} busyLabel={t('manage.talk.newMail.sending')} busy={busy} disabled={!email.trim() || !subject.trim() || !body.trim()} error={error} onPress={send} />
-      <Actions>
+      <Submit label={t('manage.talk.newMail.send')} busyLabel={t('manage.talk.newMail.sending')} busy={busy} disabled={!email.trim() || !subject.trim() || !body.trim()} error={error} onPress={send}>
         <Button
           variant="plain"
           label={t('common.discard')}
@@ -58,7 +56,7 @@ export function AdminNewMail() {
             router.back();
           }}
         />
-      </Actions>
+      </Submit>
     </AdminScreen>
   );
 }

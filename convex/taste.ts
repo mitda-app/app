@@ -1,11 +1,12 @@
 // What the feed ranking learns from the signed-in person's own behaviour (docs/tech/RANKING.md): `Viewer.taste`,
 // `follows` and `seen` of convex/lib/rank.ts. Only ever the caller's own data.
 
-import { query } from './_generated/server';
+import type { Id } from './_generated/dataModel';
+import { query, type QueryCtx } from './_generated/server';
 import { authUserId } from './lib/access';
 import { followedIds } from './follows';
 import { listsOf } from './lists';
-import { tasteOf, type TasteSignal } from './lib/taste';
+import { tasteOf, traitsOf, type TasteSignal } from './lib/taste';
 import { activated } from './lib/redeem';
 
 const SAVED_MAX = 200; // shortcut: the first 200 saved items across all lists count; keep a per-user taste row once people save more
@@ -17,7 +18,13 @@ export const mine = query({
   args: {},
   handler: async (ctx) => {
     const userId = await authUserId(ctx);
-    if (!userId) return null;
+    return userId ? tasteFor(ctx, userId) : null;
+  },
+});
+
+/** What `mine` answers, for one account: also what "Meine Daten" lists as learned about the person (convex/myData.ts). */
+export async function tasteFor(ctx: QueryCtx, userId: Id<'users'>) {
+  {
 
     const [lists, made, votes, redeemed, follows] = await Promise.all([
       listsOf(ctx, userId),
@@ -40,20 +47,32 @@ export const mine = query({
     ]);
 
     const signals: TasteSignal[] = [];
+    // The same signals for what the thing is like (`traitsOf`): cheap, outdoors, a tag, a town.
+    const traits: TasteSignal[] = [];
+    // The places they did something with, and what people who like those like too (`places.also`).
+    const liked = new Set<string>();
+    const also = new Set<string>();
+    // What resembles them (`places.like`, convex/embed.ts): id → the name of the place it resembles.
+    const like: Record<string, string> = {};
     const seen = new Set<string>();
-    const event = async (raw: string, signal: TasteSignal['signal'] | null) => {
+    const event = async (raw: string, signal: TasteSignal['signal'] | null, at?: number) => {
       const id = ctx.db.normalizeId('events', raw);
       const doc = id && (await ctx.db.get(id));
       if (!doc) return;
       seen.add(doc.seriesId ?? doc._id);
-      if (signal) signals.push({ signal, categories: doc.categories });
+      if (signal) signals.push({ signal, categories: doc.categories, at });
+      if (signal) traits.push({ signal, categories: traitsOf(doc), at });
     };
-    const place = async (raw: string, signal: TasteSignal['signal'], saved = false) => {
+    const place = async (raw: string, signal: TasteSignal['signal'], saved = false, at?: number) => {
       const id = ctx.db.normalizeId('places', raw);
       const doc = id && (await ctx.db.get(id));
       if (!doc) return;
       if (saved) seen.add(doc._id);
-      signals.push({ signal, categories: doc.categories });
+      signals.push({ signal, categories: doc.categories, at });
+      traits.push({ signal, categories: traitsOf(doc), at });
+      liked.add(doc._id);
+      for (const id of doc.also ?? []) also.add(id);
+      for (const id of doc.like ?? []) like[id] ??= doc.name;
     };
 
     // The same thing in two lists is one save.
@@ -66,12 +85,12 @@ export const mine = query({
 
     await Promise.all([
       ...saved.map((item) => (item.kind === 'event' ? event(item.id, 'save') : place(item.id, 'save', true))),
-      ...made.flatMap((plan) => plan.eventIds.map((id) => event(id, 'plan'))),
-      ...joined.flatMap((plan) => plan.eventIds.map((id) => event(id, picked.has(`${plan._id}:${id}`) ? 'vote' : null))),
+      ...made.flatMap((plan) => plan.eventIds.map((id) => event(id, 'plan', plan._creationTime))),
+      ...joined.flatMap((plan) => plan.eventIds.map((id) => event(id, picked.has(`${plan._id}:${id}`) ? 'vote' : null, plan._creationTime))),
       // Places as options (docs/tech/SHARING.md "Places in a plan"): the same signals, for the place's categories.
-      ...made.flatMap((plan) => (plan.placeIds ?? []).map((id) => place(id, 'plan', true))),
-      ...joined.flatMap((plan) => (plan.placeIds ?? []).filter((id) => picked.has(`${plan._id}:${id}`)).map((id) => place(id, 'vote', true))),
-      ...redeemed.filter(activated).map((r) => place(r.placeId, 'redeem')),
+      ...made.flatMap((plan) => (plan.placeIds ?? []).map((id) => place(id, 'plan', true, plan._creationTime))),
+      ...joined.flatMap((plan) => (plan.placeIds ?? []).filter((id) => picked.has(`${plan._id}:${id}`)).map((id) => place(id, 'vote', true, plan._creationTime))),
+      ...redeemed.filter(activated).map((r) => place(r.placeId, 'redeem', false, r._creationTime)),
       // A followed organizer has no categories: its id is no place's, so `place` skips it.
       ...[...follows].map((id) => place(id, 'follow')),
     ]);
@@ -88,12 +107,16 @@ export const mine = query({
     const docs = await Promise.all(rated.map(({ visit }) => (visit.eventId ? ctx.db.get(visit.eventId) : visit.placeId ? ctx.db.get(visit.placeId) : null)));
     const again: string[] = [];
     rated.forEach(({ visit, rating }, i) => {
-      if (docs[i]) signals.push({ signal: rating, categories: docs[i].categories });
+      if (docs[i]) signals.push({ signal: rating, categories: docs[i].categories, at: visit._creationTime });
+      if (docs[i]) traits.push({ signal: rating, categories: traitsOf(docs[i]), at: visit._creationTime });
       const key = visit.eventId ? visit.seriesId : visit.placeId;
       if (rating === 'super' && key) again.push(key);
     });
     for (const key of again) seen.delete(key);
 
-    return { taste: tasteOf(signals), follows: [...follows] as string[], seen: [...seen], again };
-  },
-});
+    for (const id of liked) delete like[id];
+    // The clock only ages what they did (`TASTE_HALF_LIFE`, months): an answer a few hours old is as good as a new one.
+    const now = Date.now();
+    return { taste: tasteOf(signals, now), traits: tasteOf(traits, now), also: [...also].filter((id) => !liked.has(id)), like, follows: [...follows] as string[], seen: [...seen], again };
+  }
+}

@@ -14,7 +14,7 @@ import { Button } from '@/components/button';
 import { DealBox, useDealClaim } from '@/components/deal-box';
 import { FactChips, type TagKey } from '@/components/facts';
 import { GuidesOn, GuideTip } from '@/components/guide';
-import { CancelledLine, DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
+import { CancelledLine, DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf, useOpenDetail } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
@@ -79,7 +79,7 @@ export function EventDetail({ id }: { id: string }) {
         {event === undefined ? (
           <DetailSkeleton />
         ) : !event ? (
-          <DetailMissing />
+          <DetailMissing title={t('common.goneEvent')} />
         ) : (
           <Content event={event} />
         )}
@@ -90,7 +90,7 @@ export function EventDetail({ id }: { id: string }) {
 }
 
 function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.events.get>> }) {
-  const router = useRouter();
+  const open = useOpenDetail();
   const inPlan = useInPlan(event._id);
   const addToPlan = useAddToPlan();
   const save = useSave({ kind: 'event', id: event._id, name: event.title });
@@ -274,7 +274,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
 
       {/* Where it is and who puts it on. Route, tickets and the calendar are quick actions above. */}
       {where ? (
-        <Section>
+        <Section tiles>
           {place ? (
             <ListRow
               accessibilityRole="link"
@@ -282,7 +282,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
               title={[place.name, place.town].filter(Boolean).join(' · ')}
               // "Moritzstraße 20 · Eingang Nord · 4 Min. zu Fuß": where, which way in, how far.
               subtitle={[place.address, live && route.gate, live && near].filter(Boolean).join(' · ')}
-              onPress={() => router.push({ pathname: '/p/[id]', params: { id: place._id } })}
+              onPress={() => open('p', place._id)}
             />
           ) : null}
           {/* Who puts it on, when that is not simply the place: the one a "Folgen" may stand for. */}

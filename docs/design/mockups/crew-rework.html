@@ -1,0 +1,291 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Crew, round 1: the people page in the guest mould, phone and desk</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.66);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--red:#C8102E;
+     font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* shared parts, as in mein-place-rework.html */
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--plum);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px;overflow:hidden;text-overflow:ellipsis}
+  .r>.ic.ch{color:var(--l3);font-size:18px} .r.sel{background:var(--fill)}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .pic{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} .pic2{background:linear-gradient(135deg,#9DB8FF,#004AFD)} .pic3{background:linear-gradient(135deg,#FFE9A3,#D99A00)} .pic4{background:linear-gradient(135deg,#C6F0D6,#1F8F5F)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.deal{background:var(--plum);color:#fff}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px} .pill.rnd{width:40px;padding:0;justify-content:center}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip.on{background:var(--ink);color:#FFF0F8} .chip.ico{width:34px;padding:0;justify-content:center}
+  .empty{margin:0 14px;border-radius:24px;background:var(--sf);padding:18px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px} .empty img{width:84px;height:84px;object-fit:contain} .empty b{font-size:16.5px} .empty p{margin:0 0 10px;font-size:14px;color:var(--l2)}
+  .rm{text-align:center;color:var(--red);font-weight:600;font-size:14.5px;margin-top:14px}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:rgba(255,252,253,.94);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .sp{flex:1} .dock.two{flex-wrap:wrap} .dock.two .proof{width:100%;padding:0 2px 2px} .dock.two .pill:last-child{flex:1;justify-content:center}
+  .toast{position:absolute;height:50px;border-radius:99px;background:#fff;color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none;padding-left:14px}
+
+  /* guest parts */
+  .faces{display:inline-flex;flex:none} .faces i{width:24px;height:24px;border-radius:50%;border:2px solid var(--flamingo);margin-left:-7px;display:block} .faces i:first-child{margin-left:0}
+  .f1{background:radial-gradient(circle at 40% 35%,#FF8A4C,#E8591C)} .f2{background:radial-gradient(circle at 40% 35%,#FFD84C,#D99A00)} .f3{background:radial-gradient(circle at 40% 35%,#4CC98A,#1F8F5F)}
+  .proof{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--l2);min-width:0} .proof span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden;position:relative} .card .im{height:132px} .card .bo{padding:11px 14px 13px} .card b{font-size:17px;line-height:1.2;display:block} .card .me{font-size:13.5px;color:var(--l2);margin-top:2px}
+  .card .plus{position:absolute;right:12px;bottom:14px;width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 6px rgba(42,10,30,.12)}
+  .hem{background:var(--plum);color:#fff;padding:8px 14px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px} .hem b{font:800 15px Unbounded,system-ui;display:inline}
+  .rail2{display:flex;gap:10px;margin:0 14px;overflow:hidden} .rail2 .card{margin:0;width:190px;flex:none} .rail2 .card .im{height:104px} .rail2 .card b{font-size:15px}
+  .wel{margin:14px 14px 0;border-radius:28px;background:linear-gradient(150deg,#FAC7E1 30%,#D98BB6);padding:14px 16px 16px;position:relative} .wel .bl{display:flex;height:58px;margin-left:-4px} .wel .bl img{width:58px;height:58px;object-fit:contain;margin-right:-8px} .wel .bl img:nth-child(2){transform:scale(1.2)} .wel .ey{font-size:13px;color:var(--l2);margin-top:8px} .wel h5{font:800 21px/1.08 Unbounded,system-ui;letter-spacing:-.02em;margin:2px 0 10px} .wel .x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.55);display:grid;place-items:center} .wel .x .ic{font-size:18px} .wel .s3{display:flex;gap:6px} .wel .s3 div{flex:1;border-radius:14px;background:rgba(255,255,255,.5);padding:8px 4px 7px;text-align:center;font-size:12px;font-weight:600;line-height:1.2} .wel .s3 .ic{display:block;font-size:20px;margin:0 auto 3px} .wel .go{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;line-height:1.3;color:var(--l2)} .wel .go span:first-child{flex:1}
+  .story{margin:14px 14px 0;border-radius:24px;background:linear-gradient(160deg,#FAC7E1,#E9A3C9);padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px} .story img{width:44px;height:44px;object-fit:contain;flex:none} .story div{flex:1;min-width:0;font-size:13.5px;line-height:1.3} .story b{display:block;font-size:15px}
+  .tray{position:absolute;left:10px;right:10px;bottom:80px;height:54px;border-radius:27px;background:var(--ink);color:#FFF0F8;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.25)} .tray small{display:block;font-weight:500;font-size:12px;opacity:.75} .tray .sp{flex:1}
+  .trk{display:flex;gap:4px} .trk i{width:22px;height:6px;border-radius:3px;background:rgba(255,240,248,.28);display:block} .trk i.on{background:#FAC7E1} .trk.dk i{background:var(--fill)} .trk.dk i.on{background:var(--plum)}
+  .hero{height:150px;position:relative} .hero .gb{position:absolute;top:14px} .tb{background:#FFE9A3;padding:14px 16px 16px} .tb .ey{font-size:13.5px;color:var(--l2)} .tb h3{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;margin:5px 0 8px} .tb .me{font-size:17px;font-weight:700;line-height:1.25} .tb .proof{margin-top:9px;--flamingo:#FFE9A3}
+  .qa4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 14px 0} .qa4 div{background:var(--sf);border-radius:16px;padding:9px 4px;text-align:center;font-size:12px;font-weight:600} .qa4 .ic{display:block;margin:0 auto 3px;font-size:22px}
+  .deal{margin:0 14px;border-radius:24px;overflow:hidden;background:var(--sf)} .deal .top{background:var(--plum);color:#fff;padding:12px 14px} .deal .top b{font:800 17px Unbounded,system-ui;display:block} .deal .top small{font-size:13px;opacity:.9} .deal .lad{padding:11px 14px 13px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .web{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--sep);font:800 17px Unbounded,system-ui;letter-spacing:-.03em} .web img{width:24px;height:24px} .web .sp{flex:1} .web .pill{height:34px;font:700 13.5px system-ui;letter-spacing:0}
+  .foot{border-top:1px solid var(--sep);padding:14px 16px;font-size:12.5px;color:var(--l2);display:flex;gap:14px;align-items:center} .foot b{font:800 14px Unbounded,system-ui;color:var(--label);letter-spacing:-.03em}
+
+  /* phone */
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:150px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center;position:relative} .gb.act{background:var(--blue);color:#fff}
+  .ts{position:absolute;right:10px;bottom:10px;width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;place-items:center} .ts .ic{font-size:25px}
+  .tabs{position:absolute;left:10px;right:80px;bottom:10px;height:62px;border-radius:31px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-size:11px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:48px;padding:2px 0}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 18px} .sheet .grp{margin:0 0 12px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 2px 6px}
+  .note{font-size:13px;color:var(--l2);margin:0 2px 12px;line-height:1.4}
+
+  /* desk: drawn at 1040, shrunk to fit the chat, full size in a wide window */
+  .desk{width:1040px;height:680px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:200px 380px 1fr;position:relative}
+  @media (min-width:1100px){.desk{zoom:1}}
+  .rail{background:var(--sf);padding:16px 10px;display:flex;flex-direction:column;gap:2px} .rail .wm{font:800 19px Unbounded,system-ui;letter-spacing:-.03em;padding:2px 10px 14px;display:flex;align-items:center;gap:8px} .rail .wm img{width:26px;height:26px}
+  .rail .se{height:38px;border-radius:99px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:14px;margin-bottom:12px}
+  .rail a{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:14px;font-weight:600;font-size:14.5px;color:var(--l2)} .rail a.on{background:var(--ink);color:#FFF0F8} .rail a u{margin-left:auto;text-decoration:none;min-width:22px;height:22px;border-radius:11px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .rail .gap{flex:1}
+  .rail .mini{border-radius:18px;background:var(--ink);color:#FFF0F8;padding:11px 12px;font-size:13px;font-weight:700;margin-bottom:8px} .rail .mini small{display:block;font-weight:500;opacity:.75;margin:1px 0 8px}
+  .rail .get{border-radius:18px;background:#fff;padding:11px 12px;font-size:12.5px;color:var(--l2);line-height:1.35} .rail .get b{display:block;color:var(--label);font-size:13.5px}
+  .list{border-right:1px solid var(--sep);overflow:hidden;position:relative} .list .disp{padding-top:22px}
+  .pane{position:relative;overflow:hidden} .pane .in{max-width:620px;margin:0 auto;padding-bottom:90px}
+  .pane .hero{height:130px;margin:14px 14px 0;border-radius:24px} .pane .tb{margin:0 14px;border-radius:0 0 24px 24px} .pane .hero{border-radius:24px 24px 0 0}
+  .wide{grid-template-columns:1fr;grid-template-rows:auto 1fr auto} .wide .web{height:60px;padding:0 max(24px,calc(50% - 470px))} .wide .foot{padding:14px max(24px,calc(50% - 470px))}
+  .wide .body{display:grid;grid-template-columns:1fr 330px;gap:22px;max-width:940px;width:100%;margin:0 auto;padding:18px 0 0;overflow:hidden} .wide .body .grp,.wide .body .deal,.wide .body .qa4{margin-left:0;margin-right:0} .wide .body .h{margin-left:2px}
+  .side{border-radius:24px;background:var(--sf);padding:14px;align-self:start} .side .pill{margin-top:8px}
+
+  /* one of each */
+  .kit{max-width:692px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border-radius:22px;background:var(--bg);color:var(--label);border:1px solid var(--sep);padding:14px 0 16px} .box .grp,.box .empty{margin-left:12px;margin-right:12px}
+  .box h4{font:700 12.5px system-ui;margin:0 14px 10px;color:var(--l2)} .box h4 b{color:var(--label)}
+  .old{margin:0 12px 10px;display:flex;flex-direction:column;gap:5px} .old div{display:flex;align-items:center;gap:8px;min-height:32px;border-radius:11px;background:var(--sf);padding:4px 10px;font-size:12.5px;color:var(--l2)} .old .ic{font-size:16px}
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{font-weight:600;width:24%} table.v td:nth-child(2){color:var(--muted-foreground,color-mix(in srgb,CanvasText 62%,Canvas));width:34%}
+  @media (max-width:700px){.kit{grid-template-columns:1fr}}
+</style>
+<style>
+  .r .tx{line-height:1.3}
+  /* Crew, round 1, 2026-12-17. Owner: do for the Crew page what Mein Place, the admin area and the guest side got, on phone and web, with behaviour principles.
+     Basis: a code read of src/screens/crew (index, tonight, link, follow), Pläne's crew group and Dein Revier's row. Tiles are quiet (1.61.1); colour only as a state. Not built yet. */
+  .av{width:46px;height:46px;border-radius:50%;background:var(--flamingo);display:grid;place-items:center;flex:none;overflow:hidden} .av img{width:40px;height:40px;object-fit:contain;margin-top:6px}
+  .av.big{width:96px;height:96px} .av.big img{width:84px;height:84px;margin-top:12px}
+  .fc{display:inline-flex;flex:none} .fc span{width:28px;height:28px;border-radius:50%;background:var(--flamingo);border:2px solid var(--sf);margin-left:-9px;overflow:hidden;display:grid;place-items:center} .fc span:first-child{margin-left:0} .fc img{width:24px;height:24px;object-fit:contain;margin-top:4px}
+  .fc.on-bg span{border-color:var(--bg)}
+  .chip.sm{height:32px;padding:0 12px;font-size:13.5px;background:var(--fill)} .chip.sm.on{background:var(--ink)}
+  .sw{width:50px;height:30px;border-radius:15px;background:#34C759;position:relative;flex:none} .sw::after{content:"";position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)} .sw.off{background:var(--fill)} .sw.off::after{right:auto;left:2px}
+  .tn{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .tn .me{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 12px;background:var(--ink);color:#FFF0F8} .tn .me small{display:block;font-size:13px;opacity:.75;font-weight:500} .tn .me .tx{flex:1;font-weight:700;font-size:15.5px}
+  .tn .me .sw.off{background:rgba(255,240,248,.25)}
+  .qr{width:168px;height:168px;border-radius:18px;background:#fff;margin:4px auto 14px;display:grid;place-items:center;border:1px solid var(--sep)} .qr .ic{font-size:150px;color:var(--ink)}
+  .ok{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin:2px 0 14px} .ok img{width:92px;height:92px;object-fit:contain}
+  .old2{font-size:12.5px;color:var(--l2);margin:6px 2px 0;line-height:1.45} .old2 s{color:var(--red);text-decoration:none;font-weight:600}
+  ol.q{max-width:692px;margin:0 auto;padding-left:20px;font-size:13.5px;line-height:1.55;color:var(--foreground,CanvasText)} ol.q li{margin-bottom:8px} ol.q i{color:var(--muted-foreground,color-mix(in srgb,CanvasText 62%,Canvas));font-style:normal}
+</style>
+
+<div class="m">
+
+<h2 class="sec">0 · What the code does today</h2>
+<p class="lead">I read <b>src/screens/crew</b> (the page, tonight, the link and its join page), <b>Pläne's crew group</b> and the row in <b>Dein Revier</b>. The page works, but it doesn't use what it knows, and it puts the wrong action in front:</p>
+<table class="v">
+<tr><td>Red on every row</td><td>Each member row ends in a red "Entfernen". With five people there are five red buttons.</td><td>The loudest thing on the page is the action that ends a friendship. It belongs in the person's sheet, as the red line at the end.</td></tr>
+<tr><td>Rows say only a name</td><td>The page already loads who is out tonight and who goes where this week.</td><td>The member rows use none of that. "Lena · heute im Weltecho" is right there in the data.</td></tr>
+<tr><td>"Bin dabei" under the row</td><td>Each person out tonight takes two lines: the row, then a chip under it.</td><td>The one answer you give a friend can sit at the row's end, so the rows are one line.</td></tr>
+<tr><td>Two looks for a plan</td><td>The crew's plans lead with a stack of faces and a date line.</td><td>Pläne leads the same kind of row with the time (<code>Stub</code>). The time should lead, with the faces at the end.</td></tr>
+<tr><td>Two untitled groups</td><td>"Jemanden dazuholen" and the visibility switch sit in sections with no title.</td><td>Every other page has titled blocks. Adding goes in the bar (+) and at the end of "Deine Leute".</td></tr>
+<tr><td>The QR sheet stays still</td><td>You hold up the code, Lena scans it and says yes. Your sheet doesn't change.</td><td>The best moment of the feature happens on the other phone.</td></tr>
+<tr><td>The join page has no face</td><td>/c/… says "Max will dich in der Crew." in text only.</td><td>Nothing shows who it is from, and no bush picture like the rest of the app has.</td></tr>
+<tr><td>Desk</td><td>/crew is one phone column on a wide screen.</td><td>A crew plan opens as a full page, not in a pane like the other tabs.</td></tr>
+</table>
+
+<h2 class="sec">1 · The page: tonight first, the people with what they're up to, removing out of sight</h2>
+<p class="lead">The page title stays "Deine Crew", with no status line. Three titled blocks: <b>Heute Abend</b>, <b>Was die Crew vorhat</b>, <b>Deine Leute</b>. The visibility switch goes in a fourth block, <b>Was deine Crew sieht</b>. The blue "+" in the bar opens the QR sheet, like "Neu" on every other page.</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>/crew</b> · two out tonight, I'm not yet</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="gb"><span class="ic">arrow_back</span></span><span class="sp"></span><span class="gb act"><span class="ic">add</span></span></div>
+      <div class="disp">Deine Crew</div>
+      <div class="h">Heute Abend</div>
+      <div class="tn">
+        <div class="me"><div class="tx">Ich bin heute unterwegs<small>Sag’s deiner Crew, vielleicht kommt wer mit.</small></div><span class="sw off"></span></div>
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png"></div><div class="tx">Lena<small>Kneipenquiz · Weltecho</small></div><span class="chip sm">Bin dabei</span></div>
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png"></div><div class="tx">Max<small>Unterwegs · Tom ist dabei</small></div><span class="chip sm on">Bin dabei</span></div>
+      </div>
+      <div class="h">Was die Crew vorhat</div>
+      <div class="grp">
+        <div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">Kneipenquiz<small>Lena und Max gehen hin</small></div><span class="fc"><span><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png"></span><span><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png"></span></span></div>
+        <div class="r"><div class="stub">23:00<small>Sa.</small></div><div class="tx">Techno im Atomino<small>Ana geht hin</small></div><span class="fc"><span><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png"></span></span></div>
+      </div>
+      <div class="h">Deine Leute</div>
+      <div class="grp">
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png"></div><div class="tx">Jonas<small>Kam über deinen Plan</small></div><span class="bd">Neu</span><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png"></div><div class="tx">Ana<small>Sa. · Techno im Atomino</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png"></div><div class="tx">Lena<small>Heute unterwegs</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png"></div><div class="tx">Max<small>Heute unterwegs</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t" style="background:var(--blue);color:#fff"><span class="ic">add</span></div><div class="tx" style="color:var(--blue)">Jemanden dazuholen<small>Per QR-Code oder Link</small></div></div>
+      </div>
+      <div class="h">Was deine Crew sieht</div>
+      <div class="grp"><div class="r"><div class="t n"><span class="ic">visibility</span></div><div class="tx">Was ich mir merke<small>Gemerkt, Stimmen, Folgen, wo du warst</small></div><span class="sw"></span></div></div>
+    </div>
+    <div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div class="on"><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+    <p class="fx"><b>My switch is the ink head of "Heute Abend"</b>, the one picked thing on the page, with my friends under it. "Bin dabei" moves to the row's end and turns ink when picked. People's rows say <b>what that person is up to</b>, from data the page already loads (tonight beats a plan, a plan beats nothing). New people lead with "Neu" and how they got in, and the list has no red button at all.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>A person</b> · the editor sheet (<code>RouteSheet</code>)</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="gb"><span class="ic">arrow_back</span></span><span class="sp"></span><span class="gb act"><span class="ic">add</span></span></div>
+      <div class="disp">Deine Crew</div>
+      <div class="h">Heute Abend</div>
+      <div class="tn"><div class="me"><div class="tx">Ich bin heute unterwegs<small>Sag’s deiner Crew.</small></div><span class="sw off"></span></div></div>
+    </div>
+    <div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="ok" style="margin-top:0"><div class="av big"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png"></div><div class="sh" style="margin:6px 0 0">Ana</div><div class="note" style="margin:0">In deiner Crew seit Oktober · über „Gerne wieder“</div></div>
+      <div class="grp">
+        <div class="r"><div class="stub">23:00<small>Sa.</small></div><div class="tx">Techno im Atomino<small>Ana geht hin</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t n"><span class="ic">bookmark</span></div><div class="tx">Auf dem Schirm<small>3 Sachen, 1 davon bei dir auch</small></div></div>
+      </div>
+      <div class="note">Ihr seht beide, was der andere vorhat und sich merkt.</div>
+      <div class="rm" style="margin-top:4px">Aus der Crew nehmen</div>
+    </div>
+    </div>
+    <p class="fx">A tap on a person opens <b>one sheet</b>: the bush, the name, how they got in, and what they are up to. <b>Removing is the red line at the end.</b> Its question ("Für immer rausnehmen? Ihr seht dann nichts mehr voneinander.") is the next step of the same sheet, not a second sheet. "Seit Oktober · über Gerne wieder" and "Auf dem Schirm" need small server additions; without them the sheet still works with the plan alone.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>/crew</b> · nobody yet</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="gb"><span class="ic">arrow_back</span></span><span class="sp"></span><span class="gb act"><span class="ic">add</span></span></div>
+      <div class="disp">Deine Crew</div>
+      <div class="story" style="flex-direction:column;align-items:flex-start;padding:14px 16px 16px"><div style="display:flex;height:58px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/smiling-blob.png" style="width:58px;height:58px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" style="width:58px;height:58px;margin-left:-10px"></div><div style="flex:none"><b style="font:800 19px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:6px 0 4px">Hol deine Leute dazu.</b>Dann seht ihr, wer heute unterwegs ist und was die anderen vorhaben.</div><span class="pill" style="margin-top:10px"><span class="ic">qr_code_2</span>Jemanden dazuholen</span></div>
+      <div class="h">So kommt jemand rein</div>
+      <div class="grp">
+        <div class="r"><div class="t n"><span class="ic">qr_code_2</span></div><div class="tx">Dein Link oder QR-Code<small>Annehmen, fertig.</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t n"><span class="ic">how_to_vote</span></div><div class="tx">Bei deinem Plan abstimmen<small>Wer mit Konto abstimmt, ist drin.</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t n"><span class="ic">favorite</span></div><div class="tx">„Gerne wieder“<small>Nach einer Runde, wenn ihr beide Ja sagt.</small></div></div>
+      </div>
+      <p class="note" style="margin:8px 18px 0">Niemand landet ohne sein Ja in deiner Crew, und du kannst jeden wieder rausnehmen.</p>
+    </div>
+    <div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div class="on"><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+    <p class="fx">Almost what you approved on 2026-12-13. Two changes: <b>a way that can be taken is a link</b> (QR opens the sheet, plan opens "Neuer Plan"), and "Gerne wieder" stays plain because nothing can be done there. Today all three look tappable and none of them are.</p>
+  </div>
+</div>
+
+<h2 class="sec">2 · The QR sheet: the yes lands on your phone too</h2>
+<p class="lead">You hold up your phone, and the moment happens on the other one. The sheet listens to the crew while it is open. When someone joins it <b>turns into "Lena ist drin."</b> with the cheering friend and one haptic, and "Noch jemand?" brings the code back. That is the peak of the feature, and the end of it is yours too.</p>
+<div class="rowx">
+  <div class="col"><p class="cap"><b>The sheet</b> · showing the code</p>
+    <div class="ph"><div class="scr"><div class="bar"></div><div class="disp">Deine Crew</div></div><div class="dim"></div>
+    <div class="sheet"><div class="grab"></div><div class="sh">Hol wen in deine Crew.</div><div class="note">Zeig den Code oder schick den Link. Wer annimmt, ist drin.</div><div class="qr"><span class="ic">qr_code_2</span></div><span class="pill w"><span class="ic">ios_share</span>Link teilen</span></div></div>
+  </div>
+  <div class="col"><p class="cap"><b>The sheet</b> · Lena just said yes</p>
+    <div class="ph"><div class="scr"><div class="bar"></div><div class="disp">Deine Crew</div></div><div class="dim"></div>
+    <div class="sheet"><div class="grab"></div><div class="ok"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png"><div class="sh" style="margin:4px 0 0">Lena ist drin.</div><div class="note" style="margin:0">Ihr seht jetzt, was der andere vorhat.</div></div><div style="display:flex;gap:8px"><span class="pill q" style="flex:1;justify-content:center;height:50px">Noch jemand?</span><span class="pill" style="flex:1;justify-content:center;height:50px">Fertig</span></div></div></div>
+    <p class="fx">Same sheet, same height; the code cross-fades into the friend. No extra request: the page's crew list is already live.</p>
+  </div>
+  <div class="col"><p class="cap"><b>/c/…</b> · opened from the link</p>
+    <div class="ph"><div class="scr">
+      <div class="web">mitda<span class="sp"></span><span class="pill">Zur App</span></div>
+      <div class="ok" style="margin-top:28px"><div class="av big"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png"></div></div>
+      <div class="disp" style="text-align:center;font-size:26px">Max will dich in der Crew.</div>
+      <p class="note" style="text-align:center;margin:10px 26px 18px">Ihr seht dann, was der andere vorhat und auf dem Schirm hat. Rausnehmen geht jederzeit.</p>
+      <div style="margin:0 14px"><span class="pill w">Bin dabei</span></div>
+      <div class="foot" style="margin-top:40px"><b>mitda</b>Impressum<span>Datenschutz</span></div>
+    </div></div>
+    <p class="fx"><b>Max's bush on top</b>: you recognise a face before you read a sentence. One question, one button right under it, then the site's foot: no empty middle.</p>
+  </div>
+</div>
+
+<h2 class="sec">3 · Pläne: the same rows, a little smaller</h2>
+<p class="lead">Pläne's crew group uses the same parts: the ink switch row and the people out with "Bin dabei" at the end. Today the switch is a white row there and "Bin dabei" is a chip under the row.</p>
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Pläne</b> · tonight, under the hero</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="sp"></span><span class="gb act"><span class="ic">add</span></span></div>
+      <div class="disp">Pläne</div>
+      <div class="card" style="margin-top:14px"><div class="im pic3" style="height:96px"></div><div class="bo"><b>Kneipenquiz</b><div class="me">Heute 20:00 · Weltecho</div></div></div>
+      <div class="tn" style="margin-top:10px">
+        <div class="me"><div class="tx">Ich bin heute unterwegs<small>Deine Crew weiß: du bist im Weltecho</small></div><span class="sw"></span></div>
+        <div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png"></div><div class="tx">Max<small>Unterwegs · Tom ist dabei</small></div><span class="chip sm">Bin dabei</span></div>
+      </div>
+      <div class="h">Deins</div>
+      <div class="grp"><div class="r"><div class="t n"><span class="ic">group</span></div><div class="tx">Deine Crew<small>Lena, Max und 3 weitere</small></div><span class="fc"><span><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png"></span><span><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png"></span></span><span class="ic ch">chevron_right</span></div></div>
+    </div>
+    <div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div class="on"><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+    <p class="fx">The "Deine Crew" row gets the faces at its end, like the row in Dein Revier already has.</p>
+  </div>
+</div>
+
+<h2 class="sec">4 · At the desk: the page as the list, a crew plan in the pane</h2>
+<p class="lead">On the web from <code>WideBreakpoint</code>, /crew takes the frame the tabs got on 2026-12-17: rail, list, pane. Only the layout changes; every element is the one the phone has. A picked crew plan opens in the pane (<code>?e=</code>). <b>With nothing picked, the pane shows the QR code</b> big: at a desk the person next to you has a phone in their hand. A person's sheet opens as the centred dialog.</p>
+<div class="desk">
+  <div class="rail"><div class="wm"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/smiling-blob.png">mitda</div><div class="se"><span class="ic">search</span>Suchen</div><a><span class="ic">explore</span>Entdecken</a><a><span class="ic">map</span>Karte</a><a class="on"><span class="ic">waving_hand</span>Pläne</a><a><span class="ic">account_circle</span>Konto</a><div class="gap"></div><div class="get"><b>mitda aufs Handy</b>Dann sagt dir deine Crew Bescheid, wenn sie unterwegs ist.</div></div>
+  <div class="list"><div class="disp">Deine Crew</div>
+    <div class="h">Heute Abend</div>
+    <div class="tn"><div class="me"><div class="tx">Ich bin heute unterwegs<small>Sag’s deiner Crew.</small></div><span class="sw off"></span></div><div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png"></div><div class="tx">Lena<small>Kneipenquiz · Weltecho</small></div><span class="chip sm">Bin dabei</span></div></div>
+    <div class="h">Was die Crew vorhat</div>
+    <div class="grp"><div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">Kneipenquiz<small>Lena und Max gehen hin</small></div></div><div class="r"><div class="stub">23:00<small>Sa.</small></div><div class="tx">Techno im Atomino<small>Ana geht hin</small></div></div></div>
+    <div class="h">Deine Leute</div>
+    <div class="grp"><div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png"></div><div class="tx">Jonas<small>Kam über deinen Plan</small></div><span class="bd">Neu</span></div><div class="r"><div class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png"></div><div class="tx">Ana<small>Sa. · Techno im Atomino</small></div></div></div>
+  </div>
+  <div class="pane"><div class="in" style="padding-top:70px;text-align:center">
+    <div class="sh" style="font-size:24px">Hol wen in deine Crew.</div><div class="note" style="margin:6px auto 18px;max-width:340px">Zeig den Code, wer neben dir sitzt, scannt ihn. Oder schick den Link.</div>
+    <div class="qr" style="width:220px;height:220px"><span class="ic" style="font-size:200px">qr_code_2</span></div>
+    <span class="pill"><span class="ic">content_copy</span>Link kopieren</span>
+  </div></div>
+</div>
+<p class="fx" style="text-align:center">"Pläne" is marked in the rail: Crew is reached from Pläne. At the desk the link is <b>copied</b>, because the share sheet on a computer is weak.</p>
+
+<h2 class="sec">5 · The behaviour principles, and where each one lands</h2>
+<table class="v">
+<tr><td>Social presence</td><td>Faces and "is out tonight" come first.</td><td>The page opens with who is out now, not with a list of names. Going out is decided in the evening; that is the question here.</td></tr>
+<tr><td>Commitment by a small step</td><td>"Ich bin heute unterwegs" is the ink head.</td><td>One flick says it to everyone. It is the most-used thing on the page, so it gets the strongest look.</td></tr>
+<tr><td>Reciprocity</td><td>"Bin dabei" at the row's end.</td><td>Someone said they're out, and the answer is one tap on their row. Picked, it is ink, the same as every picked thing.</td></tr>
+<tr><td>Recognition over recall</td><td>Bush pictures everywhere, rows say what someone is up to.</td><td>You find Lena by her face and her evening, not by reading names. The join page shows Max's bush.</td></tr>
+<tr><td>Salience of the wrong action</td><td>No red on the list.</td><td>Removing is rare and final. It moves to the end of the person's sheet, with its question as a step.</td></tr>
+<tr><td>Peak-end rule</td><td>"Lena ist drin." on the QR sheet.</td><td>The yes shows on the phone that showed the code. The best moment of the feature ends where it began.</td></tr>
+<tr><td>Novelty, once</td><td>"Neu" leads, with how they got in.</td><td>Crew comes by itself, so a new face needs a reason: "Kam über deinen Plan", "über Gerne wieder". It is shown once, as today.</td></tr>
+<tr><td>Control builds trust</td><td>"Was deine Crew sieht" as its own block.</td><td>The privacy switch is named for what it shares, under a title that says so, not as a loose row at the bottom.</td></tr>
+<tr><td>Affordance</td><td>Only a way you can take looks tappable.</td><td>In the empty state the link and the plan open something; "Gerne wieder" stays plain text.</td></tr>
+<tr><td>No guilt</td><td>No count, no "nobody likes you".</td><td>Nobody out tonight: the switch line says "Sag’s deiner Crew, vielleicht kommt wer mit." No "0 unterwegs", no streaks.</td></tr>
+</table>
+
+<h2 class="sec">6 · Questions, with what I'd do</h2>
+<ol class="q">
+<li><b>The ink switch row as the head of "Heute Abend"</b>, on /crew and in Pläne? <i>I'd do it: it is the one thing people use here every evening.</i></li>
+<li><b>Adding someone</b>: the blue "+" in the bar and the add row at the end of "Deine Leute", or only one of them? <i>Both. The bar works for a long list, and the row is where an empty spot is.</i></li>
+<li><b>The person sheet</b> with "seit Oktober · über Gerne wieder" and "Auf dem Schirm" needs two small server additions. Additions only, so older builds keep working. <i>I'd build it with the plan line first and add the two lines in the same release.</i></li>
+<li><b>Desk pane</b> with nothing picked: the big QR code, or the first crew plan like the other tabs? <i>The QR code: on a desk it is the most useful thing, and the plans are already in the list.</i></li>
+<li><b>Build order</b>: (1) the rows, blocks and person sheet, (2) the QR sheet's moment and the join page's face, (3) the desk. <i>That's what I'd do, as one release or three, as you like.</i></li>
+</ol>
+
+</div>

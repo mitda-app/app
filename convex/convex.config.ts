@@ -31,6 +31,7 @@ const app = defineApp({
     ANDROID_PACKAGE: v.optional(v.string()), // default de.mitda.app
     GEMINI_API_KEY: v.optional(v.string()), // Google AI Studio: reads source pages without structured data (docs/tech/FINDS.md)
     GEMINI_MODEL: v.optional(v.string()), // default gemini-3.5-flash-lite
+    MAPS_URL: v.optional(v.string()), // our Google Maps browser service, e.g. http://maps:8080 (docs/tech/FINDS.md "Google Maps")
     INSTAGRAM_TOKEN: v.optional(v.string()), // Meta app system-user token: reads venues' public posts (docs/tech/FINDS.md "Instagram")
     INSTAGRAM_USER_ID: v.optional(v.string()), // our own Instagram account's id, the one the token belongs to
     ATTEST_ENFORCE: v.optional(v.string()), // '1' = deal claims from the app need an attested device

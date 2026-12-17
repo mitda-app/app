@@ -60,7 +60,7 @@ export const de = {
   copy: 'Link kopieren',
   copied: 'Link kopiert.',
   qr: 'QR-Code für %{link}',
-  saved: 'Gespeichert.',
+  saved: 'Ist drin.',
   range: 'letzte 30 Tage',
   hits: 'Was es dir bringt',
   views: 'haben die Seite geöffnet',

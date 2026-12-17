@@ -32,7 +32,8 @@ import { countText, formatDate, formatStamp } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
-import { ListSkeleton, ThumbIcon } from '../../page';
+import { ListSkeleton } from '../../page';
+import { ThumbIcon } from '../thumb';
 import { Fact, Facts, Tile } from '../../tile';
 import { SheetHost, useRowAction } from '../actions';
 import { AdminScreen } from '../panes';
@@ -149,7 +150,7 @@ export function AdminFlags() {
       ) : null}
       {shown.length === 0 ? (
         <Appear>
-          <Message icon="flag" title={f('none')} />
+          <Message icon="calm-blob" title={f('none')} />
         </Appear>
       ) : null}
       {data.unknown.length ? (

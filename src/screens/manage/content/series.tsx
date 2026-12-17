@@ -20,13 +20,12 @@ import { formatLong, weekdayName } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
 
 import { DescriptionField } from '../description';
-import { ListSkeleton, Page, PageState, SegmentedRow } from '../page';
+import { AddRow, ListSkeleton, Page, PageState, SegmentedRow } from '../page';
 import {
   badAges,
   Danger,
   detailArgs,
   detailsOf,
-  Done,
   EventPresets,
   MoreDetails,
   outcomeOf,
@@ -39,7 +38,6 @@ import {
   usePlaces,
   WEEKDAYS,
   type Details,
-  type Outcome,
   type Places,
 } from './shared';
 
@@ -77,7 +75,7 @@ export function ManageSeriesList({ org }: { org: string }) {
               />
             </StaggerIn>
           ))}
-          <ListRow icon="add" title={t('manage.content.newSeries')} onPress={go('new')} />
+          <AddRow label={t('manage.content.newSeries')} onPress={go('new')} />
         </Section>
       )}
     </Page>
@@ -139,16 +137,14 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
   const [startsOn, setStartsOn] = useState(series ? fromYmd(series.startsOn) : startOfDay(now));
   const [endsOn, setEndsOn] = useState(series?.endsOn ? fromYmd(series.endsOn) : undefined);
   const [more, setMore] = useState(!!series);
-  const [done, setDone] = useState<Outcome>();
   const dirty = useDirty(JSON.stringify([d, freq, weekday, nth, startTime, durationMin, startsOn, endsOn]));
-  const allowLeave = useLeaveGuard(dirty && !done);
+  const allowLeave = useLeaveGuard(dirty);
   const back = () => {
     allowLeave();
     router.back();
   };
 
   const formTitle = t(series ? 'manage.content.editSeries' : 'manage.content.newSeries');
-  if (done) return <Done title={formTitle} outcome={done} />;
 
   // The card shows only weekday and time: the first date of the rule's weekday from the start date (or today) on.
   const first = new Date(Math.max(startsOn, startOfDay(now)));
@@ -172,12 +168,13 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
     };
     run(
       () => (series ? update({ ...args, seriesId: series._id }) : create(args)),
-      // A new series ends on its closing page; an edit says what became of it and goes back.
+      // New or changed: the toast says what became of it, and back.
       (r) => {
-        if (!series) return setDone(outcomeOf(r));
         back();
-        return savedText(outcomeOf(r), r.review !== 'pending');
+        return savedText(outcomeOf(r), !!series && r.review !== 'pending');
       },
+      // Something of the venue's went out: the hand waves in the toast.
+      { hand: true },
     );
   };
   const durations = [...new Set([...HOURS.map((h) => h * 60), ...(durationMin === undefined ? [] : [durationMin])])].map((value) => ({

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -9,10 +9,9 @@ import { api } from '@convex/_generated/api';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
+import { ChoiceChips, Field, FormScreen, ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
 import { Appear, slide, Swap } from '@/components/motion';
-import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { StoryCard } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
@@ -26,7 +25,7 @@ import { formatAgo } from '@/utils/format';
 
 import { useRowAction } from './admin/actions';
 import { AddressField } from './address-field';
-import { Actions, Page, PageSkeleton, Submit } from './page';
+import { Actions, AddRow, Page, PageSkeleton } from './page';
 
 type Mine = FunctionReturnType<typeof api.requests.mine>[number];
 
@@ -154,8 +153,12 @@ function PendingCard({ r, now, onEdit }: { r: Mine; now: number; onEdit: () => v
   );
 }
 
-/** The join form: a new request, or (`request`) one that still waits, to change. Mounted per request, so the fields start from it. */
-function JoinForm({ request, onDone }: { request?: Mine; onDone: () => void }) {
+/**
+ * The join form: a new request, or (`request`) one that still waits, to change. Mounted per request, so the fields start
+ * from it. It is the page while it shows (`FormScreen`): its one button is pinned at the bottom like every form's, with
+ * `above` and `below` as the rest of the page around the fields.
+ */
+function JoinForm({ request, onDone, above, below }: { request?: Mine; onDone: () => void; above?: ReactNode; below?: ReactNode }) {
   const submitJoin = useMutation(api.requests.submitJoin);
   const update = useMutation(api.requests.update);
   const { slug } = useCity();
@@ -183,7 +186,15 @@ function JoinForm({ request, onDone }: { request?: Mine; onDone: () => void }) {
   };
 
   return (
-    <>
+    <FormScreen
+      title={t('manage.requests.joinTitle')}
+      submitLabel={t(request ? 'common.save' : 'manage.requests.submit')}
+      busyLabel={request ? undefined : t('manage.requests.sending')}
+      onSubmit={submit}
+      busy={busy}
+      error={error}
+      secondary={request ? { label: t('common.discard'), onPress: onDone } : undefined}>
+      {above}
       <Section title={t('manage.requests.placeTitle')} footer={request ? undefined : t('manage.requests.claimHint')}>
         <Field
           label={t('manage.requests.venueName')}
@@ -199,16 +210,9 @@ function JoinForm({ request, onDone }: { request?: Mine; onDone: () => void }) {
         <ChoiceChips single options={KINDS} value={kind === undefined ? [] : [kind]} onChange={([next]) => setKind(next)} />
       </Section>
       {contact.section}
-      <Submit
-        label={t(request ? 'common.save' : 'manage.requests.submit')}
-        busyLabel={request ? undefined : t('manage.requests.sending')}
-        onPress={submit}
-        busy={busy}
-        error={error}
-      >
-        {request ? <Button variant="plain" tone="secondaryLabel" label={t('common.discard')} onPress={onDone} /> : <LegalNote note="partnerRequest" />}
-      </Submit>
-    </>
+      {request ? null : <LegalNote note="partnerRequest" />}
+      {below}
+    </FormScreen>
   );
 }
 
@@ -245,54 +249,59 @@ export function ManageJoin() {
       onConfirm: () => setMode('new'),
     });
 
-  return (
-    <Page title={t('manage.requests.joinTitle')}>
-      {/* What waits comes first: nobody should have to look for their own request. */}
-      {editing
-        ? null
-        : pending.map((r) => (
-            <Appear key={r._id}>
-              <PendingCard r={r} now={now} onEdit={() => setMode(r._id)} />
-            </Appear>
+  // What waits comes first: nobody should have to look for their own request.
+  const waiting = pending.map((r) => (
+    <Appear key={r._id}>
+      <PendingCard r={r} now={now} onEdit={() => setMode(r._id)} />
+    </Appear>
+  ));
+  const earlier =
+    decided.length > 0 ? (
+      <Animated.View layout={slide}>
+        <Section title={t('manage.requests.mine')}>
+          {decided.map((r) => (
+            <ListRow
+              key={r._id}
+              meta={`${t(`manage.requests.kind.${r.kind}`)} · ${sentText(r._creationTime, now)}`}
+              title={r.venueName}
+              subtitle={stateText(r)}
+              badge={{
+                label: t(`manage.requests.status.${r.status}`),
+                tone: r.status === 'rejected' ? 'muted' : 'default',
+              }}
+              // Approved: the row is the way into the Place.
+              href={r.status === 'approved' ? ('/manage' as Href) : undefined}
+            />
           ))}
+        </Section>
+      </Animated.View>
+    ) : null;
 
-      {/* The form area changes in place: the old one fades, the new one rises, what is below glides. */}
-      <Swap id={editing ? editing._id : adding ? 'new' : 'idle'} style={{ gap: pageContent.gap }}>
-        {editing ? (
-          <JoinForm key={editing._id} request={editing} onDone={back} />
-        ) : adding ? (
+  // A form is the page while it shows, with its button pinned at the bottom.
+  if (editing) return <JoinForm key={editing._id} request={editing} onDone={back} below={earlier} />;
+  if (adding) {
+    return (
+      <JoinForm
+        key="new"
+        onDone={back}
+        above={
           <>
+            {waiting}
             {/* The one moment that explains: what comes after the form, before anyone fills it in. */}
             <StoryCard crew={['shop']} align="start" eyebrow={t('manage.requests.stepsEyebrow')} title={t('manage.requests.stepsTitle')} rows={STEPS} />
-            <JoinForm key="new" onDone={back} />
           </>
-        ) : (
-          <Section footer={t('manage.requests.anotherHint')}>
-            <ListRow icon="store" title={t('manage.requests.another')} accessory="add" onPress={another} />
-          </Section>
-        )}
-      </Swap>
-
-      {decided.length > 0 ? (
-        <Animated.View layout={slide}>
-          <Section title={t('manage.requests.mine')}>
-            {decided.map((r) => (
-              <ListRow
-                key={r._id}
-                meta={`${t(`manage.requests.kind.${r.kind}`)} · ${sentText(r._creationTime, now)}`}
-                title={r.venueName}
-                subtitle={stateText(r)}
-                badge={{
-                  label: t(`manage.requests.status.${r.status}`),
-                  tone: r.status === 'rejected' ? 'muted' : 'default',
-                }}
-                // Approved: the row is the way into the Place.
-                href={r.status === 'approved' ? ('/manage' as Href) : undefined}
-              />
-            ))}
-          </Section>
-        </Animated.View>
-      ) : null}
+        }
+        below={earlier}
+      />
+    );
+  }
+  return (
+    <Page title={t('manage.requests.joinTitle')}>
+      {waiting}
+      <Section footer={t('manage.requests.anotherHint')}>
+        <AddRow label={t('manage.requests.another')} onPress={another} />
+      </Section>
+      {earlier}
     </Page>
   );
 }

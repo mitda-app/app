@@ -9,10 +9,14 @@ on:
   workflow_dispatch:
     inputs:
       flow:
-        description: tour = every guest page, detail = event, place and a collected plan, all = both
+        description: tour = every guest page, detail = event, place and a collected plan, all = both, store = the store slides' captures
         type: choice
-        options: [tour, detail, all]
+        options: [tour, detail, all, store]
         default: tour
+      links:
+        description: 'store only: the screens behind a link, as name=link with spaces between (deal=https://… vote=https://… home=https://…)'
+        type: string
+        default: ''
 
 jobs:
   check:
@@ -29,6 +33,9 @@ jobs:
       EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
       MAESTRO_CLI_NO_ANALYTICS: 1
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      # The store wants the largest iPhone's screenshot (1320 × 2868).
+      WANT: ${{ inputs.flow == 'store' && 'iPhone 17 Pro Max' || 'iPhone 17' }}
+      LINKS: ${{ inputs.links }}
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -75,9 +82,9 @@ jobs:
       - name: Launch and capture
         run: |
           mkdir out
-          # Newest iOS runtime (the first listed can be an old one), a plain iPhone 17 when there is one.
-          DEVICE=$(xcrun simctl list devices available -j | jq -c '.devices | to_entries | map(select(.key | test("iOS"))) | sort_by(.key | [scan("[0-9]+") | tonumber]) | last
-            | .key as $os | [.value[] | select(.name | startswith("iPhone"))] | (map(select(.name == "iPhone 17"))[0] // .[0]) | {udid, name, os: $os}')
+          # Newest iOS runtime (the first listed can be an old one), the wanted iPhone when there is one.
+          DEVICE=$(xcrun simctl list devices available -j | jq -c --arg want "$WANT" '.devices | to_entries | map(select(.key | test("iOS"))) | sort_by(.key | [scan("[0-9]+") | tonumber]) | last
+            | .key as $os | [.value[] | select(.name | startswith("iPhone"))] | (map(select(.name == $want))[0] // .[0]) | {udid, name, os: $os}')
           echo "$DEVICE" | tee out/device.json
           UDID=$(echo "$DEVICE" | jq -r .udid)
           echo "UDID=$UDID" >> "$GITHUB_ENV"
@@ -105,6 +112,8 @@ jobs:
         run: |
           xcrun simctl ui "$UDID" appearance ${{ matrix.mode }}
           for f in ${{ inputs.flow == 'all' && 'detail tour' || inputs.flow }}; do maestro --udid "$UDID" test -e MODE=${{ matrix.mode }} .maestro/$f.yaml || true; done
+          # The store's screens behind a link: name=link, one shot.yaml run each (name.png, and name-2.png one scroll down).
+          if [ "${{ inputs.flow }}" = store ]; then for l in $LINKS; do maestro --udid "$UDID" test -e MODE=${{ matrix.mode }} -e NAME="${l%%=*}" -e LINK="${l#*=}" .maestro/shot.yaml || true; done; fi
       - if: always()
         run: |
           mkdir -p out/tour out/maestro

@@ -469,7 +469,7 @@ export function RedeemLive({ id }: { id: string }) {
               {t('redeem.live.doneBody')}
             </ThemedText>
           </View>
-          <Section>
+          <Section tiles>
             <ListRow icon="deal" title={perkText(r.perk)} subtitle={r.dealTitle ?? undefined} />
             {r.placeName ? <ListRow icon="place" title={r.placeName} /> : null}
             <ListRow icon="crew" title={group} />

@@ -61,4 +61,8 @@ crons.daily('numbers snapshot', { hourUTC: 0, minuteUTC: 10 }, internal.pulse.sn
 // The Crew widget shows who is out for 30 minutes after the last push: repeat it while anyone is (convex/crew.ts).
 crons.interval('crew widget', { minutes: 15 }, internal.crew.widgetBeat, {});
 
+// The ranking learns (RANKING.md "Learning"): weights, hours and exploration from the outcome rows; descriptions as vectors.
+crons.daily('fit the ranking', { hourUTC: 4, minuteUTC: 30 }, internal.learn.fit, {});
+crons.daily('embed place descriptions', { hourUTC: 4, minuteUTC: 40 }, internal.embed.sweep, {});
+
 export default crons;

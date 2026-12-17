@@ -6,7 +6,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, type MutationCtx } from './_generated/server';
 import { eventsIn } from './feed';
 import { counted } from './lib/redeem';
-import { HALF_LIFE, heirsOf, levels, tally, WINDOW, type Hype, type Signal } from './lib/hype';
+import { alsoLiked, HALF_LIFE, heirsOf, levels, tally, WINDOW, type Hype, type Signal } from './lib/hype';
 import { commitments } from './lib/live';
 import { caller, tryHit } from './lib/rateLimit';
 import { carried } from './lib/span';
@@ -182,6 +182,14 @@ export const recompute = internalMutation({
         const { doc } = known.get(id)!;
         const next = level.get(id);
         if (doc.hype !== next) patches.push(ctx.db.patch(doc._id, { hype: next }));
+      }
+    }
+    // "Others also liked" (docs/tech/RANKING.md): from the same people per place. Written only where it changed, like `hype`.
+    for (const city of perCity) {
+      const also = alsoLiked(city.places, places.items);
+      for (const doc of city.placeDocs) {
+        const next = (also.get(doc._id) ?? []) as Id<'places'>[];
+        if ((doc.also ?? []).join() !== next.join()) patches.push(ctx.db.patch(doc._id, { also: next.length ? next : undefined }));
       }
     }
     await Promise.all(patches);

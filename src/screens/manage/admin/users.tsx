@@ -184,7 +184,7 @@ export function AdminUsers() {
         // Rows ↔ "nothing found": a cross-fade, not a jump.
         <Swap id={users.length === 0 ? 'empty' : 'rows'}>
           {users.length === 0 ? (
-            <Message icon="person" title={t('manage.admin.noResults')} body={t('manage.admin.noUsers')} />
+            <Message icon="cheeky-blob" title={t('manage.admin.noResults')} body={t('manage.admin.noUsers')} />
           ) : (
             <Section footer={t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}>
               {shown.map((u, i) => {

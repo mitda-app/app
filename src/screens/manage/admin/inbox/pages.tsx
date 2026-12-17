@@ -13,8 +13,8 @@ import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
-import { NotFound, Submit } from '../../page';
-import { AdminScreen, DetailTitle, ListSkeleton, useWide } from '../panes';
+import { NotFound } from '../../page';
+import { AdminScreen, DetailTitle, ListSkeleton, Submit, useWide } from '../panes';
 import { PinField } from '../pin';
 import { AdminChat, type ThreadAbout } from '../thread';
 import { accepted, InboxCard } from './cards';
@@ -83,7 +83,7 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
       ) : !ready ? (
         <ListSkeleton rows={3} />
       ) : (
-        <Message icon="check" title={t('manage.inbox.goneTitle')} body={t('manage.inbox.goneBody')} action={{ label: t(next ? 'manage.inbox.goNext' : 'manage.inbox.toList'), onPress: go }} />
+        <Message icon="cheering-blob" title={t('manage.inbox.goneTitle')} body={t('manage.inbox.goneBody')} action={{ label: t(next ? 'manage.inbox.goNext' : 'manage.inbox.toList'), onPress: go }} />
       )}
     </AdminScreen>
   );

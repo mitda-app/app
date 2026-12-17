@@ -26,7 +26,6 @@ Every proposal keeps the house rules: no invented waiting, no fake scarcity, no 
 | G3 | med | `src/screens/plans/cards.tsx:191-199`, `src/screens/vote/options.tsx:388`, `src/screens/vote/evening.tsx:96-99` | While voting the ladder says "Noch 1, dann: Pitcher". Once the plan is fixed the line turns into the static `feed.deal`, at the moment one more friend could still be pulled in. | Hero: `missingFor(item.deal.minGroupSize, item.people)` (`convex/lib/social.ts:118`) with `vote.dealMore` / `vote.dealHave` in a `Swap`, as `RoundRow` does (`round/index.tsx:69-73`). Vote page: the same strings for `won && !step?.reached && step?.next`. |
 | G4 | med | `src/screens/manage/join.tsx:102-131` (`PendingCard`); copies at `setup/index.tsx:39-64`, `site/testflight.tsx:128-132`, `site/venue-start.tsx:118-140` | The three-step story (`STEPS`, `join.tsx:36-40`) shows before sending only. While waiting, "step 1 of 3 done, we are checking" is never visible. Three hand-built step indicators exist, no shared one. | Lift `Way` from `venue-start.tsx` into `src/components/steps.tsx` as `Steps({ steps, at })`, with the setup dots as its compact form. Use it in `PendingCard` with `at={1}`. |
 | G5 | low | `src/screens/redeem/pick.tsx:104` | The claim sheet's status line is empty when a tier fits; the next tier is only implied by dimmed rows. | `status={{ text: step.next ? t('vote.dealMore', …) : undefined }}` from `ladder(offer.tiers, size)`. The line's room is reserved already. |
-| G6 | low | `src/screens/setup/index.tsx:221-229` | With no interest picked the filled button still says "Weiter" and saves an empty list. | Label only: `picked.length ? t('setup.nextCount', { count }) : t('setup.skip')`. |
 
 ## 2. Peak-End
 
@@ -64,7 +63,6 @@ Only where real work takes real time. The stages named are the ones in the code.
 | L5 | med | `src/app/auth/link.tsx:61-63`, `src/app/s/[code].tsx:28` | Redeeming an emailed link shows one grey block. A scanned venue sign opens on a blank screen, forever when offline. | Link: `ScreenMessage` with "Wir melden dich an …". Sign: `<DetailSkeleton />`, the shape of the page that follows. |
 | L6 | med | `src/components/near.tsx:85-98`, `src/hooks/use-near.ts:25-36` | The locate button shows nothing between the permission prompt and the camera flight. A failed fix is swallowed. | `busy` on `IconButton`, set while locating; a toast when permission is there and no position comes. |
 | L7 | med | `src/components/claim-guest-votes.tsx:16` | On sign-up a guest's votes and plans are attached silently; the returned count is thrown away. The guest signed up to keep them. | `.then((n) => n > 0 && toast.show(t('…'), { hand: true }))`: "Deine Stimmen sind jetzt in deinem Konto." |
-| L8 | med | `src/screens/setup/index.tsx:349-358` | Each setup step awaits its save with no busy state: on a slow line "Weiter" looks dead and can be tapped twice. | `busy` in `Setup.save`, passed to the three step buttons. |
 | L9 | low | `src/screens/manage/image.tsx:60-74` | The picked photo appears only after the upload. On failure it is gone. | `set({ uploading: true, preview: file.uri })` before `run`; clear it on failure. |
 | L10 | low | `src/screens/manage/admin/more.tsx:104-121` | "Adopt curated" runs up to 50 batched calls with no confirm, no busy, no count. | `useRun`, a confirm, and the running count in a `StatusLine`, as `manage/thread/view.tsx:633-655` does. |
 | L11 | check | `src/hooks/use-run.ts:20-39` | An action started offline may stay busy with no word (47 sites). Not verified: it rests on the client queueing calls while disconnected. | If confirmed: `error ?? (busy && !connected ? t('common.offlineAction') : undefined)` in `useRun`, no call-site change. |
@@ -98,7 +96,6 @@ The other direction, one case: `src/screens/surprise/index.tsx:142-149` holds ev
 
 | # | Principle | Sev. | Where | Now | Change |
 |---|---|---|---|---|---|
-| X1 | Honest framing | high | `src/screens/setup/index.tsx:236-243`, `src/i18n/de.ts:755`, `:758`, `convex/lib/pushKinds.ts` | The one push ask says "Mehr schicken wir nicht.", but plans, places and morning are on by default once granted. The sample says "bevor's voll wird", implied scarcity. | Copy only: name the plan and place messages and that each can be turned off. Drop "bevor's voll wird". |
 | X2 ✓ | Informed commitment | med | `src/screens/redeem/live.tsx:336-338` | "Danach läuft die Uhr: 10 Minuten" is in the fallback confirm only. Hold users, the default, never read it; the caption repeats the privacy line. | Caption becomes `t('redeem.claimed.askBody')`. No new string. |
 | X3 ✓ | Zeigarnik | med | `src/utils/plan-tray.ts:19` | The tray is a module variable. Two collected options and "Fast ein Plan." are gone after an app kill or a web reload. | Write it through the `store` from `@/utils/guest` with a 24 h expiry, as `plans/fixed.ts` does. |
 | X4 | One word, one meaning | low | `src/i18n/de.ts:485` against `:380` | "Dein Plan steht." at creation, before any vote; "steht" is the word for decided. | "Dein Plan ist fertig." |
@@ -118,7 +115,7 @@ The other direction, one case: `src/screens/surprise/index.tsx:142-149` holds ev
 
 ## Order
 
-1. **Trust, small:** L1, L2, L3, X1, X2, V1, P2, P8. Each is a few lines and none needs a mock-up.
+1. **Trust, small:** L1, L2, L3, X2, V1, P2, P8. Each is a few lines and none needs a mock-up.
 2. **The main loop's ending:** P1 with C2, then G2, G3, X3. Needs the owner's word on where the share sheet lands.
 3. **Venue start:** G1, P5, C1, P10, P13, V2.
 4. **Shared parts:** L4 (`busyLabel`), G4 (`Steps`), P11 (error toast), P12 (offline).

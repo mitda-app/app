@@ -9,16 +9,16 @@ import { isOverEvent, isTonight, leading, nextUp, planState } from '@convex/lib/
 import { rank } from '@convex/lib/rank';
 import { CLAIM_MS } from '@convex/lib/redeem';
 import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
-import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
-import { cardSurface } from '@/components/card';
-import { DetailChapter, DetailFooter } from '@/components/detail';
+import { Block, cardSurface } from '@/components/card';
+import { DetailFooter } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
 import { GuideRail } from '@/components/guide';
 import { Icon } from '@/components/icon';
 import { Appear, skeletonOut, slide, Spotlight, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
+import { RollingNumber } from '@/components/rolling-number';
 import { OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
@@ -26,7 +26,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { StoryCard } from '@/components/story-card';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, colors, control, duration, planCard, space, timelineRow, type, usePoster } from '@/constants/theme';
+import { categoryColor, colors, control, duration, planCard, space, timelineRow, touchTarget, type } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useInterests } from '@/hooks/use-interests';
 import { useCity } from '@/hooks/use-city';
@@ -35,7 +35,7 @@ import { useGate } from '@/hooks/use-nudge';
 import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
-import { people } from '@/screens/crew';
+import { people, useSignals } from '@/screens/crew';
 import { whereLine } from '@/screens/gather/page';
 import { GatherStart } from '@/screens/gather/start';
 import { FeedRow } from '@/screens/feed/event-card';
@@ -50,12 +50,11 @@ import { usePlanCount } from '@/utils/plan-tray';
 import { holdNeeds, needOf, type Need } from '@/utils/plans-tab';
 
 import { useKept } from '@/hooks/use-kept';
-import { fixedPath, NextCard, RailPoster, VoteCard, type Fixed, type Plan, type PosterItem } from './cards';
+import { fixedPath, NextCard, VoteCard, type Fixed, type Plan, type PosterItem } from './cards';
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
 import { EveningCard } from './evening-card';
-import { MineTiles, type MineTile } from './mine';
 import { TrayRows } from './tray';
 import { VisitCards } from './visit-card';
 import { perkText } from '@convex/lib/perk';
@@ -77,6 +76,8 @@ const voteHref = (token: string) => ({ pathname: '/v/[token]', params: { token }
 const when = (startsAt: number, placeName: string | null) => [formatShort(startsAt), placeName].filter(Boolean).join(' · ');
 // In the week the date tile says the day: the row says the time.
 const at = (startsAt: number, placeName: string | null) => [formatTime(startsAt), placeName].filter(Boolean).join(' · ');
+/** The one look of a date on the tab: the day's tile in the colour of what happens, as on a place page. */
+const dateTile = (startsAt: number, categories: readonly string[]) => <StubTile caption={formatDay(startsAt)} big={formatDayOfMonth(startsAt)} color={categoryColor(categories).soft} />;
 /** A row of "Demnächst": when, its categories (the date tile's colour), and the row with the tile or its room in front. */
 type Dated = { key: string; startsAt: number; categories: readonly string[]; row: (leading: ReactNode) => ReactNode };
 
@@ -119,8 +120,8 @@ function PlansSkeleton({ starter }: { starter: boolean }) {
  */
 export function PlansScreen() {
   const router = useRouter();
-  const poster = usePoster();
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const signals = useSignals();
   const focused = useTabFocused();
   useTabUse('tabPlans');
   const trayCount = usePlanCount();
@@ -172,7 +173,6 @@ export function PlansScreen() {
   const actions = usePlanActions();
   const [pastOpen, setPastOpen] = useState(false);
   const [allWeek, setAllWeek] = useState(false);
-  const [codesOpen, setCodesOpen] = useState(false);
   // `?focus=people` (Konto's "Du suchst deine Crew?"): scroll to what moved here from Konto and light it up once.
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const scroll = useAnimatedRef<Animated.ScrollView>();
@@ -230,9 +230,14 @@ export function PlansScreen() {
   const savedCount = (lists ?? []).reduce((n, l) => n + l.count, 0);
   const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now)).slice(0, SAVED_SHOWN);
 
-  // Nothing planned, collected or saved: the tab offers a start instead (PRODUCT: useful to one person alone).
-  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) + (gatherings?.length ?? 0) === 0;
-  const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
+  // Nothing planned or collected: the tab offers a start instead (PRODUCT: useful to one person alone). What is only
+  // saved is no plan (owner, 2026-12-16: the tab stood nearly empty with one saved thing): it keeps its tile under the start.
+  const nothingOn = ready && fixed.length + asking.length + waiting.length + voting.length + (evenings?.length ?? 0) + (gatherings?.length ?? 0) === 0;
+  const starter = nothingOn && trayCount === 0;
+  // Tonight's best, each with its +: the way in (mock-up plaene-polish-2.html, B). They stay until a second thing is
+  // collected, so the first + is not the end of them.
+  const showPicks = nothingOn && trayCount < 2;
+  const tonight = useKept(useQuery(api.feed.list, showPicks ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), showPicks);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = useInterests().ranked;
   const best = (tonight ?? [])
@@ -244,11 +249,6 @@ export function PlansScreen() {
     .sort((a, b) => b.score - a.score)
     .slice(0, STARTER_SHOWN)
     .map(({ e }) => e);
-  const picks: PosterItem[] = best.map((e) => ({
-    ...e,
-    kind: 'event',
-    placeName: e.place?.name ?? null,
-  }));
 
   // The vote result lands: a plan seen open is fixed now. Once per plan, and only while the tab is on screen,
   // so the haptic always has its visual: the card arriving under "Als Nächstes" (with a pop when it is the hero).
@@ -314,12 +314,11 @@ export function PlansScreen() {
     </Appear>
   );
 
-  // A chapter of the tab: the same title as on an event or place page, more room above it than below.
+  // A chapter of the tab: a titled block, as on Konto and in "Mein Place" (owner, 2026-12-17).
   const chapter = (title: string, body: ReactNode, accessory?: ReactNode) => (
-    <View style={{ gap: pageContent.gap }}>
-      <DetailChapter title={title} accessory={accessory} />
+    <Block title={title} accessory={accessory}>
       {body}
-    </View>
+    </Block>
   );
 
   // Who of the crew is out tonight, with my own switch (or "Bin daheim" late at night). It belongs to the evening: under
@@ -427,34 +426,34 @@ export function PlansScreen() {
   // Each code reopens its screen: a claim to activate, live while it counts down, a receipt after. A claim runs CLAIM_MS
   // from `time` (the row has no `claimedUntil`); the query takes the hour, so claims that ran out since are dropped here.
   const shownCodes = (codes ?? []).filter((r) => !r.claimed || r.time + CLAIM_MS > now).slice(0, CODES_SHOWN);
-  const claimed = shownCodes.find((r) => r.claimed);
   const crewNames = (crew?.members ?? []).map((m) => m.name);
-  // "Deins": what is kept here, one tile each, only the ones with something in them. Signed out, Crew and Folge ich
-  // show too: their pages ask for the sign-in themselves.
-  const tiles: MineTile[] = [
-    ...(savedCount > 0 ? [{ key: 'saved', label: t('plans.saved'), icon: 'saved' as const, count: savedCount, line: saved[0]?.title, onPress: () => router.push('/saved' as Href) }] : []),
-    ...(shownCodes.length > 0
-      ? [
-          {
-            key: 'codes',
-            label: t('plans.codes', { count: shownCodes.length }),
-            icon: 'deal' as const,
-            count: shownCodes.length,
-            // A claim waiting to be activated is the one thing here that runs out: the tile is ink and says until when.
-            line: claimed ? t('redeem.mineClaimed', { time: formatTime(claimed.time + CLAIM_MS) }) : [perkText(shownCodes[0].perk), shownCodes[0].placeName].filter(Boolean).join(' · '),
-            on: !!claimed,
-            // One code opens; several fold out under the tiles.
-            onPress: () => (shownCodes.length === 1 ? router.push(`/redeem/${shownCodes[0]._id}` as Href) : setCodesOpen(!codesOpen)),
-          },
-        ]
-      : []),
-    ...(!isAuthenticated || crew
-      ? [{ key: 'crew', label: t('social.crew.strip'), icon: 'crew' as const, lead: hasCrew ? <AvatarStack names={crewNames} size="sm" max={3} /> : undefined, line: hasCrew ? people(crewNames) : t('plans.crewHint'), onPress: () => router.push('/crew' as Href) }]
-      : []),
-    ...(!isAuthenticated || follows
-      ? [{ key: 'following', label: t('plans.following'), icon: 'following' as const, count: follows?.length || undefined, line: follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint'), onPress: () => router.push('/following' as Href) }]
-      : []),
-  ];
+  // A count at a row's end, rolling when it changes.
+  const count = (n: number) => (
+    <RollingNumber value={n} tone="secondaryLabel">
+      {String(n)}
+    </RollingNumber>
+  );
+  // "Deins": what is kept here, one row each with its tile, only the ones with something in them. Each deal code is
+  // its own row and reopens its screen. Signed out, Crew and Folge ich show too: their pages ask for the sign-in
+  // themselves. "Überrasch mich" is the starter's button while the tab is empty, a row here after that.
+  const mine = [
+    savedCount > 0 ? <ListRow key="saved" icon="saved" title={t('plans.saved')} subtitle={saved[0]?.title} trailing={count(savedCount)} href={'/saved' as Href} /> : null,
+    ...shownCodes.map((r) => (
+      <ListRow
+        key={r._id}
+        icon="deal"
+        title={perkText(r.perk)}
+        // A claim waiting to be activated is the one thing here that runs out: its line says until when.
+        subtitle={[r.placeName, r.claimed ? t('redeem.mineClaimed', { time: formatTime(r.time + CLAIM_MS) }) : formatShort(r.time)].filter(Boolean).join(' · ')}
+        href={`/redeem/${r._id}` as Href}
+      />
+    )),
+    !isAuthenticated || crew ? <ListRow key="crew" icon="crew" title={t('social.crew.strip')} subtitle={hasCrew ? people(crewNames) : t('plans.crewHint')} href={'/crew' as Href} /> : null,
+    !isAuthenticated || follows ? (
+      <ListRow key="following" icon="following" title={t('plans.following')} subtitle={follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint')} trailing={follows?.length ? count(follows.length) : null} href={'/following' as Href} />
+    ) : null,
+    <ListRow key="surprise" icon="shuffle" title={t('feed.surprise')} subtitle={t('plans.surpriseHint')} href={'/surprise' as Href} />,
+  ].filter((row) => row !== null);
 
   // The chapters in the order someone asks them: what is next, what waits on me, what is collected, what runs, what is
   // coming, then what I keep here and the small print. Each is only there when it has something to show.
@@ -480,12 +479,13 @@ export function PlansScreen() {
         {toFix.map(voteCard)}
         {asking.length > 0 ? (
           <Appear>
-            <Section>
+            <Section tiles>
               {asking.map((r) => (
                 <ListRow
                   key={r._id}
                   accessibilityRole="link"
-                  meta={when(r.startsAt, r.placeName)}
+                  leading={dateTile(r.startsAt, r.categories ?? [])}
+                  meta={at(r.startsAt, r.placeName)}
                   title={r.title}
                   // Filled: someone is waiting for your answer.
                   badge={{
@@ -519,7 +519,7 @@ export function PlansScreen() {
             {t('plans.willTell')}
           </ThemedText>
         ) : (
-          <Section>
+          <Section tiles>
             <ListRow icon="bell" title={t('plans.tellMe')} accessory="chevron" onPress={() => gate('vote')} />
           </Section>
         )}
@@ -534,10 +534,10 @@ export function PlansScreen() {
         {!crewWithHero && crewBlock ? <Appear>{crewBlock}</Appear> : null}
         {dated.length > 0 || openAsk ? (
           <Animated.View layout={slide}>
-            <Section>
+            <Section tiles>
               {shownDays.flatMap((d) =>
                 d.items.map((x, i) =>
-                  x.row(i === 0 ? <StubTile caption={formatDay(x.startsAt)} big={formatDayOfMonth(x.startsAt)} color={categoryColor(d.items[0].categories).soft} /> : <View style={{ width: timelineRow.thumb }} />),
+                  x.row(i === 0 ? dateTile(x.startsAt, d.items[0].categories) : <View style={{ width: timelineRow.thumb }} />),
                 ),
               )}
               {days.length > WEEK_DAYS + 1 ? (
@@ -574,65 +574,25 @@ export function PlansScreen() {
     ),
   );
 
-  group('starter', starter, () => (
-    <View style={{ gap: pageContent.gap }}>
-      {/* Nothing planned yet: the crew asks, with the two ways in. */}
-      <StoryCard crew={['mushroom']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')}>
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: space.md,
-          }}>
-          <Button icon="shuffle" label={t('feed.surprise')} onPress={() => router.push('/surprise' as Href)} />
-          {/* Plain has no capsule, so no capsule padding: the pair then fits one row on a phone (402 pt: ~315 of ~321). */}
-          <Button variant="plain" color={poster.fg} style={{ paddingHorizontal: 0 }} label={t('common.toFeed')} onPress={() => router.navigate('/')} />
-        </View>
-      </StoryCard>
-      {picks.length > 0 ? (
-        <Appear>
-          {/* After midnight the feed's word for what is left of the night. */}
-          {chapter(
-            t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight'),
-            // One pick alone: the feed's row, not a rail with nothing beside it.
-            best.length === 1 ? (
-              <FeedRow item={best[0]} age={age} />
-            ) : (
-              <Rail>
-                {picks.map((item) => (
-                  <RailPoster key={item._id} item={item} />
-                ))}
-              </Rail>
-            ),
-          )}
-        </Appear>
-      ) : null}
-    </View>
-  ));
+  // Nothing planned yet: the poster says how a plan begins, and the rows under it are where.
+  group('starter', starter, () => <StoryCard crew={['calm']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')} />);
 
-  group('mine', tiles.length > 0, () =>
+  // After midnight the feed's word for what is left of the night. The feed's own rows, each with its +.
+  group('picks', showPicks && best.length > 0, () =>
+    chapter(
+      t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight'),
+      <View style={{ gap: space.sm }}>
+        {best.map((e) => (
+          <FeedRow key={e._id} item={e} age={age} signal={signals.events[e._id]} />
+        ))}
+      </View>,
+    ),
+  );
+
+  group('mine', mine.length > 0, () =>
     chapter(
       t('plans.mine'),
-      <View style={{ gap: space.sm }}>
-        <MineTiles tiles={tiles} />
-        {codesOpen && shownCodes.length > 1 ? (
-          <Appear>
-            <Section>
-              {shownCodes.map((r) => (
-                <ListRow
-                  key={r._id}
-                  icon="deal"
-                  accessibilityRole="link"
-                  title={perkText(r.perk)}
-                  subtitle={[r.placeName, r.claimed ? t('redeem.mineClaimed', { time: formatTime(r.time + CLAIM_MS) }) : formatShort(r.time)].filter(Boolean).join(' · ')}
-                  onPress={() => router.push(`/redeem/${r._id}` as Href)}
-                />
-              ))}
-            </Section>
-          </Appear>
-        ) : null}
-      </View>,
+      <Section tiles>{mine}</Section>,
     ),
   );
 
@@ -640,36 +600,42 @@ export function PlansScreen() {
     <Appear>{chapter(t('guides.rail'), <GuideRail guides={guides!} play={focused} />, <Button variant="plain" label={t('guides.all')} href={'/lists' as Href} />)}</Appear>
   ));
 
+  // What is over, folded: the same fold row as "Demnächst" has, the plans above it once open.
   group('past', past.length > 0, () => (
-    <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-      <Button
-        variant="plain"
-        tone="secondaryLabel"
-        icon={pastOpen ? 'chevronDown' : 'history'}
-        label={t('plans.past', { count: past.length })}
-        accessibilityState={{ expanded: pastOpen }}
-        onPress={() => setPastOpen(!pastOpen)}
-      />
-      {pastOpen ? (
-        <Appear style={{ alignSelf: 'stretch' }}>
-          <Section>
-            {past.map((plan) => {
+    <Animated.View layout={slide}>
+      <Section tiles>
+        {pastOpen
+          ? past.map((plan) => {
               const top = plan.options.find((o) => o._id === plan.winnerId) ?? leading(plan.options);
               return (
                 <ListRow
                   key={plan.token}
                   accessibilityRole="link"
+                  leading={top ? dateTile(top.startsAt, top.categories) : undefined}
+                  icon={top ? undefined : 'history'}
                   meta={top ? when(top.startsAt, top.placeName) : undefined}
                   title={top?.title ?? t('plans.closed')}
                   badge={top ? { label: t('plans.closed'), tone: 'muted' } : undefined}
                   onPress={() => router.push(voteHref(plan.token))}
                 />
               );
-            })}
-          </Section>
-        </Appear>
-      ) : null}
-    </View>
+            })
+          : null}
+        <ListRow
+          key="fold"
+          icon="history"
+          title={t('plans.past', { count: past.length })}
+          expanded={pastOpen}
+          accessory={null}
+          trailing={
+            <View style={{ transform: [{ rotate: pastOpen ? '180deg' : '0deg' }] }}>
+              <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
+            </View>
+          }
+          onPress={() => setPastOpen(!pastOpen)}
+        />
+      </Section>
+    </Animated.View>
   ));
 
   // The small print, together at the end: the vote link from the chat (an empty tab only, and not on the web, where
@@ -693,6 +659,10 @@ export function PlansScreen() {
       ) : null}
     </DetailFooter>
   ));
+
+  const firstAfter = groups.findIndex((g) => !['next', 'needs', 'tray'].includes(g.key));
+  const visitsAt = firstAfter === -1 ? groups.length : firstAfter;
+  const shown = [...groups.slice(0, visitsAt), { key: 'visits', node: <VisitCards afterSuper={(visit, done) => <Again visit={visit} done={done} />} /> }, ...groups.slice(visitsAt)];
 
   const spotKeys = focus === 'people' ? groups.filter((g) => MOVED_FROM_ACCOUNT.includes(g.key)).map((g) => g.key) : [];
   const firstSpot = spotKeys[0];
@@ -721,8 +691,9 @@ export function PlansScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-    <TitledScreen title={title} scrollY={scrollY}>
+    <TitledScreen title={title} scrollY={scrollY} titleEnd={process.env.EXPO_OS === 'android' ? undefined : touchTarget}>
       {(inset) => (
+        <>
         <Animated.ScrollView
           ref={scroll}
           onScroll={onScroll}
@@ -734,7 +705,6 @@ export function PlansScreen() {
             ...pageContent,
             paddingTop: inset.scrollTop,
           }}>
-          <VisitCards afterSuper={(visit, done) => <Again visit={visit} done={done} />} />
           {!ready ? (
             <Swap id={offline ? 'offline' : 'skeleton'}>
               {offline ? (
@@ -748,7 +718,8 @@ export function PlansScreen() {
           ) : (
             // Arrive: the groups come in one after the other when the tab is opened. Live updates: a group that comes or
             // goes fades, and the ones below slide to their place (`Appear`).
-            groups.map(({ key, node }, i) => (
+            // "Wie war's?" sits under what is next and what waits on me: one card on top (mock-up plaene-polish.html).
+            shown.map(({ key, node }, i) => (
               <Appear key={key} onLayout={(e) => (tops.current[key] = e.nativeEvent.layout.y)}>
                 <StaggerIn index={i} play={focused}>
                   {MOVED_FROM_ACCOUNT.includes(key) ? <Spotlight play={spot}>{node}</Spotlight> : node}
@@ -758,10 +729,13 @@ export function PlansScreen() {
           )}
 
         </Animated.ScrollView>
+        {/* Web: inside the page, which starts under the "mitda als App" strip; over the tab it sat on the strip's ×. */}
+        {process.env.EXPO_OS === 'web' ? <GatherStart shown={focused} /> : null}
+        </>
       )}
     </TitledScreen>
     {/* "Selbst was starten": over the tab, so it stays while the title scrolls away. */}
-    <GatherStart shown={focused} />
+    {process.env.EXPO_OS === 'web' ? null : <GatherStart shown={focused} />}
     </View>
   );
 }

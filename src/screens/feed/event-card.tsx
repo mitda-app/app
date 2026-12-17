@@ -14,7 +14,7 @@ import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
 import { CardFrame, DealHem, DealLine, EventMeta, stubLine, stubOf, useLargeText, type Teaser } from '@/components/card-frame';
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
-import { CrewSignal } from '@/components/crew-signal';
+import { crewLine, CrewSignal } from '@/components/crew-signal';
 import { hoursLabel } from '@/components/hours';
 import { Icon } from '@/components/icon';
 import { Media } from '@/components/media';
@@ -30,7 +30,6 @@ import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, control, detailArt, icons, iconSize, leadCard, parallax, planCard, pop, radius, railCard, space, spring, stubMaxScale, timelineRow, type, unfitOpacity, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
-import { useToast } from '@/components/toast';
 import { addToPlan, tapOf } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
@@ -70,11 +69,13 @@ type ReasonLabel = string | { text: string; tag: string };
 const reasonText = (reason: Reason | undefined): ReasonLabel | undefined =>
   !reason
     ? undefined
-    : reason.kind === 'tier' || reason.kind === 'follow' || reason.kind === 'explore'
+    : reason.kind === 'tier' || reason.kind === 'follow' || reason.kind === 'explore' || reason.kind === 'also' || reason.kind === 'trait' || reason.kind === 'novel'
       ? t(`feed.reason.${reason.kind}`)
       : reason.kind === 'hype'
         ? t(`proof.${reason.level}`)
-        : { text: t('feed.reason.interest'), tag: categoryWords([reason.category])[0] };
+        : reason.kind === 'like'
+          ? t('feed.reason.like', { name: reason.name })
+          : { text: t('feed.reason.interest'), tag: categoryWords([reason.category])[0] };
 
 /**
  * The reason line of a pick. Live: the hype level can move up while the card is on screen, so it cross-fades.
@@ -139,7 +140,7 @@ const placeMeta = (item: FeedPlace, tz?: string, day?: number) => {
 const mayDiffer = (item: FeedPlace, tz?: string, day?: number) => (hoursLabel(item.hours, undefined, tz, day) === t('hours.mayDiffer') ? t('hours.mayDiffer') : null);
 
 /** What a screen reader hears for an event outside the viewer's age: the grey alone says nothing. */
-const unfitLabel = (item: FeedItem) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, t('feed.ageNoFit')].filter(Boolean).join(', ');
+const unfitLabel = (item: FeedItem, signal?: string[]) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, crewLine(signal), t('feed.ageNoFit')].filter(Boolean).join(', ');
 
 type Share = ReturnType<typeof useShareLink>;
 /** Opens the place in the maps app; the pin keeps it exact. */
@@ -151,7 +152,8 @@ const eventActions = (item: FeedItem, inPlan: boolean, share: Share, /** A pick:
   { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/e/${item._id}`, item.title) },
   ...(item.place ? [{ title: t('action.maps'), icon: 'map', onPress: () => mapsTo(item.place!) } as const] : []),
 ];
-const placeActions = (item: FeedPlace, inPlan: boolean, share: Share): CardAction[] => [
+const placeActions = (item: FeedPlace, inPlan: boolean, share: Share, /** A pick, as on `eventActions`. */ onWhy?: () => void): CardAction[] => [
+  ...(onWhy ? [{ title: t('less.title'), icon: 'questionmark.circle', onPress: onWhy } as const] : []),
   { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id, 'place', faceOf(item)) },
   { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/p/${item._id}`, item.name) },
   { title: t('action.maps'), icon: 'map', onPress: () => mapsTo(item) },
@@ -172,7 +174,6 @@ function PlanToggle({ item }: { item: FeedItem | FeedPlace }) {
   const id = item._id;
   // A place goes into a plan too (docs/tech/SHARING.md "Places in a plan").
   const kind = 'title' in item ? undefined : 'place';
-  const toast = useToast();
   const brand = useBrand();
   const inPlan = useInPlan(id);
   const reduce = useReducedMotion();
@@ -195,8 +196,8 @@ function PlanToggle({ item }: { item: FeedItem | FeedPlace }) {
         e?.stopPropagation?.();
         // Its picture flies from the tap into the tray (plan-bar.tsx).
         const result = addToPlan(id, kind, faceOf(item), tapOf(e));
-        // The bar no longer says it in words: the reason is a toast.
-        if (result === 'full') return toast.show(t('plan.max'));
+        // Full: `addToPlan` said why in its toast.
+        if (result === 'full') return;
         if (ios) setPressed(true);
         else scale.set(withSequence(withTiming(pop.from, { duration: 0 }), withSpring(1, spring.expressiveFast)));
       }}
@@ -241,7 +242,7 @@ export const EventCard = memo(function EventCard({ item, age, signal, reason }: 
     <>
       <Link href={eventHref(item._id)} asChild>
         <Link.Trigger>
-          <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item)}>
+          <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, signal)}>
             <CardFrame
               zoom
               dimmed={!fits}
@@ -377,10 +378,10 @@ export const PickCard = memo(function PickCard({
   /** Called with the pick's reason when the card is opened (the pick counts, docs/tech/CONVERSION.md). */
   onOpen?: (reason: Reason | undefined) => void;
   /** A pick of the "Für dich" rail: the long-press menu (iOS, Android) opens "Warum sehe ich das?" (`why-sheet.tsx`); on the web the reason line does. */
-  onWhy?: (item: FeedItem, reason: Reason | undefined) => void;
+  onWhy?: (item: FeedItem | FeedPlace, reason: Reason | undefined) => void;
 }) {
   const event = 'startsAt' in item ? item : null;
-  const askWhy = event && onWhy ? () => onWhy(event, why) : undefined;
+  const askWhy = onWhy ? () => onWhy(item, why) : undefined;
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
   const fits = !event || fitsAge(event, age);
@@ -427,9 +428,9 @@ export const PickCard = memo(function PickCard({
       tier={teaserFor(item.deal, age)?.firstTier}
       signal={signal}
       dimmed={!fits}
-      label={event && !fits ? unfitLabel(event) : undefined}
+      label={event && !fits ? unfitLabel(event, signal) : undefined}
       onOpen={onOpen && (() => onOpen(why))}
-      actions={event ? eventActions(event, inPlan, share, askWhy) : placeActions(item as FeedPlace, inPlan, share)}
+      actions={event ? eventActions(event, inPlan, share, askWhy) : placeActions(item as FeedPlace, inPlan, share, askWhy)}
     />
   );
 });
@@ -486,7 +487,7 @@ export const LeadCard = memo(function LeadCard({
       <TipSpot tip="peek" symbol="hand.point.up.left" when={ios && count('peek') >= PEEK_AFTER}>
         <Link href={eventHref(item._id)} onPress={onOpen && (() => onOpen(why))} asChild>
           <Link.Trigger>
-            <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item)}>
+            <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, signal)}>
               <Link.AppleZoom>
                 {/* One style object: the zoom link refuses an array on its child. */}
                 <View style={{ overflow: 'hidden', ...dim }} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
@@ -542,9 +543,15 @@ export const FeedRow = memo(function FeedRow({
   swipeTip,
   why,
   dated,
+  signal,
+  onWhy,
 }: {
+  /** A Place in a list the ranking ordered: its long-press menu (iOS, Android) opens "Warum sehe ich das?". */
+  onWhy?: (item: FeedPlace) => void;
   item: FeedItem | FeedPlace;
   age: number | undefined;
+  /** Crew members who have this on their radar, from the screen's one `useSignals`. */
+  signal?: string[];
   /** The region's time zone, for a place's hours. */
   tz?: string;
   /** A place on Entdecken: where the picked day begins. Its deal is that day's, so "Läuft jetzt" shows only on today's page. Unset: the deal is now's. */
@@ -590,7 +597,7 @@ export const FeedRow = memo(function FeedRow({
       {long && event.runsUntil != null ? t('feed.until', { when: formatDayMonth(event.runsUntil) }) : stubOf(event).time}
     </ThemedText>
   ) : null;
-  const actions = event ? eventActions(event, inPlan, share) : placeActions(item as FeedPlace, inPlan, share);
+  const actions = event ? eventActions(event, inPlan, share) : placeActions(item as FeedPlace, inPlan, share, onWhy && (() => onWhy(item as FeedPlace)));
   const { onLongPress, menu } = useCardMenu(actions);
   const row = (
     <Link href={event ? eventHref(event._id) : placeHref(item._id)} asChild>
@@ -598,38 +605,42 @@ export const FeedRow = memo(function FeedRow({
         <Touchable
           row
           onLongPress={onLongPress}
-          accessibilityLabel={event && !fits ? unfitLabel(event) : undefined}
-          style={{ ...cardSurface, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, paddingRight: space.xs }}>
-          <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }, fits ? null : { opacity: unfitOpacity }]}>
-            {large ? null : time}
-            {large ? null : (
-              // Concentric with the card: its radius (xl) minus the row's padding (md).
-              <View style={{ width: timelineRow.thumb, borderRadius: radius.sm, borderCurve: 'continuous', overflow: 'hidden' }}>
-                {/* A stock photo needs its credit, which nobody can read at this size: those get the brand art here. */}
-                <Media image={item.noImage || item.credit?.license ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
+          accessibilityLabel={event && !fits ? unfitLabel(event, signal) : undefined}
+          style={{ ...cardSurface, padding: space.md, paddingRight: space.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }, fits ? null : { opacity: unfitOpacity }]}>
+              {large ? null : time}
+              {large ? null : (
+                // Concentric with the card: its radius (xl) minus the row's padding (md).
+                <View style={{ width: timelineRow.thumb, borderRadius: radius.sm, borderCurve: 'continuous', overflow: 'hidden' }}>
+                  {/* A stock photo needs its credit, which nobody can read at this size: those get the brand art here. */}
+                  <Media image={item.noImage || item.credit?.license ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: space.xxs }}>
+                {large ? time : null}
+                <ThemedText variant="headline" numberOfLines={large ? 3 : 2}>
+                  {event ? event.title : (item as FeedPlace).name}
+                </ThemedText>
+                <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
+                  {event ? [dated && formatDayDate(event.startsAt), event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
+                </ThemedText>
+                {fact ? (
+                  // The walking distance arrives once the location is known: it cross-fades in, row by row in place.
+                  <Swap id={fact}>
+                    <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={large ? 2 : 1} style={{ fontVariant: ['tabular-nums'] }}>
+                      {fact}
+                    </ThemedText>
+                  </Swap>
+                ) : null}
+                {why ? <ThemedText variant="subhead">{why}</ThemedText> : null}
+                {tier ? <DealLine compact tier={tier} dealState={dealState} /> : null}
               </View>
-            )}
-            <View style={{ flex: 1, gap: space.xxs }}>
-              {large ? time : null}
-              <ThemedText variant="headline" numberOfLines={large ? 3 : 2}>
-                {event ? event.title : (item as FeedPlace).name}
-              </ThemedText>
-              <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
-                {event ? [dated && formatDayDate(event.startsAt), event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
-              </ThemedText>
-              {fact ? (
-                // The walking distance arrives once the location is known: it cross-fades in, row by row in place.
-                <Swap id={fact}>
-                  <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={large ? 2 : 1} style={{ fontVariant: ['tabular-nums'] }}>
-                    {fact}
-                  </ThemedText>
-                </Swap>
-              ) : null}
-              {why ? <ThemedText variant="subhead">{why}</ThemedText> : null}
-              {tier ? <DealLine compact tier={tier} dealState={dealState} /> : null}
             </View>
+            <PlanToggle item={item} />
           </View>
-          <PlanToggle item={item} />
+          {/* Under the row, the card's whole width: beside the thumbnail the sentence would lose its end. */}
+          <CrewSignal names={signal} compact style={{ marginTop: space.sm, paddingRight: space.sm, opacity: fits ? 1 : unfitOpacity }} />
         </Touchable>
       </Link.Trigger>
       <Link.Preview />
@@ -660,7 +671,21 @@ export const FeedRow = memo(function FeedRow({
 const bar = { label: type.label.lineHeight, title: type.title.lineHeight, headline: type.headline.lineHeight, subhead: type.subhead.lineHeight, stub: type.displayStub.lineHeight };
 
 /** Entdecken while it loads, in the shape of the page: context line, lead, a rail, the first rows of the timeline. */
-export function FeedSkeleton() {
+export function FeedSkeleton({ compact }: { /** The desk's list: compact rows, no lead card and no rail. */ compact?: boolean }) {
+  if (compact)
+    return (
+      <View style={{ gap: space.lg }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Skeleton width={timelineRow.thumb} height={timelineRow.thumb} />
+            <View style={{ flex: 1, gap: space.sm }}>
+              <Skeleton width="75%" height={bar.headline} />
+              <Skeleton width="45%" height={bar.subhead} />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
   return (
     <View style={{ gap: space.xl }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={{ gap: space.lg }}>

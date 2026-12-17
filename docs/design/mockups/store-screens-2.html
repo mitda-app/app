@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store screenshots, round 2: three ways out of "caption over a phone"</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Round 2, 2026-12-17. Owner on round 1: "generic and boring". Three directions, each on the first three slides
+     (the ones the store shows in its search results). Sizes in cqw as in round 1. The deal and map pieces are cut from the real
+     simulator captures; the event cards in 1 are drawn, with the club picture tinted three ways as a stand-in for three pictures. */
+  .wrap{font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,CanvasText)}
+  .wrap *{box-sizing:border-box}
+  h2{font:800 16px/1.2 Unbounded,system-ui;margin:36px 0 4px} h2:first-child{margin-top:0}
+  p.lead{margin:0 0 14px;font-size:13.5px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:640px}
+  .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+
+  .s{--ink:#2A0A1E;container-type:inline-size;aspect-ratio:1320/2868;position:relative;overflow:hidden;border-radius:10px;background:var(--g);color:var(--fg,var(--ink))}
+  .s.flamingo{--g:#FAC7E1} .s.yellow{--g:#FFE9A3} .s.plum{--g:#A5467C;--fg:#fff}
+  .q{position:absolute;left:8cqw;right:8cqw;top:11cqw;font:800 7cqw/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:0}
+  .a{display:block;font-size:19cqw;line-height:1;letter-spacing:-.04em;margin-top:3cqw}
+  .ph{position:absolute;padding:2.2cqw;border-radius:12cqw;background:var(--ink);box-shadow:0 5cqw 12cqw rgba(42,10,30,.35)}
+  .sc{position:relative;aspect-ratio:1179/2556;border-radius:10cqw;overflow:hidden;background:#FFFCFD}
+  .sc img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+
+  /* 1 · Großaufnahme: no phone, one part of the app at poster size */
+  .pc{position:absolute;overflow:hidden;background:#FFFCFD;box-shadow:0 6cqw 14cqw rgba(42,10,30,.35)}
+  .cd{width:76cqw;border-radius:7cqw;background:#F5EFF2;color:#2A0A1E;font:600 5.2cqw/1.2 system-ui}
+  .cd img{display:block;width:100%;aspect-ratio:5/4;object-fit:cover}
+  .cd div{padding:4cqw 5cqw 5cqw} .cd small{display:block;margin-top:1cqw;font-size:3.5cqw;font-weight:400;opacity:.7}
+  .cd small b{font:800 3.8cqw Unbounded;margin-right:1.5cqw}
+  .lens{width:118cqw;height:118cqw;border-radius:50%;left:9cqw;top:80cqw;border:2.4cqw solid #2A0A1E}
+  .lens img{width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+  .cut{left:6cqw;width:108cqw;top:96cqw;border-radius:8cqw;transform:rotate(-4deg);aspect-ratio:1320/1120}
+  .cut img{display:block;width:100%;margin-top:-129%} /* the capture from y = 1700: the deal's hem and its tiers */
+
+  /* 2 · Nacht: the night itself behind a whole phone */
+  .s.photo{--fg:#fff;background:linear-gradient(var(--t),var(--t)),linear-gradient(#2A0A1E 8%,rgba(42,10,30,.2) 60%,#2A0A1E),url(https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=900&q=70&auto=format&fit=crop) var(--p,center)/cover}
+  .s.photo .a{color:#FAC7E1}
+  .s.photo .ph{left:19cqw;width:62cqw;top:72cqw;transform:rotate(4deg);background:#FAC7E1}
+
+  /* 3 · Chat: the objection is a friend's message, "Doch." is ours (the site hero's two bubbles) */
+  .msg{position:absolute;left:6cqw;top:11cqw;display:flex;align-items:flex-end;gap:2.4cqw}
+  .msg img{width:13cqw;height:13cqw;border-radius:50%;background:#FFFCFD;padding:1.6cqw}
+  .msg p{margin:0;padding:3.6cqw 5cqw;border-radius:7cqw 7cqw 7cqw 2cqw;background:#FFFCFD;color:#2A0A1E;font:700 5.6cqw/1.2 "DM Sans",system-ui;max-width:66cqw}
+  .re{position:absolute;right:6cqw;top:34cqw;margin:0;padding:3cqw 6cqw 4cqw;border-radius:9cqw 9cqw 2cqw 9cqw;background:#2A0A1E;color:#FAC7E1;font:800 17cqw/1 Unbounded;letter-spacing:-.04em}
+  .chat .ph{left:11cqw;width:78cqw;top:74cqw}
+</style>
+
+<div class="wrap">
+<h2>1 · Großaufnahme</h2>
+<p class="lead">No phone. One part of the app at poster size: a hand of tonight's cards, the map as a lens, the deal with its tiers readable at thumbnail size.</p>
+<div class="strip">
+  <div class="s flamingo"><p class="q">Hier ist nix los?<span class="a">Doch.</span></p>
+    <div class="pc cd" style="left:-8cqw;top:92cqw;transform:rotate(-9deg)"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop" style="filter:hue-rotate(150deg)" alt=""><div>Quizabend<small><b>20:00</b>Heute · Kneipe am Eck</small></div></div>
+    <div class="pc cd" style="left:42cqw;top:82cqw;transform:rotate(8deg)"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop" style="filter:hue-rotate(60deg) saturate(.8)" alt=""><div>Flohmarkt im Hof<small><b>14:00</b>Heute · Hinterhof 9</small></div></div>
+    <div class="pc cd" style="left:15cqw;top:126cqw;transform:rotate(-2deg)"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop" alt=""><div>FOMO FRIDAY<small><b>23:00</b>Heute · Fernlicht</small></div></div></div>
+  <div class="s yellow"><p class="q">Heute noch was?<span class="a">Doch.</span></p>
+    <div class="pc lens"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/map.png" alt=""></div></div>
+  <div class="s plum"><p class="q">Zu viert was aufs Haus?<span class="a">Doch.</span></p>
+    <div class="pc cut"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/deal.png" alt=""></div></div>
+</div>
+
+<h2>2 · Nacht</h2>
+<p class="lead">The night behind the app: a photo of going out, tinted in our colours, and the whole phone standing in it. Needs four or five good photos; here it is the one club picture, cropped three ways.</p>
+<div class="strip">
+  <div class="s photo" style="--t:rgba(165,70,124,.45)"><p class="q">Hier ist nix los?<span class="a">Doch.</span></p>
+    <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/feed.png" alt=""></div></div></div>
+  <div class="s photo" style="--t:rgba(0,74,253,.3);--p:left"><p class="q">Heute noch was?<span class="a">Doch.</span></p>
+    <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/map.png" alt=""></div></div></div>
+  <div class="s photo" style="--t:rgba(42,10,30,.35);--p:right"><p class="q">Zu viert was aufs Haus?<span class="a">Doch.</span></p>
+    <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/deal.png" alt=""></div></div></div>
+</div>
+
+<h2>3 · Chat</h2>
+<p class="lead">The site hero's two bubbles: a friend types the objection, mitda answers "Doch.". A different friend on every slide, so the set has people in it.</p>
+<div class="strip">
+  <div class="s flamingo chat"><div class="msg"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><p>Hier ist doch eh nix los</p></div><p class="re">Doch.</p>
+    <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/feed.png" alt=""></div></div></div>
+  <div class="s yellow chat"><div class="msg"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><p>Heute geht eh nix mehr</p></div><p class="re">Doch.</p>
+    <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/map.png" alt=""></div></div></div>
+  <div class="s plum chat"><div class="msg"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt=""><p>Zu viert kriegen wir nie was aufs Haus</p></div><p class="re">Doch.</p>
+    <div class="ph"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/deal.png" alt=""></div></div></div>
+</div>
+</div>

@@ -2,6 +2,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -10,6 +11,7 @@ import { CITY_TZ } from '@convex/lib/time';
 import type { Id } from '@convex/_generated/dataModel';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
+import { Block } from '@/components/card';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Chip } from '@/components/chip';
 import { Appear, Swap } from '@/components/motion';
@@ -85,9 +87,13 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
   const homeRow = home !== null || (out.homeLeads && (!!mine || out.with.length > 0));
   const told = out.with.length ? t('social.home.youHomeTold', { time: home ? formatTime(home) : '', who: people(out.with), count: out.with.length }) : home ? formatTime(home) : undefined;
 
+  // /crew: each group under its block title.
+  const block = (title: string, node: ReactNode) => (titled ? <Block title={title}>{node}</Block> : node);
   return (
     <View style={{ gap: titled ? space.xl : space.sm }}>
-      <Section title={titled ? t('social.crew.tonightTitle') : undefined}>
+      {block(
+        t('social.crew.tonightTitle'),
+      <Section tiles>
         {/* Crew comes by itself (a vote on a plan is enough): Pläne says who is new, once, and where to take someone out. /crew marks them itself. */}
         {!titled && out.fresh?.length ? (
           <ListRow
@@ -147,11 +153,14 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
             />
           );
         })}
-      </Section>
+      </Section>,
+      )}
       {plans.length > 0 ? (
         // Comes later than the switch or goes with the last plan: it fades, and what is below slides.
         <Appear>
-          <Section title={titled ? t('social.crew.plansTitle') : undefined}>
+          {block(
+            t('social.crew.plansTitle'),
+          <Section>
             {plans.map((p) => (
               <ListRow
                 key={p.eventId}
@@ -167,7 +176,8 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
                 onPress={() => router.push(`/e/${p.eventId}` as Href)}
               />
             ))}
-          </Section>
+          </Section>,
+          )}
         </Appear>
       ) : null}
     </View>

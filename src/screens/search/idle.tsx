@@ -61,7 +61,7 @@ export function SearchIdle({ scope, onPick }: { scope: Scope; onPick: (text: str
       ) : (
         <Appear style={{ gap: space.sm }}>
           <SectionHeader title={t('search.recent')} accessory={<Button variant="plain" label={t('search.recentClear')} onPress={clear} />} />
-          <Section footer={t(process.env.EXPO_OS === 'web' ? 'search.recentFooterWeb' : 'search.recentFooter')}>
+          <Section tiles footer={t(process.env.EXPO_OS === 'web' ? 'search.recentFooterWeb' : 'search.recentFooter')}>
             {recents.map((text) => {
               const label = t('search.recentRemove', { text });
               return (
@@ -81,7 +81,7 @@ export function SearchIdle({ scope, onPick }: { scope: Scope; onPick: (text: str
       )}
       {ideas.length > 0 ? (
         <Appear>
-          <Section title={t('search.ideas')}>
+          <Section tiles title={t('search.ideas')}>
             {ideas.map(({ word }) => (
               <ListRow key={word} icon="search" title={word} accessory={null} onPress={() => onPick(word)} />
             ))}

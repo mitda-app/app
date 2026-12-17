@@ -1,8 +1,11 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { WebTabs } from '@/components/web-tabs';
+import { AppInRail } from '@/components/app-banner';
+import { WebTabs, type WebTab } from '@/components/web-tabs';
 import { useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
+import { useDesk } from '@/screens/desk';
+import { GuestRail } from '@/screens/desk/rail';
 import { countText } from '@/utils/format';
 import { usePlanCount } from '@/utils/plan-tray';
 
@@ -13,18 +16,22 @@ export default function TabsLayout() {
   const brand = useBrand();
   // What is in the plan, on the Pläne tab, only while there is something.
   const planCount = usePlanCount();
+  const desk = useDesk();
   if (process.env.EXPO_OS === 'web') {
     // The web's own bar (NativeTabs falls back to an unstyled pill there). Same tabs, same order, same Material icons.
+    const tabs: WebTab[] = [
+      { name: '(feed)', href: '/', icon: 'explore', label: t('feed.title') },
+      { name: '(map)', href: '/map', icon: 'map', label: t('map.title') },
+      { name: '(plans)', href: '/plans', icon: 'plans', label: t('plans.title'), badge: planCount },
+      { name: '(account)', href: '/account', icon: 'account', label: t('account.title') },
+      { name: '(search)', href: '/search', icon: 'search', label: t('search.title') },
+    ];
+    // At the desk the rail takes the bar's place (null keeps the bar in the same tree: no screen remounts), and its
+    // foot carries the way to the app, so the tabs' pages drop the strip (`AppInRail`).
     return (
-      <WebTabs
-        tabs={[
-          { name: '(feed)', href: '/', icon: 'explore', label: t('feed.title') },
-          { name: '(map)', href: '/map', icon: 'map', label: t('map.title') },
-          { name: '(plans)', href: '/plans', icon: 'plans', label: t('plans.title'), badge: planCount },
-          { name: '(account)', href: '/account', icon: 'account', label: t('account.title') },
-          { name: '(search)', href: '/search', icon: 'search', label: t('search.title') },
-        ]}
-      />
+      <AppInRail.Provider value={desk}>
+        <WebTabs tabs={tabs} side={desk ? <GuestRail tabs={tabs} /> : null} />
+      </AppInRail.Provider>
     );
   }
   return (

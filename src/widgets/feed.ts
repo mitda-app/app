@@ -1,4 +1,5 @@
 import type { FunctionReference, FunctionReturnType } from 'convex/server';
+import { Asset } from 'expo-asset';
 import { Directory, File } from 'expo-file-system';
 
 import { api } from '@convex/_generated/api';
@@ -6,6 +7,9 @@ import { DROP_TTL_MS } from '@convex/lib/drop';
 import { planState } from '@convex/lib/plan';
 import { rank, type Viewer } from '@convex/lib/rank';
 import { CITY_TZ, endOf, feedWindow, HOUR, nightDay, type FeedRange } from '@convex/lib/time';
+import { pictureIndexFor, pictures } from '@/components/avatar-stack';
+import { categoryIcons } from '@/components/media';
+import { brandArtFor, icons } from '@/constants/theme';
 import { savedCity } from '@/hooks/use-city';
 import { openedBefore } from '@/hooks/use-seen';
 import { i18n, t } from '@/i18n';
@@ -39,13 +43,17 @@ const ASK_MS = 8 * HOUR;
 // shortcut: the widget extension has about 30 MB and decodes the file whole, so a big photo is left out by its file
 // size; resize on the device (expo-image-manipulator) if good photos start going missing.
 const MAX_IMAGE_BYTES = 1_500_000;
-export const CREW_KEY = 'mitda.widgets.crew';
+// "2": what is kept changed shape with the app's pictures (1.59); the push task must not read the old one.
+export const CREW_KEY = 'mitda.widgets.crew2';
 const IMAGES_KEY = 'mitda.widgets.images';
 
 const KINDS: Kind[] = ['HeuteAbend', 'AlsNaechstes', 'Crew'];
 const link = (path: string) => `${LIVE_URL}${path.replace(/^\//, '')}`;
+/** An icon of the theme's map under the platform's own name: the widget draws an SF Symbol on iOS, a Material Symbol on Android. */
+const glyph = (name: keyof typeof icons) => icons[name][process.env.EXPO_OS === 'ios' ? 'ios' : 'android'] as string;
 /** What a widget shows until its first cards arrive. */
-const first = (kind: Kind): Card => (kind === 'Crew' ? { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/crew' } : empty());
+const first = (kind: Kind): Card =>
+  kind === 'Crew' ? { mark: glyph('crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/crew' } : kind === 'AlsNaechstes' ? nextEmpty() : empty();
 const linked = (card: Card): Card => ({ ...card, url: link(card.url) });
 
 function write(kind: Kind, slots: Slot[]) {
@@ -78,6 +86,33 @@ async function picture(item: { image: string | null; noImage: boolean }): Promis
   }
 }
 
+/** A person's picture, the one `AvatarStack` shows for that name, as a file the widget can read; nothing until `copyFaces` has run once. */
+function face(name: string): string | undefined {
+  const uri = target?.dir();
+  if (!uri) return undefined;
+  const file = new File(new Directory(uri), `face-${pictureIndexFor(name)}.png`);
+  return file.exists ? file.uri : undefined;
+}
+const faces = (list: string[]) => list.flatMap((name) => face(name) ?? []);
+
+/** The app's pictures for people, copied to where the widgets read. Once: they never change. */
+async function copyFaces() {
+  try {
+    const folder = dir();
+    if (!folder) return;
+    await Promise.all(
+      pictures.map(async (picture: number, i) => {
+        const file = new File(folder, `face-${i}.png`);
+        if (file.exists) return;
+        const { localUri } = await Asset.fromModule(picture).downloadAsync();
+        if (localUri) new File(localUri).copy(file);
+      }),
+    );
+  } catch {
+    // best effort: a card without its pictures still names the people
+  }
+}
+
 function sweep() {
   const keep = new Set(Object.values(store.json<Record<string, string[]>>(IMAGES_KEY, {})).flat());
   try {
@@ -91,25 +126,31 @@ const once = <Q extends FunctionReference<'query'>>(query: Q, args: Q['_args']) 
 const credit = (c?: { creator: string } | null) => (c ? t('widgets.credit', { name: c.creator }) : undefined);
 const nightEnd = (ms: number) => feedWindow('tonight', ms, CITY_TZ)[1];
 /** For a guest, in place of what needs an account: a tap goes to sign in. */
-const signIn = (kicker: string, title: string): Card => ({ kicker, title, line: t('widgets.signInLine'), url: '/account' });
-const initials = (list: string[]) => list.slice(0, 4).map((name) => name.slice(0, 1).toUpperCase());
-const empty = (): Card => ({ kicker: t('widgets.tonight'), title: t('widgets.emptyTitle'), line: t('widgets.emptyLine'), url: '/' });
+const signIn = (mark: string, title: string): Card => ({ mark, title, line: t('widgets.signInLine'), url: '/account' });
+const empty = (): Card => ({ mark: glyph('calendar'), title: t('widgets.emptyTitle'), quiet: true, url: '/' });
+const nextEmpty = (): Card => ({ mark: glyph('plans'), title: t('widgets.nextEmpty'), quiet: true, url: '/plans' });
 
 type FeedEvent = FunctionReturnType<typeof api.feed.list>[number];
-async function eventEntry(e: FeedEvent): Promise<Entry> {
+/** As the app's card says it: title, time and place, the deal's hem; without a photo the brand art of its category. `day`: its weekday, on a later night. */
+async function eventEntry(e: FeedEvent, day?: string): Promise<Entry> {
+  const image = await picture(e);
+  const art = brandArtFor('event', e.categories);
+  const known = e.categories.find((c): c is keyof typeof categoryIcons => c in categoryIcons);
+  const tier = e.deal?.firstTier;
   return {
     title: e.title,
-    line: [formatRun(e) ?? formatTime(e.startsAt), e.place?.name].filter(Boolean).join(' · '),
-    badge: e.deal ? t('widgets.deal') : undefined,
-    image: await picture(e),
+    time: [day, formatRun(e) ?? formatTime(e.startsAt)].filter(Boolean).join(' '),
+    where: e.place?.name,
+    deal: e.deal ? { size: tier ? t('deal.tierShort', { count: tier.minGroupSize }) : '', label: t('widgets.deal') } : undefined,
+    image,
     credit: credit(e.credit),
+    ...(image ? {} : { art: { bg: art.bg, shape: art.shape, on: art.icon }, mark: glyph(known ? categoryIcons[known] : 'calendar') }),
     url: `/e/${e._id}`,
     until: e.runsUntil ?? endOf(e),
   };
 }
 
 let tonightAt = 0;
-let tonightLead: Card | undefined;
 /** "Heute Abend": the feed's lead for each of the next seven nights (the Drop while it is the week's; else the best by `rank`). */
 async function syncTonight(viewer: WidgetViewer, now: number) {
   const hour = queryClock(now, HOUR);
@@ -132,6 +173,7 @@ async function syncTonight(viewer: WidgetViewer, now: number) {
   const dropEntry: Entry | undefined =
     drop && first
       ? {
+          label: t('widgets.drop'),
           title: drop.title,
           line: t('drop.picks', { count: drop.items.length }),
           image: await picture(first.kind === 'event' ? first.event : first.place),
@@ -146,18 +188,17 @@ async function syncTonight(viewer: WidgetViewer, now: number) {
       // Best first, never what they asked for less of; equal scores keep the server's order (by time).
       const best = scored.filter((x) => !x.r.less).sort((a, b) => b.r.score - a.r.score).slice(0, PER_NIGHT);
       const from = i === 0 ? now : feedWindow(NIGHTS[i], now, CITY_TZ)[0];
-      const kicker = i === 0 ? t('widgets.tonight') : i === 1 ? t('widgets.tomorrow') : formatDay(nightDay(i, now, CITY_TZ));
-      const entries = await Promise.all(best.map((x) => eventEntry(x.e)));
-      return dropEntry && dropEntry.until > from ? { from, kicker: t('widgets.drop'), entries: [dropEntry, ...entries] } : { from, kicker, entries };
+      // Tonight needs no day; a later night's time carries its weekday ("Sa. 20:00").
+      const entries = await Promise.all(best.map((x) => eventEntry(x.e, i === 0 ? undefined : formatDay(nightDay(i, now, CITY_TZ)))));
+      return { from, rowsLabel: i === 0 ? t('widgets.also') : undefined, entries: dropEntry && dropEntry.until > from ? [dropEntry, ...entries] : entries };
     }),
   );
   const slots = tonightSlots(nights, empty(), feedWindow(NIGHTS[NIGHTS.length - 1], now, CITY_TZ)[1]);
   write('HeuteAbend', slots);
-  tonightLead = slots[0].card;
   tonightAt = now;
 }
 
-/** "Als Nächstes": what is fixed (plans and rounds, as the Pläne tab puts them together), else an open vote, something saved, tonight's pick. */
+/** "Als Nächstes": what is fixed (plans and rounds, as the Pläne tab puts them together), else an open vote, something saved, "nothing planned". */
 async function syncNext(viewer: WidgetViewer, now: number) {
   const hour = queryClock(now, HOUR);
   const [plans, rounds, lists] = await Promise.all([
@@ -167,20 +208,24 @@ async function syncNext(viewer: WidgetViewer, now: number) {
   ]);
   const winners = plans.flatMap((p) => {
     const w = planState(p, now) === 'fixed' ? p.options.find((o) => o._id === p.winnerId) : undefined;
-    return w ? [{ ...w, url: `/${w.kind === 'place' ? 'p' : 'e'}/${w._id}`, meetAt: undefined as number | undefined, side: undefined as Card['side'] }] : [];
+    return w ? [{ ...w, url: `/${w.kind === 'place' ? 'p' : 'e'}/${w._id}`, meetAt: undefined as number | undefined, faces: undefined as string[] | undefined, spot: undefined as string | undefined }] : [];
   });
-  // A round knows who is coming and where it meets: Android's 4×2 shows both beside the card.
+  // A round knows who is coming and where it meets: medium shows the pictures on the photo, the line says when and where.
   const spot = (r: { spot: string }) => (r.spot === 'place' ? t('social.rounds.spot.placeNone') : t(`social.rounds.spot.${r.spot}`, { defaultValue: t('social.rounds.spot.entrance') }));
-  const mine = rounds.flatMap((r) => (r.my === 'pending' ? [] : [{ ...r, url: `/r/${r._id}`, meetAt: r.meetAt as number | undefined, side: { faces: initials(r.names), line: spot(r) } as Card['side'] }]));
+  const mine = rounds.flatMap((r) => (r.my === 'pending' ? [] : [{ ...r, url: `/r/${r._id}`, meetAt: r.meetAt as number | undefined, faces: faces(r.names.slice(0, 3)) as string[] | undefined, spot: spot(r) as string | undefined }]));
   const fixed = await Promise.all(
     [...winners, ...mine]
       .filter((f) => !f.cancelled)
       .map(async (f) => ({
+        big: formatTime(f.startsAt),
+        day: formatDay(f.startsAt, 'long'),
         title: f.title,
-        line: [formatShort(f.startsAt), f.meetAt ? t('widgets.meet', { time: formatTime(f.meetAt) }) : f.placeName].filter(Boolean).join(' · '),
+        line: f.meetAt ? `${formatTime(f.meetAt)} · ${f.spot}` : (f.placeName ?? undefined),
+        lineIcon: glyph(f.meetAt ? 'group' : 'place'),
         image: await picture(f),
+        tile: true,
         credit: credit(f.credit),
-        side: f.side,
+        faces: f.faces,
         url: f.url,
         startsAt: f.startsAt,
         // Its own day, from the morning on, to the end of its night.
@@ -191,19 +236,41 @@ async function syncNext(viewer: WidgetViewer, now: number) {
   const open = plans.find((p) => planState(p, now) === 'voting');
   const lead = open?.options.find((o) => !o.cancelled);
   const saved = lists.flatMap((l) => l.preview).find((x) => x.startsAt == null || x.startsAt > now);
+  const choices = open ? open.options.filter((o) => !o.cancelled).map((o) => o.title) : [];
+  const nothing = viewer.authed ? nextEmpty() : signIn(glyph('plans'), t('widgets.plansTitle'));
   const rest: Card =
     open && lead
-      ? { kicker: t('widgets.voting'), title: open.options.filter((o) => !o.cancelled).map((o) => o.title).join(' · '), line: t('widgets.votingLine'), image: await picture(lead), credit: credit(lead.credit), url: `/v/${open.token}` }
+      ? {
+          label: t('widgets.voting'),
+          labelIcon: glyph('vote'),
+          big: String(choices.length),
+          bigNote: t('widgets.toChoose'),
+          title: '',
+          more: [...choices.slice(0, 2), ...(choices.length > 2 ? [`+${choices.length - 2}`] : [])],
+          image: await picture(lead),
+          tile: true,
+          credit: credit(lead.credit),
+          url: `/v/${open.token}`,
+        }
       : saved
-        ? { kicker: t('widgets.saved'), title: saved.title, line: [saved.startsAt == null ? null : formatShort(saved.startsAt), saved.placeName].filter(Boolean).join(' · '), image: await picture(saved), credit: credit(saved.credit), url: `/${saved.kind === 'place' ? 'p' : 'e'}/${saved._id}` }
-        : viewer.authed
-          ? (tonightLead ?? empty())
-          : signIn(t('widgets.next'), t('widgets.plansTitle'));
-  const slots = nextSlots(fixed, { kicker: t('widgets.next'), today: t('widgets.today'), ask: t('widgets.ask'), askKicker: t('widgets.askKicker') }, rest, now, ASK_MS);
-  // A vote is over after the night of its last option, something saved after its night, tonight's pick after this one; the sign-in notice names no evening.
+        ? {
+            label: [t('widgets.saved'), saved.startsAt == null ? null : formatDay(saved.startsAt, 'long')].filter(Boolean).join(' · '),
+            labelIcon: glyph('saved'),
+            big: saved.startsAt == null ? undefined : formatTime(saved.startsAt),
+            title: saved.title,
+            line: saved.placeName ?? undefined,
+            lineIcon: glyph('place'),
+            image: await picture(saved),
+            tile: true,
+            credit: credit(saved.credit),
+            url: `/${saved.kind === 'place' ? 'p' : 'e'}/${saved._id}`,
+          }
+        : nothing;
+  const slots = nextSlots(fixed, { today: t('widgets.today'), ask: t('widgets.ask'), askKicker: t('widgets.askKicker') }, rest, now, ASK_MS);
+  // A vote is over after the night of its last option, something saved after its night; "nothing planned" and the sign-in notice name no evening.
   const voteEnd = open && lead ? lastStart(open.options) : undefined;
-  const restUntil = open && lead ? (voteEnd === undefined ? Infinity : nightEnd(voteEnd)) : saved ? (saved.startsAt == null ? Infinity : nightEnd(saved.startsAt)) : viewer.authed && tonightLead ? nightEnd(now) : Infinity;
-  const after = viewer.authed ? empty() : signIn(t('widgets.next'), t('widgets.plansTitle'));
+  const restUntil = open && lead ? (voteEnd === undefined ? Infinity : nightEnd(voteEnd)) : saved ? (saved.startsAt == null ? Infinity : nightEnd(saved.startsAt)) : Infinity;
+  const after = nothing;
   write('AlsNaechstes', target?.strict ? expire(slots, rest, restUntil, after) : slots);
 }
 
@@ -211,18 +278,19 @@ async function syncNext(viewer: WidgetViewer, now: number) {
 export type CrewSaved = { plans: CrewPlan[]; crew: boolean; authed?: boolean };
 /** The Crew widget from what the server said at `heardAt`. Also from the push task, with no network and no session. */
 export function writeCrew(out: CrewState, saved: CrewSaved, heardAt: number, now: number) {
+  const mark = glyph('crew');
   const quiet: Card =
     saved.authed === false
-      ? signIn(t('widgets.crew'), t('widgets.noCrewTitle'))
+      ? signIn(mark, t('widgets.noCrewTitle'))
       : saved.crew
-        ? { kicker: t('widgets.crew'), title: t('widgets.quietTitle'), line: t('widgets.quietLine'), url: '/crew' }
-        : { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/plans' };
-  const people: CrewOut[] = out.map((o) => ({ name: o.name, title: o.title, line: o.startsAt ? formatTime(o.startsAt) : undefined }));
-  const labels = { kicker: t('widgets.crew'), tonight: t('widgets.crewTonight'), one: t('widgets.outOne'), many: t('widgets.outMany'), and: t('widgets.and'), quiet };
+        ? { mark, title: t('widgets.quietTitle'), quiet: true, url: '/crew' }
+        : { mark, title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/plans' };
+  const people: CrewOut[] = out.map((o) => ({ name: o.name, face: face(o.name), title: o.title, line: o.startsAt ? formatTime(o.startsAt) : undefined }));
+  const labels = { out: t('widgets.out'), and: t('widgets.and'), icon: mark, place: glyph('place'), quiet };
   const slots = crewSlots(people, saved.plans, labels, heardAt, now, nightEnd(now));
-  // "Heute noch niemand unterwegs" is about tonight: on Android it ends with the night, for a card that claims nothing.
+  // "Noch niemand unterwegs" is about tonight: on Android it ends with the night, for a card that claims nothing.
   const tonightOnly = saved.crew && saved.authed !== false;
-  const neutral: Card = { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.emptyLine'), url: '/crew' };
+  const neutral: Card = { mark, title: t('widgets.noCrewTitle'), url: '/crew' };
   write('Crew', target?.strict && tonightOnly ? expire(slots, quiet, nightEnd(now), neutral) : slots);
 }
 
@@ -230,7 +298,7 @@ async function syncCrew(viewer: WidgetViewer, now: number) {
   const hour = queryClock(now, HOUR);
   const [out, upcoming, crew] = viewer.authed ? await Promise.all([once(api.crew.out, { now: hour }), once(api.crew.upcoming, { now: hour }), once(api.crew.list, {})]) : [null, [], null];
   const saved: CrewSaved = {
-    plans: upcoming.map((p) => ({ title: p.title, line: `${formatShort(p.startsAt)} · ${names(p.names, t('widgets.and'))}`, startsAt: p.startsAt, faces: initials(p.names) })),
+    plans: upcoming.map((p) => ({ title: p.title, time: formatShort(p.startsAt), line: names(p.names, t('widgets.and')), startsAt: p.startsAt, faces: faces(p.names) })),
     crew: !!crew?.members.length,
     authed: viewer.authed,
   };
@@ -265,6 +333,7 @@ export function syncWidgets(viewer: WidgetViewer): Promise<void> {
       KINDS.forEach((kind) => to.start(kind, linked(first(kind))));
       // Android, no widget on the home screen: nothing is fetched. Adding one syncs (`watch`), as does the next opening.
       if (to.placed?.() !== false) {
+        await copyFaces();
         // Each widget on its own: one failing query must not leave the other two as they were.
         const tonight = now - tonightAt >= TONIGHT_EVERY_MS || who !== tonightFor ? await syncTonight(viewer, now).then(() => null, (e: unknown) => e) : null;
         const failed = [tonight, ...(await Promise.allSettled([syncNext(viewer, now), syncCrew(viewer, now)])).map((r) => (r.status === 'rejected' ? r.reason : null))];

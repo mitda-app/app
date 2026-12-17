@@ -1,0 +1,75 @@
+// What Google Maps shows, as scripts/maps-browser.mjs reports it, turned into our facts (docs/tech/FINDS.md "Google Maps").
+// Pure, so node:test loads it.
+import type { Range } from './hours.ts';
+
+/** Google's place id ('0x…:0x…', the find's key) as a link that opens that place. */
+export const mapsPlaceUrl = (key: string) => `https://www.google.com/maps/place/data=!4m2!3m1!1s${encodeURIComponent(key)}`;
+
+// Google's category labels (German) → our place kinds, first hit wins. Anything else is no place of ours ("Hotel", "Supermarkt").
+const KINDS: [RegExp, string][] = [
+  [/biergarten/i, 'beergarden'],
+  [/diskothek|nachtclub|tanzlokal|club\b/i, 'club'],
+  [/bar\b|pub\b|kneipe|lounge|brauhaus|weinstube/i, 'bar'],
+  [/café|cafe|kaffee|konditorei|teestube/i, 'cafe'],
+  [/kino/i, 'film'],
+  [/theater|kulturzentrum|veranstaltungs|konzert|galerie|museum|kabarett|varieté|oper\b|bühne/i, 'culture'],
+  [/restaurant|imbiss|pizzeria|döner|burger|grill|bistro|küche|steakhaus|sushi|gaststätte|gasthaus|gasthof|wirtshaus/i, 'food'],
+];
+
+export const mapsCategory = (label: string | undefined) => (label ? KINDS.find(([re]) => re.test(label))?.[1] : undefined);
+
+export type MapsItem = { key: string; name: string; lat: number; lng: number; lines: string[] };
+
+/**
+ * One entry of a result list: its category label and street from the line "Irish Pub ·  · Brückenstraße 17" (the
+ * middle part, when there is one, is the price), and whether it is closed for good. Google names the category the
+ * search asked for when a place has several ("Heck-Art": Restaurant under "Bar", Biergarten under "Biergarten").
+ */
+export function listItem(item: MapsItem) {
+  const line = item.lines.find((l) => l.includes('·') && !/^(Geöffnet|Geschlossen|Öffnet|Schließt|Vorübergehend|Dauerhaft)/.test(l));
+  const parts = (line ?? '').split('·').map((s) => s.trim()).filter(Boolean);
+  const street = parts.length > 1 ? parts[parts.length - 1] : undefined;
+  return {
+    label: parts[0],
+    address: street && /\d/.test(street) && !/€/.test(street) ? street.slice(0, 200) : undefined,
+    closed: item.lines.some((l) => /Dauerhaft geschlossen/.test(l)),
+  };
+}
+
+const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+// "Freitag,23:00 bis 05:00, Öffnungszeiten kopieren"; a day with other hours than usual carries a note: "Donnerstag (Heiligabend),…"
+const ROW = new RegExp(`^(${DAYS.join('|')})\\s*(\\([^)]*\\))?\\s*,\\s*(.*?)(?:,\\s*Öffnungszeiten kopieren)?\\s*$`);
+const SPAN = /^(\d{1,2})(?::(\d{2}))?\s*(?:bis|–|-)\s*(\d{1,2})(?::(\d{2}))?(?:\s*Uhr)?$/;
+const MAX_UNSET = 2;
+
+const minute = (h: string, m = '0') => (Number(h) % 24) * 60 + Number(m);
+
+function rangesOf(value: string): Range[] | null {
+  if (/^geschlossen$/i.test(value)) return [];
+  if (/^24 Stunden geöffnet$/i.test(value)) return [{ from: 0, to: 0 }]; // as osmHours writes 24/7
+  const out: Range[] = [];
+  for (const part of value.split(/\s*,\s*/)) {
+    const m = SPAN.exec(part);
+    if (!m || Number(m[2] ?? 0) > 59 || Number(m[4] ?? 0) > 59 || Number(m[1]) > 24 || Number(m[3]) > 24) return null;
+    out.push({ from: minute(m[1], m[2]), to: minute(m[3], m[4]) });
+  }
+  return out.length > 0 ? out : null;
+}
+
+/**
+ * The week from the panel's rows (their aria-labels, German). A day that is missing, unreadable or carries a note (a
+ * holiday's hours stand in for the usual ones) is left unset, not closed; more than two such days and nothing is taken.
+ */
+export function mapsWeek(rows: string[]): { week: Range[][]; unset?: number[] } | null {
+  const week: (Range[] | null)[] = DAYS.map(() => null);
+  for (const row of rows) {
+    const m = ROW.exec(row.trim());
+    if (!m) continue;
+    const day = DAYS.indexOf(m[1]);
+    if (week[day] !== null || m[2]) continue;
+    week[day] = rangesOf(m[3].trim());
+  }
+  const unset = week.flatMap((d, i) => (d === null ? [i] : []));
+  if (unset.length > MAX_UNSET) return null;
+  return { week: week.map((d) => d ?? []), ...(unset.length > 0 && { unset }) };
+}

@@ -17,7 +17,7 @@ export function useRun(errorOf: (e: unknown) => string = errorText) {
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const run = async <T,>(call: () => Promise<T>, done?: string | ((result: T) => string | void)) => {
+  const run = async <T,>(call: () => Promise<T>, done?: string | ((result: T) => string | void), /** `hand`: the brand hand waves in the toast (a friendly moment: something went live). */ opts?: { hand?: boolean }) => {
     if (running.current) return false;
     running.current = true;
     setBusy(true);
@@ -26,7 +26,7 @@ export function useRun(errorOf: (e: unknown) => string = errorText) {
       const result = await call();
       haptic.success();
       const text = typeof done === 'function' ? done(result) : done;
-      if (text) toast.show(text);
+      if (text) toast.show(text, opts);
       return true;
     } catch (e) {
       haptic.error();

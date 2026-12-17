@@ -29,13 +29,17 @@ import { people } from '@/utils/people';
 import { savedLanguage, saveLanguage, type Language } from '@/utils/prefs';
 import { forgetPushToken } from '@/utils/push';
 
-/** Saves a profile change and closes the sheet: the page under it shows the result. */
+/** Saves a profile change and closes the sheet: a toast says what it changes, with the way back to `before`. */
 function useSave() {
   const close = useGoBack();
+  const toast = useToast();
   const update = useMutation(api.users.updateProfile);
   const { run, busy, error, setError, fail } = useRun();
-  const save = async (args: Parameters<typeof update>[0]) => {
-    if (await run(() => update(args))) close();
+  const save = async (args: Parameters<typeof update>[0], done: string, before?: Parameters<typeof update>[0]) => {
+    if (await run(() => update(args))) {
+      close();
+      toast.show(done, before ? { undo: () => void update(before).catch(() => toast.show(t('common.error'))) } : undefined);
+    }
     // `useRun` speaks the dashboard's error codes; these sheets have one line of their own.
     else setError(t('setup.error'));
   };
@@ -69,7 +73,7 @@ export function EditName() {
   const [typed, setTyped] = useState<string>();
   const name = typed ?? me?.name ?? '';
   const first = firstName(name);
-  const submit = () => (name.trim() ? (nameRefused(name, true) ? fail(nameRefused(name, true)!) : save({ name })) : fail(t('account.nameMissing')));
+  const submit = () => (name.trim() ? (nameRefused(name, true) ? fail(nameRefused(name, true)!) : save({ name }, t('konto.saved.name'), me?.name ? { name: me.name } : undefined)) : fail(t('account.nameMissing')));
   return (
     <EditSheet title={t('setup.nameAsk')} busy={busy} error={error} onSubmit={submit}>
       <View style={{ gap: space.md }}>
@@ -105,14 +109,17 @@ export function EditInterests() {
   const interests = picked ?? (me ? interestsOf(me) : []);
   const toggle = (c: Category) => setPicked(interests.includes(c) ? interests.filter((x) => x !== c) : [...interests, c]);
   const all = interests.length === CATEGORIES.length;
+  // What was picked before, as the toast's way back.
+  const was = me ? interestsOf(me) : undefined;
+  const before = was ? (was.length === CATEGORIES.length ? { interests: [], allInterests: true } : { interests: was, allInterests: false }) : undefined;
   return (
     <EditSheet
       title={t('konto.interestsTitle')}
       busy={busy}
       error={error}
-      onSubmit={() => save({ interests: all ? [] : interests, allInterests: all })}
+      onSubmit={() => save({ interests: all ? [] : interests, allInterests: all }, t('konto.saved.interests'), before)}
       // Gone once everything is picked: there is nothing left for it to do.
-      more={all ? null : <Button variant="plain" label={t('konto.interestsAll')} disabled={busy} onPress={() => save({ interests: [], allInterests: true })} />}>
+      more={all ? null : <Button variant="plain" label={t('konto.interestsAll')} disabled={busy} onPress={() => save({ interests: [], allInterests: true }, t('konto.saved.interests'), before)} />}>
       <View accessibilityRole="list" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {CATEGORIES.map((c, i) => (
           <Sticker key={c} canvas category={c} index={i} on={interests.includes(c)} onPress={() => toggle(c)} />
@@ -125,6 +132,7 @@ export function EditInterests() {
 /** "Abmelden?" (/sign-out): says which account, then a plain button, not a hold: signing out loses nothing. */
 export function SignOut() {
   const close = useGoBack();
+  const toast = useToast();
   const { signOut } = useAuthActions();
   const ways = useQuery(api.users.signIns, {});
   const { run, busy, error, setError } = useRun();
@@ -134,8 +142,10 @@ export function SignOut() {
       await forgetPushToken();
       await signOut();
     });
-    if (done) close();
-    else setError(t('setup.error'));
+    if (done) {
+      close();
+      toast.show(t('konto.saved.signedOut'));
+    } else setError(t('setup.error'));
   };
   const account = signInSummary(ways);
   return (
@@ -156,6 +166,7 @@ export function SignOut() {
  */
 export function DeleteAccount() {
   const close = useGoBack();
+  const toast = useToast();
   const deleteAccount = useMutation(api.users.deleteAccount);
   const { signOut } = useAuthActions();
   const crew = useQuery(api.crew.list, {});
@@ -168,7 +179,9 @@ export function DeleteAccount() {
       await deleteAccount();
       await signOut();
     });
-    if (done) close();
+    if (!done) return;
+    close();
+    toast.show(t('konto.saved.deleted'));
   };
   const names = crew?.members.map((m) => m.name) ?? [];
   return (
@@ -186,7 +199,7 @@ export function DeleteAccount() {
           onConfirm={confirm}
         />
       }>
-      <Section>
+      <Section tiles>
         <ListRow icon="vote" title={t('konto.gone.plans')} />
         <ListRow icon="saved" title={t('konto.gone.saved')} />
         {/* The person's own rows arrive a moment later and slide in above the button. */}

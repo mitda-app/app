@@ -41,6 +41,8 @@ export const de = {
 
   // The doors on Konto and the titles of their pages.
   you: 'Für dich',
+  youBlock: 'Du',
+  usBlock: 'mitda',
   youHint: 'Interessen, Alter, Zuhause',
   youNote: 'Daraus wird dein „Für dich“ in Entdecken.',
   youAge: '%{age} Jahre',
@@ -65,6 +67,8 @@ export const de = {
   pushOffBody: 'Die Schalter bleiben, wie sie sind.',
   pushAllow: 'Am Handy erlauben',
   app: 'App',
+  // Look and language both follow the phone: one line, not "System · System".
+  appSystem: 'Aussehen und Sprache wie dein Handy',
   data: 'Konto & Daten',
   dataWays: 'So kommst du rein',
 
@@ -101,6 +105,15 @@ export const de = {
     missing: 'Schreib kurz, worum es geht.',
     limit: 'Gerade kommt zu viel auf einmal. Schreib uns an %{mail}.',
   },
+  // The toast after a change in Konto: what happened, then what it changes.
+  saved: {
+    name: 'Gespeichert. So sehen dich jetzt deine Leute.',
+    interests: 'Gespeichert. Entdecken zeigt dir jetzt mehr davon.',
+    signedOut: 'Abgemeldet. Anmelden geht jederzeit wieder.',
+    deleted: 'Konto gelöscht. Alter und Zuhause bleiben auf diesem Handy.',
+    back: 'Da bist du wieder, %{name}.',
+    backPlain: 'Da bist du wieder.',
+  },
 };
 
 export const en: typeof de = {
@@ -136,6 +149,8 @@ export const en: typeof de = {
   },
 
   you: 'For you',
+  youBlock: 'You',
+  usBlock: 'mitda',
   youHint: 'Interests, age, home',
   youNote: 'This shapes your “For you” in Discover.',
   youAge: '%{age} years',
@@ -158,6 +173,7 @@ export const en: typeof de = {
   pushOffBody: 'The switches stay as they are.',
   pushAllow: 'Allow on your phone',
   app: 'App',
+  appSystem: 'Look and language follow your phone',
   data: 'Account & data',
   dataWays: 'How you get in',
 
@@ -190,5 +206,13 @@ export const en: typeof de = {
     done: 'Thanks. Got it.',
     missing: 'Write a line about what it is.',
     limit: 'Too much coming in right now. Write to us at %{mail}.',
+  },
+  saved: {
+    name: 'Saved. That’s how your people see you now.',
+    interests: 'Saved. Discover shows you more of it now.',
+    signedOut: 'Signed out. Sign in again any time.',
+    deleted: 'Account deleted. Age and home stay on this phone.',
+    back: 'There you are again, %{name}.',
+    backPlain: 'There you are again.',
   },
 };

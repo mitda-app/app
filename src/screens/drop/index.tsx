@@ -30,6 +30,7 @@ import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { errorText } from '@/utils/manage-error';
+import { useSignals } from '@/screens/crew';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 
 
@@ -133,6 +134,7 @@ function DropSoon({ onFeed }: { onFeed: () => void }) {
 export function Drop() {
   const drop = useDrop();
   const { age } = useAge();
+  const signals = useSignals();
   const back = useGoBack();
   // No connection and no Drop for a while: the error with a retry instead of the skeleton (golden rule 12).
   const { offline, retry } = useOffline(drop === undefined);
@@ -181,7 +183,7 @@ export function Drop() {
           <StaggerIn key={item.kind === 'event' ? item.event._id : item.place._id} index={i}>
             <View style={{ gap: space.sm }}>
               {item.blurb ? <SectionHeader level="editorial" title={item.blurb} /> : null}
-              {item.kind === 'event' ? <EventCard item={item.event} age={age} /> : <PlaceCard item={item.place} age={age} />}
+              {item.kind === 'event' ? <EventCard item={item.event} age={age} signal={signals.events[item.event._id]} /> : <PlaceCard item={item.place} age={age} signal={signals.places[item.place._id]} />}
             </View>
           </StaggerIn>
         ))

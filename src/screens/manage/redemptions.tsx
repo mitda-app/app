@@ -57,10 +57,11 @@ export function useRedemptions(org: string) {
   return { data: live === undefined ? undefined : data, clock, live: live ?? undefined };
 }
 
-/** Tonight's sign per place: what every activated deal shows on top. Staff compare it at a glance. */
+/** Tonight's sign per place: what every activated deal shows on top. Staff compare it at a glance. A block of the page, titled like "Dein Start". */
 export function Signs({ signs }: { signs: Live['signs'] }) {
+  if (signs.length === 0) return null;
   return (
-    <View style={{ gap: space.md }}>
+    <Block title={t('manage.shell.redemptions.sign')} hint={t('manage.shell.redemptions.signHint')}>
       {signs.map((s) => (
         <Card key={s.placeId} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
           {/* The hairline keeps a white sign visible on a light card. */}
@@ -76,18 +77,18 @@ export function Signs({ signs }: { signs: Live['signs'] }) {
             }}
           />
           <View style={{ flex: 1, gap: space.xxs }}>
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {signs.length > 1 ? t('manage.shell.redemptions.signOf', { place: s.placeName }) : t('manage.shell.redemptions.sign')}
-            </ThemedText>
+            {/* Several places: each card says whose sign it is. */}
+            {signs.length > 1 ? (
+              <ThemedText variant="subhead" tone="secondaryLabel">
+                {s.placeName}
+              </ThemedText>
+            ) : null}
             <ThemedText variant="display">{s.word}</ThemedText>
             <ThemedText variant="headline">{t(`sign.${s.color}`)}</ThemedText>
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {t('manage.shell.redemptions.signHint')}
-            </ThemedText>
           </View>
         </Card>
       ))}
-    </View>
+    </Block>
   );
 }
 

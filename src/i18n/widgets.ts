@@ -1,33 +1,28 @@
 // Home-screen widgets (src/widgets): every string a card can show. The widget can't read i18n at runtime, so the app
 // words each card before handing it over. Keys: t('widgets.<key>').
 export const de = {
-  tonight: 'Heute Abend',
-  tomorrow: 'Morgen',
   drop: 'Wochenend-Drop',
   deal: 'Gruppen-Deal',
+  // Above the next two of the night, in medium.
+  also: 'Auch heute',
   // Nothing on, or the app has not been opened for a week.
-  emptyTitle: 'Was geht heute?',
-  emptyLine: 'Tippen und nachschauen',
+  emptyTitle: 'Heute steht nichts an',
   // "Foto: Name" on a free stock photo.
   credit: 'Foto: %{name}',
 
-  next: 'Als Nächstes',
   today: 'Heute',
-  // A round's meeting time: "Treffen 19:45"
-  meet: 'Treffen %{time}',
-  voting: 'Abstimmung läuft',
-  votingLine: 'Tippen und festmachen',
+  // An open vote: "Abstimmung", then "3 zur Wahl".
+  voting: 'Abstimmung',
+  toChoose: 'zur Wahl',
   saved: 'Gemerkt',
   askKicker: 'Gestern',
   ask: 'Wie war’s?',
+  nextEmpty: 'Noch nichts geplant',
 
-  crew: 'Crew',
-  crewTonight: 'Crew · Heute',
-  outOne: '%{names} ist unterwegs',
-  outMany: '%{names} sind unterwegs',
+  // "4 unterwegs", and what a person's line says when they did not say where.
+  out: 'unterwegs',
   and: 'und',
-  quietTitle: 'Heute noch niemand unterwegs',
-  quietLine: 'Sag deiner Crew, dass du rausgehst',
+  quietTitle: 'Noch niemand unterwegs',
   // No account, or no crew yet.
   noCrewTitle: 'Deine Crew',
   noCrewLine: 'Entsteht von selbst, wenn ihr zusammen plant',
@@ -37,30 +32,23 @@ export const de = {
 };
 
 export const en: typeof de = {
-  tonight: 'Tonight',
-  tomorrow: 'Tomorrow',
   drop: 'Weekend Drop',
   deal: 'Group deal',
-  emptyTitle: 'What’s on tonight?',
-  emptyLine: 'Tap to have a look',
+  also: 'Also tonight',
+  emptyTitle: 'Nothing on tonight',
   credit: 'Photo: %{name}',
 
-  next: 'Up next',
   today: 'Today',
-  meet: 'Meet at %{time}',
-  voting: 'Vote is open',
-  votingLine: 'Tap to fix it',
+  voting: 'Vote',
+  toChoose: 'to choose from',
   saved: 'Saved',
   askKicker: 'Yesterday',
   ask: 'How was it?',
+  nextEmpty: 'Nothing planned yet',
 
-  crew: 'Crew',
-  crewTonight: 'Crew · Tonight',
-  outOne: '%{names} is out',
-  outMany: '%{names} are out',
+  out: 'out',
   and: 'and',
-  quietTitle: 'Nobody out yet tonight',
-  quietLine: 'Tell your crew you’re heading out',
+  quietTitle: 'Nobody out yet',
   noCrewTitle: 'Your crew',
   noCrewLine: 'Forms by itself when you plan together',
   plansTitle: 'Your plans',

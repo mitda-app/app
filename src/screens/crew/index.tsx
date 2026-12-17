@@ -10,6 +10,7 @@ import { HOUR } from '@convex/lib/time';
 import type { Names } from '@/components/crew-signal';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
+import { Block } from '@/components/card';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Page } from '@/components/page';
 import { Appear, skeletonOut } from '@/components/motion';
@@ -142,18 +143,21 @@ export function CrewScreen() {
                   <Button icon="qr" label={t('social.crew.link')} onPress={() => router.push('/crew-link' as Href)} />
                 </View>
               </StoryCard>
-              <Section title={t('social.crew.ways')} footer={t('social.crew.waysNote')}>
+              <Block title={t('social.crew.ways')}>
+              <Section tiles footer={t('social.crew.waysNote')}>
                 <ListRow icon="link" title={t('social.crew.wayLink')} subtitle={t('social.crew.wayLinkHint')} />
                 <ListRow icon="vote" title={t('social.crew.wayVote')} subtitle={t('social.crew.wayVoteHint')} />
                 <ListRow icon="thanks" title={t('social.crew.wayAgain')} subtitle={t('social.crew.wayAgainHint')} />
               </Section>
+              </Block>
             </>
           ) : (
             <>
-            <Section>
+            <Section tiles>
               <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
             </Section>
-            <Section title={t('social.crew.members')}>
+            <Block title={t('social.crew.members')}>
+            <Section>
               {members.map((m, i) => (
                 // Taken out: the row fades, the ones below slide up.
                 <Appear key={m._id}>
@@ -184,10 +188,11 @@ export function CrewScreen() {
                 </Appear>
               ))}
             </Section>
+            </Block>
             </>
           )}
 
-          <Section>
+          <Section tiles>
             <CrewVisibleSwitch visible={list.visible} />
           </Section>
         </>

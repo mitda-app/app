@@ -89,6 +89,80 @@ Where these differ from the blocks above, these win.
 5. **Long titles: split, then step down, clamp only on cards.** An event has a short title and an optional subtitle (set by hand in the dashboard; the scrapers split what they read). On its page a title that still does not fit in two lines steps down a display size, three steps; a page never cuts its own name, cards clamp to two lines. Mock-ups: [mockups/v146-titles-consistency.html](mockups/v146-titles-consistency.html).
 6. **One header size on event and place pages** (`DetailChapter`), also for the way home and the rounds. **The source is small print.** A long list of a place's events folds after three. The way home's moment is one menu pill, not a switch. Teilen offers the story where Instagram can take one.
 
+## Owner decisions (2026-12-15)
+
+Mein Place, round 1 of the rework (mock-ups: [mockups/mein-place-rework.html](mockups/mein-place-rework.html)). Where these differ from the blocks above, these win.
+
+1. **One mould for the four tabs of Mein Place.** Display title as a sentence ("Heute.", "Programm.", the Place's name), one status line, at most one card on top, then titled blocks (`Hero`, `Block`).
+2. **Making something new is the blue "+" in the bar,** on every tab root: a native menu with Event, Deal, Deal für heute, Serie (`VenueMenu`, `PageMenu` `add`). No create buttons at the end of a page.
+3. **One card on top of "Heute", never a stack:** the next setup step, else what we sent back, else the free evening (tonight, then tomorrow), else nothing.
+4. **A row of the dashboard always leads with something:** a picture (`Thumb`), a time (`Stub`), the plum group size of a deal (`DealMark`) or an icon on one of the six category colours (`ThumbIcon` `family`).
+5. **One add row** (`AddRow`): the blue plus tile and what it adds, last in its section, nothing at its end.
+6. **One empty state:** `Message` with one of the friends (`calm-blob`, `cheering-blob`, `cheeky-blob`), a line in our voice and the one action.
+7. **A picked day is ink** in the Programm week too, with a plum dot where something is on.
+8. **Our voice in the dashboard:** "Schauen wir an" for a review, "Bitte ändern" for a rejection, "Ist drin." after a save.
+
+9. **A small thing is edited in the one editor sheet** (`RouteSheet`: the app's real sheet route, with content that stays part of the page). A link, an act of the line-up and a step of a deal open it; nothing unfolds inside a list. The question before removing is a step of the same sheet, never a second one. `SheetHost` is left to the admin area until it is moved over.
+10. **No Done page, also after creating.** A new event, deal or series ends with the toast that says what became of it, and back.
+11. **The chat wears the native bar title** ("Nachrichten"); who answers and how soon is in the greeting at the top of the conversation. A conversation shorter than the screen starts at the top.
+12. **A card's label is a block title** when it names the whole card ("Zeichen von heute"), like "Dein Start". **A story card has one step and at most the guide beside it,** never three buttons.
+
+13. **The hours editor uses the sheet too:** a weekday, a special day and a new special day each open it. Nothing unfolds inside the list.
+14. **Nothing inside a form saves by itself.** A deal's on/off is the switch on "Heute"; the deal form has none.
+15. **Status in a venue's own lists is a coloured badge** (`BadgeSpec` `live` green, `wait` yellow, `alert` orange; `Badge` `family`), and a live row says "Live" there (`reviewBadge` with `live`). The word always says it too.
+16. **A missing fact is a calm cell** whose words ("Eintragen") are in the action's colour. No dashed outline.
+17. **The Programm filter is a menu pill.** **The notices of "Heute" are a bell in the bar** (`PageMenu` `bell`), with a badge while something is unread.
+18. **A save that sends something out waves:** the toast after saving an event, deal, series or fact carries the brand hand (`useRun` `hand`). The toast itself stays the platform's (glass on iOS, the snackbar on Android), so it is not pink.
+19. **Every big form has its guest's view in the same frame** (`FormScreen` `aside`), the door sign too. **A form's one button is pinned,** on the join page too.
+
+Not changed, on purpose: the terms page keeps its button under its points (one consent, one button, nothing after it), and the tiles on the costs page are not numbers.
+
+## Owner decisions (2026-12-15, admin area)
+
+The admin area takes the mould of Mein Place, on a phone and at the desk (mock-ups: [mockups/admin-rework-3.html](mockups/admin-rework-3.html)). Where these differ from the blocks above, these win.
+
+1. **Every tab's first screen opens the same way:** display title as a sentence ("Eingang.", "Mehr."), one status line, titled blocks (`AdminScreen` with `line`, `Block`). A pushed screen keeps the bar title.
+2. **"Neu" is the one blue button:** the "+" in the bar on a phone, on Android too (no FAB in the admin area), a filled button by the title at the desk (`AdminScreen` `add`).
+3. **The desk is one frame:** centred; a column alone is no wider than a page (`MaxContentWidth`, `broad` for a page of columns); a picked thing never gets less than the list's width (Programm's side column is gone); the way back is the arrow in the title's line.
+4. **An admin row leads with a colour that means its kind** (`admin/thumb.tsx`: one map from icon to category family).
+5. **Empty and nothing picked are a friend:** `calm-blob` for nothing yet and nothing picked, `cheering-blob` for done, `cheeky-blob` for no results. Not-found and errors keep the glyph.
+
+6. **The decision and the save are pinned** under the column of the page or pane they belong to (`Dock`; an admin form's `Submit` goes there by itself). What the thing is doing or the action's error on the left, quiet actions, the one filled button last. On a phone the filled button is full width, and two quiet ones share one row above it.
+7. **The blue button of an editor is the step that puts the thing in front of people** (publish, send out); once it is out, it saves. Saving a draft and scheduling are the quiet buttons beside it.
+8. **An opened thing has a head** (`PaneHead`): its name, one line, its state. The bar on a phone names the kind.
+9. **Removing is the red line last in the editor** (`DangerButton`), and it asks (`confirm()`).
+10. **A sheet with a field or a choice is the editor sheet** (`RouteSheet`), with one filled button that says what happens, also for a rejection. A sheet that is a list of ways on stays a `SheetHost` until it becomes a native menu (2026-12-07, decision 5): closing a route sheet and pushing a page in the same tap race each other.
+11. **"Ist drin."** after a save in the admin area too.
+
+Still open from the mock-ups: Quellen and Schalter in the list-and-pane frame, the six menu sheets as native menus, the Done page after creating a Place account (it carries the invite link), Place-Konten as summary rows, Zahlen's tiles and bars, Nachrichten in the shared frame, the toast with "Zurück" after a decision.
+
+## Owner decisions (2026-12-17, guest side)
+
+Mock-ups: `docs/design/mockups/guest-rework.html` (round 1) and `guest-rework-2.html` (round 2). Built in 1.60.0: the first three points below.
+
+- **Menus and block titles.** A block's title sits above its card (`Block`, now in `src/components/card.tsx`), and a menu row leads with a soft coloured tile (`Section` `tiles`, `ThumbIcon`). A tile's colour means its kind, from one map for guest and dashboard (`tileFamily` in `src/components/form.tsx`): pink = you and yours, green = people and places, blue = plans, dates and messages, yellow = notices and the place owner, violet = the app and its tools, orange = rules, warnings and ways out.
+- **Desk layout of the web app** (web, from `WideBreakpoint`): rail, list, pane, like the admin area. Layout only: every element is the one the phone has. A picked event or place opens in the pane and the pick is in the address (`?e=`, `?p=`); nothing picked shows the list's first entry.
+- **Pages from a link** (web, while it is the page the visit began on): one top (wordmark, one button to the app, "Was geht heute?" on a wide window) in place of the grey app strip, a way on, the site's foot, and one dead-link state with the cheeky friend. Inside the app the page keeps its bar.
+- **Rejected:** a status line under every title ("14 Sachen · 3 mit Deal"); page titles stay as they are. A new head for event and place pages; the head stays. The welcome as a small card; the poster stays and is to get shorter, with the friends on top and "So geht's". The tab bar as one piece; tabs and search stay two.
+- **Built in 1.61.0** (owner, 2026-12-17: "implement the following, too"):
+  - **Every icon-led row has the tile**, on event and place pages, the way home, sheets and nudges too (his examples: "Deine Crew" in Dein Revier, "Wo ist Zuhause?"). Left without: rows that lead with a picture, a time, avatars alone, and a state colour.
+  - **Crew names inside every event and place card** (`CrewSignal`, one `useSignals()` per screen). Only crew by name; nothing known, nothing shown.
+  - **One ending after every commit:** the toast says what happened and what is next, with "Zurück" where an existing mutation can take it back (`toast.show`). The undo word is "Zurück" in the dashboard too. Designed moments and pages with a real next step keep their own ending.
+  - **The desk's own elements:** rail with search field, plan card and app card (it replaces the grey strip there); compact rows in Entdecken and Suche; the picked row marked; the active rail item ink.
+- **Liked, not built yet:** the deal block on the page.
+- **Tiles are quiet, a colour is a state (1.61.1).** The owner took back the colour per kind on the guest side: every row tile has the quiet fill, and only a state colours it, as a traffic light (`ThumbIcon` / `ListRow` `light`, `lightColors`: `ok` green, `wait` yellow, `act` red). Red only while the person can do something about it ("Für dich" without age or home, notifications blocked, changed terms, the home question). The dashboard keeps its colours per kind (`tileFamily`, `family`).
+
+## Owner decisions (2026-12-17, Pläne)
+
+Mock-ups: `docs/design/mockups/plaene-polish.html` (round 1, the whole tab, phone and desk) and `plaene-polish-2.html` (round 2, the empty tab). He liked round 1's ideas and did not answer its questions one by one, so its recommendations stand. Built in 1.65.0 (stage 1, the tab):
+
+- **The empty tab** is the poster "Noch nichts vor." with one friend and one sentence, no buttons (round 2, B; the three small step cards inside the poster were "cheap and not thought out"). Under it tonight's best as the feed's own rows, each with its +. They stay until a second thing is collected.
+- **One card on top.** "Wie war's?" sits under what is next and what waits on me, not above the hero.
+- **The vote card's one step stands out:** "Festmachen" filled once it is time, "Link teilen" tonal while nobody has voted on my plan. The bin left the card; removing is the swipe and the vote page.
+- **One date look:** every dated row on the tab leads with the day's tile (round requests and what is over too). "Vorbei" folds with the same row as "Demnächst".
+- **Still counting:** the hero's deal line says "Noch 1, dann: …" after the plan is fixed. The coin's "Festmachen" ends in the same toast as the plain one. "Gesammelt" replaces the count-dependent block title.
+- **Open (stages 2 and 3):** the blue "+" in the bar with one "Was startest du?" sheet (then "Überrasch mich" leaves "Deins"), one plan sheet from every entry ending on the vote page, the vote page's pinned bar, "Zurück" instead of the confirm on removing, the desk frame (list and pane with vote, invitation and round panes). The crew head comes from `crew-rework.html`.
+
 ## Personality
 
 **Bold, but friendly.** Audience: 18–30 (Gen Z), mostly students. Think "a friend who knows every bar in town", not "a city portal". Full brand: [BRAND.md](BRAND.md).

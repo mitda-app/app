@@ -10,7 +10,7 @@ import { api } from '@convex/_generated/api';
 import { roleCovers } from '@convex/lib/roles';
 import { BarLeading } from '@/components/bar-leading';
 import { IconButton } from '@/components/icon-button';
-import { PageMenu } from '@/components/page-menu';
+import { PageMenu, type PageMenuItem } from '@/components/page-menu';
 import { ThemedView } from '@/components/themed-view';
 import { WebTabs } from '@/components/web-tabs';
 import { tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
@@ -137,23 +137,38 @@ function useLeave(org: string) {
   };
 }
 
-/** The ··· of a tab root: the other venues, the list of all, the admin area. Only with somewhere to switch to. */
-export function VenueMenu({ org, beside }: { org: string; beside?: ReactElement }) {
+/**
+ * The bar of a tab root: the way out, the blue "+" with everything a venue can make (not for staff, who only redeem),
+ * and the ··· with the other venues, the list of all and the admin area when there is somewhere to switch to.
+ */
+export function VenueMenu({ org, beside, bell }: { org: string; beside?: ReactElement; /** "Heute": the venue's notices as a bar button. */ bell?: boolean }) {
   const router = useRouter();
-  const { mine, several } = useVenue(org);
+  const { mine, several, tabs } = useVenue(org);
+  const unread = useQuery(api.notify.unreadCount, bell && tabs ? {} : 'skip') ?? 0;
+  const notices = bell && tabs ? { count: unread, label: unread > 0 ? t('manage.shell.activityUnread', { n: countText(unread) }) : t('manage.shell.activity'), onPress: () => router.push(`/manage/${org}/activity` as Href) } : undefined;
   const leave = useLeave(org);
-  const leading = <BarLeading icon="close" {...leave} beside={beside} />;
-  if (!mine || !several) return leading;
-  return (
-    <>
-      {leading}
-      <PageMenu
-        items={[
+  // Pages of another tab land over that tab's root, so there is a way back.
+  const make = (title: string, icon: PageMenuItem['icon'], path: string): PageMenuItem => ({ title, icon, onPress: () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true }) });
+  const add = tabs
+    ? [
+        make(t('manage.shell.add.event'), 'calendar', 'event/new'),
+        make(t('manage.shell.add.deal'), 'deal', 'deal/new'),
+        make(t('manage.shell.tonightCta'), 'bolt', 'deal/new?preset=tonight'),
+        make(t('manage.shell.add.series'), 'repeat', 'series/new'),
+      ]
+    : undefined;
+  const switchTo =
+    mine && several
+      ? [
           ...mine.organizers.filter((o) => o._id !== org).map((o) => ({ title: o.name, icon: 'store' as const, onPress: () => router.replace(`/manage/${o._id}` as Href) })),
           { title: t('manage.shell.allVenues'), icon: 'list' as const, onPress: () => router.dismissTo('/manage' as Href) },
           ...(mine.isAdmin ? [{ title: t('manage.shell.admin'), icon: 'admin' as const, onPress: () => router.push('/manage/admin' as Href) }] : []),
-        ]}
-      />
+        ]
+      : [];
+  return (
+    <>
+      <BarLeading icon="close" {...leave} beside={beside} />
+      {add || switchTo.length || notices ? <PageMenu items={switchTo} add={add} bell={notices} /> : null}
     </>
   );
 }

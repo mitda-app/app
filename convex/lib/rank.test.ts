@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pickRail, rank, type Rankable } from './rank.ts';
+import { pickRail, rank, whyOf, type Rankable } from './rank.ts';
 
 const mikwe: Rankable = { tier: 'normal', categories: ['culture'], fitAgeMin: 30 };
+/** The result without the recorded factors. */
+const bare = ({ factors: _, ...r }: ReturnType<typeof rank>) => r;
 const score = (item: Rankable, viewer: Parameters<typeof rank>[1]) => rank(item, viewer).score;
 
 test('age prior: an exhibition for 30+ sinks for a 19-year-old and rises for a 35-year-old', () => {
@@ -21,7 +23,7 @@ test('a chosen interest beats the age prior', () => {
 
 test('guests: only quality and context count', () => {
   assert.equal(score({ tier: 'normal', categories: ['bar'] }, {}), 1);
-  assert.deepEqual(rank({ tier: 'highlight', categories: ['bar'] }, {}), { score: 1.5, reason: { kind: 'tier' }, pick: true, liked: false });
+  assert.deepEqual(bare(rank({ tier: 'highlight', categories: ['bar'] }, {})), { score: 1.5, reason: { kind: 'tier' }, pick: true, liked: false });
 });
 
 test('listed is never a pick, whatever speaks for it', () => {
@@ -41,7 +43,7 @@ test('free counts more under 20', () => {
 
 test('hype lifts an item, but less than a chosen interest', () => {
   const bar: Rankable = { tier: 'normal', categories: ['bar'], proof: 'angesagt' };
-  assert.deepEqual(rank(bar, {}), { score: 1.3, reason: { kind: 'hype', level: 'angesagt' }, pick: true, liked: false });
+  assert.deepEqual(bare(rank(bar, {})), { score: 1.3, reason: { kind: 'hype', level: 'angesagt' }, pick: true, liked: false });
   assert.ok(score({ tier: 'normal', categories: ['culture'] }, { interests: ['culture'] }) > score(bar, {}));
   assert.equal(score({ tier: 'normal', categories: [], proof: 'geheimtipp' }, {}), 1);
 });
@@ -105,7 +107,7 @@ test('Weniger davon: a turned-down category counts against the item, a muted pla
   const gig: Rankable = { tier: 'normal', categories: ['music', 'party'], placeId: 'p1', series: 's1' };
   // Chosen and learned, but turned down: not liked, not the reason, halved on top of "not their thing".
   const down = rank(gig, { interests: ['music'], taste: { music: 1 }, less: { ...none, categories: ['music'] } });
-  assert.deepEqual(down, { score: 0.4, reason: null, pick: false, liked: false, less: true });
+  assert.deepEqual(bare(down), { score: 0.4, reason: null, pick: false, liked: false, less: true });
   // The item's other category still speaks for it.
   assert.deepEqual(rank(gig, { interests: ['party'], less: { ...none, categories: ['music'] } }).reason, { kind: 'interest', category: 'party' });
   assert.equal(score(gig, { interests: ['party'], less: { ...none, categories: ['music'] } }), 0.75);
@@ -129,4 +131,73 @@ test('pickRail: "Mal was anderes" is never something the viewer turned down', ()
   };
   assert.deepEqual(ids({ interests: ['music'] }), ['a', 'b', 'c', 'd']);
   assert.deepEqual(ids({ interests: ['music'], less: { categories: ['quiz'], places: [], series: [] } }), ['a', 'b', 'c']);
+});
+
+const cafe: Rankable = { isPlace: true, tier: 'normal', categories: ['cafe'], placeId: 'p1', _id: 'p1', priceLevel: 1, setting: 'outdoor', tags: ['student'] };
+
+test('places: a place they would love 1.5 km away beats a so-so one next door, but not from across town', () => {
+  const viewer = { interests: ['cafe'] };
+  const bar: Rankable = { isPlace: true, tier: 'normal', categories: ['bar'], meters: 300 };
+  assert.ok(score({ ...cafe, meters: 1500 }, viewer) > score(bar, viewer));
+  assert.ok(score({ ...cafe, meters: 6000 }, viewer) < score(bar, viewer));
+});
+
+test('traits: what they keep picking (cheap, outdoors) lifts a place, capped, and nothing without them', () => {
+  assert.equal(score(cafe, {}), 1);
+  const one = score(cafe, { traits: { 'price:1': 1 } });
+  const all = score(cafe, { traits: { 'price:1': 1, 'setting:outdoor': 1, 'tag:student': 1, 'tag:free': 1 } });
+  assert.ok(one > 1 && all > one && all <= 1.45 + 1e-9);
+  assert.equal(score({ ...cafe, priceLevel: 3 }, { traits: { 'price:1': 1 } }), 1);
+});
+
+test('others also liked: lifts the place and is the reason, below their own interest', () => {
+  const r = rank(cafe, { also: new Set(['p1']) });
+  assert.deepEqual([r.reason, r.pick, r.liked], [{ kind: 'also' }, true, false]);
+  assert.deepEqual(rank(cafe, { also: new Set(['p1']), interests: ['cafe'] }).reason, { kind: 'interest', category: 'cafe' });
+});
+
+test('a followed place they opened is not moved down for it; an event there still is', () => {
+  const viewer = { follows: new Set(['p1']), seen: new Set(['p1']) };
+  assert.equal(score(cafe, viewer), 1.6);
+  assert.equal(score({ ...cafe, isPlace: false }, viewer), 0.8);
+});
+
+test('pickRail: one per place also when the place comes from `placeOf`', () => {
+  const items = [1, 2].map((n) => ({ _id: `e${n}`, tier: 'highlight' as const, categories: [`c${n}`], at: 'p1' }));
+  const ranked = () => rank({ tier: 'highlight', categories: [] }, {});
+  assert.equal(pickRail(items, ranked, 5, false).length, 2);
+  assert.equal(pickRail(items, ranked, 5, false, (x) => x.at).length, 1);
+});
+
+test('learning: fitted exponents, ignored cards, the hour, exploration and "similar to"', () => {
+  const bar: Rankable = { isPlace: true, _id: 'p1', placeId: 'p1', tier: 'highlight', categories: ['bar'] };
+  // An exponent of 2 on the tier squares it; unset is the guessed weight.
+  assert.equal(score(bar, { weights: { tier: 2 } }), 2.25);
+  assert.equal(score(bar, { weights: { deal: 2 } }), 1.5);
+  // Shown and never opened: one session says nothing, then it sinks, never below half.
+  assert.equal(score(bar, { ignored: { p1: 1 } }), 1.5);
+  assert.ok(score(bar, { ignored: { p1: 3 } }) < 1.5);
+  assert.equal(score(bar, { ignored: { p1: 99 } }), 0.75);
+  assert.equal(score(bar, { part: 'night', hours: { 'bar|night': 1.2 } }), 1.5 * 1.2);
+  assert.ok(score(bar, { rare: new Set(['p1']) }) > 1.5);
+  const r = rank({ ...bar, tier: 'normal' }, { like: { p1: 'Maroon Bar' } });
+  assert.deepEqual([r.reason, r.pick], [{ kind: 'like', name: 'Maroon Bar' }, true]);
+  assert.equal(r.factors.like, 1.25);
+});
+
+test('a kind of suggestion switched off ("Weniger davon") no longer counts and is no longer the reason', () => {
+  const bar: Rankable = { isPlace: true, _id: 'p1', placeId: 'p1', tier: 'normal', categories: ['bar'], priceLevel: 1, setting: 'outdoor' };
+  const none = { categories: [], places: [], series: [] };
+  const viewer = { also: new Set(['p1']), like: { p1: 'Maroon Bar' }, traits: { 'price:1': 1, 'setting:outdoor': 1 }, rare: new Set(['p1']) };
+  assert.deepEqual(rank(bar, viewer).reason, { kind: 'also' });
+  assert.deepEqual(rank(bar, { ...viewer, less: { ...none, kinds: ['also'] } }).reason, { kind: 'like', name: 'Maroon Bar' });
+  assert.deepEqual(rank(bar, { ...viewer, less: { ...none, kinds: ['also', 'like'] } }).reason, { kind: 'trait' });
+  assert.deepEqual(rank(bar, { ...viewer, less: { ...none, kinds: ['also', 'like', 'trait'] } }).reason, { kind: 'novel' });
+  const off = rank(bar, { ...viewer, less: { ...none, kinds: ['also', 'like', 'trait', 'novel'] } });
+  assert.deepEqual([off.score, off.reason], [1, null]);
+});
+
+test('whyOf: what else spoke for it and against it, without the reason itself and never the tier as a minus', () => {
+  const r = rank({ isPlace: true, _id: 'p1', placeId: 'p1', tier: 'listed', categories: ['bar'], deal: true, meters: 5000 }, { interests: ['bar'], seen: new Set(['p1']) });
+  assert.deepEqual(whyOf(r.factors, r.reason), { plus: ['deal'], minus: ['near', 'stale'] });
 });

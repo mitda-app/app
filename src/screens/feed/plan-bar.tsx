@@ -11,8 +11,9 @@ import { fadeIn, fadeOut, slide, sprung, Swap } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
 import { ThemedText } from '@/components/themed-text';
 import { TipSpot } from '@/components/tip';
+import { useToastClearance } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
-import { collect, colors, control, duration, MaxContentWidth, radius, shadow, space, spring, stagger, tabBarInset } from '@/constants/theme';
+import { collect, colors, control, duration, MaxContentWidth, nativeTabBar, radius, shadow, space, spring, stagger, tabBarInset } from '@/constants/theme';
 import { t } from '@/i18n';
 import { PlanThumb, usePlanItems, type PlanItem } from '@/screens/plans/items';
 import { haptic } from '@/utils/haptics';
@@ -123,6 +124,9 @@ export function PlanBar() {
   const { width, fontScale } = useWindowDimensions();
   // The tray's own count: a pick made off a card shows its picture a moment later, the bar is there at once.
   const count = usePlanCount();
+  // A toast (the answer to a +) sits above this bar, never on it.
+  const [height, setHeight] = useState(0);
+  useToastClearance(count && height ? nativeTabBar + space.md + height : 0);
   if (count === 0) return null;
 
   const tight = count >= TIGHT;
@@ -179,6 +183,7 @@ export function PlanBar() {
       // Reduce Motion: no travel, the bar fades.
       entering={reduce ? fadeIn : rise}
       exiting={reduce ? fadeOut : sink}
+      onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       // Android's tab screen already ends above the tab bar, which takes the navigation bar's inset itself.
       style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: (android ? 0 : insets.bottom) + space.md + tabBarInset, alignItems: 'center', pointerEvents: 'box-none' }}>
       {android ? (

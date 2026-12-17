@@ -11,8 +11,10 @@ import { Sheet, useGoBack } from '@/components/sheet';
 import { useToast } from '@/components/toast';
 import { useMe } from '@/hooks/use-me';
 import { useRun } from '@/hooks/use-run';
+import { openedBefore } from '@/hooks/use-seen';
 import { t } from '@/i18n';
 import { store } from '@/utils/guest';
+import { ignoredBefore } from '@/utils/learn';
 import { errorCode, errorText } from '@/utils/manage-error';
 import { saveJson } from '@/utils/save-json';
 
@@ -70,7 +72,8 @@ export function MyDataSheet() {
   const exportData = useMutation(api.users.exportData);
   const { busy, error, run } = useRun((e) => (errorCode(e) === 'rate limited' ? t('privacy.data.limit') : errorText(e)));
   const get = async () => {
-    const done = await run(async () => saveJson(t('privacy.data.file'), await exportData({})));
+    // What this phone keeps for the ranking goes along, so the file names it too; the server stores none of it.
+    const done = await run(async () => saveJson(t('privacy.data.file'), await exportData({ device: { opened: [...openedBefore], shown: { ...ignoredBefore } } })));
     if (!done) return;
     // The share sheet was the feedback; a download says where it went.
     if (process.env.EXPO_OS === 'web') toast.show(t('privacy.data.saved'));

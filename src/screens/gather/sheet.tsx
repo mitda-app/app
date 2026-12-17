@@ -179,7 +179,7 @@ export function GatherSheet() {
             <ListRow leading={thumb} title={title} titleLines={2} meta={whenText} subtitle={where ? whereTitle(where) : undefined} accessory={null} />
           </Section>
           {/* The one moment the wider offer fits: the invitation stands. It leaves this sheet for the request's own (./publish.tsx). */}
-          <Section>
+          <Section tiles>
             {startsAt - now >= PUBLISH_LEAD_MS ? (
               <ListRow key="ask" icon="eye" title={t('gather.ask.entry')} subtitle={t('gather.ask.entryBody')} onPress={() => router.replace(`/gather-publish?token=${token}` as Href)} />
             ) : (
@@ -275,14 +275,14 @@ export function GatherSheet() {
       children: (
         <View style={column}>
           {/* Picked: only that kind stays (a tap brings the three back), so the field and what it finds have the sheet's room. */}
-          <Section>
+          <Section tiles>
             {!where || where.kind === 'place' ? kindRow('place', 'store', () => ({ kind: 'place', placeId: '', name: '' })) : null}
             {!where || where.kind === 'spot' ? kindRow('spot', 'skyClear', () => ({ kind: 'spot', label: '' })) : null}
             {!where || where.kind === 'home' ? kindRow('home', 'home', () => ({ kind: 'home', address: '' })) : null}
           </Section>
           {where?.kind === 'place' ? (
             <Appear key="place">
-              <Section footer={found && found.places.length === 0 ? t('gather.where.placeNone') : undefined}>
+              <Section tiles footer={found && found.places.length === 0 ? t('gather.where.placeNone') : undefined}>
                 {where.placeId ? (
                   <ListRow key="picked" icon="place" title={where.name} accessory="check" selected onPress={() => setWhere({ kind: 'place', placeId: '', name: '' })} />
                 ) : (
@@ -325,7 +325,7 @@ export function GatherSheet() {
       ),
       children: (
         <View style={column}>
-          <Section>
+          <Section tiles>
             <ListRow key="what" leading={thumb} title={title} titleLines={2} subtitle={category ? label(category) : undefined} onPress={() => setStep('what')} />
             <ListRow key="when" icon="calendar" title={whenText} onPress={() => setStep('when')} />
             {where ? <ListRow key="where" icon={where.kind === 'home' ? 'home' : where.kind === 'spot' ? 'where' : 'place'} title={whereTitle(where)} subtitle={where.kind === 'home' ? t('gather.where.private') : undefined} titleLines={2} onPress={() => setStep('where')} /> : null}

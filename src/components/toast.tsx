@@ -2,8 +2,8 @@ import { Host } from '@expo/ui';
 import type { SnackbarHostRef } from '@expo/ui/jetpack-compose';
 import { GlassView } from 'expo-glass-effect';
 import { useFocusEffect } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Text, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,14 +11,19 @@ import { Button } from '@/components/button';
 import { fadeOut, rise } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { colors, duration, iconSize, liquidGlass, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
+import { colors, duration, iconSize, liquidGlass, manageLayout, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 
 type ToastApi = { show(text: string, opts?: { undo?: () => void; /** The brand hand waves in front (friendly moments only, never errors). */ hand?: boolean }): void };
 type Shown = { id: number; text: string; undo?: () => void; hand?: boolean };
 
 const ToastContext = createContext<ToastApi>({ show: () => {} });
-const ClearanceContext = createContext<(height: number) => void>(() => {});
+const ClearanceContext = createContext<(id: string, height: number) => void>(() => {});
+const ColumnContext = createContext<(on: boolean) => void>(() => {});
+// The mounted provider's `show`, for code outside a component (`addToPlan`, a menu's action).
+let mounted: ToastApi['show'] = () => {};
+/** `useToast()` without the hook: the same toast, from a plain function. */
+export const toast: ToastApi = { show: (text, opts) => mounted(text, opts) };
 const android = process.env.EXPO_OS === 'android';
 const web = process.env.EXPO_OS === 'web';
 // Required only on Android: the Compose entry patches Image.resolveAssetSource on load, which react-native-web lacks,
@@ -40,11 +45,27 @@ export const useToast = (): ToastApi => useContext(ToastContext);
  */
 export function useToastClearance(height: number) {
   const set = useContext(ClearanceContext);
+  // Several on one screen (the tab bar, a bar floating above it): the tallest counts.
+  const id = useId();
   useFocusEffect(
     useCallback(() => {
-      set(height);
-      return () => set(0);
-    }, [height, set]),
+      set(id, height);
+      return () => set(id, 0);
+    }, [id, height, set]),
+  );
+}
+
+/**
+ * The desk's list tab says it is up (`Desk`): the toast then sits in the list's column, where the tap was, and not
+ * across the edge between list and pane.
+ */
+export function useToastColumn(on: boolean) {
+  const set = useContext(ColumnContext);
+  useFocusEffect(
+    useCallback(() => {
+      set(on);
+      return () => set(false);
+    }, [on, set]),
   );
 }
 
@@ -58,7 +79,15 @@ export function useToastClearance(height: number) {
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const [clearance, setClearance] = useState(0);
+  const [clearance, setHeight] = useState(0);
+  const heights = useRef(new Map<string, number>());
+  const setClearance = useCallback((id: string, height: number) => {
+    if (height) heights.current.set(id, height);
+    else heights.current.delete(id);
+    setHeight(Math.max(0, ...heights.current.values()));
+  }, []);
+  const [column, setColumn] = useState(false);
+  const { width } = useWindowDimensions();
   const [toast, setToast] = useState<Shown>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const snackbar = useRef<SnackbarHostRef>(null);
@@ -68,7 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         if (android) {
           // The snackbar announces itself and queues; its action is the undo.
           snackbar.current
-            ?.showSnackbar({ message: text, actionLabel: opts?.undo ? t('manage.shell.undo') : undefined, duration: opts?.undo ? 'long' : 'short' })
+            ?.showSnackbar({ message: text, actionLabel: opts?.undo ? t('common.undo') : undefined, duration: opts?.undo ? 'long' : 'short' })
             .then((r) => r === 'actionPerformed' && opts?.undo?.());
           return;
         }
@@ -81,7 +110,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }),
     [],
   );
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    mounted = api.show;
+    return () => clearTimeout(timer.current);
+  }, [api]);
 
   const bottom = insets.bottom + clearance + space.sm;
   const capsule = {
@@ -92,8 +124,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     paddingLeft: space.lg,
     paddingRight: toast?.undo ? space.xs : space.lg,
     paddingVertical: space.xs,
-    borderRadius: radius.full,
+    // A capsule on one line, a rounded box once a long text wraps.
+    borderRadius: radius.xxl,
+    borderCurve: 'continuous',
   } as const;
+  // Said as a number: a width that only its content sets ran past the screen's edges with a long text.
+  const room = (column ? manageLayout.list : width) - 2 * space.lg;
   const body = toast ? (
     <>
       {toast.hand ? <WavingHand size={iconSize.body} wave={toast.id} /> : null}
@@ -103,7 +139,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toast.undo ? (
         <Button
           variant="plain"
-          label={t('manage.shell.undo')}
+          label={t('common.undo')}
           style={{ paddingHorizontal: space.md }}
           onPress={() => {
             clearTimeout(timer.current);
@@ -117,9 +153,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ClearanceContext.Provider value={setClearance}>
+      <ColumnContext.Provider value={setColumn}>
       <ToastContext.Provider value={api}>
         {children}
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom, paddingHorizontal: space.lg, alignItems: 'center' }}>
+        <View pointerEvents="box-none" style={[{ position: 'absolute', bottom, paddingHorizontal: space.lg, alignItems: 'center' }, column ? { left: manageLayout.nav, width: manageLayout.list } : { left: 0, right: 0 }]}>
           {/* Web: the live region is there before its text, so screen readers hear the change (one mounted with its text
               is often skipped). Off screen; the capsule below is only what is seen. */}
           {web ? (
@@ -133,7 +170,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <SnackbarHost ref={snackbar} />
             </Host>
           ) : toast ? (
-            <Animated.View key={toast.id} entering={rise} exiting={fadeOut} role={web ? undefined : 'status'} accessibilityLiveRegion={web ? undefined : 'polite'} style={{ maxWidth: MaxContentWidth }}>
+            <Animated.View key={toast.id} entering={rise} exiting={fadeOut} role={web ? undefined : 'status'} accessibilityLiveRegion={web ? undefined : 'polite'} style={{ maxWidth: Math.min(MaxContentWidth, room) }}>
               {/* No opacity or overflow on the glass itself (PLATFORMS.md "Liquid Glass rules"). */}
               {liquidGlass ? (
                 <GlassView isInteractive style={capsule}>
@@ -146,6 +183,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           ) : null}
         </View>
       </ToastContext.Provider>
+      </ColumnContext.Provider>
     </ClearanceContext.Provider>
   );
 }

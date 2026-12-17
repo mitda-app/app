@@ -124,12 +124,20 @@ export function Sheet({
   const fitsAgain = (size: Partial<{ view: number; content: number }>) => {
     Object.assign(scroller.current, size);
     const { view, content } = scroller.current;
+    // Not while someone types: turning remounts the content, and the field would lose its keyboard.
+    if (Keyboard.isVisible()) return;
     if (view > 0 && content > 0 && content < view - space.xxxl) {
       scroller.current = { view: 0, content: 0 };
       setTall(false);
     }
   };
   const measure = { onLayout: (e: LayoutChangeEvent) => fitsAgain({ view: e.nativeEvent.layout.height }), onContentSizeChange: (_: number, h: number) => fitsAgain({ content: h }) };
+  // Typing is over: now the sheet may fit its content again.
+  useEffect(() => {
+    if (!tall) return;
+    const sub = Keyboard.addListener('keyboardDidHide', () => fitsAgain({}));
+    return () => sub.remove();
+  });
   // Android's back key takes the step back too, before it closes the sheet.
   useEffect(() => {
     if (!onBack) return;

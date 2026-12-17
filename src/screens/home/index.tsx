@@ -84,8 +84,10 @@ function HomeStopSheet() {
 
   const pick = (next: HomeStop) => {
     haptic.success();
+    const before = home;
     setHome(next);
     close();
+    toast.show(t('home.saved'), { undo: () => setHome(before ?? null) });
   };
 
   const useMyLocation = async () => {
@@ -121,9 +123,10 @@ function HomeStopSheet() {
             tone="destructive"
             label={t('home.remove')}
             onPress={() => {
+              const before = home;
               setHome(null);
               haptic.success();
-              toast.show(t('home.removed'));
+              toast.show(t('home.removed'), { undo: () => setHome(before ?? null) });
               close();
             }}
           />
@@ -154,7 +157,7 @@ function HomeStopSheet() {
           ) : shown.length === 0 ? (
             <Message icon="empty" title={t('home.noResults')} />
           ) : (
-            <Section>
+            <Section tiles>
               {shown.map((s) => (
                 <ListRow key={`${s.name}|${s.area}|${s.lat}`} icon={spotIcon[s.kind]} title={s.name} subtitle={s.area || undefined} onPress={() => pick({ name: label(s), short: short(s), lat: s.lat, lng: s.lng, ...(s.kind === 'stop' && { stop: true }) })} />
               ))}
@@ -320,7 +323,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
       // It glides when a block above it comes, goes or grows.
       <Animated.View layout={slide} style={{ gap: chapter ? space.xl : space.sm }}>
         {chapter ? <DetailChapter title={t('home.section')} /> : <SectionHeader title={t('home.section')} />}
-        <Section>
+        <Section tiles>
           <ListRow icon="transit" title={t('home.ask')} subtitle={t('home.askHint')} href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }} />
         </Section>
       </Animated.View>
@@ -445,7 +448,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
           />
         </View>
       ) : null}
-      <Section footer={[ride ? (ride.live ? t('home.live') : t('home.planned')) : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>
+      <Section tiles footer={[ride ? (ride.live ? t('home.live') : t('home.planned')) : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>
         {/* The skeleton fades into the answer, and a new answer (another moment, live times) into the old. */}
         <Swap key="answer" id={shownId}>
           {result}

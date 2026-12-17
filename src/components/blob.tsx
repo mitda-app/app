@@ -8,6 +8,7 @@ import Animated, {
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSequence,
   withTiming,
   type SharedValue,
@@ -21,18 +22,20 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { haptic } from '@/utils/haptics';
 
 /** What the blob can be asked to do once. Each ends where he rests, so he goes back to his idle without a seam. */
-export type BlobAct = 'hello' | 'cheer' | 'shrug' | 'droop' | 'peek';
+export type BlobAct = 'hello' | 'cheer' | 'shrug' | 'droop' | 'peek' | 'clapL' | 'clapR';
+/** Which of the three friends: blue (the one with hands), teal (calm) or pink (cheeky). */
+export type BlobFriend = keyof typeof blob.friend;
 /** `tired`: he yawns and falls asleep once he is on screen. */
 export type BlobMood = 'awake' | 'asleep' | 'tired';
 /** How he arrives once he is on screen: falls in from above, hops up from below, or is just there. */
 export type BlobEnter = 'fall' | 'hop' | 'none';
 
 type ActName = keyof typeof blob.acts;
-type Part = 'armL' | 'armR' | 'reachL' | 'reachR' | 'lean' | 'hop' | 'sqx' | 'sqy' | 'happy' | 'mouthX' | 'mouthY' | 'lookX' | 'lookY' | 'eyeX' | 'eyeY' | 'sleepy';
+type Part = 'armL' | 'armR' | 'reachL' | 'reachR' | 'lean' | 'hop' | 'sqx' | 'sqy' | 'happy' | 'mouthX' | 'mouthY' | 'lookX' | 'lookY' | 'eyeX' | 'eyeY' | 'sleepy' | 'showL' | 'showR';
 type Key = readonly [to: number, ms: number, curve?: keyof typeof blob.curve];
 
 const curves = Object.fromEntries(Object.entries(blob.curve).map(([k, [a, b, c, d]]) => [k, Easing.bezier(a, b, c, d)])) as Record<keyof typeof blob.curve, ReturnType<typeof Easing.bezier>>;
-const REST: Record<Part, number> = { armL: 0, armR: 0, reachL: 0, reachR: 0, lean: 0, hop: 0, sqx: 1, sqy: 1, happy: 0, mouthX: 1, mouthY: 1, lookX: 0, lookY: 0, eyeX: 1, eyeY: 1, sleepy: 0 };
+const REST: Record<Part, number> = { armL: 0, armR: 0, reachL: 0, reachR: 0, lean: 0, hop: 0, sqx: 1, sqy: 1, happy: 0, mouthX: 1, mouthY: 1, lookX: 0, lookY: 0, eyeX: 1, eyeY: 1, sleepy: 0, showL: 0, showR: 0 };
 const PARTS = Object.keys(REST) as Part[];
 const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
 // The longest part of an act: how long it holds the stage.
@@ -54,13 +57,15 @@ export const blobFoot = (size: number) => ((box.h - blob.floor.y) * size) / box.
  * stirs. A tap makes him giggle (or wave); asleep, it startles him awake for a moment. `act` plays one reaction
  * whenever `act` or `actKey` changes; `mood` puts him to sleep. Runs only while `running`; Reduce Motion: no entrance,
  * he is still in his pose (asleep: eyes shut), and a reaction only changes his face.
- * Decorative: what he reacts to is said in words beside him.
+ * Decorative: what he reacts to is said in words beside him. `friend` picks who: the teal and the pink one have no
+ * hands, so they wave with nothing; for a high-five (`clapL`, `clapR`) they bring one out.
  * @use Inside a component that has no screen of its own (the toast). Screens take `LiveBlob`, which pauses him off screen.
  * @not In a screen (`LiveBlob`). The crew of a story card (`BlobCrew`). The logo's hand (`WavingHand`). An error.
  * @limit One per screen, always beside words that carry the moment. `inert` where a tap must reach what is under him.
  */
 export function BlobFigure({
   size,
+  friend = 'blue',
   mood = 'awake',
   act,
   actKey,
@@ -72,6 +77,7 @@ export function BlobFigure({
 }: {
   /** His box's width in points; the height follows the drawing. */
   size: number;
+  friend?: BlobFriend;
   mood?: BlobMood;
   act?: BlobAct;
   /** Plays `act` again when it changes (the same answer twice). */
@@ -86,6 +92,8 @@ export function BlobFigure({
 }) {
   const system = useColorScheme();
   const dark = (scheme ?? system) === 'dark';
+  const skin = blob.friend[friend];
+  const { hands } = skin;
   const reduce = useReducedMotion();
   const run = running && !reduce;
   const asleep = mood !== 'awake';
@@ -140,7 +148,9 @@ export function BlobFigure({
 
   // The arrival, once he is on screen: in from above or below, a squash on landing, and awake a little wave.
   const greet = useRef(!act && mood === 'awake');
-  greet.current = !act && mood === 'awake';
+  useEffect(() => {
+    greet.current = !act && mood === 'awake';
+  });
   useEffect(() => {
     if (entered || !run || enter === 'none') return;
     const e = blob.enter;
@@ -159,7 +169,7 @@ export function BlobFigure({
       setTimeout(() => play('land'), air),
       setTimeout(() => {
         setEntered(true);
-        if (greet.current) play('wave');
+        if (greet.current && hands) play('wave');
       }, air + lengthOf('land')),
     ];
     return () => timers.forEach(clearTimeout);
@@ -187,9 +197,9 @@ export function BlobFigure({
     }
     every(blob.act.blink, () => play(Math.random() < 0.25 ? 'doubleBlink' : 'blink'));
     every(blob.act.glance, () => free() && play(Math.random() < 0.5 ? 'glanceLeft' : 'glanceUp'));
-    every(blob.act.wave, () => free() && play(Math.random() < 0.66 ? 'wave' : 'hello'));
+    if (hands) every(blob.act.wave, () => free() && play(Math.random() < 0.66 ? 'wave' : 'hello'));
     return () => timers.forEach(clearTimeout);
-  }, [run, asleep, entered]); // eslint-disable-line react-hooks/exhaustive-deps -- `play` only writes shared values
+  }, [run, asleep, entered, hands]); // eslint-disable-line react-hooks/exhaustive-deps -- `play` only writes shared values
 
   // Falling asleep plays the yawn; waking up stretches. Both wait for the landing. Reduce Motion: the timings jump to
   // their end.
@@ -216,7 +226,7 @@ export function BlobFigure({
       play('wake');
       clearTimeout(doze.current);
       doze.current = setTimeout(() => play('yawn'), blob.act.doze);
-    } else if (Date.now() > busy.current) play(Math.random() < 0.7 ? 'giggle' : 'wave');
+    } else if (Date.now() > busy.current) play(!hands || Math.random() < 0.7 ? 'giggle' : 'wave');
   };
   const gesture = useTapGesture({
     enabled: !inert,
@@ -254,7 +264,11 @@ export function BlobFigure({
     useAnimatedStyle(() => ({ transform: [{ rotate: `${v[`arm${side}`].get()}rad` }] }));
   const hand = (side: 'L' | 'R') =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    useAnimatedStyle(() => ({ transform: [{ translateX: (side === 'R' ? 1 : -1) * v[`reach${side}`].get() }] }));
+    useAnimatedStyle(() => {
+      // A friend without hands shows one only while an act brings it out.
+      const show = hands ? 1 : v[`show${side}`].get();
+      return { opacity: show, transform: [{ translateX: (side === 'R' ? 1 : -1) * v[`reach${side}`].get() }, { scale: 0.3 + 0.7 * show }] };
+    });
   const armL = arm('L');
   const armR = arm('R');
   const handL = hand('L');
@@ -264,11 +278,12 @@ export function BlobFigure({
     const open = (1 - 0.65 * v.happy.get()) * (1 - 0.9 * v.sleepy.get());
     return { transform: [{ scaleX: v.eyeX.get() * (1 + 0.1 * v.happy.get()) }, { scaleY: Math.max(0.06, v.eyeY.get() * open) }] };
   });
+  const { sx: mouthSx, sy: mouthSy } = skin.mouth;
   const mouth = useAnimatedStyle(() => {
     const s = v.sleepy.get();
     // Asleep, it opens a little with each breath out: the snore.
     const snore = 1 + 0.9 * s * wave(breath.get());
-    return { transform: [{ scaleX: v.mouthX.get() * (1 - 0.4 * s) }, { scaleY: v.mouthY.get() * (1 - 0.6 * s) * snore }] };
+    return { transform: [{ scaleX: v.mouthX.get() * mouthSx * (1 - 0.4 * s) }, { scaleY: v.mouthY.get() * mouthSy * (1 - 0.6 * s) * snore }] };
   });
   // Swells with the breath; the big one every few breaths pops at its fullest, and it bursts as soon as he stirs awake.
   const bubble = useAnimatedStyle(() => {
@@ -300,18 +315,19 @@ export function BlobFigure({
   const shineSmall = useAnimatedStyle(() => ({ transform: [{ translateY: -2.3 * blob.loop.shine * wave(drift.get() + 0.3) }, { translateX: blob.loop.shine * wave(drift.get() + 0.6) }] }));
 
   const { eyes: e, mouth: m, shine, arm: a } = blob;
+  const eye = skin.eyes;
   // Both hands lit from the upper right, like the body.
-  const handDot = (side: 1 | -1): ViewStyle => ({ ...dot(side * a.hx, a.hy, blob.hand.d), backgroundImage: color.hand } as ViewStyle);
+  const handDot = (side: 1 | -1): ViewStyle => ({ ...dot(side * a.hx, a.hy, blob.hand.d), backgroundImage: skin.hand } as ViewStyle);
   const figure = (
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       style={{ width: size, height: (size * box.h) / box.w }}>
       <Animated.View style={[{ width: box.w, height: box.h, transformOrigin: 'top left', transform: [{ scale: k }] }, stage]}>
-        {glow ? <Animated.View style={[abs(blob.halo.x, blob.halo.y, blob.halo.d, blob.halo.d), { backgroundImage: dark ? color.haloDark : color.halo } as ViewStyle, halo]} /> : null}
+        {glow ? <Animated.View style={[abs(blob.halo.x, blob.halo.y, blob.halo.d, blob.halo.d), { backgroundImage: dark ? skin.haloDark : skin.halo } as ViewStyle, halo]} /> : null}
         <Animated.View style={[dot(rig.x, blob.floor.y, blob.floor.d), { backgroundImage: dark ? color.groundDark : color.ground } as ViewStyle, ground]} />
         <Animated.View style={[pin(rig.x, rig.y), body]}>
-          <View style={[dot(0, blob.body.y, blob.body.d), { backgroundImage: color.body, transform: [{ scaleX: blob.body.sx }, { scaleY: blob.body.sy }] } as ViewStyle]} />
+          <View style={[dot(0, blob.body.y, blob.body.d), { backgroundImage: skin.body, transform: [{ scaleX: blob.body.sx }, { scaleY: blob.body.sy }] } as ViewStyle]} />
           <Animated.View style={[pin(-a.x, a.y), armL]}>
             <Animated.View style={[handDot(-1), handL]} />
           </Animated.View>
@@ -324,12 +340,14 @@ export function BlobFigure({
                 <View
                   key={side}
                   style={{
-                    ...abs(side * e.gap, 0, e.w, e.h),
-                    backgroundColor: color.face,
-                    borderTopLeftRadius: e.top,
-                    borderTopRightRadius: e.top,
-                    borderBottomLeftRadius: e.bottom,
-                    borderBottomRightRadius: e.bottom,
+                    ...abs(side * e.gap, 0, eye.w, eye.h),
+                    backgroundColor: skin.face,
+                    // The right eye is the left one mirrored.
+                    borderTopLeftRadius: eye.r[side < 0 ? 0 : 1],
+                    borderTopRightRadius: eye.r[side < 0 ? 1 : 0],
+                    borderBottomLeftRadius: eye.r[side < 0 ? 2 : 3],
+                    borderBottomRightRadius: eye.r[side < 0 ? 3 : 2],
+                    transform: [{ rotate: `${-side * eye.slant}rad` }],
                   }}
                 />
               ))}
@@ -338,7 +356,7 @@ export function BlobFigure({
               style={[
                 {
                   ...abs(0, m.y + m.h / 2, m.w, m.h),
-                  backgroundColor: color.face,
+                  backgroundColor: skin.face,
                   borderTopLeftRadius: m.top,
                   borderTopRightRadius: m.top,
                   borderBottomLeftRadius: m.bottom,
@@ -358,7 +376,7 @@ export function BlobFigure({
       {asleep
         ? zees.map((style, i) => (
             <Animated.View key={i} style={[{ position: 'absolute', left: 0, top: 0 }, style]}>
-              <ThemedText variant="headline" maxFontSizeMultiplier={1} style={{ color: color.face }}>
+              <ThemedText variant="headline" maxFontSizeMultiplier={1} style={{ color: skin.face }}>
                 z
               </ThemedText>
             </Animated.View>
@@ -379,6 +397,50 @@ export function BlobFigure({
 export function LiveBlob({ still, ...props }: Omit<Parameters<typeof BlobFigure>[0], 'running'> & { still?: boolean }) {
   const focused = useIsFocused();
   return <BlobFigure {...props} running={focused && !still} />;
+}
+
+/**
+ * Two friends a hand apart who high-five once: both arrive, land, swing a hand in (the one without hands brings one
+ * out), a spark flies where the hands meet, and then each is back in his own idle. Paused while the screen is not in
+ * front. Reduce Motion: the two stand there, no clap and no spark.
+ * @use The one moment someone joins: setup done ("Lena ist mitda."), the site's waitlist once the mail is sent.
+ * @not A single friend (`LiveBlob`). The floating characters of a story card (`BlobCrew`). A success that is not about joining people (the toast, `Pop`).
+ * @limit One per screen, centred above the words that carry the moment. It plays once; it is not a button.
+ */
+export function BlobDuo({ size, friends = ['blue', 'teal'], scheme }: { /** One friend's box width in points. */ size: number; friends?: readonly [BlobFriend, BlobFriend]; scheme?: 'light' | 'dark' }) {
+  const focused = useIsFocused();
+  const reduce = useReducedMotion();
+  const k = size / box.w;
+  const fly = useSharedValue(0);
+  const fired = useRef(false);
+  useEffect(() => {
+    if (!focused || reduce || fired.current) return;
+    fired.current = true;
+    // Both fall, land and clap on the same clock as this: the spark starts when their hands meet.
+    fly.set(withDelay(blob.enter.fall.ms + lengthOf('land') + blob.clap.hit, withTiming(1, { duration: blob.spark.ms, easing: curves.out })));
+  }, [focused, reduce, fly]);
+  const { spark } = blob;
+  const burst = useAnimatedStyle(() => {
+    const p = fly.get();
+    return { opacity: p === 0 ? 0 : 1 - p * p, transform: [{ rotate: `${spark.turn * p}rad` }, { scale: (spark.from + (spark.to - spark.from) * p) * k }] };
+  });
+  return (
+    <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: size + blob.duo.gap * k, height: (size * box.h) / box.w }}>
+      <View style={{ position: 'absolute', left: 0, top: 0 }}>
+        <BlobFigure size={size} friend={friends[0]} act="clapR" running={focused} scheme={scheme} />
+      </View>
+      <View style={{ position: 'absolute', left: blob.duo.gap * k, top: 0 }}>
+        <BlobFigure size={size} friend={friends[1]} act="clapL" running={focused} scheme={scheme} />
+      </View>
+      <Animated.View pointerEvents="none" style={[pin(spark.x * k, spark.y * k), burst]}>
+        {Array.from({ length: spark.rays }, (_, i) => (
+          <View key={i} style={{ ...abs(0, 0, 0, 0), transform: [{ rotate: `${(i * 2 * Math.PI) / spark.rays}rad` }] }}>
+            <View style={{ ...abs(0, -spark.r, spark.w, spark.h), borderRadius: spark.w / 2, backgroundColor: spark.color }} />
+          </View>
+        ))}
+      </Animated.View>
+    </View>
+  );
 }
 
 const MomentContext = createContext<(act: BlobAct) => void>(() => {});

@@ -1,5 +1,5 @@
 /** Why a "Für dich" pick was shown: the `Reason` kinds of rank.ts, and `none` for a pick without a reason. */
-export const PICK_KINDS = ['follow', 'interest', 'hype', 'tier', 'explore', 'none'] as const;
+export const PICK_KINDS = ['follow', 'interest', 'hype', 'tier', 'explore', 'none', 'also', 'like', 'trait', 'novel'] as const;
 export type PickKind = (typeof PICK_KINDS)[number];
 
 /** The funnel steps of the picks (POST /funnel): per kind, a rail that showed one and a pick that was opened. */

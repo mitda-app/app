@@ -67,12 +67,12 @@ export function InvitePage({ token }: { token: string }) {
   // A dead link still has a way on.
   const toFeed = { label: t('common.toFeed'), onPress: () => router.replace('/') };
   let message: Parameters<typeof ScreenMessage>[0] | undefined;
-  if (invite === null) message = { icon: 'empty', title: t('manage.team.notFound'), body: t('manage.team.askNew'), action: toFeed };
+  if (invite === null) message = { icon: 'cheeky-blob', title: t('manage.team.notFound'), body: t('manage.team.askNew'), action: toFeed };
   // `busy`, `accepted`: accepting flips the state to 'member' a moment before this page is replaced.
   else if (invite?.state === 'member' && !busy && !accepted) {
     message = { icon: 'checked', title: t('manage.team.member'), action: { label: t('manage.team.toManage'), onPress: () => router.replace('/manage' as Href) } };
   } else if (invite?.state === 'used' || invite?.state === 'expired') {
-    message = { icon: 'time', title: t(`manage.team.${invite.state}`), body: t('manage.team.askNew'), action: toFeed };
+    message = { icon: 'cheeky-blob', title: t(`manage.team.${invite.state}`), body: t('manage.team.askNew'), action: toFeed };
   }
   if (message) return <ScreenMessage link {...message} />;
 

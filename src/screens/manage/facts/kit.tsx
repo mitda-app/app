@@ -103,7 +103,7 @@ export function useFactEdit<C extends CardBase, A extends PatchBase, D>(card: C,
       (saved) => {
         const before = edit.args(edit.initial(st.opened), st.opened);
         const undo = () => void patch(before).catch((err) => toast.show(errorText(err)));
-        toast.show(e(saved.waiting || saved.review ? 'savedWaiting' : 'saved'), edit.undo === false ? undefined : { undo });
+        toast.show(e(saved.waiting || saved.review ? 'savedWaiting' : 'saved'), edit.undo === false ? { hand: true } : { undo, hand: true });
         onClose();
       },
     );

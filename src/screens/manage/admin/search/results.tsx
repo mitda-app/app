@@ -11,7 +11,8 @@ import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 
-import { ListSkeleton, ThumbIcon } from '../../page';
+import { ListSkeleton } from '../../page';
+import { ThumbIcon } from '../thumb';
 import { ItemRow } from '../panes';
 import { groupHits, hitBadge, KIND_ICON, type Hit } from './hits';
 
@@ -51,11 +52,11 @@ export function SearchResults({
     // idle ↔ loading ↔ nothing ↔ hits: a cross-fade in place.
     <Swap id={state}>
       {state === 'idle' ? (
-        <Message icon="search" title={t('manage.search.idleTitle')} body={keys ? `${t('manage.search.idle')} ${t('manage.search.idleKeys')}` : t('manage.search.idle')} />
+        <Message icon="calm-blob" title={t('manage.search.idleTitle')} body={keys ? `${t('manage.search.idle')} ${t('manage.search.idleKeys')}` : t('manage.search.idle')} />
       ) : state === 'loading' ? (
         <ListSkeleton rows={4} />
       ) : state === 'none' ? (
-        <Message icon="empty" title={t('manage.search.noneTitle')} body={t('manage.search.none', { text })} />
+        <Message icon="cheeky-blob" title={t('manage.search.noneTitle')} body={t('manage.search.none', { text })} />
       ) : (
         <View style={{ gap: space.lg }}>
           {groups.map((g) => (

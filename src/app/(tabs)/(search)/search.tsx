@@ -2,6 +2,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 
 import { RouteError } from '@/components/page';
 import { t } from '@/i18n';
+import { Desk } from '@/screens/desk';
 import { Search } from '@/screens/search';
 import { appMeta } from '@/utils/seo';
 
@@ -11,7 +12,11 @@ export function generateMetadata() {
 }
 
 export default function SearchRoute() {
-  return <Search />;
+  return (
+    <Desk>
+      <Search />
+    </Desk>
+  );
 }
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {

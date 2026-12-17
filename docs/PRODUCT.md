@@ -16,6 +16,7 @@ We don't win on one feature. We win on a **combination of pillars (§3) that no 
 |---|---|---|
 | **Rausgegangen** (active in Chemnitz) | Culture/event calendar + tickets, own "Geheimkonzerte" | Single-person browsing, ticket-centric, focus on big events. Nothing for groups, deals or getting home. |
 | **NeoTaste** (not in Chemnitz yet, market leader elsewhere) | Restaurant deals via **subscription** | Biggest public complaints: free trial turning into a yearly plan, cancellation trouble, few partners outside big cities, restaurants refusing deals. → We are **free, no subscription, ever**. |
+| **Evento** (evento.one; live in Chemnitz, Leipzig, Dresden, Zwickau) | Free web event calendar, filled by crawling venue and city pages; ads and sponsored tiles prepared | A calendar only: no accounts, no push, no native app in the stores, no venue relationships, no deals. Culture-heavy, nightlife thin. See §15. |
 | **Qrush** | Club/nightlife events | Nightlife only, no groups/deals |
 | **Familienapp Chemnitz** | Family events | Families only |
 | Eventim, eventfinder, meinestadt, allevents | Ticketing/aggregators | Generic, not local |
@@ -267,3 +268,13 @@ Venues use mitda free now; fees come later, in Chemnitz itself. The aim is that 
 - NeoTaste reviews (Trustpilot, check-app.de): complaints focus on subscription traps (trial → yearly plan), cancellation, few partners outside big cities, restaurants refusing deals.
 - Social-planning apps commonly fail on cold start / "empty room". Partiful is a counterexample: the invite itself is the product and works without the recipient installing anything.
 - Local guides show plenty of activity supply in Chemnitz (bouldering, escape rooms, black-light minigolf, VR, sauna) that's rarely presented with groups in mind.
+
+### Evento (evento.one), looked at 2026-12-15
+
+- **What it is:** a web calendar (home, categories, event page, one settings page with "Event eintragen", feedback, Impressum). No sign-in, no saving, no push. A native wrapper and a "Jetzt App downloaden" banner are in the code but switched off, with no store links.
+- **Who:** one private person as provider (Impressum: an address in St. Egidien and one in Leipzig), five names under "Credits". No company form.
+- **History:** started as evento-leipzig.de (certificates since April 2022; the domain now redirects with `utm_source=evento_leipzig_sticker`, so stickers were their offline channel). Relaunched on a new backend on 2026-10-31 with four cities.
+- **Content:** crawled, with change and cancellation checks. On a Tuesday in December Chemnitz had 42 things running, 32 of them "Kultur" (museums, theatre, city calendar), and the "Party" list was empty. Category counts: about 1,900 entries for Chemnitz, about 2,200 for Leipzig.
+- **Money:** AdSense and "Gesponsert" tiles are built in; ads were off that day.
+- **Social:** TikTok @evento.one, opened 2026-10-29, bio only about Chemnitz, 89 followers, 17 videos, 2,245 likes. Instagram could not be read without a sign-in.
+- **What it means for us:** they compete with our Discover feed and with search traffic, not with groups, deals, getting home or Mein Place. We don't race them on the size of the culture calendar; we win where a crawler finds nothing (Studentenclubs, bars, deals, venues that post with us themselves).

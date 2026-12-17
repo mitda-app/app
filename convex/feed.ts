@@ -157,6 +157,9 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
     town: await townName(ctx, place),
     categories: place.categories,
     priceLevel: place.priceLevel,
+    setting: place.setting, // with `tags` and `townId`: what the viewer's learned traits are matched against (lib/taste.ts `traitsOf`)
+    tags: place.tags,
+    townId: place.townId ?? null,
     tier: place.tier ?? 'normal',
     proof: proofOf(place, place.tier ?? 'normal', now),
     tonightUntil: place.tonightUntil ?? null, // "Heute was los" until then (HYPE.md "Live signals")

@@ -1,11 +1,11 @@
 // Owner: team and invite screens (/manage/[org]/team, /invite/[token]). German first; never edit de.ts / en.ts.
 export const de = {
   title: 'Team',
-  members: 'Mitglieder',
+  members: 'Wer mitmacht',
   noName: 'Ohne Namen',
   you: 'Du',
   role: { owner: 'Inhaber:in', manager: 'Manager:in', staff: 'Personal' },
-  roles: 'Rollen',
+  roles: 'Wer was darf',
   roleHint: {
     owner: 'Darf alles, auch das Team verwalten.',
     manager: 'Pflegt Events, Deals und Places.',
@@ -25,7 +25,7 @@ export const de = {
   inviteQr: 'QR-Code der Einladung',
   shareText: 'Komm in unser Team bei mitda',
   copied: 'Link kopiert. Schick ihn weiter.',
-  openInvites: 'Offene Einladungen',
+  openInvites: 'Noch nicht da',
   expires: 'Gültig bis %{date}',
   shareAgain: 'Link teilen',
   revoke: 'Zurückziehen',

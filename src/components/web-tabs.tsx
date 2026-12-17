@@ -3,10 +3,12 @@ import { TabSlot, TabTrigger, useTabsWithTriggers, type TabTriggerSlotProps } fr
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Badge } from '@/components/badge';
 import { Icon } from '@/components/icon';
 import { useHydrated } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { colors, MaxContentWidth, radius, space, tabBarInset, touchTarget, useBrand, type icons } from '@/constants/theme';
+import { Touchable } from '@/components/touchable';
+import { colors, control, MaxContentWidth, radius, space, tabBarInset, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { countText } from '@/utils/format';
 
@@ -21,7 +23,7 @@ export type WebTab = { name: string; href: Href; icon: keyof typeof icons; label
  * @use Once, in the tab layout on web (`app/(tabs)/_layout.tsx`): the bottom tab bar there.
  * @not On iOS or Android (`NativeTabs`). A choice inside a screen (`Segmented`, `DayStrip`).
  * @limit Tabs never animate. Every tab root leaves `tabBarInset` of room for it.
- * `side` (the admin's desk): a column beside the screens that takes the bar's place, with `TabTrigger`s of its own;
+ * `side` (the desk, admin and guest): a column beside the screens that takes the bar's place, with `TabTrigger`s of its own;
  * null keeps the bar, in the same tree, so crossing the breakpoint remounts no screen.
  */
 export function WebTabs({ tabs, side }: { tabs: readonly WebTab[]; side?: ReactNode }) {
@@ -79,6 +81,43 @@ function Item({ icon, label, badge, badgeLabel, isFocused, ...props }: Omit<TabT
         {label}
       </ThemedText>
     </Pressable>
+  );
+}
+
+/**
+ * One destination in a desk's side column: icon, name and what waits there, the picked one on a fill.
+ * @use As the child of a `TabTrigger asChild` in the column passed to `WebTabs` as `side` (the guest rail, `AdminSide`).
+ * @not The bottom bar's items (`WebTabs` draws them). A row in a page (`ListRow`). A link that is no tab (`Button`, `Touchable` with `href`).
+ * @limit Web, wide windows only. The trigger's press switches the tab; its `href` stays out: `Touchable` would turn it into a link that pushes.
+ * `strong` (the guest rail, as drawn 2026-12-17): the picked one in the selected colour (ink) instead of the quiet fill.
+ */
+export function SideTab({ icon, label, count = 0, countLabel, strong, isFocused, onPress, onLongPress }: Pick<TabTriggerSlotProps, 'isFocused' | 'onPress' | 'onLongPress'> & { icon: keyof typeof icons; label: string; count?: number; /** What a screen reader hears for the count. */ countLabel?: string; strong?: boolean }) {
+  const brand = useBrand();
+  const inked = strong && isFocused;
+  return (
+    <Touchable
+      row
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="link"
+      aria-current={isFocused ? 'page' : undefined}
+      aria-label={count && countLabel ? `${label}, ${countLabel}` : undefined}
+      style={{
+        minHeight: control.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        paddingHorizontal: space.md,
+        borderRadius: radius.md,
+        borderCurve: 'continuous',
+        backgroundColor: inked ? brand.selected : isFocused ? colors.fill : 'transparent',
+      }}>
+      <Icon name={icon} color={inked ? brand.onSelected : isFocused ? colors.label : colors.secondaryLabel} />
+      <ThemedText variant={isFocused ? 'label' : 'subhead'} tone={isFocused ? 'label' : 'secondaryLabel'} numberOfLines={1} style={[{ flex: 1 }, inked ? { color: brand.onSelected } : null]}>
+        {label}
+      </ThemedText>
+      {count > 0 ? <Badge label={countText(count)} /> : null}
+    </Touchable>
   );
 }
 

@@ -6,11 +6,12 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { BlobDuo } from '@/components/blob';
 import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { brandBody, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
+import { blob, brandBody, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -21,7 +22,7 @@ import { Css, m } from './motion';
 const ERRORS: Record<string, string> = { 'bad email': 'auth.errorEmail', 'disposable email': 'auth.errorDisposable', 'rate limited': 'auth.errorTooMany' };
 
 /**
- * One field and one button in a pill, one line under it (what the address is for, the age, the privacy text); once sent, "check your inbox" in their place. `center`: the
+ * One field and one button in a pill, one line under it (what the address is for, the age, the privacy text); once sent, two friends high-fiving over "check your inbox" in their place. `center`: the
  * closing poster's. `id`: where the start page's sticky button jumps to (join-bar.tsx).
  */
 export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
@@ -40,6 +41,10 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
   if (sent)
     return (
       <Appear style={{ gap: space.xs, maxWidth: site.measure, ...(center ? { alignSelf: 'center' } : null) }}>
+        {/* Two friends high-five once over the lines, then idle: someone just joined. Centred also where the text is not. */}
+        <View style={{ alignSelf: 'center' }}>
+          <BlobDuo size={blob.size.duo} />
+        </View>
         <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={3} accessibilityLiveRegion="polite" style={[{ color: onPoster.label }, align]}>
           {t('site.wait.sentTitle')}
         </ThemedText>

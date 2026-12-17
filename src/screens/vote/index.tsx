@@ -21,6 +21,8 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebHomeMark } from '@/components/web-home-mark';
+import { WithAppBanner } from '@/components/app-banner';
+import { LinkFoot, useLinkFrame } from '@/components/link-frame';
 import { brandSurface, MaxContentWidth, MaxWideWidth, space, WideBreakpoint } from '@/constants/theme';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
@@ -50,6 +52,7 @@ const webOnly = (style: Record<string, unknown>) => style as ViewStyle;
  */
 export function VotePage({ token, initial }: { token: string; initial?: PlanView | null }) {
   const goBack = useGoBack();
+  const framed = useLinkFrame();
   const shareLink = useShareLink();
   const [me] = useState(guestToken);
   const live = useQuery(api.plans.get, { token, guestToken: me });
@@ -138,12 +141,14 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
   const leave = goBack;
 
   return (
+    // No strip on this page (`QUIET`): this is for the top of a page opened cold from the link (`LinkTop`), above the poster.
+    <WithAppBanner>
     <ThemedView
       style={[{ flex: 1 }, web && webOnly({ backgroundImage: brandSurface.gradientSoft, backgroundColor: brandSurface.flamingo, overflow: 'hidden' })]}
       // @ts-expect-error react-native-web prop: sets data-brand, which switches semantic colours to ink-on-pink (global.css)
       dataSet={web ? { brand: 'surface' } : undefined}>
       {/* The loading state blanked it. */}
-      <Stack.Screen options={{ title: t('vote.title') }} />
+      <Stack.Screen options={{ title: t('vote.title'), ...(framed && { headerShown: false }) }} />
       {/* Not `Page`: the poster background sits behind the scroll view. Same column as every page; Android adds the
           gesture bar's room (iOS insets the scroll view itself). */}
       <ScrollView
@@ -261,11 +266,14 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
             <Animated.View layout={slide}>
               <LegalNote style={body} />
             </Animated.View>
+            {/* Opened cold from the link: the same foot as every page from a link. */}
+            <LinkFoot />
           </>,
         )}
       </ScrollView>
       {/* Tap first, name second: asked only once an answer waits for it. */}
       {open && vote.nameMissing ? <NameBar vote={vote} /> : null}
     </ThemedView>
+    </WithAppBanner>
   );
 }

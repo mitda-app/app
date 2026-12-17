@@ -1,6 +1,7 @@
 // Feed ranking shared by server and client (docs/tech/RANKING.md). Pure: no server imports.
 import { fitsAge } from './age.ts';
 import type { Proof } from './hype.ts';
+import { traitsOf } from './taste.ts';
 import { MIN } from './time.ts';
 
 export const TIERS = ['highlight', 'normal', 'listed'] as const;
@@ -18,12 +19,27 @@ export type Viewer = {
   interests?: string[];
   /** Learned from what the person saves, plans and redeems (convex/lib/taste.ts): category → 0..1. */
   taste?: Record<string, number>;
+  /** Learned the same way, for what a place is like (`traitsOf`: price level, in- or outdoors, tags, town): key → 0..1. */
+  traits?: Record<string, number>;
+  /** Places that people who like the viewer's places like too (`places.also`, the hourly job). */
+  also?: ReadonlySet<string>;
+  /** Places that resemble one the viewer likes (`places.like`): id → the name of the one it resembles. */
+  like?: Record<string, string>;
+  /** `seenKey` → the sessions this device showed it in without it being opened (src/utils/learn.ts). Stays on the device. */
+  ignored?: Record<string, number>;
+  /** What the daily fit learned from the anonymous outcome rows (convex/learn.ts): an exponent per factor (unset = 1), … */
+  weights?: Partial<Record<Factor, number>>;
+  /** … how well a place's main category does at each part of the day (`category|part` → factor), with `part` being now's, … */
+  hours?: Record<string, number>;
+  part?: string;
+  /** … and the places hardly anyone has been shown yet. */
+  rare?: ReadonlySet<string>;
   /** Ids of the places and organizers the person follows. */
   follows?: ReadonlySet<string>;
   /** Keys (`seenKey`) of what the person already opened, saved or planned: no need to recommend it again. */
   seen?: ReadonlySet<string>;
   /** "Weniger davon" (`users.less`): the categories the person turned down, and the places and series they muted. */
-  less?: { categories: readonly string[]; places: readonly string[]; series: readonly string[] };
+  less?: { categories: readonly string[]; places: readonly string[]; series: readonly string[]; /** Kinds of suggestion switched off (`LESS_KINDS`). */ kinds?: readonly string[] };
   /** The clock, for "can you still make it". */
   now?: number;
 };
@@ -44,17 +60,33 @@ export type Rankable = {
   weather?: 'rain' | 'sun' | 'cold' | null;
   crew?: boolean; // someone from the viewer's crew has it on their radar
   proof?: Proof | null; // the card's social-proof label; only the two hype levels rank
+  /** A Place, not an event: you drop in because it is near, so distance counts smoothly (`nearness`), and following it lifts "seen". */
+  isPlace?: boolean;
+  priceLevel?: number | null; // these four: what `traitsOf` reads
+  setting?: string | null;
+  tags?: readonly string[] | null;
+  townId?: string | null;
   meters?: number; // from the viewer, when the device knows where they are (never sent to the server)
 };
 export type Reason =
   | { kind: 'follow' }
   | { kind: 'interest'; category: string }
+  | { kind: 'also' }
+  | { kind: 'like'; name: string }
+  | { kind: 'trait' }
+  | { kind: 'novel' }
   | { kind: 'hype'; level: 'beliebt' | 'angesagt' }
   | { kind: 'tier' }
   | { kind: 'explore' }
   | null;
+/** The signals of a score, each one factor (1 = says nothing). What the outcome rows record and the fit weighs (lib/learn.ts). */
+export const FACTORS = ['tier', 'interest', 'trait', 'age', 'follow', 'also', 'like', 'hype', 'less', 'deal', 'crew', 'weather', 'free', 'near', 'hour', 'novel', 'late', 'stale', 'tired'] as const;
+export type Factor = (typeof FACTORS)[number];
+const NEUTRAL = Object.fromEntries(FACTORS.map((key) => [key, 1])) as Record<Factor, number>;
 export type Ranked = {
   score: number;
+  /** Unweighted, as recorded for the fit. */
+  factors: Record<Factor, number>;
   reason: Reason;
   /** Good enough for a poster. */ pick: boolean;
   /** Matches what the viewer likes. */ liked: boolean;
@@ -62,11 +94,38 @@ export type Ranked = {
   less?: true;
 };
 
+/** The kinds of suggestion a person can switch off ("Weniger davon", `users.less.kinds`): each is a factor and a reason of its own. */
+export const LESS_KINDS = ['also', 'like', 'trait', 'novel'] as const;
+/** Reasons that are about this viewer, not about the item: what a Place needs to be a pick. */
+export const PERSONAL: readonly string[] = ['follow', 'interest', 'also', 'like', 'trait'];
+const TRAIT_REASON = 1.3; // two learned traits fit fully: enough to be the reason
+
+/**
+ * What else counted, for "Warum sehe ich das?": the factors that spoke for the item and against it, without the one
+ * that is the reason already. The editorial tier is only ever named as a plus: nothing marks an entry as demoted.
+ */
+export function whyOf(factors: Record<Factor, number>, reason?: Reason): { plus: Factor[]; minus: Factor[] } {
+  const rest = FACTORS.filter((key) => key !== reason?.kind);
+  return { plus: rest.filter((key) => factors[key] > 1), minus: rest.filter((key) => factors[key] < 1 && key !== 'tier') };
+}
+
 export const PICK_MIN = 1.2; // a pick needs something that speaks for it
 /** "Weniger davon": a turned-down category halves the fit, as if the entry were one tier lower. A first value, like the others. */
 export const LESS = 0.5;
 const CONTEXT_MAX = 2; // deal × crew × hype × weather × … together: fit stays the main driver
 const RUNNING_AFTER = 30 * MIN;
+const TRAIT = 0.15; // per learned trait that fits (cheap, outdoors, …), up to TRAIT_MAX: below a category, which says more
+const TRAIT_MAX = 0.45;
+const LIKE = 1.25; // resembles a place they like (the description's embedding, convex/embed.ts): just below "others also liked"
+const NOVEL = 1.15;
+const TIRED_FROM = 2; // sessions it was shown in without an open before it starts to count
+const ALSO = 1.3; // "others also liked": as much as "angesagt", below an interest match
+
+/**
+ * How much the way there counts for a Place: ×1.25 next door, ×1 at 2 km, down to ×0.6 from 6 km on. So a place they
+ * would love 1.5 km away beats a so-so one round the corner, but not from across town (owner, 2026-12-17).
+ */
+export const nearness = (meters: number) => (meters <= 2000 ? 1.25 - (0.25 * meters) / 2000 : Math.max(0.6, 1 - (0.4 * (meters - 2000)) / 4000));
 
 /** A weekly quiz is one thing, not a new one every week. */
 export const seenKey = (item: { _id?: string; series?: string | null }) => item.series ?? item._id ?? '';
@@ -77,7 +136,7 @@ export const seenKey = (item: { _id?: string; series?: string | null }) => item.
  * Nothing is ever hidden by it. A **pick** needs quality or fit: a deal or good weather alone is not a recommendation.
  */
 export function rank(item: Rankable, viewer: Viewer): Ranked {
-  if (!fitsAge(item, viewer.age)) return { score: 0, reason: null, pick: false, liked: false };
+  if (!fitsAge(item, viewer.age)) return { score: 0, factors: NEUTRAL, reason: null, pick: false, liked: false };
   const followed = [item.placeId, item.organizerId].some((id) => !!id && !!viewer.follows?.has(id));
   // "Weniger davon": a turned-down category never speaks for the item (not liked, not the reason), it counts against it.
   const wanted = viewer.less ? item.categories.filter((c) => !viewer.less!.categories.includes(c)) : item.categories;
@@ -99,24 +158,46 @@ export function rank(item: Rankable, viewer: Viewer): Ranked {
     const gap = Math.max((item.fitAgeMin ?? 0) - viewer.age, viewer.age - (item.fitAgeMax ?? Infinity), 0);
     age = gap === 0 ? 1.2 : Math.max(0.4, 1 - 0.1 * gap);
   }
+  const on = (kind: (typeof LESS_KINDS)[number]) => !viewer.less?.kinds?.includes(kind);
+  const also = on('also') && !!item.placeId && !!viewer.also?.has(item.placeId);
+  const like = (on('like') && !followed && item.placeId && viewer.like?.[item.placeId]) || undefined;
+  const ignored = viewer.ignored?.[seenKey(item)] ?? 0;
 
-  const merit = tierWeight[item.tier] * interest * age * (followed ? 1.6 : 1) * hypeWeight(item.proof) * (down ? LESS : 1);
-  const context = Math.min(
-    CONTEXT_MAX,
-    (item.deal ? 1.2 : 1) *
-      (item.crew ? 1.5 : 1) *
-      (item.weather === 'rain' ? 0.6 : item.weather === 'sun' ? 1.2 : item.weather === 'cold' ? 0.9 : 1) *
-      // Under 20 the budget is small: free counts more.
-      (item.isFree && viewer.age !== undefined && viewer.age < 20 ? 1.2 : 1) *
-      (item.meters === undefined ? 1 : item.meters <= 1000 ? 1.15 : item.meters > 5000 ? 0.9 : 1),
-  );
-  // Already running: you'd walk in late.
-  const late = item.startsAt !== undefined && viewer.now !== undefined && viewer.now - item.startsAt > RUNNING_AFTER ? 0.6 : 1;
-  const stale = viewer.seen?.has(seenKey(item)) ? 0.5 : 1;
-
-  const score = merit * context * late * stale;
+  // Every signal as one factor (1 = says nothing). The fitted exponents (`viewer.weights`) say how much each counts.
+  const raw: Record<Factor, number> = {
+    tier: tierWeight[item.tier],
+    interest,
+    trait: 1 + Math.min(TRAIT_MAX, TRAIT * (viewer.traits && on('trait') ? traitsOf(item).reduce((sum, key) => sum + (viewer.traits![key] ?? 0), 0) : 0)),
+    age,
+    follow: followed ? 1.6 : 1,
+    also: also ? ALSO : 1,
+    like: like ? LIKE : 1,
+    hype: hypeWeight(item.proof),
+    less: down ? LESS : 1,
+    deal: item.deal ? 1.2 : 1,
+    crew: item.crew ? 1.5 : 1,
+    weather: item.weather === 'rain' ? 0.6 : item.weather === 'sun' ? 1.2 : item.weather === 'cold' ? 0.9 : 1,
+    // Under 20 the budget is small: free counts more.
+    free: item.isFree && viewer.age !== undefined && viewer.age < 20 ? 1.2 : 1,
+    near: item.meters === undefined ? 1 : item.isPlace ? nearness(item.meters) : item.meters <= 1000 ? 1.15 : item.meters > 5000 ? 0.9 : 1,
+    // Learned from everyone's opens: a café in the morning, a bar at night (`learn.ts` "hours"). Places only: an event has its time.
+    hour: (item.isPlace && viewer.part && viewer.hours?.[`${item.categories[0]}|${viewer.part}`]) || 1,
+    // Exploration: a place hardly anyone has been shown gets a few slots, so there is something to learn about it.
+    novel: on('novel') && item.isPlace && item._id && viewer.rare?.has(item._id) ? NOVEL : 1,
+    // Already running: you'd walk in late.
+    late: item.startsAt !== undefined && viewer.now !== undefined && viewer.now - item.startsAt > RUNNING_AFTER ? 0.6 : 1,
+    // A place they follow they have opened, of course: that is no reason to move it down.
+    stale: viewer.seen?.has(seenKey(item)) && !(item.isPlace && followed) ? 0.5 : 1,
+    // Shown on this device in several sessions and never opened: a quiet "no".
+    tired: ignored < TIRED_FROM ? 1 : Math.max(0.5, 0.9 ** (ignored - TIRED_FROM + 1)),
+  };
+  const f = (...keys: Factor[]) => keys.reduce((product, key) => product * raw[key] ** (viewer.weights?.[key] ?? 1), 1);
+  const merit = f('tier', 'interest', 'trait', 'age', 'follow', 'also', 'like', 'hype', 'less');
+  const context = Math.min(CONTEXT_MAX, f('deal', 'crew', 'weather', 'free', 'near', 'hour'));
+  const score = merit * context * f('novel', 'late', 'stale', 'tired');
   return {
     score,
+    factors: raw,
     liked,
     pick: !muted && item.tier !== 'listed' && score >= PICK_MIN && (merit > 1 || !!item.crew),
     ...(down || muted ? { less: true as const } : null),
@@ -124,11 +205,19 @@ export function rank(item: Rankable, viewer: Viewer): Ranked {
       ? { kind: 'follow' }
       : chosen || (learned && taste >= 0.3)
         ? { kind: 'interest', category: (taste >= 0.3 && learned) || chosen! }
-        : item.proof === 'angesagt' || item.proof === 'beliebt'
-          ? { kind: 'hype', level: item.proof }
-          : item.tier === 'highlight'
-            ? { kind: 'tier' }
-            : null,
+        : also
+          ? { kind: 'also' }
+          : like
+            ? { kind: 'like', name: like }
+            : raw.trait >= TRAIT_REASON
+              ? { kind: 'trait' }
+              : item.proof === 'angesagt' || item.proof === 'beliebt'
+                ? { kind: 'hype', level: item.proof }
+                : item.tier === 'highlight'
+                  ? { kind: 'tier' }
+                  : raw.novel > 1
+                    ? { kind: 'novel' }
+                    : null,
   };
 }
 
@@ -146,6 +235,8 @@ export function pickRail<T extends { _id: string; tier: Tier; placeId?: string |
   ranked: (id: string) => Ranked | undefined,
   max: number,
   explore: boolean,
+  /** The place an item counts as "one per place" for, when it is not `placeId` (a feed row carries `place`, a Place is its own). */
+  placeOf: (item: T) => string | null | undefined = (item) => item.placeId,
 ): { item: T; reason: Reason }[] {
   const best = items
     .map((item) => ({ item, r: ranked(item._id) }))
@@ -154,9 +245,10 @@ export function pickRail<T extends { _id: string; tier: Tier; placeId?: string |
   const places = new Map<string, number>();
   const categories = new Map<string, number>();
   const fits = ({ item }: { item: T }) =>
-    (!item.placeId || (places.get(item.placeId) ?? 0) < PER_PLACE) && (categories.get(item.categories[0] ?? '') ?? 0) < PER_CATEGORY;
+    (places.get(placeOf(item) ?? '') ?? 0) < PER_PLACE && (categories.get(item.categories[0] ?? '') ?? 0) < PER_CATEGORY;
   const take = ({ item }: { item: T }) => {
-    if (item.placeId) places.set(item.placeId, (places.get(item.placeId) ?? 0) + 1);
+    const place = placeOf(item);
+    if (place) places.set(place, (places.get(place) ?? 0) + 1);
     categories.set(item.categories[0] ?? '', (categories.get(item.categories[0] ?? '') ?? 0) + 1);
   };
 

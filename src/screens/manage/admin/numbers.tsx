@@ -254,7 +254,7 @@ export function AdminNumbers() {
   const go = (path: string) => () => router.push(path as Href);
 
   return (
-    <AdminScreen title={t('manage.admin.nav.numbers')} section="numbers" hero>
+    <AdminScreen title={t('manage.admin.nav.numbers')} section="numbers" broad>
       {!overview || !pulse ? (
         <PageSkeleton />
       ) : (

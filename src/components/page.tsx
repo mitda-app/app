@@ -5,6 +5,7 @@ import { ScrollView, useWindowDimensions, View, type ScrollViewProps, type Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WithAppBanner } from '@/components/app-banner';
+import { LinkFoot, useLinkFrame } from '@/components/link-frame';
 import { Swap } from '@/components/motion';
 import { ScreenMessage } from '@/components/screen-state';
 import { titleBreak } from '@/components/screen-title';
@@ -112,9 +113,11 @@ export function Page({
   // iOS adds the home indicator itself (`automatic`); Android draws edge to edge, so the end clears the navigation bar here.
   const insets = useSafeAreaInsets();
   const bottom = os === 'ios' ? 0 : insets.bottom;
+  // Opened cold from a link (web): the page's top is `LinkTop`, so the empty bar goes.
+  const framed = useLinkFrame();
   return (
     <ThemedView style={{ flex: 1 }}>
-      {title || os === 'web' ? <Stack.Screen options={{ ...(title && { title }), ...header }} /> : null}
+      {title || os === 'web' ? <Stack.Screen options={{ ...(title && { title }), ...header, ...(os === 'web' && { headerShown: !framed }) }} /> : null}
       <WithAppBanner>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -123,6 +126,7 @@ export function Page({
           contentContainerStyle={[pageContent, { paddingBottom: pageBottom + bottom }]}>
           {subtitle ? <ThemedText tone="secondaryLabel">{subtitle}</ThemedText> : null}
           {children}
+          <LinkFoot next />
         </ScrollView>
       </WithAppBanner>
     </ThemedView>

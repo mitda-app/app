@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget, type icons } from '@/constants/theme';
+import { colors, radius, space, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** `ok`: we have it. `missing`: nobody gave it. `guess`: a source or the model said so, nobody checked. `waiting`: a venue's change waits for review. */
@@ -57,7 +57,8 @@ export function Facts({ children }: { children: ReactNode }) {
  * `onPress` it goes somewhere (its editor) and says so with the row's chevron; without, it only says what is there.
  * `open`: what it opens shows right now (a caller's own detail). `origin`: who or what set it, in a word ("KI"), or
  * why it is missing ("Quelle hatte nichts"); it follows the label. `wide`: a row of its own with up to `lines` lines
- * (a description, tags). An `ok` cell is calm; a missing one is dashed, a guess and a waiting one are outlined.
+ * (a description, tags). An `ok` cell is calm; a missing one is as calm and says what a tap does in the action's colour
+ * (no dashed outline: owner, 2026-12-13); a guess and a waiting one are outlined.
  * `icon`: a cell that is not a fact somebody fills in (a date, the last change, a result) leads with its own glyph
  * instead of the state's mark, and its state is not read out: the outline alone sets it off.
  */
@@ -82,6 +83,7 @@ export function Fact({
   open?: boolean;
   onPress?: () => void;
 }) {
+  const brand = useBrand();
   const missing = state === 'missing';
   const style = {
     flexGrow: 1,
@@ -95,15 +97,15 @@ export function Fact({
     borderRadius: radius.md,
     borderCurve: 'continuous',
     borderWidth: 1,
-    borderStyle: missing && !open ? 'dashed' : 'solid',
-    // Only what a person set or confirmed is calm: everything else has an outline, so the open work shows at a glance.
-    borderColor: open ? colors.label : state === 'ok' ? 'transparent' : colors.tertiaryLabel,
-    backgroundColor: missing ? 'transparent' : colors.fill,
+    // What a person set is calm, and so is what nobody gave yet (its blue words are the sign). A guess and a waiting
+    // change have an outline, so what still needs a look shows at a glance.
+    borderColor: open ? colors.label : state === 'ok' || missing ? 'transparent' : colors.tertiaryLabel,
+    backgroundColor: colors.fill,
   } as const;
   const body = (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <Icon name={icon ?? MARK[state]} size="inline" color={colors.secondaryLabel} />
+        <Icon name={icon ?? MARK[state]} size="inline" color={missing && onPress ? brand.accent : colors.secondaryLabel} />
         <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={2} style={{ flex: 1 }}>
           {origin ? `${label} · ${origin}` : label}
         </ThemedText>
@@ -112,7 +114,7 @@ export function Fact({
       </View>
       {/* A live value that changes while you look at it cross-fades. */}
       <Swap id={value}>
-        <ThemedText variant="label" numberOfLines={lines}>
+        <ThemedText variant="label" tone={missing && onPress ? 'accent' : 'label'} numberOfLines={lines}>
           {value}
         </ThemedText>
       </Swap>

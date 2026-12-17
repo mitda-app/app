@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -7,6 +8,15 @@ import { colors, control, radius, space, type, useBrand } from '@/constants/them
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
+
+let wanted = false;
+/** The desk rail's field leads to Suche: the real field takes the cursor once its tab is up. */
+export const wantSearchFocus = () => {
+  // Suche already open: its field is there and takes the cursor now. Otherwise when the tab comes up (below).
+  const field = document.querySelector<HTMLElement>('[data-search-field]');
+  field?.focus();
+  wanted = document.activeElement !== field;
+};
 
 /**
  * The search tab's field on Android and web, pinned under the title (`TitledScreen`'s `below`): the M3 search bar (a
@@ -17,6 +27,13 @@ const os = process.env.EXPO_OS;
 export function SearchField({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) {
   const brand = useBrand();
   const [focused, setFocused] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (wanted) input.current?.focus();
+      wanted = false;
+    }, []),
+  );
   return (
     <View
       // Not on Android: its native views have no `search` role and log an error for it.
@@ -37,6 +54,7 @@ export function SearchField({ value, onChangeText }: { value: string; onChangeTe
       {os === 'web' ? <style>{'[data-search-field]::-webkit-search-cancel-button { display: none; }'}</style> : null}
       <Icon name="search" color={colors.secondaryLabel} />
       <TextInput
+        ref={input}
         value={value}
         onChangeText={onChangeText}
         placeholder={t('search.placeholder')}

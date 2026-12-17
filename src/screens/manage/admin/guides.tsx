@@ -5,7 +5,6 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -14,7 +13,7 @@ import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, ListRow, Section, useLeaveGuard, type BadgeSpec } from '@/components/form';
 import { Photo } from '@/components/media';
-import { Appear, slide } from '@/components/motion';
+import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
@@ -28,10 +27,10 @@ import { errorCode, errorKey, errorText } from '@/utils/manage-error';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
-import { Actions, DangerButton, NotFound } from '../page';
+import { AddRow, DangerButton, NotFound, Submit as InlineSubmit } from '../page';
 import { useRowAction } from './actions';
 import { authorPath, isStale, moved, paneOf } from './guides-model';
-import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, MoreRow, StaggerRow, Submit, ThumbIcon, useSelection, useShown, useWide, type PaneProps } from './panes';
+import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, useWide, type PaneProps } from './panes';
 import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Lists = FunctionReturnType<typeof api.guides.adminList>;
@@ -50,7 +49,6 @@ const errorOf = (e: unknown) => g(`error.${errorKey(errorCode(e))}`, { defaultVa
 
 const STATE_ICON = { draft: 'edit', published: 'check' } as const;
 const statusBadge = (status: Status): BadgeSpec => ({ label: g(`status.${status}`), tone: 'muted' });
-const grow = { flexGrow: 1 } as const;
 const padded = { padding: space.lg, gap: space.md } as const;
 
 /** An author's portrait at a row's leading size, the shape of `ThumbIcon` (which stands in when there is none). */
@@ -118,6 +116,7 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
 
   return (
     <>
+      <PaneHead title={guide?.title || g('new')} />
       {guide && address ? (
         // What saves at once stands apart from the form below, which waits for its Save.
         <Section footer={published ? undefined : g('draftAddress')}>
@@ -183,39 +182,34 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
         onAdd={(c) => setEntries([...entries, { ...pickOf(c), why: '' }])}
       />
 
-      <Submit label={t(published ? 'common.save' : 'manage.admin.saveDraft')} busy={busy} disabled={!valid || !dirty} error={error} note={valid ? undefined : g('needs')} onPress={() => commit(undefined, t('manage.admin.saved'))} />
-      {/* Glides down when the save's error line appears above it. */}
-      <Animated.View layout={slide}>
-        <Actions>
-          {published && guide ? (
-            <Button variant="tonal" label={g('unpublish')} disabled={busy || !valid} style={grow} onPress={() => commit((guideId) => setStatus({ guideId, status: 'draft' }), g('unpublished'))} />
-          ) : (
-            <Button variant="tonal" icon="eye" label={g('publish')} disabled={busy || !valid} style={grow} onPress={() => commit((guideId) => setStatus({ guideId, status: 'published' }), g('publishedDone'))} />
-          )}
-          {guide ? (
-            <Button
-              variant="plain"
-              tone="destructive"
-              icon="trash"
-              label={g('delete')}
-              disabled={busy}
-              style={grow}
-              onPress={() =>
-                confirm({
-                  title: g('deleteConfirm', { name: guide.title }),
-                  body: g('deleteBody'),
-                  action: g('delete'),
-                  onConfirm: async () => {
-                    if (!(await run(() => remove({ guideId: guide._id }), g('deleted')))) return;
-                    allow();
-                    done(true);
-                  },
-                })
-              }
-            />
-          ) : null}
-        </Actions>
-      </Animated.View>
+      {guide ? (
+        <DangerButton
+          label={g('delete')}
+          onPress={() =>
+            confirm({
+              title: g('deleteConfirm', { name: guide.title }),
+              body: g('deleteBody'),
+              action: g('delete'),
+              onConfirm: async () => {
+                if (!(await run(() => remove({ guideId: guide._id }), g('deleted')))) return;
+                allow();
+                done(true);
+              },
+            })
+          }
+        />
+      ) : null}
+
+      {/* The blue button is always the step that puts it in front of people; what is out already, it saves. */}
+      {published && guide ? (
+        <Submit label={t('common.save')} busy={busy} disabled={!valid || !dirty} error={error} note={valid ? undefined : g('needs')} onPress={() => commit(undefined, t('manage.admin.saved'))}>
+          <Button variant="tonal" label={g('unpublish')} disabled={busy || !valid} onPress={() => commit((guideId) => setStatus({ guideId, status: 'draft' }), g('unpublished'))} />
+        </Submit>
+      ) : (
+        <Submit icon="eye" label={g('publish')} busy={busy} disabled={!valid} error={error} note={valid ? undefined : g('needs')} onPress={() => commit((guideId) => setStatus({ guideId, status: 'published' }), g('publishedDone'))}>
+          <Button variant="tonal" label={t('manage.admin.saveDraft')} disabled={busy || !valid || !dirty} onPress={() => commit(undefined, t('manage.admin.saved'))} />
+        </Submit>
+      )}
     </>
   );
 }
@@ -273,6 +267,7 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
 
   return (
     <>
+      <PaneHead title={author?.name || g('newAuthor')} />
       <Section footer={house ? g('author.houseHint') : undefined}>
         {house ? <ListRow icon="group" title={stored.name} subtitle={g('houseRole')} /> : <Field label={g('author.name')} value={name} onChangeText={setName} maxLength={60} />}
         {house ? null : <Field label={g('author.role')} hint={g('author.roleHint')} value={role} onChangeText={setRole} maxLength={60} />}
@@ -286,11 +281,11 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
               <Portrait uri={preview} />
             </Appear>
           ) : null}
-          <Submit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={uploading} disabled={busy} error={picture.error}>
+          <InlineSubmit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={uploading} disabled={busy} error={picture.error}>
             <ThemedText variant="caption" tone="secondaryLabel">
               {t('manage.shell.image.uploadHint')}
             </ThemedText>
-          </Submit>
+          </InlineSubmit>
         </View>
         {preview ? (
           <DangerButton
@@ -309,15 +304,9 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
           {g('error.inUse')}
         </ThemedText>
       ) : (
-        <Animated.View layout={slide}>
-          <Actions>
-            <Button
-              variant="plain"
-              tone="destructive"
-              icon="trash"
-              label={g('author.delete')}
-              disabled={busy}
-              onPress={() =>
+        <DangerButton
+          label={g('author.delete')}
+          onPress={() =>
                 confirm({
                   title: g('deleteConfirm', { name: author.name }),
                   body: g('author.deleteBody'),
@@ -329,9 +318,7 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
                   },
                 })
               }
-            />
-          </Actions>
-        </Animated.View>
+        />
       )}
     </>
   );
@@ -400,12 +387,12 @@ function List({ initial }: { initial?: string }) {
         <ListSkeleton rows={4} />
       ) : (
         <>
-          {lists.guides.length === 0 ? <Message icon="list" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} /> : <GuideRows guides={lists.guides} selected={selected} open={open} />}
+          {lists.guides.length === 0 ? <Message icon="calm-blob" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} /> : <GuideRows guides={lists.guides} selected={selected} open={open} />}
           <Section title={g('authors')} footer={lists.authors.some((a) => a.house) ? undefined : g('houseLater')}>
             {lists.authors.map((a) => (
               <ListRow key={a._id} leading={<Portrait uri={a.image} />} title={a.name} subtitle={a.house ? g('houseRole') : a.role} selected={selected === authorPath(a._id)} onPress={() => open(authorPath(a._id))} />
             ))}
-            <ListRow leading={<ThumbIcon icon="add" />} title={g('newAuthor')} accessory="add" onPress={() => open(authorPath('new'))} />
+            <AddRow label={g('newAuthor')} onPress={() => open(authorPath('new'))} />
           </Section>
         </>
       )}

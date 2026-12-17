@@ -12,9 +12,11 @@ import { cubicBezier, Easing, useReducedMotion } from 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-import { brandArt, brandPalette, brandSurface, canvas, categoryColors, onSoft, posterPalette, signColors } from './palette';
+import { brandArt, brandPalette, brandSurface, canvas, categoryColors, lightColors, onSoft, posterPalette, signColors } from './palette';
 
-export { brandArt, brandSurface, categoryColors, onSoft, signColors };
+export { brandArt, brandSurface, categoryColors, lightColors, onSoft, signColors };
+/** A state as a traffic light: `ok` green, `wait` yellow, `act` red (`ThumbIcon` `light`). */
+export type Light = keyof typeof lightColors;
 
 const ios = process.env.EXPO_OS === 'ios';
 const web = process.env.EXPO_OS === 'web';
@@ -279,6 +281,8 @@ const providerWeb = (provider: keyof typeof providerPalette): ProviderColors => 
   const vars = cssVars(provider, providerPalette[provider].light);
   return { light: vars, dark: vars };
 };
+/** The same colours for a button pinned to one scheme (on the ink base of a poster): plain values on the web too. */
+export const providerFixed: Record<keyof typeof providerPalette, ProviderColors> = providerPalette;
 export const providerButton: Record<keyof typeof providerPalette, ProviderColors> = web ? { apple: providerWeb('apple'), google: providerWeb('google') } : providerPalette;
 
 /** Interest stickers sit slightly crooked; a picked one straightens up. */
@@ -637,7 +641,7 @@ export const MaxWideWidth = 1240;
  * height in a form. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
  * loading heading and of a row's two lines.
  */
-export const manageLayout = { nav: 200, list: 420, side: 330, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+export const manageLayout = { nav: 200, list: 420, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
 /** The sign page of Mein Place (screens/manage/door-sign.tsx): the well's fixed height, and the A4 and A6 sheets' widths in it. */
 export const signPreview = { well: 274, door: 182, table: 138 } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
@@ -714,26 +718,40 @@ export const control = { sm: touchTarget - space.sm, md: touchTarget, lg: touchT
 export const photoBackdrop = { blur: 24, zoom: 1.2 } as const;
 /**
  * Home-screen widgets (src/widgets/card.ios.tsx), as plain values: the widget runtime can't read the theme. Without a
- * photo the card is the poster pair (flamingo and ink, swapped in dark); on a photo the text is white on an ink scrim.
- * `face`: a crew member's circle.
+ * photo the card is the poster pair (flamingo and ink, swapped in dark) or the entry's brand art; on a photo the text
+ * is white on an ink scrim. Colours with alpha are written as hex, the only form the widget runtime takes.
+ * `bubble`: behind a person's picture (`brandSurface.card` on flamingo and on brand art, the dark `accentContainer` on ink).
+ * `credit`: the photo credit's chip (`brandArt.credit.bg`). `face`, `overlap`, `ring`: people's pictures, as `AvatarStack` draws them.
+ * `tile`: medium's photo beside the text. `pane`: medium's lead beside the programme. `mark`, `icon`: a card's large sign and a line's small one.
  */
 export const widgetPaint = {
-  light: { bg: brandSurface.flamingo, fg: brandSurface.ink },
-  dark: { bg: brandSurface.ink, fg: brandSurface.flamingo },
+  light: { bg: brandSurface.flamingo, fg: brandSurface.ink, bubble: '#FFFFFF8C' },
+  dark: { bg: brandSurface.ink, fg: brandSurface.flamingo, bubble: brandPalette.dark.accentContainer },
+  artBubble: '#FFFFFF8C',
   deal: brandSurface.plum,
   onDeal: brandPalette.light.onDeal,
   onPhoto: brandPalette.light.onDeal,
   scrim: ['#2A0A1E33', '#2A0A1EE0'],
+  credit: '#0000008C',
   quiet: 0.8,
   pad: space.lg,
   gap: space.sm,
   tight: space.xxs,
-  face: 24,
+  face: avatar.size,
+  overlap: avatar.overlap,
+  ring: avatar.ring,
+  tile: { width: 132, radius: radius.lg },
+  pane: 158,
+  // `iconSize.hero`, and a step under `inline` beside caption text; `iconSize` is declared further down.
+  mark: 28,
+  icon: 14,
 } as const;
 /** The framing editor (src/screens/manage/photo-crop.tsx): the photo is at most `maxHeight` tall, the focus ring `ring` wide, a screen reader moves the focus by `step`. */
 export const photoCrop = { maxHeight: 360, ring: 32, step: 0.1 } as const;
 
 export const duration = { press: 120, small: 180, enter: 250, image: 200, hold: 1200, toast: 4000, toastUndo: 8000 } as const;
+/** Setup's ending ("Lena ist mitda."): how long the moment stands alone before the one question rises under it. */
+export const moment = { alone: 1400 } as const;
 
 /**
  * How far content travels when it comes in place of other content (`Swap`). `text`: a label, count or subtitle rises this far.
@@ -819,22 +837,64 @@ export const float = { ms: 4800, rise: 5, sway: 2, tilt: 2.5 } as const;
 export const blob = {
   box: { w: 416, h: 406 },
   color: {
-    // A square's default circle reaches its corners: 71 % is the edge of the box.
-    halo: 'radial-gradient(circle, rgba(190, 215, 252, 0.85) 0%, rgba(190, 215, 252, 0.6) 40%, rgba(190, 215, 252, 0.3) 55%, rgba(190, 215, 252, 0) 71%)',
-    // On a dark ground the pale glow reads as fog: a deeper blue, fainter.
-    haloDark: 'radial-gradient(circle, rgba(96, 150, 245, 0.55) 0%, rgba(96, 150, 245, 0.35) 40%, rgba(96, 150, 245, 0.15) 55%, rgba(96, 150, 245, 0) 71%)',
-    // The default circle reaches the farthest corner; the stops are Rive's, scaled onto that radius.
-    body: 'radial-gradient(circle at 65% 34%, #E8F8FF 0%, #CAEBFE 34%, #9FD3F9 59%, #6C9FE2 76%)',
-    hand: 'radial-gradient(circle at 59% 39%, #E2F2FF 0%, #B9DAFA 38%, #6F9ADF 69%)',
     shine: '#F1FBFD',
     shineGlow: '0 0 12px 3px rgba(255, 255, 255, 0.55)',
-    face: '#8CC8F8',
     // A circle's default gradient reaches its corners: 71 % is the edge, as for the halo.
     ground: 'radial-gradient(circle, rgba(40, 70, 140, 0.3) 0%, rgba(40, 70, 140, 0.16) 40%, rgba(40, 70, 140, 0) 70%)',
     groundDark: 'radial-gradient(circle, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.25) 40%, rgba(0, 0, 0, 0) 70%)',
     // Clear soap, lit from the upper left, its rim a little bluer.
     bubble: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95) 0%, rgba(225, 243, 255, 0.55) 22%, rgba(170, 212, 250, 0.4) 50%, rgba(120, 175, 240, 0.7) 70%)',
   },
+  /**
+   * The three friends on one rig: what differs is the colours, the eyes (`r`: the left eye's corners, top left, top
+   * right, bottom left, bottom right; the right eye mirrors it; `slant`: radians, the left eye's turn) and the mouth's
+   * size. Only the blue one has hands; the other two bring one out for a high-five.
+   * `halo`: a square's default circle reaches its corners, so 71 % is the edge of the box; on a dark ground the pale
+   * glow reads as fog, so `haloDark` is deeper and fainter. `body`: the stops are the Rive sketch's, scaled onto the
+   * radius of the default circle, which reaches the farthest corner.
+   */
+  friend: {
+    blue: {
+      halo: 'radial-gradient(circle, rgba(190, 215, 252, 0.85) 0%, rgba(190, 215, 252, 0.6) 40%, rgba(190, 215, 252, 0.3) 55%, rgba(190, 215, 252, 0) 71%)',
+      haloDark: 'radial-gradient(circle, rgba(96, 150, 245, 0.55) 0%, rgba(96, 150, 245, 0.35) 40%, rgba(96, 150, 245, 0.15) 55%, rgba(96, 150, 245, 0) 71%)',
+      body: 'radial-gradient(circle at 65% 34%, #E8F8FF 0%, #CAEBFE 34%, #9FD3F9 59%, #6C9FE2 76%)',
+      hand: 'radial-gradient(circle at 59% 39%, #E2F2FF 0%, #B9DAFA 38%, #6F9ADF 69%)',
+      face: '#8CC8F8',
+      eyes: { w: 18, h: 12, r: [6, 6, 3, 3], slant: 0 },
+      mouth: { sx: 1, sy: 1 },
+      hands: true,
+    },
+    // The calm one: round eyes, a small smile.
+    teal: {
+      halo: 'radial-gradient(circle, rgba(143, 227, 212, 0.85) 0%, rgba(143, 227, 212, 0.6) 40%, rgba(143, 227, 212, 0.3) 55%, rgba(143, 227, 212, 0) 71%)',
+      haloDark: 'radial-gradient(circle, rgba(60, 190, 170, 0.5) 0%, rgba(60, 190, 170, 0.32) 40%, rgba(60, 190, 170, 0.14) 55%, rgba(60, 190, 170, 0) 71%)',
+      body: 'radial-gradient(circle at 65% 34%, #9FFBF4 0%, #6DF9F0 34%, #52DDCD 59%, #46BBA8 76%)',
+      hand: 'radial-gradient(circle at 59% 39%, #D2FFFA 0%, #7FEFE2 38%, #46BBA8 69%)',
+      face: '#43B3AB',
+      eyes: { w: 17, h: 17, r: [8.5, 8.5, 8.5, 8.5], slant: 0 },
+      mouth: { sx: 0.7, sy: 0.55 },
+      hands: false,
+    },
+    // The cheeky one: eyes slanted in towards a wide grin.
+    pink: {
+      halo: 'radial-gradient(circle, rgba(237, 187, 214, 0.85) 0%, rgba(237, 187, 214, 0.6) 40%, rgba(237, 187, 214, 0.3) 55%, rgba(237, 187, 214, 0) 71%)',
+      haloDark: 'radial-gradient(circle, rgba(225, 110, 170, 0.5) 0%, rgba(225, 110, 170, 0.32) 40%, rgba(225, 110, 170, 0.14) 55%, rgba(225, 110, 170, 0) 71%)',
+      body: 'radial-gradient(circle at 65% 34%, #FEDDF4 0%, #FDCAF0 34%, #EB9AD0 59%, #CE78A8 76%)',
+      hand: 'radial-gradient(circle at 59% 39%, #FFEAF8 0%, #F5B5E0 38%, #CE78A8 69%)',
+      face: '#D774AB',
+      eyes: { w: 21, h: 12, r: [3, 10, 10, 6], slant: 0.5 },
+      mouth: { sx: 1.15, sy: 0.95 },
+      hands: false,
+    },
+  },
+  /**
+   * Two friends a hand apart (`BlobDuo`): `gap` is how far the right one's box starts after the left one's, so their
+   * hands meet at `clap.hit` ms into `clapR` and `clapL`; the spark flies out from `spark.x`/`y` in the left one's box.
+   */
+  duo: { gap: 309 },
+  clap: { hit: 330 },
+  // Yellow: it shows on the flamingo poster, on the site's night poster and on either canvas.
+  spark: { x: 362, y: 253, rays: 6, r: 52, w: 12, h: 34, color: '#FFD84C', from: 0.5, to: 1.3, turn: 0.35, ms: 380 },
   // Centre of the rig (the body's foot) in the box; everything on the body is placed from there.
   rig: { x: 208, y: 311 },
   halo: { x: 208, y: 208, d: 416 },
@@ -868,7 +928,8 @@ export const blob = {
    * a key to the same value. Parts: `armL`/`armR` (radians, about the shoulder; up is + for the left, − for the right),
    * `reachL`/`reachR` (the hand out along the arm), `lean` (radians), `hop` (up is −), `sqx`/`sqy` (squash and
    * stretch), `happy` (0–1, the eyes squeezed into a smile), `mouthX`/`mouthY` (1 = the smile; − flips it to a frown),
-   * `lookX`/`lookY` (the face), `eyeX`/`eyeY` (the blink), `sleepy` (0–1). Every act ends where the part rests.
+   * `lookX`/`lookY` (the face), `eyeX`/`eyeY` (the blink), `sleepy` (0–1), `showL`/`showR` (0–1: the hand a friend
+   * without hands brings out). Every act ends where the part rests.
    */
   acts: {
     blink: {
@@ -967,6 +1028,32 @@ export const blob = {
       mouthX: [[1.35, 200], [0.8, 200], [1.35, 200], [0.9, 200], [1, 300]],
       sqx: [[1.03, 400], [1, 700]],
     },
+    // The high-five to a friend on his right: leans away, swings the hand in level with his middle (it meets the
+    // other's at `clap.hit`), bounces off it and hops, delighted. `clapL` is its mirror.
+    clapR: {
+      lean: [[-0.05, 150, 'in'], [0.09, 180, 'out'], [0.01, 170], [0.03, 170], [0, 300]],
+      armR: [[0.3, 150, 'in'], [-0.79, 180, 'out'], [-0.6, 120], [-0.66, 250], [0, 370]],
+      reachR: [[0, 150], [12, 180, 'out'], [8, 120], [8, 250], [0, 370]],
+      showR: [[1, 100, 'out'], [1, 640], [0, 330, 'in']],
+      hop: [[0, 200], [-9, 130, 'out'], [0, 120, 'in'], [-10, 180, 'out'], [0, 170, 'in']],
+      sqy: [[0.95, 150, 'in'], [1.04, 180, 'out'], [0.95, 120, 'out'], [1.04, 180, 'in'], [0.96, 200, 'out'], [1, 200]],
+      sqx: [[1.03, 150, 'in'], [0.98, 180, 'out'], [1.04, 120, 'out'], [0.97, 180, 'in'], [1.03, 200, 'out'], [1, 200]],
+      happy: [[0, 330], [1, 80, 'out'], [1, 450], [0, 250]],
+      mouthY: [[1, 330], [1.35, 80], [1.35, 450], [1, 250]],
+      lookX: [[7, 170, 'dart'], [7, 560], [0, 300]],
+    },
+    clapL: {
+      lean: [[0.05, 150, 'in'], [-0.09, 180, 'out'], [-0.01, 170], [-0.03, 170], [0, 300]],
+      armL: [[-0.3, 150, 'in'], [0.79, 180, 'out'], [0.6, 120], [0.66, 250], [0, 370]],
+      reachL: [[0, 150], [12, 180, 'out'], [8, 120], [8, 250], [0, 370]],
+      showL: [[1, 100, 'out'], [1, 640], [0, 330, 'in']],
+      hop: [[0, 200], [-9, 130, 'out'], [0, 120, 'in'], [-10, 180, 'out'], [0, 170, 'in']],
+      sqy: [[0.95, 150, 'in'], [1.04, 180, 'out'], [0.95, 120, 'out'], [1.04, 180, 'in'], [0.96, 200, 'out'], [1, 200]],
+      sqx: [[1.03, 150, 'in'], [0.98, 180, 'out'], [1.04, 120, 'out'], [0.97, 180, 'in'], [1.03, 200, 'out'], [1, 200]],
+      happy: [[0, 330], [1, 80, 'out'], [1, 450], [0, 250]],
+      mouthY: [[1, 330], [1.35, 80], [1.35, 450], [1, 250]],
+      lookX: [[-7, 170, 'dart'], [-7, 560], [0, 300]],
+    },
     // Touching down after he falls or hops in.
     land: {
       sqy: [[0.78, 90, 'out'], [1.08, 170], [0.97, 140], [1, 160]],
@@ -975,7 +1062,7 @@ export const blob = {
       armR: [[0.35, 90, 'out'], [-0.2, 200], [0, 260]],
     },
   },
-  size: { illustration: 168, card: 120, visit: 104, toast: 56 },
+  size: { illustration: 168, duo: 150, card: 120, visit: 104, toast: 56 },
 } as const;
 
 /** Swiping a dismissible card away (MOTION.md §4): past this share of its width, or flung faster than this (pt/s). */

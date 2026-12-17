@@ -4,24 +4,22 @@ import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Doc } from '@convex/_generated/dataModel';
+import { Button } from '@/components/button';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
-import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
-import { colors, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
-import { copyLink } from '@/utils/share';
 
 import { CATEGORIES as ALL_CATEGORIES, VENUE_KINDS } from '@/utils/categories';
 import { PLACE_PRESETS, presetOf } from '@/utils/presets';
 import { DescriptionField } from './description';
 import { PlaceTile } from './facts/place';
 import { LinksSection } from './links';
-import { InfoCard, NotFound, Page, PageSkeleton, SegmentedRow } from './page';
+import { Block, Hero, InfoCard, NotFound, Page, PageSkeleton, SegmentedRow, ThumbIcon } from './page';
 import { VenueReports } from './reports';
 
 // The lists of both place forms (this one and the admin's, admin/place.tsx), and the event forms' (content/shared.tsx).
@@ -101,12 +99,14 @@ export function usePlaceFields(place: Fields | undefined, name: string, pending 
  */
 export function ManagePlace({ org, id }: { org: string; id?: string }) {
   const router = useRouter();
+  const shareLink = useShareLink();
   const places = useQuery(api.manage.places, { organizerId: org });
   const [picked, setPicked] = useState(id);
   const title = t('manage.shell.tab.place');
   if (!places) {
     return (
-      <Page title={title}>
+      <Page title="">
+        <Hero title={title} />
         <PageSkeleton />
         <PageSkeleton />
       </Page>
@@ -114,50 +114,60 @@ export function ManagePlace({ org, id }: { org: string; id?: string }) {
   }
   // An address with an id that is not (or no longer) one of this venue's places says so instead of showing another one.
   const placeId = picked ?? (places[0]?._id as string | undefined);
-  const known = places.some((p) => p._id === placeId);
+  const place = places.find((p) => p._id === placeId);
   const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href);
+  const live = place?.status === 'published';
+  const publicPath = `/p/${placeId}`;
   return (
-    <Page title={title}>
+    <Page title="">
+      {/* The Place's own name is the title; how guests see it is one tap away, right under it. */}
+      <Hero title={place ? `${place.name}.` : title} line={place ? t(live ? 'manage.shell.placeTab.live' : 'manage.shell.notPublic') : undefined}>
+        {place && live ? (
+          <>
+            <Button variant="tonal" icon="eye" label={t('manage.shell.placeTab.view')} onPress={() => router.push(publicPath as Href)} />
+            <Button variant="tonal" icon="share" label={t('manage.shell.placeTab.share')} onPress={() => shareLink(publicPath, place.name, t('manage.shell.linkCopied'))} />
+          </>
+        ) : null}
+      </Hero>
       {places.length > 1 ? (
         <Section>
-          <ChoiceChips single options={places.map((p) => ({ value: p._id as string, label: p.name }))} value={known && placeId ? [placeId] : []} onChange={([next]) => (next ? setPicked(next) : undefined)} />
+          <ChoiceChips single options={places.map((p) => ({ value: p._id as string, label: p.name }))} value={place && placeId ? [placeId] : []} onChange={([next]) => (next ? setPicked(next) : undefined)} />
         </Section>
       ) : null}
-      {placeId && known ? (
+      {placeId && place ? (
         // Another place: the page cross-fades instead of rewriting itself cell by cell.
         <Swap id={placeId} style={{ gap: space.xl }}>
           <OnePlace org={org} placeId={placeId} />
         </Swap>
       ) : places.length === 0 ? (
-        <Message icon="store" title={t('manage.shell.noPlaceTitle')} body={t('manage.shell.noPlace')} action={{ label: t('manage.shell.tab.messages'), onPress: go('messages') }} />
+        <Message icon="calm-blob" title={t('manage.shell.noPlaceTitle')} body={t('manage.shell.noPlace')} action={{ label: t('manage.shell.tab.messages'), onPress: go('messages') }} />
       ) : (
         <NotFound back={title} onBack={() => router.replace(`/manage/${org}/place` as Href)} />
       )}
       {/* What guests reported about this venue's places and events; a row opens the item. */}
       <VenueReports org={org} />
-      <Section>
-        <ListRow icon="group" title={t('manage.shell.team')} subtitle={t('manage.shell.teamHint')} onPress={go('team')} />
-        <ListRow icon="costs" title={t('manage.costs.recap.row')} subtitle={t('manage.costs.recap.rowHint')} onPress={() => router.push(`/manage/${org}/costs` as Href, { withAnchor: true })} />
-        <ListRow icon="help" title={t('manage.shell.journey.guide')} onPress={go('guide')} />
-      </Section>
+      <Block title={t('manage.shell.team')}>
+        <Section>
+          <ListRow leading={<ThumbIcon icon="group" family="green" />} title={t('manage.shell.team')} subtitle={t('manage.shell.teamHint')} onPress={go('team')} />
+        </Section>
+      </Block>
+      <Block title={t('manage.shell.placeTab.know')}>
+        <Section>
+          <ListRow leading={<ThumbIcon icon="help" family="blue" />} title={t('manage.shell.journey.guide')} onPress={go('guide')} />
+          <ListRow leading={<ThumbIcon icon="costs" family="yellow" />} title={t('manage.costs.recap.row')} subtitle={t('manage.costs.recap.rowHint')} onPress={() => router.push(`/manage/${org}/costs` as Href, { withAnchor: true })} />
+        </Section>
+      </Block>
     </Page>
   );
 }
 
-/** One place of the venue: a rejected change with its reason on top, the tile, then everything around it. */
+/** One place of the venue: a rejected change with its reason on top, its profile as a tile of fact cells, then its pages on the web and Presse & Posts. */
 function OnePlace({ org, placeId }: { org: string; placeId: string }) {
   const router = useRouter();
-  const toast = useToast();
-  const shareLink = useShareLink();
   // Status, name and the reason of a rejected change. The cells load themselves (`facts.place`) and stay live.
   const place = useQuery(api.manage.place, { organizerId: org, placeId });
   if (!place) return <PageSkeleton />;
-  const publicPath = `/p/${place._id}`;
-  const share = () => shareLink(publicPath, place.name, t('manage.shell.linkCopied'));
-  const copy = async () => {
-    await copyLink(publicPath);
-    toast.show(t('manage.shell.linkCopied'));
-  };
+  const live = place.status === 'published';
   return (
     <>
       {/* The reason stays until the next name, address or description change is sent in. */}
@@ -170,34 +180,30 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
           hint={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedCell')}
         />
       ) : null}
-      <PlaceTile placeId={placeId} />
-      {place.status === 'published' ? (
+      <Block title={t('manage.shell.placeTab.profile')}>
+        <PlaceTile placeId={placeId} />
+      </Block>
+      <Block title={t('manage.shell.placeTab.web')} hint={live ? undefined : t('manage.shell.notPublicHint')}>
         <Section>
-          <ListRow icon="eye" title={t('manage.shell.viewPublic')} href={publicPath as Href} />
-          <ListRow icon="share" title={t('manage.shell.sharePublic')} onPress={share} />
-          <ListRow icon="copy" title={t('manage.shell.copyPublic')} onPress={copy} />
-          {/* The link page for the bio, mitda.de/@handle (link-page.tsx). */}
-          <ListRow icon="link" title={t('manage.link.row')} subtitle={t('manage.link.rowHint')} onPress={() => router.push(`/manage/${org}/link/${place._id}` as Href)} />
-          {/* The printed sign for the door or the tables (door-sign.tsx). */}
-          <ListRow icon="qr" title={t('manage.sign.row')} subtitle={t('manage.sign.rowHint')} onPress={() => router.push(`/manage/${org}/sign/${place._id}` as Href)} />
+          {/* The link page for the bio, mitda.de/@handle (link-page.tsx). Made before the Place is live, public with it. */}
+          <ListRow leading={<ThumbIcon icon="link" family="violet" />} title={t('manage.link.row')} subtitle={t('manage.link.rowHint')} onPress={() => router.push(`/manage/${org}/link/${place._id}` as Href)} />
+          {/* The printed sign for the door or the tables (door-sign.tsx). Before the Place is live it is there, so the venue
+              knows it is coming, and quiet: paper for a page nobody can open would be a dead end. */}
+          {live ? (
+            <ListRow leading={<ThumbIcon icon="qr" family="pink" />} title={t('manage.sign.row')} subtitle={t('manage.sign.rowHint')} onPress={() => router.push(`/manage/${org}/sign/${place._id}` as Href)} />
+          ) : (
+            <ListRow
+              leading={<ThumbIcon icon="qr" />}
+              above={
+                <ThemedText variant="headline" tone="secondaryLabel">
+                  {t('manage.sign.row')}
+                </ThemedText>
+              }
+              subtitle={t('manage.sign.rowNotLive')}
+            />
+          )}
         </Section>
-      ) : (
-        <Section>
-          <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
-          {/* Made before the Place is live, public with it (link-page.tsx). */}
-          <ListRow icon="link" title={t('manage.link.row')} subtitle={t('manage.link.rowHint')} onPress={() => router.push(`/manage/${org}/link/${place._id}` as Href)} />
-          {/* Already there, so the venue knows it is coming, and dimmed: nothing to tap yet (paper for a page nobody can open would be a dead end). */}
-          <ListRow
-            leading={<Icon name="qr" size="button" color={colors.tertiaryLabel} />}
-            above={
-              <ThemedText variant="headline" tone="secondaryLabel">
-                {t('manage.sign.row')}
-              </ThemedText>
-            }
-            subtitle={t('manage.sign.rowNotLive')}
-          />
-        </Section>
-      )}
+      </Block>
       <LinksSection placeId={place._id} />
     </>
   );

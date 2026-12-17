@@ -51,6 +51,7 @@ type Env = {
   readonly INSTAGRAM_TOKEN: string | undefined;
   readonly INSTAGRAM_USER_ID: string | undefined;
   readonly IP_HASH_SALT: string;
+  readonly MAPS_URL: string | undefined;
   readonly PLAY_CLOUD_PROJECT_NUMBER: string | undefined;
   readonly PLAY_INTEGRITY_SERVICE_ACCOUNT: string | undefined;
   readonly REPLY_DOMAIN: string | undefined;

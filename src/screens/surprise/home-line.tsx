@@ -35,7 +35,7 @@ export function HomeLine({
   if (!hasHome) {
     return (
       <Appear>
-        <Section>
+        <Section tiles>
           <ListRow icon="transit" title={t('evening.ask')} subtitle={t('evening.askHint')} href="/home" />
         </Section>
       </Appear>
@@ -62,7 +62,7 @@ export function HomeLine({
   // The answer arrives after the cards (a request to the planner): it fades in, and a new answer fades over the old.
   return (
     <Appear key={`${check?.kind}-${fit ?? endBy ?? ''}`}>
-      <Section>
+      <Section tiles>
         {answer}
         {action}
       </Section>

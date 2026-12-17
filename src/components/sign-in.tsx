@@ -12,7 +12,7 @@ import { openAuthSessionAsync } from 'expo-web-browser';
 import { useAction, useMutation } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Text, TextInput, View, type ColorValue, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -26,7 +26,7 @@ import { StoryCard, type StoryRow } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { control, iconSize, markSize, providerButton, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
+import { control, iconSize, markSize, providerButton, providerFixed, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { useFlag } from '@/utils/flags';
@@ -154,7 +154,8 @@ type Scheme = 'light' | 'dark';
  */
 function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'google'; scheme?: Scheme; onPress: () => void }) {
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const c = providerButton[provider][scheme ?? system];
+  // Pinned: the plain values. The web's own are CSS variables that follow the system whatever is asked.
+  const c = scheme ? providerFixed[provider][scheme] : providerButton[provider][system];
   const colour = provider === 'google' ? googleG : null;
   return (
     <Touchable
@@ -245,6 +246,54 @@ export function ProviderButtons({
         {link ? null : <LegalNote note="signIn" />}
       </Animated.View>
     </View>
+  );
+}
+
+const GAINS = [
+  ['calendar', 'konto.guestKeep'],
+  ['bell', 'konto.guestHear'],
+  ['deal', 'konto.guestDeals'],
+] as const;
+/**
+ * What an account gets you, as three light lines with an icon each: plans first, deals last (owner, 2026-12-13,
+ * mock-up `mockups/konto-head-5.html`). Lighter than rows and buttons: these are reasons, nothing to press.
+ * @use Under "Bist du mitda?" on a poster surface: Konto's stage signed out, the sign-in poster.
+ * @not Steps or features of the app (`StoryCard` rows). Rows that lead somewhere (`ListRow`).
+ * @limit Poster surfaces only; `fg` and `muted` are that surface's colours. The three reasons are fixed: one argument, said the same way everywhere.
+ */
+export function Gains({ fg, muted }: { fg: ColorValue; muted: ColorValue }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {GAINS.map(([icon, text]) => (
+        <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Icon name={icon} color={fg} />
+          <ThemedText variant="subhead" style={{ flex: 1, color: muted }}>
+            {t(text)}
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The third way in, as one centred sentence that is one tap target: "oder mit E-Mail, ohne Passwort". The underlined
+ * words say where it goes; they are full strength, since grey on a poster reads as switched off.
+ * @use `ProviderButtons`' `more` on a brand surface: Konto's stage, the sign-in poster's base.
+ * @not The mail link of the shared sign-in card (`SignIn` brings its own). Any other text link (`Button` `plain`).
+ * @limit Only under the provider buttons. `fg` and `muted` are the surface's colours.
+ */
+export function MailWay({ fg, muted, onPress }: { fg: ColorValue; muted: ColorValue; onPress: () => void }) {
+  return (
+    <Touchable accessibilityRole="button" onPress={onPress} style={{ minHeight: control.md, alignItems: 'center', justifyContent: 'center' }}>
+      <ThemedText variant="subhead" style={{ color: muted, textAlign: 'center' }}>
+        {t('konto.guestMailPre')}
+        <ThemedText variant="label" style={{ color: fg, textDecorationLine: 'underline' }}>
+          {t('konto.guestMail')}
+        </ThemedText>
+        {t('konto.guestMailPost')}
+      </ThemedText>
+    </Touchable>
   );
 }
 

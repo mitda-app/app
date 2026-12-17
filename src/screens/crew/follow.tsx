@@ -35,7 +35,7 @@ type Named = { _id: string; name: string };
  * Whether you follow a place or an organizer, and the flip for it. `onFollowed` runs once a follow (not an unfollow)
  * went through, with whether a push can reach this phone (never on the web, not after a refused permission).
  */
-function useFollow(target: Target, onFollowed?: (reachable: boolean) => void) {
+function useFollow(target: Target, onFollowed?: (reachable: boolean, undo: () => void) => void, onUnfollowed?: (undo: () => void) => void) {
   const following = useQuery(api.follows.state, target) ?? false;
   // Flips with the tap, so the haptic and the new label land in the same frame.
   const set = useMutation(api.follows.toggle).withOptimisticUpdate((store, args) => {
@@ -43,12 +43,15 @@ function useFollow(target: Target, onFollowed?: (reachable: boolean) => void) {
     if (current !== undefined) store.setQuery(api.follows.state, args, !current);
   });
   const toggle = async () => {
+    // The toast's "Zurück": the bare flip, so taking it back says nothing more.
+    const flip = () => void set(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }).catch(() => {});
     const now = await set(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }).catch(() => undefined);
+    if (now === false) onUnfollowed?.(flip);
     if (!now) return;
     // A refusal changes nothing: still following, and the "Folge ich" filter works without pushes.
     const reachable = process.env.EXPO_OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;
     if (reachable) syncPushToken();
-    onFollowed?.(reachable);
+    onFollowed?.(reachable, flip);
   };
   return { following, toggle };
 }
@@ -111,10 +114,14 @@ export function FollowButton({ name, gateName = name, style, render, ...target }
   // A friendly moment, once per follow: the hand waves in the toast.
   const me = useMe();
   // "Wir melden uns" only where a push will arrive (the phone allows it, and "Places und Events" is on); else where the news shows.
-  const { following, toggle } = useFollow(target, (reachable) => {
-    const key = reachable && !!me && wants(me, 'places') ? 'followToast' : 'followToastQuiet';
-    toast.show(name ? t(`social.crew.${key}Named`, { name }) : t(`social.crew.${key}`), { hand: true });
-  });
+  const { following, toggle } = useFollow(
+    target,
+    (reachable, undo) => {
+      const key = reachable && !!me && wants(me, 'places') ? 'followToast' : 'followToastQuiet';
+      toast.show(name ? t(`social.crew.${key}Named`, { name }) : t(`social.crew.${key}`), { hand: true, undo });
+    },
+    (undo) => toast.show(name ? t('social.crew.unfollowed', { name }) : t('social.crew.unfollowedHere'), { undo }),
+  );
   const follow = () => {
     haptic.select();
     toggle();
@@ -233,7 +240,7 @@ export function Following() {
       .catch(() => {});
   };
   return (
-    <Section>
+    <Section tiles>
       {follows.map((f, i) => (
         <StaggerIn key={f._id} index={i}>
           {f.kind === 'place' ? (

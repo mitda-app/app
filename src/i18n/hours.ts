@@ -47,6 +47,7 @@ export const de = {
   thanksTitle: 'Danke.',
   thanksBody: 'Wir tragen die Öffnungszeiten nach, damit du beim nächsten Mal nicht suchen musst.',
   osm: 'Zeiten: OpenStreetMap',
+  maps: 'Zeiten: Google Maps',
 
   // Dashboard: place form
   // A weekday is in one of three states: no answer yet, closed, open with times.
@@ -126,6 +127,7 @@ export const en: typeof de = {
   thanksTitle: 'Thanks.',
   thanksBody: 'We’ll add the opening hours, so next time you won’t have to look.',
   osm: 'Hours: OpenStreetMap',
+  maps: 'Hours: Google Maps',
 
   missingBadge: 'Missing',
   openDay: 'Open',

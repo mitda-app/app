@@ -99,6 +99,39 @@ export function levels(candidates: string[], items: ReturnType<typeof tally>['it
   return out;
 }
 
+export const ALSO_MAX = 5;
+
+/**
+ * "Others also liked": for each candidate place, up to ALSO_MAX places its people like too. A pair needs FLOOR people
+ * in common (one friend group says nothing, and nobody can be read out of it), and is ranked by the overlap relative to
+ * both crowds, so the place everybody likes is not everyone's neighbour. Places without a neighbour are not in the map.
+ * shortcut: every pair of one person's places is counted; cap the places per person once someone has hundreds.
+ */
+export function alsoLiked(candidates: string[], items: ReturnType<typeof tally>['items']): Map<string, string[]> {
+  const byPerson = new Map<string, string[]>();
+  for (const id of candidates) for (const person of items.get(id)?.people ?? []) byPerson.set(person, [...(byPerson.get(person) ?? []), id]);
+  const shared = new Map<string, Map<string, number>>();
+  for (const liked of byPerson.values())
+    for (const a of liked)
+      for (const b of liked) {
+        if (a === b) continue;
+        const row = shared.get(a) ?? new Map<string, number>();
+        shared.set(a, row.set(b, (row.get(b) ?? 0) + 1));
+      }
+  const size = (id: string) => items.get(id)!.people.size;
+  const out = new Map<string, string[]>();
+  for (const [a, row] of shared) {
+    const near = [...row]
+      .filter(([, n]) => n >= FLOOR)
+      .map(([b, n]) => ({ b, fit: n / Math.sqrt(size(a) * size(b)) }))
+      .sort((x, y) => y.fit - x.fit || x.b.localeCompare(y.b))
+      .slice(0, ALSO_MAX)
+      .map((x) => x.b);
+    if (near.length) out.set(a, near);
+  }
+  return out;
+}
+
 /**
  * The label a card shows: the admin's override, else the computed level, else "Neu" (only where `now` is passed: places).
  * "listed" entries never get a computed label (docs/tech/RANKING.md): the admin form shows it instead.

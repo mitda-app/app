@@ -54,7 +54,7 @@ One rule, `sees` in `convex/lib/gathering.ts` (pure, tested), applied in `gather
 
 | Function | Does |
 |---|---|
-| `create` | Makes the invitation, returns its share token. No account needed: `guestToken` is the host's device. 10 an hour per account or device. |
+| `create` | Makes the invitation, returns its share token. The backend needs no account (`guestToken` is the host's device; builds before 1.57.1 let guests make one), but the app asks for the sign-in first since 1.57.1 (`useGatherStart`, owner 2026-12-16). 10 an hour per account or device. |
 | `get`, `mine` | One invitation by token; the ones the account hosts or answered plus the tokens the device knows. |
 | `reply` | A guest's yes, maybe or no; again changes it. 60 answers at most. The host's own device cannot answer. |
 | `leave` | A guest takes their answer back. |

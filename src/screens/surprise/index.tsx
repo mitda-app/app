@@ -33,6 +33,7 @@ import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { useShake } from '@/hooks/use-shake';
 import { t } from '@/i18n';
+import { useSignals } from '@/screens/crew';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
 import { formatDay, formatTime } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
@@ -77,6 +78,7 @@ export function Surprise() {
   const params = useLocalSearchParams<{ tour?: string; start?: string }>();
   const goBack = useGoBack();
   const insets = useSafeAreaInsets();
+  const signals = useSignals();
   const [barH, setBarH] = useState<number>(control.md);
   const reduce = useReducedMotion();
   const { age } = useAge();
@@ -514,7 +516,7 @@ export function Surprise() {
                         }}
                       />
                     )}
-                    {stop.kind === 'event' ? <EventCard item={stop.event} age={age} /> : <PlaceCard item={stop.place} age={age} />}
+                    {stop.kind === 'event' ? <EventCard item={stop.event} age={age} signal={signals.events[stop.event._id]} /> : <PlaceCard item={stop.place} age={age} signal={signals.places[stop.place._id]} />}
                   </Swap>
                 </Dealt>
               ))}

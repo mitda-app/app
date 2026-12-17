@@ -12,6 +12,7 @@ import { CITY_TZ, sameNight } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { LegalNote } from '@/components/legal';
+import { useLinkFrame } from '@/components/link-frame';
 import { Appear, Swap } from '@/components/motion';
 import { Page, PageTitle } from '@/components/page';
 import { DetailMissing } from '@/components/detail';
@@ -28,6 +29,7 @@ import { useLegs } from '@/hooks/use-legs';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
+import { useSignals } from '@/screens/crew';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 import { arrival, smartMode } from '@/screens/surprise/legs';
 import { LegRow, spotOf, StopLabel } from '@/screens/surprise/timeline';
@@ -66,7 +68,10 @@ const shareText = (stops: Stop[]) =>
  * can delete the evening; everyone can share it. A stop taken down keeps its seat as "Nicht mehr verfügbar".
  */
 export function EveningPage({ token }: { token: string }) {
+  // Opened cold from the link (web): the page's foot has the legal pages.
+  const framed = useLinkFrame();
   const goBack = useGoBack();
+  const signals = useSignals();
   const toast = useToast();
   const shareLink = useShareLink();
   const { age } = useAge();
@@ -189,9 +194,9 @@ export function EveningPage({ token }: { token: string }) {
                     <View style={{ gap: space.xs }}>
                       <StopLabel n={i + 1} kind={stop.kind} at={arrived[i].at} until={i === last && stops.length > 1 ? (stop.end ?? undefined) : undefined} />
                       {stop.kind === 'event' && stop.event ? (
-                        <EventCard item={stop.event} age={age} />
+                        <EventCard item={stop.event} age={age} signal={signals.events[stop.event._id]} />
                       ) : stop.kind === 'place' && stop.place ? (
-                        <PlaceCard item={stop.place} age={age} />
+                        <PlaceCard item={stop.place} age={age} signal={signals.places[stop.place._id]} />
                       ) : (
                         <Card>
                           <ThemedText tone="secondaryLabel">{t('eveningPage.gone')}</ThemedText>
@@ -225,7 +230,7 @@ export function EveningPage({ token }: { token: string }) {
           </>
         )}
       </Swap>
-      <LegalNote />
+      {framed ? null : <LegalNote />}
     </Page>
   );
 }

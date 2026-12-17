@@ -102,7 +102,7 @@ function List({ initial }: { initial?: string }) {
           {shown.length > 0 ? (
             <Tiles key={`${filter} ${search} ${citySlug}`} rows={shown} selected={selected} onOpen={open} onTalk={talk} />
           ) : filter !== 'all' ? (
-            <Message icon="checked" title={t(`manage.venues.filterEmpty.${filter}`)} action={{ label: t('manage.venues.showAll'), onPress: () => setPicked('all') }} />
+            <Message icon="cheering-blob" title={t(`manage.venues.filterEmpty.${filter}`)} action={{ label: t('manage.venues.showAll'), onPress: () => setPicked('all') }} />
           ) : (
             <Message
               icon="store"

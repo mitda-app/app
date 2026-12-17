@@ -5,7 +5,7 @@
 import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Stack, usePreventRemove, type Href } from 'expo-router';
-import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, iconSize, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type icons, useBrand, WideBreakpoint } from '@/constants/theme';
+import { categoryColors, colors, control, iconSize, lightColors, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { toHHMM, toYmd } from '@/utils/manage-dates';
@@ -31,7 +31,108 @@ import { formatEuro, parseEuro } from '@/utils/money';
 const os = process.env.EXPO_OS;
 const pad = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
 
-export type BadgeSpec = { label: string; tone: 'default' | 'muted' };
+/** `live`, `wait`, `alert`: a state in the dashboard's lists, in colour (green, yellow, orange). */
+export type BadgeSpec = { label: string; tone: 'default' | 'muted' | 'live' | 'wait' | 'alert' };
+const BADGE_FAMILY = { live: 'green', wait: 'yellow', alert: 'orange' } as const;
+
+/**
+ * What a kind of thing looks like in a row's tile in the admin area: the icon says the kind, the kind has one colour.
+ * The guest's menus keep the quiet tile and colour only a state (`light`; owner, 2026-12-17).
+ */
+export const tileFamily: Partial<Record<keyof typeof icons, CategoryFamily>> = {
+  // You and what is yours: the account, what you saved, your deals.
+  person: 'pink',
+  account: 'pink',
+  idCard: 'pink',
+  saved: 'pink',
+  deal: 'pink',
+  drop: 'pink',
+  qr: 'pink',
+  // People and places.
+  crew: 'green',
+  group: 'green',
+  following: 'green',
+  place: 'green',
+  home: 'green',
+  where: 'green',
+  power: 'green',
+  solo: 'green',
+  // Ways there and back, and what a place is like.
+  transit: 'green',
+  taxi: 'green',
+  directions: 'green',
+  map: 'green',
+  skyClear: 'green',
+  catFood: 'green',
+  awarenessTeam: 'green',
+  awarenessConcept: 'green',
+  queer: 'green',
+  approachable: 'green',
+  water: 'green',
+  quietRoom: 'green',
+  // Plans, dates and messages (feedback and a rating are messages to us).
+  calendar: 'blue',
+  plans: 'blue',
+  vote: 'blue',
+  morning: 'blue',
+  mail: 'blue',
+  replies: 'blue',
+  feedback: 'blue',
+  rate: 'blue',
+  thanks: 'blue',
+  time: 'blue',
+  tickets: 'blue',
+  call: 'blue',
+  thumbDown: 'blue',
+  // Notices, and the place's owner.
+  bell: 'yellow',
+  store: 'yellow',
+  // The app and its tools.
+  phone: 'violet',
+  language: 'violet',
+  haptics: 'violet',
+  chart: 'violet',
+  shuffle: 'violet',
+  admin: 'violet',
+  link: 'violet',
+  list: 'violet',
+  share: 'violet',
+  eye: 'violet',
+  eyeOff: 'violet',
+  // Rules, warnings and ways out.
+  terms: 'orange',
+  partnerTerms: 'orange',
+  file: 'orange',
+  signOut: 'orange',
+  shield: 'orange',
+  flag: 'orange',
+  warning: 'orange',
+  repeat: 'orange',
+  search: 'orange',
+  help: 'orange',
+};
+
+/** The square a row leads with (`ThumbIcon`, the dashboard's pictures and its add tile). */
+export const thumbTile = { width: control.lg, height: control.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous' } as const;
+
+/**
+ * A row's leading tile: a filled icon on the quiet fill. `light` colours it as a traffic light (`lightColors`: `ok`
+ * green, `wait` yellow, `act` red) when the row's state matters; `family` is the dashboard's colour for a kind.
+ * @use The leading of a menu or dashboard row that has no picture: through `Section` `tiles` (quiet, or the row's `light`), or as `ListRow` `leading` with the `family` said (the dashboard). The mark of a card that asks for something, with `light`.
+ * @not A row that has a picture, a time or a face (`Thumb`, `Stub`, `AvatarStack`). A button (`IconButton`). A colour picked for looks: on the guest side a colour is a state, and the row's line says the same in words.
+ * @limit One size (`control.lg`). `light` only for a state that is true right now; `act` only while the person can do something about it.
+ */
+export function ThumbIcon({ icon, family, light }: { icon: keyof typeof icons; family?: CategoryFamily; light?: Light }) {
+  const bg = light ? lightColors[light] : family ? categoryColors[family].soft : undefined;
+  return (
+    <View style={[thumbTile, { backgroundColor: bg ?? colors.fill }]}>
+      <Icon name={icon} size="button" color={bg ? categoryColors.on : colors.secondaryLabel} />
+    </View>
+  );
+}
+
+/** Set by `Section` `tiles`: its rows draw their `icon` as a tile. */
+const Tiles = createContext(false);
 
 /** An error comes and goes with a fade, and replaces the hint by cross-fading; a hint there from the start is just there. */
 function Caption({ error, hint }: { error?: string; hint?: string }) {
@@ -313,12 +414,15 @@ export function SwitchRow({
   onValueChange,
   accessibilityLabel,
   icon,
+  light,
   flush,
   disabled,
 }: {
   label: string;
   hint?: string;
   icon?: keyof typeof icons;
+  /** The tile's traffic light in a `tiles` group, for a state that matters now. */
+  light?: Light;
   value: boolean;
   onValueChange: (value: boolean) => void;
   accessibilityLabel?: string;
@@ -329,9 +433,10 @@ export function SwitchRow({
 }) {
   // The words in the row's own type (`ListRow`: headline over subhead), the native switch alone at the end. The whole
   // row toggles; a screen reader reaches the switch, which carries the label.
+  const tiles = useContext(Tiles);
   return (
     <Touchable row accessible={false} disabled={disabled} onPress={() => onValueChange(!value)} style={[flush ? null : pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
-      {icon ? <Icon name={icon} size="button" /> : null}
+      {icon ? tiles ? <ThumbIcon icon={icon} light={light} /> : <Icon name={icon} size="button" /> : null}
       <View style={{ flex: 1, gap: space.xxs }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <ThemedText variant="headline">{label}</ThemedText>
         {hint ? (
@@ -356,12 +461,13 @@ export function SwitchRow({
  * Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View.
  * @use A group of rows, settings or form fields on one surface with hairlines between them, with an optional `group` title above and a footnote below.
  * @not A padded box around a prompt, an info or a result (`Card`). A box per row ("Everything's a Card"): the rows share one `Section`. A content section under a display-font title (`SectionHeader`, `editorial`, over its own content).
- * @limit Children are kit pieces (`ListRow`, `Field`, `SwitchRow`, `ChoiceChips`, `DateTimeField`); anything else goes in a padded `View`. No hairline under `ChoiceChips`: the chips and the field after them are one question. It glides by itself when something above it changes: no `layout` around it. `bare` for a control that is its own surface (a `Segmented`): title and footnote, no card and no hairlines, the control straight on the page.
+ * @limit Children are kit pieces (`ListRow`, `Field`, `SwitchRow`, `ChoiceChips`, `DateTimeField`); anything else goes in a padded `View`. `tiles`: a group of the guest side, whose rows draw their `icon` as a quiet tile (`ThumbIcon`), coloured only by a row's `light`; a row there with `leading` (a picture, a face, a time) keeps it. No hairline under `ChoiceChips`: the chips and the field after them are one question. It glides by itself when something above it changes: no `layout` around it. `bare` for a control that is its own surface (a `Segmented`): title and footnote, no card and no hairlines, the control straight on the page.
  */
-export function Section({ title, footer, bare, children }: { title?: string; footer?: string; bare?: boolean; children: ReactNode }) {
+export function Section({ title, footer, bare, tiles = false, children }: { title?: string; footer?: string; bare?: boolean; tiles?: boolean; children: ReactNode }) {
   // Web: no `entering` in the server's HTML (it would hide the rows until hydration; `useHydrated`).
   const hydrated = useHydrated();
   return (
+    <Tiles.Provider value={tiles}>
     <LayoutAnimationConfig skipEntering>
       {/* The whole section glides when something above it comes, goes or grows. */}
       <Animated.View layout={slide} style={{ gap: space.sm }}>
@@ -378,7 +484,7 @@ export function Section({ title, footer, bare, children }: { title?: string; foo
               {/* A hairline of its own, inset from the edge like a native list. A border on this animated view came out
                   black on iOS (the dynamic colour got lost) and ran edge to edge. */}
               {/* None under a row of chips: the chips and the field after them are one question and its note (the report form). */}
-              {bare || i === 0 || isChips(all[i - 1]) ? null :<View style={{ height: StyleSheet.hairlineWidth, marginLeft: rowInset(child), backgroundColor: colors.separator }} />}
+              {bare || i === 0 || isChips(all[i - 1]) ? null :<View style={{ height: StyleSheet.hairlineWidth, marginLeft: rowInset(child, tiles), backgroundColor: colors.separator }} />}
               {child}
             </Animated.View>
           ))}
@@ -394,16 +500,20 @@ export function Section({ title, footer, bare, children }: { title?: string; foo
         ) : null}
       </Animated.View>
     </LayoutAnimationConfig>
+    </Tiles.Provider>
   );
 }
 
 const isChips = (node: ReactNode) => isValidElement(node) && node.type === ChoiceChips;
 
 /** Where a hairline above a row starts: at its words when it leads with an icon (the icon column stays one column), as in a native list. */
-const rowInset = (child: ReactNode) => (isValidElement<{ icon?: unknown }>(child) && (child.type === ListRow || child.type === SwitchRow) && child.props.icon ? rowIndent : space.lg);
+const rowInset = (child: ReactNode, tiles: boolean) =>
+  isValidElement<{ icon?: unknown }>(child) && (child.type === ListRow || child.type === SwitchRow) && child.props.icon ? (tiles ? tileIndent : rowIndent) : space.lg;
 
 /** Where the words of a row with an icon start: a block that belongs to such a row (an unfolded week) lines up with them. */
 export const rowIndent = space.lg + iconSize.button + space.md;
+/** The same in a `Section` `tiles`, whose rows lead with the wider tile. */
+export const tileIndent = space.lg + thumbTile.width + space.md;
 
 /**
  * The one list row of the app (COMPONENTS.md "Rows"); pressable with a chevron when `onPress` is set.
@@ -425,6 +535,7 @@ export function ListRow({
   badge,
   badges,
   icon,
+  light,
   leading,
   onPress,
   href,
@@ -448,6 +559,8 @@ export function ListRow({
   badge?: BadgeSpec;
   badges?: BadgeSpec[];
   icon?: keyof typeof icons;
+  /** The tile's traffic light in a `tiles` group (`ok`, `wait`, `act`), for a state that matters now; the line says it in words too. */
+  light?: Light;
   leading?: ReactNode;
   onPress?: () => void;
   /** Where the row leads: a real link on the web (new tab, copy link), opened on press on native (`Touchable` `href`). */
@@ -466,6 +579,7 @@ export function ListRow({
   longPress?: { label: string; onPress: () => void };
 }) {
   const tags = badges ?? (badge ? [badge] : []);
+  const tiles = useContext(Tiles);
   const content = (
     <>
       {/* The open row of a list-detail layout: its fill fades (a platform colour, so opacity, not colour). */}
@@ -475,7 +589,7 @@ export function ListRow({
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.fill, opacity: selected ? 1 : 0 }, selectFade]}
         />
       )}
-      {leading ?? (icon ? <Icon name={icon} size="button" /> : null)}
+      {leading ?? (icon ? tiles ? <ThumbIcon icon={icon} light={light} /> : <Icon name={icon} size="button" /> : null)}
       <View style={{ flex: 1, gap: space.xxs }}>
         {above ? <View style={title ? { marginBottom: space.xs } : undefined}>{above}</View> : null}
         {meta ? (
@@ -503,7 +617,7 @@ export function ListRow({
           // A new review state ("Wartet" → "Abgelehnt") cross-fades.
           <Swap id={tags.map((b) => b.label).join()} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
             {tags.map((b) => (
-              <Badge key={b.label} label={b.label} muted={b.tone === 'muted'} />
+              <Badge key={b.label} label={b.label} muted={b.tone === 'muted'} family={b.tone === 'default' || b.tone === 'muted' ? undefined : BADGE_FAMILY[b.tone]} />
             ))}
           </Swap>
         ) : null}
@@ -815,9 +929,12 @@ export function FormScreen({
   );
 }
 
-/** Badge for an item's review / publish state; live items (published, active) get none. */
-export function reviewBadge(review: 'pending' | 'rejected' | null | undefined, status: string): BadgeSpec | undefined {
-  if (review) return { label: t(`manage.shell.${review}`), tone: 'default' };
+/**
+ * Badge for an item's review / publish state. Live items (published, active) get none, unless `live`: a venue's own
+ * lists say "Live" too, so every row has its state.
+ */
+export function reviewBadge(review: 'pending' | 'rejected' | null | undefined, status: string, live = false): BadgeSpec | undefined {
+  if (review) return { label: t(`manage.shell.${review}`), tone: review === 'pending' ? 'wait' : 'alert' };
   if (status === 'draft' || status === 'paused' || status === 'cancelled' || status === 'hidden') return { label: t(`manage.shell.${status}`), tone: 'muted' };
-  return undefined;
+  return live ? { label: t('manage.shell.placeTab.live'), tone: 'live' } : undefined;
 }

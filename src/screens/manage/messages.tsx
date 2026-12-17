@@ -19,37 +19,17 @@ import { Attached, ChatFrame, DraftBar, openChoices, TEAM, ThreadView, useDraft,
 
 type VenuePage = FunctionReturnType<typeof api.threads.mine>;
 
-/** Our two faces, beside the close button of a venue's chat on iOS (`VenueMenu` `beside`). */
-export const ChatFaces = () => <AvatarStack names={TEAM} size="md" />;
-
-/**
- * The bar's title: "mitda" and who answers how soon, our faces in front of it. On iOS a venue's chat has them beside
- * the close button instead (`ChatFaces`), so the title stays two short lines.
- */
-function ChatTitle({ faces }: { faces: boolean }) {
-  return (
-    <View accessible accessibilityRole="header" accessibilityLabel={`${t('manage.threads.us')}, ${t('manage.threads.team')}`} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-      {faces ? <ChatFaces /> : null}
-      {/* Shrinks, so a narrow bar cuts the lines with "…" instead of pushing them under its buttons. */}
-      <View style={{ flexShrink: 1, alignItems: faces ? 'flex-start' : 'center' }}>
-        <ThemedText variant="label" numberOfLines={1}>
-          {t('manage.threads.us')}
-        </ThemedText>
-        <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1}>
-          {t('manage.threads.team')}
-        </ThemedText>
-      </View>
-    </View>
-  );
-}
-
 /** Where the conversation starts: who reads it. */
 function Hello() {
   return (
-    <View style={{ alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.sm }}>
+    <View style={{ alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl, paddingBottom: space.sm }}>
       <AvatarStack names={TEAM} size="lg" />
       <ThemedText variant="displaySmall" style={{ textAlign: 'center' }}>
         {t('manage.threads.helloTitle')}
+      </ThemedText>
+      {/* How soon we answer: here, not in the bar, where it ran under the bar's buttons (owner, 2026-12-15). */}
+      <ThemedText variant="label" style={{ textAlign: 'center' }}>
+        {t('manage.threads.soon')}
       </ThemedText>
       <ThemedText variant="subhead" tone="secondaryLabel" style={{ textAlign: 'center' }}>
         {t('manage.threads.helloBody')}
@@ -109,7 +89,8 @@ export function ManageMessages({ org, request, about, title }: { org?: string; r
 
   return (
     <>
-      <Stack.Screen options={{ title: t('manage.threads.title'), headerTitle: () => <ChatTitle faces={!(org && process.env.EXPO_OS === 'ios')} /> }} />
+      {/* The bar's own title, like a guest's event or place page. */}
+      <Stack.Screen options={{ title: t('manage.threads.title') }} />
       <ChatFrame
         // A venue's messages are one of its tabs; a requester's page is pushed on its own.
         tabBar={!!org}

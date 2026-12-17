@@ -9,12 +9,8 @@
   <string name="mitda_widget_next_description">Your next plan: when and where.</string>
   <string name="mitda_widget_crew_name">Crew</string>
   <string name="mitda_widget_crew_description">Who from your crew is out tonight.</string>
-  <string name="mitda_widget_tonight">Tonight</string>
-  <string name="mitda_widget_empty_title">What’s on tonight?</string>
-  <string name="mitda_widget_empty_line">Tap to have a look</string>
-  <string name="mitda_widget_next">Up next</string>
+  <string name="mitda_widget_empty_title">Nothing on tonight</string>
   <string name="mitda_widget_plans_title">Your plans</string>
-  <string name="mitda_widget_crew">Crew</string>
   <string name="mitda_widget_no_crew_title">Your crew</string>
   <string name="mitda_widget_sign_in_line">Sign in to see them here</string>
 </resources>

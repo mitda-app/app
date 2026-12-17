@@ -9,7 +9,7 @@ import { clock, dayRanges, hoursState, isUnset, openFor, spans, unconfirmed, wee
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
 import { CITY_TZ, sameNight, wallClock } from '@convex/lib/time';
-import { ListRow, rowIndent } from '@/components/form';
+import { ListRow, tileIndent } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space, spring } from '@/constants/theme';
@@ -168,7 +168,7 @@ export function useHoursRows(place: HoursPlace): ReactNode[] {
       onPress={toggle}
     />,
     open ? (
-      <View key="week" style={{ paddingLeft: rowIndent, paddingRight: space.lg, paddingVertical: space.md, gap: space.xs }}>
+      <View key="week" style={{ paddingLeft: tileIndent, paddingRight: space.lg, paddingVertical: space.md, gap: space.xs }}>
         {weekGroups(hours).map((g) => {
           // Today's line is the one that stands out.
           const now = g.from <= today.day && today.day <= g.to;
@@ -183,9 +183,9 @@ export function useHoursRows(place: HoursPlace): ReactNode[] {
             </View>
           );
         })}
-        {hours.source === 'osm' ? (
+        {hours.source ? (
           <ThemedText variant="caption" tone="secondaryLabel">
-            {t('hours.osm')}
+            {t(`hours.${hours.source}`)}
           </ThemedText>
         ) : null}
       </View>

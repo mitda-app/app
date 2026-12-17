@@ -1,0 +1,337 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Admin, round 3: the Mein Place mould, at the desk and on the phone</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 3, 2026-12-15. Owner: do for the admin what mein-place-rework.html did for Mein Place, on phone and desk.
+     Basis: a code read of every admin screen. Same parts and colours as mein-place-rework.html. Not built yet. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.64);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--ok:#1F8F5F;--red:#C8102E;
+     font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* shared parts, as in mein-place-rework.html */
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--plum);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px;overflow:hidden;text-overflow:ellipsis}
+  .r>.ic.ch{color:var(--l3);font-size:18px} .r.sel{background:var(--fill)}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .t.pic{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} .t.pic2{background:linear-gradient(135deg,#9DB8FF,#004AFD)}
+  .t.add{background:var(--blue);color:#fff} .r.add .tx{color:var(--blue)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.no{background:#FFD9DD;color:#7A0A1C}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px} .pill.rnd{width:40px;padding:0;justify-content:center}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip b{font-weight:800} .chip.on{background:var(--ink);color:#FFF0F8}
+  .mp{display:inline-flex;align-items:center;gap:3px;height:34px;padding:0 10px 0 14px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px}
+  .empty{margin:0 14px;border-radius:24px;background:var(--sf);padding:18px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px} .empty img{width:84px;height:84px;object-fit:contain} .empty b{font-size:16.5px} .empty p{margin:0 0 10px;font-size:14px;color:var(--l2)}
+  .cells{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 14px} .cells div{background:var(--sf);border-radius:16px;padding:9px 12px;font-size:14.5px;font-weight:600;line-height:1.25;min-height:58px} .cells small{display:flex;align-items:center;gap:4px;font-weight:500;font-size:12px;color:var(--l2);margin-bottom:2px} .cells small .ic{font-size:14px}
+  .cells .miss{background:#E3EAFF;color:var(--blue)} .cells .miss small{color:var(--blue)}
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 14px 0} .nums div{background:var(--sf);border-radius:20px;padding:12px;font-size:12.5px;color:var(--l2);line-height:1.25} .nums b{display:block;font:800 21px Unbounded,system-ui;color:var(--label);margin-bottom:3px}
+  .fld{border-radius:18px;background:#fff;border:1.5px solid var(--sep);padding:9px 16px;margin-bottom:8px;font-size:15.5px;font-weight:500} .fld small{display:block;font-size:12px;color:var(--l2);font-weight:500}
+  .rm{text-align:center;color:var(--red);font-weight:600;font-size:14.5px;margin-top:14px}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:rgba(255,252,253,.94);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .sp{flex:1} .dock .dr{font-weight:700;font-size:14.5px;padding:0 6px}
+  .toast{position:absolute;height:50px;border-radius:99px;background:var(--flamingo);color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none;padding-left:14px}
+
+  /* phone */
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:96px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center;position:relative} .gb.act{background:var(--blue);color:#fff}
+  .tabs{position:absolute;left:10px;right:10px;bottom:10px;height:62px;border-radius:31px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;font-size:11px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:48px;padding:2px 0}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 18px} .sheet .fld{background:var(--sf);border:0}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 2px 14px}
+  .qa{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px} .qa .chip{background:var(--sf);height:32px;font-size:13.5px}
+
+  /* desk: drawn at 1040, shrunk to fit the chat, full size in a wide window */
+  .desk{width:1040px;height:660px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:200px 380px 1fr;position:relative}
+  @media (min-width:1100px){.desk{zoom:1}}
+  .rail{background:var(--sf);padding:16px 10px;display:flex;flex-direction:column;gap:2px} .rail .wm{font:800 19px Unbounded,system-ui;letter-spacing:-.03em;padding:2px 10px 14px;display:flex;align-items:center;gap:8px} .rail .wm img{width:26px;height:26px}
+  .rail .se{height:38px;border-radius:99px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:14px;margin-bottom:12px} .rail .se kbd{margin-left:auto;font:600 11px system-ui;color:var(--l2)}
+  .rail a{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:14px;font-weight:600;font-size:14.5px;color:var(--l2)} .rail a.on{background:var(--ink);color:#FFF0F8} .rail a u{margin-left:auto;text-decoration:none;min-width:22px;height:22px;border-radius:11px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .rail .gap{flex:1}
+  .list{border-right:1px solid var(--sep);overflow:hidden;position:relative} .list .disp{padding-top:22px;display:flex;align-items:center} .list .disp .pill{margin-left:auto;font:700 14.5px system-ui;letter-spacing:0}
+  .pane{position:relative;overflow:hidden} .pane .in{max-width:620px;margin:0 auto;padding-bottom:90px}
+  .phd{display:flex;align-items:center;gap:12px;padding:22px 16px 0} .phd .t{width:56px;height:56px;border-radius:16px} .phd b{font:800 21px/1.1 Unbounded,system-ui;letter-spacing:-.02em;display:block} .phd small{font-size:13.5px;color:var(--l2)} .phd .bd{margin-left:auto}
+  .pane .cells{grid-template-columns:1fr 1fr 1fr}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:0 4px} .two .fld{margin:0 14px 8px}
+  .pane.full{grid-column:2/4} .pane.full .in{max-width:860px}
+  .bars{margin:0 14px;border-radius:24px;background:var(--sf);padding:14px 16px;display:flex;flex-direction:column;gap:9px;font-size:13.5px;font-weight:600} .bars div{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:10px} .bars i{height:14px;border-radius:7px;display:block} .bars span{text-align:right;color:var(--l2)}
+
+  /* one of each */
+  .kit{max-width:692px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border-radius:22px;background:var(--bg);color:var(--label);border:1px solid var(--sep);padding:14px 0 16px} .box .grp,.box .empty,.box .nums{margin-left:12px;margin-right:12px}
+  .box h4{font:700 12.5px system-ui;margin:0 14px 10px;color:var(--l2)} .box h4 b{color:var(--label)}
+  .old{margin:0 12px;display:flex;flex-direction:column;gap:5px} .old div{display:flex;align-items:center;gap:8px;height:34px;border-radius:11px;background:var(--sf);padding:0 10px;font-size:12.5px;color:var(--l2)} .old div span{flex:1} .old .ic{font-size:16px}
+  .bds{display:flex;flex-wrap:wrap;gap:6px;margin:0 14px}
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{color:var(--muted-foreground,color-mix(in srgb,CanvasText 60%,Canvas));width:30%} table.v td:nth-child(2){width:35%} table.v td:last-child{font-weight:600}
+  @media (max-width:700px){.kit{grid-template-columns:1fr}}
+</style>
+
+<div class="m">
+
+<h2 class="sec">1 · At the desk: one frame for every destination</h2>
+<p class="lead">Today a desk page is the phone page stretched: the opened thing has no heading, its buttons sit somewhere inside a tile, forms run 1000 px wide, Programm squeezes an event into 330 px, and everything hugs the left edge. New: <b>rail, list, pane. The list opens like a Mein Place tab (title, status line, blocks). The pane always has a head and a pinned bar with the one main action.</b> Content is centred and a form never grows past a readable width.</p>
+
+<p class="cap"><b>Eingang</b> · an entry is picked</p>
+<div class="desk">
+  <div class="rail">
+    <div class="wm"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+    <div class="se"><span class="ic">search</span>Suchen<kbd>Strg K</kbd></div>
+    <a class="on"><span class="ic">inbox</span>Eingang<u>7</u></a>
+    <a><span class="ic">calendar_month</span>Programm</a>
+    <a><span class="ic">storefront</span>Place-Konten</a>
+    <a><span class="ic">bar_chart</span>Zahlen</a>
+    <div class="gap"></div>
+    <a><span class="ic">more_horiz</span>Mehr</a>
+    <a><span class="ic">arrow_back</span>Zur Übersicht</a>
+  </div>
+  <div class="list">
+    <div class="disp">Eingang.<span class="pill"><span class="ic">add</span>Neu</span></div>
+    <div class="st"><i></i>7 warten · 2 Nachrichten</div>
+    <div class="chips"><span class="chip on">Alles <b>7</b></span><span class="chip">Places <b>2</b></span><span class="chip">Events <b>4</b></span><span class="chip">Funde <b>1</b></span></div>
+    <div class="h">Wartet auf dich</div>
+    <div class="grp">
+      <div class="r sel"><div class="t pic"></div><div class="tx">Weltecho<small>Will ein Konto · vor 2 Std.</small></div><span class="bd wait">Place</span></div>
+      <div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">Kneipenquiz<small>Atomino · neu eingetragen</small></div><span class="bd wait">Event</span></div>
+      <div class="r"><div class="t o"><span class="ic">schedule</span></div><div class="tx">Öffnungszeiten geändert<small>Aaltra · Di–Sa ab 18 Uhr</small></div><span class="bd wait">Angabe</span></div>
+      <div class="r"><div class="t v"><span class="ic">travel_explore</span></div><div class="tx">Jazz im Keller<small>Fund · stadtmagazin.de</small></div><span class="bd">Fund</span></div>
+    </div>
+    <div class="h">Nachrichten <small>Alle ansehen</small></div>
+    <div class="grp"><div class="r"><div class="t p"><span class="ic">chat</span></div><div class="tx">Mia vom Atomino<small>„Können wir das Bild tauschen?“</small></div><span class="bd no">Neu</span></div></div>
+  </div>
+  <div class="pane">
+    <div class="in">
+      <div class="phd"><div class="t pic"></div><div><b>Weltecho</b><small>Will ein Konto · Jonas K. · vor 2 Std.</small></div><span class="bd wait">Wartet</span></div>
+      <div class="h">Was wir wissen <small>2 fehlen</small></div>
+      <div class="cells">
+        <div><small><span class="ic">check</span>Adresse</small>Annaberger Str. 24</div>
+        <div><small><span class="ic">check</span>Art</small>Club, Bar</div>
+        <div><small><span class="ic">check</span>Öffnungszeiten</small>Di–Sa ab 18 Uhr</div>
+        <div><small><span class="ic">check</span>Kontakt</small>jonas@weltecho.eu</div>
+        <div class="miss"><small><span class="ic">add</span>Bild</small>Hochladen</div>
+        <div class="miss"><small><span class="ic">add</span>Pin auf der Karte</small>Setzen</div>
+      </div>
+      <div class="h">Schon bei uns</div>
+      <div class="grp"><div class="r"><div class="t gr"><span class="ic">join_inner</span></div><div class="tx">Passt zu „Weltecho e.V.“<small>Eintrag aus einer Quelle · zusammenlegen?</small></div><span class="ic ch">chevron_right</span></div></div>
+    </div>
+    <div class="dock"><span class="pill q rnd"><span class="ic">more_horiz</span></span><span class="sp"></span><span class="pill q">Zurückgeben</span><span class="pill"><span class="ic">check</span>Annehmen</span></div>
+  </div>
+</div>
+<p class="fx" style="max-width:692px;margin:8px auto 0"><b>The list:</b> same title, status line and block titles as Mein Place; every row leads with a picture, a time or a coloured tile; the kind is one badge. <b>The pane:</b> the thing's name on top, its facts as cells (three across at the desk, a missing one is the quiet blue cell), and the decision pinned at the bottom instead of inside the tile. Everything else goes into the one "···".</p>
+
+<p class="cap" style="margin-top:26px"><b>Wochenend-Drop</b> · a big thing is edited in the pane, in two columns</p>
+<div class="desk">
+  <div class="rail">
+    <div class="wm"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+    <div class="se"><span class="ic">search</span>Suchen<kbd>Strg K</kbd></div>
+    <a><span class="ic">inbox</span>Eingang<u>7</u></a>
+    <a><span class="ic">calendar_month</span>Programm</a>
+    <a><span class="ic">storefront</span>Place-Konten</a>
+    <a><span class="ic">bar_chart</span>Zahlen</a>
+    <div class="gap"></div>
+    <a class="on"><span class="ic">more_horiz</span>Mehr</a>
+    <a><span class="ic">arrow_back</span>Zur Übersicht</a>
+  </div>
+  <div class="list">
+    <div class="disp" style="font-size:24px"><span class="ic" style="font-size:24px;margin-right:8px;color:var(--l2)">arrow_back</span>Drops.<span class="pill"><span class="ic">add</span>Neu</span></div>
+    <div class="st">1 Entwurf · nächster am Freitag</div>
+    <div class="h">Kommt</div>
+    <div class="grp"><div class="r sel"><div class="stub">19.<small>Dez.</small></div><div class="tx">Letztes Wochenende vor Weihnachten<small>4 Picks</small></div><span class="bd">Entwurf</span></div></div>
+    <div class="h">War</div>
+    <div class="grp">
+      <div class="r"><div class="stub">12.<small>Dez.</small></div><div class="tx">Glühwein und Bass<small>5 Picks · 412 geöffnet</small></div><span class="bd live">Raus</span></div>
+      <div class="r"><div class="stub">5.<small>Dez.</small></div><div class="tx">Nikolaus kann tanzen<small>5 Picks · 388 geöffnet</small></div><span class="bd live">Raus</span></div>
+    </div>
+  </div>
+  <div class="pane">
+    <div class="in">
+      <div class="phd"><div><b>Letztes Wochenende vor Weihnachten</b><small>Drop für Freitag, 19. Dezember</small></div><span class="bd">Entwurf</span></div>
+      <div class="two" style="margin-top:6px">
+        <div><div class="h">Deutsch</div><div class="fld"><small>Titel</small>Letztes Wochenende vor Weihnachten</div><div class="fld"><small>Text</small>Einmal noch raus, bevor alle bei Oma sitzen.</div></div>
+        <div><div class="h">Englisch</div><div class="fld"><small>Titel</small>Last weekend before Christmas</div><div class="fld"><small>Text</small>One more night out before the family takes over.</div></div>
+      </div>
+      <div class="h">Picks <small>4 von 5</small></div>
+      <div class="grp">
+        <div class="r"><div class="t pic"></div><div class="tx">Kneipenquiz<small>Fr. 20 Uhr · Atomino</small></div><span class="ic ch">drag_indicator</span></div>
+        <div class="r"><div class="t pic2"></div><div class="tx">Jazz im Keller<small>Sa. 21 Uhr · Weltecho</small></div><span class="ic ch">drag_indicator</span></div>
+        <div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Pick dazu</div></div>
+      </div>
+      <div class="rm" style="margin:22px 0 0">Drop löschen</div>
+    </div>
+    <div class="dock"><span class="dr">Entwurf · gesichert vor 1 Min.</span><span class="sp"></span><span class="pill q">Planen</span><span class="pill">Rausgeben</span></div>
+  </div>
+</div>
+<p class="fx" style="max-width:692px;margin:8px auto 0">Drop, Liste, Mitteilung, Quelle, Schalter and a new Place are the same job and get the same pane: <b>head with the state, fields in two columns where there are two languages or a map, rows that open the small sheet, the bar pinned with the state on the left and the one main action on the right, the red remove line last.</b> Today each ends in a different row of three to five equal buttons, and the blue button means "save draft" in one editor and "publish" in the next. A sub-page's way back is the arrow in its title, not a button row that pushes the page down.</p>
+
+<p class="cap" style="margin-top:26px"><b>Zahlen</b> · a page without a list uses the whole width, centred, and gets colour</p>
+<div class="desk" style="height:430px">
+  <div class="rail">
+    <div class="wm"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+    <div class="se"><span class="ic">search</span>Suchen<kbd>Strg K</kbd></div>
+    <a><span class="ic">inbox</span>Eingang<u>7</u></a>
+    <a><span class="ic">calendar_month</span>Programm</a>
+    <a><span class="ic">storefront</span>Place-Konten</a>
+    <a class="on"><span class="ic">bar_chart</span>Zahlen</a>
+  </div>
+  <div class="pane full"><div class="in">
+    <div class="disp" style="padding-top:22px">Zahlen.</div>
+    <div class="st"><i style="background:var(--ok)"></i>Diese Woche · 1.204 Leute, 9 % mehr als letzte</div>
+    <div class="nums" style="grid-template-columns:repeat(4,1fr);margin-top:18px"><div><b>1.204</b>Leute diese Woche</div><div><b>312</b>Pläne gemacht</div><div><b>48</b>Deals eingelöst</div><div><b>23</b>Places live</div></div>
+    <div class="two">
+      <div><div class="h">Was Leute suchen</div><div class="bars"><div>Musik<i class="b" style="width:92%"></i><span>412</span></div><div>Quiz<i class="y" style="width:61%"></i><span>273</span></div><div>Essen<i class="o" style="width:44%"></i><span>197</span></div><div>Kultur<i class="v" style="width:23%"></i><span>103</span></div></div></div>
+      <div><div class="h">Wo sie herkommen</div><div class="grp"><div class="r"><div class="t y"><span class="ic">qr_code_2</span></div><div class="tx">Schild an der Tür<small>31 % der neuen Leute</small></div><span class="bd">374</span></div><div class="r"><div class="t p"><span class="ic">link</span></div><div class="tx">Link in der Bio<small>22 %</small></div><span class="bd">265</span></div></div></div>
+    </div>
+  </div></div>
+</div>
+<p class="fx" style="max-width:692px;margin:8px auto 0">One number tile (five looks for a number today) and bars in the six category colours instead of grey and black. Zahlen, Verlauf, Suche and Mehr share this one-column frame.</p>
+
+<h2 class="sec">2 · On the phone: the same four tabs' mould, five times</h2>
+<p class="lead">Only Eingang and Zahlen have a display title today; the other tabs open like settings pages. New: <b>every tab root opens the same way, and "new" is the blue "+" in the bar</b> (today: a grey button by the title, a floating button on Android, a hand-placed button in Nachrichten, or an action inside the empty state).</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Eingang</b></p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><div class="gb"><span class="ic">search</span></div><div class="gb act"><span class="ic">add</span></div></div>
+      <div class="disp">Eingang.</div>
+      <div class="st"><i></i>7 warten · 2 Nachrichten</div>
+      <div class="chips"><span class="chip on">Alles <b>7</b></span><span class="chip">Places <b>2</b></span><span class="chip">Events <b>4</b></span><span class="chip">Funde</span></div>
+      <div class="h">Wartet auf dich</div>
+      <div class="grp">
+        <div class="r"><div class="t pic"></div><div class="tx">Weltecho<small>Will ein Konto · vor 2 Std.</small></div><span class="bd wait">Place</span></div>
+        <div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">Kneipenquiz<small>Atomino · neu</small></div><span class="bd wait">Event</span></div>
+        <div class="r"><div class="t o"><span class="ic">schedule</span></div><div class="tx">Öffnungszeiten<small>Aaltra · geändert</small></div><span class="bd wait">Angabe</span></div>
+        <div class="r"><div class="t v"><span class="ic">travel_explore</span></div><div class="tx">Jazz im Keller<small>Fund · stadtmagazin.de</small></div><span class="bd">Fund</span></div>
+      </div>
+      <div class="h">Nachrichten <small>Alle ansehen</small></div>
+      <div class="grp"><div class="r"><div class="t p"><span class="ic">chat</span></div><div class="tx">Mia vom Atomino<small>„Können wir das Bild tauschen?“</small></div><span class="bd no">Neu</span></div></div>
+    </div>
+    <div class="tabs"><div class="on"><span class="ic">inbox</span>Eingang</div><div><span class="ic">calendar_month</span>Programm</div><div><span class="ic">storefront</span>Konten</div><div><span class="ic">bar_chart</span>Zahlen</div><div><span class="ic">more_horiz</span>Mehr</div></div></div>
+    <p class="fx">The lane chips stay: their counts are the page's status. The "+" opens a native menu: Event, Place, Mail.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Mehr</b> · and every list of settings rows</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">close</span></div><span class="sp"></span><div class="gb"><span class="ic">search</span></div></div>
+      <div class="disp">Mehr.</div>
+      <div class="st">1 Drop als Entwurf · 2 Schalter laufen</div>
+      <div class="h">Was rausgeht</div>
+      <div class="grp">
+        <div class="r"><div class="t p"><span class="ic">celebration</span></div><div class="tx">Wochenend-Drop<small>Entwurf für Freitag</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t y"><span class="ic">campaign</span></div><div class="tx">Mitteilungen<small>1 läuft</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t b"><span class="ic">format_list_bulleted</span></div><div class="tx">Listen<small>6 live</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t o"><span class="ic">newspaper</span></div><div class="tx">Presse &amp; Posts</div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="h">Was reinkommt</div>
+      <div class="grp">
+        <div class="r"><div class="t v"><span class="ic">travel_explore</span></div><div class="tx">Quellen<small>12 laufen · 1 hakt</small></div><span class="bd no">1</span></div>
+        <div class="r"><div class="t gr"><span class="ic">group</span></div><div class="tx">Leute</div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="h">Werkzeug</div>
+      <div class="grp">
+        <div class="r"><div class="t b"><span class="ic">quickreply</span></div><div class="tx">Gespeicherte Antworten</div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t n"><span class="ic">history</span></div><div class="tx">Verlauf</div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t gr"><span class="ic">toggle_on</span></div><div class="tx">Schalter<small>2 laufen</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div><span class="ic">inbox</span>Eingang</div><div><span class="ic">calendar_month</span>Programm</div><div><span class="ic">storefront</span>Konten</div><div><span class="ic">bar_chart</span>Zahlen</div><div class="on"><span class="ic">more_horiz</span>Mehr</div></div></div>
+    <p class="fx">Coloured tiles and a sub line that says what is going on, so the page answers "where do I need to look" before a tap. Gespeicherte Antworten, Verlauf and Quellen become rows of this kind too (cards, bare rows and tiles today).</p>
+  </div>
+</div>
+
+<div class="rowx" style="margin-top:22px">
+  <div class="col"><p class="cap"><b>Small thing: the sheet</b></p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">arrow_back</span></div><span class="sp"></span><b>Place-Anfrage</b><span class="sp"></span><div style="width:40px"></div></div>
+      <div class="phd" style="padding-top:8px"><div class="t pic"></div><div><b>Weltecho</b><small>Will ein Konto</small></div></div>
+    </div>
+    <div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="sh">Zurückgeben</div>
+      <div class="qa"><span class="chip">Bild fehlt</span><span class="chip">Adresse unklar</span><span class="chip">Schon da</span></div>
+      <div class="fld" style="min-height:84px"><small>Was soll anders?</small>Schick uns bitte noch ein Bild von vorn, dann geht’s live.</div>
+      <span class="pill w">Zurückgeben</span>
+    </div></div>
+    <p class="fx">One sheet for a reason, one text, one choice, a link, a pick: the app's real sheet, as in Mein Place (13 in-screen sheets today, which leave the gap under the last button). <b>The button says what happens and is blue</b>; today a reason sheet's main button is a plain red one. Saved answers are chips on top. At the desk the same sheet is a centred dialog.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>The opened thing</b> · and after deciding</p>
+    <div class="ph"><div class="scr" style="padding-bottom:90px">
+      <div class="bar"><div class="gb"><span class="ic">arrow_back</span></div><span class="sp"></span><b>Place-Anfrage</b><span class="sp"></span><div class="gb"><span class="ic">more_horiz</span></div></div>
+      <div class="phd" style="padding-top:8px"><div class="t pic"></div><div><b>Weltecho</b><small>Jonas K. · vor 2 Std.</small></div></div>
+      <div class="h">Was wir wissen <small>2 fehlen</small></div>
+      <div class="cells">
+        <div><small><span class="ic">check</span>Adresse</small>Annaberger Str. 24</div>
+        <div><small><span class="ic">check</span>Art</small>Club, Bar</div>
+        <div><small><span class="ic">check</span>Öffnungszeiten</small>Di–Sa ab 18 Uhr</div>
+        <div class="miss"><small><span class="ic">add</span>Bild</small>Hochladen</div>
+      </div>
+      <div class="h">Schon bei uns</div>
+      <div class="grp"><div class="r"><div class="t gr"><span class="ic">join_inner</span></div><div class="tx">Passt zu „Weltecho e.V.“<small>zusammenlegen?</small></div><span class="ic ch">chevron_right</span></div></div>
+    </div>
+    <div class="dock"><span class="pill q" style="flex:1;justify-content:center;height:50px">Zurückgeben</span><span class="pill" style="flex:1.4;justify-content:center;height:50px;font-size:16px"><span class="ic">check</span>Annehmen</span></div>
+    <div class="toast" style="left:14px;right:14px;bottom:86px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">Atomino ist live.<u>Zurück</u></div></div>
+    <p class="fx">The same page as the desk's pane: native bar title for the kind, the name as the head, facts as cells, <b>the decision pinned under the thumb.</b> After a decision: the pink toast, with "Zurück" to undo, and the next entry opens. No page says "Fertig".</p>
+  </div>
+</div>
+
+<h2 class="sec">3 · One of each</h2>
+<p class="lead">The same parts as Mein Place, so the two dashboards are one product. What each replaces in the admin today:</p>
+
+<div class="kit">
+  <div class="box"><h4><b>A row always leads with something</b> · 9 row looks today</h4>
+    <div class="grp">
+      <div class="r"><div class="t pic"></div><div class="tx">Hat ein Bild<small>Place, Event, Mitteilung</small></div></div>
+      <div class="r"><div class="stub">20:00<small>Fr.</small></div><div class="tx">Hat eine Zeit<small>Event, Drop, Verlauf</small></div></div>
+      <div class="r"><div class="t v"><span class="ic">travel_explore</span></div><div class="tx">Alles andere<small>Symbol auf einer Farbe</small></div></div>
+      <div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Das eine „dazu“<small style="color:var(--l2)">8 Arten heute</small></div></div>
+    </div>
+  </div>
+  <div class="box"><h4><b>Empty and nothing picked</b> · grey glyphs today</h4>
+    <div class="empty"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt=""><b>Alles erledigt.</b><p>Der Eingang ist leer. Geh raus.</p></div>
+    <div class="empty" style="margin-top:8px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""><b>Such dir was aus.</b><p>Links in der Liste, oder mit J und K.</p></div>
+  </div>
+  <div class="box"><h4><b>Status</b> · one badge, said once (6 looks, some rows say it three times)</h4>
+    <div class="bds"><span class="bd wait">Wartet</span><span class="bd live">Live</span><span class="bd">Entwurf</span><span class="bd">Pause</span><span class="bd no">Hakt</span></div>
+    <h4 style="margin-top:16px"><b>Filter</b> · two, by job (6 today)</h4>
+    <div class="bds"><span class="chip on">Alles <b>7</b></span><span class="chip">Places <b>2</b></span><span class="mp">Alle Städte<span class="ic">expand_more</span></span></div>
+    <p class="fx" style="margin:8px 14px 0">Chips with counts when they are the way through the page (Eingang, Programm, Konten). The menu pill for a second filter (town, kind of entry).</p>
+  </div>
+  <div class="box"><h4><b>Save, remove, loading</b></h4>
+    <div class="old">
+      <div><span class="ic">save</span><span>Save: pinned bar, then toast and back. At the desk the pane stays open. (6 endings today)</span></div>
+      <div><span class="ic">delete</span><span>Remove: the red line last, asks in the sheet. (7 looks, 3 without asking)</span></div>
+      <div><span class="ic">hourglass_top</span><span>Loading: the old list stays, fades through. Skeleton only when slow. (5 looks)</span></div>
+      <div><span class="ic">title</span><span>Block titles above the card. (7 looks)</span></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">4 · What changes at the desk, in numbers</h2>
+<table class="v">
+  <tr><td>Page width</td><td>up to 1240 px, stuck to the left</td><td>centred; a form stops at about 620 px, a one-column page at 860 px</td></tr>
+  <tr><td>Programm, opened event</td><td>330 px column</td><td>the same pane as everywhere, at least 420 px</td></tr>
+  <tr><td>Opened thing</td><td>no heading in Drop, Liste, Mitteilung</td><td>always the head: name, one line, state</td></tr>
+  <tr><td>Decision buttons</td><td>inside the tile, scroll away</td><td>pinned bar at the pane's bottom</td></tr>
+  <tr><td>Way back on a sub-page</td><td>a "Zurück" row above the title</td><td>the arrow in the title</td></tr>
+  <tr><td>Quellen, Schalter</td><td>a pushed page and a dialog</td><td>list and pane like Drops</td></tr>
+  <tr><td>Nothing picked</td><td>grey "Nichts ausgewählt"</td><td>a friend and the keyboard hint</td></tr>
+  <tr><td>Nachrichten</td><td>its own three columns</td><td>the shared list and pane</td></tr>
+</table>
+
+</div>

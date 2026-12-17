@@ -37,15 +37,11 @@ export const de = {
   skipped: 'Termin fällt aus.',
   unskipped: 'Termin findet statt.',
   seriesEnded: 'Serie beendet.',
+  // The toast after a save (content/shared.tsx `savedText`): what became of it.
   done: {
     published: 'Ist live.',
-    pending: 'In Prüfung',
+    pending: 'Ist drin. Wir schauen kurz drauf, dann geht’s von selbst live.',
     draft: 'Als Entwurf gespeichert.',
-  },
-  doneBody: {
-    published: 'Ab jetzt sehen ihn alle bei mitda.',
-    pending: 'Nach der Prüfung geht er von selbst live. Du musst nichts weiter tun.',
-    draft: 'Nur dein Team sieht ihn. Veröffentliche ihn, wenn er fertig ist.',
   },
   categories: 'Kategorien',
   setting: 'Drinnen oder draußen',
@@ -183,7 +179,7 @@ export const de = {
   hours: '%{n} Std.',
   dates: 'Nächste Termine',
   datesHint: 'Tipp auf einen Termin, um nur diesen zu ändern.',
-  noDates: 'Keine Termine in den nächsten 8 Wochen.',
+  noDates: 'Die nächsten Wochen sind noch frei.',
   datesAfterReview: 'Die Termine erscheinen, sobald wir die Serie geprüft haben.',
   skip: 'Fällt aus',
   unskip: 'Findet doch statt',
@@ -211,7 +207,8 @@ export const de = {
 
   // Programm (week view)
   program: 'Programm',
-  filter: { live: 'Live', review: 'In Prüfung', draft: 'Entwürfe', past: 'Vergangene' },
+  filter: { live: 'Live', review: 'Schauen wir an', draft: 'Entwürfe', past: 'Vergangene' },
+  filterAll: 'Die Woche',
   filterEmpty: {
     live: 'Gerade ist nichts live.',
     review: 'Nichts in Prüfung',
@@ -225,8 +222,14 @@ export const de = {
   dayFree: 'frei',
   dayCount: { one: '1 Event', other: '%{count} Events' },
   dayFreeHint: 'Noch mal tippen legt ein Event an diesem Tag an.',
-  dayFreeAdd: 'Noch frei. Event anlegen',
-  dayFreeSub: 'Das Datum ist schon eingetragen.',
+  dayFreeAdd: 'Event eintragen',
+  dayFreeTitle: 'Hier ist noch frei.',
+  dayFreeSub: 'Trag ein, was an dem Tag bei dir läuft. Das Datum steht schon drin.',
+  // The line under the tab's title: what is on this week, and what we still look at.
+  line: {
+    week: { zero: 'Diese Woche ist noch frei', one: '1 diese Woche', other: '%{count} diese Woche' },
+    review: { one: '1 schauen wir noch an', other: '%{count} schauen wir noch an' },
+  },
   addOnDay: 'Noch ein Event an diesem Tag',
   dayPast: 'An diesem Tag war nichts.',
   programEmpty: 'Leg dein erstes Event an. Wiederholt es sich, mach gleich eine Serie draus.',
@@ -259,6 +262,7 @@ export const de = {
     },
   },
   tiersBad: 'Schau dir die Staffeln noch mal an.',
+  tierFix: 'Bitte ändern',
   tierDuplicate: 'Diese Gruppengröße gibt’s schon. Wähl eine andere.',
   tierPriceBad: '„Statt“ muss höher sein als der Preis.',
   perkMissing: 'Was bekommt die Gruppe?',
@@ -302,14 +306,9 @@ export const en: typeof de = {
   unskipped: 'Date is back on.',
   seriesEnded: 'Series ended.',
   done: {
-    published: 'It’s live',
-    pending: 'In review',
-    draft: 'Saved as draft',
-  },
-  doneBody: {
-    published: 'Everyone on mitda can see it now.',
-    pending: 'It goes live by itself afterwards. Nothing else to do.',
-    draft: 'Only your team can see it. Publish it when it’s ready.',
+    published: 'It’s live.',
+    pending: 'It’s in. We’ll take a quick look, then it goes live by itself.',
+    draft: 'Saved as draft.',
   },
   categories: 'Categories',
   setting: 'Indoor or outdoor',
@@ -468,6 +467,7 @@ export const en: typeof de = {
 
   program: 'Programme',
   filter: { live: 'Live', review: 'In review', draft: 'Drafts', past: 'Past' },
+  filterAll: 'The week',
   filterEmpty: {
     live: 'Nothing is live right now',
     review: 'Nothing in review',
@@ -481,8 +481,13 @@ export const en: typeof de = {
   dayFree: 'free',
   dayCount: { one: '1 event', other: '%{count} events' },
   dayFreeHint: 'Tap again to add an event on this day.',
-  dayFreeAdd: 'Still free. Add an event',
-  dayFreeSub: 'The date is already filled in.',
+  dayFreeAdd: 'Add an event',
+  dayFreeTitle: 'Still free.',
+  dayFreeSub: 'Put in what’s on at yours that day. The date is already filled in.',
+  line: {
+    week: { zero: 'This week is still free', one: '1 this week', other: '%{count} this week' },
+    review: { one: 'we’re still looking at 1', other: 'we’re still looking at %{count}' },
+  },
   addOnDay: 'Another event on this day',
   dayPast: 'Nothing happened on this day.',
   programEmpty: 'Add your first event. If it repeats, make it a series right away.',
@@ -514,6 +519,7 @@ export const en: typeof de = {
     },
   },
   tiersBad: 'Have another look at the tiers.',
+  tierFix: 'Please change',
   tierDuplicate: 'This group size is already taken. Pick another one.',
   tierPriceBad: '“Instead of” must be higher than the price.',
   perkMissing: 'What does the group get?',

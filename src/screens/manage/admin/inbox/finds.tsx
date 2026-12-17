@@ -8,7 +8,8 @@ import { View } from 'react-native';
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
 import { Field, Section } from '@/components/form';
-import { Sheet, SheetHost } from '@/components/sheet';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -16,7 +17,8 @@ import { confirm } from '@/utils/confirm';
 import { formatDate, formatLong, formatPrice } from '@/utils/format';
 
 import { PlaceTile } from '../../facts/place';
-import { Actions, Stub, ThumbIcon } from '../../page';
+import { Actions, Stub } from '../../page';
+import { ThumbIcon } from '../thumb';
 import { Diff, Tile } from '../../tile';
 import { useRowAction } from '../actions';
 import { dots, type Line } from '../panes';
@@ -117,10 +119,9 @@ function newCells(r: Row): Cell[] {
 function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => void; onKeep: (text: string) => void }) {
   const [text, setText] = useState(value);
   return (
-    <SheetHost onClose={onClose}>
+    <RouteSheet onClose={onClose}>
       <Sheet
         title={t('manage.content.about.draftLabel')}
-        onClose={onClose}
         actions={
           <Button
             icon="check"
@@ -135,7 +136,7 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
           <Field label={c('description')} hint={t('manage.content.about.draftHint')} value={text} onChangeText={setText} multiline maxLength={MAX_DESCRIPTION} />
         </Section>
       </Sheet>
-    </SheetHost>
+    </RouteSheet>
   );
 }
 
@@ -237,7 +238,8 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
         kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
         {r.ask === 'change' ? <Diff rows={changes(r)} /> : null}
         {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
-        {r.ask === 'gone' && r.source ? quiet(f('goneAt', { source: r.source.name })) : null}
+        {r.ask === 'gone' && r.source && !r.closed ? quiet(f('goneAt', { source: r.source.name })) : null}
+        {r.ask === 'gone' && r.closed ? quiet(f('closedMaps')) : null}
         {r.ask === 'change' && r.kind === 'event' ? quiet(f('changeHint')) : null}
         {draftCell}
         {links}

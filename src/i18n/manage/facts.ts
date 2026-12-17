@@ -33,7 +33,7 @@ export const de = {
   edit: {
     confirm: 'Stimmt so',
     confirmed: 'Bestätigt.',
-    saved: 'Gespeichert.',
+    saved: 'Ist drin.',
     savedWaiting: 'Gespeichert. Ist jetzt in Prüfung.',
     anyway: 'Trotzdem speichern',
     // The line above an editor's control: what is stored, then where it came from ("Jetzt: Di – Sa 17–1 · Quelle").

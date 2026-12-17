@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The blob in six moments: where he stands, which mood, what he replaces</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 2, 2026-12-17: owner on 4 and 5: "we can integrate a more fitting blob", after the high-five was built; read as the Duo there.
+     Round 1, 2026-12-17. Owner liked the six "new moments" for the Rive blob and asked for mock-ups before any build.
+     The blob in every frame is the real motion: loops rendered from docs/design/art/blob/scene.rml (blob/*.webp).
+     A loop repeats here; in the app a reaction plays once and he stays in the mood. Parts as in guest-rework-2.html. Not built. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.66);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--glass:rgba(255,255,255,.9);
+     font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .dk{--bg:#14070F;--sf:#23121C;--fill:#33202B;--label:#FFF0F8;--l2:rgba(255,240,248,.68);--l3:rgba(255,240,248,.4);--sep:#3A2531;--blue:#5B8CFF;--glass:rgba(45,28,38,.9)}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow:hidden}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1}
+  .gb{width:40px;height:40px;border-radius:50%;background:var(--glass);box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center} .gb.act{background:var(--blue);color:#fff}
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip.on{background:var(--label);color:var(--bg)} .chip.ico{padding:0 9px}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:58px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--fill);flex:none} .t .ic{font-size:23px}
+  .pill{height:46px;padding:0 20px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{display:flex;margin:0 14px}
+  .tabs{position:absolute;left:10px;right:80px;bottom:10px;height:62px;border-radius:31px;background:var(--glass);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-size:10.5px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:48px;padding:2px 0}
+  .ts{position:absolute;right:10px;bottom:10px;width:62px;height:62px;border-radius:50%;background:var(--glass);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;place-items:center} .ts .ic{font-size:25px}
+
+  /* the empty state: `Message`, with him where the picture is */
+  .msg{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 28px;margin-top:34px} .msg b{font-size:19px;line-height:1.25} .msg p{margin:6px 0 16px;color:var(--l2);font-size:14.5px;line-height:1.45}
+  /* him: the loop's box is the glow; the margins pull the layout in to his body */
+  .blob{width:200px;height:195px;display:block;margin:-30px auto -18px;pointer-events:none}
+  .blob.s{width:160px;height:156px;margin:-24px 0 -14px -30px}
+  /* two of them, a hand apart (the Duo artboard) */
+  .duo{width:310px;height:166px;display:block;margin:-34px 0 -12px -40px;pointer-events:none}
+
+  /* the "Als Nächstes" card */
+  .next{margin:0 14px;border-radius:24px;background:var(--sf);position:relative}
+  .night{height:170px;border-radius:24px 24px 0 0;background:linear-gradient(160deg,#3B1A5C,#A5467C 55%,#E8591C);color:#fff;padding:14px;display:flex;flex-direction:column;justify-content:flex-end}
+  .night small{font-size:13px;opacity:.85} .night b{font:800 22px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:3px 0 6px} .night span{font-weight:700;font-size:17px}
+  .next .blob{position:absolute;right:2px;top:-122px;width:150px;height:146px;margin:0}
+
+  /* brand posters: setup done, the site's waitlist */
+  .poster{position:absolute;inset:0;background:linear-gradient(165deg,#FAC7E1 35%,#E9A3C9);padding:0 22px;display:flex;flex-direction:column}
+  .poster h3{font:800 38px/1.02 Unbounded,system-ui;letter-spacing:-.03em;margin:0 0 12px} .poster p{margin:0;color:rgba(42,10,30,.72);font-size:16px;line-height:1.45}
+  .web{height:54px;display:flex;align-items:center;gap:8px;font:800 18px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .web .ic{font-size:24px}
+  .calm{display:flex;flex-direction:column;align-items:center;padding-top:26px} .calm h3{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;margin:0 0 22px;text-align:center}
+</style>
+
+<div class="m">
+
+<h2 class="sec">The blob in six moments</h2>
+<p class="lead">Every blob below is the <b>real Rive motion</b>, not a drawing of it. A loop repeats here so you can watch it; in the app <b>a reaction plays once</b> and he stays in the mood. He always takes the place of a picture that is there today, so no screen gets a second character. With Reduce Motion he stands still in the mood's pose.</p>
+
+<div class="rowx">
+
+  <div class="col"><p class="cap"><b>1 · Deal eingelöst</b> · cheers once, stays happy</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="gb"><span class="ic">close</span></span></div>
+      <div class="calm">
+        <img class="blob" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/cheer.webp" alt="">
+        <h3>Viel Spaß euch.</h3>
+      </div>
+      <div class="grp">
+        <div class="r"><div class="t"><span class="ic">local_activity</span></div><div class="tx">Runde Shots<small>Gruppen-Deal</small></div></div>
+        <div class="r"><div class="t"><span class="ic">location_on</span></div><div class="tx">Maroon Bar</div></div>
+        <div class="r"><div class="t"><span class="ic">group</span></div><div class="tx">Zu viert</div></div>
+        <div class="r"><div class="t"><span class="ic">schedule</span></div><div class="tx">Eingelöst um 21:14</div></div>
+      </div>
+      <div style="height:16px"></div>
+      <span class="pill q w">Fertig</span>
+    </div></div>
+    <p class="fx"><b>On the closing page, not the live one:</b> the plum screen the staff look at stays as it is. When the time has run out, he stands where the plum check disc pops today. <b>Cost:</b> the ring no longer closes into a disc; it fades and he hops in.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>2 · Heute nichts los</b> · asleep; a tap stirs him</p>
+    <div class="ph dk"><div class="scr">
+      <div class="bar"></div>
+      <div class="disp">Heute Abend.</div>
+      <div class="chips"><span class="chip ico"><span class="ic">tune</span></span><span class="chip ico"><span class="ic">location_on</span></span><span class="chip on">Heute</span><span class="chip">Morgen</span><span class="chip">Wochenende</span></div>
+      <div class="msg" style="margin-top:56px">
+        <img class="blob" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/asleep.webp" alt="">
+        <b>Hier ist gerade nichts los.</b>
+        <p>Heute ist Chemnitz im Winterschlaf. Wie wär’s mit dem Wochenende?</p>
+        <span class="pill q">Zum Wochenende</span>
+      </div>
+    </div>
+    <div class="tabs"><div class="on"><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div>
+    </div>
+    <p class="fx"><b>In place of the bed picture</b>, shown dark because that is when this screen is seen. The words already say "Winterschlaf"; he is the one sleeping. A tap: he twitches, half opens his eyes, looks left and right and sinks back. You had him removed from here on 10 Dec.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>3 · Abstimmung steht</b> · hops onto the card, cheers</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><span class="sp"></span><span class="gb act"><span class="ic">add</span></span></div>
+      <div class="disp">Fr. steht.</div>
+      <div class="h">Als Nächstes</div>
+      <div class="next">
+        <img class="blob" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/cheer.webp" alt="">
+        <div class="night"><small>Weltecho · Treffen 19:45</small><b>Kneipenquiz</b><span>Fr. 20:00</span></div>
+        <div class="r"><div class="t"><span class="ic">group</span></div><div class="tx">Lena, Max und du<small>seid dabei</small></div></div>
+        <div style="display:flex;gap:8px;padding:2px 12px 12px"><span class="pill" style="flex:1;height:40px">Route</span><span class="pill q" style="height:40px;padding:0 13px"><span class="ic">ios_share</span></span></div>
+      </div>
+      <div class="h">Deine Deals</div>
+      <div class="grp"><div class="r"><div class="t" style="background:var(--plum);color:#fff;font:800 14px Unbounded">4+</div><div class="tx">Pitcher<small>Weltecho · gesichert</small></div></div></div>
+    </div>
+    <div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div class="on"><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div>
+    </div>
+    <p class="fx"><b>He stands on the card's top edge</b>, beside the title, so nothing in the card moves. Only the one time the card pops in because a vote you saw open was fixed; on later visits the card is alone. Also removed on 10 Dec, where he sat inside the card.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>4 · Warteliste, Mail geschickt</b> · two friends high-five</p>
+    <div class="ph"><div class="poster">
+      <div class="web"><span class="ic">waving_hand</span>mitda</div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding-bottom:60px">
+        <img class="duo" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/duo_blue_teal.webp" alt="">
+        <h3>Du bist mitda.</h3>
+        <p>Fast: Tipp noch auf den Link in deinem Postfach, dann stehst du auf der Liste.</p>
+      </div>
+    </div></div>
+    <p class="fx"><b>Round 2: the high-five.</b> "Du bist mitda" is about joining people, so two friends meet hands once as the lines arrive, then stand there happy. Blue and teal here, so neither sinks into the pink. The site, at phone width; the first place they could ship, since it needs no store build.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>5 · Einrichtung fertig</b> · two friends high-five</p>
+    <div class="ph"><div class="poster">
+      <div style="height:96px;flex:none"></div>
+      <img class="duo" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/duo_blue_pink.webp" alt="">
+      <h3>Lena ist mitda.</h3>
+      <p>Heute geht was. Wir zeigen dir, wo.</p>
+      <div style="flex:1"></div>
+      <span class="pill" style="background:var(--ink);margin-bottom:26px">Los geht’s</span>
+    </div></div>
+    <p class="fx"><b>Round 2: the same high-five, in place of the waving hand</b>, at the text's left edge. Blue and pink here to show the other pair: the pink one is quieter on the pink poster. One pair for both screens would be simpler; which?</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>6 · Filter ohne Treffer</b> · shakes his head once</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"></div>
+      <div class="disp">Heute Abend.</div>
+      <div class="chips"><span class="chip on"><span class="ic">tune</span>3</span><span class="chip ico"><span class="ic">location_on</span></span><span class="chip on">Heute</span><span class="chip">Morgen</span><span class="chip">Wochenende</span></div>
+      <div class="msg" style="margin-top:56px">
+        <img class="blob" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/shake.webp" alt="">
+        <b>Hier ist gerade nichts los.</b>
+        <p>Mit diesen Filtern gibt’s nichts. Lass ein paar weg.</p>
+        <span class="pill q">Filter zurücksetzen</span>
+      </div>
+    </div>
+    <div class="tabs"><div class="on"><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div>
+    </div>
+    <p class="fx"><b>In place of the kitten with the lamp.</b> One shake when the list turns up empty, then the calm idle. The same on Suche's "Nichts gefunden."</p>
+  </div>
+
+</div>
+</div>

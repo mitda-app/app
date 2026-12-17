@@ -175,7 +175,7 @@ export function FactSheet() {
   if (empty) return null;
   return (
     <Sheet title={t('awareness.title')} footnote={t('awareness.source')}>
-      <Section>
+      <Section tiles>
         {signals.map((k) => (
           <ListRow key={k} icon={awarenessIcon[k]} title={t(`awareness.signal.${k}.label`)} subtitle={t(`awareness.signal.${k}.hint`)} />
         ))}

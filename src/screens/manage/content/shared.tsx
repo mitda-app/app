@@ -1,14 +1,11 @@
 // Shared by the event, deal and series forms.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, MoneyField, Section, SwitchRow } from '@/components/form';
-import { Pop } from '@/components/motion';
-import { Message } from '@/components/screen-state';
 import { type icons } from '@/constants/theme';
 import type { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -17,7 +14,7 @@ import { formatWeekdays } from '@/utils/format';
 
 import { EVENT_CATEGORIES } from '@/utils/categories';
 import { EVENT_PRESETS, presetOf } from '@/utils/presets';
-import { DangerButton, InfoCard, Page, SegmentedRow } from '../page';
+import { DangerButton, InfoCard, SegmentedRow } from '../page';
 import { options, SETTINGS } from '../place';
 
 /** The organizer's places for the place chips; undefined while loading. */
@@ -82,29 +79,8 @@ export type Outcome = 'published' | 'pending' | 'draft';
 export const outcomeOf = (r: { status?: string; review: string | null }): Outcome =>
   r.review === 'pending' ? 'pending' : r.status === 'draft' ? 'draft' : 'published';
 
-/** A save's outcome as a toast, for an edit that goes straight back to the list. */
-export const savedText = (outcome: Outcome, wasLive: boolean) => (wasLive && outcome === 'published' ? t('manage.shell.saved') : `${t(`manage.content.done.${outcome}`)}.`);
-
-/**
- * The closing page of the create flow (a new event, deal or series): live, waiting for review, or saved as draft.
- * An edit never lands here: it shows `savedText` as a toast and goes back.
- */
-export function Done({ title, outcome }: { title: string; outcome: Outcome }) {
-  const router = useRouter();
-  return (
-    <Page title={title}>
-      {/* Going live is the moment the flow was for. The submit already fired the haptic. */}
-      <Pop play={outcome === 'published'}>
-        <Message
-          icon={outcome === 'pending' ? 'time' : 'checked'}
-          title={t(`manage.content.done.${outcome}`)}
-          body={t(`manage.content.doneBody.${outcome}`)}
-          action={{ label: t('common.done'), onPress: () => router.back() }}
-        />
-      </Pop>
-    </Page>
-  );
-}
+/** A save's outcome as a toast: a new or changed event, deal or series says what became of it and goes back. No closing page. */
+export const savedText = (outcome: Outcome, wasLive: boolean) => (wasLive && outcome === 'published' ? t('manage.shell.saved') : t(`manage.content.done.${outcome}`));
 
 /** Optional single choice: tapping the selected chip clears it. */
 export function PickOne<T extends string | number>({

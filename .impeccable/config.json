@@ -215,6 +215,94 @@
         ],
         "createdAt": "2026-12-15T16:29:07.389Z",
         "reason": "agent: icons centred in fixed-size discs and tiles, and the phone frame; checked in the render"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/store-screens.html",
+          "docs/design/mockups/store-screens-3.html",
+          "docs/design/mockups/store-screens-4.html",
+          "docs/design/mockups/store-screens-5.html"
+        ],
+        "createdAt": "2026-12-17T10:05:54.456Z",
+        "reason": "Claude: false positive, the zero-offset shadow is the avatar ring in the ground colour (same as the site hero's faces), not a glow; the phone shadow on the ink slide was removed"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/store-screens.html",
+          "docs/design/mockups/store-screens-2.html",
+          "docs/design/mockups/store-screens-3.html",
+          "docs/design/mockups/store-screens-4.html",
+          "docs/design/mockups/store-screens-5.html"
+        ],
+        "createdAt": "2026-12-17T10:06:18.930Z",
+        "reason": "Claude: false positive, the slides are scale models sized in cqw (insets are 4.5 to 8 % of the slide, 59 to 106 px at export size) and their text is absolutely positioned"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "store/slides.html"
+        ],
+        "createdAt": "2026-12-17T10:10:00.645Z",
+        "reason": "Claude: false positive, the page's own script sets each capture's src from data-shot and removes an img whose capture is missing"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "store/slides.html"
+        ],
+        "createdAt": "2026-12-17T10:11:08.320Z",
+        "reason": "Claude: false positive, same as the mock-up: slides are sized in cqw (insets 6 to 8 % of the slide, 79 to 106 px at export) and the text is absolutely positioned; checked in the rendered PNGs"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/crew-rework.html"
+        ],
+        "createdAt": "2026-12-17T19:55:59.340Z",
+        "reason": "agent decided: hits are icon-glyph tiles (.t, .qr) and phone frames (.ph) whose screens are full-bleed by design in this mock-up; no text sits on those edges"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/plaene-polish.html"
+        ],
+        "createdAt": "2026-12-17T20:03:10.245Z",
+        "reason": "Claude: mock-up phone frames are full-bleed, and the flagged tiles and round button hold one centred icon glyph at the app's own size"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/plaene-polish-2.html"
+        ],
+        "createdAt": "2026-12-17T20:05:19.459Z",
+        "reason": "Claude: same as plaene-polish.html: full-bleed phone frames and icon-glyph tiles at the app's size"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/setup-rework.html"
+        ],
+        "createdAt": "2026-12-17T21:03:03.730Z",
+        "reason": "agent triage: the flagged boxes are the 40px close circle around a centred 20px icon glyph (10px inset) and a band whose 300px column is centred; no text sits at an edge"
+      },
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/setup-rework.html"
+        ],
+        "createdAt": "2026-12-17T21:03:03.961Z",
+        "reason": "agent triage: the friends picture starts at opacity 0 as the first frame of the entrance the mock-up plays, then shows at full opacity"
       }
     ]
   }

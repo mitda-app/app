@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
@@ -46,7 +46,7 @@ const web = process.env.EXPO_OS === 'web';
  * is highlighted; it is added (with its area, for a big site) if the pins don't have it.
  */
 export function MapScreen() {
-  const { range, now, filters, events, places, loading } = useFeed();
+  const { range, now, filters, events, places, loading } = useFeed(!useIsFocused());
   const { age } = useAge();
   // Another region (Account) is another map: it opens on that region's centre.
   const region = useCity();

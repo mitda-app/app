@@ -13,7 +13,7 @@ import { DealBox, useDealClaim } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { FactChips, tagKeys } from '@/components/facts';
 import { GuidesOn, GuideTip } from '@/components/guide';
-import { DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
+import { DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf, useOpenDetail } from '@/components/detail';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
@@ -33,6 +33,7 @@ import { useNearText } from '@/hooks/use-near';
 import { useSeen } from '@/hooks/use-seen';
 import { useShareLink } from '@/hooks/use-share-link';
 import { busyLabel } from '@/hooks/use-tonight';
+import { useGatherStart } from '@/screens/gather/start';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
@@ -63,7 +64,7 @@ function EntranceRow({ place, name, at }: { place: string; name: string; at: { l
 export function WhereSection({ place, onRoute }: { place: Parameters<typeof useHoursRows>[0] & { address: string }; onRoute: () => void }) {
   const hours = useHoursRows(place);
   return (
-    <Section>
+    <Section tiles>
       <ListRow accessibilityRole="link" icon="place" title={place.address} accessory="external" onPress={onRoute} />
       {hours}
     </Section>
@@ -78,14 +79,14 @@ const EVENTS_SHOWN = 3;
  * opening hours: the next few, and one row that opens the rest. Also on the Place's link page (screens/place-link).
  */
 export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<FunctionReturnType<typeof api.places.get>>['events']; onOpen?: () => void }) {
-  const router = useRouter();
+  const open = useOpenDetail();
   const { age } = useAge();
   const [allEvents, setAllEvents] = useState(false);
   const folded = all.length > EVENTS_SHOWN + 1 && !allEvents;
   const events = folded ? all.slice(0, EVENTS_SHOWN) : all;
   return (
     <Animated.View layout={slide}>
-      <Section>
+      <Section tiles>
         {events.map((e, i) => {
           const fits = fitsAge(e, age);
           const price = formatPrice(e);
@@ -119,7 +120,7 @@ export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<Funct
                   }
                   onPress={() => {
                     onOpen?.();
-                    router.push({ pathname: '/e/[id]', params: { id: e._id } });
+                    open('e', e._id);
                   }}
                 />
               </View>
@@ -149,6 +150,7 @@ export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<Funct
 
 export function PlaceDetail({ id }: { id: string }) {
   const router = useRouter();
+  const startGather = useGatherStart();
   // Fixed per mount so the subscription isn't recreated every render.
   const [now] = useState(() => queryClock());
   const place = useQuery(api.places.get, { id, now });
@@ -177,7 +179,7 @@ export function PlaceDetail({ id }: { id: string }) {
         {place === undefined ? (
           <DetailSkeleton />
         ) : (
-          <DetailMissing />
+          <DetailMissing title={t('common.gonePlace')} />
         )}
       </Swap>
     );
@@ -302,8 +304,8 @@ export function PlaceDetail({ id }: { id: string }) {
           {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
           {/* "Hierher einladen" (docs/tech/INVITATIONS.md): where one thinks of the group, with this Place filled in. */}
-          <Section>
-            <ListRow icon="group" title={t('gather.here')} subtitle={t(dealClaim ? 'gather.hereHint' : 'gather.hereHintPlain')} href={`/gather?place=${place._id}&placeName=${encodeURIComponent(place.name)}` as Href} />
+          <Section tiles>
+            <ListRow icon="group" title={t('gather.here')} subtitle={t(dealClaim ? 'gather.hereHint' : 'gather.hereHintPlain')} onPress={() => startGather(`place=${place._id}&placeName=${encodeURIComponent(place.name)}`)} />
           </Section>
 
           {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
@@ -323,7 +325,7 @@ export function PlaceDetail({ id }: { id: string }) {
 
           {/* A big site's ways in, each with its own walk: the address above only finds the nearest one. */}
           {gates.length > 1 ? (
-            <Section title={t('place.entrances')}>
+            <Section tiles title={t('place.entrances')}>
               {gates.map((gate, i) => (
                 <EntranceRow key={i} place={place.name} name={entranceName(gate, i)} at={gate} />
               ))}

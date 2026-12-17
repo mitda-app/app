@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
+import { LinkTop, useLinkFrame } from '@/components/link-frame';
 import { fadeIn, fadeOut, slide } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { ThemedText } from '@/components/themed-text';
@@ -41,6 +42,9 @@ const restStore = {
 };
 let counted = false;
 
+/** True under the desk's rail (the guest tabs on a wide window): `AppCard` at the rail's foot stands for the strip there. */
+export const AppInRail = createContext(false);
+
 /**
  * Web only: "mitda als App" (docs/tech/CONVERSION.md "App banner"), a strip at the top of the page, in the layout like
  * the browser's own smart banner: it pushes the page down instead of covering any of it. `TitledScreen`, `Page` and
@@ -49,7 +53,7 @@ let counted = false;
  * A phone gets its store in one tap (via /get, which keeps the funnel); a desktop gets the QR code beside the text.
  * Closing or tapping it rests it for 14 days. Until the visitor's store link is set (`hasStore`) it is a "bald"
  * placeholder: same strip, no link, no QR, not counted, rested under its own key, so the real one still shows the day
- * the env vars land.
+ * the env vars land. A page opened cold from a friend's link gets `LinkTop` in the strip's place (`useLinkFrame`).
  * @use Around the whole screen in a screen scaffold, so the web's "mitda als App" strip pushes the page down. `TitledScreen`, `Page` and `DetailPage` already mount it.
  * @not Inside a screen built on one of those scaffolds: the strip would be there twice. A "get the app" offer inside a page (the vote page's `NextStep`, `QrCode` on `/get`).
  * @limit Web only: native renders the children alone. Hidden on short windows and on the paths in `QUIET` (site pages, sign-in, the dashboard, the vote page, a Place's link page).
@@ -64,24 +68,75 @@ function WebBanner({ children, onHeight }: { children: ReactNode; onHeight?: (he
   const lost = (useSegments() as string[])[0] === '+not-found'; // the 404 has no path of its own to list in QUIET
   const { height } = useWindowDimensions();
   const resting = useSyncExternalStore(restStore.subscribe, restStore.resting, restStore.onServer);
-  const shown = !resting && !QUIET.test(path) && !lost && height >= SHORT;
+  // A page from a link has its one way to the app in its top.
+  const framed = useLinkFrame();
+  const inRail = useContext(AppInRail);
+  const shown = !framed && !inRail && !resting && !QUIET.test(path) && !lost && height >= SHORT;
   const platform = shown ? visitorPlatform() : null;
   const listed = shown && hasStore(platform);
   useEffect(() => {
-    if (!shown) onHeight?.(0);
+    if (!shown && !framed) onHeight?.(0);
     if (!shown || !listed || counted) return;
     counted = true;
     track('appBanner');
-  }, [shown, listed, onHeight]);
+  }, [shown, framed, listed, onHeight]);
 
   return (
     <View style={{ flex: 1 }}>
-      {shown ? <Strip platform={platform} listed={listed} rest={snooze} onLayout={(h) => onHeight?.(h)} /> : null}
+      {framed ? <LinkTop onLayout={onHeight} /> : shown ? <Strip platform={platform} listed={listed} rest={snooze} onLayout={(h) => onHeight?.(h)} /> : null}
       {/* The page glides down when the strip comes and back up when it goes. */}
       <Animated.View layout={slide} style={{ flex: 1 }}>
         {children}
       </Animated.View>
     </View>
+  );
+}
+
+/**
+ * "mitda aufs Handy" as a card at the foot of the desk's rail: what the strip says, where the strip would take a line
+ * off every column. The same words (honest "bald" until the store links are set), the same way to `/get`, the same ×
+ * and the same 14 days of rest, shared with the strip: closing one closes both.
+ * @use Once, at the foot of the guest rail at the desk (`screens/desk/rail.tsx`), with `AppInRail` set around the tabs so their pages drop the strip.
+ * @not Above a page (`WithAppBanner`). An offer inside a page (the vote page's `NextStep`, `QrCode` on `/get`).
+ * @limit Web, wide windows. Nothing on a short window or while it rests.
+ */
+export function AppCard() {
+  const { height } = useWindowDimensions();
+  const resting = useSyncExternalStore(restStore.subscribe, restStore.resting, restStore.onServer);
+  const shown = !resting && height >= SHORT;
+  const platform = shown ? visitorPlatform() : null;
+  const listed = shown && hasStore(platform);
+  useEffect(() => {
+    if (!listed || counted) return;
+    counted = true;
+    track('appBanner');
+  }, [listed]);
+  if (!shown) return null;
+  const words = (
+    <>
+      {listed && !platform ? <QrCode value={publicUrl('/get')} label={t('get.qr')} size={iconSize.art * 2} /> : null}
+      {/* Beside the ×, which sits in the card's corner. */}
+      <ThemedText variant="label" style={{ paddingRight: space.xl }}>
+        {t(platform ? 'get.banner.title' : listed ? 'get.banner.desktopTitle' : 'get.banner.soon.desktopTitle')}
+      </ThemedText>
+      <ThemedText variant="caption" tone="secondaryLabel">
+        {t(platform ? (listed ? `get.banner.${platform}` : `get.banner.soon.${platform}`) : listed ? 'get.banner.desktopBody' : 'get.banner.soon.desktopBody')}
+      </ThemedText>
+    </>
+  );
+  const card = { padding: space.md, gap: space.xs, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surfaceRaised } as const;
+  return (
+    <Animated.View entering={fadeIn} exiting={fadeOut} role="region" accessibilityLabel={t('get.banner.title')}>
+      {listed ? (
+        // A web link navigates by itself (no onPress): it is counted and rested as the press starts, like the strip's.
+        <Touchable href={'/get' as Href} accessibilityRole="link" onPressIn={() => (track('appBannerTap'), snooze())} style={card}>
+          {words}
+        </Touchable>
+      ) : (
+        <View style={card}>{words}</View>
+      )}
+      <IconButton icon="close" label={t('common.notNow')} size="sm" variant="plain" onPress={snooze} style={{ position: 'absolute', top: space.xs, right: space.xs }} />
+    </Animated.View>
   );
 }
 

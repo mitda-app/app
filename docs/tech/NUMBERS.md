@@ -71,7 +71,7 @@ The sign-in sheet is counted per reason, and the first start's poster (`ASK_STEP
 
 Konto → App → "Nutzung mitzählen" (1.45) is the objection under Art. 21 GDPR, with no reason asked and no account needed. It lives on the device (`mitda.counting`, `src/utils/counting.ts`).
 
-- **Off, the device sends no counting call at all.** The three ways out all ask `countingOn()`: the beat (`pulse` in `src/utils/pulse.ts`), every `POST /funnel` count (`track` in `src/utils/funnel.ts`: the `use_` steps, the picks, the vote page's steps, experiment exposures and goals) and the open counter (`useSeen` → `hype.seen`). A new way to count must ask it too.
+- **Off, the device sends no counting call at all.** The three ways out all ask `countingOn()`: the beat (`pulse` in `src/utils/pulse.ts`), every `POST /funnel` count (`track` in `src/utils/funnel.ts`: the `use_` steps, the picks, the vote page's steps, experiment exposures and goals) the open counter (`useSeen` → `hype.seen`) and the feed's outcome rows (`POST /learn`, `src/utils/learn.ts`, 1.63: [RANKING.md](RANKING.md) "Learning"). A new way to count must ask it too.
 - **The server deletes the install's row:** switching off posts `POST /pulse` with `off: true` (`pulse.forget`). Until the server has answered once (offline, say), the state is `leaving` and each would-be beat tries again; then it is `off` and nothing is sent.
 - **What stays:** the day counts the install already added (numbers, nothing of the device in them), and requests that are not counting: flags are still fetched with the install id (nothing of it is stored, [FLAGS.md](FLAGS.md)), with experiments simply not counted.
 - **On again:** the next beat makes a new row; the install counts as new.

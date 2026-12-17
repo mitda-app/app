@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store screenshots, round 5: "Doch." on the map only</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Round 3, 2026-12-17. Owner on round 2: direction 1 (Großaufnahme), "I really like slide 1 and 3", some slides hold real
+     screenshots, slide 1 carries the /hello title. So: pieces of the app on 1 and 3, whole screens in a phone on 2, 4 and 5.
+     Stand-ins: the event cards on 1 are drawn (one picture, tinted); the vote and way-home screens are the site's pictures. */
+  .wrap{font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,CanvasText)}
+  .wrap *{box-sizing:border-box}
+  .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  figure{margin:0} figcaption{margin:7px 2px 12px;font-size:12.5px;line-height:1.4;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))}
+  figcaption b{color:var(--foreground,CanvasText);font-weight:600}
+
+  .s{--ink:#2A0A1E;--body:var(--ink);container-type:inline-size;aspect-ratio:1320/2868;position:relative;overflow:hidden;border-radius:10px;background:var(--g);color:var(--fg,var(--ink))}
+  .s.flamingo{--g:#FAC7E1} .s.yellow{--g:#FFE9A3} .s.blue{--g:#C9D8FF} .s.plum{--g:#A5467C;--fg:#fff}
+  .s.night{--g:#2A0A1E;--fg:#FAC7E1;--body:#FAC7E1}
+  .q{position:absolute;left:8cqw;right:8cqw;top:11cqw;font:800 7cqw/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:0}
+  .a{display:block;font-size:19cqw;line-height:1;letter-spacing:-.04em;margin-top:3cqw}
+  .t{left:7cqw;right:0;font-size:7.6cqw;line-height:1.15;letter-spacing:-.03em;white-space:nowrap} /* the /hello title */
+  .faces{position:absolute;left:8cqw;top:34cqw;display:flex}
+  .faces img{width:15cqw;height:15cqw;border-radius:50%;background:#FFFCFD;padding:1.9cqw;margin-right:-2.4cqw;box-shadow:0 0 0 1cqw #FAC7E1}
+
+  /* a piece of the app at poster size */
+  .pc{position:absolute;overflow:hidden;background:#FFFCFD;box-shadow:0 6cqw 14cqw rgba(42,10,30,.35)}
+  .cd{width:76cqw;border-radius:7cqw;background:#F5EFF2;color:#2A0A1E;font:600 5.2cqw/1.2 system-ui}
+  .cd img{display:block;width:100%;aspect-ratio:5/4;object-fit:cover}
+  .cd div{padding:4cqw 5cqw 5cqw} .cd small{display:block;margin-top:1cqw;font-size:3.5cqw;font-weight:400;opacity:.7}
+  .cd small b{font:800 3.8cqw Unbounded;margin-right:1.5cqw}
+  .cut{left:6cqw;width:108cqw;top:96cqw;border-radius:8cqw;transform:rotate(-4deg);aspect-ratio:1320/1120}
+  .cut img{display:block;width:100%;margin-top:-129%} /* the capture from y = 1700: the deal's hem and its tiers */
+
+  /* a whole screen in a phone, tilted like the pieces */
+  .ph{position:absolute;left:10cqw;width:84cqw;top:72cqw;padding:2.4cqw;border-radius:14cqw;background:var(--body);box-shadow:0 6cqw 14cqw rgba(42,10,30,.35);transform:rotate(var(--r,4deg))}
+  .s.night .ph{box-shadow:none}
+  .sc{position:relative;aspect-ratio:1179/2556;border-radius:11.6cqw;overflow:hidden;background:#FFFCFD}
+  .sc::after{content:"";position:absolute;top:2.8cqw;left:50%;width:22cqw;height:6.4cqw;margin-left:-11cqw;border-radius:9cqw;background:#000}
+  .sc img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+
+  .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 8cqw}
+  .end .wm{width:56cqw} .end h3{font:800 11.5cqw/1.05 Unbounded;letter-spacing:-.03em;margin:14cqw 0 0}
+  .end .faces{position:static;margin-top:9cqw} .end .faces img{width:19cqw;height:19cqw;padding:2.4cqw}
+  .end p{font:700 5.4cqw/1.3 "DM Sans",system-ui;margin:10cqw 0 0}
+
+  /* Round 4, 2026-12-17 (owner on round 3): 1 centred like /hello, cards higher, no faces, wordmark at the foot; 2 a bigger
+     screenshot, "Hier geht nichts?", the answer as our bubble on the phone; 3 the real screen with the deal lifted out of it,
+     cut above the half line of text; 4 to 6 each their own picture. Still drawn: the cards on 1, the rows on 4, the card on 5,
+     and the club picture laid over the empty head of the capture on 3. */
+  .t{left:0;right:0;text-align:center;font-size:7.8cqw}
+  .wmf{position:absolute;left:50%;bottom:9cqw;width:32cqw;margin-left:-16cqw}
+  .big{font-size:9.4cqw}
+  .re{position:absolute;margin:0;padding:3cqw 6cqw 4.4cqw;border-radius:9cqw 9cqw 9cqw 2cqw;background:#2A0A1E;color:#FAC7E1;font:800 19cqw/1 Unbounded;letter-spacing:-.04em;box-shadow:0 5cqw 12cqw rgba(42,10,30,.35)}
+  .lift{left:2cqw;width:96cqw;top:136cqw;border-radius:6cqw;aspect-ratio:1320/905}
+  .lift img{display:block;width:100%;margin-top:-129%}
+  .head{position:absolute;inset:0 0 auto;height:44%;background:url(https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop) center/cover;-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
+  .row{width:94cqw;border-radius:7cqw;padding:6cqw;display:flex;align-items:center;gap:5cqw;color:#2A0A1E;font:600 6.2cqw/1.2 system-ui}
+  .row i{flex:none;width:21cqw;height:21cqw;border-radius:4.5cqw} .row div{flex:1} .row small{display:block;margin-top:1cqw;font-size:3.8cqw;font-weight:400;opacity:.7}
+  .row img{width:13cqw;height:13cqw;border-radius:50%;background:#C9D8FF;padding:1.6cqw;margin-left:-4cqw}
+  .hm{left:6cqw;width:104cqw;top:76cqw;transform:rotate(-3deg);border-radius:8cqw;padding:7cqw 8cqw 8cqw;background:#FAC7E1;color:#2A0A1E;font:700 4.8cqw/1.3 "DM Sans",system-ui;box-shadow:none}
+  .hm b{display:block;font:800 24cqw/1 Unbounded;letter-spacing:-.05em;margin:2cqw 0 3cqw}
+  .hm u{display:block;height:2.4cqw;border-radius:2cqw;margin-top:5cqw;background:linear-gradient(90deg,#2A0A1E 34%,rgba(42,10,30,.18) 0)}
+  .later{position:absolute;left:12cqw;top:168cqw;margin:0;color:#FAC7E1;font:400 5cqw/2.3 "DM Sans",system-ui;transform:rotate(-3deg)} .later b{font:800 5.4cqw Unbounded;margin-right:3cqw}
+  .ask{position:absolute;left:0;right:0;top:44cqw;text-align:center;font:800 13cqw/1.1 Unbounded;letter-spacing:-.03em;margin:0}
+  .ask img{height:17cqw;vertical-align:-3.4cqw;margin-top:3cqw} .ask small{display:block;font:700 5.4cqw/1.3 "DM Sans",system-ui;letter-spacing:0;margin-top:9cqw}
+  .crew img{position:absolute;bottom:-9cqw;width:50cqw}
+
+  /* Round 5, 2026-12-17 (owner on round 4): "Doch." on slide 2 only, its bubble centred, level and a little lower; 3 to 5
+     get plain lines (the start page's) and a screen with one part lifted out; 6: the "?" sits on the wordmark's baseline at its
+     letter height, and the welcome card's blobs replace the bushes. The vote and way-home screens are the start page's
+     example pictures, not captures. */
+  .wide{left:10cqw;width:80cqw;top:46cqw;--r:0deg}
+  .lv{left:5cqw;width:90cqw;top:92cqw;border-radius:6.8cqw;aspect-ratio:1029/329;transform:rotate(-3deg)}
+  .lv img{display:block;width:114.6%;max-width:none;margin:-69.4% 0 0 -7.3%}
+  .lh{left:8cqw;width:84cqw;top:98cqw;border-radius:9cqw;aspect-ratio:1029/852;background:#2A0A1E;box-shadow:0 0 0 1.2cqw #FAC7E1}
+  .lh img{display:block;width:114.6%;max-width:none;margin:-68.1% 0 0 -7.3%}
+  /* The wordmark's letters stand on y = 1016 of 1033 and are 590 high: lowered by that rest, and a "?" whose x-height matches. */
+  .ask img{height:17cqw;vertical-align:-.28cqw;margin:3cqw .8cqw 0 0} .ask span{font-size:16.5cqw;line-height:0}
+  .crew{position:absolute;left:0;right:0;bottom:14cqw;display:flex;justify-content:center;align-items:flex-end}
+  .crew img{position:static;width:40cqw;margin:0 -11cqw} .crew img:nth-child(2){width:58cqw;margin-bottom:6cqw;z-index:1}
+</style>
+
+<div class="wrap"><div class="strip">
+  <figure><div class="s flamingo"><p class="q t">Rausgehen.<br>Mit deinen Leuten.</p><div class="pc cd" style="left:-8cqw;top:64cqw;transform:rotate(-9deg)"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop" style="filter:hue-rotate(150deg)" alt=""><div>Quizabend<small><b>20:00</b>Heute · Kneipe am Eck</small></div></div><div class="pc cd" style="left:42cqw;top:54cqw;transform:rotate(8deg)"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop" style="filter:hue-rotate(60deg) saturate(.8)" alt=""><div>Flohmarkt im Hof<small><b>14:00</b>Heute · Hinterhof 9</small></div></div><div class="pc cd" style="left:15cqw;top:98cqw;transform:rotate(-2deg)"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=600&q=70&auto=format&fit=crop" style="filter:none" alt=""><div>FOMO FRIDAY<small><b>23:00</b>Heute · Fernlicht</small></div></div><img class="wmf" src="C:/Users/Felix/Coding Projects/chems/docs/design/logo/final/mitda-wordmark.svg" alt="mitda"></div>
+    <figcaption><b>1.</b> Centred title, cards higher, no faces, wordmark at the foot. Cards drawn.</figcaption></figure>
+  <figure><div class="s yellow"><p class="q big">Hier geht nichts?</p><div class="ph" style="left:5cqw;width:94cqw;top:44cqw"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/map.png" alt=""></div></div><p class="re" style="left:50%;top:155cqw;transform:translateX(-50%)">Doch.</p></div>
+    <figcaption><b>2.</b> Bigger screenshot. The answer is our bubble, sitting on the map.</figcaption></figure>
+  <figure><div class="s plum"><p class="q big" style="font-size:8cqw;white-space:nowrap">Mehr Leute.<br>Mehr aufs Haus.</p><div class="ph wide"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/deal.png" alt=""><div class="head"></div></div></div><div class="pc lift" style="top:142cqw"><img src="C:/Users/Felix/Coding Projects/chems/store/captures/ios/deal.png" alt=""></div></div>
+    <figcaption><b>3.</b> Real screen, the deal lifted out. A line that fits any deal.</figcaption></figure>
+  <figure><div class="s blue"><p class="q big">Schick den Link rum.</p><div class="ph wide"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-vote.png" alt=""></div></div><div class="pc lv"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-vote.png" alt=""></div></div>
+    <figcaption><b>4.</b> The vote, the leading plan lifted out. Example screen, not a capture.</figcaption></figure>
+  <figure><div class="s night"><p class="q big">Die letzte Bahn heim.</p><div class="ph wide" style="left:4cqw;width:92cqw"><div class="sc"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-home.png" alt=""></div></div><div class="pc lh"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-hero-home.png" alt=""></div></div>
+    <figcaption><b>5.</b> The way home, the countdown lifted out. Example screen, not a capture.</figcaption></figure>
+  <figure><div class="s flamingo"><p class="ask">Bist du<br><img src="C:/Users/Felix/Coding Projects/chems/docs/design/logo/final/mitda-wordmark.svg" alt="mitda"><span>?</span><small>Kostenlos. Kein Abo. Nie.</small></p><div class="crew"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/smiling-blob.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""></div></div>
+    <figcaption><b>6.</b> The question with the wordmark as its word, and the welcome card's blobs.</figcaption></figure>
+</div></div>

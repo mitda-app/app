@@ -25,10 +25,11 @@ import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
 import { formatAgo, formatDate, formatShort, formatStamp, formatTime } from '@/utils/format';
 
-import { Actions, DangerButton, NotFound, Submit, ThumbIcon } from '../page';
+import { Actions, DangerButton, NotFound } from '../page';
+import { ThumbIcon } from './thumb';
 import { Fact, Facts, Tile } from '../tile';
 import { useRowAction } from './actions';
-import { AdminScreen, dots, ListSkeleton, MoreRow, StaggerRow, useShown, useWide } from './panes';
+import { AdminScreen, dots, ListSkeleton, MoreRow, StaggerRow, Submit, useShown, useWide } from './panes';
 import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
@@ -47,7 +48,7 @@ const readAgo = (s: Source, now: number) => (s.checkedAt == null ? undefined : f
 function readLine(s: Source, now: number) {
   const ago = readAgo(s, now);
   if (!ago) return s.active ? f('reading') : undefined;
-  return dots(s.count != null && f(s.kind === 'osm' ? 'places' : 'events', { count: s.count }), f('read', { ago }), s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }));
+  return dots(s.count != null && f(s.kind === 'web' ? 'events' : 'places', { count: s.count }), f('read', { ago }), s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }));
 }
 
 /**
@@ -56,7 +57,7 @@ function readLine(s: Source, now: number) {
  */
 function nextRead(s: Source) {
   if (!s.active) return undefined;
-  const from = Math.max(Date.now(), s.kind === 'osm' && s.checkedAt != null ? s.checkedAt + 23 * HOUR : 0);
+  const from = Math.max(Date.now(), s.kind !== 'web' && s.checkedAt != null ? s.checkedAt + 23 * HOUR : 0);
   const run = new Date(from).setUTCMinutes(35, 0, 0);
   const at = run > from ? run : run + HOUR;
   return at - Date.now() < 20 * HOUR ? formatTime(at) : formatShort(at);
@@ -73,7 +74,9 @@ function problem(s: Source) {
   }
   const [kind, code = ''] = (s.error ?? '').split(' ');
   const http = code === '401' || code === '403' ? 'blocked' : code === '404' || code === '410' ? 'missing' : 'http';
-  const key = kind === 'http' ? http : kind === 'gemini' ? (code === '429' ? 'limit' : 'gemini') : kind === 'overpass' ? 'osm' : PROBLEMS[s.error ?? ''];
+  // Google Maps (convex/maps.ts): 'maps off' (no service set up), 'maps blocked' (Google's bot check), 'maps none', 'maps 500'.
+  const maps = ({ off: 'mapsOff', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
+  const key = kind === 'http' ? http : kind === 'gemini' ? (code === '429' ? 'limit' : 'gemini') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
   return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.fails > 1 && f('problem.since', { count: s.fails }));
 }
 
@@ -107,12 +110,12 @@ function SourceTile({ s, now, onOpen }: { s: Source; now: number; onOpen: () => 
   const share = s.stats?.live ? g('share', { share: Math.round((100 * (s.stats.live - s.stats.fixed)) / s.stats.live) }) : null;
   return (
     <Tile
-      leading={<ThumbIcon icon={warn ? 'warning' : s.kind === 'osm' ? 'place' : 'link'} />}
+      leading={<ThumbIcon icon={warn ? 'warning' : s.kind !== 'web' ? 'place' : 'link'} />}
       title={s.name}
       subtitle={s.url ? host(s.url) : undefined}
       kind={!s.active ? g('paused') : s.auto ? f('auto') : undefined}>
       <Facts>
-        <Fact label={g('found')} value={s.count != null ? f(s.kind === 'osm' ? 'places' : 'events', { count: s.count }) : t('manage.inbox.none')} state={s.count ? 'ok' : 'missing'} />
+        <Fact label={g('found')} value={s.count != null ? f(s.kind === 'web' ? 'events' : 'places', { count: s.count }) : t('manage.inbox.none')} state={s.count ? 'ok' : 'missing'} />
         <Fact label={g('read')} value={ago ? dots(ago, s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader })) : s.active ? f('reading') : g('never')} state={ago ? 'ok' : s.active ? 'waiting' : 'missing'} />
         <Fact label={g('next')} value={next ?? g('paused')} state={next ? 'ok' : 'missing'} />
         {/* How much we approved as the source brought it: what to look at before "automatisch". */}
@@ -157,7 +160,7 @@ export function AdminSources() {
   return (
     <AdminScreen title={g('title')} section="sources" add={sources.length > 0 ? { label: f('addSource'), onPress: open('new') } : undefined}>
       {sources.length === 0 ? (
-        <Message icon="search" title={g('emptyTitle')} body={g('empty')} action={{ label: f('addSource'), onPress: open('new') }} />
+        <Message icon="calm-blob" title={g('emptyTitle')} body={g('empty')} action={{ label: f('addSource'), onPress: open('new') }} />
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pageContent.gap }}>
           {sorted.map((s, i) => (
@@ -259,11 +262,11 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
         {source ? null : (
           <ChoiceChips
             single
-            options={(['web', 'osm'] as const).map((value) => ({ value, label: f(`kind.${value}`) }))}
+            options={(['web', 'osm', 'maps'] as const).map((value) => ({ value, label: f(`kind.${value}`) }))}
             value={[kind]}
             onChange={([next]) => {
               setKind(next);
-              if (next === 'osm' && !name.trim()) setName(f('reader.osm'));
+              if (next !== 'web' && !name.trim()) setName(f(`reader.${next}`));
             }}
           />
         )}

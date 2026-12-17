@@ -1,19 +1,13 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
-import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { DateTimeField, Field, Section, type BadgeSpec } from '@/components/form';
-import { Icon } from '@/components/icon';
-import { slide } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { ThemedText } from '@/components/themed-text';
-import { colors, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -21,8 +15,8 @@ import { confirm } from '@/utils/confirm';
 import { enArg, englishShown, NO_EDITS, type EnEdits } from '@/utils/drop-english';
 import { formatLong, formatStamp } from '@/utils/format';
 
-import { Actions, NotFound, SegmentedRow } from '../page';
-import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, MoreRow, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
+import { Columns, DangerButton, NotFound, SegmentedRow } from '../page';
+import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
 import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
@@ -96,21 +90,23 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
 
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Icon name={STATE_ICON[status]} size="inline" color={colors.secondaryLabel} />
-        <ThemedText variant="subhead" tone="secondaryLabel" style={{ flex: 1 }}>
-          {drop ? stateLine(status, drop.publishAt) : t('manage.more.drop.state.new')}
-        </ThemedText>
-      </View>
+      <PaneHead title={drop?.title || t('manage.admin.newDrop')} line={drop ? stateLine(status, drop.publishAt) : t('manage.more.drop.state.new')} />
+      {/* The desk has the room: the two languages side by side. */}
+      <Columns
+        left={
       <Section title={t('manage.admin.dropPreview')} footer={published ? t('manage.admin.dropPublishedHint') : undefined}>
         <Field label={t('manage.admin.dropTitle')} hint={t('manage.admin.dropTitleHint')} value={title} onChangeText={setTitle} maxLength={80} />
         <Field label={t('manage.admin.dropIntro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
         {published ? null : <DateTimeField label={t('manage.admin.dropPublishAt')} value={publishAt} onChange={setPublishAt} mode="datetime" />}
       </Section>
+        }
+        right={
       <Section title={t('manage.more.drop.en')} footer={t('manage.more.drop.enHint')}>
         <Field label={t('manage.admin.dropTitle')} value={en.title} onChangeText={(title) => editEn({ title })} maxLength={120} />
         <Field label={t('manage.admin.dropIntro')} value={en.intro} onChangeText={(intro) => editEn({ intro })} multiline maxLength={600} />
       </Section>
+        }
+      />
 
       {/* The drop in the order guests get it, to read: each pick's sentence is written on the pick's own sheet. */}
       <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })}>
@@ -153,66 +149,46 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
         onAdd={(c) => setPicks([...picks, { ...pickOf(c), blurb: '' }])}
       />
 
-      <Submit label={t(published ? 'common.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
-      {published ? null : (
-        // Glides down when the save's error line appears above it.
-        <Animated.View layout={slide}>
-          <Actions>
-            {status === 'scheduled' ? (
-              <Button
-                variant="tonal"
-                label={t('manage.admin.unschedule')}
-                disabled={busy}
-                style={{ flexGrow: 1 }}
-                onPress={() => act((dropId) => setStatus({ dropId, status: 'draft' }), () => t('manage.admin.unscheduled'))}
-              />
-            ) : (
-              <Button
-                variant="tonal"
-                icon="time"
-                label={t('manage.admin.schedule')}
-                disabled={busy}
-                style={{ flexGrow: 1 }}
-                onPress={() => act((dropId) => setStatus({ dropId, status: 'scheduled' }), () => t('manage.admin.scheduled', { date: formatLong(publishAt) }))}
-              />
-            )}
-            <Button
-              variant="tonal"
-              icon="bell"
-              label={t('manage.admin.publishNow')}
-              disabled={busy}
-              style={{ flexGrow: 1 }}
-              onPress={() =>
-                confirm({
-                  title: t('manage.admin.publishNowConfirm'),
-                  body: t('manage.admin.publishNowBody'),
-                  action: t('manage.admin.publishNow'),
-                  destructive: false,
-                  onConfirm: () => act((dropId) => publishNow({ dropId }), (result) => t('manage.admin.publishedTo', { count: (result as { sentTo: number }).sentTo })),
-                })
-              }
-            />
-            {drop ? (
-              <Button
-                variant="plain"
-                tone="destructive"
-                icon="trash"
-                label={t('manage.admin.deleteDrop')}
-                disabled={busy}
-                style={{ flexGrow: 1 }}
-                onPress={() =>
-                  confirm({
-                    title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
-                    action: t('manage.admin.deleteDrop'),
-                    onConfirm: async () => {
-                      if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
-                    },
-                  })
-                }
-              />
-            ) : null}
-          </Actions>
-        </Animated.View>
+      {drop ? (
+        <DangerButton
+          label={t('manage.admin.deleteDrop')}
+          onPress={() =>
+            confirm({
+              title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
+              action: t('manage.admin.deleteDrop'),
+              onConfirm: async () => {
+                if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
+              },
+            })
+          }
+        />
+      ) : null}
+
+      {/* The blue button is always the step that puts it in front of people; what is out already, it saves. */}
+      {published ? (
+        <Submit label={t('common.save')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
+      ) : (
+        <Submit
+          icon="bell"
+          label={t('manage.admin.publishNow')}
+          busy={busy}
+          error={error}
+          onPress={() =>
+            confirm({
+              title: t('manage.admin.publishNowConfirm'),
+              body: t('manage.admin.publishNowBody'),
+              action: t('manage.admin.publishNow'),
+              destructive: false,
+              onConfirm: () => act((dropId) => publishNow({ dropId }), (result) => t('manage.admin.publishedTo', { count: (result as { sentTo: number }).sentTo })),
+            })
+          }>
+          <Button variant="plain" label={t('manage.admin.saveDraft')} disabled={busy} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
+          {status === 'scheduled' ? (
+            <Button variant="tonal" label={t('manage.admin.unschedule')} disabled={busy} onPress={() => act((dropId) => setStatus({ dropId, status: 'draft' }), () => t('manage.admin.unscheduled'))} />
+          ) : (
+            <Button variant="tonal" icon="time" label={t('manage.admin.schedule')} disabled={busy} onPress={() => act((dropId) => setStatus({ dropId, status: 'scheduled' }), () => t('manage.admin.scheduled', { date: formatLong(publishAt) }))} />
+          )}
+        </Submit>
       )}
     </>
   );
@@ -245,7 +221,7 @@ function List({ initial }: { initial?: string }) {
       {!drops ? (
         <ListSkeleton rows={4} />
       ) : drops.length === 0 ? (
-        <Message icon="drop" title={t('manage.admin.noDrops')} body={t('manage.admin.noDropsBody')} action={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }} />
+        <Message icon="calm-blob" title={t('manage.admin.noDrops')} body={t('manage.admin.noDropsBody')} action={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }} />
       ) : (
         <Section>
           {shown.map((d, i) => (

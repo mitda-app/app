@@ -249,7 +249,7 @@ export function AdminTalk() {
       {shown ? (
         <Animated.View style={pageStyle}>
           {shown.length === 0 ? (
-            <Message icon={filter === 'mail' ? 'mail' : filter === 'open' ? 'checked' : 'replies'} title={t(`manage.talk.empty.${filter}.title`)} body={t(`manage.talk.empty.${filter}.body`)} />
+            <Message icon={filter === 'open' ? 'cheering-blob' : 'calm-blob'} title={t(`manage.talk.empty.${filter}.title`)} body={t(`manage.talk.empty.${filter}.body`)} />
           ) : (
             <Rows key={filter} rows={shown} now={now} selected={selected} onOpen={onOpen} onDone={onDone} onUnread={onUnread} />
           )}
@@ -274,7 +274,7 @@ export function AdminTalk() {
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <ScrollView style={{ width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={column}>
           {/* `fill` draws no title of its own, so the desk's "Neue Mail" sits here, where `add` would put it. */}
-          <ScreenTitle accessory={<Button variant="tonal" icon="add" label={newMail.label} onPress={newMail.onPress} />}>{t('manage.talk.title')}</ScreenTitle>
+          <ScreenTitle accessory={<Button icon="add" label={newMail.label} onPress={newMail.onPress} />}>{t('manage.talk.title')}</ScreenTitle>
           {list}
         </ScrollView>
         <View style={[divider, { flex: 1 }]}>
@@ -288,12 +288,12 @@ export function AdminTalk() {
             />
           ) : shown ? (
             <View style={column}>
-              <Message icon="replies" title={t('manage.talk.pickTitle')} body={t('manage.talk.pick')} />
+              <Message icon="calm-blob" title={t('manage.talk.pickTitle')} body={t('manage.talk.pick')} />
             </View>
           ) : null}
         </View>
         {selected ? (
-          <ScrollView style={[divider, { width: manageLayout.side, flexGrow: 0 }]} contentContainerStyle={column}>
+          <ScrollView style={[divider, { width: manageLayout.list, flexGrow: 0 }]} contentContainerStyle={column}>
             <Side key={selected} threadId={selected} />
           </ScrollView>
         ) : null}

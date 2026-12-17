@@ -26,7 +26,7 @@ import { ASKS, heldNow, inView, setJoined, useDecisions, useInbox, useJoined, ve
 import { isFound, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewCounts, viewLane, type ViewLane } from './inbox/logic';
 import { itemPage } from './inbox/pages';
 import { InboxRow, rowLines } from './inbox/row';
-import { AdminScreen, LIST_STEP, ListSkeleton, MoreRow, StaggerRow, useWide } from './panes';
+import { AdminScreen, LIST_STEP, ListSkeleton, MoreRow, StaggerRow, ThumbIcon, useWide } from './panes';
 
 type Digest = NonNullable<ReturnType<typeof useDigest>>;
 const useDigest = (now: number) => useQuery(api.digest.today, { now });
@@ -232,7 +232,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
         ) : null}
       </>
     );
-  else if (visible.length === 0) body = <Message icon="inbox" title={t('manage.inbox.laneEmpty')} body={t('manage.inbox.laneEmptyBody')} />;
+  else if (visible.length === 0) body = <Message icon="cheering-blob" title={t('manage.inbox.laneEmpty')} body={t('manage.inbox.laneEmptyBody')} />;
   else
     body = (
       <>
@@ -249,9 +249,8 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
     <AdminScreen
       title={t('manage.inbox.title')}
       section="inbox"
-      hero
       // The quick form is a page of its own (./quick-event.tsx `AdminNewEvent`).
-      accessory={city ? <Button variant="tonal" icon="add" label={t('manage.admin.finds.addEvent')} onPress={() => router.push('/manage/admin/event/new' as Href)} /> : null}
+      add={city ? { label: t('manage.admin.finds.addEvent'), onPress: () => router.push('/manage/admin/event/new' as Href) } : undefined}
       detail={
         !wide ? undefined : open ? (
           <InboxCard
@@ -285,7 +284,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
         // Every conversation, answered or not, has its own desk (./talk.tsx); open ones are also entries here.
         <Section>
           <ListRow
-            icon="replies"
+            leading={<ThumbIcon icon="replies" />}
             title={t('manage.talk.open')}
             badge={inbox?.counts.message ? { label: countText(inbox.counts.message), tone: 'default' } : undefined}
             href={'/manage/admin/talk' as Href}

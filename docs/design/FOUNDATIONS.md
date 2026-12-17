@@ -207,7 +207,7 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 ### Widgets
 
-A home-screen widget can't read the theme at runtime, so its values are one plain object, `widgetPaint`: the poster pair (flamingo and ink, swapped in dark) for a card without a photo, white on an ink scrim for a card with one, plum for the deal burst. Text uses system text styles only. Detail: [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md#home-screen-widgets).
+A home-screen widget can't read the theme at runtime, so its values are one plain object, `widgetPaint`: the poster pair (flamingo and ink, swapped in dark) for a card without a photo or brand art, white on an ink scrim for a card with a photo, plum for the deal's hem, the bubble behind a person's picture, the photo credit's chip, and the sizes of `avatar`. An event without a photo brings its brand art colours on the card itself (`brandArtFor`). Colours with alpha are written as hex there. Text uses system text styles only. Detail: [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md#home-screen-widgets).
 
 ## Brand layer: where "playful" lives
 
