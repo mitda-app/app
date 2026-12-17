@@ -198,7 +198,40 @@ async function placeHere(b) {
   const url = await b.run(() => location.href);
   const [pin, key] = [coordsOf(url), keyOf(url)];
   if (!panel.name || !pin || !key) return null;
-  return { ...panel, ...pin, key, url: url.split('?')[0], website: unwrap(panel.website) };
+  return { ...panel, ...pin, key, url: url.split('?')[0], website: unwrap(panel.website), photos: await photosHere(b).catch(() => []) };
+}
+
+const PHOTOS = 6; // the backend's model picks the best of these (convex/maps.ts `bestPhoto`)
+
+/** A photo's address at another size ('=w203-h269-k-no' → '=w1600-h1200-k-no'). */
+export const sized = (url, w, h) => `${url.replace(/=[^/=]*$/, '')}=w${w}-h${h}-k-no`;
+
+/**
+ * The place's first photos with who took them, from the photo viewer the panel's main photo opens (seen 2026-12-17):
+ * each thumbnail (`data-photo-index`, videos left out) shows its photo, whose address stands in the page's address
+ * (`!6s…`) and whose author is the viewer's profile link (`/maps/contrib/…`). Leaves the page in the viewer.
+ */
+async function photosHere(b) {
+  const opened = await b.run(() => {
+    const hero = document.querySelector('[role="main"] button[aria-label^="Foto von"]');
+    hero?.click();
+    return !!hero;
+  });
+  if (!opened) return [];
+  for (let t = 0; t < 8000 && !(await b.run(() => !!document.querySelector('[data-photo-index]'))); t += 500) await sleep(500);
+  const thumbs = await b.run(() => [...document.querySelectorAll('[data-photo-index]')].filter((e) => /^Foto/.test(e.getAttribute('aria-label') ?? '')).map((e) => e.getAttribute('data-photo-index')));
+  const out = [];
+  for (const index of thumbs.slice(0, PHOTOS)) {
+    await b.run((i) => document.querySelector(`[data-photo-index="${i}"]`)?.click(), index);
+    await sleep(1200);
+    const shown = await b.run(() => {
+      const link = [...document.querySelectorAll('a[href*="/contrib/"]')].find((a) => a.innerText.trim());
+      const raw = decodeURIComponent(location.href).split('!6s')[1]?.split('!')[0];
+      return { url: raw?.startsWith('https://lh') ? raw : undefined, author: link?.innerText.trim(), authorUrl: link?.href };
+    });
+    if (shown.url && shown.author && !out.some((p) => p.url === shown.url)) out.push({ ...shown, url: sized(shown.url, 1600, 1200) });
+  }
+  return out;
 }
 
 // --- HTTP ---

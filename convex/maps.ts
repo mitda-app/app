@@ -15,10 +15,12 @@ import { allPlaces } from './admin';
 import { OSM_RADIUS } from './finder';
 import { pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { env } from './lib/env';
+import { picture } from './lib/instagram';
 import { checkPhone } from './lib/manage';
 import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf, type MapsItem } from './lib/maps';
-import { NEARBY_M } from './lib/match';
+import { NEARBY_M, placeMatch } from './lib/match';
 import { nameMatches } from './lib/osmHours';
+import { gemini } from './lib/reader';
 import { DAY, MIN } from './lib/time';
 import { spot as spotV } from './schema';
 import { metersBetween } from '../src/utils/near';
@@ -26,8 +28,8 @@ import { metersBetween } from '../src/utils/near';
 // What is searched for: Google's words for our kinds of place. The category each result gets is Google's own (`mapsCategory`).
 const SEARCHES = ['Bar', 'Kneipe', 'Club', 'Biergarten', 'Café', 'Restaurant', 'Kino', 'Theater', 'Kulturzentrum'];
 const SEARCH_GAP_MS = 20_000;
-const LOOKUPS = 300; // place panels per day (~75 min at the gap below): every place again within a month at several thousand
-const LOOKUP_GAP_MS = 15_000; // a panel takes the browser ~10 s with its own pause; more often and the requests pile up
+const LOOKUPS = 250; // place panels per day (~105 min at the gap below): every place again within a month at several thousand
+const LOOKUP_GAP_MS = 25_000; // a panel with its six photos takes the browser ~18 s with its own pause; more often and the requests pile up
 const AGAIN_MS = 30 * DAY;
 const SOON_MS = 2 * DAY; // a week with a day Maps leaves open (a holiday's note) is read again this soon
 const TIMEOUT_MS = 3 * MIN; // a search scrolls a long list
@@ -97,7 +99,7 @@ export const ingest = internalMutation({
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
     const pending = await pendingPlaces(ctx, s.cityId);
     const seen = new Set<string>(); // the same place comes from several searches ("Bar", "Kneipe")
-    let asked = 0;
+    let asked = 0; // only places closed for good ("Verschwunden"): new places are asked once their panel is read
     for (const listed of spots) {
       if (seen.has(listed.key)) continue;
       seen.add(listed.key);
@@ -110,15 +112,15 @@ export const ingest = internalMutation({
       asked += Number((await takeSpot(ctx, s, spot, places, pending)) === 'asked');
     }
     if (last) await ctx.db.patch(sourceId, count > 0 ? { checkedAt: at, okAt: at, fails: 0, error: undefined, count, reader: 'maps' } : { checkedAt: at, fails: s.fails + 1, error: 'maps none' });
-    if (asked > 0) await tellAdmins(ctx, `Google Maps: ${asked} ${asked === 1 ? 'Place wartet' : 'Places warten'}.`, false);
+    if (asked > 0) await tellAdmins(ctx, `Google Maps: ${asked} ${asked === 1 ? 'Place ist' : 'Places sind'} dauerhaft geschlossen.`, false);
   },
 });
 
 // --- 2. Place panels ---
 
 /**
- * Schedules today's panels: our published places, then the places Maps found that are not ours yet ("Neuer Place",
- * "Doppelt?", or quiet while the other source asks); never read first, then the longest ago.
+ * Schedules today's panels: the places Maps found that are not ours yet (not asked yet, "Neuer Place", "Doppelt?", or
+ * quiet while the other source asks), then our published places; never read first, then the longest ago.
  */
 export const planLookups = internalMutation({
   args: { sourceId: v.id('sources') },
@@ -135,15 +137,47 @@ export const planLookups = internalMutation({
       .filter((p) => p.status === 'published' && (p.mapsAt ?? 0) < now - AGAIN_MS)
       .sort((a, b) => (a.mapsAt ?? 0) - (b.mapsAt ?? 0))
       .map((p) => ({ placeId: p._id, key: keyOf.get(p._id), name: p.name, address: p.address, lat: p.lat, lng: p.lng }));
+    // A "Neuer Place" asked before its panel was read (builds before 1.67.3) waits for it like a new one: `took` asks again.
+    for (const f of finds.filter((f) => f.ask === 'new' && !f.spot?.readAt)) await ctx.db.patch(f._id, { ask: undefined, askedAt: undefined });
     const found = finds
       .filter((f) => !f.placeId && !f.quiet && f.spot && !f.spot.closed && (f.spot.readAt ?? 0) < now - AGAIN_MS)
       .sort((a, b) => (a.spot!.readAt ?? 0) - (b.spot!.readAt ?? 0))
       .map((f) => ({ findId: f._id, key: f.spot!.key, name: f.spot!.name, address: f.spot!.address ?? '', lat: f.spot!.lat, lng: f.spot!.lng }));
-    for (const [i, target] of [...places, ...found].slice(0, LOOKUPS).entries()) await ctx.scheduler.runAfter((i + 1) * LOOKUP_GAP_MS, internal.maps.lookup, { sourceId, ...target });
+    // Found places first: until their panel is read nobody is asked about them.
+    for (const [i, target] of [...found, ...places].slice(0, LOOKUPS).entries()) await ctx.scheduler.runAfter((i + 1) * LOOKUP_GAP_MS, internal.maps.lookup, { sourceId, ...target });
   },
 });
 
-type Panel = { key: string; name: string; lat: number; lng: number; category?: string; address?: string; plus?: string; website?: string; phone?: string; hours?: string[]; closed?: boolean };
+type Photo = { url: string; author: string; authorUrl: string };
+type Panel = { key: string; name: string; lat: number; lng: number; category?: string; address?: string; plus?: string; website?: string; phone?: string; hours?: string[]; closed?: boolean; photos?: Photo[]; photo?: Photo };
+
+const PHOTO_PROMPT = `You are given numbered photos that people posted of one venue (a bar, club, café, restaurant, cinema or stage) on a map service. Pick the ONE photo that best shows a guest what this place is like, for the venue's card in an app that tells people where to go tonight.
+Best: the place itself, its room and atmosphere from inside, or its front, entrance or beer garden from outside; sharp, well lit, wide enough to recognise the place; the kind of place it is (a bar's counter, a club's floor, a cinema's hall, a stage).
+Never pick: a photo where a person is the subject or faces can be recognised close up; a menu, price list, flyer, poster, sign, receipt or screenshot; a logo; a single dish or drink close up (only if nothing else shows a café or restaurant); toilets, car parks or streets where the venue cannot be told; blurry, dark, tilted or heavily filtered photos.
+Answer the number of the best photo. When none is acceptable, answer -1.`;
+const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'integer' } }, required: ['best'] };
+
+/**
+ * The photo to show for a place: the model's pick of the panel's photos (small copies, `=w512`). Without a model
+ * (no key, an error) the first, which Maps shows first; -1 from the model: none fits, so none.
+ */
+async function bestPhoto(name: string, photos: Photo[]): Promise<Photo | undefined> {
+  if (photos.length === 0) return undefined;
+  try {
+    const parts = await Promise.all(photos.map((p) => picture(sized(p.url, 512, 384))));
+    const shown = photos.filter((_, i) => parts[i].length > 0);
+    if (shown.length === 0) return undefined;
+    const input = [{ type: 'text', text: `Venue: ${name}` }, ...parts.filter((x) => x.length > 0).flatMap((x, i) => [{ type: 'text', text: `Photo ${i}:` }, ...x])];
+    const { best } = (await gemini(PHOTO_PROMPT, input, PHOTO_SCHEMA)) as { best?: number };
+    return typeof best === 'number' && best >= 0 && best < shown.length ? shown[best] : undefined;
+  } catch (e) {
+    console.warn(`maps: photos of "${name}" not judged`, e);
+    return photos[0];
+  }
+}
+
+/** A Maps photo address at another size ('…=w1600-h1200-k-no' → '…=w512-h384-k-no'), as scripts/maps-browser.mjs `sized`. */
+const sized = (url: string, w: number, h: number) => `${url.replace(/=[^/=]*$/, '')}=w${w}-h${h}-k-no`;
 
 /** One panel on Maps, for a place of ours (`placeId`) or a place Maps found (`findId`). */
 export const lookup = internalAction({
@@ -165,6 +199,8 @@ export const lookup = internalAction({
       console.warn(`maps: panel of "${name}" not read`, e); // read again on the next day's round
       return;
     }
+    // Judged here (an action may call the model), only for a panel that may be the place we asked for.
+    if (panel?.photos?.length && nameMatches(panel.name, name)) panel = { ...panel, photo: await bestPhoto(name, panel.photos), photos: undefined };
     await ctx.runMutation(internal.maps.took, { sourceId, placeId, findId, panel });
   },
 });
@@ -174,6 +210,8 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
   const read = p.hours?.length ? mapsWeek(p.hours) : null;
   const week = read && !read.unset ? read.week : undefined;
   const [category, website, phone, address] = [mapsCategory(p.category), webOf(p.website), phoneOf(p.phone), fullAddress(p.address, p.plus)];
+  // Credited to who took it, linked to their Maps profile: "Foto: Marcel (Google Maps)".
+  const photo = p.photo && webOf(p.photo.url)?.startsWith('https://') && webOf(p.photo.authorUrl) && p.photo.author ? p.photo : undefined;
   const soon = !!read?.unset;
   return {
     soon,
@@ -186,6 +224,7 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
       // `hours` in OSM's words is what the "Neuer Place" card shows (older builds too); `week` is what is taken.
       ...(week && { week, hours: osmHoursOf(week) }),
       ...(p.closed && { closed: true }),
+      ...(photo && { image: { url: photo.url, creator: `${photo.author.slice(0, 60)} (Google Maps)`, pageUrl: photo.authorUrl } }),
       readAt: soon ? now - AGAIN_MS + SOON_MS : now,
     },
   };
@@ -210,6 +249,16 @@ export const took = internalMutation({
       // A place Maps found, not ours yet: the panel completes its card. Not found again: marked read all the same.
       const spot = read && read.spot.key === found.spot!.key ? read.spot : { ...found.spot!, readAt: now };
       await ctx.db.patch(found._id, { spot });
+      if (found.ask || found.quiet || found.otherPlaceId) return read ? 'read' : 'no match';
+      // Not asked yet (finds.ts `takeSpot` waits for the panel): ours by now (taken in through OSM or by hand) is linked;
+      // else "Neuer Place", now with everything on its card, unless OSM asks about it already.
+      await takeSpot(ctx, source, spot, await allPlaces(ctx, [{ _id: source.cityId }]));
+      const after = await ctx.db.get(found._id);
+      const otherAsks = (await pendingPlaces(ctx, source.cityId)).some((f) => f.sourceId !== sourceId && f.spot && placeMatch(spot, f.spot));
+      if (after && !after.placeId && !after.ask && !otherAsks && !spot.closed) {
+        await ctx.db.patch(found._id, { ask: 'new', askedAt: now });
+        await tellAdmins(ctx, 'Google Maps: neue Places warten.', false); // at most once an hour (finds.ts `tellAdmins`)
+      }
       return read ? 'read' : 'no match';
     }
     await ctx.db.patch(place!._id, { mapsAt: read?.soon ? now - AGAIN_MS + SOON_MS : now });

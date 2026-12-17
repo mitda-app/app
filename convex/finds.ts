@@ -320,8 +320,10 @@ export async function takeSpot(ctx: MutationCtx, source: Source, spot: Spot, pla
   else if (kind === 'osm' && NIGHT_PLACES.includes(spot.category ?? '')) {
     await ctx.db.insert('finds', { ...base, placeId: await placeFromSpot(ctx, source.cityId, spot, source, kind) });
     return 'added';
-  } else if (pending.some((f) => f.sourceId !== source._id && f.spot && placeMatch(spot, f.spot))) {
-    await ctx.db.insert('finds', base); // the other source asks already
+  } else if (kind === 'maps' || pending.some((f) => f.sourceId !== source._id && f.spot && placeMatch(spot, f.spot))) {
+    // Maps asks once the place's panel is read (convex/maps.ts `took`): a list entry has no hours, website or phone, and
+    // a card without them is no question anyone can answer. Or: the other source asks already.
+    await ctx.db.insert('finds', base);
     return undefined;
   } else await ctx.db.insert('finds', { ...base, ...ask('new') });
   return match?.verdict === 'same' ? undefined : 'asked';
@@ -352,13 +354,16 @@ export async function fillPlace(ctx: MutationCtx, queue: { details?: number }, p
     ...(!place.address && spot.address && { address: spot.address, townId: await townIdFor(ctx, place.cityId, spot.address) }),
     ...(!place.website && spot.website && { website: spot.website }),
     ...(!place.phone && spot.phone && { phone: spot.phone }),
+    // A photo only into a place with none (a stock picture is no picture of its own): a person's or an earlier one stays.
+    ...(spot.image && !place.imageId && !place.imageUrl && !place.imageHidden && { imageUrl: spot.image.url, imageCredit: { creator: spot.image.creator, pageUrl: spot.image.pageUrl } }),
   };
   // What it filled is the source's; hours OpenStreetMap does not have are marked so, once (lib/facts.ts `Mark`). A Maps
   // list entry has no hours to tell: only its panel does (convex/maps.ts).
   const noHours = kind === 'osm' && !week && !place.hours && !place.origins?.hours;
-  const filled = ['hours', 'address', 'website', 'phone'].filter((k) => k in fill);
+  const filled = ['hours', 'address', 'website', 'phone'].filter((k) => k in fill).concat('imageUrl' in fill ? ['picture'] : []);
   const patch = { ...fill, ...((filled.length > 0 || noHours) && { origins: { ...marked(place.origins, filled, 'source'), ...(noHours && { hours: 'none:source' }) } }) };
   if (Object.keys(patch).length > 0) await ctx.db.patch(place._id, patch);
+  if ('imageUrl' in fill) await mirrorImages(ctx, [{ table: 'places', id: place._id }]); // clients only ever load our copy
   const url = place.website ?? spot.website;
   if (!url || place.websiteAt) return;
   queue.details = (queue.details ?? 0) + 1;

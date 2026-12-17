@@ -44,7 +44,8 @@ export async function instagramPosts(handle: string, now: number): Promise<Post[
 const FLYER_PROMPT = `You are given the pictures of one Instagram post of a venue, often event flyers. Write down every piece of text that stands on them, exactly as written, in reading order, one line per line of text. Keep dates, times, prices and names character for character. Add nothing, explain nothing, guess nothing: text you cannot read is left out. No text at all: an empty string.`;
 const FLYER_SCHEMA = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
 
-async function picture(url: string) {
+/** A picture as the model takes it (inline, base64); [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
+export async function picture(url: string) {
   const got = await fetchChecked(url, {});
   const type = got?.res.headers.get('content-type') ?? '';
   if (!got?.res.ok || !type.startsWith('image/')) return [];
