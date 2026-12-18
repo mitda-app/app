@@ -25,9 +25,9 @@ const drawn = { 'aria-hidden': true, accessibilityElementsHidden: true, importan
 
 // The three people beside "Leuten.": always these three, so no colour is ever there twice (owner, 2026-12-15).
 const FACES = [require('@/assets/images/avatars/bush-green600.png'), require('@/assets/images/avatars/bush-orange600.png'), require('@/assets/images/avatars/bush-yellow500.png')];
-// The app in three phones: the vote, Entdecken, the way home. 1179 × 2556, an iPhone's screenshot.
-// shortcut: `vote` and `home` are drawn stand-ins and `shot` is a shot of the web feed, until the owner drops real iOS screenshots onto these three files.
-const SHOTS = [require('@/assets/images/site-hero-vote.png'), require('@/assets/images/site-hero-shot.png'), require('@/assets/images/site-hero-home.png')];
+// The app in three phones: the map, Entdecken, an event with its group deal. 1179 × 2556, an iPhone's screenshot,
+// scaled from the simulator captures of the store run (docs/tech/DEVICE_TESTING.md "Store screenshots").
+const SHOTS = [require('@/assets/images/site-hero-map.jpg'), require('@/assets/images/site-hero-feed.jpg'), require('@/assets/images/site-hero-event.jpg')];
 
 const f = sh.faces;
 const p = sh.phones;

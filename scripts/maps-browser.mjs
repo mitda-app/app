@@ -89,17 +89,72 @@ let browser = null; // { proc, send, run }
 let queue = Promise.resolve();
 let last = 0;
 
-async function open() {
+// What a person's computer shows (owner, 2026-12-18: "look more real"); each was a tell of the headless browser.
+const SCREEN = { width: 1920, height: 1080 }; // headless says 800×600 inside a bigger window
+const WINDOW = { width: 1920, height: 1040 }; // full width, above the taskbar
+const PAGE = { width: 1920, height: 947 }; // the window less tabs and address bar
+// Its own graphics card instead of a software renderer ("SwiftShader", "Basic Render Driver"), the platform's usual one.
+const GPU =
+  process.platform === 'win32'
+    ? ['Google Inc. (Intel)', 'ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)']
+    : ['Intel', 'Mesa Intel(R) UHD Graphics 620 (KBL GT2)'];
+
+/** In every page before its own scripts: WebGL names `GPU`. A Proxy, so the function still reads as native code. */
+const disguise = (vendor, renderer) => {
+  for (const gl of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    gl.prototype.getParameter = new Proxy(gl.prototype.getParameter, {
+      apply: (target, self, args) => (args[0] === 37445 ? vendor : args[0] === 37446 ? renderer : Reflect.apply(target, self, args)),
+    });
+  }
+};
+
+/** The User-Agent and its client hints as plain Chrome of this version on this platform. */
+function userAgent(version) {
+  const ua = version['User-Agent'].replace('HeadlessChrome', 'Chrome');
+  const full = /Chrome\/([\d.]+)/.exec(ua)?.[1] ?? '0';
+  const major = full.split('.')[0];
+  const brand = process.platform === 'linux' ? 'Chromium' : 'Google Chrome'; // the container runs Chromium
+  const brands = (v) => [{ brand: 'Not)A;Brand', version: v ? '24.0.0.0' : '24' }, { brand: 'Chromium', version: v ?? major }, ...(brand === 'Chromium' ? [] : [{ brand, version: v ?? major }])];
+  return {
+    userAgent: ua,
+    platform: process.platform === 'win32' ? 'Win32' : 'Linux x86_64',
+    userAgentMetadata: {
+      brands: brands(),
+      fullVersionList: brands(full),
+      fullVersion: full,
+      platform: process.platform === 'win32' ? 'Windows' : 'Linux',
+      platformVersion: process.platform === 'win32' ? '15.0.0' : '6.8.0',
+      architecture: 'x86',
+      bitness: '64',
+      model: '',
+      mobile: false,
+    },
+  };
+}
+
+export async function open() {
   if (browser && browser.proc.exitCode === null) return browser;
   const profile = process.env.MAPS_PROFILE ?? join(tmpdir(), 'mitda-maps-profile');
   rmSync(join(profile, 'DevToolsActivePort'), { force: true }); // a killed browser leaves it behind, and launchChrome would read its dead port
   // shortcut: no sandbox on Linux, where the container runs Chrome as a user without one; it only ever opens google.com.
-  const { proc, port } = await launchChrome(profile, ['--lang=de-DE', '--window-size=1280,900', ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [])]);
+  const flags = [
+    '--lang=de-DE',
+    `--window-size=${WINDOW.width},${WINDOW.height}`,
+    '--disable-blink-features=AutomationControlled', // else navigator.webdriver says a program drives it
+    ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+  ];
+  const { proc, port } = await launchChrome(profile, flags);
   const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
   const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const { send } = await connect(tab.webSocketDebuggerUrl);
   // Maps serves "HeadlessChrome" a panel without the week's hours.
-  await send('Network.setUserAgentOverride', { userAgent: version['User-Agent'].replace('HeadlessChrome', 'Chrome'), acceptLanguage: 'de-DE,de' });
+  await send('Network.setUserAgentOverride', userAgent(version));
+  // Berlin and German, whatever the server is set to (a container runs in UTC).
+  await send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Berlin' });
+  await send('Emulation.setLocaleOverride', { locale: 'de-DE' });
+  await send('Emulation.setDeviceMetricsOverride', { ...PAGE, deviceScaleFactor: 1, mobile: false, screenWidth: SCREEN.width, screenHeight: SCREEN.height });
+  await send('Page.enable'); // else the script below never runs
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${disguise})(...${JSON.stringify(GPU)})` });
   const run = async (fn, ...args) => {
     const r = await send('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');

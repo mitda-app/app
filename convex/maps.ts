@@ -10,38 +10,47 @@
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import { internalAction, internalMutation } from './_generated/server';
+import type { Id } from './_generated/dataModel';
+import { internalAction, internalMutation, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
-import { OSM_RADIUS } from './finder';
+import { OSM_RADIUS, readFailed, readOk } from './finder';
 import { pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { env } from './lib/env';
 import { picture } from './lib/instagram';
 import { checkPhone } from './lib/manage';
-import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf, type MapsItem } from './lib/maps';
+import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf, panelTimes, type MapsItem } from './lib/maps';
 import { NEARBY_M, placeMatch } from './lib/match';
 import { nameMatches } from './lib/osmHours';
+import { tryHit } from './lib/rateLimit';
 import { gemini } from './lib/reader';
-import { DAY, MIN } from './lib/time';
+import { errorParts, problemText } from './lib/sourceProblem';
+import { CITY_TZ, DAY, deTime, HOUR, MIN } from './lib/time';
 import { spot as spotV } from './schema';
 import { metersBetween } from '../src/utils/near';
 
 // What is searched for: Google's words for our kinds of place. The category each result gets is Google's own (`mapsCategory`).
 const SEARCHES = ['Bar', 'Kneipe', 'Club', 'Biergarten', 'Café', 'Restaurant', 'Kino', 'Theater', 'Kulturzentrum'];
 const SEARCH_GAP_MS = 20_000;
-const LOOKUPS = 250; // place panels per day (~105 min at the gap below): every place again within a month at several thousand
-const LOOKUP_GAP_MS = 25_000; // a panel with its six photos takes the browser ~18 s with its own pause; more often and the requests pile up
+const LOOKUPS = 250; // place panels per day, spread over 14:00 to 23:00 (lib/maps.ts `panelTimes`): every place again within a month at several thousand
+const LOOKUP_GAP_MS = 25_000; // the closest two panels may be on average: one with its six photos takes the browser ~18 s
 const AGAIN_MS = 30 * DAY;
 const SOON_MS = 2 * DAY; // a week with a day Maps leaves open (a holiday's note) is read again this soon
 const TIMEOUT_MS = 3 * MIN; // a search scrolls a long list
 
-/** The browser service's answer; errors are source codes the Quellen screen explains ('maps blocked', 'maps unreachable'). */
+/**
+ * The browser service's answer; errors are source codes the Quellen screen explains ('maps blocked', 'maps unreachable'),
+ * with the service's own words after a colon ('maps 500: …', lib/sourceProblem.ts `errorParts`).
+ */
 async function browser<T>(path: string, params: Record<string, string | number | undefined>): Promise<T> {
   if (!env.MAPS_URL) throw new Error('maps off');
   const query = new URLSearchParams(Object.entries(params).flatMap(([k, x]) => (x === undefined ? [] : [[k, String(x)]])));
   const res = await fetch(`${env.MAPS_URL.replace(/\/$/, '')}${path}?${query}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
   if (!res) throw new Error('maps unreachable');
   if (res.status === 503) throw new Error('maps blocked');
-  if (!res.ok) throw new Error(`maps ${res.status}`);
+  if (!res.ok) {
+    const said = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+    throw new Error(`maps ${res.status}${said ? `: ${said}` : ''}`);
+  }
   return (await res.json()) as T;
 }
 
@@ -70,6 +79,7 @@ export const search = internalAction({
   handler: async (ctx, { sourceId, at, step, count }) => {
     const s = await ctx.runQuery(internal.finder.source, { sourceId });
     if (!s || !s.active) return;
+    await ctx.runMutation(internal.finder.working, { sourceId, step: 'search', name: SEARCHES[step], done: step, total: SEARCHES.length });
     try {
       const { items } = await browser<{ items: MapsItem[] }>('/search', { q: SEARCHES[step], lat: s.city.lat, lng: s.city.lng });
       const spots = items.flatMap((item): Spot[] => {
@@ -85,7 +95,8 @@ export const search = internalAction({
       else await ctx.scheduler.runAfter(SEARCH_GAP_MS, internal.maps.search, { sourceId, at, step: step + 1, count: count + spots.length });
     } catch (e) {
       console.warn(`maps: "${SEARCHES[step]}" failed`, e);
-      await ctx.runMutation(internal.finder.failed, { sourceId, error: String(e instanceof Error ? e.message : e).slice(0, 200), at });
+      const { code, detail } = errorParts(e);
+      await ctx.runMutation(internal.finder.failed, { sourceId, error: code, detail: [`Suche „${SEARCHES[step]}“`, detail].filter(Boolean).join(': '), at });
     }
   },
 });
@@ -111,7 +122,8 @@ export const ingest = internalMutation({
       const spot = old?.spot?.readAt ? { ...old.spot, closed: listed.closed || old.spot.closed || undefined } : listed;
       asked += Number((await takeSpot(ctx, s, spot, places, pending)) === 'asked');
     }
-    if (last) await ctx.db.patch(sourceId, count > 0 ? { checkedAt: at, okAt: at, fails: 0, error: undefined, count, reader: 'maps' } : { checkedAt: at, fails: s.fails + 1, error: 'maps none' });
+    if (last && count > 0) await readOk(ctx, s, { checkedAt: at, count, reader: 'maps' });
+    else if (last) await readFailed(ctx, s, at, 'maps none');
     if (asked > 0) await tellAdmins(ctx, `Google Maps: ${asked} ${asked === 1 ? 'Place ist' : 'Places sind'} dauerhaft geschlossen.`, false);
   },
 });
@@ -144,7 +156,11 @@ export const planLookups = internalMutation({
       .sort((a, b) => (a.spot!.readAt ?? 0) - (b.spot!.readAt ?? 0))
       .map((f) => ({ findId: f._id, key: f.spot!.key, name: f.spot!.name, address: f.spot!.address ?? '', lat: f.spot!.lat, lng: f.spot!.lng }));
     // Found places first: until their panel is read nobody is asked about them.
-    for (const [i, target] of [...found, ...places].slice(0, LOOKUPS).entries()) await ctx.scheduler.runAfter((i + 1) * LOOKUP_GAP_MS, internal.maps.lookup, { sourceId, ...target });
+    const today = [...found, ...places].slice(0, LOOKUPS);
+    const times = panelTimes(today.length, now, LOOKUP_GAP_MS);
+    for (const [i, target] of today.entries()) await ctx.scheduler.runAt(times[i], internal.maps.lookup, { sourceId, ...target });
+    // The round on the Quellen tile ("Liest die 244 Places ab 14:00 Uhr", then "27 von 244"), counted up as each panel ends (`advance`).
+    await ctx.db.patch(sourceId, { work: today.length > 0 ? { step: 'later', name: deTime(times[0], CITY_TZ), done: 0, total: today.length, failed: 0, at: times[0] } : undefined });
   },
 });
 
@@ -159,20 +175,21 @@ const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'integer' } }
 
 /**
  * The photo to show for a place: the model's pick of the panel's photos (small copies, `=w512`). Without a model
- * (no key, an error) the first, which Maps shows first; -1 from the model: none fits, so none.
+ * (no key, an error) the first, which Maps shows first, and the error for the admins; -1 from the model: none fits, so none.
  */
-async function bestPhoto(name: string, photos: Photo[]): Promise<Photo | undefined> {
-  if (photos.length === 0) return undefined;
+async function bestPhoto(name: string, photos: Photo[]): Promise<{ photo?: Photo; error?: string }> {
+  if (photos.length === 0) return {};
   try {
     const parts = await Promise.all(photos.map((p) => picture(sized(p.url, 512, 384))));
     const shown = photos.filter((_, i) => parts[i].length > 0);
-    if (shown.length === 0) return undefined;
+    if (shown.length === 0) return { error: 'Keins der Fotos ließ sich laden' };
     const input = [{ type: 'text', text: `Venue: ${name}` }, ...parts.filter((x) => x.length > 0).flatMap((x, i) => [{ type: 'text', text: `Photo ${i}:` }, ...x])];
     const { best } = (await gemini(PHOTO_PROMPT, input, PHOTO_SCHEMA)) as { best?: number };
-    return typeof best === 'number' && best >= 0 && best < shown.length ? shown[best] : undefined;
+    return { photo: typeof best === 'number' && best >= 0 && best < shown.length ? shown[best] : undefined };
   } catch (e) {
     console.warn(`maps: photos of "${name}" not judged`, e);
-    return photos[0];
+    const { code, detail } = errorParts(e);
+    return { photo: photos[0], error: problemText(code, detail) };
   }
 }
 
@@ -193,15 +210,23 @@ export const lookup = internalAction({
   },
   handler: async (ctx, { sourceId, placeId, findId, key, name, address, lat, lng }) => {
     let panel: Panel | null;
+    await ctx.runMutation(internal.finder.working, { sourceId, step: 'panel', name, keep: true });
     try {
       ({ place: panel } = await browser<{ place: Panel | null }>('/place', { q: `${name}, ${address || `${lat},${lng}`}`, name, lat, lng, key }));
     } catch (e) {
       console.warn(`maps: panel of "${name}" not read`, e); // read again on the next day's round
-      return;
+      const { code, detail } = errorParts(e);
+      return void (await ctx.runMutation(internal.maps.panelFailed, { sourceId, name, error: code, detail }));
     }
     // Judged here (an action may call the model), only for a panel that may be the place we asked for.
-    if (panel?.photos?.length && nameMatches(panel.name, name)) panel = { ...panel, photo: await bestPhoto(name, panel.photos), photos: undefined };
-    await ctx.runMutation(internal.maps.took, { sourceId, placeId, findId, panel });
+    let photoError: string | undefined;
+    if (panel?.photos?.length && nameMatches(panel.name, name)) {
+      await ctx.runMutation(internal.finder.working, { sourceId, step: 'photos', name, keep: true });
+      const judged = await bestPhoto(name, panel.photos);
+      panel = { ...panel, photo: judged.photo, photos: undefined };
+      photoError = judged.error;
+    }
+    await ctx.runMutation(internal.maps.took, { sourceId, placeId, findId, panel, photoError });
   },
 });
 
@@ -235,44 +260,69 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
  * ("Verschwunden"). Taken only when it is the place we asked for: its name, near its pin (a search can land on another).
  */
 export const took = internalMutation({
-  args: { sourceId: v.id('sources'), placeId: v.optional(v.id('places')), findId: v.optional(v.id('finds')), panel: v.union(v.any(), v.null()) },
-  handler: async (ctx, { sourceId, placeId, findId, panel }) => {
-    const now = Date.now();
-    const [source, place, found] = await Promise.all([ctx.db.get(sourceId), placeId ? ctx.db.get(placeId) : null, findId ? ctx.db.get(findId) : null]);
-    const target = place ?? found?.spot;
-    if (!source || !target) return 'gone';
-    const p = panel as Panel | null;
-    const fits = !!p && typeof p.key === 'string' && nameMatches(p.name, target.name) && metersBetween(p, target) <= NEARBY_M;
-    const read = fits ? spotOf(p!, now) : null;
-
-    if (found) {
-      // A place Maps found, not ours yet: the panel completes its card. Not found again: marked read all the same.
-      const spot = read && read.spot.key === found.spot!.key ? read.spot : { ...found.spot!, readAt: now };
-      await ctx.db.patch(found._id, { spot });
-      if (found.ask || found.quiet || found.otherPlaceId) return read ? 'read' : 'no match';
-      // Not asked yet (finds.ts `takeSpot` waits for the panel): ours by now (taken in through OSM or by hand) is linked;
-      // else "Neuer Place", now with everything on its card, unless OSM asks about it already.
-      await takeSpot(ctx, source, spot, await allPlaces(ctx, [{ _id: source.cityId }]));
-      const after = await ctx.db.get(found._id);
-      const otherAsks = (await pendingPlaces(ctx, source.cityId)).some((f) => f.sourceId !== sourceId && f.spot && placeMatch(spot, f.spot));
-      if (after && !after.placeId && !after.ask && !otherAsks && !spot.closed) {
-        await ctx.db.patch(found._id, { ask: 'new', askedAt: now });
-        await tellAdmins(ctx, 'Google Maps: neue Places warten.', false); // at most once an hour (finds.ts `tellAdmins`)
-      }
-      return read ? 'read' : 'no match';
-    }
-    await ctx.db.patch(place!._id, { mapsAt: read?.soon ? now - AGAIN_MS + SOON_MS : now });
-    if (!read) return 'no match';
-    const { spot } = read;
-    const find = await ctx.db
-      .query('finds')
-      .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId).eq('key', spot.key))
-      .first();
-    if (find?.placeId && find.placeId !== place!._id) return 'other place'; // two of ours on one Maps place: a duplicate for an admin, not this
-    // The search's steps, with this place as the only candidate: it is ours, so no "Neuer Place" or "Doppelt?".
-    if (find && !find.placeId) await ctx.db.patch(find._id, { placeId: place!._id, otherPlaceId: undefined, ask: undefined, askedAt: undefined });
-    else if (!find) await ctx.db.insert('finds', { cityId: place!.cityId, sourceId, key: spot.key, placeId: place!._id, spot, seenAt: now });
-    await takeSpot(ctx, source, spot, [place!]);
-    return spot.closed ? 'closed' : 'read';
+  args: { sourceId: v.id('sources'), placeId: v.optional(v.id('places')), findId: v.optional(v.id('finds')), panel: v.union(v.any(), v.null()), photoError: v.optional(v.string()) },
+  handler: async (ctx, { sourceId, placeId, findId, panel, photoError }) => {
+    const got = await takePanel(ctx, sourceId, placeId, findId, panel as Panel | null);
+    await advance(ctx, sourceId, false);
+    const name = (panel as Panel | null)?.name ?? '';
+    if (photoError && (await tryHit(ctx, 'maps-photos', 1, HOUR))) await tellAdmins(ctx, `Google Maps: Fotos von „${name}“ nicht bewertet, das erste genommen. ${photoError}`, true);
+    return got;
   },
 });
+
+/** A panel failed (the browser, Google): counted on the round, and admins hear why, once an hour per reason. */
+export const panelFailed = internalMutation({
+  args: { sourceId: v.id('sources'), name: v.string(), error: v.string(), detail: v.optional(v.string()) },
+  handler: async (ctx, { sourceId, name, error, detail }) => {
+    await advance(ctx, sourceId, true);
+    if (await tryHit(ctx, `maps-panel:${error}`, 1, HOUR)) await tellAdmins(ctx, `Google Maps: „${name}“ nicht gelesen. ${problemText(error, detail)}`, true);
+  },
+});
+
+/** One panel of the round ended: counted on the Quellen tile; the last one ends the round. */
+async function advance(ctx: MutationCtx, sourceId: Id<'sources'>, failed: boolean) {
+  const w = (await ctx.db.get(sourceId))?.work;
+  if (!w?.total) return;
+  const { name: _, ...rest } = w;
+  const done = (w.done ?? 0) + 1;
+  await ctx.db.patch(sourceId, { work: done >= w.total ? undefined : { ...rest, step: 'panels', done, failed: (w.failed ?? 0) + Number(failed), at: Date.now() } });
+}
+
+async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<'places'> | undefined, findId: Id<'finds'> | undefined, p: Panel | null) {
+  const now = Date.now();
+  const [source, place, found] = await Promise.all([ctx.db.get(sourceId), placeId ? ctx.db.get(placeId) : null, findId ? ctx.db.get(findId) : null]);
+  const target = place ?? found?.spot;
+  if (!source || !target) return 'gone';
+  const fits = !!p && typeof p.key === 'string' && nameMatches(p.name, target.name) && metersBetween(p, target) <= NEARBY_M;
+  const read = fits ? spotOf(p!, now) : null;
+
+  if (found) {
+    // A place Maps found, not ours yet: the panel completes its card. Not found again: marked read all the same.
+    const spot = read && read.spot.key === found.spot!.key ? read.spot : { ...found.spot!, readAt: now };
+    await ctx.db.patch(found._id, { spot });
+    if (found.ask || found.quiet || found.otherPlaceId) return read ? 'read' : 'no match';
+    // Not asked yet (finds.ts `takeSpot` waits for the panel): ours by now (taken in through OSM or by hand) is linked;
+    // else "Neuer Place", now with everything on its card, unless OSM asks about it already.
+    await takeSpot(ctx, source, spot, await allPlaces(ctx, [{ _id: source.cityId }]));
+    const after = await ctx.db.get(found._id);
+    const otherAsks = (await pendingPlaces(ctx, source.cityId)).some((f) => f.sourceId !== sourceId && f.spot && placeMatch(spot, f.spot));
+    if (after && !after.placeId && !after.ask && !otherAsks && !spot.closed) {
+      await ctx.db.patch(found._id, { ask: 'new', askedAt: now });
+      await tellAdmins(ctx, 'Google Maps: neue Places warten.', false); // at most once an hour (finds.ts `tellAdmins`)
+    }
+    return read ? 'read' : 'no match';
+  }
+  await ctx.db.patch(place!._id, { mapsAt: read?.soon ? now - AGAIN_MS + SOON_MS : now });
+  if (!read) return 'no match';
+  const { spot } = read;
+  const find = await ctx.db
+    .query('finds')
+    .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId).eq('key', spot.key))
+    .first();
+  if (find?.placeId && find.placeId !== place!._id) return 'other place'; // two of ours on one Maps place: a duplicate for an admin, not this
+  // The search's steps, with this place as the only candidate: it is ours, so no "Neuer Place" or "Doppelt?".
+  if (find && !find.placeId) await ctx.db.patch(find._id, { placeId: place!._id, otherPlaceId: undefined, ask: undefined, askedAt: undefined });
+  else if (!find) await ctx.db.insert('finds', { cityId: place!.cityId, sourceId, key: spot.key, placeId: place!._id, spot, seenAt: now });
+  await takeSpot(ctx, source, spot, [place!]);
+  return spot.closed ? 'closed' : 'read';
+}

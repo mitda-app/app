@@ -9,7 +9,8 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { HOUR } from '@convex/lib/time';
+import { MAPS_READ_HOURS } from '@convex/lib/maps';
+import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { Icon } from '@/components/icon';
@@ -17,6 +18,7 @@ import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
+import { Working } from '@/components/working';
 import { colors, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
@@ -59,7 +61,9 @@ function nextRead(s: Source) {
   if (!s.active) return undefined;
   const from = Math.max(Date.now(), s.kind !== 'web' && s.checkedAt != null ? s.checkedAt + 23 * HOUR : 0);
   const run = new Date(from).setUTCMinutes(35, 0, 0);
-  const at = run > from ? run : run + HOUR;
+  let at = run > from ? run : run + HOUR;
+  // Google Maps only by day (convex/finder.ts `tick`).
+  while (s.kind === 'maps' && (wallClock(at, CITY_TZ).h < MAPS_READ_HOURS[0] || wallClock(at, CITY_TZ).h >= MAPS_READ_HOURS[1])) at += HOUR;
   return at - Date.now() < 20 * HOUR ? formatTime(at) : formatShort(at);
 }
 
@@ -77,7 +81,17 @@ function problem(s: Source) {
   // Google Maps (convex/maps.ts): 'maps off' (no service set up), 'maps unreachable' (set up, not answering), 'maps blocked' (Google's bot check), 'maps none', 'maps 500'.
   const maps = ({ off: 'mapsOff', unreachable: 'mapsDown', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
   const key = kind === 'http' ? http : kind === 'gemini' ? (code === '429' ? 'limit' : 'gemini') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
-  return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.fails > 1 && f('problem.since', { count: s.fails }));
+  return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.errorDetail, s.fails > 1 && f('problem.since', { count: s.fails }));
+}
+
+const WORK_STALE = 10 * MIN; // a step this old belongs to a read that died: nothing is shown
+
+/** What a read does right now (schema `sources.work`): "Fotos von „Brauclub“ werden analysiert …"; undefined when idle. */
+function workLine(s: Source) {
+  const w = s.work;
+  if (!w || Date.now() - w.at > WORK_STALE) return undefined;
+  const line = f(`work.${w.step}`, { name: w.name, n: (w.done ?? 0) + 1, done: w.done ?? 0, total: w.total, defaultValue: f('work.read') });
+  return dots(line, (w.failed ?? 0) > 0 && f('work.failed', { count: w.failed }));
 }
 
 /** Something an admin has to act on: not the note that later events come when they are nearer. */
@@ -104,6 +118,7 @@ function statsBlock(s: NonNullable<Source['stats']>) {
 /** A source as a tile: its health in four cells, a problem in words, and the way to its settings. */
 function SourceTile({ s, now, onOpen }: { s: Source; now: number; onOpen: () => void }) {
   const issue = problem(s);
+  const work = workLine(s);
   const warn = troubled(s);
   const ago = readAgo(s, now);
   const next = nextRead(s);
@@ -121,6 +136,11 @@ function SourceTile({ s, now, onOpen }: { s: Source; now: number; onOpen: () => 
         {/* How much we approved as the source brought it: what to look at before "automatisch". Events only: places are never approved that way. */}
         {s.kind === 'web' ? <Fact label={g('unchanged')} value={share ?? g('noStats')} state={share ? 'ok' : 'missing'} /> : null}
       </Facts>
+      {work ? (
+        <Appear>
+          <Working label={work} />
+        </Appear>
+      ) : null}
       {issue ? (
         // A problem is an icon and words, never a colour.
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>

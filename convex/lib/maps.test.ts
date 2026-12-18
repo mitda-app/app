@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf } from './maps.ts';
+import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf, panelTimes } from './maps.ts';
+import { CITY_TZ, wallClock } from './time.ts';
 
 const item = (lines: string[]) => ({ key: '0x1:0x2', name: 'X', lat: 50.8, lng: 12.9, lines });
 
@@ -71,4 +72,18 @@ test('the town from the Plus Code instead of the district', () => {
   assert.equal(fullAddress('Neumarkt 2, 09111 Zentrum', undefined), 'Neumarkt 2, 09111 Zentrum');
   assert.equal(fullAddress('Neumarkt 2', 'RWMC+8C Chemnitz'), 'Neumarkt 2');
   assert.equal(fullAddress(undefined, 'RWMC+8C Chemnitz'), undefined);
+});
+
+test('panelTimes spreads the panels over 14:00 to 23:00, Berlin', () => {
+  const hour = (ms: number) => wallClock(ms, CITY_TZ).h;
+  const morning = Date.UTC(2026, 11, 18, 9, 35); // 10:35 in Berlin
+  const times = panelTimes(250, morning, 25_000, () => 0.5);
+  assert.equal(hour(times[0]), 14);
+  assert.equal(hour(times[249]), 22);
+  assert.ok(times.every((t, i) => i === 0 || t > times[i - 1]));
+  const late = panelTimes(2, Date.UTC(2026, 11, 18, 21, 30), 25_000, () => 0); // 22:30: tomorrow's window
+  assert.equal(wallClock(late[0], CITY_TZ).d, 19);
+  assert.equal(hour(late[0]), 14);
+  const tight = panelTimes(3, Date.UTC(2026, 11, 18, 13, 0), 25_000, () => 0); // 14:00, inside: from now
+  assert.equal(tight[0], Date.UTC(2026, 11, 18, 13, 0));
 });

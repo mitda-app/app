@@ -5,7 +5,8 @@
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import { internalAction, internalMutation, internalQuery } from './_generated/server';
+import type { Doc } from './_generated/dataModel';
+import { internalAction, internalMutation, internalQuery, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
 import { markGone, nightAge, pendingPlaces, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { env } from './lib/env';
@@ -15,8 +16,11 @@ import { gemini, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULE
 import { saidParts, titleIs } from './lib/subtitle';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
+import { MAPS_READ_HOURS } from './lib/maps';
+import { tryHit } from './lib/rateLimit';
+import { errorParts, problemText } from './lib/sourceProblem';
 import { fold } from './lib/search';
-import { CITY_TZ, DAY, HOUR, localDate } from './lib/time';
+import { CITY_TZ, DAY, HOUR, localDate, wallClock } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
 import { fact as factV, hours as hoursV, spot as spotV } from './schema';
 
@@ -26,7 +30,6 @@ const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const DETAIL_RETRY = 10 * 60_000; // after the model was busy (429, 5xx); three tries
 const MAX_FACTS = 200;
 const AHEAD = 42 * DAY; // further out is picked up when it comes into view: a venue's whole season would flood the queue
-const ALERT_FAILS = 3; // failed reads in a row before admins hear about it
 const UA = 'mitda-finder/1.0 (+https://mitda.de)'; // Overpass asks tools to name themselves
 // Pages are asked the way a browser asks (owner, 2026-11-29): many sites, the city's among them, refuse any other
 // client outright. Nothing beyond that: no cookies, no solving of challenges; a site that still says no is a failed read.
@@ -57,7 +60,10 @@ export const tick = internalMutation({
       .query('sources')
       .withIndex('by_active', (q) => q.eq('active', true))
       .take(500);
-    const due = active.filter((s) => s.kind === 'web' || !s.checkedAt || s.checkedAt < now - OSM_EVERY);
+    // Google Maps only by day, like a person (lib/maps.ts `MAPS_READ_HOURS`); its panels follow in the afternoon and evening.
+    const hour = wallClock(now, CITY_TZ).h;
+    const daytime = hour >= MAPS_READ_HOURS[0] && hour < MAPS_READ_HOURS[1];
+    const due = active.filter((s) => s.kind === 'web' || ((s.kind !== 'maps' || daytime) && (!s.checkedAt || s.checkedAt < now - OSM_EVERY)));
     for (const [i, s] of due.entries()) await ctx.scheduler.runAfter(i * GAP_MS, internal.finder.read, { sourceId: s._id });
   },
 });
@@ -169,6 +175,7 @@ export const read = internalAction({
     const s = await ctx.runQuery(internal.finder.source, { sourceId });
     if (!s) return;
     const at = Date.now();
+    await ctx.runMutation(internal.finder.working, { sourceId, step: 'read' });
     try {
       if (s.kind === 'osm') {
         await ctx.runMutation(internal.finder.ingestSpots, { sourceId, spots: await overpass(s.city), at });
@@ -206,7 +213,8 @@ export const read = internalAction({
       await ctx.runMutation(internal.finder.ingest, { sourceId, facts: upcoming.slice(0, MAX_FACTS), reader, hash, dropped, later: wanted.length - upcoming.length, siteImage, at });
     } catch (e) {
       console.warn(`finder: ${s.name} failed`, e);
-      await ctx.runMutation(internal.finder.failed, { sourceId, error: String(e instanceof Error ? e.message : e).slice(0, 200), at });
+      const { code, detail } = errorParts(e);
+      await ctx.runMutation(internal.finder.failed, { sourceId, error: code, detail, at });
     }
   },
 });
@@ -388,17 +396,46 @@ export const setWebsite = internalMutation({
 export const unchanged = internalMutation({
   args: { sourceId: v.id('sources'), at: v.number() },
   handler: async (ctx, { sourceId, at }) => {
-    if (await ctx.db.get(sourceId)) await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined });
+    const s = await ctx.db.get(sourceId);
+    if (s) await readOk(ctx, s, { checkedAt: at });
   },
 });
 
+/**
+ * A read that went wrong: the source keeps the code and the error's own words for the Quellen screen, and admins hear
+ * it in words at once (owner, 2026-12-18: "tell me exactly what went wrong"), when it starts and when the code changes;
+ * at most one such push per source an hour.
+ */
+export async function readFailed(ctx: MutationCtx, s: Doc<'sources'>, at: number, code: string, detail?: string) {
+  await ctx.db.patch(s._id, { checkedAt: at, fails: s.fails + 1, error: code, errorDetail: detail, work: undefined });
+  if ((s.fails === 0 || s.error !== code) && (await tryHit(ctx, `source-fail:${s._id}`, 1, HOUR))) await tellAdmins(ctx, `Quelle „${s.name}“: ${problemText(code, detail)}`, true);
+}
+
+/** A read that worked: the problem is cleared, and admins who were told about it hear that it reads again. */
+export async function readOk(ctx: MutationCtx, s: Doc<'sources'>, patch: Partial<Doc<'sources'>> & { checkedAt: number }) {
+  await ctx.db.patch(s._id, { ...patch, okAt: patch.checkedAt, fails: 0, error: undefined, errorDetail: undefined, work: undefined });
+  if (s.fails > 0) await tellAdmins(ctx, `Quelle „${s.name}“ lässt sich wieder lesen.`, true);
+}
+
 export const failed = internalMutation({
-  args: { sourceId: v.id('sources'), error: v.string(), at: v.number() },
-  handler: async (ctx, { sourceId, error, at }) => {
+  args: { sourceId: v.id('sources'), error: v.string(), detail: v.optional(v.string()), at: v.number() },
+  handler: async (ctx, { sourceId, error, detail, at }) => {
     const s = await ctx.db.get(sourceId);
-    if (!s) return;
-    await ctx.db.patch(sourceId, { checkedAt: at, fails: s.fails + 1, error });
-    if (s.fails + 1 === ALERT_FAILS) await tellAdmins(ctx, `Quelle „${s.name}“ lässt sich nicht mehr lesen.`, true);
+    if (s) await readFailed(ctx, s, at, error, detail);
+  },
+});
+
+/**
+ * What a read does right now, on its source for the Quellen tile (schema `sources.work`); no `step`: done. `keep`: the
+ * counts of the Maps panels' round stay (`done`, `total`, `failed`), only the step and its name change.
+ */
+export const working = internalMutation({
+  args: { sourceId: v.id('sources'), step: v.optional(v.string()), name: v.optional(v.string()), done: v.optional(v.number()), total: v.optional(v.number()), keep: v.optional(v.boolean()) },
+  handler: async (ctx, { sourceId, step, name, done, total, keep }) => {
+    const s = await ctx.db.get(sourceId);
+    if (!s || (keep && !s.work?.total)) return; // a panel of a round the tile no longer counts (a new read began)
+    const counts = keep && s.work ? { done: s.work.done, total: s.work.total, failed: s.work.failed } : { done, total };
+    await ctx.db.patch(sourceId, { work: step ? { ...counts, step, ...(name && { name: name.slice(0, 80) }), at: Date.now() } : undefined });
   },
 });
 
@@ -409,8 +446,7 @@ export const ingest = internalMutation({
     if (!s) return;
     // A page that listed events and now lists none is broken, not empty: nothing is marked as gone.
     if (facts.length === 0 && (s.count ?? 0) > 0) {
-      await ctx.db.patch(sourceId, { checkedAt: at, fails: s.fails + 1, error: 'no events' });
-      if (s.fails + 1 === ALERT_FAILS) await tellAdmins(ctx, `Quelle „${s.name}“ zeigt keine Events mehr.`, true);
+      await readFailed(ctx, s, at, 'no events');
       return;
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
@@ -424,7 +460,7 @@ export const ingest = internalMutation({
       published += Number(got.published);
     }
     const gone = facts.length > 0 ? await markGone(ctx, s, at) : { gone: 0, urgent: 0 };
-    await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
+    await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
     const n = asked + gone.gone;
     if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);
     if (published > 0) console.log(`finder: ${s.name} published ${published} on its own`);
@@ -437,7 +473,7 @@ export const ingestSpots = internalMutation({
     const s = await ctx.db.get(sourceId);
     if (!s) return;
     if (spots.length === 0) {
-      await ctx.db.patch(sourceId, { checkedAt: at, fails: s.fails + 1, error: 'no places' });
+      await readFailed(ctx, s, at, 'no places');
       return;
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
@@ -450,7 +486,7 @@ export const ingestSpots = internalMutation({
       added += Number(did === 'added');
     }
     const gone = await markGone(ctx, s, at);
-    await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined, count: spots.length, reader: 'osm' });
+    await readOk(ctx, s, { checkedAt: at, count: spots.length, reader: 'osm' });
     const n = asked + gone.gone;
     const news = [added > 0 && `${added} ${added === 1 ? 'Place' : 'Places'} neu aufgenommen`, n > 0 && `${n} ${n === 1 ? 'Place wartet' : 'Places warten'}`].filter(Boolean);
     if (news.length > 0) await tellAdmins(ctx, `OpenStreetMap: ${news.join(', ')}.`, false);

@@ -947,6 +947,8 @@ export const sources = query({
         okAt: s.okAt ?? null,
         fails: s.fails,
         error: s.error ?? null, // a code: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', 'no places', 'overpass 504'
+        errorDetail: s.errorDetail ?? null, // the error's own words: the Maps browser's message, the search it broke on
+        work: s.work ?? null, // what a read does right now (schema `sources.work`)
         notes: s.notes ?? '',
         skip: s.skip ?? [],
         later: s.later ?? 0,

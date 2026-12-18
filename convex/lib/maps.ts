@@ -1,6 +1,7 @@
 // What Google Maps shows, as scripts/maps-browser.mjs reports it, turned into our facts (docs/tech/FINDS.md "Google Maps").
 // Pure, so node:test loads it.
 import type { Range } from './hours.ts';
+import { CITY_TZ, fromWallClock, HOUR, wallClock } from './time.ts';
 
 /** Google's place id ('0x…:0x…', the find's key) as a link that opens that place. */
 export const mapsPlaceUrl = (key: string) => `https://www.google.com/maps/place/data=!4m2!3m1!1s${encodeURIComponent(key)}`;
@@ -101,4 +102,22 @@ export function fullAddress(address: string | undefined, plus: string | undefine
   const town = plus?.replace(/^\S+\s+/, '').split(',')[0].trim();
   const m = address && /^(.*?),\s*(\d{5})\s+[^,]+$/.exec(address.trim());
   return m && town && plus!.trim().includes(' ') ? `${m[1]}, ${m[2]} ${town}` : address?.trim() || undefined;
+}
+
+/** Hours (Berlin) in which Google Maps is read: its searches start in the first part, its panels fill the second. */
+export const MAPS_READ_HOURS = [10, 20] as const;
+export const MAPS_PANEL_HOURS = [14, 23] as const;
+
+/**
+ * When each of `n` panels is read: spread over the afternoon and evening, when people look up bars (owner, 2026-12-18:
+ * "look more real"), a little apart at random, in order. Today's window, or tomorrow's when less than an hour of today's
+ * is left. Never closer than `gapMs` on average; more than the window holds runs on past its end.
+ */
+export function panelTimes(n: number, now: number, gapMs: number, random = Math.random) {
+  const w = wallClock(now, CITY_TZ);
+  const day = (d: number) => MAPS_PANEL_HOURS.map((h) => fromWallClock(w.y, w.m, d, h, CITY_TZ));
+  const [from, to] = now > day(w.d)[1] - HOUR ? day(w.d + 1) : day(w.d);
+  const start = Math.max(from, now);
+  const step = Math.max(gapMs, (to - start) / Math.max(n, 1));
+  return Array.from({ length: n }, (_, i) => Math.round(start + i * step + random() * step * 0.4));
 }

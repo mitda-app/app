@@ -1,0 +1,19 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/sourceProblem.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { errorParts, problemText } from './sourceProblem.ts';
+
+test('errorParts splits the code from its own words', () => {
+  assert.deepEqual(errorParts(new Error('maps 500: Timeout waiting for panel')), { code: 'maps 500', detail: 'Timeout waiting for panel' });
+  assert.deepEqual(errorParts(new Error('maps blocked')), { code: 'maps blocked' });
+  assert.deepEqual(errorParts('http 403'), { code: 'http 403' });
+});
+
+test('problemText says it in words, with the detail', () => {
+  assert.equal(problemText('maps blocked', 'Suche „Bar“'), 'Google Maps hält uns für einen Bot. Suche „Bar“.');
+  assert.equal(problemText('http 404'), 'Die Seite antwortet mit Fehler 404.');
+  assert.equal(problemText('gemini 429'), 'Die KI ist ausgelastet (429).');
+  assert.equal(problemText('Cannot read properties of undefined'), 'Fehler: Cannot read properties of undefined');
+});

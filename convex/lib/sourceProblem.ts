@@ -1,0 +1,40 @@
+// A source's failed read in words, for the admins' push (finder.ts `readFailed`). The Quellen screen says the same from
+// its own strings (src/screens/manage/admin/sources.tsx `problem`). Pure, so node:test loads it.
+
+/** A thrown error as the source's code and its own words: 'maps 500: Timeout …' → { code: 'maps 500', detail: 'Timeout …' }. */
+export function errorParts(e: unknown): { code: string; detail?: string } {
+  const message = String(e instanceof Error ? e.message : e);
+  const at = message.indexOf(': ');
+  const [code, detail] = at > 0 ? [message.slice(0, at), message.slice(at + 2).trim()] : [message, ''];
+  return { code: code.slice(0, 200), ...(detail && { detail: detail.slice(0, 300) }) };
+}
+
+const TEXTS: Record<string, string> = {
+  unreachable: 'Die Seite ist nicht erreichbar.',
+  'no key': 'Der KI-Schlüssel fehlt.',
+  'no events': 'Die Seite zeigt keine Events mehr. Vielleicht wurde sie umgebaut.',
+  'no places': 'OpenStreetMap hat keine Places geliefert.',
+  'maps off': 'Der Browser für Google Maps ist nicht eingerichtet (MAPS_URL fehlt).',
+  'maps unreachable': 'Der Browser für Google Maps antwortet nicht. Läuft der Container „maps“?',
+  'maps blocked': 'Google Maps hält uns für einen Bot.',
+  'maps none': 'Google Maps hat keine Places geliefert.',
+};
+
+/** "Google Maps hält uns für einen Bot. Suche „Bar“." */
+export function problemText(code: string, detail?: string) {
+  const [kind, n = ''] = code.split(' ');
+  const text =
+    TEXTS[code] ??
+    (kind === 'http'
+      ? `Die Seite antwortet mit Fehler ${n}.`
+      : kind === 'gemini'
+        ? n === '429'
+          ? 'Die KI ist ausgelastet (429).'
+          : `Die KI antwortet mit Fehler ${n}.`
+        : kind === 'overpass'
+          ? `OpenStreetMap antwortet mit Fehler ${n}.`
+          : kind === 'maps'
+            ? `Der Browser für Google Maps antwortet mit Fehler ${n}.`
+            : `Fehler: ${code}`);
+  return detail ? `${text} ${detail.replace(/[.\s]*$/, '')}.` : text;
+}

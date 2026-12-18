@@ -6,7 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-
 WORKDIR /app
 COPY scripts/maps-browser.mjs scripts/
 COPY scripts/lib/chrome.mjs scripts/lib/
-ENV CHROME=/usr/bin/chromium MAPS_PROFILE=/home/node/maps-profile PORT=8080
+# Berlin like a person here: the browser is told too (Emulation), this covers the rest of the process.
+ENV CHROME=/usr/bin/chromium MAPS_PROFILE=/home/node/maps-profile PORT=8080 TZ=Europe/Berlin
 USER node
 EXPOSE 8080
 CMD ["node", "scripts/maps-browser.mjs"]

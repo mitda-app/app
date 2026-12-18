@@ -1103,6 +1103,12 @@ export default defineSchema({
     okAt: v.optional(v.number()), // the last read that worked
     fails: v.number(), // failed reads in a row
     error: v.optional(v.string()), // a code the admin screen explains: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', …
+    errorDetail: v.optional(v.string()), // the error's own words beside the code: the Maps browser's message, the search it broke on
+    // What a read is doing right now, for the Quellen tile (finder.ts `working`): 'read', Maps' 'search' (name: the word),
+    // 'later' before its panels (name: their start, at: then), 'panels' between two place panels, 'panel' and 'photos' (name: the place). `at`: its last step; an old one is a read that died.
+    work: v.optional(
+      v.object({ step: v.string(), name: v.optional(v.string()), done: v.optional(v.number()), total: v.optional(v.number()), failed: v.optional(v.number()), at: v.number() }),
+    ),
     later: v.optional(v.number()), // events of the last good read further out than the window (`AHEAD` in finder.ts): they come when nearer
     dropped: v.optional(v.number()), // events of the last good read the model reported but the page did not back
     count: v.optional(v.number()), // events (places) on the last good read

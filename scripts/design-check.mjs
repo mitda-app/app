@@ -300,7 +300,9 @@ export function check(rel, source) {
       for (const spec of named && ts.isNamedImports(named) && !node.importClause.isTypeOnly ? named.elements : []) {
         const name = (spec.propertyName ?? spec.name).text;
         if (spec.isTypeOnly) continue;
-        if (BANNED_IMPORTS[from]?.[name]) report('banned-api', spec, `\`${name}\`: ${BANNED_IMPORTS[from][name]}`);
+        // `Working` is the one spinner: work on the server while you look, never loading (COMPONENTS.md).
+        const spinnerHome = name === 'ActivityIndicator' && rel === 'src/components/working.tsx';
+        if (BANNED_IMPORTS[from]?.[name] && !spinnerHome) report('banned-api', spec, `\`${name}\`: ${BANNED_IMPORTS[from][name]}`);
         if (from === 'react-native' && name === 'Text' && rel !== 'src/components/themed-text.tsx') rnText = spec.name.text;
         if (from === 'react-native' && name === 'Pressable' && !inComponents) report('banned-api', spec, '`Pressable`: use `Touchable`, which brings the pressed state, the ripple and the link.');
         if (from === 'expo-symbols' && name === 'SymbolView' && !inComponents) report('banned-api', spec, '`SymbolView`: use `Icon` (components/icon.tsx).');
