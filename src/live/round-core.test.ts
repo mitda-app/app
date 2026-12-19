@@ -57,6 +57,7 @@ test('parseRoundSaved round-trips and drops broken storage', () => {
 });
 
 test('roundLabels reads every key the native layout needs', () => {
-  const l = roundLabels((k) => t(k));
+  const l = roundLabels(t);
+  assert.equal(l.hereOf, '%{n} von %{total} da');
   assert.ok(Object.values(l).every((v) => v && !v.startsWith('live.')));
 });

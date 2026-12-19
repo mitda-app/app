@@ -1,4 +1,4 @@
-import { accentHex } from '@/constants/theme';
+import { accentHex, livePaint } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { liveActivityKit } from './activity-kit';
@@ -15,7 +15,7 @@ const kit = liveActivityKit<HeimwegProps>({
   name: 'Heimweg',
   layout: HeimwegLayout,
   placeholder: BAKED_PLACEHOLDER,
-  bake: (title): Baked => ({ t: labels(t), title, tint: accentHex }),
+  bake: (title): Baked => ({ t: labels(t), title, tint: accentHex, p: livePaint }),
   savedTitle: () => loadSaved()?.attrs.title,
   onToken: (activityId, token) => {
     if (activityId === loadSaved()?.id) tokenListeners.forEach((cb) => cb(token));

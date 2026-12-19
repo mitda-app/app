@@ -1,18 +1,35 @@
-// Delivery plumbing shared by every push and mail sender: one Expo push loop, one mail scheduler.
+// Delivery plumbing shared by every push and mail sender: one push loop, one mail scheduler.
 import { internal } from '../_generated/api';
-import type { MutationCtx } from '../_generated/server';
+import type { ActionCtx, MutationCtx } from '../_generated/server';
 import { env } from './env';
 import { render, type Mail } from './mail';
+import { isNativeToken, nativeRequest, type NativeRequest, type PushMessage } from './pushWire';
+
+export { isExpoToken, isPushToken } from './pushWire';
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const CHUNK = 100; // Expo's limit per request
-/** An Expo push token as the app registers it. */
-export const isExpoToken = (token: string) => /^Expo(nent)?PushToken\[[^\]]{1,200}\]$/.test(token);
 
 type Ticket = { status: string; message?: string; details?: { error?: string } };
 
+/**
+ * Sends push messages (Expo's message format) to each device the way it registered: the device's own token straight to
+ * APNs or FCM (convex/pushNative.ts), an Expo token from an older build through Expo's relay. Never throws. Returns the
+ * tokens that are gone.
+ */
+export async function pushSend(ctx: Pick<ActionCtx, 'runAction'>, messages: readonly PushMessage[]): Promise<string[]> {
+  const requests = messages.filter((m) => isNativeToken(m.to)).map(nativeRequest) as NativeRequest[];
+  const [expoDead, nativeDead] = await Promise.all([
+    expoSend(messages.filter((m) => !isNativeToken(m.to))),
+    requests.length
+      ? ctx.runAction(internal.pushNative.send, { requests }).catch((e: unknown) => (console.error('pushNative.send failed', e), [] as string[]))
+      : [],
+  ]);
+  return [...expoDead, ...nativeDead];
+}
+
 /** Sends Expo push messages in chunks. Never throws. Returns the tokens Expo says are gone (DeviceNotRegistered). */
-export async function expoSend(messages: readonly ({ to: string } & Record<string, unknown>)[]): Promise<string[]> {
+async function expoSend(messages: readonly PushMessage[]): Promise<string[]> {
   const dead: string[] = [];
   for (let i = 0; i < messages.length; i += CHUNK) {
     const chunk = messages.slice(i, i + CHUNK);

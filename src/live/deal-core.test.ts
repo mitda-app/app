@@ -72,7 +72,7 @@ test('the end: told by the app or reached by the clock, never a running countdow
 
 test('never the proof: no surface text carries a code or a sign', () => {
   // The state has no field for them; this pins the shape so one is not added by accident.
-  assert.deepEqual(Object.keys(dealLiveState(LIVE, 'live', o)).sort(), ['at', 'checkId', 'mark', 'perk', 'trial', 'until']);
+  assert.deepEqual(Object.keys(dealLiveState(LIVE, 'live', o)).sort(), ['at', 'checkId', 'from', 'mark', 'perk', 'trial', 'until']);
 });
 
 test('storage: a saved surface round-trips, junk is dropped', () => {

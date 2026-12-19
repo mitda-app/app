@@ -63,6 +63,7 @@ test('too little to go on: nothing', () => {
 test('a week as OpenStreetMap writes it', () => {
   const h = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
   assert.equal(osmHoursOf([[], [], [], [], [h(23, 5)], [h(23, 5)], []]), 'Mo-Th off; Fr,Sa 23:00-05:00; Su off');
+  assert.equal(osmHoursOf([[], [], [], [], [h(23, 5)], [h(23, 5)], []], [3]), 'Mo-We off; Th unknown; Fr,Sa 23:00-05:00; Su off');
   assert.equal(osmHoursOf([[h(18, 0)], [{ from: 690, to: 840 }, h(17, 22)], [], [], [], [], [{ from: 0, to: 0 }]]), 'Mo 18:00-24:00; Tu 11:30-14:00,17:00-22:00; We-Sa off; Su 00:00-24:00');
 });
 

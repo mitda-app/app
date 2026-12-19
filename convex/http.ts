@@ -11,6 +11,7 @@ import { FUNNEL_STEPS } from './lib/plan';
 import { clientIp, saltedHash } from './lib/rateLimit';
 import { verifySvix } from './lib/reply';
 import { isBot } from './lib/scans';
+import { updateResponse } from './lib/updates';
 
 const http = httpRouter();
 
@@ -234,6 +235,25 @@ http.route({
   handler: httpAction(async (_ctx, req) => {
     const Location = appReturnUrl(new URL(req.url).searchParams, !env.SITE_URL.startsWith('https://'));
     return new Response(null, { status: 302, headers: { Location } });
+  }),
+});
+
+/**
+ * Our own update server (convex/updates.ts, docs/tech/RELEASE.md §3), the expo-updates protocol v1: a store build asks on
+ * launch with its platform, native fingerprint and channel, and gets the newest update for those or a 204.
+ */
+http.route({
+  path: '/updates',
+  method: 'GET',
+  handler: httpAction(async (ctx, req) => {
+    const h = (k: string) => (req.headers.get(k) ?? '').slice(0, 200);
+    const platform = h('expo-platform');
+    if (h('expo-protocol-version') !== '1' || (platform !== 'ios' && platform !== 'android') || !h('expo-runtime-version')) {
+      return new Response('not an expo-updates v1 request', { status: 400 });
+    }
+    const newest = await ctx.runQuery(internal.updates.newest, { channel: h('expo-channel-name') || 'production', platform, runtimeVersion: h('expo-runtime-version') });
+    const { status, headers, body } = updateResponse(newest ?? undefined, h('expo-current-update-id'), h('expo-embedded-update-id'));
+    return new Response(body, { status, headers });
   }),
 });
 

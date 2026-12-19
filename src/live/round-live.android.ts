@@ -62,7 +62,7 @@ export function roundLiveSaved(): RoundSaved | null {
   return loadRound();
 }
 
-/** Android has no per-activity token: the server uses the device's Expo push token. */
+/** Android has no per-activity token: the server uses the device's push token. */
 export function onRoundActivityToken(_cb: (roundId: string, token: string) => void): () => void {
   return () => {};
 }

@@ -37,6 +37,9 @@ type Source = Doc<'sources'> & { details?: number }; // details: the detail read
 type Find = Doc<'finds'>;
 export type Spot = NonNullable<Find['spot']>;
 
+/** Our copies of a spot's photos (convex/maps.ts), each once. */
+export const copiesOf = (spot: Spot | undefined) => [...new Set([spot?.image, ...(spot?.photos ?? [])].flatMap((x) => (x?.storageId ? [x.storageId] : [])))];
+
 const URGENT_MS = 2 * DAY; // a question about an event this close is pushed at once
 const QUEUE = 100;
 const WEBSITE_GAP_MS = 5000; // between two reads of venues' websites: nobody waits for these, so the model is asked gently
@@ -355,7 +358,7 @@ export async function fillPlace(ctx: MutationCtx, queue: { details?: number }, p
     ...(!place.website && spot.website && { website: spot.website }),
     ...(!place.phone && spot.phone && { phone: spot.phone }),
     // A photo only into a place with none (a stock picture is no picture of its own): a person's or an earlier one stays.
-    ...(spot.image && !place.imageId && !place.imageUrl && !place.imageHidden && { imageUrl: spot.image.url, imageCredit: { creator: spot.image.creator, pageUrl: spot.image.pageUrl } }),
+    ...(spot.image && !place.imageId && !place.imageUrl && !place.imageHidden && { imageUrl: spot.image.url, imageCredit: { creator: spot.image.creator, pageUrl: spot.image.pageUrl }, ...(spot.image.storageId && { imageCopyId: spot.image.storageId }) }),
   };
   // What it filled is the source's; hours OpenStreetMap does not have are marked so, once (lib/facts.ts `Mark`). A Maps
   // list entry has no hours to tell: only its panel does (convex/maps.ts).
@@ -691,6 +694,9 @@ export const queue = query({
           source: source ? { name: source.name, url: f.fact?.url ?? (source.kind === 'maps' && f.key ? mapsPlaceUrl(f.key) : source.url) ?? null, auto: source.auto } : null,
           fact: f.fact ?? null,
           spot: f.spot ?? null,
+          picture: f.spot?.image?.storageId ? await ctx.storage.getUrl(f.spot.image.storageId) : null, // our copy of the spot's photo (convex/maps.ts)
+          // The photos to pick from on the card, best first (`pickPhoto`); empty with one or none.
+          photos: await Promise.all((f.spot?.photos ?? []).map(async (x, i) => ({ i, url: x.storageId ? await ctx.storage.getUrl(x.storageId) : null, chosen: x.url === f.spot?.image?.url }))),
           closed: !!f.spot?.closed, // 'gone': Google Maps calls the place permanently closed (convex/maps.ts)
           fields: full ? (differs(full, f.fact!) as Field[]) : [], // 'change': what the source says differently
           event,
@@ -895,7 +901,27 @@ export const decide = mutation({
     } else {
       await ctx.db.patch(findId, done); // stays as the memory of "not the same"
     }
+    // Answered: the photos not picked go (the picked one is the place's now, or the memory of a no).
+    const after = await ctx.db.get(findId);
+    if (after?.spot?.photos) {
+      const { photos: _, ...spot } = after.spot;
+      const keep = new Set(copiesOf(spot));
+      for (const id of copiesOf(after.spot)) if (!keep.has(id)) await ctx.storage.delete(id);
+      await ctx.db.patch(findId, { spot });
+    }
     await audit(ctx, { user }, `admin.find.${find.ask}.${yes ? 'yes' : 'no'}`, { target, detail: find.fact?.title ?? find.spot?.name });
+  },
+});
+
+/** The photo a "Neuer Place" gets: one of the photos its card offers (`queue` `photos`, by `i`). */
+export const pickPhoto = mutation({
+  args: { findId: v.id('finds'), i: v.number() },
+  handler: async (ctx, { findId, i }) => {
+    await requireAdmin(ctx);
+    const find = await ctx.db.get(findId);
+    const photo = find?.spot?.photos?.[i];
+    if (!find?.ask || !find.spot || !photo) throw new ConvexError('not pending');
+    await ctx.db.patch(findId, { spot: { ...find.spot, image: photo } });
   },
 });
 

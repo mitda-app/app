@@ -12,16 +12,17 @@ import { env } from './lib/env';
 // Verifies a device attestation against a challenge from attest.challenge (flow: convex/attest.ts). Node runtime for
 // X.509 chain checks (App Attest) and RS256 signing (Google's service-account OAuth).
 
-let google: { token: string; until: number } | undefined;
+const google = new Map<string, { token: string; until: number }>(); // by scope
 
 const b64url = (s: string) => Buffer.from(s).toString('base64url');
 
-/** OAuth access token for the Play Integrity API from the service-account key (JWT bearer grant, no googleapis SDK). */
-async function googleToken() {
-  if (google && google.until > Date.now()) return google.token;
-  const sa = JSON.parse(env.PLAY_INTEGRITY_SERVICE_ACCOUNT) as { client_email: string; private_key: string };
+/** OAuth access token for a Google API from a service-account key JSON (JWT bearer grant, no googleapis SDK). Also FCM's (pushNative.ts). */
+export async function googleToken(serviceAccount: string, scope: string) {
+  const cached = google.get(scope);
+  if (cached && cached.until > Date.now()) return cached.token;
+  const sa = JSON.parse(serviceAccount) as { client_email: string; private_key: string };
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: sa.client_email, scope: 'https://www.googleapis.com/auth/playintegrity', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 };
+  const claims = { iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 };
   const unsigned = `${b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64url(JSON.stringify(claims))}`;
   const sig = createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
   const res = await fetch('https://oauth2.googleapis.com/token', {
@@ -31,7 +32,7 @@ async function googleToken() {
   });
   if (!res.ok) throw new Error(`google oauth ${res.status}`);
   const { access_token, expires_in } = (await res.json()) as { access_token: string; expires_in: number };
-  google = { token: access_token, until: Date.now() + (expires_in - 300) * 1000 };
+  google.set(scope, { token: access_token, until: Date.now() + (expires_in - 300) * 1000 });
   return access_token;
 }
 
@@ -39,7 +40,7 @@ async function googleToken() {
 async function decodePlay(token: string) {
   const res = await fetch(`https://playintegrity.googleapis.com/v1/${env.ANDROID_PACKAGE}:decodeIntegrityToken`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${await googleToken()}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${await googleToken(env.PLAY_INTEGRITY_SERVICE_ACCOUNT, 'https://www.googleapis.com/auth/playintegrity')}`, 'content-type': 'application/json' },
     body: JSON.stringify({ integrity_token: token }),
   });
   // 400 = a token Google can't decode (forged or for another app): a real failure, not an outage.

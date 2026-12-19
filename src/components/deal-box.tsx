@@ -60,7 +60,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
   if (!deal || !shown) return null;
 
   const tiers = shown.deal.tiers;
-  const terms = dealTerms(deal.rules, deal.perGuest);
+  const terms = dealTerms(deal.rules, deal.perGuest, deal.block);
   const redeemable = validNow(deal, now);
   const wait = redeemable ? null : startsInMin(deal, now);
   const days = formatWeekdays(deal.validWeekdays);

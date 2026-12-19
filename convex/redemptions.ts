@@ -13,9 +13,12 @@ import { env } from './lib/env';
 import { hit } from './lib/rateLimit';
 import {
   activated,
+  blockedUntil,
+  blockFrom,
   checkId,
   CLAIM_MS,
   counted,
+  dealBlock,
   dealCap,
   guestLimit,
   locationVerdict,
@@ -97,7 +100,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
  * The guest's rows of this deal, and everyone's, in the period of each limit. With `device`, also the rows other accounts
  * claimed on this phone: the per-guest limit holds per device too, so a second account doesn't get the deal again.
  */
-async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, userId: Id<'users'>, night: string, device?: string) {
+async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, place: Doc<'places'>, userId: Id<'users'>, night: string, device?: string) {
   const guest = guestLimit(deal);
   const cap = dealCap(deal);
   const from = periodStart(guest.period, night);
@@ -112,7 +115,16 @@ async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, userId: Id<'users'>,
         .take(LIMIT_SCAN)
     : [];
   const others = onDevice.filter((r) => r.userId !== userId);
-  return { guest, cap, mine, others, all: cap ? await capRows(ctx, deal._id, cap, night) : [] };
+  // The blocker looks at the guest's and the phone's rows at the whole place: it may close all of its deals.
+  const block = dealBlock(place);
+  const since = blockFrom(block, night);
+  const atPlace = block.days > 0
+    ? [
+        ...(await ctx.db.query('redemptions').withIndex('by_user_place_day', (q) => q.eq('userId', userId).eq('placeId', place._id).gte('day', since)).take(LIMIT_SCAN)),
+        ...(device ? await ctx.db.query('redemptions').withIndex('by_device_place_day', (q) => q.eq('deviceKey', device).eq('placeId', place._id).gte('day', since)).take(LIMIT_SCAN) : []),
+      ]
+    : [];
+  return { guest, cap, mine, others, all: cap ? await capRows(ctx, deal._id, cap, night) : [], blocked: blockedUntil(atPlace, block, deal._id, night) };
 }
 
 // A trial takes nothing out of the venue's total: its team trying the flow must not use up the guests' spots.
@@ -128,10 +140,11 @@ const capRows = async (ctx: QueryCtx, dealId: Id<'deals'>, cap: Limit, night: st
 function standing(rows: Awaited<ReturnType<typeof limitRows>>, now: number, night: string) {
   const open = rows.mine.find((r) => (activated(r) ? (r.showUntil ?? 0) > now : r.claimedUntil! > now));
   const atLimit = used(rows.mine, now) + used(rows.others, now) >= rows.guest.count;
+  const limitAgain = atLimit ? (nextPeriod(rows.guest.period, night) ?? '') : null;
   return {
     open: open ?? null,
-    // The night the guest may claim again; '' = never ('ever').
-    again: atLimit ? (nextPeriod(rows.guest.period, night) ?? '') : null,
+    // The night the guest may claim again ('' = never, 'ever'): the later of the per-guest limit and the blocker.
+    again: limitAgain === '' || rows.blocked === null ? limitAgain : limitAgain === null || rows.blocked > limitAgain ? rows.blocked : limitAgain,
     left: rows.cap ? Math.max(0, rows.cap.count - used(rows.all, now)) : null,
   };
 }
@@ -164,7 +177,7 @@ export const claim = mutation({
     const { deal, place, city } = await load(ctx, dealId);
     const now = Date.now();
     const night = nightOf(now, city.timezone);
-    const s = standing(await limitRows(ctx, deal, user._id, night, device), now, night);
+    const s = standing(await limitRows(ctx, deal, place, user._id, night, device), now, night);
     if (s.open) return s.open._id;
 
     // Kill switch (docs/tech/FLAGS.md): off, every build gets the error it already shows for a deal that is gone.
@@ -268,13 +281,13 @@ export const forDeal = query({
     const deal = await ctx.db.get(dealId);
     const place = deal && (await ctx.db.get(deal.placeId));
     const city = place && (await ctx.db.get(place.cityId));
-    if (!deal || !city) return null;
+    if (!deal || !place || !city) return null;
     const night = nightOf(now, city.timezone);
     if (!userId) {
       const cap = dealCap(deal);
       return { left: cap ? Math.max(0, cap.count - used(await capRows(ctx, dealId, cap, night), now)) : null, open: null, again: null };
     }
-    const s = standing(await limitRows(ctx, deal, userId, night), now, night);
+    const s = standing(await limitRows(ctx, deal, place, userId, night), now, night);
     return { left: s.left, again: s.again, open: s.open && { _id: s.open._id, activated: activated(s.open) } };
   },
 });

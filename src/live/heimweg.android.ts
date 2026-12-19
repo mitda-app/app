@@ -96,7 +96,7 @@ export function activeHeimweg(): { id: string; state: HeimwegState } | null {
   return { id: saved.id, state: saved.state };
 }
 
-/** Android has no per-activity token: the server uses the device's Expo push token. */
+/** Android has no per-activity token: the server uses the device's push token. */
 export function onHeimwegPushToken(_cb: (token: string) => void): () => void {
   return () => {};
 }

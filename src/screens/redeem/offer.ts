@@ -11,10 +11,11 @@ export type Offer = {
   finePrint: string | null;
 };
 
-/** The deal's rules and the per-guest limit as short labels ("1× pro Tisch", "1× pro Woche"): ticket, claim sheet, live screen. */
-export const dealTerms = (rules: readonly string[], perGuest?: { count: number; period: string }) => [
+/** The deal's rules, the per-guest limit and the place's blocker as short labels ("1× pro Tisch", "1× pro Woche"): ticket, claim sheet, live screen. */
+export const dealTerms = (rules: readonly string[], perGuest?: { count: number; period: string }, block?: { days: number; scope: string } | null) => [
   ...rules.map((r) => t(`deal.rules.${r}`)),
   ...(perGuest ? [t(`deal.limit.${perGuest.period}`, { count: perGuest.count })] : []),
+  ...(block ? [t(`deal.block.${block.scope}`, { count: block.days })] : []),
 ];
 
 // The sheet is a route; the deal travels here instead of through the URL. Opened without one (reload, deep link), the sheet says so.

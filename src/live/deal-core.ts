@@ -18,6 +18,7 @@ export type DealLiveState = {
   checkId: boolean;
   trial: boolean;
   until: number;
+  from?: number; // when this countdown began (secured, then activated): where the ring and the bar start
   at?: string; // "21:14", set once activated
   end?: 'done' | 'expired';
 };
@@ -38,6 +39,7 @@ export function dealLiveState(r: Row, state: ScreenState, o: { mark: string; hm:
     checkId: r.checkId,
     trial: r.trial,
     until: on ? r.showUntil : (r.claimedUntil ?? 0),
+    ...(on && { from: r.time }),
     ...(on && { at: o.hm(r.time) }),
     ...((state === 'done' || state === 'expired') && { end: state }),
   };
@@ -47,7 +49,7 @@ export function dealLiveState(r: Row, state: ScreenState, o: { mark: string; hm:
 export const endOf = (s: DealLiveState, now: number): DealLiveState['end'] => s.end ?? (now >= s.until ? (s.at ? 'done' : 'expired') : undefined);
 
 /** The strings the native layouts need, by key under `live.deal` in src/i18n/live.ts. */
-const DEAL_LABEL_KEYS = ['secured', 'left', 'activated', 'checkId', 'show', 'done', 'expired', 'trial'] as const;
+const DEAL_LABEL_KEYS = ['secured', 'left', 'activated', 'activate', 'checkId', 'show', 'showSay', 'done', 'expired', 'trial'] as const;
 export type DealLabels = Record<(typeof DEAL_LABEL_KEYS)[number], string>;
 export const dealLabels = (t: (key: string) => string): DealLabels =>
   Object.fromEntries(DEAL_LABEL_KEYS.map((k) => [k, t(`live.deal.${k}`)])) as DealLabels;
@@ -69,7 +71,7 @@ export function parseDealSaved(raw: string | null): DealSaved | null {
       redemptionId: v.redemptionId,
       id: v.id,
       title: v.title,
-      state: { mark: s.mark, perk: s.perk, checkId: s.checkId === true, trial: s.trial === true, until: s.until, ...(s.at !== undefined && { at: s.at }), ...(s.end && { end: s.end }) },
+      state: { mark: s.mark, perk: s.perk, checkId: s.checkId === true, trial: s.trial === true, until: s.until, ...(typeof s.from === 'number' && Number.isFinite(s.from) && { from: s.from }), ...(s.at !== undefined && { at: s.at }), ...(s.end && { end: s.end }) },
     };
   } catch {
     return null;

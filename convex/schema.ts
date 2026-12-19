@@ -112,6 +112,7 @@ export const fact = v.object({
   imageCredit: v.optional(v.string()),
 });
 // A place as OpenStreetMap or Google Maps has it. key = 'node/123' (OSM), '0x47a7…:0x8d66…' (Maps).
+const spotPhoto = v.object({ url: v.string(), creator: v.string(), pageUrl: v.string(), storageId: v.optional(v.id('_storage')) });
 export const spot = v.object({
   key: v.string(),
   name: v.string(),
@@ -126,7 +127,10 @@ export const spot = v.object({
   phone: v.optional(v.string()), // '+49…'
   closed: v.optional(v.boolean()), // "Dauerhaft geschlossen"
   readAt: v.optional(v.number()), // when its place panel was read (convex/maps.ts `took`): what the daily list leaves alone
-  image: v.optional(v.object({ url: v.string(), creator: v.string(), pageUrl: v.string() })), // the photo the model picked, with its author
+  // The photo the place gets, with its author; `storageId`: our copy, for the "Neuer Place" card (clients load only copies).
+  image: v.optional(spotPhoto),
+  // The photos the model found fit, best first, each copied: the admin picks `image` from them on the card (finds.ts `pickPhoto`).
+  photos: v.optional(v.array(spotPhoto)),
 });
 
 // Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →
@@ -203,6 +207,8 @@ export default defineSchema({
     websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
     mapsAt: v.optional(v.number()), // when its Google Maps panel was last read (convex/maps.ts `lookup`): again after 30 days
     // "Reservieren" on a deal with the rule "Nur mit Reservierung": set by the Place or an admin, never guessed or imported.
+    // The deal blocker (convex/lib/redeem.ts DealBlock): unset = 14 nights, only the deal used; days 0 = off.
+    dealBlock: v.optional(v.object({ days: v.number(), scope: v.union(v.literal('deal'), v.literal('place')) })),
     bookingUrl: v.optional(v.string()),
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
     ...awarenessFields,
@@ -525,7 +531,7 @@ export default defineSchema({
     roundId: v.id('rounds'),
     userId: v.id('users'),
     platform: v.union(v.literal('ios'), v.literal('android')),
-    pushToken: v.string(), // the device's Expo push token (Android data messages; identifies the device)
+    pushToken: v.string(), // the device's push token, Expo's or apns:/fcm: (convex/lib/pushWire.ts; Android data messages; identifies the device)
     activityToken: v.optional(v.string()), // iOS: the Live Activity's APNs token
   })
     .index('by_round', ['roundId'])
@@ -702,7 +708,7 @@ export default defineSchema({
     .index('by_organizer', ['organizerId'])
     .index('by_target', ['target']),
 
-  // Expo push tokens, one row per device (convex/notify.ts).
+  // Push tokens, one row per device (convex/notify.ts): Expo's from builds before 1.69.2, apns:/fcm: after (convex/lib/pushWire.ts).
   // `channels`: the Android channels this build made (lib/notify.ts CHANNEL); a push names one only to a device that has it.
   pushTokens: defineTable({ userId: v.id('users'), token: v.string(), platform: v.string(), channels: v.optional(v.array(v.string())) })
     .index('by_user', ['userId'])
@@ -745,6 +751,8 @@ export default defineSchema({
     .index('by_deal_day', ['dealId', 'day'])
     .index('by_deal_device_day', ['dealId', 'deviceKey', 'day'])
     .index('by_user_deal_day', ['userId', 'dealId', 'day'])
+    .index('by_user_place_day', ['userId', 'placeId', 'day']) // the deal blocker
+    .index('by_device_place_day', ['deviceKey', 'placeId', 'day'])
     .index('by_organizer', ['organizerId'])
     .index('by_user', ['userId'])
     .index('by_activated', ['activatedAt']) // fraud alerts (convex/alerts.ts): activations in a time window
@@ -1031,6 +1039,7 @@ export default defineSchema({
     done: v.array(v.string()), // lib/reminder.ts Step
     reminded: v.boolean(), // the planned "time to go" push went out
     changed: v.boolean(), // the answer changed at some check tonight
+    was: v.optional(v.number()), // the departure before the last change, for the live surface's struck time
     activityToken: v.optional(v.string()), // iOS Live Activity push token
     jobId: v.optional(v.id('_scheduled_functions')), // next check
     cleanupJobId: v.optional(v.id('_scheduled_functions')),
@@ -1235,4 +1244,21 @@ export default defineSchema({
   flagSchedules: defineTable({ key: v.string(), at: v.number(), rule: flagRuleV, by: v.id('users') })
     .index('by_at', ['at'])
     .index('by_key', ['key', 'at']),
+
+  // Our own update server (convex/updates.ts, docs/tech/RELEASE.md §3). The newest row per channel, platform and native
+  // code is what builds get. `manifest`: the JSON they download; null = a roll-back to the bundle inside the build.
+  // `copyOf`: a roll-back sends an older update out again under a new id; `rolledBack`: never sent out again.
+  appUpdates: defineTable({
+    channel: v.string(),
+    platform: v.string(),
+    runtimeVersion: v.string(),
+    manifest: v.union(v.string(), v.null()),
+    message: v.string(),
+    copyOf: v.optional(v.id('appUpdates')),
+    rolledBack: v.optional(v.boolean()),
+  })
+    .index('by_target', ['channel', 'platform', 'runtimeVersion'])
+    .index('by_channel', ['channel', 'platform']),
+  // Every bundle and asset an update ever named, once per content hash, so the next update uploads only what changed.
+  appUpdateFiles: defineTable({ hash: v.string(), storageId: v.id('_storage') }).index('by_hash', ['hash']),
 });

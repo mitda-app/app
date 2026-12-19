@@ -40,7 +40,7 @@ Some steps take days, so start them first.
 
 These are free, so don't buy them:
 
-- **Expo / EAS:** the free plan is enough, and builds can keep running on GitHub Actions or locally. Expo push is free.
+- **Builds, updates, push:** no paid service. Store builds and updates run on GitHub Actions (macOS minutes for iOS count 10× against a private repo's free allowance) and our own backend ([tech/RELEASE.md](tech/RELEASE.md) §3); the backend sends pushes to Apple and Google itself. Nothing goes through Expo's servers.
 - **Firebase (Android push):** free.
 - **Resend:** the free plan sends 3,000 mails a month and 100 a day, enough for sign-in links and report receipts.
 - **Bright Sky (weather), OpenFreeMap (map tiles), the gtfs.de timetable, OpenStreetMap, Wikimedia photos:** all free.
@@ -58,7 +58,7 @@ These are free, so don't buy them:
   - **Recommended:** organization for both stores.
   - **Google, important:** a *personal* account must run a closed test with at least 12 testers for 14 days before it may publish. An organization account doesn't have to.
 - [ ] **Apple, after enrolling:**
-  - [ ] Identifiers: App ID `de.mitda.app` with the capabilities Push Notifications, Sign in with Apple, Associated Domains, App Attest, and App Groups (`group.de.mitda.app`); App ID `de.mitda.app.ExpoWidgetsTarget` (the widget) with App Groups (`group.de.mitda.app`). Build with `EXPO_NO_CAPABILITY_SYNC=1`: EAS can't set App Attest through Apple's API, and it would turn Sign in with Apple off, because sign-in runs on the web and the app has no entitlement for it, but the Services ID needs it on.
+  - [ ] Identifiers: App ID `de.mitda.app` with the capabilities Push Notifications, Sign in with Apple, Associated Domains, App Attest, and App Groups (`group.de.mitda.app`); App ID `de.mitda.app.ExpoWidgetsTarget` (the widget) with App Groups (`group.de.mitda.app`). Release iOS signs automatically through the App Store Connect API key: Xcode turns on the capabilities the app's entitlements name and leaves the others (Sign in with Apple must stay on for the Services ID, although the app has no entitlement for it). After the first release build, check in Identifiers that Sign in with Apple is still on.
   - [ ] Services ID `de.mitda.web` (Sign in with Apple on the web). Return URL: `<CONVEX_SITE_ORIGIN>/oauth/apple/callback` ([AUTH.md](tech/AUTH.md)).
   - [ ] Mail to hidden addresses: Certificates, IDs & Profiles → Services → **Sign in with Apple for Email Communication** → register the sending domain `mitda.de` and the From address (SPF and DKIM must pass). Without it Apple drops our mail to anyone who chose "E-Mail-Adresse verbergen": their result mails go to that forwarding address ([AUTH.md](tech/AUTH.md#linking)).
   - [ ] Keys:
@@ -67,7 +67,8 @@ These are free, so don't buy them:
     - Each .p8 file downloads only once; keep it in a password manager.
   - [x] Note the **Team ID** (Membership): `BBXW459564`. It's needed for `AUTH_APPLE_TEAM_ID`, `APNS_TEAM_ID` and the universal-link file.
   - [ ] App Store Connect: create the app. Declare your EU **trader status** (DSA); the GbR's address, phone and email then appear publicly in the store.
-  - [ ] Push for Expo: on the first `eas build`, let EAS create the push key, or upload the APNs key under `eas credentials`.
+  - [ ] App Store Connect → Users and Access → Integrations → **App Store Connect API** → a Team key with the **Admin** role (automatic signing makes certificates and profiles, which needs Admin). GitHub → repo → Settings → Secrets and variables → Actions → secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (the .p8 file's text). Release iOS uses them.
+  - [ ] Push: the backend sends to APNs itself with the push key above: set `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8` (the PEM text; literal `\n` is fine), `APNS_BUNDLE_ID=de.mitda.app` and `APNS_PRODUCTION=1` on the production backend (leave `APNS_PRODUCTION` unset on a backend that serves development builds: they use the sandbox; set wrong, every iOS token is dropped until each phone's next start). The same key carries the Live Activity updates. Missing: the log says `APNs not configured` and iOS pushes are skipped.
 - [ ] **Google:**
   - [ ] Play Console: create the app, then the identity check and trader details.
   - [ ] Google Cloud: an OAuth client "Web" (`AUTH_GOOGLE_CLIENT_ID` / `_SECRET`) with redirect `<CONVEX_SITE_ORIGIN>/oauth/google/callback`. Set the consent screen to "In production", with the privacy URL `https://mitda.de/legal/privacy`.
@@ -75,8 +76,15 @@ These are free, so don't buy them:
   - [ ] Firebase:
     - create a project and add an Android app `de.mitda.app`;
     - download `google-services.json` (it goes into the repo root, §5 "Android push");
-    - create a service-account key for FCM V1 and upload it to EAS (`eas credentials` → Android → Push).
+    - Project settings → Service accounts → Generate new private key; set the whole JSON on the backend as `FCM_SERVICE_ACCOUNT` (`npx convex env set FCM_SERVICE_ACCOUNT "$(cat key.json)"`). The account needs the role "Firebase Cloud Messaging API Admin", and the Firebase Cloud Messaging API (V1) must be enabled. Missing: the log says `FCM not configured`.
+    - Builds from before 1.69.2 registered Expo push tokens; those still go through Expo's push service until the phone runs a newer build.
     - **Without this, Android gets no push in store builds:** no reminders, no "Heimweg" Live Update, no drop.
+- [ ] **GitHub, for releases without Expo** ([tech/RELEASE.md](tech/RELEASE.md) §3), Settings → Secrets and variables → Actions → secrets:
+  - **First take the Android upload key out of EAS**, while the Expo account is still there: `npx eas-cli credentials --platform android` → production → Keystore → Download. Losing it means asking Google for a new upload key. Then `ANDROID_UPLOAD_KEYSTORE` (the .jks as base64: `base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never built for Play: make a new key instead (`keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`) and keep it in the password manager.
+  - `PLAY_SERVICE_ACCOUNT_JSON`: Google Cloud → a service account with a JSON key; Play Console → Users and permissions → invite its address with "Release apps to testing tracks". Play takes uploads by API only after the first AAB was uploaded by hand (take it from the Release Android run's artifacts).
+  - `GOOGLE_SERVICES_JSON`: the text of Firebase's `google-services.json`, unless the file is committed (§5 "Android push").
+  - `CONVEX_SELF_HOSTED_URL` and `CONVEX_SELF_HOSTED_ADMIN_KEY` of the production backend, for the Update workflow.
+  - Variables: the `EXPO_PUBLIC_*` of §5, as repo Variables or in the GitHub environments `production` and `preview`.
 - [ ] **Resend:** EU region, add the domain `mitda.de` and set the DNS records it shows (SPF/DKIM) at the registrar. Create the API key, which becomes `RESEND_API_KEY`.
 
 ## 3. Legal
@@ -175,18 +183,17 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
 
 ## 5. App and repo changes for production
 
-- [ ] **EAS environment "production"** (expo.dev → project → Environment variables):
+- [ ] **Build variables** (GitHub → Settings → Secrets and variables → Actions → Variables, or in the environment `production` there to differ from `preview`):
   - `EXPO_PUBLIC_CONVEX_URL` = the prod backend URL;
   - `EXPO_PUBLIC_CONVEX_SITE_URL` = the prod HTTP-actions URL;
   - `EXPO_PUBLIC_WEB_URL=https://mitda.de`;
   - `EXPO_PUBLIC_CONVEX_HTTP_URL` only if a proxy serves HTTP actions under a path.
   - `EXPO_PUBLIC_IOS_STORE_URL` = the App Store link (`https://apps.apple.com/de/app/mitda/id…`) and `EXPO_PUBLIC_ANDROID_STORE_URL` = the Play link, as soon as each exists ([CONVERSION.md](tech/CONVERSION.md)). Without them a build still reaches its store from the update screen (Play by package id; the App Store through Apple's lookup, which only finds a listed app) and Android still shows "mitda bewerten"; the iOS "mitda bewerten" row needs the link.
-  - Reference this environment in `eas.json` → `build.production`.
-- [ ] **Android push:** put Firebase's `google-services.json` (§2) into the repo root and commit it. That is the only step: `app.config.js` sets `android.googleServicesFile` when the file is there, and leaves it out when not (the build then works as before, without push, and a `production` build prints a warning). The file holds no secret (the same values ship in every APK). To keep it out of git instead: upload it as an EAS environment variable of type **file** named `GOOGLE_SERVICES_JSON` (expo.dev → project → Environment variables, environments `production` and `preview`); `app.config.js` prefers that. Check: `npx expo config --json` shows `android.googleServicesFile`; after the build a push from the server arrives on an Android phone (§8). The FCM V1 service-account key for sending is a second, separate step (§2).
+- [ ] **Android push:** put Firebase's `google-services.json` (§2) into the repo root and commit it. That is the only step: `app.config.js` sets `android.googleServicesFile` when the file is there, and leaves it out when not (the build then works as before, without push, and a `production` build prints a warning). The file holds no secret (the same values ship in every APK). To keep it out of git instead: put its text in the GitHub secret `GOOGLE_SERVICES_JSON`; Release Android writes it to a file and `app.config.js` prefers that. Check: `npx expo config --json` shows `android.googleServicesFile`; after the build a push from the server arrives on an Android phone (§8). The FCM V1 service-account key for sending is a second, separate step (§2).
 - [ ] **Google sheet on Android:** signing in with Google opens Android's own account sheet instead of a browser tab ([AUTH.md](tech/AUTH.md) "Google, Android build"). It is built and off; until both steps are done the button uses the browser, as before. Nothing goes into the app build or the repo, and no new variable: the sheet uses the web client id the backend already has (`AUTH_GOOGLE_CLIENT_ID`, §4).
   1. **Register the app with Google**, once per signing key. [console.cloud.google.com](https://console.cloud.google.com/) → the **same project** as the "Web" client (§2) → Google Auth Platform → Clients → Create client → Application type **Android** → package name `de.mitda.app` → SHA-1 certificate fingerprint → Create. One client for each key a build is signed with:
      - the store app: Play Console → the app → Test and release → App integrity → Play app signing → **App signing key certificate** → SHA-1 (not the upload key);
-     - builds installed outside Play (internal EAS builds, the beta APK): `eas credentials --platform android` → the keystore's SHA1 fingerprint;
+     - builds installed outside Play (the beta APK, the Release Android artifact): `keytool -list -v -keystore upload.jks` → SHA1 of the upload key (§2 "GitHub, for releases");
      - a build made on this machine (`npm run android`): `keytool -list -v -keystore android/app/debug.keystore -storepass android` → SHA1.
 
      The client ids Google shows for these are not used anywhere: Google only needs to know the package and key. Changes can take a few minutes, sometimes hours, to apply.
@@ -196,18 +203,17 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
      - signed out (Schalter "Für alle an"): the Google button opens the same window, and picking an account signs in, to the same account as the browser flow did before;
      - the first sign-in after a deploy takes a moment longer (the backend fetches Google's keys once).
   4. **If the browser still opens:** the error reports ([ERRORS.md](tech/ERRORS.md)) show why. `DEVELOPER_ERROR` or "28444": this build's fingerprint or the package name is not registered (step 1), or the Android client is in another Google Cloud project than the web client. No report at all: the Schalter is off for this person, the app was not restarted, or `AUTH_GOOGLE_CLIENT_ID` on the backend is still a placeholder. **If the window opens, an account is picked and then nothing happens:** also the fingerprint (Google reports it as "closed"); `adb logcat -s GoogleSignInController` says so. Turn the Schalter off until it is fixed: everyone is back on the browser at their next app start.
-- [ ] **`app.json`:** bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
+- [ ] **`app.json`:** bump `version` per release; build numbers count up by themselves (minutes since 2020, set by the release workflows).
 - [ ] **Universal links (iPhone):** `APPLE_TEAM_ID` defaults to `BBXW459564` in `scripts/well-known.mjs`, so the Apple file is written on every web build. Check: `curl -sI https://mitda.de/.well-known/apple-app-site-association` is 200 with `content-type: application/json`. iOS can take up to a day to fetch it; already installed builds may need an update or reinstall.
 - [ ] **Android app links:** one step once the fingerprint exists. Until then `https://mitda.de/.well-known/assetlinks.json` is 404 and every link opens the browser, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. The web build says so in capitals, and the web server writes `MISSING /.well-known/assetlinks.json` to its log at every start.
-  1. Get the SHA-256 fingerprint of the key Google signs the store app with: Play Console → the app → Test and release → App integrity → Play app signing → Settings → **App signing key certificate** → SHA-256 (not the upload key). For builds installed outside Play (internal EAS builds), the build service's key as well: `eas credentials --platform android` → the keystore's SHA256 fingerprint.
+  1. Get the SHA-256 fingerprint of the key Google signs the store app with: Play Console → the app → Test and release → App integrity → Play app signing → Settings → **App signing key certificate** → SHA-256 (not the upload key). For builds installed outside Play (the Release Android artifact), the upload key's as well: `keytool -list -v -keystore upload.jks` → SHA256.
   2. Coolify → the web app → Environment variables → add `ANDROID_CERT_SHA256` as a **build variable** (several fingerprints: comma-separated), then redeploy. The `Dockerfile` runs `scripts/well-known.mjs`, which stops the build if the value is no SHA-256 fingerprint.
   3. Check: `curl -s https://mitda.de/.well-known/assetlinks.json` shows the fingerprint; `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://mitda.de&relation=delegate_permission/common.handle_all_urls` lists `de.mitda.app`; on a phone with the app, `adb shell pm get-app-links de.mitda.app` says `verified` for `mitda.de` (reinstall, or `adb shell pm verify-app-links --re-verify de.mitda.app`).
 - [ ] **iOS privacy manifest:** `app.json` → `ios.privacyManifests` declares no tracking, the required-reason APIs the app and its libraries use (UserDefaults `CA92.1` and `1C8F.1` for the widgets' app group, file timestamps `C617.1` `0A2A.1` `3B52.1`, disk space `E174.1` `85F4.1`, system boot time `35F9.1`) and the collected data types from the privacy text. After the first upload to App Store Connect, read Apple's mail: it lists any reason still missing ("ITMS-91053"); add it there and rebuild. Keep the list equal to the "App Privacy" answers in §6, and change both when the privacy text changes.
 - [ ] **System texts in the phone's language:** the iOS location question and the widgets' names in the widget gallery come from `assets/locales/de.json` and `en.json` (`locales` in `app.json`). They follow the **phone's** language, not the language chosen in the app: the system shows them, and it only knows its own setting (or the per-app language under iOS Settings → mitda → Language). Any other phone language gets English. Check after the next build: an iPhone set to English asks for the location in English and lists "Tonight", "Up next" and "Crew" in the widget gallery.
-- [ ] **Releases:** follow [tech/RELEASE.md](tech/RELEASE.md): backend first, EAS Update for JS (`--environment production`), `npm run api:save` after each release.
+- [ ] **Releases:** follow [tech/RELEASE.md](tech/RELEASE.md): backend first, the Update workflow for JS, `npm run api:save` after each release.
 - [ ] **Builds:**
-  - `eas build --profile production --platform all`, then `eas submit`;
-  - or build on GitHub Actions like the dev IPA, but signed.
+  - the Release iOS and Release Android workflows, channel `production` ([tech/RELEASE.md](tech/RELEASE.md) §3);
   - Native modules added since the last dev build: `expo-widgets`, `expo-task-manager`, `expo-location`, `modules/heimweg-live`.
 - [ ] **Checks before the first store build:**
   - `npx tsc --noEmit`, `npm run lint`, `npm test`. The same run on every push to `main` and every pull request (`.github/workflows/ci.yml`): the last run on `main` is green.
@@ -216,10 +222,12 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
 
 ## 6. Store listings
 
+**Apple listing is in `store.config.json`** and was pushed to App Store Connect on 2026-12-18 (version record `1.0`, de-DE): name, subtitle, promo text, description, keywords, categories (Entertainment, Lifestyle), copyright, marketing/support/privacy URLs, review contact and notes, the age rating answers, and the six 6.9″ screenshots (the `store/out/mockup-5/` renders; Apple's processed copies are kept in `store/apple/screenshot/`, which the file points at). Change the file, then `EXPO_APPLE_TEAM_ID=BBXW459564 npx eas-cli metadata:push` (`metadata:pull` to read back; it overwrites the file). The App Store Connect API key on EAS signs in. shortcut: this is an Expo service; once the ASC_* GitHub secrets exist, move it to a workflow. The **app icon** has no upload: App Store Connect takes it from the build picked for the version, so it shows once a store build is attached. Still by hand in App Store Connect: **App Privacy** (Apple has no API for it; answers below), the **price** (free) and **availability**, the EU **trader status**, and picking the build. Before submitting, set the version record to the build's version (`apple.version`, e.g. `1.69.1`).
+
 Both stores:
 
-- [ ] Name "mitda", short description, long description (German; English optional).
-- [ ] Screenshots:
+- [x] Apple (2026-12-18) [ ] Google: Name "mitda", short description, long description (German; English optional).
+- [ ] Screenshots (Apple 6.9″ done 2026-12-18; 6.5″ is no longer required):
   - iPhone 6.9″ and 6.5″, plus iPad only if the iPad build stays on;
   - Android phone.
   - From the real app with real Chemnitz content.
@@ -229,7 +237,7 @@ Both stores:
   - Answer from the privacy text: email (account), name, push token, age (birth month/year), coarse home location only with the reminder, no tracking, no ads.
   - Apple's form must say the same as the privacy manifest in `app.json` (`ios.privacyManifests`, §5), which lists: email, name, phone number (a place's contact, optional), user ID, device ID (device check value, push token, device count), coarse location (the reminder's home, rounded to about 100 m), other user content (plans, votes, lists, interests, answers), product interaction, other data (birth month and year), all linked to the account; crash data and other diagnostic data, not linked. Nothing is used for tracking. A location sent once and not stored (activating a deal, "Meinen Standort verwenden") is not "collected" in Apple's sense.
 - [ ] Age rating: fill in Apple's questionnaire and Google's IARC honestly. Alcohol deals and 18+ events count as alcohol references and likely raise the rating; the app's own minimum age is 14.
-- [ ] **Apple review notes:**
+- [x] **Apple review notes** (2026-12-18, in `store.config.json`):
   - Most of the app works without an account, and Sign in with Apple works for reviewers.
   - If the reviewer asks for a demo account: email sign-in needs a mailbox, so give them a prepared test account, or say they can use Apple sign-in.
   - Explain the location use ("Wie komm ich heim?", "In der Nähe") and push (reminders, drop).

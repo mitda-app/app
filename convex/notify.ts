@@ -10,7 +10,7 @@ import { mailOf } from './lib/address';
 import { env } from './lib/env';
 import { noticeMail } from './lib/mail';
 import { channelFor, copyOf, isPushKey, langOf, pushText, wants, type Lang, type SendKind } from './lib/notify';
-import { expoSend, isExpoToken, mailTo } from './lib/send';
+import { isExpoToken, isPushToken, mailTo, pushSend } from './lib/send';
 
 const CHUNK = 100; // users per batch in pushToUsers
 
@@ -24,7 +24,7 @@ export const registerPushToken = mutation({
   handler: async (ctx, { token, platform, ...sent }) => {
     const channels = sent.channels?.slice(0, 20).map((c) => c.slice(0, 40));
     const user = await requireUser(ctx);
-    if (!isExpoToken(token)) throw new ConvexError('bad token');
+    if (!isPushToken(token)) throw new ConvexError('bad token');
     const row = await ctx.db
       .query('pushTokens')
       .withIndex('by_token', (q) => q.eq('token', token))
@@ -38,7 +38,10 @@ export const registerPushToken = mutation({
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .order('desc')
       .take(50);
-    await Promise.all(mine.slice(10).map((old) => ctx.db.delete(old._id)));
+    // A build that registers the device's own token replaced one that sent an Expo token: that row goes, or the phone gets
+    // every push twice. shortcut: a second phone of the same platform still on an old build loses push until its next start.
+    const replaced = isExpoToken(token) ? [] : mine.filter((r) => r.platform === platform && isExpoToken(r.token));
+    await Promise.all([...new Set([...replaced, ...mine.slice(10)])].map((old) => ctx.db.delete(old._id)));
     return null;
   },
 });
@@ -209,7 +212,7 @@ export const dropTokens = internalMutation({
 /** Never throws. shortcut: no retry and no receipt polling; add both when a missed push starts to matter. */
 async function sendPush(ctx: ActionCtx, devices: Device[], title: string, body: string, url: string) {
   // No channel named: the build's default one, as before channels were sent (a build without the channel still shows the push).
-  const dead = await expoSend(devices.map(({ to, channelId }) => ({ to, title, body, data: { url }, ...(channelId && { channelId }) })));
+  const dead = await pushSend(ctx, devices.map(({ to, channelId }) => ({ to, title, body, data: { url }, ...(channelId && { channelId }) })));
   if (dead.length) await ctx.runMutation(internal.notify.dropTokens, { tokens: dead }).catch((e) => console.error('notify.dropTokens failed', e));
 }
 

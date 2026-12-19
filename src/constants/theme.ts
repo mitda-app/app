@@ -746,6 +746,25 @@ export const widgetPaint = {
   mark: 28,
   icon: 14,
 } as const;
+/**
+ * Live surfaces (src/live: Lock Screen banner and Dynamic Island), as plain values baked into the layouts: the widget
+ * runtime can't read the theme. `heimweg`, `round`, `deal`: the banner's fill and the text on it at the moment to act,
+ * by role (blue = action, flamingo = you and yours, plum = deal). `font`: the display font's PostScript name, for the
+ * one big answer. `pill`, `pillOnFlood`: behind a line's ticket. `onIsland`: text on the island's black.
+ * `warn`: a changed connection. `bubble`, `overlap`: people's pictures, as `AvatarStack` draws them.
+ */
+export const livePaint = {
+  font: 'Unbounded-ExtraBold',
+  heimweg: { bg: brandPalette.light.accent, on: brandPalette.light.onAccent },
+  round: { bg: brandSurface.flamingo, on: brandSurface.ink },
+  deal: { bg: brandSurface.plum, on: brandPalette.light.onDeal },
+  pill: '#8E8E9355',
+  pillOnFlood: '#FFFFFF4D',
+  onIsland: brandSurface.onBlue,
+  warn: { light: categoryColors.orange.strong, dark: categoryColors.orange.soft },
+  bubble: widgetPaint.artBubble,
+  overlap: avatar.overlap,
+} as const;
 /** The framing editor (src/screens/manage/photo-crop.tsx): the photo is at most `maxHeight` tall, the focus ring `ring` wide, a screen reader moves the focus by `step`. */
 export const photoCrop = { maxHeight: 360, ring: 32, step: 0.1 } as const;
 

@@ -73,7 +73,7 @@ export async function readCapped(res: Response, max: number, cut = false) {
 }
 
 /** Fetches one picture server-side and stores it; null if the host, a redirect, the type or the size is not allowed. */
-async function copy(ctx: ActionCtx, url: string): Promise<Id<'_storage'> | null> {
+export async function copy(ctx: ActionCtx, url: string): Promise<Id<'_storage'> | null> {
   const got = await fetchChecked(url, { 'User-Agent': 'image-mirror/1.0', Accept: 'image/*' });
   if (!got) return null;
   const type = imageType(got.res.headers.get('content-type'));

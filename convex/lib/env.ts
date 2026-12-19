@@ -10,12 +10,14 @@ export const env = {
   IP_HASH_SALT: read('IP_HASH_SALT'),
   AUTH_GOOGLE_CLIENT_ID: read('AUTH_GOOGLE_CLIENT_ID'), // the web client: also the audience of the Android sheet's ID tokens (auth.ts)
   TRANSIT_URL: read('TRANSIT_URL'), // self-hosted MOTIS (docs/tech/TRANSIT.md); empty = transit lines hidden
-  // iOS Live Activity pushes for the night reminder (docs/tech/TRANSIT.md); any missing = no iOS live updates.
+  // APNs: iOS Live Activity pushes (docs/tech/TRANSIT.md) and the app's pushes to iOS devices (pushNative.ts); any missing = neither.
   APNS_KEY_ID: read('APNS_KEY_ID'),
   APNS_TEAM_ID: read('APNS_TEAM_ID'),
   APNS_KEY_P8: read('APNS_KEY_P8'), // PEM text of the .p8 key
   APNS_BUNDLE_ID: read('APNS_BUNDLE_ID'),
   APNS_PRODUCTION: read('APNS_PRODUCTION'), // '1' = api.push.apple.com, else the sandbox (dev builds)
+  // The app's pushes to Android devices that registered their FCM token (convex/pushNative.ts); empty = those are not sent.
+  FCM_SERVICE_ACCOUNT: read('FCM_SERVICE_ACCOUNT'), // service-account key JSON of the app's Firebase project
   // Device attestation (convex/attest.ts); empty = that platform's devices stay unattested.
   ATTEST_IOS_APP_ID: read('ATTEST_IOS_APP_ID'), // TEAMID.bundleId
   PLAY_INTEGRITY_SERVICE_ACCOUNT: read('PLAY_INTEGRITY_SERVICE_ACCOUNT'), // service-account key JSON

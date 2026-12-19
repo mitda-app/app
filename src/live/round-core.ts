@@ -1,15 +1,15 @@
 // Round live surface: labels, device storage and the Android spec (docs/tech/SOCIAL.md, server: convex/lib/roundLive.ts).
 // No app imports here, so `node --test src/live/round-core.test.ts` runs it directly.
 import { liveEndsAt, parseRoundPush, type RoundLiveState } from '../../convex/lib/roundLive.ts';
-import { pushData, type AndroidSpec } from './heimweg-core.ts';
+import { KEEP, pushData, type AndroidSpec } from './heimweg-core.ts';
 
 export { LIVE_NAME, liveEndsAt, liveWindow, type RoundLiveState } from '../../convex/lib/roundLive.ts';
 
 /** The strings the native layouts need, by key under `live.round` in src/i18n/live.ts. */
-const ROUND_LABEL_KEYS = ['name', 'meetIn', 'meetNow', 'entrance', 'bar', 'preDrink', 'hereOf', 'onWay', 'here', 'late', 'where', 'cantMake', 'home'] as const;
+const ROUND_LABEL_KEYS = ['name', 'meetIn', 'meetNow', 'entrance', 'bar', 'preDrink', 'hereOf', 'allHere', 'onWay', 'here', 'late', 'where', 'cantMake', 'home'] as const;
 export type RoundLabels = Record<(typeof ROUND_LABEL_KEYS)[number], string>;
-export const roundLabels = (t: (key: string) => string): RoundLabels =>
-  Object.fromEntries(ROUND_LABEL_KEYS.map((k) => [k, t(`live.round.${k}`)])) as RoundLabels;
+export const roundLabels = (t: (key: string, vars?: Record<string, string>) => string): RoundLabels =>
+  Object.fromEntries(ROUND_LABEL_KEYS.map((k) => [k, t(`live.round.${k}`, KEEP)])) as RoundLabels;
 
 /**
  * The last round this device showed. Kept after it ends: a round starts its surface once, so one the user

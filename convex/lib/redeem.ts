@@ -75,6 +75,33 @@ export const guestLimit = (deal: { perGuest?: Limit }): Limit => deal.perGuest ?
 export const dealCap = (deal: { cap?: Limit; maxRedemptionsPerDay?: number }): Limit | undefined =>
   deal.cap ?? (deal.maxRedemptionsPerDay !== undefined ? { count: deal.maxRedemptionsPerDay, period: 'day' } : undefined);
 
+/**
+ * The blocker (owner, 2026-12-19): after a guest activates a deal, the place's deal (`scope` 'deal') or all its deals
+ * ('place') are closed to them for `days` nights, counted from the night of the activation. `days` 0 = off. Set per place.
+ */
+export type DealBlock = { days: number; scope: 'deal' | 'place' };
+export const DEAL_BLOCK: DealBlock = { days: 14, scope: 'deal' };
+/** Choices in Mein Place. At most 90: redemptions lose their guest after 90 days (redemptions.anonymize). */
+export const BLOCK_DAYS = [0, 1, 7, 14, 30] as const;
+export const BLOCK_MAX = 90;
+export const dealBlock = (place: { dealBlock?: DealBlock }): DealBlock => place.dealBlock ?? DEAL_BLOCK;
+
+/** The first night of the window the blocker looks back over: rows with `day >=` it can block tonight. */
+export const blockFrom = (block: DealBlock, night: string) => addDays(night, 1 - Math.max(1, block.days));
+
+/**
+ * The night the guest may claim `dealId` again under the blocker, or null when nothing blocks. `rows`: the guest's (and
+ * their phone's) rows at the place from `blockFrom` on. A trial blocks nothing: the venue's team must be able to try again.
+ */
+export function blockedUntil(rows: { dealId: string; day: string; activatedAt?: number; claimedUntil?: number; trial?: true }[], block: DealBlock, dealId: string, night: string) {
+  if (block.days <= 0) return null;
+  const last = rows
+    .filter((r) => activated(r) && !r.trial && (block.scope === 'place' || r.dealId === dealId))
+    .reduce<string | null>((max, r) => (max === null || r.day > max ? r.day : max), null);
+  const again = last && addDays(last, block.days);
+  return again && again > night ? again : null;
+}
+
 type Row = { claimedUntil?: number; activatedAt?: number };
 
 /** Activated, or from before claims existed (no `claimedUntil`). Only these count in stats and fees. */

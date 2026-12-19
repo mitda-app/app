@@ -352,6 +352,8 @@ export const de = {
     rules: { perTable: '1× pro Tisch', notCombinable: 'Nicht mit anderen Aktionen', reservation: 'Nur mit Reservierung', dineIn: 'Nur vor Ort' },
     // Per-guest limit; a "day" is the night, to 06:00.
     limit: { day: '%{count}× pro Tag', week: '%{count}× pro Woche', month: '%{count}× pro Monat', ever: '%{count}× insgesamt' },
+    // The place's blocker after an activation (convex/lib/redeem.ts DealBlock).
+    block: { deal: { one: 'Danach 1 Tag Pause', other: 'Danach %{count} Tage Pause' }, place: { one: 'Danach 1 Tag Pause für alle Deals hier', other: 'Danach %{count} Tage Pause für alle Deals hier' } },
   },
   // The plan tray: pick 1–5 events and places with +, then ask the group (PRODUCT §3 P2). The action always reads
   // "Wer ist mitda?" (owner, 2026-12-13: a label that changes with the count only raises a question).

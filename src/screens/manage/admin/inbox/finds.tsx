@@ -8,10 +8,12 @@ import { View } from 'react-native';
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
 import { Field, Section } from '@/components/form';
+import { Photo } from '@/components/media';
+import { Touchable } from '@/components/touchable';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatLong, formatPrice } from '@/utils/format';
@@ -27,6 +29,8 @@ import { category, Cells, Decide, grow, host, saved, stack, useKeys, web, type C
 
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const c = (key: string) => t(`manage.inbox.cell.${key}`);
+const PICTURE = 2; // width / height of a found place's photo
+const THUMB = 4 / 3; // width / height of the photos to pick from below it
 const field = (k: string) => f(`field.${k}`, { defaultValue: k });
 const mapsUrl = (p: { name: string; address?: string | null; lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address || `${p.lat},${p.lng}`}`)}`;
 const quiet = (text: string) => (
@@ -99,9 +103,13 @@ function Twins({ r }: { r: Row }) {
 function newCells(r: Row): Cell[] {
   if (r.spot) {
     const s = r.spot;
+    // Every fact a place can bring, each marked missing when the source has none ("unknown" in the hours: a holiday's note).
     return [
       { label: c('kind'), value: s.category && category(s.category), state: 'guess' },
       { label: c('website'), value: s.website && host(s.website), state: 'guess', onPress: s.website ? web(s.website) : undefined },
+      { label: c('phone'), value: s.phone, state: 'guess' },
+      { label: c('picture'), value: s.image?.creator, state: 'guess', onPress: s.image ? web(s.image.pageUrl) : undefined },
+      { label: c('address'), value: s.address, state: 'guess', wide: true },
       { label: c('hours'), value: s.hours, state: 'guess', wide: true },
     ];
   }
@@ -144,7 +152,7 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
 export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
   const router = useRouter();
   const run = useRowAction();
-  const { answer } = useDecisions();
+  const { answer, pickPhoto } = useDecisions();
   const r = entry.card;
   useKeys(onKeys, null); // every question has its own two answers; none of them is "approve"
   // The model's draft of a found event (its own words, docs/tech/DESCRIPTIONS.md): the admin may change it, and it goes
@@ -237,6 +245,33 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
         // Urgent is a word, never a colour.
         kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
         {r.ask === 'change' ? <Diff rows={changes(r)} /> : null}
+        {r.ask === 'new' && r.picture ? (
+          // The photo the place would get, our copy of it (convex/maps.ts); its author is the "Foto" cell.
+          <View style={{ aspectRatio: PICTURE, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.fill }}>
+            <Photo uri={r.picture} frame={PICTURE} alt={name} />
+          </View>
+        ) : null}
+        {r.ask === 'new' && r.photos.length > 1 ? (
+          // The others the model found fit, best first: a tap makes one the place's photo.
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            {r.photos.map((p, n) =>
+              p.url ? (
+                <Touchable
+                  key={p.i}
+                  style={{ flex: 1 }}
+                  disabled={locked}
+                  onPress={() => run(() => pickPhoto({ findId: r._id, i: p.i }))}
+                  accessibilityRole="radio"
+                  accessibilityLabel={f('photoOf', { n: n + 1, count: r.photos.length })}
+                  accessibilityState={{ checked: p.chosen }}>
+                  <View style={{ aspectRatio: THUMB, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.fill, borderWidth: space.xs, borderColor: p.chosen ? colors.label : 'transparent' }}>
+                    <Photo uri={p.url} frame={THUMB} />
+                  </View>
+                </Touchable>
+              ) : null,
+            )}
+          </View>
+        ) : null}
         {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
         {r.ask === 'gone' && r.source && !r.closed ? quiet(f('goneAt', { source: r.source.name })) : null}
         {r.ask === 'gone' && r.closed ? quiet(f('closedMaps')) : null}

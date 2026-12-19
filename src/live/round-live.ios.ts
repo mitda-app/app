@@ -1,5 +1,6 @@
-import { accentHex } from '@/constants/theme';
+import { livePaint } from '@/constants/theme';
 import { t } from '@/i18n';
+import { faceFiles } from '@/widgets/feed';
 
 import { liveActivityKit } from './activity-kit';
 import { LIVE_URL } from './heimweg-store';
@@ -18,7 +19,7 @@ const kit = liveActivityKit<RoundProps>({
   name: LIVE_NAME,
   layout: RoundLayout,
   placeholder: ROUND_BAKED_PLACEHOLDER,
-  bake: (title): RoundBaked => ({ t: roundLabels(t), title, tint: accentHex }),
+  bake: (title): RoundBaked => ({ t: roundLabels(t), title, p: livePaint, faces: faceFiles() }),
   savedTitle: () => loadRound()?.title,
   onToken: (activityId, token) => {
     const saved = loadRound();

@@ -14,7 +14,7 @@ import { cached } from './lib/cache';
 import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
-import { expoSend } from './lib/send';
+import { pushSend } from './lib/send';
 import { blocked, firstName, homeFrom, tooYoung } from './lib/social';
 import { isToken, newToken } from './lib/token';
 import { CITY_TZ, DAY, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
@@ -714,7 +714,7 @@ export const pushWidget = internalAction({
       const now = Date.now();
       for (let i = 0; i < userIds.length; i += CHUNK) {
         const states = await ctx.runQuery(internal.crew.widgetStates, { userIds: userIds.slice(i, i + CHUNK), now });
-        const dead = await expoSend(states.flatMap((s) => s.tokens.map((to) => ({ to, data: { type: 'crew', out: JSON.stringify(s.out) }, _contentAvailable: true, priority: 'high' }))));
+        const dead = await pushSend(ctx, states.flatMap((s) => s.tokens.map((to) => ({ to, data: { type: 'crew', out: JSON.stringify(s.out) }, _contentAvailable: true, priority: 'high' }))));
         if (dead.length) await ctx.runMutation(internal.notify.dropTokens, { tokens: dead });
       }
     } catch (e) {

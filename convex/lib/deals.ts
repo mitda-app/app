@@ -1,7 +1,7 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { dealAgeMin } from './age.ts';
-import { dealCap, guestLimit } from './redeem.ts';
+import { dealBlock, dealCap, guestLimit } from './redeem.ts';
 import { feedWindow, fromWallClock, localDate, MIN, NIGHT_CUT_H, nightOf, wallClock } from './time.ts';
 
 /** When a deal runs. Dates may arrive as null (the client's copy of `publicDeal`). */
@@ -124,7 +124,8 @@ export function shadowedBy<T extends DealWindow & { _creationTime: number; title
  * Client shape: tiers sorted ascending, no internal fields. `alcoholFree` is the variant for viewers under `ageMin`.
  * `place`: where the deal is, for "Reservieren" (a deal with the rule 'reservation' at a Place that set a link or a number).
  */
-export function publicDeal(deal: Doc<'deals'>, place?: Pick<Doc<'places'>, 'bookingUrl' | 'phone'> | null) {
+export function publicDeal(deal: Doc<'deals'>, place?: Pick<Doc<'places'>, 'bookingUrl' | 'phone' | 'dealBlock'> | null) {
+  const block = place ? dealBlock(place) : null;
   const sorted = [...deal.tiers].sort((a, b) => a.minGroupSize - b.minGroupSize);
   const freeTiers = sorted.flatMap((t) =>
     t.perkAlcoholFree ? [{ minGroupSize: t.minGroupSize, perk: t.perkAlcoholFree, condition: t.condition ?? null }] : [],
@@ -144,6 +145,7 @@ export function publicDeal(deal: Doc<'deals'>, place?: Pick<Doc<'places'>, 'book
     rules: deal.rules ?? [],
     finePrint: deal.finePrint ?? null,
     perGuest: guestLimit(deal),
+    block: block && block.days > 0 ? block : null, // the blocker, for the terms ("danach 14 Tage gesperrt")
     cap: dealCap(deal) ?? null, // the box says "3 heute frei" in the cap's period
     alcoholFree: deal.titleAlcoholFree && freeTiers.length ? { title: deal.titleAlcoholFree, tiers: freeTiers } : null,
     tiers: sorted.map((t) => ({

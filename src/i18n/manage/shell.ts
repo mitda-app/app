@@ -28,6 +28,20 @@ export const de = {
   },
   // The tab "Place": its status line and its blocks.
   placeTab: { live: 'Live', view: 'Ansehen', share: 'Teilen', profile: 'Dein Profil', web: 'Deine Seite im Netz', know: 'Gut zu wissen' },
+  // The deal blocker (convex/lib/redeem.ts DealBlock): after an activation, a pause for that guest.
+  dealBlock: {
+    block: 'Deals',
+    row: 'Pause nach dem Einlösen',
+    off: 'Aus: Gäste können gleich wieder einlösen',
+    on: { deal: { one: '1 Tag für diesen Deal', other: '%{count} Tage für diesen Deal' }, place: { one: '1 Tag für alle deine Deals', other: '%{count} Tage für alle deine Deals' } },
+    title: 'Pause nach dem Einlösen',
+    hint: 'Wer einen Deal eingelöst hat, kann ihn erst nach der Pause wieder nutzen. So holen deine Deals vor allem neue Gäste rein. „Pro Gast“ im Deal gilt zusätzlich.',
+    length: 'Wie lange',
+    scope: 'Was pausiert',
+    days: { one: '1 Tag', other: '%{count} Tage' },
+    none: 'Aus',
+    scopes: { deal: 'Nur dieser Deal', place: 'Alle Deals hier' },
+  },
   leave: { list: 'Zu allen Places', app: 'Zurück zur App' },
   // The venue area waits for the Partnerbedingungen (venue/terms.tsx): new venues, and everyone again when they change.
   terms: {
@@ -348,6 +362,19 @@ export const en: typeof de = {
     tomorrow: { title: 'Tomorrow is still free.', body: 'Put in what’s on at yours tomorrow. Takes two minutes.' },
   },
   placeTab: { live: 'Live', view: 'View', share: 'Share', profile: 'Your profile', web: 'Your page on the web', know: 'Good to know' },
+  dealBlock: {
+    block: 'Deals',
+    row: 'Break after redeeming',
+    off: 'Off: guests can redeem again right away',
+    on: { deal: { one: '1 day for that deal', other: '%{count} days for that deal' }, place: { one: '1 day for all your deals', other: '%{count} days for all your deals' } },
+    title: 'Break after redeeming',
+    hint: 'Whoever redeemed a deal can only use it again after the break. That way your deals mostly bring in new guests. “Per guest” in the deal applies as well.',
+    length: 'How long',
+    scope: 'What pauses',
+    days: { one: '1 day', other: '%{count} days' },
+    none: 'Off',
+    scopes: { deal: 'Only that deal', place: 'All deals here' },
+  },
   leave: { list: 'To all Places', app: 'Back to the app' },
   terms: {
     page: 'Partner terms',

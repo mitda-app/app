@@ -102,12 +102,17 @@ test('parseSaved round-trips and drops broken storage', () => {
   assert.deepEqual(parseSaved(JSON.stringify(saved)), saved);
   assert.deepEqual(parseSaved(JSON.stringify({ ...saved, target: '/e/abc_1' })), { ...saved, target: '/e/abc_1' });
   assert.deepEqual(parseSaved(JSON.stringify({ ...saved, target: 7 })), saved);
+  // The optional fields survive; junk in them is dropped, not the state.
+  const more = { ...saved, state: { ...STATE, final: true, was: at('23:20') } };
+  assert.deepEqual(parseSaved(JSON.stringify(more)), more);
+  assert.deepEqual(parseSaved(JSON.stringify({ ...saved, state: { ...STATE, final: 'yes', was: 'x' } })), saved);
   assert.equal(parseSaved('{'), null);
   assert.equal(parseSaved(JSON.stringify({ ...saved, attrs: { title: 'x' } })), null);
 });
 
 test('labels reads every key the native layout needs', () => {
-  const l = labels((k) => t(k));
+  const l = labels(t);
+  assert.equal(l.walk, '%{min} Min. zu Fuß'); // the layout fills it in: a lost placeholder showed as '[missing "4" value]'
   assert.equal(l.leaveIn, 'Los in');
   assert.ok(Object.values(l).every((v) => v && !v.startsWith('live.')));
 });

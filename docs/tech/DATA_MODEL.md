@@ -28,7 +28,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md). Self-hosted Convex. The schema 
 | `sources`, `finds` | see [FINDS.md](FINDS.md) | Where new events and places are found, and one row per thing a source lists, tied to our entry for it (the memory against duplicates); `ask` set = a question in the admin queue |
 | `weatherForecast` | cityId, hour, temp, precipProbability, gust, condition, icon? (the sky of the hour, for the feed's weather word), alert, fetchedAt | Filled by a job ([WEATHER.md](WEATHER.md)) |
 | `user_profile` | user_id, display_name, filters (json), birth_year, birth_month ([AGE.md](AGE.md)) | **Never store a precise home address** |
-| `homeReminders` | push_token, platform, from {lat,lng}, home {lat,lng} rounded to 3 decimals (~100 m), after, title, target (app path), answer, checked_at, done steps, reminded, changed, activity_token? (iOS), job ids | "Heimweg begleiten" ([TRANSIT.md](TRANSIT.md#night-reminder-server)). Belongs to a device's Expo push token, works for guests. **No address or home name**; deleted when switched off and 3 h after the night. The home otherwise lives only on the device |
+| `homeReminders` | push_token, platform, from {lat,lng}, home {lat,lng} rounded to 3 decimals (~100 m), after, title, target (app path), answer, checked_at, done steps, reminded, changed, activity_token? (iOS), job ids | "Heimweg begleiten" ([TRANSIT.md](TRANSIT.md#night-reminder-server)). Belongs to a device's push token, works for guests. **No address or home name**; deleted when switched off and 3 h after the night. The home otherwise lives only on the device |
 | `visits` | user_id, event_id? and/or place_id? (an event's row also names its place), series_id?, day (the night, `YYYY-MM-DD`, 06:00 cut), hint (`redeem`/`near`/`round`/`plan`/`home`/`calendar`/`saved`: the strongest sign that they were there), rating? (`super`/`okay`/`no`/`absent`) | "Wie war's?" ([VISITS.md](VISITS.md)). Built: `convex/visits.ts`. One row per person, thing and night, written by the morning job or by the client's calendar / location hint; stands alone once the plan or round is gone. **No position stored.** Deleted with the account and after 3 years |
 
 Later: `comment`, `sponsorship`, `stamp_set` / `stamp` (Chemnitz-Pass), `drop` (Wochenend-Drop issue).
@@ -71,7 +71,7 @@ deal_tier
   condition?                    -- "bei Kauf von 4 Cocktails"
 ```
 
-When a deal runs, which of a place's deals guests get and when it ends: [MANAGE.md](MANAGE.md#deals-in-time-2026-12-07). A redemption by the venue's own team carries `trial` and counts nowhere. A place's `bookingUrl` and `phone` (set by the Place or an admin, never imported) are the "Reservieren" action of a deal with the rule `reservation`.
+When a deal runs, which of a place's deals guests get and when it ends: [MANAGE.md](MANAGE.md#deals-in-time-2026-12-07). A redemption by the venue's own team carries `trial` and counts nowhere. A place's `bookingUrl` and `phone` (set by the Place or an admin, never imported) are the "Reservieren" action of a deal with the rule `reservation`. A place's `dealBlock` is the pause after an activation ([MANAGE.md](MANAGE.md) "Blocker").
 
 Redemption flow: claim (group size, holds a spot) → activate on the guest's phone in front of staff, at the venue → live screen with the sign of the night. See [MANAGE.md](MANAGE.md#redemption-claim-then-activate-in-front-of-staff).
 

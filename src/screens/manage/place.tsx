@@ -1,10 +1,12 @@
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Doc } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
@@ -21,6 +23,8 @@ import { PlaceTile } from './facts/place';
 import { LinksSection } from './links';
 import { Block, Hero, InfoCard, NotFound, Page, PageSkeleton, SegmentedRow, ThumbIcon } from './page';
 import { VenueReports } from './reports';
+import { useRowAction } from './admin/actions';
+import { BLOCK_DAYS, type DealBlock } from '@convex/lib/redeem';
 
 // The lists of both place forms (this one and the admin's, admin/place.tsx), and the event forms' (content/shared.tsx).
 /** A place: its kind first, then what goes on there. */
@@ -183,6 +187,9 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
       <Block title={t('manage.shell.placeTab.profile')}>
         <PlaceTile placeId={placeId} />
       </Block>
+      <Block title={t('manage.shell.dealBlock.block')}>
+        <DealBlockRow org={org} placeId={place._id} block={place.dealBlock} />
+      </Block>
       <Block title={t('manage.shell.placeTab.web')} hint={live ? undefined : t('manage.shell.notPublicHint')}>
         <Section>
           {/* The link page for the bio, mitda.de/@handle (link-page.tsx). Made before the Place is live, public with it. */}
@@ -205,6 +212,45 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
         </Section>
       </Block>
       <LinksSection placeId={place._id} />
+    </>
+  );
+}
+
+const BLOCK_OPTIONS = BLOCK_DAYS.map((days) => ({ value: days, label: days ? t('manage.shell.dealBlock.days', { count: days }) : t('manage.shell.dealBlock.none') }));
+const SCOPES = (['deal', 'place'] as const).map((value) => ({ value, label: t(`manage.shell.dealBlock.scopes.${value}`) }));
+
+/** The place's pause after an activation (owner, 2026-12-19, like NeoTaste): a row, and a sheet where each tap saves. */
+function DealBlockRow({ org, placeId, block }: { org: string; placeId: string; block: DealBlock }) {
+  const act = useRowAction();
+  const save = useMutation(api.manage.setDealBlock);
+  const [open, setOpen] = useState(false);
+  const set = (next: DealBlock) => void act(() => save({ organizerId: org, placeId, ...next }));
+  // A length set elsewhere (an admin, a later build) stays a choice, so the chips never show nothing picked.
+  const options = BLOCK_DAYS.includes(block.days as (typeof BLOCK_DAYS)[number]) ? BLOCK_OPTIONS : [...BLOCK_OPTIONS, { value: block.days, label: t('manage.shell.dealBlock.days', { count: block.days }) }];
+  return (
+    <>
+      <Section>
+        <ListRow
+          leading={<ThumbIcon icon="history" family="orange" />}
+          title={t('manage.shell.dealBlock.row')}
+          subtitle={block.days ? t(`manage.shell.dealBlock.on.${block.scope}`, { count: block.days }) : t('manage.shell.dealBlock.off')}
+          onPress={() => setOpen(true)}
+        />
+      </Section>
+      {open ? (
+        <RouteSheet onClose={() => setOpen(false)}>
+          <Sheet title={t('manage.shell.dealBlock.title')} footnote={t('manage.shell.dealBlock.hint')}>
+            <Section title={t('manage.shell.dealBlock.length')}>
+              <ChoiceChips single options={options} value={[block.days]} onChange={([days]) => days !== undefined && days !== block.days && set({ ...block, days })} />
+            </Section>
+            {block.days ? (
+              <Section title={t('manage.shell.dealBlock.scope')}>
+                <ChoiceChips single options={SCOPES} value={[block.scope]} onChange={([scope]) => scope && scope !== block.scope && set({ ...block, scope })} />
+              </Section>
+            ) : null}
+          </Sheet>
+        </RouteSheet>
+      ) : null}
     </>
   );
 }

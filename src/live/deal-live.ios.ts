@@ -1,4 +1,5 @@
 import { brandPalette } from '@/constants/palette';
+import { livePaint } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { liveActivityKit } from './activity-kit';
@@ -16,12 +17,12 @@ const kit = liveActivityKit<DealProps>({
   name: DEAL_LIVE_NAME,
   layout: DealLayout,
   placeholder: DEAL_BAKED_PLACEHOLDER,
-  // Plum as text: the lighter one on dark and on the island (`dealText`); the tier mark is the deal's plum with its white.
+  // Plum as text: the lighter one on dark and on the island (`dealText`); mark, hem and flood come from `livePaint`.
   bake: (title): DealBaked => ({
     t: dealLabels(t),
     title,
     tint: { light: brandPalette.light.dealText, dark: brandPalette.dark.dealText },
-    mark: { bg: brandPalette.light.deal, on: brandPalette.light.onDeal },
+    p: livePaint,
   }),
   savedTitle: () => loadDeal()?.title,
   // No server updates: every change happens with the app open, and the deadline is in the state.

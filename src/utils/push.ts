@@ -1,5 +1,4 @@
 import { useConvexAuth, useMutation } from 'convex/react';
-import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
@@ -49,41 +48,42 @@ const channels = os === 'android' ? CHANNELS : undefined;
 let remove: ((args: { token: string }) => Promise<null>) | undefined;
 let token: string | undefined;
 
-async function expoToken() {
+// The device's own token, sent to straight from the server (convex/pushNative.ts), marked with where it goes.
+async function nativeToken() {
   await ensureChannels();
-  const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  const { type, data } = await Notifications.getDevicePushTokenAsync();
+  token = `${type === 'ios' ? 'apns' : 'fcm'}:${data}`;
   return token;
 }
 
 /**
- * This phone's Expo push token, asking for the permission first; also for guests (the night reminder, TRANSIT.md).
+ * This phone's push token, asking for the permission first; also for guests (the night reminder, TRANSIT.md).
  * Undefined on the web or when notifications are not allowed. Throws when the token can't be fetched.
  */
 export async function devicePushToken(): Promise<string | undefined> {
   if (os !== 'ios' && os !== 'android') return;
   if (!(await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted) return;
-  const next = await expoToken();
+  const next = await nativeToken();
   register?.({ token: next, platform: os, channels }).catch(() => {});
   return next;
 }
 
-/** This phone's Expo push token, only when notifications are already allowed (never asks). Throws when it can't be fetched. */
+/** This phone's push token, only when notifications are already allowed (never asks). Throws when it can't be fetched. */
 export async function grantedPushToken(): Promise<string | undefined> {
   if (os !== 'ios' && os !== 'android') return;
   if (!(await Notifications.getPermissionsAsync()).granted) return;
-  return token ?? expoToken();
+  return token ?? nativeToken();
 }
 
 /**
- * Sends this phone's Expo push token to the server if notifications are allowed and someone is signed in.
+ * Sends this phone's push token to the server if notifications are allowed and someone is signed in.
  * Never asks for the permission and never throws: call it on app start and right after a permission prompt said yes.
  */
 export async function syncPushToken() {
   if ((os !== 'ios' && os !== 'android') || !register) return;
   try {
     if (!(await Notifications.getPermissionsAsync()).granted) return;
-    await register?.({ token: await expoToken(), platform: os, channels });
+    await register?.({ token: await nativeToken(), platform: os, channels });
   } catch (e) {
     console.warn('push registration failed', e);
   }

@@ -7,6 +7,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { approvedEdit } from './admin';
 import { markLongRun } from './lib/longRun';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, PARTNER_TERMS, requireRole, TRUST_AFTER } from './lib/access';
+import { BLOCK_MAX, dealBlock } from './lib/redeem';
 import { claim, formState } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
 import { noteEdit } from './lib/findStats';
@@ -303,6 +304,7 @@ export const place = query({
       pendingChange: p.pendingChange ?? null,
       reviewNote: p.reviewNote ?? null,
       hours: p.hours ?? null,
+      dealBlock: dealBlock(p),
       gaps: placeGaps(p),
       ...formState(p),
       ...(await imageOut(ctx, p)),
@@ -331,6 +333,18 @@ export const updatePlace = mutation({
     // The form sends the picture group whole: an unset field of it is cleared.
     const { pendingChange } = await patchPlace(ctx, access, p, { ...fields, image: { imageUrl, imageId, imageHidden, imageCrop } });
     return { pendingChange };
+  },
+});
+
+/** The deal blocker of a place (convex/lib/redeem.ts DealBlock): live at once, it only ever narrows what guests get. */
+export const setDealBlock = mutation({
+  args: { organizerId: v.string(), placeId: v.string(), days: v.number(), scope: v.union(v.literal('deal'), v.literal('place')) },
+  handler: async (ctx, { organizerId, placeId, days, scope }) => {
+    const access = await gate(ctx, organizerId);
+    const p = need(await findPlace(ctx, access, placeId));
+    if (!Number.isInteger(days) || days < 0 || days > BLOCK_MAX) throw new ConvexError('bad limit');
+    await ctx.db.patch(p._id, { dealBlock: { days, scope } });
+    await audit(ctx, access, 'place.dealBlock', { organizerId: access.organizer._id, target: p._id, detail: `${days} ${scope}` });
   },
 });
 

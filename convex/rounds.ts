@@ -19,7 +19,7 @@ import { isOver } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { NOTE_MAX, ROUND_REASON_DEFAULT, ROUND_REASONS } from './lib/report';
 import { roundLivePayload, type RoundLiveState } from './lib/roundLive';
-import { expoSend, isExpoToken } from './lib/send';
+import { isPushToken, pushSend } from './lib/send';
 import { ageOf, checkMeet, checkRound, checkTags, firstName, homeFrom, isAdult, isSay, meetAtOf, parting, ROUND_MAX_SPOTS, sayOpen, tagsFor, tooYoung, type InRound, type Say } from './lib/social';
 import { isPub } from './lib/surprise';
 import { CITY_TZ, DAY, deDate, endOf, MIN } from './lib/time';
@@ -739,7 +739,7 @@ export const live = mutation({
   args: { roundId: v.id('rounds'), platform: v.union(v.literal('ios'), v.literal('android')), pushToken: v.string(), activityToken: v.optional(v.string()) },
   handler: async (ctx, { roundId, platform, pushToken, activityToken }) => {
     const { user } = await requireReady(ctx);
-    if (!isExpoToken(pushToken)) throw new ConvexError('bad token');
+    if (!isPushToken(pushToken)) throw new ConvexError('bad token');
     if (activityToken !== undefined && !/^[0-9a-fA-F]{16,512}$/.test(activityToken)) throw new ConvexError('bad token');
     const round = await ctx.db.get(roundId);
     if (!round) throw new ConvexError('unknown round');
@@ -779,7 +779,7 @@ const stateV = v.object({
 });
 const targetV = v.object({ id: v.id('roundLive'), platform: v.union(v.literal('ios'), v.literal('android')), pushToken: v.string(), activityToken: v.optional(v.string()) });
 
-/** Sends one state to the live surfaces: APNs for iOS activities, an Expo data message for Android. Never throws. */
+/** Sends one state to the live surfaces: APNs for iOS activities, a data message for Android. Never throws. */
 export const sendLive = internalAction({
   args: { roundId: v.id('rounds'), targets: v.array(targetV), state: stateV, forget: v.boolean() },
   handler: async (ctx, { roundId, targets, state, forget }) => {
@@ -788,7 +788,7 @@ export const sendLive = internalAction({
     const android = targets.filter((t) => t.platform === 'android');
     const [answers, dead] = await Promise.all([
       Promise.all(ios.map((t) => ctx.runAction(internal.apns.liveActivity, { activityToken: t.activityToken!, payload: roundLivePayload(state as RoundLiveState, now) }))),
-      expoSend(android.map((t) => ({ to: t.pushToken, data: { type: 'round', roundId, state }, priority: 'high' }))),
+      pushSend(ctx, android.map((t) => ({ to: t.pushToken, data: { type: 'round', roundId, state }, priority: 'high' }))),
     ]);
     const gone = [...ios.filter((_, i) => answers[i] === 'gone'), ...android.filter((t) => dead.includes(t.pushToken))].map((t) => t.id);
     if (forget && gone.length) await ctx.runMutation(internal.rounds.forgetLive, { ids: gone });

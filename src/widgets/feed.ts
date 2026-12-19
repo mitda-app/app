@@ -94,6 +94,13 @@ function face(name: string): string | undefined {
   return file.exists ? file.uri : undefined;
 }
 const faces = (list: string[]) => list.flatMap((name) => face(name) ?? []);
+/** Every picture as a file, in `pictures` order, for a layout that picks by the name itself (the Runde's Live Activity); empty until `copyFaces` has run once. */
+export function faceFiles(): string[] {
+  const uri = target?.dir();
+  if (!uri) return [];
+  const files = pictures.map((_: number, i: number) => new File(new Directory(uri), `face-${i}.png`));
+  return files.every((f) => f.exists) ? files.map((f) => f.uri) : [];
+}
 
 /** The app's pictures for people, copied to where the widgets read. Once: they never change. */
 async function copyFaces() {

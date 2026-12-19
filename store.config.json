@@ -1,0 +1,87 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "version": "1.0",
+    "copyright": "2026 Felix Kinze & Leon Trepesch GbR",
+    "categories": [
+      "ENTERTAINMENT",
+      "LIFESTYLE"
+    ],
+    "release": {
+      "automaticRelease": true
+    },
+    "info": {
+      "de-DE": {
+        "title": "mitda",
+        "subtitle": "Rausgehen. Mit deinen Leuten.",
+        "promoText": "Was heute in Chemnitz los ist, Gruppen-Deals in Bars und Clubs und die letzte Bahn heim. Kostenlos, ohne Abo.",
+        "description": "Chemnitz ist nicht tot. Man kriegt nur nicht mit, was los ist. mitda zeigt es dir: heute, morgen und am Wochenende.\n\nENTDECKEN\nPartys, Konzerte, Kneipenquiz, Studentenclubs, Flohmärkte und alles, was nichts kostet. Nach Tag, Laune und Budget gefiltert, mit Karte für alles in deiner Nähe.\n\nGRUPPEN-DEALS\nBars und Clubs geben Gruppen was aufs Haus. Je mehr ihr seid, desto mehr gibt es. Deal aufmachen, an der Tür zeigen, fertig. Nur du brauchst die App.\n\nGEMEINSAM ENTSCHEIDEN\nStell zwei, drei Ideen zusammen und schick den Link in eure Gruppe. Deine Leute stimmen ohne App und ohne Konto ab. Am Ende steht fest, wo es hingeht.\n\nWIE KOMM ICH HEIM?\nZu jedem Event die letzte Verbindung nach Hause, auch ins Erzgebirge, nach Mittweida oder Zwickau. Auf Wunsch erinnert dich mitda rechtzeitig, und die Abfahrt steht auf deinem Sperrbildschirm.\n\nUND SONST\n- Der Wochenend-Drop: jeden Donnerstag fünf Tipps fürs Wochenende\n- Listen von Leuten aus Chemnitz, mit Name und Gesicht\n- Offene Runden: allein unterwegs? Schließ dich einer Gruppe an\n- Widgets für deinen Home-Bildschirm\n\nKostenlos. Kein Abo. Nie.\n\nBist du mitda?",
+        "keywords": [
+          "chemnitz",
+          "ausgehen",
+          "party",
+          "events",
+          "club",
+          "bar",
+          "feiern",
+          "freunde",
+          "gruppe",
+          "deal",
+          "wochenende",
+          "nachtleben",
+          "heimweg"
+        ],
+        "marketingUrl": "https://mitda.de",
+        "supportUrl": "https://mitda.de/about",
+        "privacyPolicyUrl": "https://mitda.de/legal/privacy",
+        "screenshots": {
+          "APP_IPHONE_67": [
+            "store/apple/screenshot/de-DE/APP_IPHONE_67/1-title.png",
+            "store/apple/screenshot/de-DE/APP_IPHONE_67/2-map.png",
+            "store/apple/screenshot/de-DE/APP_IPHONE_67/3-deal.png",
+            "store/apple/screenshot/de-DE/APP_IPHONE_67/4-vote.png",
+            "store/apple/screenshot/de-DE/APP_IPHONE_67/5-home.png",
+            "store/apple/screenshot/de-DE/APP_IPHONE_67/6-end.png"
+          ]
+        }
+      }
+    },
+    "review": {
+      "firstName": "Felix",
+      "lastName": "Kinze",
+      "email": "hallo@mitda.de",
+      "phone": "+49 1567 8692146",
+      "demoRequired": false,
+      "notes": "mitda is a free app for going out in Chemnitz, Germany, with friends: events, places, group deals from venues, group votes by link, and the last public transport connection home.\n\nNo account is needed to browse, vote or see deals. To try the signed-in features (saving, following, plans, open rounds), use Sign in with Apple. Email sign-in sends a link to a mailbox, so Sign in with Apple is the easiest way for review.\n\nLocation: used only when you tap \"In der Nähe\" or \"Meinen Standort verwenden\", or turn on \"Heimweg begleiten\" (way home). That feature checks your last connection during the evening, sends a reminder and shows the departure as a Live Activity on the Lock Screen. Background location is not used.\n\nPush notifications: reminders you set, plan results, changed events and the weekly \"Wochenend-Drop\" (five picks every Thursday). All optional.\n\nGroup deals: venues offer perks to groups (for example one free entry for groups of four). Alcohol offers are hidden from people who say they are under the required age; venues check ID at the door. No payments happen in the app.\n\nAccount deletion: in the app, Konto tab, at the bottom: \"Konto löschen\".\n\nThe app is in German. Content covers Chemnitz and the region around it."
+    },
+    "advisory": {
+      "ageRatingOverride": "NONE",
+      "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",
+      "contests": "NONE",
+      "gambling": false,
+      "gamblingSimulated": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "kidsAgeBand": null,
+      "koreaAgeRatingOverride": "NONE",
+      "lootBox": false,
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "unrestrictedWebAccess": false,
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "advertising": true,
+      "ageAssurance": true,
+      "ageRatingOverrideV2": "NONE",
+      "developerAgeRatingInfoUrl": null,
+      "gunsOrOtherWeapons": "NONE",
+      "healthOrWellnessTopics": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "userGeneratedContent": false
+    }
+  }
+}

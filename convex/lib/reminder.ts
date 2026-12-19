@@ -181,20 +181,30 @@ export type HeimwegState = {
   walkMin: number;
   status: 'ok' | 'changed' | 'gone';
   live: boolean;
+  final?: true; // the night's last one: nothing runs after it
+  was?: number; // the departure shown before the change (status 'changed')
 };
 
-/** Null when there is no connection to show (walk, unknown, unpublished). `changed` = changed at any check tonight. */
-export function toHeimwegState(answer: HomeAnswer, changed: boolean): HeimwegState | null {
+/** "Chemnitz, Brauerei Reichenbrand" → "Brauerei Reichenbrand": whoever stands near the stop knows the town. */
+export const shortStop = (stop: string) => stop.replace(/^[^,]+,\s+(?=\S)/, '');
+
+/**
+ * Null when there is no connection to show (walk, unknown, unpublished). `changed` = changed at any check tonight,
+ * `was` = the departure before that change. Both new fields are optional: older builds drop them.
+ */
+export function toHeimwegState(answer: HomeAnswer, changed: boolean, was?: number): HeimwegState | null {
   const c = answer.kind === 'last' ? answer.last : answer.kind === 'gone' ? answer.first : null;
   if (!c) return null;
   return {
     departs: c.departs,
     leaveAt: leaveAt(c),
-    stop: c.stop,
+    stop: shortStop(c.stop),
     lines: c.lines.join(' › '),
     walkMin: c.walkMin,
     status: answer.kind === 'gone' ? 'gone' : changed ? 'changed' : 'ok',
     live: c.live,
+    ...(answer.kind === 'last' && !answer.more ? { final: true as const } : {}),
+    ...(answer.kind === 'last' && changed && was && was !== c.departs ? { was } : {}),
   };
 }
 

@@ -1,0 +1,69 @@
+# iOS store build, uploaded to App Store Connect (TestFlight; from there to review by hand). Run manually.
+# No Expo services (docs/tech/RELEASE.md §5): prebuild, then Xcode signs with automatic signing through the App Store
+# Connect API key, which makes and keeps the certificate and profiles itself, for the app and the widget alike.
+# The GitHub environment of the channel (Settings > Environments) can override the repo Variables, like EAS environments did.
+name: Release iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: production = the store app, preview = TestFlight testers' builds (their own update channel)
+        type: choice
+        options: [production, preview]
+        default: production
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    environment: ${{ inputs.channel }}
+    env:
+      UPDATE_CHANNEL: ${{ inputs.channel }}
+      EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
+      EXPO_PUBLIC_CONVEX_SITE_URL: ${{ vars.EXPO_PUBLIC_CONVEX_SITE_URL }}
+      EXPO_PUBLIC_CONVEX_HTTP_URL: ${{ vars.EXPO_PUBLIC_CONVEX_HTTP_URL }}
+      EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+      EXPO_PUBLIC_IOS_STORE_URL: ${{ vars.EXPO_PUBLIC_IOS_STORE_URL }}
+      EXPO_PUBLIC_ANDROID_STORE_URL: ${{ vars.EXPO_PUBLIC_ANDROID_STORE_URL }}
+      EXPO_PUBLIC_ANDROID_APK_URL: ${{ vars.EXPO_PUBLIC_ANDROID_APK_URL }}
+      EXPO_PUBLIC_TESTFLIGHT_URL: ${{ vars.EXPO_PUBLIC_TESTFLIGHT_URL }}
+      EXPO_PUBLIC_META_APP_ID: ${{ vars.EXPO_PUBLIC_META_APP_ID }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SENTRY_ENVIRONMENT: ${{ inputs.channel }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: BBXW459564
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: test -n "$EXPO_PUBLIC_CONVEX_SITE_URL" && test -n "$ASC_KEY_ID" || { echo "Set the Convex Variables and the ASC_* secrets (docs/LAUNCH.md §2)"; exit 1; }
+      - run: npm ci
+      # Minutes since 2020: always higher than the last build, on both platforms, with nothing to keep.
+      - run: echo "BUILD_NUMBER=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_ENV"
+      - run: npx expo prebuild --platform ios --clean
+      - name: API key
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: printf '%s\n' "$P8" > "$RUNNER_TEMP/asc.p8"
+      - name: Archive
+        run: |
+          xcodebuild archive -workspace ios/mitda.xcworkspace -scheme mitda -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/mitda.xcarchive" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic | tail -80
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Upload to App Store Connect
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" -c "Add :destination string upload" -c "Add :teamID string $TEAM_ID" \
+            -c "Add :signingStyle string automatic" "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/mitda.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

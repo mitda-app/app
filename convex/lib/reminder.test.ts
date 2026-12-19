@@ -16,6 +16,7 @@ import {
   reminderCopy,
   remindAt,
   stepTimes,
+  shortStop,
   toHeimwegState,
 } from './reminder.ts';
 import type { Connection, HomeAnswer } from './transit.ts';
@@ -208,8 +209,16 @@ test('toHeimwegState and the Live Activity payload', () => {
     walkMin: 14,
     status: 'ok',
     live: true,
+    final: true,
   });
   assert.equal(toHeimwegState(last('27T23:35:00'), true)?.status, 'changed');
+  // The struck time: only on a change, and only when the departure really moved. "Letzte heute" only for the last one.
+  assert.equal(toHeimwegState(last('27T23:35:00'), true, at('27T23:20:00'))?.was, at('27T23:20:00'));
+  assert.equal(toHeimwegState(last('27T23:35:00'), true, at('27T23:35:00'))?.was, undefined);
+  assert.equal(toHeimwegState(last('27T23:35:00'), false, at('27T23:20:00'))?.was, undefined);
+  assert.equal(toHeimwegState({ ...last('27T23:35:00'), more: true } as Parameters<typeof toHeimwegState>[0], false)?.final, undefined);
+  assert.equal(shortStop('Chemnitz, Brauerei Reichenbrand'), 'Brauerei Reichenbrand');
+  assert.equal(shortStop('Bf Mitte'), 'Bf Mitte');
   assert.equal(toHeimwegState(gone, true)?.status, 'gone');
   assert.equal(toHeimwegState({ kind: 'unknown' }, false), null);
   const p = liveActivityPayload(s!, 'end', 1_800_000_000_500, 1_800_000_900_000);

@@ -1,0 +1,84 @@
+# Android store build (AAB), signed with our upload key and sent to Play's internal track; promote it in the Play
+# Console. Run manually. No Expo services (docs/tech/RELEASE.md §5).
+# The GitHub environment of the channel (Settings > Environments) can override the repo Variables, like EAS environments did.
+name: Release Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: production = the store app, preview = testers' builds (their own update channel)
+        type: choice
+        options: [production, preview]
+        default: production
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ inputs.channel }}
+    env:
+      UPDATE_CHANNEL: ${{ inputs.channel }}
+      EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
+      EXPO_PUBLIC_CONVEX_SITE_URL: ${{ vars.EXPO_PUBLIC_CONVEX_SITE_URL }}
+      EXPO_PUBLIC_CONVEX_HTTP_URL: ${{ vars.EXPO_PUBLIC_CONVEX_HTTP_URL }}
+      EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+      EXPO_PUBLIC_IOS_STORE_URL: ${{ vars.EXPO_PUBLIC_IOS_STORE_URL }}
+      EXPO_PUBLIC_ANDROID_STORE_URL: ${{ vars.EXPO_PUBLIC_ANDROID_STORE_URL }}
+      EXPO_PUBLIC_ANDROID_APK_URL: ${{ vars.EXPO_PUBLIC_ANDROID_APK_URL }}
+      EXPO_PUBLIC_TESTFLIGHT_URL: ${{ vars.EXPO_PUBLIC_TESTFLIGHT_URL }}
+      EXPO_PUBLIC_META_APP_ID: ${{ vars.EXPO_PUBLIC_META_APP_ID }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SENTRY_ENVIRONMENT: ${{ inputs.channel }}
+      GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: test -n "$EXPO_PUBLIC_CONVEX_SITE_URL" && test -n "$HAS_KEY" || { echo "Set the Convex Variables and the ANDROID_* secrets (docs/LAUNCH.md §2)"; exit 1; }
+        env:
+          HAS_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE != '' && '1' || '' }}
+      - run: npm ci
+      # Minutes since 2020: always higher than the last build, on both platforms, with nothing to keep.
+      - run: echo "BUILD_NUMBER=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_ENV"
+      # Without the secret, a committed google-services.json is used, else the build has no push (app.config.js).
+      - name: Firebase config
+        if: env.GOOGLE_SERVICES != ''
+        run: |
+          printf '%s' "$GOOGLE_SERVICES" > "$RUNNER_TEMP/google-services.json"
+          echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+      - run: npx expo prebuild --platform android --clean
+      - name: Build AAB
+        working-directory: android
+        # android.injected.signing.* overrides the debug signing prebuild gives the release build.
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ./gradlew bundleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          rm "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mitda-${{ inputs.channel }}-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
+      - uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: de.mitda.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal

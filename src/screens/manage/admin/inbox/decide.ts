@@ -127,6 +127,12 @@ export function useDecisions() {
       const q = s.getQuery(api.finds.queue, {});
       if (q) s.setQuery(api.finds.queue, {}, q.filter((x) => x._id !== findId));
     }),
+    // The photo a "Neuer Place" gets: shown big on its card at once.
+    pickPhoto: useMutation(api.finds.pickPhoto).withOptimisticUpdate((s, { findId, i }) => {
+      const q = s.getQuery(api.finds.queue, {});
+      const pick = q?.find((x) => x._id === findId)?.photos.find((p) => p.i === i);
+      if (q && pick) s.setQuery(api.finds.queue, {}, q.map((x) => (x._id === findId ? { ...x, picture: pick.url, photos: x.photos.map((p) => ({ ...p, chosen: p.i === i })) } : x)));
+    }),
     checkPlace: useMutation(api.finds.checkPlace).withOptimisticUpdate((s, { findId }) => {
       const q = s.getQuery(api.finds.foundPlaces, {});
       if (q) s.setQuery(api.finds.foundPlaces, {}, { total: q.total - 1, places: q.places.filter((x) => x.findId !== findId) });

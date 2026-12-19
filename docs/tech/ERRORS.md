@@ -8,8 +8,8 @@ Crashes and errors from the app and the website go to our own **GlitchTip**, whi
 
 1. Run GlitchTip on our server (`https://reporting.services.mitda.app`, project 1) (Coolify has a template). Set `GLITCHTIP_MAX_EVENT_LIFE_DAYS=90`: the privacy text (§ 2) promises reports are deleted after 90 days.
 2. Create a project with platform **React-Native** (one project for app and web; `environment` tells dev from production).
-3. Put its DSN in `EXPO_PUBLIC_SENTRY_DSN` (done for EAS `production` and `preview`, 2026-11-28; the DSN is public, it ships in every bundle): as an EAS environment variable for `production` and `preview` (builds and `eas update --environment production` both read it), and as a Coolify **build variable** for the web, like the other `EXPO_PUBLIC_*` (ARCHITECTURE.md → "Web hosting").
-4. Dev app: Debug builds take their JS from Metro, so the DSN is also in `.env.local` (reports say `development`). Release sideload builds (`ios-dev-build.yml`) read the repo variable `EXPO_PUBLIC_SENTRY_DSN` and report as `sideload` (`EXPO_PUBLIC_SENTRY_ENVIRONMENT`). Never put that override in `.env.local`: a locally bundled `eas update` would read it.
+3. Put its DSN in `EXPO_PUBLIC_SENTRY_DSN` (the DSN is public, it ships in every bundle): as the GitHub Variable `EXPO_PUBLIC_SENTRY_DSN` (the release and Update workflows read it and set `EXPO_PUBLIC_SENTRY_ENVIRONMENT` to the channel), and as a Coolify **build variable** for the web, like the other `EXPO_PUBLIC_*` (ARCHITECTURE.md → "Web hosting").
+4. Dev app: Debug builds take their JS from Metro, so the DSN is also in `.env.local` (reports say `development`). Release sideload builds (`ios-dev-build.yml`) read the repo variable `EXPO_PUBLIC_SENTRY_DSN` and report as `sideload` (`EXPO_PUBLIC_SENTRY_ENVIRONMENT`). Never put that override in `.env.local`.
 5. A store build is needed once: the SDK is a native module, and the fingerprint runtime keeps this JS away from older builds that lack it (RELEASE.md).
 
 ## What a report holds, and what never does
@@ -20,8 +20,8 @@ Crashes and errors from the app and the website go to our own **GlitchTip**, whi
 
 Reports work without them, but Hermes and web stack traces stay minified. Bundles already carry debug ids (`getSentryExpoConfig` in `metro.config.js`); the upload is off (`"disableAutoUpload": true` on the plugin in `app.json`) until GlitchTip runs. To switch it on:
 
-- **Store builds:** in `app.json` give the plugin `url` (`https://reporting.services.mitda.app/`), `organization` and `project`, remove `disableAutoUpload`, and add `SENTRY_AUTH_TOKEN` (a GlitchTip API token) as an EAS secret.
-- **EAS Update:** after `eas update`, run `npx sentry-expo-upload-sourcemaps dist` with `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` set.
+- **Store builds:** in `app.json` give the plugin `url` (`https://reporting.services.mitda.app/`), `organization` and `project`, remove `disableAutoUpload`, and pass `SENTRY_AUTH_TOKEN` (a GlitchTip API token) from a GitHub secret to the release workflows' build step.
+- **Updates:** after `scripts/publish-update.mjs`, run `npx sentry-expo-upload-sourcemaps <its export folder>` with `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` set.
 
 ## Not covered
 

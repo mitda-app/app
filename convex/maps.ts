@@ -14,7 +14,7 @@ import type { Id } from './_generated/dataModel';
 import { internalAction, internalMutation, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
 import { OSM_RADIUS, readFailed, readOk } from './finder';
-import { pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
+import { copiesOf, pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { env } from './lib/env';
 import { picture } from './lib/instagram';
 import { checkPhone } from './lib/manage';
@@ -23,6 +23,7 @@ import { NEARBY_M, placeMatch } from './lib/match';
 import { nameMatches } from './lib/osmHours';
 import { tryHit } from './lib/rateLimit';
 import { gemini } from './lib/reader';
+import { copy } from './mirror';
 import { errorParts, problemText } from './lib/sourceProblem';
 import { CITY_TZ, DAY, deTime, HOUR, MIN } from './lib/time';
 import { spot as spotV } from './schema';
@@ -164,32 +165,34 @@ export const planLookups = internalMutation({
   },
 });
 
-type Photo = { url: string; author: string; authorUrl: string };
+type Photo = { url: string; author: string; authorUrl: string; storageId?: Id<'_storage'> };
 type Panel = { key: string; name: string; lat: number; lng: number; category?: string; address?: string; plus?: string; website?: string; phone?: string; hours?: string[]; closed?: boolean; photos?: Photo[]; photo?: Photo };
 
-const PHOTO_PROMPT = `You are given numbered photos that people posted of one venue (a bar, club, café, restaurant, cinema or stage) on a map service. Pick the ONE photo that best shows a guest what this place is like, for the venue's card in an app that tells people where to go tonight.
+const PHOTO_PICKS = 4; // the photos a "Neuer Place" card offers to pick from
+const PHOTO_PROMPT = `You are given numbered photos that people posted of one venue (a bar, club, café, restaurant, cinema or stage) on a map service. Pick the photos that best show a guest what this place is like, for the venue's card in an app that tells people where to go tonight.
 Best: the place itself, its room and atmosphere from inside, or its front, entrance or beer garden from outside; sharp, well lit, wide enough to recognise the place; the kind of place it is (a bar's counter, a club's floor, a cinema's hall, a stage).
 Never pick: a photo where a person is the subject or faces can be recognised close up; a menu, price list, flyer, poster, sign, receipt or screenshot; a logo; a single dish or drink close up (only if nothing else shows a café or restaurant); toilets, car parks or streets where the venue cannot be told; blurry, dark, tilted or heavily filtered photos.
-Answer the number of the best photo. When none is acceptable, answer -1.`;
-const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'integer' } }, required: ['best'] };
+Answer the numbers of up to ${PHOTO_PICKS} acceptable photos, best first. When none is acceptable, answer an empty list.`;
+const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'array', items: { type: 'integer' } } }, required: ['best'] };
 
 /**
- * The photo to show for a place: the model's pick of the panel's photos (small copies, `=w512`). Without a model
- * (no key, an error) the first, which Maps shows first, and the error for the admins; -1 from the model: none fits, so none.
+ * The photos to offer for a place, best first: the model's picks of the panel's photos (small copies, `=w512`). Without
+ * a model (no key, an error) the first ones, in Maps' order, and the error for the admins; none from the model: none fits.
  */
-async function bestPhoto(name: string, photos: Photo[]): Promise<{ photo?: Photo; error?: string }> {
-  if (photos.length === 0) return {};
+async function bestPhotos(name: string, photos: Photo[]): Promise<{ photos: Photo[]; error?: string }> {
+  if (photos.length === 0) return { photos: [] };
   try {
     const parts = await Promise.all(photos.map((p) => picture(sized(p.url, 512, 384))));
     const shown = photos.filter((_, i) => parts[i].length > 0);
-    if (shown.length === 0) return { error: 'Keins der Fotos ließ sich laden' };
+    if (shown.length === 0) return { photos: [], error: 'Keins der Fotos ließ sich laden' };
     const input = [{ type: 'text', text: `Venue: ${name}` }, ...parts.filter((x) => x.length > 0).flatMap((x, i) => [{ type: 'text', text: `Photo ${i}:` }, ...x])];
-    const { best } = (await gemini(PHOTO_PROMPT, input, PHOTO_SCHEMA)) as { best?: number };
-    return { photo: typeof best === 'number' && best >= 0 && best < shown.length ? shown[best] : undefined };
+    const { best } = (await gemini(PHOTO_PROMPT, input, PHOTO_SCHEMA)) as { best?: unknown };
+    const picks = [...new Set(Array.isArray(best) ? best : [])].filter((i): i is number => Number.isInteger(i) && i >= 0 && i < shown.length);
+    return { photos: picks.slice(0, PHOTO_PICKS).map((i) => shown[i]) };
   } catch (e) {
     console.warn(`maps: photos of "${name}" not judged`, e);
     const { code, detail } = errorParts(e);
-    return { photo: photos[0], error: problemText(code, detail) };
+    return { photos: photos.slice(0, PHOTO_PICKS), error: problemText(code, detail) };
   }
 }
 
@@ -220,12 +223,15 @@ export const lookup = internalAction({
     }
     // Judged here (an action may call the model), only for a panel that may be the place we asked for.
     let photoError: string | undefined;
+    let photos: Photo[] = [];
     if (panel?.photos?.length && nameMatches(panel.name, name)) {
       await ctx.runMutation(internal.finder.working, { sourceId, step: 'photos', name, keep: true });
-      const judged = await bestPhoto(name, panel.photos);
-      panel = { ...panel, photo: judged.photo, photos: undefined };
-      photoError = judged.error;
+      ({ photos, error: photoError } = await bestPhotos(name, panel.photos));
     }
+    // A place not ours yet: its card offers the photos, so each is copied now (a place of ours gets the best one, copied
+    // when it takes it, `fillPlace`).
+    if (findId) photos = await Promise.all(photos.map(async (p) => ({ ...p, storageId: (await copy(ctx, p.url).catch(() => null)) ?? undefined })));
+    if (panel) panel = { ...panel, photos: findId ? photos : undefined, photo: photos[0] };
     await ctx.runMutation(internal.maps.took, { sourceId, placeId, findId, panel, photoError });
   },
 });
@@ -236,7 +242,10 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
   const week = read && !read.unset ? read.week : undefined;
   const [category, website, phone, address] = [mapsCategory(p.category), webOf(p.website), phoneOf(p.phone), fullAddress(p.address, p.plus)];
   // Credited to who took it, linked to their Maps profile: "Foto: Marcel (Google Maps)".
-  const photo = p.photo && webOf(p.photo.url)?.startsWith('https://') && webOf(p.photo.authorUrl) && p.photo.author ? p.photo : undefined;
+  const usable = (x: Photo) => !!webOf(x.url)?.startsWith('https://') && !!webOf(x.authorUrl) && !!x.author;
+  const image = (x: Photo) => ({ url: x.url, creator: `${x.author.slice(0, 60)} (Google Maps)`, pageUrl: x.authorUrl, ...(x.storageId && { storageId: x.storageId }) });
+  const photos = (p.photos ?? []).filter(usable).map(image);
+  const photo = p.photo && usable(p.photo) ? image(p.photo) : undefined;
   const soon = !!read?.unset;
   return {
     soon,
@@ -247,9 +256,12 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
       ...(website && { website }),
       ...(phone && { phone }),
       // `hours` in OSM's words is what the "Neuer Place" card shows (older builds too); `week` is what is taken.
-      ...(week && { week, hours: osmHoursOf(week) }),
+      // A day Maps leaves open (a holiday's note) is "unknown" on the card, and the week is not taken until it is read whole.
+      ...(read && { hours: osmHoursOf(read.week, read.unset) }),
+      ...(week && { week }),
       ...(p.closed && { closed: true }),
-      ...(photo && { image: { url: photo.url, creator: `${photo.author.slice(0, 60)} (Google Maps)`, pageUrl: photo.authorUrl } }),
+      ...(photo && { image: photo }),
+      ...(photos.length > 1 && { photos }),
       readAt: soon ? now - AGAIN_MS + SOON_MS : now,
     },
   };
@@ -260,9 +272,19 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
  * ("Verschwunden"). Taken only when it is the place we asked for: its name, near its pin (a search can land on another).
  */
 export const took = internalMutation({
-  args: { sourceId: v.id('sources'), placeId: v.optional(v.id('places')), findId: v.optional(v.id('finds')), panel: v.union(v.any(), v.null()), photoError: v.optional(v.string()) },
+  args: {
+    sourceId: v.id('sources'),
+    placeId: v.optional(v.id('places')),
+    findId: v.optional(v.id('finds')),
+    panel: v.union(v.any(), v.null()),
+    photoError: v.optional(v.string()),
+  },
   handler: async (ctx, { sourceId, placeId, findId, panel, photoError }) => {
-    const got = await takePanel(ctx, sourceId, placeId, findId, panel as Panel | null);
+    const p = panel as Panel | null;
+    const got = await takePanel(ctx, sourceId, placeId, findId, p);
+    // Copies the find did not keep (the panel was another place's, or the find is gone) are not kept either.
+    const kept = new Set(copiesOf(findId ? (await ctx.db.get(findId))?.spot : undefined));
+    for (const x of p?.photos ?? []) if (x.storageId && !kept.has(x.storageId)) await ctx.storage.delete(x.storageId);
     await advance(ctx, sourceId, false);
     const name = (panel as Panel | null)?.name ?? '';
     if (photoError && (await tryHit(ctx, 'maps-photos', 1, HOUR))) await tellAdmins(ctx, `Google Maps: Fotos von „${name}“ nicht bewertet, das erste genommen. ${photoError}`, true);
@@ -298,7 +320,13 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
 
   if (found) {
     // A place Maps found, not ours yet: the panel completes its card. Not found again: marked read all the same.
-    const spot = read && read.spot.key === found.spot!.key ? read.spot : { ...found.spot!, readAt: now };
+    const fresh = read && read.spot.key === found.spot!.key ? read.spot : null;
+    // The admin's pick on the card stays while it is among the new photos.
+    const picked = fresh?.photos?.find((x) => x.url === found.spot!.image?.url);
+    const spot = fresh ? { ...fresh, ...(picked && { image: picked }) } : { ...found.spot!, readAt: now };
+    // The card's earlier copies go with the photos they showed; never once the place is ours (`fillPlace` may have taken one).
+    const keep = new Set(copiesOf(spot));
+    if (!found.placeId) for (const old of copiesOf(found.spot)) if (!keep.has(old)) await ctx.storage.delete(old);
     await ctx.db.patch(found._id, { spot });
     if (found.ask || found.quiet || found.otherPlaceId) return read ? 'read' : 'no match';
     // Not asked yet (finds.ts `takeSpot` waits for the panel): ours by now (taken in through OSM or by hand) is linked;
@@ -326,3 +354,23 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
   await takeSpot(ctx, source, spot, [place!]);
   return spot.closed ? 'closed' : 'read';
 }
+
+/**
+ * One-off, after a change to what a panel brings (1.69.0: the card's photo, a holiday's week): every place Maps found
+ * that is not ours yet is read again at the next round, first. Its card stays meanwhile (a `readAt` of 1 is "read").
+ * `npx convex run maps:reread`, then "Jetzt lesen" on the source, or wait for the daily read.
+ */
+export const reread = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const finds = await ctx.db.query('finds').take(10_000);
+    const sources = new Set((await ctx.db.query('sources').take(500)).filter((s) => s.kind === 'maps').map((s) => s._id));
+    let n = 0;
+    for (const f of finds) {
+      if (!f.sourceId || !sources.has(f.sourceId) || f.placeId || !f.spot?.readAt) continue;
+      await ctx.db.patch(f._id, { spot: { ...f.spot, readAt: 1 } });
+      n++;
+    }
+    return n;
+  },
+});

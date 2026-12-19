@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activated, checkId, dealCap, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
+import { activated, blockedUntil, blockFrom, checkId, dealCap, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
 
 const tiers = [
   { minGroupSize: 8, perk: 'Flasche Sekt', perkAlcoholFree: 'Pitcher Limo' },
@@ -128,4 +128,17 @@ test('trials: counted per place and night, run-out claims do not hold', () => {
   assert.equal(trialsUsed(rows, 'a', '2026-12-08', now), 3);
   assert.equal(trialsUsed(rows, 'a', '2026-12-08', now) >= TRIAL_MAX, true);
   assert.equal(trialsUsed(rows, 'b', '2026-12-08', now), 1);
+});
+
+test('blockedUntil: N nights from the activation, per deal or the whole place; trials and claims block nothing', () => {
+  const block = { days: 14, scope: 'deal' as const };
+  const row = { dealId: 'a', day: '2026-12-01', activatedAt: 1, claimedUntil: 1 };
+  assert.equal(blockFrom(block, '2026-12-14'), '2026-12-01');
+  assert.equal(blockedUntil([row], block, 'a', '2026-12-14'), '2026-12-15');
+  assert.equal(blockedUntil([row], block, 'a', '2026-12-15'), null);
+  assert.equal(blockedUntil([row], block, 'b', '2026-12-14'), null);
+  assert.equal(blockedUntil([row], { days: 14, scope: 'place' }, 'b', '2026-12-14'), '2026-12-15');
+  assert.equal(blockedUntil([row], { days: 0, scope: 'place' }, 'a', '2026-12-01'), null);
+  assert.equal(blockedUntil([{ ...row, trial: true }], block, 'a', '2026-12-02'), null);
+  assert.equal(blockedUntil([{ dealId: 'a', day: '2026-12-01', claimedUntil: 9 }], block, 'a', '2026-12-02'), null);
 });

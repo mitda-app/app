@@ -325,6 +325,7 @@ export const en: Strings = {
     used: 'Already redeemed',
     rules: { perTable: '1× per table', notCombinable: 'Not with other offers', reservation: 'Reservation only', dineIn: 'On site only' },
     limit: { day: '%{count}× per day', week: '%{count}× per week', month: '%{count}× per month', ever: '%{count}× in total' },
+    block: { deal: { one: 'Then a 1-day break', other: 'Then a %{count}-day break' }, place: { one: 'Then a 1-day break from all deals here', other: 'Then a %{count}-day break from all deals here' } },
   },
   plan: {
     add: 'Add to plan',

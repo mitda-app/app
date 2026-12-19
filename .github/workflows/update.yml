@@ -1,0 +1,55 @@
+# A JS update for store builds, from our own update server (docs/tech/RELEASE.md §3), or a roll-back. Run manually.
+# Here, not on a laptop: the same EXPO_PUBLIC_* as the release builds and a Linux checkout give the same native
+# fingerprint the builds have (a Windows checkout with CRLF files would not match, and the update would reach no one).
+name: Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [production, preview]
+        default: production
+      platform:
+        type: choice
+        options: [all, ios, android]
+        default: all
+      message:
+        description: What changed (or, for a roll-back, why)
+        type: string
+        required: true
+      rollback:
+        description: Take back the newest update instead of publishing this commit
+        type: boolean
+        default: false
+
+concurrency: update-${{ inputs.channel }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.channel }}
+    env:
+      CONVEX_SELF_HOSTED_URL: ${{ secrets.CONVEX_SELF_HOSTED_URL }}
+      CONVEX_SELF_HOSTED_ADMIN_KEY: ${{ secrets.CONVEX_SELF_HOSTED_ADMIN_KEY }}
+      EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
+      EXPO_PUBLIC_CONVEX_SITE_URL: ${{ vars.EXPO_PUBLIC_CONVEX_SITE_URL }}
+      EXPO_PUBLIC_CONVEX_HTTP_URL: ${{ vars.EXPO_PUBLIC_CONVEX_HTTP_URL }}
+      EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+      EXPO_PUBLIC_IOS_STORE_URL: ${{ vars.EXPO_PUBLIC_IOS_STORE_URL }}
+      EXPO_PUBLIC_ANDROID_STORE_URL: ${{ vars.EXPO_PUBLIC_ANDROID_STORE_URL }}
+      EXPO_PUBLIC_ANDROID_APK_URL: ${{ vars.EXPO_PUBLIC_ANDROID_APK_URL }}
+      EXPO_PUBLIC_TESTFLIGHT_URL: ${{ vars.EXPO_PUBLIC_TESTFLIGHT_URL }}
+      EXPO_PUBLIC_META_APP_ID: ${{ vars.EXPO_PUBLIC_META_APP_ID }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SENTRY_ENVIRONMENT: ${{ inputs.channel }}
+      MESSAGE: ${{ inputs.message }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/publish-update.mjs --channel ${{ inputs.channel }} --platform ${{ inputs.platform }} ${{ inputs.rollback && '--rollback' || '--message "$MESSAGE"' }}

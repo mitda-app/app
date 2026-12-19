@@ -19,11 +19,12 @@ const app = defineApp({
     AUTH_GOOGLE_CLIENT_SECRET: v.string(),
     IP_HASH_SALT: v.string(), // random secret; rate-limit keys never store raw IPs
     TRANSIT_URL: v.optional(v.string()), // MOTIS route planner, e.g. http://motis:8080 (docs/tech/TRANSIT.md)
-    APNS_KEY_ID: v.optional(v.string()), // iOS Live Activity pushes (docs/tech/TRANSIT.md "Night reminder (server)")
+    APNS_KEY_ID: v.optional(v.string()), // iOS pushes and Live Activity updates (convex/apns.ts, convex/pushNative.ts)
     APNS_TEAM_ID: v.optional(v.string()),
     APNS_KEY_P8: v.optional(v.string()),
     APNS_BUNDLE_ID: v.optional(v.string()),
     APNS_PRODUCTION: v.optional(v.string()),
+    FCM_SERVICE_ACCOUNT: v.optional(v.string()), // service-account key JSON of the app's Firebase project: Android pushes (convex/pushNative.ts)
     // Device attestation (convex/attest.ts, docs/tech/SECURITY.md); unset = that platform stays unattested.
     ATTEST_IOS_APP_ID: v.optional(v.string()), // TEAMID.bundleId, e.g. ABCDE12345.de.mitda.app
     PLAY_INTEGRITY_SERVICE_ACCOUNT: v.optional(v.string()), // service-account key JSON of the Play-linked Cloud project

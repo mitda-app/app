@@ -5,7 +5,7 @@ deploy has to keep working for the builds people still have. Four pieces handle 
 
 ## 1. The rule: compatible backend, deployed first
 
-- **Order:** backend first (`npm run deploy:backend`), then the app (web build, EAS Update or store build). An app that
+- **Order:** backend first (`npm run deploy:backend`), then the app (web build, update or store build). An app that
   ships first calls functions that do not exist yet ("Verbindung weg" for everyone).
 - **Safe changes:** new functions, new *optional* args, new fields in what a function returns.
 - **Breaking changes:** removing or renaming a public function, making it internal, a new required arg, an arg's type
@@ -25,7 +25,7 @@ shipped calls it. `UpdateGate` (`src/components/update-gate.tsx`, around the who
 "Zeit für ein Update" when `API_LEVEL < min`, and the app otherwise. It never delays startup. A screen that throws while
 the answer is still out waits for it, so an old build that breaks on a changed function still gets the update screen.
 
-The button: web reloads (the new bundle); native fetches the newest EAS Update and restarts; when there is none for this
+The button: web reloads (the new bundle); native fetches the newest update and restarts; when there is none for this
 binary (the fix needs a new store build) or it is a dev client, it opens the store. The store page is the build's
 `EXPO_PUBLIC_*_STORE_URL`; a build made without it falls back to what it always knows (`src/utils/own-store.ts`): Play
 by package id, and on iOS Apple's public lookup by bundle id, which finds the page once the app is listed. If no page
@@ -35,37 +35,59 @@ button keeps checking: it never does nothing.
 **A change that cannot stay compatible:** in the same commit bump `API_LEVEL` and set `MIN_API_LEVEL` to it, then
 release the app first (the update must exist before the gate sends people to it), then deploy the backend.
 
-## 3. EAS Update: JS fixes without the store
+## 3. Updates and store builds, without Expo's services
 
-`expo-updates` is in the app. `app.json` has `updates.url` and `runtimeVersion: { policy: "fingerprint" }`; each
-`eas.json` build profile has a channel (`development`, `preview`, `production`).
+Nothing here goes through Expo's servers: updates come from our own update server, store builds are made and uploaded by
+GitHub Actions, the signing keys are GitHub secrets (docs/LAUNCH.md §2).
 
-**How it works:** a store build carries its JS bundle and a runtime version, a hash of its native code. `eas update`
-uploads a new JS bundle for one channel. On launch, a build asks the update server for the newest bundle on its channel
-with the *same* runtime version, downloads it in the background and runs it on the next cold start. An update never
-reaches a build with other native code: the fingerprint differs, so it keeps its own bundle.
+**Update server.** `expo-updates` is in the app with `runtimeVersion: { policy: "fingerprint" }`. `app.config.js` points
+`updates.url` at `GET <EXPO_PUBLIC_CONVEX_SITE_URL>/updates` (`convex/http.ts`) and sends the build's channel
+(`UPDATE_CHANNEL`: `production` or `preview`) in the `expo-channel-name` header. The route speaks the expo-updates
+protocol v1 (`convex/lib/updates.ts`): the newest row of `appUpdates` for the build's channel, platform and fingerprint
+comes back as a manifest whose files lie in Convex file storage (`appUpdateFiles`, once per content hash), or a 204.
+
+**How it works:** a store build carries its JS bundle and a runtime version, a hash of its native code. Publishing
+uploads a new JS bundle for one channel. On launch, a build asks for the newest bundle on its channel with the *same*
+runtime version, downloads it in the background and runs it on the next cold start. An update never reaches a build with
+other native code: the fingerprint differs, so it keeps its own bundle. The channel and the update URL are part of the
+fingerprint: `scripts/publish-update.mjs` sets them as the build did.
 
 **Releasing:**
 
 | Changed | Do |
 |---|---|
 | Only `convex/` | `npm run deploy:backend` |
-| JS/TS in `src/`, assets | `npm run deploy:backend` if `convex/` changed, then `eas update --channel production --environment production --message "…"` |
-| Native (a new native module, config plugin, `app.json` native keys, Expo SDK) | `npm run deploy:backend`, then `eas build --profile production` + `eas submit`. Not sure? `eas fingerprint:compare` against the last build: a different fingerprint needs a build |
+| JS/TS in `src/`, assets | `npm run deploy:backend` if `convex/` changed, then the **Update** workflow (Actions → Update: channel, platform, message) |
+| Native (a new native module, config plugin, `app.json` native keys, Expo SDK) | `npm run deploy:backend`, then the **Release iOS** and **Release Android** workflows. Not sure? `npx expo-updates fingerprint:generate --platform ios` before and after: a different hash needs a build |
 
-**TestFlight builds** use the `testflight` profile, which is on the `preview` channel with the `preview` environment.
-To update them: `eas update --channel preview --environment preview --platform ios --message "…"`. A production
-update does not reach them.
+- **Release iOS** (`.github/workflows/release-ios.yml`): prebuild, archive with automatic signing through the App Store
+  Connect API key, upload to App Store Connect. Pick the build for TestFlight or the version in App Store Connect.
+- **Release Android** (`release-android.yml`): prebuild, an AAB signed with our upload key, sent to Play's internal
+  track (promote it in the Play Console); the AAB is also kept as a workflow artifact for 14 days.
+- Build numbers are minutes since 2020, so they always grow, on both platforms, with nothing stored.
+- The `EXPO_PUBLIC_*` come from the repo Variables; the GitHub environment named like the channel (Settings →
+  Environments → `production`, `preview`) overrides them, as EAS environments did.
 
-`--environment production` matters: an update is bundled on your machine or EAS with the `EXPO_PUBLIC_*` vars of that
-environment (the prod Convex URL), exactly like a build.
+**Publishing in the workflow, not on a laptop:** the workflow bundles with the same `EXPO_PUBLIC_*` as the builds, and a
+Linux checkout gives the fingerprint the builds have (a Windows checkout with CRLF files may not, and the update would
+reach no one). The script refuses a bundle whose `EXPO_PUBLIC_CONVEX_URL` is not the backend it publishes to.
 
-**Development is unchanged.** `npx expo start`, dev clients and the web never use EAS Update: a dev client loads from
-Metro, and the web serves the newest bundle on every load. Updates only reach `preview` and `production` builds. To
-try an update before users get it: `eas update --channel preview`, open a preview build twice.
+**TestFlight builds** are `preview` builds (Release iOS with channel `preview`); update them with the Update workflow on
+`preview`. A production update does not reach them.
 
-**Rolling back:** `eas update:rollback`, or publish the previous commit again. A bad update reaches people on their next
-cold start, so keep updates small and check them on the preview channel first.
+**Development is unchanged.** `npx expo start`, dev clients and the web never use updates: a dev client loads from
+Metro, and the web serves the newest bundle on every load. To try an update before users get it: publish to `preview`,
+open a preview build twice.
+
+**Rolling back:** the Update workflow with `rollback` ticked. The update before the bad one goes out again under a new
+id (a build only takes an update newer than what it runs); with none before it, builds that downloaded the bad one go
+back to the bundle inside them. Rolling back again goes one further. A bad update reaches people on their next cold
+start, so keep updates small and check them on `preview` first.
+
+**Builds from before 1.69.2** were made by EAS and still ask Expo's server (`u.expo.dev`) and register Expo push tokens.
+Until none of them is in use: keep the Expo project and `eas.json`, the backend keeps sending Expo tokens through Expo's
+push service, and a JS fix that must reach those builds also needs `eas update` as before. Then delete `eas.json` and
+`extra.eas` from `app.json`.
 
 ## 4. Version numbers (semver)
 
@@ -79,9 +101,9 @@ assets, native config) bumps it in the same commit; docs, scripts and `graphify-
 | PATCH | Fixes, polish, copy, performance, internal changes |
 
 Several changes before a release: bump once per commit anyway; the release carries the highest. A JS-only release
-(EAS Update) does not change the version the stores show: that stays the one of the binary. The version is not part of
-the native fingerprint, so a bump never cuts a build off from its updates. Build numbers count up by themselves
-(`appVersionSource: remote` in `eas.json`).
+(an update) does not change the version the stores show: that stays the one of the binary. The version and the build
+number are not part of the native fingerprint, so a bump never cuts a build off from its updates. Build numbers count
+up by themselves (§3).
 
 Android builds exclude `expo-maps` from autolinking (`expo.autolinking` in `package.json`; Android draws its map with MapLibre). The manifest, favicon and notification icons come from `scripts/brand-assets.mjs`; `postinstall` copies `maplibre-gl.css` and the worker into `public/` for the web map.
 
@@ -97,6 +119,6 @@ API of the last release. Breaking changes fail it (exit 1); new functions and op
 
 - Admin-only modules (`admin`, `adminContent`, `inbox`, `adminSearch`, `digest`, `replies`) may break: only admins call them and admins update. The check lists such changes as "(admin only)". A function anyone else can call never goes into one of these files.
 - `npm run deploy:backend` runs the check before `npx convex deploy`.
-- After each app release (store build or EAS Update to production): `npm run api:save` and commit the baseline. Until
+- After each app release (store build or update to production): `npm run api:save` and commit the baseline. Until
   then the baseline is what the oldest supported build may call.
 - Not checked yet: return values. Removing a returned field is still on you.

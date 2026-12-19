@@ -81,14 +81,16 @@ const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${Stri
 /**
  * A week in OpenStreetMap's syntax ("Mo-Th off; Fr,Sa 23:00-05:00; Su off"): how a found place's hours stand on its
  * card in Funde, the same as OpenStreetMap's (older builds show it too). Equal days next to each other share a rule.
+ * `unset` days (a holiday's note stands in for them) read "unknown": OSM's word, and `parseOpeningHours` takes none of it.
  */
-export function osmHoursOf(week: Range[][]) {
-  const text = (ranges: Range[]) => (ranges.length === 0 ? 'off' : ranges.map((r) => `${hm(r.from)}-${r.to === 0 ? '24:00' : hm(r.to)}`).join(','));
+export function osmHoursOf(week: Range[][], unset: number[] = []) {
+  const hours = (ranges: Range[]) => (ranges.length === 0 ? 'off' : ranges.map((r) => `${hm(r.from)}-${r.to === 0 ? '24:00' : hm(r.to)}`).join(','));
+  const text = (ranges: Range[], day: number) => (unset.includes(day) ? 'unknown' : hours(ranges));
   const rules: { from: number; to: number; text: string }[] = [];
   week.forEach((ranges, day) => {
     const last = rules[rules.length - 1];
-    if (last && last.text === text(ranges) && last.to === day - 1) last.to = day;
-    else rules.push({ from: day, to: day, text: text(ranges) });
+    if (last && last.text === text(ranges, day) && last.to === day - 1) last.to = day;
+    else rules.push({ from: day, to: day, text: text(ranges, day) });
   });
   return rules.map((r) => `${OSM_DAYS[r.from]}${r.to > r.from ? `${r.to === r.from + 1 ? ',' : '-'}${OSM_DAYS[r.to]}` : ''} ${r.text}`).join('; ');
 }

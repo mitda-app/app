@@ -10,6 +10,8 @@ export type HeimwegState = {
   walkMin: number;
   status: 'ok' | 'changed' | 'gone'; // gone: nothing tonight; departs/leaveAt are then the first morning connection
   live: boolean; // uses real-time data
+  final?: true; // the night's last one
+  was?: number; // ms epoch: the departure shown before the change
 };
 export type HeimwegAttributes = { title: string /* event or place name */; home: string /* home label, stays on device */ };
 
@@ -36,10 +38,12 @@ export const STORE_KEY = 'mitda.heimweg';
 const END_AFTER_MS = 2 * MIN;
 
 /** The strings the native layouts need, by key in src/i18n/live.ts. */
-const LABEL_KEYS = ['name', 'leaveIn', 'leaveNow', 'departsIn', 'from', 'walk', 'live', 'changed', 'gone', 'firstMorning'] as const;
+const LABEL_KEYS = ['name', 'leaveIn', 'leaveNow', 'departsIn', 'departure', 'from', 'walk', 'walkTo', 'live', 'final', 'changed', 'gone', 'firstMorning', 'taxi', 'arrive'] as const;
 export type Labels = Record<(typeof LABEL_KEYS)[number], string>;
-export const labels = (t: (key: string) => string): Labels =>
-  Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`live.${k}`)])) as Labels;
+/** The layout fills these in itself, so they pass through the translation untouched (without them i18n writes '[missing ... value]'). */
+export const KEEP = { min: '%{min}', stop: '%{stop}', n: '%{n}', total: '%{total}', name: '%{name}' };
+export const labels = (t: (key: string, vars?: Record<string, string>) => string): Labels =>
+  Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`live.${k}`, KEEP)])) as Labels;
 
 /** When the surface should be gone: shortly after the departure. */
 export const endsAt = (s: HeimwegState) => s.departs + END_AFTER_MS;
@@ -53,7 +57,17 @@ export function parseState(x: unknown): HeimwegState | null {
   if (!num(s.departs) || !num(s.leaveAt) || !num(s.walkMin) || (s.leaveAt as number) > (s.departs as number)) return null;
   if (typeof s.stop !== 'string' || typeof s.lines !== 'string' || typeof s.live !== 'boolean') return null;
   if (s.status !== 'ok' && s.status !== 'changed' && s.status !== 'gone') return null;
-  return { departs: s.departs as number, leaveAt: s.leaveAt as number, stop: s.stop, lines: s.lines, walkMin: s.walkMin as number, status: s.status, live: s.live };
+  return {
+    departs: s.departs as number,
+    leaveAt: s.leaveAt as number,
+    stop: s.stop,
+    lines: s.lines,
+    walkMin: s.walkMin as number,
+    status: s.status,
+    live: s.live,
+    ...(s.final === true ? { final: true as const } : {}),
+    ...(num(s.was) ? { was: s.was as number } : {}),
+  };
 }
 
 export function parseSaved(raw: string | null): Saved | null {
@@ -138,7 +152,7 @@ export function androidSpec(
       timeoutAt: Math.min(endsAt(s), now + HOUR),
     };
   }
-  const text = [s.lines, t('live.walk', { min: s.walkMin }), s.live ? t('live.live') : '', attrs.title].filter(Boolean).join(' · ');
+  const text = [s.lines, t('live.walk', { min: s.walkMin }), s.final ? t('live.final') : '', s.live ? t('live.live') : '', attrs.title].filter(Boolean).join(' · ');
   const go: NotificationSpec = { ...base, title: t('live.leaveNowTitle', { dep }), text, sub: t('live.departsIn'), when: s.departs, ongoing: true, timeoutAt: endsAt(s) };
   if (now >= s.leaveAt) return go;
   return {
