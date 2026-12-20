@@ -1,0 +1,246 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kino, round 2: built on how people decide</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Kino, round 2, 2026-12-20. Owner on round 1: rework with psychological design and behaviour principles, design first. Real feed data (titles, times, runtimes, cast, week in cinema, Kinotag) of Mon 21.12., drawn at 17:55. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.66);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--red:#C8102E;
+     font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* shared parts, as in mein-place-rework.html */
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--plum);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px;overflow:hidden;text-overflow:ellipsis}
+  .r>.ic.ch{color:var(--l3);font-size:18px} .r.sel{background:var(--fill)}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .pic{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} .pic2{background:linear-gradient(135deg,#9DB8FF,#004AFD)} .pic3{background:linear-gradient(135deg,#FFE9A3,#D99A00)} .pic4{background:linear-gradient(135deg,#C6F0D6,#1F8F5F)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.deal{background:var(--plum);color:#fff}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px} .pill.rnd{width:40px;padding:0;justify-content:center}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip.on{background:var(--ink);color:#FFF0F8} .chip.ico{width:34px;padding:0;justify-content:center}
+  .empty{margin:0 14px;border-radius:24px;background:var(--sf);padding:18px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px} .empty img{width:84px;height:84px;object-fit:contain} .empty b{font-size:16.5px} .empty p{margin:0 0 10px;font-size:14px;color:var(--l2)}
+  .rm{text-align:center;color:var(--red);font-weight:600;font-size:14.5px;margin-top:14px}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:rgba(255,252,253,.94);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .sp{flex:1} .dock.two{flex-wrap:wrap} .dock.two .proof{width:100%;padding:0 2px 2px} .dock.two .pill:last-child{flex:1;justify-content:center}
+  .toast{position:absolute;height:50px;border-radius:99px;background:#fff;color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none;padding-left:14px}
+
+  /* guest parts */
+  .faces{display:inline-flex;flex:none} .faces i{width:24px;height:24px;border-radius:50%;border:2px solid var(--flamingo);margin-left:-7px;display:block} .faces i:first-child{margin-left:0}
+  .f1{background:radial-gradient(circle at 40% 35%,#FF8A4C,#E8591C)} .f2{background:radial-gradient(circle at 40% 35%,#FFD84C,#D99A00)} .f3{background:radial-gradient(circle at 40% 35%,#4CC98A,#1F8F5F)}
+  .proof{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--l2);min-width:0} .proof span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden;position:relative} .card .im{height:132px} .card .bo{padding:11px 14px 13px} .card b{font-size:17px;line-height:1.2;display:block} .card .me{font-size:13.5px;color:var(--l2);margin-top:2px}
+  .card .plus{position:absolute;right:12px;bottom:14px;width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 6px rgba(42,10,30,.12)}
+  .hem{background:var(--plum);color:#fff;padding:8px 14px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px} .hem b{font:800 15px Unbounded,system-ui;display:inline}
+  .rail2{display:flex;gap:10px;margin:0 14px;overflow:hidden} .rail2 .card{margin:0;width:190px;flex:none} .rail2 .card .im{height:104px} .rail2 .card b{font-size:15px}
+  .wel{margin:14px 14px 0;border-radius:28px;background:linear-gradient(150deg,#FAC7E1 30%,#D98BB6);padding:14px 16px 16px;position:relative} .wel .bl{display:flex;height:58px;margin-left:-4px} .wel .bl img{width:58px;height:58px;object-fit:contain;margin-right:-8px} .wel .bl img:nth-child(2){transform:scale(1.2)} .wel .ey{font-size:13px;color:var(--l2);margin-top:8px} .wel h5,.wel .wh{font:800 21px/1.08 Unbounded,system-ui;letter-spacing:-.02em;margin:2px 0 10px} .wel .x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.55);display:grid;place-items:center} .wel .x .ic{font-size:18px} .wel .s3{display:flex;gap:6px} .wel .s3 div{flex:1;border-radius:14px;background:rgba(255,255,255,.5);padding:8px 4px 7px;text-align:center;font-size:12px;font-weight:600;line-height:1.2} .wel .s3 .ic{display:block;font-size:20px;margin:0 auto 3px} .wel .go{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;line-height:1.3;color:var(--l2)} .wel .go span:first-child{flex:1}
+  .story{margin:14px 14px 0;border-radius:24px;background:linear-gradient(160deg,#FAC7E1,#E9A3C9);padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px} .story img{width:44px;height:44px;object-fit:contain;flex:none} .story div{flex:1;min-width:0;font-size:13.5px;line-height:1.3} .story b{display:block;font-size:15px}
+  .tray{position:absolute;left:10px;right:10px;bottom:80px;height:54px;border-radius:27px;background:var(--ink);color:#FFF0F8;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.25)} .tray small{display:block;font-weight:500;font-size:12px;opacity:.75} .tray .sp{flex:1}
+  .trk{display:flex;gap:4px} .trk i{width:22px;height:6px;border-radius:3px;background:rgba(255,240,248,.28);display:block} .trk i.on{background:#FAC7E1} .trk.dk i{background:var(--fill)} .trk.dk i.on{background:var(--plum)}
+  .hero{height:150px;position:relative} .hero .gb{position:absolute;top:14px} .tb{background:#FFE9A3;padding:14px 16px 16px} .tb .ey{font-size:13.5px;color:var(--l2)} .tb h3{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;margin:5px 0 8px} .tb .me{font-size:17px;font-weight:700;line-height:1.25} .tb .proof{margin-top:9px;--flamingo:#FFE9A3}
+  .qa4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 14px 0} .qa4 div{background:var(--sf);border-radius:16px;padding:9px 4px;text-align:center;font-size:12px;font-weight:600} .qa4 .ic{display:block;margin:0 auto 3px;font-size:22px}
+  .deal{margin:0 14px;border-radius:24px;overflow:hidden;background:var(--sf)} .deal .top{background:var(--plum);color:#fff;padding:12px 14px} .deal .top b{font:800 17px Unbounded,system-ui;display:block} .deal .top small{font-size:13px;opacity:.9} .deal .lad{padding:11px 14px 13px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .web{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--sep);font:800 17px Unbounded,system-ui;letter-spacing:-.03em} .web img{width:24px;height:24px} .web .sp{flex:1} .web .pill{height:34px;font:700 13.5px system-ui;letter-spacing:0}
+  .foot{border-top:1px solid var(--sep);padding:14px 16px;font-size:12.5px;color:var(--l2);display:flex;gap:14px;align-items:center} .foot b{font:800 14px Unbounded,system-ui;color:var(--label);letter-spacing:-.03em}
+
+  /* phone */
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:150px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center;position:relative} .gb.act{background:var(--blue);color:#fff}
+  .ts{position:absolute;right:10px;bottom:10px;width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;place-items:center} .ts .ic{font-size:25px}
+  .tabs{position:absolute;left:10px;right:80px;bottom:10px;height:62px;border-radius:31px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-size:11px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:48px;padding:2px 0}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 18px} .sheet .grp{margin:0 0 12px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 2px 6px}
+  .note{font-size:13px;color:var(--l2);margin:0 2px 12px;line-height:1.4}
+
+  /* desk: drawn at 1040, shrunk to fit the chat, full size in a wide window */
+  .desk{width:1040px;height:680px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:200px 380px 1fr;position:relative}
+  @media (min-width:1100px){.desk{zoom:1}}
+  .rail{background:var(--sf);padding:16px 10px;display:flex;flex-direction:column;gap:2px} .rail .wm{font:800 19px Unbounded,system-ui;letter-spacing:-.03em;padding:2px 10px 14px;display:flex;align-items:center;gap:8px} .rail .wm img{width:26px;height:26px}
+  .rail .se{height:38px;border-radius:99px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:14px;margin-bottom:12px}
+  .rail a{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:14px;font-weight:600;font-size:14.5px;color:var(--l2)} .rail a.on{background:var(--ink);color:#FFF0F8} .rail a u{margin-left:auto;text-decoration:none;min-width:22px;height:22px;border-radius:11px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .rail .gap{flex:1}
+  .rail .mini{border-radius:18px;background:var(--ink);color:#FFF0F8;padding:11px 12px;font-size:13px;font-weight:700;margin-bottom:8px} .rail .mini small{display:block;font-weight:500;opacity:.75;margin:1px 0 8px}
+  .rail .get{border-radius:18px;background:#fff;padding:11px 12px;font-size:12.5px;color:var(--l2);line-height:1.35} .rail .get b{display:block;color:var(--label);font-size:13.5px}
+  .list{border-right:1px solid var(--sep);overflow:hidden;position:relative} .list .disp{padding-top:22px}
+  .pane{position:relative;overflow:hidden} .pane .in{max-width:620px;margin:0 auto;padding-bottom:90px}
+  .pane .hero{height:130px;margin:14px 14px 0;border-radius:24px} .pane .tb{margin:0 14px;border-radius:0 0 24px 24px} .pane .hero{border-radius:24px 24px 0 0}
+  .wide{grid-template-columns:1fr;grid-template-rows:auto 1fr auto} .wide .web{height:60px;padding:0 max(24px,calc(50% - 470px))} .wide .foot{padding:14px max(24px,calc(50% - 470px))}
+  .wide .body{display:grid;grid-template-columns:1fr 330px;gap:22px;max-width:940px;width:100%;margin:0 auto;padding:18px 0 0;overflow:hidden} .wide .body .grp,.wide .body .deal,.wide .body .qa4{margin-left:0;margin-right:0} .wide .body .h{margin-left:2px}
+  .side{border-radius:24px;background:var(--sf);padding:14px;align-self:start} .side .pill{margin-top:8px}
+
+  /* one of each */
+  .kit{max-width:692px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border-radius:22px;background:var(--bg);color:var(--label);border:1px solid var(--sep);padding:14px 0 16px} .box .grp,.box .empty{margin-left:12px;margin-right:12px}
+  .box h4,.box h3{font:700 12.5px system-ui;margin:0 14px 10px;color:var(--l2)} .box h4 b{color:var(--label)}
+  .old{margin:0 12px 10px;display:flex;flex-direction:column;gap:5px} .old div{display:flex;align-items:center;gap:8px;min-height:32px;border-radius:11px;background:var(--sf);padding:4px 10px;font-size:12.5px;color:var(--l2)} .old .ic{font-size:16px}
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{font-weight:600;width:24%} table.v td:nth-child(2){color:var(--muted-foreground,color-mix(in srgb,CanvasText 62%,Canvas));width:34%}
+  @media (max-width:700px){.kit{grid-template-columns:1fr}}
+
+  /* Pläne parts */
+  .me{font-size:13px;color:var(--l2)}
+  .vc{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .vh{display:flex;align-items:center;gap:8px;padding:12px 12px 6px 14px} .vh .me{flex:1}
+  .opt{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 10px} .opt .tx{flex:1;min-width:0;font-weight:600;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .opt small{display:block;font-weight:400;font-size:13px;color:var(--l2)} .opt .t{width:42px;height:42px;border-radius:12px}
+  .vf{display:flex;align-items:center;gap:8px;border-top:1px solid var(--sep);padding:8px 10px 8px 14px;min-height:56px} .vf .sp{flex:1}
+  .chip.sm{height:30px;padding:0 11px;font-size:13px;background:var(--fill)} .chip.sm.on{background:var(--ink);color:#FFF0F8}
+  .bd.act{background:var(--ink);color:#FFF0F8}
+  .rate{display:flex;gap:6px;padding:4px 12px 12px 68px} .rate span{height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-weight:600;font-size:13px;display:inline-flex;align-items:center}
+  .stub{line-height:1.05}
+
+  .pa{margin:14px 14px 0;border-radius:24px;background:linear-gradient(160deg,#FAC7E1,#E9A3C9);padding:14px 16px 16px} .pa img{width:56px;height:56px;object-fit:contain;display:block} .pa h3{font:800 20px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:8px 0 4px} .pa p{margin:0 0 12px;font-size:14px;line-height:1.4;color:var(--l2)}
+  .msg{margin:14px 14px 0;display:flex;gap:12px;align-items:center} .msg img{width:56px;height:56px;object-fit:contain;flex:none} .msg div{font-size:14px;line-height:1.4;color:var(--l2)} .msg b{display:block;color:var(--label);font-size:16px}
+  .pl{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 6px rgba(42,10,30,.12);flex:none} .pl .ic{font-size:20px}
+
+  /* Kino parts */
+  .post{width:46px;height:66px;border-radius:10px;flex:none}
+  .fr{padding:11px 14px 12px 10px;display:flex;gap:12px;position:relative} .fr+.fr::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .fr .tx{flex:1;min-width:0} .fr .tx b{display:block;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .fr .tx small{display:block;font-size:13px;color:var(--l2);margin-top:1px}
+  .tms{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px} .tm{height:30px;padding:0 10px;border-radius:99px;background:#fff;font-weight:700;font-size:13.5px;display:inline-flex;align-items:center;gap:4px;box-shadow:0 0 0 1px var(--sep) inset} .tm.gone{background:none;color:var(--l2);box-shadow:none;text-decoration:line-through;font-weight:600} .tm u{text-decoration:none;font-size:11px;font-weight:800;padding:1px 5px;border-radius:6px;background:var(--fill)} .tm.on{background:var(--ink);color:#FFF0F8;box-shadow:none} .tm.on u{background:rgba(255,240,248,.2)}
+  .fk{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:5px;background:var(--fill);color:var(--label);margin-left:2px;vertical-align:1px}
+  .prail{display:flex;gap:10px;margin:0 14px;overflow:hidden} .pc{width:104px;flex:none} .pc .post{width:104px;height:150px;border-radius:16px} .pc b{display:block;font-size:13.5px;line-height:1.2;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .pc small{display:block;font-size:12.5px;color:var(--l2)}
+  .k1{background:linear-gradient(160deg,#D99A00,#5A2A00)} .k2{background:linear-gradient(160deg,#5A6BFF,#120A3A)} .k3{background:linear-gradient(160deg,#9DE0FF,#1F6FB0)} .k4{background:linear-gradient(160deg,#C8102E,#2A0A1E)} .k5{background:linear-gradient(160deg,#FFE9A3,#E8591C)} .k6{background:linear-gradient(160deg,#C6F0D6,#1F8F5F)}
+  .sub{display:block;font-size:12.5px;color:var(--l2);font-weight:600}
+
+  .tm.nx{background:var(--ink);color:#FFF0F8;box-shadow:none}
+  .pc{position:relative} .nw{position:absolute;left:7px;top:7px;height:20px;padding:0 7px;border-radius:99px;background:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center}
+  .pc .proof{margin-top:3px;font-size:12px} .pc .faces i{width:18px;height:18px;margin-left:-6px}
+  .post.l{width:58px;height:84px;border-radius:12px}
+  .fr .proof{margin-top:5px;font-size:12.5px} .fr .faces i{width:20px;height:20px;border-color:var(--sf)}
+  .soon{color:var(--plum);font-weight:700}
+  .tl .r{min-height:56px} .tl .r .tx{line-height:1.3} .tl .stub{color:var(--label)} .tl .r.film{background:var(--fill)}
+  .tl .r .hem2{display:inline-flex;align-items:center;gap:5px;margin-top:4px;height:22px;padding:0 8px;border-radius:99px;background:var(--plum);color:#fff;font-size:12px;font-weight:700} .hem2 b{font:800 12.5px Unbounded,system-ui}
+  .pick{display:flex;gap:6px;margin:0 2px 12px;align-items:center;font-size:13px;color:var(--l2);font-weight:600} .pick .chip{height:32px;font-size:13.5px}
+  .row2{display:flex;gap:8px} .row2 .pill.q{flex:none}
+  .vo{display:flex;align-items:center;gap:12px;padding:12px 14px;position:relative} .vo+.vo::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)} .vo .tx{flex:1} .vo .tx b{font:800 22px Unbounded,system-ui;letter-spacing:-.02em;display:block} .vo .tx small{font-size:13px;color:var(--l2)} .vo.on{background:var(--fill)}
+  .ck{width:28px;height:28px;border-radius:50%;border:2px solid var(--l3);flex:none} .ck.on{background:var(--ink);border-color:var(--ink);display:grid;place-items:center;color:#FFF0F8} .ck.on .ic{font-size:18px}
+  .facts{display:flex;gap:6px;margin:12px 14px 0;flex-wrap:wrap} .facts span{height:32px;padding:0 11px;border-radius:99px;background:var(--sf);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:5px} .facts .ic{font-size:17px}
+  table.v td:first-child{width:22%} table.v td:nth-child(2){width:40%}
+</style>
+<div class="m" style="max-width:1080px;margin:0 auto;padding:8px 8px 40px">
+<h2 class="sec">Kino, round 2: from "what's on" to "our evening"</h2>
+<p class="lead">Round 1 answered <b>what's on</b>. People don't go to the cinema to look at a list. They go <b>with someone</b>, it's <b>one part of an evening</b>, and the hard part is agreeing on a time. So round 2 cuts what you have to weigh, shows what others already want, draws the whole evening before it happens, and lets the group pick the time. The film data is real, from the feed: titles, times, runtimes, cast, the film's week in cinema, the Kinotag. Friends, bars and trains are samples. Monday 21.12., 17:55.</p>
+
+<div class="rowx">
+ <div class="col"><p class="cap"><b>1 · Entdecken</b> · few, ranked, close in time</p>
+ <div class="ph"><div class="scr"><div class="bar"></div><div class="disp">Heute Abend.</div>
+  <div class="chips"><span class="chip ico"><span class="ic">tune</span></span><span class="chip ico"><span class="ic">location_on</span></span><span class="chip on">Heute</span><span class="chip">Morgen</span><span class="chip">Wochenende</span></div>
+  <div class="h">Im Kino <span class="bd live" style="font:700 12px system-ui">Heute Kinotag</span><small>Alle 12</small></div>
+  <div class="prail">
+   <div class="pc"><div class="post k1"></div><span class="nw">Neu</span><b>Dune: Part Three</b><small><span class="soon">in 45 Min</span> · 18:40</small><div class="proof"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Lena, Max</span></div></div>
+   <div class="pc"><div class="post k4"></div><span class="nw">Neu</span><b>Avengers: Doomsday</b><small>19:00 · 20:00</small></div>
+   <div class="pc"><div class="post k5"></div><b>Der perfekte Urlaub</b><small>20:10</small></div>
+  </div>
+  <div class="h">Jetzt gleich</div>
+  <div class="card"><div class="im k2" style="height:84px"></div><div class="bo"><b>OV-Sneak-Preview<span class="sub">Das Original</span></b><div class="me">20:15 · CineStar Am Roten Turm</div></div><div class="plus"><span class="ic">add</span></div></div>
+ </div><div class="tabs"><div class="on"><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+ <p class="fx"><b>Choice overload:</b> three posters, ranked by the feed's own ranking (your interests, your age, friends), not all twelve. <b>Recognition over recall:</b> the poster is the film; you know Dune before you read it. <b>Temporal proximity:</b> "in 45 Min" for the next start only, because a near time reads as a real option and a clock time doesn't. <b>Social proof</b>, real only: faces when friends of yours saved the film. <b>"Neu"</b> is the film's first week in the feed. "Heute Kinotag" shows only on CineStar's cheap day: a true gain, said once.</p></div>
+
+ <div class="col"><p class="cap"><b>2 · Kino</b> · by mood, only what's still ahead</p>
+ <div class="ph"><div class="scr"><div class="bar"><span class="gb"><span class="ic">chevron_left</span></span><span class="sp"></span><b>Kino</b><span class="sp"></span><span style="width:40px"></span></div>
+  <div class="chips" style="margin-top:6px"><span class="chip on">Heute</span><span class="chip">Di.</span><span class="chip">Mi.</span><span class="chip">Do.</span><span class="chip">Fr.</span></div>
+  <div class="chips" style="margin-top:8px"><span class="chip sm on">Alle</span><span class="chip sm">Was Großes</span><span class="chip sm">Zum Lachen</span><span class="chip sm">Mit Kindern</span><span class="chip sm">Original</span></div>
+  <div class="grp" style="margin-top:16px">
+   <div class="fr"><div class="post l k1"></div><div class="tx"><b>Dune: Part Three</b><small>2 Std. 31 · ab 12 · mit Zendaya</small><div class="proof"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Lena und Max wollen rein</span></div><div class="tms"><span class="tm nx">18:40</span><span class="tm">19:30</span><span class="tm">19:50 <u>OV</u></span></div></div></div>
+   <div class="fr"><div class="post l k4"></div><div class="tx"><b>Avengers: Doomsday</b><small>2 Std. 31 · ab 12 · mit Robert Downey Jr.</small><div class="tms"><span class="tm">19:00</span><span class="tm">20:00</span><span class="tm">20:20 <u>OV</u></span></div></div></div>
+   <div class="fr"><div class="post l k5"></div><div class="tx"><b>Der perfekte Urlaub</b><small>1 Std. 57 · ab 12 · mit Elyas M'Barek</small><div class="tms"><span class="tm">20:10</span></div></div></div>
+   <div class="fr"><div class="post l k3"></div><div class="tx"><b>Ebenezer</b><small>1 Std. 56 · ab 12 · mit Johnny Depp</small><div class="tms"><span class="tm">19:20</span></div></div></div>
+  </div>
+ </div></div>
+ <p class="fx"><b>Jobs, not genres:</b> the chips say what the evening is for ("Was Großes", "Zum Lachen", "Mit Kindern"), mapped from the feed's genres and age. <b>Less to weigh:</b> times that are gone are not shown at all; round 1 struck them through, which is noise. <b>Concrete cues</b> for the choice: length and one known face from the cast, because "2 Std. 31" decides more evenings than "Science Fiction". The next start is ink, so the eye lands on the default.</p></div>
+
+ <div class="col"><p class="cap"><b>3 · A time tapped</b> · the whole evening, before it happens</p>
+ <div class="ph"><div class="scr"><div class="bar"><span class="gb"><span class="ic">chevron_left</span></span><span class="sp"></span><b>Kino</b><span class="sp"></span><span style="width:40px"></span></div></div><div class="dim"></div>
+ <div class="sheet"><div class="grab"></div>
+  <div class="sh">Dein Abend mit Dune</div><div class="note">Ende und Wege sind geschätzt.</div>
+  <div class="grp tl">
+   <div class="r"><div class="stub">18:28</div><div class="tx">Los<small>12 Min zu Fuß zum Roten Turm</small></div></div>
+   <div class="r film"><div class="stub">18:40</div><div class="tx">Dune: Part Three<small>Erst Werbung, Ende ca. 21:30 Uhr</small></div></div>
+   <div class="r"><div class="stub">21:35</div><div class="tx">Danach: Satir<small>3 Min · offen bis 1 Uhr</small><span class="hem2"><b>4+</b>Eintritt frei</span></div><span class="ic ch">swap_horiz</span></div>
+   <div class="r"><div class="stub">0:12</div><div class="tx">Letzte Bahn heim<small>Linie 5 ab Zentralhaltestelle</small></div></div>
+  </div>
+  <div class="pick">Zur Wahl:<span class="chip sm on">18:40</span><span class="chip sm on">19:30</span><span class="chip sm">19:50 OV</span></div>
+  <div class="row2"><span class="pill q"><span class="ic">confirmation_number</span>Tickets</span><span class="pill" style="flex:1;justify-content:center"><span class="ic">ios_share</span>Wer ist mitda?</span></div>
+ </div></div>
+ <p class="fx"><b>Implementation intention:</b> a plan with a when and a where gets done; so the sheet draws the evening, from leaving to the last train home. <b>Ambiguity aversion:</b> "Ende ca. 21:30" (runtime plus the usual 20 minutes of ads) answers the question that stops people. <b>One evening, not one film:</b> the bar next door comes with its group deal, which is how a cinema night feeds the deals. ⇄ swaps it. <b>Default:</b> the next two times are already up for the vote, so the group settles it in one round.</p></div>
+</div>
+
+<div class="rowx" style="margin-top:26px">
+ <div class="col"><p class="cap"><b>4 · What the friends get</b> · the vote, from the link, no app</p>
+ <div class="ph"><div class="scr" style="padding-bottom:110px">
+  <div class="web"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheeky-blob.png" alt="">mitda<span class="sp"></span></div>
+  <div style="display:flex;gap:14px;align-items:center;padding:18px 16px 4px"><div class="post k1" style="width:70px;height:100px;border-radius:14px"></div><div><div class="me" style="font-size:13.5px">Felix fragt</div><div class="sh" style="margin:2px 0 0;font-size:21px">Dune heute. Wann?</div></div></div>
+  <div class="proof" style="padding:6px 16px 12px"><span class="faces"><i class="f1"></i><i class="f3"></i></span><span>Lena und Max sind dabei</span></div>
+  <div class="grp">
+   <div class="vo on"><span class="ck on"><span class="ic">check</span></span><div class="tx"><b>18:40</b><small>Ende ca. 21:30 · danach Satir</small></div><span class="faces"><i class="f1"></i></span></div>
+   <div class="vo"><span class="ck"></span><div class="tx"><b>19:30</b><small>Ende ca. 22:20</small></div><span class="faces"><i class="f3"></i></span></div>
+  </div>
+  <div class="note" style="margin:12px 16px 0">Tickets holt jede:r selbst. Steht die Zeit, kommt der Link dazu.</div>
+ </div><div class="dock"><span class="proof"><span>Gleichstand. Du entscheidest.</span></span><span class="sp"></span><span class="pill">Abschicken</span></div></div>
+ <p class="fx"><b>Endowed progress and social proof:</b> two friends are in before you open it, so you join something already going, not start it. <b>Pivotality:</b> "Deine Stimme entscheidet" shows only on a real tie. Each time carries its own end and what comes after, so you compare evenings, not times. Who buys the tickets is said up front, the open question that ends most group plans in the chat.</p></div>
+
+ <div class="col"><p class="cap"><b>5 · The cinema's page</b> · the place as a way into the evening</p>
+ <div class="ph"><div class="scr" style="padding-bottom:40px">
+  <div class="hero pic2" style="height:120px"><span class="gb" style="left:14px"><span class="ic">chevron_left</span></span></div>
+  <div class="tb" style="background:#C9D8FF"><div class="ey">Kino · Innenstadt</div><h3>CineStar Am Roten Turm</h3><div class="me" style="font-size:15px;font-weight:600">Nächster Film um 18:40 Uhr</div></div>
+  <div class="facts"><span><span class="ic">sell</span>Montags Kinotag</span><span><span class="ic">directions_walk</span>12 Min</span><span><span class="ic">accessible</span>Barrierefrei</span></div>
+  <div class="h">Läuft heute <small>Alle 12</small></div>
+  <div class="grp">
+   <div class="fr"><div class="post k1"></div><div class="tx"><b>Dune: Part Three</b><small>2 Std. 31 · ab 12</small><div class="tms"><span class="tm nx">18:40</span><span class="tm">19:30</span><span class="tm">19:50 <u>OV</u></span></div></div></div>
+   <div class="fr"><div class="post k4"></div><div class="tx"><b>Avengers: Doomsday</b><small>2 Std. 31 · ab 12</small><div class="tms"><span class="tm">19:00</span><span class="tm">20:00</span></div></div></div>
+  </div>
+  <div class="h">Danach, ums Eck</div>
+  <div class="rail2"><div class="card"><div class="im pic2"></div><div class="bo"><b>Satir</b><div class="me">3 Min · bis 1 Uhr</div></div><div class="hem"><b>4+</b>Eintritt frei</div></div><div class="card"><div class="im pic"></div><div class="bo"><b>Maroon Bar</b><div class="me">5 Min · bis 1 Uhr</div></div><div class="hem"><b>4+</b>Runde Shots</div></div></div>
+ </div></div>
+ <p class="fx">The head says the one thing that matters now, the next start. The facts are what decides a cinema: its cheap day, the way there, access (the feed marks barrier-free showings). <b>"Danach, ums Eck"</b> turns the cinema into the first stop of an evening and gives the bars around it a reason to run a deal.</p></div>
+
+ <div class="col"><p class="cap"><b>6 · The morning after</b> · how it ends is what's remembered</p>
+ <div class="ph"><div class="scr"><div class="bar"></div><div class="disp">Pläne</div>
+  <div class="vc" style="margin-top:14px"><div class="vh"><div class="post k1" style="width:42px;height:60px;border-radius:9px"></div><div style="flex:1"><b style="font-size:16px">Wie war Dune?</b><div class="me">Gestern mit Lena und Max</div></div></div>
+   <div class="rate" style="padding-left:14px"><span>Super</span><span>Okay</span><span>Nicht so</span></div></div>
+  <div class="h">Läuft noch</div>
+  <div class="grp"><div class="fr"><div class="post k4"></div><div class="tx"><b>Avengers: Doomsday</b><small>Max will das auch sehen</small><div class="tms"><span class="tm">Mi. 19:00</span><span class="tm">Do. 20:00</span></div></div></div></div>
+ </div><div class="tabs"><div><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div class="on"><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+ <p class="fx"><b>Peak-end:</b> the night closes in the app with the "Wie war's?" card you already have, now with the poster and who was there. <b>The next evening</b> starts from the last one: a film a friend of yours still wants to see, with its times this week. No streak, no reminder that nags.</p></div>
+</div>
+
+<h2 class="sec">The principles, and where they act</h2>
+<table class="v" style="margin-top:10px">
+<tr><td>Choice overload</td><td>Three posters in Entdecken; mood chips; past times hidden.</td><td>Twelve films times five times is sixty options. Three posters are a choice.</td></tr>
+<tr><td>Recognition over recall</td><td>Big posters, one name from the cast.</td><td>Pictures are recognised faster than titles are read.</td></tr>
+<tr><td>Temporal proximity</td><td>"in 45 Min" on the next start only.</td><td>A near time feels doable; only one, so it doesn't become noise.</td></tr>
+<tr><td>Social proof</td><td>Faces of friends who saved a film, in the rail, list, vote.</td><td>Real friends only, never "312 Leute".</td></tr>
+<tr><td>Implementation intention</td><td>The evening timeline: leave, film, after, last train.</td><td>A when and a where turn "we should" into going.</td></tr>
+<tr><td>Ambiguity aversion</td><td>End times, ticket line on the vote.</td><td>The unknown end and "who buys?" stop most plans.</td></tr>
+<tr><td>Default effect</td><td>Next two times preset for the vote.</td><td>Easy to change, saves a round in the chat.</td></tr>
+<tr><td>Endowed progress</td><td>Friends' votes shown first on the vote page.</td><td>Joining beats starting.</td></tr>
+<tr><td>Framing as gain</td><td>"Heute Kinotag", only on that day.</td><td>A true saving, said once.</td></tr>
+<tr><td>Peak-end</td><td>"Wie war Dune?" next morning, then a film a friend still wants.</td><td>The end of one evening is the start of the next.</td></tr>
+</table>
+<p class="fx" style="max-width:692px;margin:10px auto 0"><b>Left out on purpose:</b> seat counts and "fast ausverkauft" (we don't know them, and pressure on a cinema ticket is cheap), countdowns, streaks, film descriptions (their texts aren't ours).</p>
+
+<h2 class="sec">What I need from you</h2>
+<table class="v" style="margin-top:10px">
+<tr><td>1 · Vote on times</td><td>The group votes between showings of one film (screens 3 and 4).</td><td>My pick. It's the hard part of going to the cinema together, and it needs a showing to be a plan item.</td></tr>
+<tr><td>2 · The evening sheet</td><td>Walk there, the bar after, the last train, in one sheet.</td><td>My pick. It uses what the app already knows (transit, places, deals). Without location it drops the walk.</td></tr>
+<tr><td>3 · Posters and cast</td><td>Posters copied to our server while the film runs; one cast name.</td><td>My pick. Both come from the feed.</td></tr>
+<tr><td>4 · Other cinemas</td><td>CineStar now; Metropol, Clubkino Siegmar and Weltecho stay with Funde.</td><td>My pick.</td></tr>
+</table>
+</div>

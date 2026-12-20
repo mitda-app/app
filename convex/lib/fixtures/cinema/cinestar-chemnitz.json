@@ -1,0 +1,859 @@
+[
+ {
+  "_type": "movie",
+  "id": 227586,
+  "cinema": 13,
+  "blockbuster": true,
+  "title": "Dune: Part Three",
+  "subtitle": "Science Fiction",
+  "hasTrailer": true,
+  "attributes": {
+   "0": "2D",
+   "1": "Flmzlg0200",
+   "2": "LANG_DE",
+   "3": "WoTaMoMi",
+   "4": "FSK_12",
+   "5": "BarrierFree",
+   "6": "Wheelchair",
+   "91": "AUDIO_OV",
+   "93": "LANG_EN",
+   "94": "OV"
+  },
+  "showtimes": [
+   {
+    "id": 4067324,
+    "name": "Dune: Part Three",
+    "cinema": 13,
+    "datetime": "2026-12-21 15:20 CET",
+    "emv": 184413,
+    "fsk": 12,
+    "systemId": "382242",
+    "system": "vista",
+    "show": 227586,
+    "attributes": [
+     "2D",
+     "Flmzlg0200",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 377
+   },
+   {
+    "id": 4067325,
+    "name": "Dune: Part Three",
+    "cinema": 13,
+    "datetime": "2026-12-21 18:40 CET",
+    "emv": 184413,
+    "fsk": 12,
+    "systemId": "382243",
+    "system": "vista",
+    "show": 227586,
+    "attributes": [
+     "2D",
+     "Flmzlg0200",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 377
+   },
+   {
+    "id": 4067326,
+    "name": "Dune: Part Three",
+    "cinema": 13,
+    "datetime": "2026-12-22 15:20 CET",
+    "emv": 184413,
+    "fsk": 12,
+    "systemId": "382256",
+    "system": "vista",
+    "show": 227586,
+    "attributes": [
+     "2D",
+     "Flmzlg0200",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 377
+   },
+   {
+    "id": 4067327,
+    "name": "Dune: Part Three",
+    "cinema": 13,
+    "datetime": "2026-12-22 18:40 CET",
+    "emv": 184413,
+    "fsk": 12,
+    "systemId": "382257",
+    "system": "vista",
+    "show": 227586,
+    "attributes": [
+     "2D",
+     "Flmzlg0200",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 377
+   },
+   {
+    "id": 4067328,
+    "name": "Dune: Part Three",
+    "cinema": 13,
+    "datetime": "2026-12-23 12:00 CET",
+    "emv": 184413,
+    "fsk": 12,
+    "systemId": "382269",
+    "system": "vista",
+    "show": 227586,
+    "attributes": [
+     "2D",
+     "Flmzlg0200",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 377
+   },
+   {
+    "id": 4067329,
+    "name": "Dune: Part Three",
+    "cinema": 13,
+    "datetime": "2026-12-23 15:20 CET",
+    "emv": 184413,
+    "fsk": 12,
+    "systemId": "382270",
+    "system": "vista",
+    "show": 227586,
+    "attributes": [
+     "2D",
+     "Flmzlg0200",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 377
+   }
+  ],
+  "date": "2026-12-17 00:00 CET",
+  "movie": 27143,
+  "genres": [
+   "Science Fiction"
+  ],
+  "relatedShows": [],
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media//filmbilder/d/dune-part-three/dune-part-three-54124437025e8be1c3c9180a08984cba_poster.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media//filmbilder/d/dune-part-three/dune-part-three-54124437025e8be1c3c9180a08984cba_poster.jpg",
+  "trailer": 9455,
+  "detailLink": "/chemnitz-kino-am-roten-turm/film/dune-part-three",
+  "startDate": "2026-12-17 00:00 CET",
+  "screeningWeek": 1,
+  "showtimeSchedules": [
+   {
+    "id": 1109,
+    "datetime": "2026-10-20 00:00 CEST",
+    "startDatetime": "2026-12-16 00:00 CET",
+    "endDatetime": "2026-12-23 23:59 CET",
+    "text": "Der Vorverkauf startet demnächst!",
+    "type": "hide_showtimes"
+   }
+  ],
+  "showtimeSchedule": null
+ },
+ {
+  "_type": "event",
+  "id": 218902,
+  "cinema": 13,
+  "blockbuster": false,
+  "title": "Live aus der MET: Wagner: Parsifal",
+  "subtitle": "Sondervorstellung",
+  "hasTrailer": false,
+  "attributes": [
+   "2D",
+   "Alt ConEFF",
+   "AUDIO_OmU",
+   "LANG_DE",
+   "SoVo",
+   "OV",
+   "OMU",
+   "SUBS",
+   "LANG_ALL",
+   "FSK_6",
+   "BarrierFree",
+   "Wheelchair",
+   "ET_SONDERVORSTELLUNG"
+  ],
+  "showtimes": [
+   {
+    "id": 3898863,
+    "name": "MET: Wagner: Parsifal (2027)(LIVE) - 05.06.2027 | 18:00 Uhr",
+    "cinema": 13,
+    "datetime": "2027-06-05 18:00 CEST",
+    "emv": 192065,
+    "fsk": 6,
+    "systemId": "370692",
+    "system": "vista",
+    "show": 218902,
+    "attributes": [
+     "2D",
+     "Alt ConEFF",
+     "AUDIO_OmU",
+     "LANG_DE",
+     "SoVo",
+     "OV",
+     "OMU",
+     "SUBS",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair",
+     "ET_SONDERVORSTELLUNG"
+    ],
+    "screen": 378
+   }
+  ],
+  "date": "2027-06-05 18:00 CEST",
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media//filmbilder/p/parsifal-wagner-met-2026-27/parsifal-wagner-met-2026-27-222ccad4a58e752367d4cf3fa8e0a3aa_poster.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media//filmbilder/p/parsifal-wagner-met-2026-27/parsifal-wagner-met-2026-27-222ccad4a58e752367d4cf3fa8e0a3aa_poster.jpg",
+  "event": 7424,
+  "movie": 30635,
+  "genres": [],
+  "detailLink": "/chemnitz-kino-am-roten-turm/veranstaltung-live-aus-der-met-wagner-parsifal",
+  "startDate": "2027-06-05 00:00 CEST",
+  "endDate": null
+ },
+ {
+  "_type": "movie",
+  "id": 230084,
+  "cinema": 13,
+  "blockbuster": false,
+  "title": "Ice Age: Am Siedepunkt",
+  "subtitle": "Trickfilm",
+  "hasTrailer": true,
+  "attributes": {
+   "0": "2D",
+   "1": "Flmzlg0100",
+   "2": "LANG_UK",
+   "3": "OV",
+   "4": "LANG_ALL",
+   "5": "FSK_6",
+   "6": "BarrierFree",
+   "7": "Wheelchair",
+   "34": "Happy Fami",
+   "53": "WoTaMoMi",
+   "79": "LANG_DE",
+   "166": "3D"
+  },
+  "showtimes": [
+   {
+    "id": 4104375,
+    "name": "Ice Age: Am Siedepunkt (ukr.)",
+    "cinema": 13,
+    "datetime": "2027-01-28 14:30 CET",
+    "emv": 189096,
+    "fsk": 6,
+    "systemId": "386607",
+    "system": "vista",
+    "show": 230084,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_UK",
+     "OV",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 378
+   },
+   {
+    "id": 4104376,
+    "name": "Ice Age: Am Siedepunkt (ukr.)",
+    "cinema": 13,
+    "datetime": "2027-01-29 14:30 CET",
+    "emv": 189096,
+    "fsk": 6,
+    "systemId": "386610",
+    "system": "vista",
+    "show": 230084,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_UK",
+     "OV",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 378
+   },
+   {
+    "id": 4104377,
+    "name": "Ice Age: Am Siedepunkt (ukr.)",
+    "cinema": 13,
+    "datetime": "2027-01-30 12:00 CET",
+    "emv": 189096,
+    "fsk": 6,
+    "systemId": "386619",
+    "system": "vista",
+    "show": 230084,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_UK",
+     "OV",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 378
+   },
+   {
+    "id": 4104378,
+    "name": "Ice Age: Am Siedepunkt (ukr.)",
+    "cinema": 13,
+    "datetime": "2027-01-30 14:30 CET",
+    "emv": 189096,
+    "fsk": 6,
+    "systemId": "386620",
+    "system": "vista",
+    "show": 230084,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_UK",
+     "OV",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 378
+   },
+   {
+    "id": 4104379,
+    "name": "Ice Age: Am Siedepunkt (ukr.)",
+    "cinema": 13,
+    "datetime": "2027-01-31 12:00 CET",
+    "emv": 189096,
+    "fsk": 6,
+    "systemId": "386629",
+    "system": "vista",
+    "show": 230084,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "Happy Fami",
+     "LANG_UK",
+     "OV",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 378
+   },
+   {
+    "id": 4104380,
+    "name": "Ice Age: Am Siedepunkt (ukr.)",
+    "cinema": 13,
+    "datetime": "2027-01-31 14:30 CET",
+    "emv": 189096,
+    "fsk": 6,
+    "systemId": "386630",
+    "system": "vista",
+    "show": 230084,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "Happy Fami",
+     "LANG_UK",
+     "OV",
+     "LANG_ALL",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 378
+   }
+  ],
+  "date": "2027-01-28 00:00 CET",
+  "movie": 29327,
+  "genres": [
+   "Trickfilm"
+  ],
+  "relatedShows": [],
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media//filmbilder/i/ice-age-am-siedepunkt/ice-age-am-siedepunkt-6102389614bb0adb7a93be20a0e3ef08_poster.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media//filmbilder/i/ice-age-am-siedepunkt/ice-age-am-siedepunkt-6102389614bb0adb7a93be20a0e3ef08_poster.jpg",
+  "trailer": 9486,
+  "detailLink": "/chemnitz-kino-am-roten-turm/film/ice-age-am-siedepunkt",
+  "startDate": "2027-01-28 00:00 CET",
+  "screeningWeek": 0,
+  "showtimeSchedules": [
+   {
+    "id": 1125,
+    "datetime": "2026-11-30 12:00 CET",
+    "startDatetime": null,
+    "endDatetime": null,
+    "text": "Der Vorverkauf startet am 30.11.26, 12 Uhr",
+    "type": "hide_showtimes"
+   }
+  ],
+  "showtimeSchedule": null
+ },
+ {
+  "_type": "movie",
+  "id": 231370,
+  "cinema": 13,
+  "blockbuster": false,
+  "title": "Der Kater mit Hut",
+  "subtitle": "Trickfilm",
+  "hasTrailer": true,
+  "attributes": [
+   "2D",
+   "Flmzlg0050",
+   "LANG_DE",
+   "WoTaMoMi",
+   "FSK_6",
+   "BarrierFree",
+   "Wheelchair"
+  ],
+  "showtimes": [
+   {
+    "id": 4129553,
+    "name": "Kater mit Hut",
+    "cinema": 13,
+    "datetime": "2026-12-21 14:10 CET",
+    "emv": 184404,
+    "fsk": 6,
+    "systemId": "388816",
+    "system": "vista",
+    "show": 231370,
+    "attributes": [
+     "2D",
+     "Flmzlg0050",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 375
+   },
+   {
+    "id": 4129556,
+    "name": "Kater mit Hut",
+    "cinema": 13,
+    "datetime": "2026-12-22 14:10 CET",
+    "emv": 184404,
+    "fsk": 6,
+    "systemId": "388817",
+    "system": "vista",
+    "show": 231370,
+    "attributes": [
+     "2D",
+     "Flmzlg0050",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 375
+   },
+   {
+    "id": 4129559,
+    "name": "Kater mit Hut",
+    "cinema": 13,
+    "datetime": "2026-12-23 11:30 CET",
+    "emv": 184404,
+    "fsk": 6,
+    "systemId": "388934",
+    "system": "vista",
+    "show": 231370,
+    "attributes": [
+     "2D",
+     "Flmzlg0050",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 375
+   },
+   {
+    "id": 4129560,
+    "name": "Kater mit Hut",
+    "cinema": 13,
+    "datetime": "2026-12-23 14:10 CET",
+    "emv": 184404,
+    "fsk": 6,
+    "systemId": "388935",
+    "system": "vista",
+    "show": 231370,
+    "attributes": [
+     "2D",
+     "Flmzlg0050",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_6",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 375
+   }
+  ],
+  "date": "2026-12-10 00:00 CET",
+  "movie": 27134,
+  "genres": [
+   "Trickfilm"
+  ],
+  "relatedShows": [],
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media//filmbilder/d/der-kater-mit-hut/der-kater-mit-hut-95e403f73977a4f48748eff3e471f358_poster.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media//filmbilder/d/der-kater-mit-hut/der-kater-mit-hut-95e403f73977a4f48748eff3e471f358_poster.jpg",
+  "trailer": 9386,
+  "detailLink": "/chemnitz-kino-am-roten-turm/film/der-kater-mit-hut",
+  "startDate": "2026-12-10 00:00 CET",
+  "screeningWeek": 2
+ },
+ {
+  "_type": "movie",
+  "id": 230938,
+  "cinema": 13,
+  "blockbuster": false,
+  "title": "Asterix und das Königreich Nubien",
+  "subtitle": "Abenteuer",
+  "hasTrailer": true,
+  "attributes": [
+   "2D",
+   "LANG_DE",
+   "WoTaMoMi",
+   "FSK_0",
+   "BarrierFree",
+   "Wheelchair"
+  ],
+  "showtimes": [
+   {
+    "id": 4129528,
+    "name": "Asterix und das Königreich Nubien",
+    "cinema": 13,
+    "datetime": "2026-12-21 17:30 CET",
+    "emv": 189799,
+    "fsk": 0,
+    "systemId": "388802",
+    "system": "vista",
+    "show": 230938,
+    "attributes": [
+     "2D",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_0",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 373
+   },
+   {
+    "id": 4129531,
+    "name": "Asterix und das Königreich Nubien",
+    "cinema": 13,
+    "datetime": "2026-12-22 17:30 CET",
+    "emv": 189799,
+    "fsk": 0,
+    "systemId": "388805",
+    "system": "vista",
+    "show": 230938,
+    "attributes": [
+     "2D",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_0",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 373
+   },
+   {
+    "id": 4129535,
+    "name": "Asterix und das Königreich Nubien",
+    "cinema": 13,
+    "datetime": "2026-12-23 17:30 CET",
+    "emv": 189799,
+    "fsk": 0,
+    "systemId": "388932",
+    "system": "vista",
+    "show": 230938,
+    "attributes": [
+     "2D",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_0",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 373
+   },
+   {
+    "id": 4129614,
+    "name": "Asterix und das Königreich Nubien",
+    "cinema": 13,
+    "datetime": "2026-12-21 13:40 CET",
+    "emv": 189799,
+    "fsk": 0,
+    "systemId": "388865",
+    "system": "vista",
+    "show": 230938,
+    "attributes": [
+     "2D",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_0",
+     "Wheelchair"
+    ],
+    "screen": 380
+   },
+   {
+    "id": 4129615,
+    "name": "Asterix und das Königreich Nubien",
+    "cinema": 13,
+    "datetime": "2026-12-22 13:40 CET",
+    "emv": 189799,
+    "fsk": 0,
+    "systemId": "388866",
+    "system": "vista",
+    "show": 230938,
+    "attributes": [
+     "2D",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_0",
+     "Wheelchair"
+    ],
+    "screen": 380
+   },
+   {
+    "id": 4129660,
+    "name": "Asterix und das Königreich Nubien",
+    "cinema": 13,
+    "datetime": "2026-12-23 11:40 CET",
+    "emv": 189799,
+    "fsk": 0,
+    "systemId": "388943",
+    "system": "vista",
+    "show": 230938,
+    "attributes": [
+     "2D",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_0",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 382
+   }
+  ],
+  "date": "2026-12-03 00:00 CET",
+  "movie": 29624,
+  "genres": [
+   "Abenteuer",
+   "Trickfilm"
+  ],
+  "relatedShows": [],
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media//filmbilder/a/asterix-und-das-koenigreich-nubien/asterix-und-das-koenigreich-nubien-3441aebba8b9460ea09b3084b45ac06e_poster.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media//filmbilder/a/asterix-und-das-koenigreich-nubien/asterix-und-das-koenigreich-nubien-3441aebba8b9460ea09b3084b45ac06e_poster.jpg",
+  "trailer": 9405,
+  "detailLink": "/chemnitz-kino-am-roten-turm/film/asterix-und-das-konigreich-nubien",
+  "startDate": "2026-12-03 00:00 CET",
+  "screeningWeek": 3
+ },
+ {
+  "_type": "movie",
+  "id": 224854,
+  "cinema": 13,
+  "blockbuster": false,
+  "title": "Der perfekte Urlaub",
+  "subtitle": "Komödie",
+  "hasTrailer": true,
+  "attributes": {
+   "0": "2D",
+   "1": "Flmzlg0100",
+   "2": "LANG_DE",
+   "3": "WoTaMoMi",
+   "4": "FSK_12",
+   "5": "Wheelchair",
+   "10": "BarrierFree"
+  },
+  "showtimes": [
+   {
+    "id": 4129581,
+    "name": "Perfekte Urlaub",
+    "cinema": 13,
+    "datetime": "2026-12-23 20:30 CET",
+    "emv": 190479,
+    "fsk": 12,
+    "systemId": "388950",
+    "system": "vista",
+    "show": 224854,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "Wheelchair"
+    ],
+    "screen": 376
+   },
+   {
+    "id": 4129679,
+    "name": "Perfekte Urlaub",
+    "cinema": 13,
+    "datetime": "2026-12-20 20:10 CET",
+    "emv": 190479,
+    "fsk": 12,
+    "systemId": "388910",
+    "system": "vista",
+    "show": 224854,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_DE",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 383
+   },
+   {
+    "id": 4129680,
+    "name": "Perfekte Urlaub",
+    "cinema": 13,
+    "datetime": "2026-12-21 13:30 CET",
+    "emv": 190479,
+    "fsk": 12,
+    "systemId": "388911",
+    "system": "vista",
+    "show": 224854,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 383
+   },
+   {
+    "id": 4129682,
+    "name": "Perfekte Urlaub",
+    "cinema": 13,
+    "datetime": "2026-12-21 20:10 CET",
+    "emv": 190479,
+    "fsk": 12,
+    "systemId": "388915",
+    "system": "vista",
+    "show": 224854,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 383
+   },
+   {
+    "id": 4129683,
+    "name": "Perfekte Urlaub",
+    "cinema": 13,
+    "datetime": "2026-12-22 13:30 CET",
+    "emv": 190479,
+    "fsk": 12,
+    "systemId": "388917",
+    "system": "vista",
+    "show": 224854,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 383
+   },
+   {
+    "id": 4129685,
+    "name": "Perfekte Urlaub",
+    "cinema": 13,
+    "datetime": "2026-12-22 20:10 CET",
+    "emv": 190479,
+    "fsk": 12,
+    "systemId": "388916",
+    "system": "vista",
+    "show": 224854,
+    "attributes": [
+     "2D",
+     "Flmzlg0100",
+     "LANG_DE",
+     "WoTaMoMi",
+     "FSK_12",
+     "BarrierFree",
+     "Wheelchair"
+    ],
+    "screen": 383
+   }
+  ],
+  "date": "2026-10-22 00:00 CEST",
+  "movie": 29926,
+  "genres": [
+   "Komödie"
+  ],
+  "relatedShows": [],
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media//filmbilder/d/der-perfekte-urlaub/der-perfekte-urlaub-5759b83da763218923634835b0664006_poster.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media//filmbilder/d/der-perfekte-urlaub/der-perfekte-urlaub-5759b83da763218923634835b0664006_poster.jpg",
+  "trailer": 9354,
+  "detailLink": "/chemnitz-kino-am-roten-turm/film/der-perfekte-urlaub",
+  "startDate": "2026-10-22 00:00 CEST",
+  "screeningWeek": 9
+ },
+ {
+  "_type": "event",
+  "id": 10441,
+  "cinema": 13,
+  "blockbuster": false,
+  "title": "OV-Sneak-Preview \"Das Original\"",
+  "subtitle": "Sneak",
+  "hasTrailer": false,
+  "attributes": [
+   "2D",
+   "LANG_EN",
+   "SoVo"
+  ],
+  "showtimes": [],
+  "poster_preload": "https://www.cinestar.de/media/cache/preload/media/mmmb/ci/cin-28-24_pla_cinesneak%2Bov.-67c18f8cdfd5f.jpg",
+  "poster": "https://www.cinestar.de/media/cache/poster_tile/media/mmmb/ci/cin-28-24_pla_cinesneak%2Bov.-67c18f8cdfd5f.jpg",
+  "event": 491,
+  "detailLink": "/chemnitz-kino-am-roten-turm/veranstaltung-cinesneak-ov"
+ }
+]

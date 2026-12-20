@@ -8,7 +8,9 @@ import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
+import { readCinema } from './cinema';
 import { markGone, nightAge, pendingPlaces, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
+import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
@@ -33,7 +35,7 @@ const AHEAD = 42 * DAY; // further out is picked up when it comes into view: a v
 const UA = 'mitda-finder/1.0 (+https://mitda.de)'; // Overpass asks tools to name themselves
 // Pages are asked the way a browser asks (owner, 2026-11-29): many sites, the city's among them, refuse any other
 // client outright. Nothing beyond that: no cookies, no solving of challenges; a site that still says no is a failed read.
-const BROWSER = {
+export const BROWSER = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   Accept: 'text/html,application/xhtml+xml,text/calendar;q=0.9,*/*;q=0.8',
   'Accept-Language': 'de-DE,de;q=0.9,en;q=0.7',
@@ -78,7 +80,7 @@ export const source = internalQuery({
 });
 
 /** The page's HTML (its first 2 MB), or null when the body cannot be read. */
-async function htmlOf(res: Response) {
+export async function htmlOf(res: Response) {
   const parts = await readCapped(res, MAX_PAGE_BYTES, true).catch(() => null);
   if (!parts) return null;
   const decoder = new TextDecoder(); // no Buffer in the Convex runtime
@@ -113,7 +115,7 @@ Report three things, each only when the text states it. Never guess: a missing f
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
 - kind: what the venue mainly is, by what the text says about itself: bar (also a pub), club, beergarden, cafe, food (a restaurant or snack bar), film (a cinema), culture (a stage, a gallery, an arts centre). Leave it out when the text does not make it plain.`;
 
-const PLACE_KINDS = ['bar', 'club', 'beergarden', 'cafe', 'food', 'film', 'culture']; // the kinds `OSM_CATEGORY` below maps to
+export const PLACE_KINDS = ['bar', 'club', 'beergarden', 'cafe', 'food', 'film', 'culture']; // the kinds `OSM_CATEGORY` below maps to
 const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } } };
 
 // --- OpenStreetMap: the places of the night ---
@@ -183,6 +185,8 @@ export const read = internalAction({
       }
       // Google Maps: one search after the other, each its own action (convex/maps.ts), then the place panels.
       if (s.kind === 'maps') return void (await ctx.scheduler.runAfter(0, internal.maps.search, { sourceId, at, step: 0, count: 0 }));
+      // A cinema's own feed (convex/cinema.ts): films become the programme, special screenings come back here as facts.
+      if (cinestarOf(s.url ?? '')) return void (await readCinema(ctx, s, at, CITY_TZ));
       // An Instagram account (lib/instagram.ts): its latest posts become the page. The pictures are only read when a
       // post or a caption is new, so an unchanged account costs one call to Meta and none to the model.
       const handle = instagramHandle(s.url ?? '');

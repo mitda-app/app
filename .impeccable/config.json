@@ -303,6 +303,24 @@
         ],
         "createdAt": "2026-12-17T21:03:03.961Z",
         "reason": "agent triage: the friends picture starts at opacity 0 as the first frame of the entrance the mock-up plays, then shows at full opacity"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/kino.html"
+        ],
+        "createdAt": "2026-12-20T18:43:25.006Z",
+        "reason": "Claude: mock-up kit false positives (phone frame .ph whose blocks carry their own padding, square icon chip .chip.ico, icon tile .t, empty vote circle .ck), same parts as earlier approved mock-ups"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/kino-2.html"
+        ],
+        "createdAt": "2026-12-20T18:43:25.195Z",
+        "reason": "Claude: mock-up kit false positives (phone frame .ph whose blocks carry their own padding, square icon chip .chip.ico, icon tile .t, empty vote circle .ck), same parts as earlier approved mock-ups"
       }
     ]
   }

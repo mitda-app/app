@@ -25,6 +25,7 @@ import { de as gather } from './gather';
 import { de as tips } from './tips';
 import { de as placeLink } from './place-link';
 import { de as tonight } from './tonight';
+import { de as kino } from './kino';
 import { de as visits } from './visits';
 import { de as weather } from './weather';
 import { de as widgets } from './widgets';
@@ -948,6 +949,7 @@ export const de = {
   hours,
   weather,
   tonight,
+  kino,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,
   // Konto → "Anmeldung": ./sign-ins.ts

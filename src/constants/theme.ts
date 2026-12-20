@@ -589,6 +589,8 @@ export const guideArt = {
   card: 172,
   mark: 0.58,
 } as const;
+/** A film's poster (src/screens/kino): its shape (width / height, the cinema's 2:3), its width leading a film row and on a poster card of the rail. */
+export const filmPoster = { aspect: 2 / 3, row: 56, rail: 108 } as const;
 /** A curated list's web page (src/screens/site/guides.tsx): `art` = the side of an entry's picture beside its number. */
 export const siteGuide = { art: 72 } as const;
 /** Dynamic Type cap of a card's display-font time ("20:00"): it scales, but never pushes the title off the card. */

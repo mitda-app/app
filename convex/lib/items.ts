@@ -3,6 +3,9 @@ import type { QueryCtx } from '../_generated/server';
 
 export type ItemRef = { kind: 'event' | 'place'; id: string };
 
+/** An event that is on for the people who have it: published, or a cinema showing someone put in a plan (convex/cinema.ts). Never a listing's test. */
+export const isOn = (e: { status: string }) => e.status === 'published' || e.status === 'showing';
+
 /** The document behind a ref in any status, or null when the id is no longer (or never was) one. */
 export async function itemDoc(ctx: QueryCtx, item: ItemRef) {
   if (item.kind === 'event') {
@@ -19,7 +22,7 @@ export async function itemDoc(ctx: QueryCtx, item: ItemRef) {
 export async function publishedItem(ctx: QueryCtx, item: ItemRef) {
   const doc = await itemDoc(ctx, item);
   if (doc?.kind === 'place') return doc.place.status === 'published' ? doc : null;
-  if (!doc || doc.event.status !== 'published') return null;
+  if (!doc || !isOn(doc.event)) return null;
   const place = doc.event.placeId ? await ctx.db.get(doc.event.placeId) : null;
   return { kind: 'event' as const, event: doc.event, place: place?.status === 'published' ? place : null };
 }

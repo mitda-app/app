@@ -54,6 +54,7 @@ crons.hourly('admin digest', { minuteUTC: 2 }, internal.digest.tick, {});
 
 // Finder (FINDS.md): read every source for new, changed and vanished events; OpenStreetMap for places once a day.
 crons.hourly('read sources', { minuteUTC: 35 }, internal.finder.tick, {});
+crons.daily('delete past cinema showings', { hourUTC: 3, minuteUTC: 35 }, internal.cinema.cleanup, {});
 
 // Numbers (NUMBERS.md): yesterday's counts of what people made, before those rows are deleted; installs go after 90 days unseen.
 crons.daily('numbers snapshot', { hourUTC: 0, minuteUTC: 10 }, internal.pulse.snapshot, {});

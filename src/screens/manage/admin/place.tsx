@@ -1,16 +1,18 @@
 // The page of one place, for admins (docs/tech/ADMIN.md "Rework v4"): its tile with its facts, then what only we set as
 // cells that say what is stored. The page has no fields: a tap on a cell opens a choice in a sheet, an ask, or (the
 // site's size and entrances, which is a map) its own page. Only a new place has a form, and a short one.
-import { useMutation, useQuery } from 'convex/react';
+import { useAction, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import type { Prefill } from '@convex/maps';
 import type { Id } from '@convex/_generated/dataModel';
 import { OVERRIDES, type HypeOverride } from '@convex/lib/hype';
 import { TIERS } from '@convex/lib/rank';
+import { Button } from '@/components/button';
 import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
 import type { LatLng } from '@/components/pin-picker';
 import { RouteSheet } from '@/components/route-sheet';
@@ -33,7 +35,7 @@ import { NotFound, PageSkeleton } from '../page';
 import { Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
 import { AdminScreen, DetailTitle, dots, Submit, VenueFilter, type PaneProps } from './panes';
-import { EntrancesSection, PinField, type Entrance } from './pin';
+import { EntrancesSection, PinField, useLocate, type Entrance } from './pin';
 import { TipSection } from './tip';
 
 type Place = NonNullable<FunctionReturnType<typeof api.adminContent.place>>;
@@ -44,11 +46,22 @@ const sitePath = (id: string) => `/manage/admin/place-site/${id}`;
 const PRESETS = Object.keys(PLACE_PRESETS).map((value) => ({ value, label: t(`manage.shell.preset.${value}`) }));
 const padded = { padding: space.lg } as const;
 
-/** A new place: name, address (a picked suggestion sets the pin), pin, kind and whose it is. Everything else is a fact on its page. */
+/** The kind chip for a category read from Maps or a website ('bar' → bar): the preset that starts with it. */
+const presetFor = (category: string | undefined) => Object.keys(PLACE_PRESETS).find((k) => PLACE_PRESETS[k].categories[0] === category);
+
+/**
+ * A new place: name, address (a picked suggestion sets the pin), pin, kind and whose it is. Everything else is a fact on its page.
+ * "Automatisch ausfüllen" fills the form from a Maps link, a name or the website; what it read beyond the form comes along on create.
+ */
 function Create({ swap }: Pick<PaneProps, 'swap'>) {
   const { venue } = useLocalSearchParams<{ venue?: string }>();
   const organizers = useQuery(api.admin.organizers);
-  const { slug } = useCity();
+  const { slug, city } = useCity();
+  const prefill = useAction(api.maps.prefill);
+  const filling = useRun();
+  const [source, setSource] = useState('');
+  const [found, setFound] = useState<Prefill['spot']>();
+  const { find } = useLocate(undefined);
   const house = useQuery(api.adminContent.houseOrganizer, { citySlug: slug });
   const createPlace = useMutation(api.adminContent.createPlace);
   const [name, setName] = useState('');
@@ -60,12 +73,31 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
   const { busy, error, run, fail } = useRun();
   const organizerId = picked ?? house ?? undefined;
 
+  const fill = () =>
+    filling.run(
+      async () => {
+        const r = await prefill({ text: source, near: { lat: city?.lat ?? 0, lng: city?.lng ?? 0 }, city: city?.name ?? '' });
+        // A website gives no pin: the address's, as "Pin auf die Adresse" finds it.
+        const at = r.lat !== undefined && r.lng !== undefined ? { lat: r.lat, lng: r.lng } : r.address ? await find(r.address) : null;
+        return { ...r, at };
+      },
+      (r) => {
+        if (r.name) setName(r.name);
+        if (r.address) setAddress(r.address);
+        if (r.at) setPin(r.at);
+        if (presetFor(r.category)) setKind(presetFor(r.category));
+        setFound(r.spot);
+        return t('manage.admin.prefillDone');
+      },
+    );
+
   const submit = () => {
     if (!organizerId) return fail(t('manage.admin.newNeedsHouse'));
     if (!pin) return fail(t('manage.admin.pinMissing'));
     const preset = kind ? PLACE_PRESETS[kind] : undefined;
     run(
-      () => createPlace({ organizerId, name, address, ...pin, categories: [...(preset?.categories ?? [])], tags: preset?.tags && [...preset.tags], setting: preset?.setting, priceLevel: preset?.priceLevel }),
+      () =>
+        createPlace({ organizerId, name, address, ...pin, categories: [...(preset?.categories ?? [])], tags: preset?.tags && [...preset.tags], setting: preset?.setting, priceLevel: preset?.priceLevel, spot: found }),
       (id) => {
         swap(id);
         return t('manage.admin.placeCreated');
@@ -75,6 +107,13 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
 
   return (
     <>
+      <Section footer={t('manage.admin.prefillHint')}>
+        <Field label={t('manage.admin.prefill')} value={source} onChangeText={setSource} placeholder={t('manage.admin.prefillPlaceholder')} autoCapitalize="none" keyboardType="url" maxLength={500} onSubmit={fill} />
+        <View style={[padded, { paddingTop: 0, gap: space.sm, alignItems: 'flex-start' }]}>
+          <StatusLine text={filling.error} error />
+          <Button variant="tonal" icon="drop" label={t('manage.admin.prefillAction')} busy={filling.busy} disabled={source.trim().length < 2} onPress={fill} />
+        </View>
+      </Section>
       <Section>
         <Field label={t('manage.shell.name')} value={name} onChangeText={setName} maxLength={80} />
         <AddressField label={t('manage.shell.address')} value={address} onChangeText={setAddress} onPick={(at) => at && setPin(at)} />

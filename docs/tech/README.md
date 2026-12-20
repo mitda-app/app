@@ -37,6 +37,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [INVITATIONS.md](INVITATIONS.md) | Einladungen: what a person starts themselves and invites to by link; who reads the address and the names | PRODUCT §7 |
 | [ANNOUNCEMENTS.md](ANNOUNCEMENTS.md) | Announcements: the poster card on Entdecken and on a venue's "Heute", countdowns, who sees it, the push, the editor | PRODUCT §3 P4, §12.1 |
 | [DESCRIPTIONS.md](DESCRIPTIONS.md) | "Worum geht's?": free text on events, series and places; review, drafts by the model, translation | PRODUCT §7, §8 |
+| [CINEMA.md](CINEMA.md) | Kino: the cinemas' programme from CineStar's feed, special screenings as found events, a showing as an event only once it is planned | PRODUCT §7 |
 | [FINDS.md](FINDS.md) | Funde: sources read every hour for new events, places and changes; duplicate matching and merging; the admin queue; publishing without review per source | PRODUCT §8 |
 | [SURPRISE_ME.md](SURPRISE_ME.md) | "Überrasch mich" evening builder + Kneipentour preset | PRODUCT §7 |
 | [../LAUNCH.md](../LAUNCH.md) | Launch checklist: what to buy, accounts, legal, production server and app config, store listings, content, final device test | — |

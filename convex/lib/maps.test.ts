@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf, panelTimes } from './maps.ts';
+import { fullAddress, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelTimes } from './maps.ts';
 import { CITY_TZ, wallClock } from './time.ts';
 
 const item = (lines: string[]) => ({ key: '0x1:0x2', name: 'X', lat: 50.8, lng: 12.9, lines });
@@ -89,4 +89,14 @@ test('panelTimes reads the panels from 14:00, Berlin, at most a minute apart', (
   assert.equal(hour(late[0]), 14);
   const tight = panelTimes(3, Date.UTC(2026, 11, 18, 13, 0), 25_000, () => 0); // 14:00, inside: from now
   assert.equal(tight[0], Date.UTC(2026, 11, 18, 13, 0));
+});
+
+test('a Maps link: name, pin and id; anything else is none', () => {
+  const href = 'https://www.google.com/maps/place/Brauclub+Chemnitz/@50.8301,12.9188,17z/data=!3m1!4b1!4m6!3m5!1s0x47a7470c3e2a1b2f:0x8d66a1b2c3d4e5f6!8m2!3d50.8305!4d12.9201!16s';
+  assert.deepEqual(mapsLinkParts(href), { name: 'Brauclub Chemnitz', at: { lat: 50.8305, lng: 12.9201 }, key: '0x47a7470c3e2a1b2f:0x8d66a1b2c3d4e5f6' });
+  assert.deepEqual(mapsLinkParts(`https://consent.google.com/ml?continue=${encodeURIComponent(href)}`)?.name, 'Brauclub Chemnitz');
+  assert.deepEqual(mapsLinkParts('https://www.google.de/maps/place/Caf%C3%A9+Moskau/@50.1,12.2,15z'), { name: 'Café Moskau', at: { lat: 50.1, lng: 12.2 } });
+  assert.equal(mapsLinkParts('https://www.google.com/maps/@50.1,12.2,15z'), null); // a map, no place
+  assert.equal(mapsLinkParts('https://brauclub.de/maps/place/x'), null);
+  assert.equal(mapsLinkParts('not a link'), null);
 });

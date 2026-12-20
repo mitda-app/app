@@ -80,7 +80,7 @@ export type EventCard = ImageForm & {
   cityId: Id<'cities'>;
   organizerId: Id<'organizers'> | null;
   organizerName: string | null;
-  status: 'draft' | 'published' | 'cancelled' | 'hidden';
+  status: 'draft' | 'published' | 'cancelled' | 'hidden' | 'showing';
   review: 'pending' | 'rejected' | null;
   reviewNote: string | null;
   /** 'organizer' | 'manual' | 'sample' | a source's name. */

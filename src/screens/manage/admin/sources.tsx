@@ -67,7 +67,7 @@ function nextRead(s: Source) {
   return at - Date.now() < 20 * HOUR ? formatTime(at) : formatShort(at);
 }
 
-const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key': 'noKey', 'no events': 'noEvents', 'no places': 'noPlaces' };
+const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key': 'noKey', 'no events': 'noEvents', 'no places': 'noPlaces', 'no cinema': 'noCinema', 'cinema feed changed': 'cinemaFeed', 'no place': 'noPlace' };
 
 /** What went wrong with a source, in words; undefined when all is well. The backend sends codes (convex/finder.ts). */
 function problem(s: Source) {

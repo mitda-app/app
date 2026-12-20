@@ -220,6 +220,9 @@ function RootLayout() {
           <Stack.Screen name="c/[token]" options={{ title: t('social.crew.title'), ...linkPage }} />
           <Stack.Screen name="following" options={{ title: t('social.crew.following') }} />
           <Stack.Screen name="saved" options={{ title: t('social.lists.mine') }} />
+          {/* The cinema programme and the evening around a film (src/screens/kino). */}
+          <Stack.Screen name="kino" options={{ title: t('kino.title') }} />
+          <Stack.Screen name="kino-evening" options={{ title: t('kino.evening'), ...sheetScreenOptions }} />
           {/* Konto's four doors and "Dein Revier" (src/screens/account), then its sheets. */}
           <Stack.Screen name="for-you" options={{ title: t('konto.you') }} />
           <Stack.Screen name="notifications" options={{ title: t('konto.push') }} />

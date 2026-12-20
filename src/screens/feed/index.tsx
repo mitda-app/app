@@ -27,6 +27,8 @@ import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
 import { PlacesHeader } from '@/components/near';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
+import { useProgramme } from '@/screens/kino/parts';
+import { KinoRail } from '@/screens/kino/rail';
 import { Illustration, Message, OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { StaggerIn } from '@/components/stagger-in';
@@ -80,6 +82,8 @@ type Row =
   | { type: 'deals'; items: (FeedItem | FeedPlace)[] }
   /** "Kostenlos heute". */
   | { type: 'free'; items: FeedItem[] }
+  /** "Im Kino": the cinemas' films of the day (src/screens/kino/rail.tsx; it draws nothing on a day without any). */
+  | { type: 'kino' }
   /** Nothing on in this range: one line saying so. */
   | { type: 'note' }
   /** Tomorrow's events, on a night with none. */
@@ -141,7 +145,7 @@ const fold = (rows: Row[]) =>
 const WINDOW = 7;
 
 // The blocks that arrive (MOTION.md §3). By type, not only by index, so a timeline row never remounts when a block above it goes.
-const HEAD = new Set<Row['type']>(['news', 'context', 'lead', 'picks', 'age', 'deals', 'free', 'note', 'soon', 'later', 'guides', 'surprise', 'links', 'empty']);
+const HEAD = new Set<Row['type']>(['news', 'context', 'lead', 'picks', 'age', 'deals', 'free', 'kino', 'note', 'soon', 'later', 'guides', 'surprise', 'links', 'empty']);
 /** Room above a row: blocks stand apart, the rows of the timeline sit close under their group. */
 const ABOVE: Record<Row['type'], number> = {
   // Under the announcement only: first, it has nothing above it.
@@ -152,6 +156,7 @@ const ABOVE: Record<Row['type'], number> = {
   age: space.xl,
   deals: space.xl,
   free: space.xl,
+  kino: space.xl,
   note: space.md,
   soon: space.lg,
   later: space.xxl,
@@ -235,6 +240,8 @@ export function Feed() {
   const filtered = labels.length > 0;
   const filterKey = [range, kind, filters.categories.join('+'), filters.price, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
+  // The same query the rail reads (one subscription): its row only on a day with films, so no empty gap.
+  const kinoFilms = useProgramme(range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : null).data?.films.length ?? 0;
   useTabUse('tabFeed');
   // A secret: shaking the phone here deals an evening, the same as the "Überrasch mich" row (which shakes on in there).
   useShake(() => router.push('/surprise' as Href));
@@ -431,6 +438,7 @@ export function Feed() {
     else if (askAge) list.push({ type: 'age' });
     if (rails.deals.length > 0) list.push({ type: 'deals', items: rails.deals });
     if (rails.free.length > 0) list.push({ type: 'free', items: rails.free });
+    if (kinoFilms > 0 && !dealsOnly && !freeOnly && kind !== 'places') list.push({ type: 'kino' });
     list.push({ type: 'surprise' });
     if (links?.length) list.push({ type: 'links', items: links });
     if (e.length > 0) {
@@ -457,7 +465,7 @@ export function Feed() {
       for (const place of p) list.push({ type: 'row', item: place });
     } else if (rest.length > 0) list.push({ type: 'places', items: rest.slice(0, RAIL_MAX) });
     return list;
-  }, [desk, knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, showNews, hasDrop, placesTitle, dealsOnly, freeOnly, scores, less, links, openOnes, guides, evening, now, tz]);
+  }, [desk, knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, showNews, hasDrop, placesTitle, dealsOnly, freeOnly, scores, less, links, openOnes, guides, evening, now, tz, kinoFilms]);
   const rows = useMemo(() => (desk ? fold(flat) : flat), [desk, flat]);
   // The desk takes a click on a row for its pane, so the row's own press never runs: a pick opened there counts here,
   // once per pick. Only one somebody picked (`taken`), not the list's first entry standing in.
@@ -669,6 +677,8 @@ export function Feed() {
         return shelf(t('feed.dealsTitle'), row.items);
       case 'free':
         return shelf(t('feed.freeTitle'), row.items);
+      case 'kino':
+        return <KinoRail range={range} play={tabFocused} />;
       case 'later':
         return shelf(t('feed.laterTitle'), row.items, true);
       case 'guides':

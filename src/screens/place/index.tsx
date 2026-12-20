@@ -42,6 +42,7 @@ import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { WayHome } from '@/screens/home';
 import { SaveButton, useSave } from '@/screens/list';
+import { PlaceProgramme } from '@/screens/kino/place-programme';
 import { useAddToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { entranceName, useRoute } from '@/utils/place-route';
@@ -310,6 +311,8 @@ export function PlaceDetail({ id }: { id: string }) {
 
           {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
           {place.events.length ? <DetailChapter title={t('facts.chapter.on')} /> : null}
+          {/* A cinema's films of the day; nothing for any other place (src/screens/kino/place-programme.tsx). */}
+          {place.categories.includes('film') ? <PlaceProgramme placeId={place._id} /> : null}
           {place.events.length ? <PlaceEvents events={place.events} /> : null}
 
           {place.description || tags.length || awareness.length ? <DetailChapter title={t('facts.chapter.place')} /> : null}

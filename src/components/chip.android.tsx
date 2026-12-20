@@ -5,7 +5,7 @@ import type { ChipProps } from '@/components/chip';
 import { haptic } from '@/utils/haptics';
 
 /** Native Material 3 filter chip (dynamic color, system ripple and check icon). `category` is ignored: Material You. */
-export function Chip({ label, selected, onPress }: ChipProps) {
+export function Chip({ label, selected, onPress, tag }: ChipProps) {
   return (
     <Host matchContents>
       <FilterChip
@@ -15,7 +15,7 @@ export function Chip({ label, selected, onPress }: ChipProps) {
           onPress();
         }}>
         <FilterChip.Label>
-          <Text>{label}</Text>
+          <Text>{tag ? `${label} ${tag}` : label}</Text>
         </FilterChip.Label>
       </FilterChip>
     </Host>

@@ -10,7 +10,7 @@ import { dealAt, publicDeal } from './lib/deals';
 import { checkStops } from './lib/evening';
 import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
-import { publishedItem } from './lib/items';
+import { isOn, publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
 import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, isPlanCode, newManageLink, newPlanCode, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, tied, type Viewer } from './lib/plan';
 import { caller, countersOf, saltedHash, tryHit, tryHits } from './lib/rateLimit';
@@ -56,7 +56,7 @@ export const create = mutation({
     // One option is a yes or no ("Wer kommt mit?", 1.47); builds before it never send fewer than two. The code keeps its old name.
     if (count < 1 || count > 5) throw new ConvexError('2–5 options');
     const events = await Promise.all(ids.map((id) => ctx.db.get(id)));
-    if (events.some((e) => !e || e.status !== 'published')) throw new ConvexError('unknown event');
+    if (events.some((e) => !e || !isOn(e))) throw new ConvexError('unknown event');
     const places = await Promise.all(placeIds.map((id) => ctx.db.get(id)));
     if (places.some((p) => !p || p.status !== 'published')) throw new ConvexError('unknown place');
     const cityId = (events[0] ?? places[0])!.cityId;
@@ -173,7 +173,7 @@ async function isPast(ctx: QueryCtx, plan: Doc<'plans'>, now: number) {
   const last = plan.stops?.at(-1);
   if (last) return isOver(last.at, now);
   const [events, places] = await Promise.all([Promise.all(plan.eventIds.map((id) => ctx.db.get(id))), Promise.all((plan.placeIds ?? []).map((id) => ctx.db.get(id)))]);
-  const starts = [...events.flatMap((e) => (e?.status === 'published' ? e.startsAt : [])), ...(places.some((p) => p?.status === 'published') ? [plan.at ?? plan._creationTime] : [])];
+  const starts = [...events.flatMap((e) => (e && isOn(e) ? e.startsAt : [])), ...(places.some((p) => p?.status === 'published') ? [plan.at ?? plan._creationTime] : [])];
   return starts.every((start) => isOver(start, now));
 }
 
@@ -275,7 +275,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
     ...(await Promise.all(
       plan.eventIds.map(async (id) => {
         const event = await ctx.db.get(id);
-        if (!event || (event.status !== 'published' && event.status !== 'cancelled')) return null;
+        if (!event || (!isOn(event) && event.status !== 'cancelled')) return null;
         const found = event.placeId ? await ctx.db.get(event.placeId) : null;
         const place = found?.status === 'published' ? found : null;
         const deal = place && city ? await dealAt(ctx, place._id, event.startsAt, city.timezone) : null;

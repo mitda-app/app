@@ -21,7 +21,7 @@ import {
   stalePlaces,
 } from './admin';
 import { townIdFor } from './cities';
-import { flagDuplicate, openFinds } from './finds';
+import { fillPlace, flagDuplicate, openFinds } from './finds';
 import { awarenessQueue } from './awareness';
 import { audit, ensureHouse as ensureHouseOf, houseOf, requireAdmin } from './lib/access';
 import { banUser as ban, unbanUser as unban } from './lib/bans';
@@ -41,7 +41,7 @@ import { matches as matchesAll } from './lib/search';
 import { trustOf, TRUST_AFTER } from './lib/trust';
 import { CITY_TZ, DAY, endOf, fromWallClock, localDate, nightOf, wallClock } from './lib/time';
 import { mirrorImages } from './mirror';
-import { entrance, setting } from './schema';
+import { entrance, setting, spot as spotV } from './schema';
 import { findStockPhoto } from './stock';
 import { removeUser } from './users';
 
@@ -481,6 +481,8 @@ export const createPlace = mutation({
     imageUrl: v.optional(v.string()), // uploads: the venue form (manage.updatePlace) afterwards
     status: v.optional(v.union(v.literal('published'), v.literal('hidden'))), // default 'published'
     description: v.optional(v.string()),
+    // What "Automatisch ausfüllen" read beyond the form (maps.prefill): hours, website, phone, photo, into the gaps.
+    spot: v.optional(spotV),
   },
   handler: async (ctx, args) => {
     const user = await requireAdmin(ctx);
@@ -509,8 +511,11 @@ export const createPlace = mutation({
       status: args.status ?? 'published',
     });
     if (description) await translateLater(ctx, 'places', placeId);
+    // Before the stock photo is looked for: a photo from Maps is the place's own. fillPlace mirrors what it filled.
+    const filled = args.spot && !imageUrl && !!args.spot.image;
+    if (args.spot) await fillPlace(ctx, {}, (await ctx.db.get(placeId))!, { ...args.spot, lat: args.lat, lng: args.lng }, 'maps');
     await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
-    await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+    if (!filled) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     await flagDuplicate(ctx, 'places', placeId);
     await audit(ctx, { user }, 'admin.place.create', { organizerId: organizer._id, target: placeId });
     return placeId;

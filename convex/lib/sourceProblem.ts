@@ -18,6 +18,10 @@ const TEXTS: Record<string, string> = {
   'maps unreachable': 'Der Browser für Google Maps antwortet nicht. Läuft der Container „maps“?',
   'maps blocked': 'Google Maps hält uns für einen Bot.',
   'maps none': 'Google Maps hat keine Places geliefert.',
+  // A cinema's feed (convex/cinema.ts).
+  'no cinema': 'Das Kino gibt es im Programm von CineStar nicht mehr.',
+  'cinema feed changed': 'Das Programm von CineStar hat sich verändert und lässt sich nicht mehr lesen.',
+  'no place': 'Für ein Kinoprogramm braucht die Quelle einen Place.',
 };
 
 /** "Google Maps hält uns für einen Bot. Suche „Bar“." */

@@ -15,6 +15,7 @@ import { townName } from "./cities";
 import { noteMates, openMates } from "./crew";
 import { authUserId, requireUser } from "./lib/access";
 import { imageFor } from "./lib/images";
+import { isOn } from "./lib/items";
 import { pushTo } from "./lib/notify";
 import { tryHit } from "./lib/rateLimit";
 import { MAX_VOTE_ROWS } from "./lib/plan";
@@ -61,7 +62,7 @@ type Seen = Thing & { userId: Id<"users">; day: string; hint: Hint };
 /** The published event or place a visit is about, and its city's timezone. Null once it is gone or taken down: then nobody is asked. */
 async function about(ctx: QueryCtx, thing: Thing) {
   const event = thing.eventId ? await ctx.db.get(thing.eventId) : null;
-  if (thing.eventId && event?.status !== "published") return null;
+  if (thing.eventId && !(event && isOn(event))) return null;
   const placeId = event ? event.placeId : thing.placeId;
   const found = placeId ? await ctx.db.get(placeId) : null;
   const place = found?.status === "published" ? found : null;
@@ -365,7 +366,7 @@ export const hint = mutation({
     const userId = await authUserId(ctx);
     const id = ctx.db.normalizeId("events", eventId);
     const event = id && (await ctx.db.get(id));
-    if (!userId || !event || event.status !== "published") return null;
+    if (!userId || !event || !isOn(event)) return null;
     if (!(await tryHit(ctx, `visit:${userId}`, 40, DAY))) return null; // `rowOf` finds a night's row among 50
     const now = Date.now();
     // "near" only while it runs, "away" only in its first half, "calendar" only until it is over: a night can't be claimed after the fact.

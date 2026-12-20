@@ -126,3 +126,30 @@ export function panelTimes(n: number, now: number, gapMs: number, random = Math.
   const step = Math.max(gapMs, Math.min(PANEL_STEP_MAX_MS, (to - start) / Math.max(n, 1)));
   return Array.from({ length: n }, (_, i) => Math.round(start + i * step + random() * step * 0.4));
 }
+
+/**
+ * What a Google Maps link says of its place ("Neuer Place", convex/maps.ts `prefill`): the name in its path, the pin
+ * (the place's own `!3d…!4d…` before the map's centre `@lat,lng`) and Google's id, as scripts/maps-browser.mjs reads them.
+ * null for a link that is no Maps place. Google's consent page carries the link in `continue`.
+ */
+export function mapsLinkParts(href: string): { name?: string; at?: { lat: number; lng: number }; key?: string } | null {
+  let u: URL;
+  try {
+    u = new URL(href);
+    if (u.hostname.startsWith('consent.') && u.searchParams.get('continue')) u = new URL(u.searchParams.get('continue')!);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)google\.[a-z.]+$/.test(u.hostname) || !u.pathname.startsWith('/maps')) return null;
+  const raw = /\/maps\/place\/([^/]+)/.exec(u.pathname)?.[1];
+  let name: string | undefined;
+  try {
+    name = raw && decodeURIComponent(raw.replace(/\+/g, ' ')).trim().slice(0, 80);
+  } catch {
+    name = undefined;
+  }
+  const pin = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(u.href) ?? /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u.href);
+  const key = /!1s(0x[0-9a-f]+:0x[0-9a-f]+)/.exec(u.href)?.[1];
+  if (!name && !key) return null;
+  return { ...(name && { name }), ...(pin && { at: { lat: Number(pin[1]), lng: Number(pin[2]) } }), ...(key && { key }) };
+}

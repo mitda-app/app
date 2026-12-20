@@ -8,6 +8,7 @@ import { signals } from './lib/awareness';
 import { dealAt, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
+import { isOn } from './lib/items';
 import { isSolo } from './lib/social';
 
 /** Event detail. Returns null for unknown ids and for draft/hidden events. */
@@ -17,7 +18,7 @@ export const get = query({
   handler: async (ctx, { id }) => {
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
-    if (!event || (event.status !== 'published' && event.status !== 'cancelled')) return null;
+    if (!event || (!isOn(event) && event.status !== 'cancelled')) return null;
 
     const [city, place] = await Promise.all([ctx.db.get(event.cityId), event.placeId ? ctx.db.get(event.placeId) : null]);
     const visiblePlace = place?.status === 'published' ? place : null;

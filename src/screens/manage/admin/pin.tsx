@@ -50,19 +50,20 @@ function Typed({ value, onChange }: { value: LatLng | null; onChange: (value: La
 }
 
 /** The position of the first address the search finds for `address` (the address field's search), or null. */
-function useLocate(address: string | undefined) {
+/** The address's pin, as the route planner finds it (`locate` only for an address long enough); `find(text)` for any other. */
+export function useLocate(address: string | undefined) {
   const search = useAction(api.transit.search);
   const { city } = useCity();
   const [busy, setBusy] = useState(false);
   const q = address?.trim() ?? '';
-  const locate = async () => {
+  const locate = async (text = q) => {
     setBusy(true);
-    const spots = await search({ text: q.slice(0, 80), near: city ? { lat: city.lat, lng: city.lng } : undefined, guestToken: guestToken() }).catch(() => []);
+    const spots = await search({ text: text.slice(0, 80), near: city ? { lat: city.lat, lng: city.lng } : undefined, guestToken: guestToken() }).catch(() => []);
     setBusy(false);
     const hit = spots.find((s) => s.kind === 'address');
     return hit ? { lat: hit.lat, lng: hit.lng } : null;
   };
-  return { locate: q.length >= 5 ? locate : undefined, busy };
+  return { locate: q.length >= 5 ? locate : undefined, find: locate, busy };
 }
 
 /**

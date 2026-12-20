@@ -265,6 +265,8 @@ export default defineSchema({
       v.literal('published'),
       v.literal('cancelled'),
       v.literal('hidden'),
+      // A cinema showing someone put in a plan (convex/cinema.ts `asEvents`): live for plans, votes and "Wie war's?", never listed.
+      v.literal('showing'),
     ),
     organizerId: v.optional(v.id('organizers')),
     ...imageFields,
@@ -294,6 +296,38 @@ export default defineSchema({
     .index('by_series_occurrence', ['seriesId', 'occurrence'])
     .index('by_review', ['review'])
     .index('by_awareness_pending', ['awarenessPending']), // unset sorts before every array: gte([]) = "has a claim waiting"
+
+  // The cinema programme (docs/tech/CINEMA.md): read from a cinema's feed by convex/cinema.ts, never typed by hand.
+  films: defineTable({
+    key: v.string(), // 'cinestar:<movie id>'
+    title: v.string(),
+    genres: v.array(v.string()),
+    moods: v.array(v.string()), // 'big' | 'laugh' | 'kids' (convex/lib/cinema.ts `moodsOf`)
+    minutes: v.optional(v.number()), // the runtime, from the film's own page in the feed
+    fsk: v.optional(v.number()),
+    cast: v.optional(v.string()), // the first name the feed lists
+    week: v.optional(v.number()), // its week in the cinema: 1 = new, 0 = not started yet
+    url: v.optional(v.string()), // the film's page at the cinema
+    poster: v.optional(v.string()), // the feed's address
+    posterId: v.optional(v.id('_storage')), // our copy, deleted with the film
+    seenAt: v.number(), // the last read that listed it
+  }).index('by_key', ['key']),
+  showings: defineTable({
+    key: v.string(), // 'cinestar:<showtime id>'
+    cityId: v.id('cities'),
+    placeId: v.id('places'),
+    sourceId: v.id('sources'),
+    filmId: v.id('films'),
+    startsAt: v.number(),
+    ov: v.boolean(), // in the original language
+    ticketUrl: v.optional(v.string()),
+    eventId: v.optional(v.id('events')), // made once someone put it in a plan (status 'showing')
+  })
+    .index('by_key', ['key'])
+    .index('by_city_start', ['cityId', 'startsAt'])
+    .index('by_place_start', ['placeId', 'startsAt'])
+    .index('by_source_start', ['sourceId', 'startsAt'])
+    .index('by_film', ['filmId']),
 
   deals: defineTable({
     placeId: v.id('places'),
@@ -1123,6 +1157,7 @@ export default defineSchema({
     count: v.optional(v.number()), // events (places) on the last good read
     reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm' | 'maps': how the last good read went
     siteImage: v.optional(v.string()), // the page's own preview picture at the last good read: the site's, never an event's
+    discountDay: v.optional(v.number()), // a cinema feed's Kinotag, 1 = Monday … 7 = Sunday (convex/cinema.ts)
     // How often admins had to correct what it found, since `since` (convex/lib/findStats.ts): live = approved or published
     // on its own, fixed = of those, corrected; fields: 'time' corrected, '+age' filled in, per event.
     stats: v.optional(
@@ -1137,7 +1172,8 @@ export default defineSchema({
     ),
   })
     .index('by_city', ['cityId'])
-    .index('by_active', ['active']),
+    .index('by_active', ['active'])
+    .index('by_place', ['placeId']), // a cinema's Kinotag (convex/cinema.ts)
 
   // One row per thing a source lists (sourceId + key), tied to our entry for it: the memory that keeps a source from
   // creating the same event twice. `ask` set = a question in the admin queue. Rows without a source are "Doppelt?"

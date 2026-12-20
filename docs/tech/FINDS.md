@@ -25,7 +25,7 @@ Admins keep them under *Admin → Funde → Quellen* (`sources` table, `finds.sa
 
 | Kind | What | Read |
 |---|---|---|
-| `web` | A venue's or the city's programme page, or an iCal link. One address; we tell by the content what it is. | hourly |
+| `web` | A venue's or the city's programme page, or an iCal link. One address; we tell by the content what it is. A CineStar cinema's address is read as its programme instead ([CINEMA.md](CINEMA.md)). | hourly |
 | `maps` | The same kinds of place on Google Maps, and for places we have their hours, website, phone and closures ([Google Maps](#google-maps)). One per city. | daily; each place's panel every 30 days |
 | `osm` | Bars, pubs, clubs, beer gardens, cafés, restaurants and fast food (category `food`), cinemas (`film`), theatres and arts centres with a name within 7 km of the city centre on OpenStreetMap (Overpass, ODbL, no key). One per city. | daily |
 
@@ -236,6 +236,7 @@ finder.tick ─daily─▶ finder.read (kind 'maps') ─▶ maps.search ×9, 20 
 **Together with OpenStreetMap:**
 
 - **One place, both sources.** Each source keeps its own find per place; both link to the same place of ours. A Maps pin with our name within 300 m is that place (OSM's and Google's pins of one building often differ by more than the 60 m that count as "same" between two sources' strangers).
+- **"Automatisch ausfüllen" in an admin's "Neuer Place"** (1.75, `maps.prefill`): a Google Maps link (share links are followed), a name (searched in the admin's city) or the place's website. Maps: the same panel read as above (photos judged, not copied), taken only when it is the place the link names or its name matches; fills name, address, pin and kind, and the rest (hours, website, phone, photo) rides along as a spot into `adminContent.createPlace`, which fills the new place's gaps with `fillPlace`. A website: the model reads name, address and kind, each kept only when it stands on the page; the pin is the address's (route planner search); the site's hours, picture and events page are read by `finder.website` once the place exists. Errors: `no prefill`, `maps unavailable`.
 - **Never asked twice.** A place the other source already asks about ("Neuer Place") is kept quiet here. Once an admin takes it in through either source or adds it by hand, the next read links the other source's find to it and its question, if any, goes.
 - **Who wins:** a person's value always. Gaps are filled by whichever source has it first (address, website, phone). Hours: Google Maps' replace OpenStreetMap's (venues keep their Maps listing up to date, OSM's hours are often old), never the other way round; each source's hours follow it while nobody edited them (`hours.source`: `osm` / `maps`, credited on the place page as "Zeiten: Google Maps").
 - **Closed for good.** A published place of ours Maps calls "Dauerhaft geschlossen" (in a list or its panel) becomes "Verschwunden" on its Maps find, asked once ("Bleibt" is remembered); listed open again, the question goes. The card says "Laut Google Maps dauerhaft geschlossen." OSM has no such mark (a closed place simply leaves it), so this is new. A closed place we don't have is not asked about. "Vorübergehend geschlossen" is not acted on.
