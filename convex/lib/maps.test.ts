@@ -75,12 +75,14 @@ test('the town from the Plus Code instead of the district', () => {
   assert.equal(fullAddress(undefined, 'RWMC+8C Chemnitz'), undefined);
 });
 
-test('panelTimes spreads the panels over 14:00 to 23:00, Berlin', () => {
+test('panelTimes reads the panels from 14:00, Berlin, at most a minute apart', () => {
   const hour = (ms: number) => wallClock(ms, CITY_TZ).h;
   const morning = Date.UTC(2026, 11, 18, 9, 35); // 10:35 in Berlin
   const times = panelTimes(250, morning, 25_000, () => 0.5);
   assert.equal(hour(times[0]), 14);
-  assert.equal(hour(times[249]), 22);
+  assert.equal(hour(times[249]), 18); // 250 a minute apart: done a little after 18:00, not at 23:00
+  const few = panelTimes(10, morning, 25_000, () => 0);
+  assert.equal(few[9] - few[0], 9 * 60_000);
   assert.ok(times.every((t, i) => i === 0 || t > times[i - 1]));
   const late = panelTimes(2, Date.UTC(2026, 11, 18, 21, 30), 25_000, () => 0); // 22:30: tomorrow's window
   assert.equal(wallClock(late[0], CITY_TZ).d, 19);

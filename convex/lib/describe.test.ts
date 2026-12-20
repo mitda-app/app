@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { draftInput, draftText, translation } from './describe.ts';
+import { draftInput, draftText, hoursFromText, translation } from './describe.ts';
 
 test('translation: lang is the language of the stored text', () => {
   assert.deepEqual(translation({ lang: 'de', translation: 'Quiz night.' }, 'Quizabend.'), { lang: 'en', text: 'Quiz night.' });
@@ -27,4 +27,23 @@ test('draft text: checked like a venue text', () => {
   assert.equal(draftText({ text: '' }), null);
   assert.equal(draftText({ text: 'x'.repeat(801) }), null);
   assert.equal(draftText({}), null);
+});
+
+test('hours from text: open, closed, unknown; bad answers are refused', () => {
+  const open = (from: string, to: string) => ({ answer: 'open', spans: [{ from, to }] });
+  const u = { answer: 'unknown' };
+  assert.deepEqual(hoursFromText({ week: [u, open('18:00', '02:00'), open('24:00', '24:00'), u, u, u, { answer: 'closed' }] }), [
+    null,
+    [{ from: 1080, to: 120 }],
+    [{ from: 0, to: 0 }],
+    null,
+    null,
+    null,
+    [],
+  ]);
+  assert.equal(hoursFromText({ week: [u, u, u, u, u, u, u] }), null); // says nothing
+  assert.equal(hoursFromText({ week: [u, u, u, u, u, u] }), null); // six days
+  assert.equal(hoursFromText({ week: [open('25:00', '02:00'), u, u, u, u, u, u] }), null);
+  assert.equal(hoursFromText({ week: [{ answer: 'open', spans: [] }, u, u, u, u, u, u] }), null);
+  assert.equal(hoursFromText(null), null);
 });

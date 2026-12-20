@@ -1,12 +1,12 @@
 // Descriptions and the model (docs/tech/DESCRIPTIONS.md): the translation written after every change of a description,
-// and the draft the venue form asks for. Prompts and checks: lib/describe.ts.
+// the draft the venue form asks for, and opening hours read from pasted text. Prompts and checks: lib/describe.ts.
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { action, internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser, roleCovers } from './lib/access';
-import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
+import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, HOURS_PROMPT, HOURS_SCHEMA, hoursFromText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
 import { gemini } from './lib/reader';
 import { hit } from './lib/rateLimit';
 import { HOUR } from './lib/time';
@@ -83,7 +83,7 @@ export const allowDraft = internalMutation({
   },
 });
 
-/** "Vorschlag schreiben" in the event and place forms: a short text from the form's facts, never more than they say. */
+/** "Entwurf schreiben" in the event and place forms: a short text from the form's facts, never more than they say. */
 export const draft = action({
   args: {
     kind: v.union(v.literal('event'), v.literal('place')),
@@ -109,5 +109,22 @@ export const draft = action({
       if ((e as Error).message !== 'no key') console.warn('draft failed', (e as Error).message);
     }
     throw new ConvexError('no draft');
+  },
+});
+
+/** "Aus Text übernehmen" in the hours editor: the week read from pasted text, for the form to fill in (nothing is saved here). */
+export const hours = action({
+  args: { text: v.string() },
+  handler: async (ctx, { text }): Promise<{ week: ({ from: number; to: number }[] | null)[] }> => {
+    const input = text.trim().slice(0, 2000);
+    if (input.length < 4) throw new ConvexError('no hours');
+    await ctx.runMutation(internal.descriptions.allowDraft, {});
+    try {
+      const week = hoursFromText(await gemini(HOURS_PROMPT, input, HOURS_SCHEMA));
+      if (week) return { week };
+    } catch (e) {
+      if ((e as Error).message !== 'no key') console.warn('hours failed', (e as Error).message);
+    }
+    throw new ConvexError('no hours');
   },
 });

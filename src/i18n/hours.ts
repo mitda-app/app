@@ -80,6 +80,12 @@ export const de = {
   past: 'Der Tag ist schon vorbei.',
   tooMany: 'Mehr als 60 besondere Tage gehen nicht. Entfern erst welche, die du nicht mehr brauchst.',
   formError: 'Schau noch mal auf die Öffnungszeiten.',
+  // Paste the hours as text, the model fills in the week (descriptions.hours).
+  fromText: 'Aus Text übernehmen',
+  fromTextHint: 'Von der Website, einem Schild oder einer Karten-App. Tage, zu denen der Text nichts sagt, bleiben, wie sie sind.',
+  fromTextLabel: 'Öffnungszeiten als Text',
+  fromTextPlaceholder: 'Mo–Do 18–1 Uhr, Fr–Sa 18–3 Uhr, So Ruhetag',
+  fromTextAction: 'Eintragen',
 
   // Admin: OpenStreetMap import
   importHint: 'Sucht für Places ohne Zeiten den passenden Eintrag in OpenStreetMap (gleicher Name, höchstens 50 m entfernt). Was nicht eindeutig lesbar ist, bleibt leer.',
@@ -157,6 +163,11 @@ export const en: typeof de = {
   past: 'That day is already over.',
   tooMany: 'More than 60 special days won’t fit. Remove some you no longer need first.',
   formError: 'Have another look at the opening hours.',
+  fromText: 'Fill in from text',
+  fromTextHint: 'From the website, a sign or a maps app. Days the text says nothing about stay as they are.',
+  fromTextLabel: 'Opening hours as text',
+  fromTextPlaceholder: 'Mon–Thu 6 pm–1 am, Fri–Sat 6 pm–3 am, closed Sundays',
+  fromTextAction: 'Fill in',
 
   importHint: 'Looks up places without hours in OpenStreetMap (same name, at most 50 m away). Anything that can’t be read for sure stays empty.',
   import: 'Get hours from OpenStreetMap',

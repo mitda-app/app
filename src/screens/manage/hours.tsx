@@ -1,16 +1,19 @@
+import { useAction } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { api } from '@convex/_generated/api';
 import { clock, validHours, type Hours, type Range } from '@convex/lib/hours';
 import { Button } from '@/components/button';
-import { ChoiceChips, DateTimeField, ListRow, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { weekday } from '@/components/hours';
 import { Appear, slide } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { toYmd } from '@/utils/manage-dates';
 
@@ -84,6 +87,9 @@ export function useHours(initial: Hours | null) {
   const [open, setOpen] = useState<number>(); // the weekday in the editor sheet
   const [special, setSpecial] = useState<string>(); // the special day (its first date) in the sheet
   const [draft, setDraft] = useState<Draft>();
+  const [pasted, setPasted] = useState<string>(); // the text in the "Aus Text übernehmen" sheet
+  const read = useAction(api.descriptions.hours);
+  const reading = useRun();
 
   const hours = toHours(form);
   const missing = missingDays(form.week);
@@ -122,6 +128,7 @@ export function useHours(initial: Hours | null) {
             const ranges = form.week[d];
             return <ListRow key={d} title={weekday(d, 'long')} subtitle={ranges ? summary(ranges) : undefined} badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }} onPress={() => setOpen(d)} />;
           })}
+          <ListRow key="text" icon="edit" title={t('hours.fromText')} onPress={() => setPasted('')} />
         </Section>
         <Section title={t('hours.special')} footer={t('hours.specialHint')}>
           {groups.map((g) => (
@@ -152,6 +159,31 @@ export function useHours(initial: Hours | null) {
                   {others.length > 0 && others.length < 6 ? <ListRow title={t('hours.copyMissing')} accessory="copy" onPress={() => (copy(open, 'missing'), setOpen(undefined))} /> : null}
                 </Section>
               ) : null}
+            </Sheet>
+          </RouteSheet>
+        ) : null}
+        {pasted !== undefined ? (
+          <RouteSheet onClose={() => setPasted(undefined)}>
+            <Sheet
+              title={t('hours.fromText')}
+              status={{ text: reading.error, error: true }}
+              actions={
+                <Button
+                  label={t('hours.fromTextAction')}
+                  busy={reading.busy}
+                  disabled={pasted.trim().length < 4}
+                  onPress={() =>
+                    reading.run(
+                      () => read({ text: pasted }),
+                      // Only the days the text speaks of: the rest keep their answer.
+                      (r) => (setForm({ ...form, week: form.week.map((old, d) => r.week[d] ?? old) }), setPasted(undefined)),
+                    )
+                  }
+                />
+              }>
+              <Section footer={t('hours.fromTextHint')}>
+                <Field label={t('hours.fromTextLabel')} value={pasted} onChangeText={setPasted} placeholder={t('hours.fromTextPlaceholder')} multiline maxLength={2000} />
+              </Section>
             </Sheet>
           </RouteSheet>
         ) : null}
