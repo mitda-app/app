@@ -13,6 +13,7 @@ import { announce } from './follows';
 import { markLongRun } from './lib/longRun';
 import { audit, ensureHouse, requireAdmin } from './lib/access';
 import { checkDescription } from './lib/description';
+import { datesKey, sharedOf } from './lib/dates';
 import { claimKey, clearClaim } from './lib/inbox';
 import { deleteLinksOf } from './links';
 import type { Fact } from './lib/extract';
@@ -117,8 +118,9 @@ export const translateLater = (ctx: MutationCtx, id: Id<'events'>) => ctx.schedu
 /**
  * `said`: the admin's own description for it ('' = none), checked. Left out, a draft (not live) gets the model's summary
  * (`fact.description`), which goes live only when an admin approves it; what a source publishes on its own gets none.
+ * `like`: a live date of the same event (`liveDate`): this one joins it, with its checked facts, and goes live as it.
  */
-async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: Doc<'places'> | null, publish: boolean, said?: string) {
+async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: Doc<'places'> | null, publish: boolean, said?: string, like?: Doc<'events'>) {
   const pageUrl = f.url ?? source.url;
   const description = said !== undefined ? checkDescription(said) : publish ? undefined : f.description;
   const doc = {
@@ -142,16 +144,17 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
     ...(f.image && pageUrl && { imageUrl: f.image, imageCredit: { creator: f.imageCredit ?? source.name, pageUrl } }),
     ...(description && { description }),
     verifiedAt: Date.now(),
-    ...(publish ? { status: 'published' as const } : { status: 'draft' as const, review: 'pending' as const }),
+    dates: datesKey(source.name, place?._id, f.title),
+    ...(publish || like ? { status: 'published' as const } : { status: 'draft' as const, review: 'pending' as const }),
   };
   // Who set what is written down now: the find's `fact` moves on with the source, the event may not.
   const origins = { ...originsOf(eventFacts(doc, { fact: f, reader: source.reader, nightAge: nightAge(place) })), ...(said !== undefined && { description: 'admin' }) };
-  const eventId = await ctx.db.insert('events', { ...doc, origins });
+  const eventId = await ctx.db.insert('events', like ? { ...doc, ...sharedOf(like) } : { ...doc, origins });
   await markLongRun(ctx, eventId);
-  if (description) await translateLater(ctx, eventId);
+  if (description && !like) await translateLater(ctx, eventId);
   await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
   await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
-  await askDetail(ctx, source, eventId, f, !publish && said === undefined && !description);
+  if (!like) await askDetail(ctx, source, eventId, f, !publish && said === undefined && !description);
   await announce(ctx, 'events', eventId);
   return eventId;
 }
@@ -236,11 +239,22 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
     await ctx.db.insert('finds', { ...base, otherEventId: match.hit._id, ...ask('duplicate') });
     return out(true);
   }
-  const publish = source.auto && complete(source, f, place);
-  const eventId = await eventFromFact(ctx, source, f, place, publish);
+  // Another date of an event that is live already joins it without a card (owner, 2026-12-21): its facts were checked.
+  const like = await liveDate(ctx, datesKey(source.name, place?._id, f.title));
+  const publish = !!like || (source.auto && complete(source, f, place));
+  const eventId = await eventFromFact(ctx, source, f, place, publish, undefined, like ?? undefined);
   await ctx.db.insert('finds', { ...base, eventId, settled: f, ...(publish && { autoAt: Date.now(), autoWhat: 'new' }) });
   if (publish) await countFind(ctx, eventId, 'auto');
   return out(!publish, publish);
+}
+
+/** A published, upcoming date of the group `key`, which a new date joins; null when the group waits or is over. */
+async function liveDate(ctx: QueryCtx, key: string) {
+  const next = await ctx.db
+    .query('events')
+    .withIndex('by_dates', (q) => q.eq('dates', key).gte('startsAt', Date.now()))
+    .take(20);
+  return next.find((e) => e.status === 'published' && !e.review) ?? null;
 }
 
 /** After a good read: public, upcoming events the source no longer lists become "Verschwunden". Returns how many, and how many are close. */
@@ -585,25 +599,102 @@ const MAX_SKIP = 20;
  * - `kind`: the same, and the model is told to leave out its like at this source (`note`, else the title, on `sources.skip`).
  * - `reread`: read wrongly. The find goes too and the source is read again at once, so it comes back fresh.
  */
+const discardMode = v.union(v.literal('once'), v.literal('kind'), v.literal('reread'));
+type DiscardMode = 'once' | 'kind' | 'reread';
+
+/** One found draft discarded (see `discard`). `read` false: the source is not read again for it (another date of the group asks for that). */
+async function discardOne(ctx: MutationCtx, user: Doc<'users'>, eventId: Id<'events'>, mode: DiscardMode, note?: string, read = true) {
+  const e = await ctx.db.get(eventId);
+  if (!e || OWN_SOURCES.includes(e.source) || e.status !== 'draft') throw new ConvexError('not a find');
+  await countFind(ctx, eventId, mode === 'reread' ? 'misread' : 'discarded');
+  const mine = await findsOf(ctx, eventId);
+  await dropDraft(ctx, e);
+  const said = note?.trim().slice(0, 120) || e.title;
+  for (const find of mine) {
+    const source = find.sourceId ? await ctx.db.get(find.sourceId) : null;
+    // A "Doppelt?" about this draft is answered by its going; a find of a source is the memory of this no.
+    if (!source || mode === 'reread') await ctx.db.delete(find._id);
+    else if (find.ask) await ctx.db.patch(find._id, noAsk);
+    if (source && mode === 'kind') await ctx.db.patch(source._id, { skip: [said, ...(source.skip ?? []).filter((x) => x !== said)].slice(0, MAX_SKIP) });
+    if (source?.active && mode === 'reread' && read) await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId: source._id, force: true });
+  }
+  await audit(ctx, { user }, 'admin.find.discard', { target: eventId, detail: `${mode}: ${e.title}`.slice(0, 200) });
+}
+
 export const discard = mutation({
-  args: { eventId: v.id('events'), mode: v.union(v.literal('once'), v.literal('kind'), v.literal('reread')), note: v.optional(v.string()) },
+  args: { eventId: v.id('events'), mode: discardMode, note: v.optional(v.string()) },
   handler: async (ctx, { eventId, mode, note }) => {
     const user = await requireAdmin(ctx);
-    const e = await ctx.db.get(eventId);
-    if (!e || OWN_SOURCES.includes(e.source) || e.status !== 'draft') throw new ConvexError('not a find');
-    await countFind(ctx, eventId, mode === 'reread' ? 'misread' : 'discarded');
-    const mine = await findsOf(ctx, eventId);
-    await dropDraft(ctx, e);
-    const said = note?.trim().slice(0, 120) || e.title;
-    for (const find of mine) {
-      const source = find.sourceId ? await ctx.db.get(find.sourceId) : null;
-      // A "Doppelt?" about this draft is answered by its going; a find of a source is the memory of this no.
-      if (!source || mode === 'reread') await ctx.db.delete(find._id);
-      else if (find.ask) await ctx.db.patch(find._id, noAsk);
-      if (source && mode === 'kind') await ctx.db.patch(source._id, { skip: [said, ...(source.skip ?? []).filter((x) => x !== said)].slice(0, MAX_SKIP) });
-      if (source?.active && mode === 'reread') await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId: source._id, force: true });
+    await discardOne(ctx, user, eventId, mode, note);
+  },
+});
+
+/**
+ * The dates of one found event decided on its one inbox card (convex/lib/dates.ts, mock-up termine.html). `eventId`
+ * is the card's (its cells are what the admin checked); `keep`, its other dates, go as it goes; `drop`, the dates taken
+ * out on the card (×, may be the card's own), are discarded once. Approving gives every kept date the card's facts
+ * first, so what was typed once holds for all. Discarding (`mode`, `note` as in `discard`) takes the rest with it.
+ */
+export const decideDates = mutation({
+  args: { eventId: v.id('events'), keep: v.array(v.id('events')), drop: v.array(v.id('events')), approve: v.boolean(), mode: v.optional(discardMode), note: v.optional(v.string()) },
+  handler: async (ctx, { eventId, keep, drop, approve, mode = 'once', note }) => {
+    const user = await requireAdmin(ctx);
+    const lead = await ctx.db.get(eventId);
+    if (lead?.review !== 'pending' || !lead.dates) throw new ConvexError('not pending');
+    const others = await Promise.all([...keep, ...drop].map((id) => ctx.db.get(id)));
+    if (others.some((e) => !e || e.dates !== lead.dates || e.review !== 'pending')) throw new ConvexError('not pending');
+    const going = [eventId, ...keep].filter((id) => !drop.includes(id));
+    if (!going.length) throw new ConvexError('nothing left');
+    if (approve) {
+      const shared = sharedOf(lead);
+      for (const id of going.filter((x) => x !== eventId)) {
+        const e = (await ctx.db.get(id))!;
+        // Our copy of the old picture goes with it; the card's link is mirrored for this date again.
+        const repicture = e.imageUrl !== lead.imageUrl && !!e.imageCopyId;
+        if (repicture) await ctx.storage.delete(e.imageCopyId!);
+        await ctx.db.patch(id, { ...shared, ...(repicture && { imageCopyId: undefined }) });
+        if (lead.imageUrl) await mirrorImages(ctx, [{ table: 'events', id }]);
+      }
     }
-    await audit(ctx, { user }, 'admin.find.discard', { target: eventId, detail: `${mode}: ${e.title}`.slice(0, 200) });
+    for (const id of drop) await discardOne(ctx, user, id, 'once');
+    if (approve) for (const id of going) await review(ctx, user, 'event', id, true);
+    else for (const [i, id] of going.entries()) await discardOne(ctx, user, id, mode, note, i === 0);
+  },
+});
+
+/**
+ * One-off (1.79): links the dates of what the sources found before `events.dates` existed: waiting drafts and upcoming
+ * live events (`npx convex run finds:linkDates`). Entered by hand or by a venue: not touched. Safe to run again.
+ */
+export const linkDates = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const cities = await ctx.db.query('cities').take(50);
+    const waiting = await ctx.db
+      .query('events')
+      .withIndex('by_review', (q) => q.eq('review', 'pending'))
+      .take(1000);
+    const live = (
+      await Promise.all(
+        cities.map((c) =>
+          ctx.db
+            .query('events')
+            .withIndex('by_city_status_start', (q) => q.eq('cityId', c._id).eq('status', 'published').gte('startsAt', now))
+            .take(2000),
+        ),
+      )
+    ).flat();
+    let linked = 0;
+    for (const e of [...waiting, ...live]) {
+      if (e.dates || OWN_SOURCES.includes(e.source)) continue;
+      // The source's whole title, as the finder keys a new date: the event's may be split into title and subtitle.
+      let title = e.title;
+      for (const f of await findsOf(ctx, e._id)) if (f.fact && f.sourceId && (await ctx.db.get(f.sourceId))?.name === e.source) title = f.fact.title;
+      await ctx.db.patch(e._id, { dates: datesKey(e.source, e.placeId, title) });
+      linked++;
+    }
+    return { linked };
   },
 });
 

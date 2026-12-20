@@ -72,6 +72,7 @@ import type * as lib_changes from "../lib/changes.js";
 import type * as lib_cinema from "../lib/cinema.js";
 import type * as lib_city from "../lib/city.js";
 import type * as lib_compat from "../lib/compat.js";
+import type * as lib_dates from "../lib/dates.js";
 import type * as lib_deals from "../lib/deals.js";
 import type * as lib_describe from "../lib/describe.js";
 import type * as lib_description from "../lib/description.js";
@@ -277,6 +278,7 @@ declare const fullApi: ApiFromModules<{
   "lib/cinema": typeof lib_cinema;
   "lib/city": typeof lib_city;
   "lib/compat": typeof lib_compat;
+  "lib/dates": typeof lib_dates;
   "lib/deals": typeof lib_deals;
   "lib/describe": typeof lib_describe;
   "lib/description": typeof lib_description;

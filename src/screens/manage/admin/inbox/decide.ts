@@ -55,7 +55,7 @@ const sessionNow = () => (opened ||= Date.now());
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const [now] = useState(sessionNow);
   // `pages`: the link pages to look at too (this build has their card).
-  const inbox = useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true });
+  const inbox = useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true });
   const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
   const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
   const claims = useQuery(api.inbox.claims, {});
@@ -67,6 +67,13 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   );
   return { ready, inbox, queue, places, all, claims };
 }
+
+/** A waiting event's dates (convex/lib/dates.ts): every date its card stands for, the entry's own first; [] for anything else. */
+export const datesOf = (e: Entry) => (e.kind === 'event' && 'dates' in e.card ? e.card.dates : []);
+
+/** What "Alle von … freigeben" would approve of this venue: its waiting events (each date one), deals and series. */
+export const waitingFrom = (all: Entry[], organizerId: string) =>
+  all.filter((x) => x.lane === 'review' && x.venue?.id === organizerId && (x.kind === 'event' || x.kind === 'deal' || x.kind === 'series')).reduce((n, x) => n + Math.max(1, datesOf(x).length), 0);
 
 /** Whose entry it is, for the `venue` filter: the venue it belongs to (a conversation's too). */
 export const venueOf = (e: Entry) => e.venue?.id ?? (e.kind === 'thread' ? e.card.organizerId : null);
@@ -106,6 +113,8 @@ const dropKey = (store: OptimisticLocalStore, key: string) => drop(store, (e) =>
 export function useDecisions() {
   return {
     reviewItem: useMutation(api.admin.reviewItem).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id))),
+    // The dates of one found event, decided on its one card: the card goes, whichever of its dates leads.
+    decideDates: useMutation(api.finds.decideDates).withOptimisticUpdate((s, a) => drop(s, (e) => datesOf(e).some((d) => d._id === a.eventId))),
     awareness: useMutation(api.awareness.review).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id, 'awareness'))),
     approveAll: useMutation(api.admin.approveAllFrom).withOptimisticUpdate((s, { organizerId }) =>
       // Name/address changes stay: the server doesn't bulk-approve identity checks.

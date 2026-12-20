@@ -37,7 +37,7 @@ import { useGatherStart } from '@/screens/gather/start';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
-import { formatDate, formatDay, formatDayOfMonth, formatPrice, formatPriceLevel, formatRun, formatShort, formatTime } from '@/utils/format';
+import { alsoLine, formatDate, formatDay, formatDayOfMonth, formatPrice, formatPriceLevel, formatRun, formatShort, formatTime } from '@/utils/format';
 import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { WayHome } from '@/screens/home';
@@ -104,6 +104,8 @@ export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<Funct
                   leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
                   meta={run ?? formatTime(e.startsAt)}
                   title={e.title}
+                  // One event on several dates once, its later ones quietly under it (mock-up termine.html).
+                  subtitle={alsoLine(e.also, e.startsAt) ?? undefined}
                   badges={
                     fits
                       ? undefined
@@ -310,9 +312,9 @@ export function PlaceDetail({ id }: { id: string }) {
           </Section>
 
           {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
-          {place.events.length ? <DetailChapter title={t('facts.chapter.on')} /> : null}
-          {/* A cinema's films of the day; nothing for any other place (src/screens/kino/place-programme.tsx). */}
+          {/* A cinema's films of the day, a chapter of its own; nothing for any other place (src/screens/kino/place-programme.tsx). */}
           {place.categories.includes('film') ? <PlaceProgramme placeId={place._id} /> : null}
+          {place.events.length ? <DetailChapter title={t('facts.chapter.on')} /> : null}
           {place.events.length ? <PlaceEvents events={place.events} /> : null}
 
           {place.description || tags.length || awareness.length ? <DetailChapter title={t('facts.chapter.place')} /> : null}

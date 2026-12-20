@@ -88,7 +88,7 @@ export const find = query({
       ],
       text: [place?.address, event.description, event.descriptionAlt?.text],
     });
-    const findEvents = (typos: boolean) => ranked(text, events, eventFields, { ...opts<(typeof events)[number]>((x) => x.event, typos), once: (x) => x.event.seriesId });
+    const findEvents = (typos: boolean) => ranked(text, events, eventFields, { ...opts<(typeof events)[number]>((x) => x.event, typos), once: (x) => x.event.seriesId ?? x.event.dates }); // a series or a found event's linked dates (lib/dates.ts) once
     // By the alphabet among equals ("Bar Eins" still before a bar found by its category: a name scores, a category doesn't).
     const places = allPlaces.filter((place) => inTown(place, args.town, args.towns)).sort((a, b) => a.name.localeCompare(b.name));
     const placeFields = (place: Doc<'places'>): Fields => ({

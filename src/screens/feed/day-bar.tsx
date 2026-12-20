@@ -25,47 +25,56 @@ export function DayBar({ trailing }: { trailing?: ReactNode }) {
   const labels = filterLabels(filters);
   const region = useCity();
   const place = placeLabel(filters, region);
-  const brand = useBrand();
   const router = useRouter();
-  const on = labels.length > 0;
-  // Off iOS the buttons sit on the bar itself: as high as the days (hitSlop keeps the target), so the days get the room.
-  const size = ios ? 'md' : 'sm';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-      <Floating>
-        <IconButton
-          size={size}
-          variant={on ? 'fill' : 'plain'}
-          icon="filter"
-          iconSize="body"
-          background={brand.selected}
-          color={on ? brand.onSelected : colors.label}
-          label={on ? t('filter.openCount', { count: labels.length }) : t('filter.open')}
-          onPress={() => router.push('/filter' as Href)}
-        />
-      </Floating>
+      <BarButton
+        icon="filter"
+        on={labels.length > 0}
+        label={labels.length ? t('filter.openCount', { count: labels.length }) : t('filter.open')}
+        onPress={() => router.push('/filter' as Href)}
+      />
       {/* Where, beside what: the same disc in the selected colour once a place is picked. */}
-      <Floating>
-        <IconButton
-          size={size}
-          variant={place ? 'fill' : 'plain'}
-          icon="where"
-          iconSize="body"
-          background={brand.selected}
-          color={place ? brand.onSelected : colors.label}
-          label={place ? t('filter.placeOpenSet', { place }) : t('filter.placeOpen')}
-          onPress={() => router.push('/place' as Href)}
-        />
-      </Floating>
-      {/* iOS: the days (36) plus this padding make the capsule as high as the round buttons (44). */}
-      <Floating style={ios ? { flex: 1, padding: space.xs } : { flex: 1 }}>
-        {/* iOS: the days scroll right up to the capsule's round ends, so they clip to that shape (inside the glass, never
-            on it). Elsewhere there is no capsule, and the round clip would cut the end chips. */}
-        <View style={ios ? { borderRadius: radius.full, borderCurve: 'continuous', overflow: 'hidden' } : undefined}>
-          <DayStrip options={dayOptions(now, region.city?.timezone)} value={range} onChange={pickRange} label={t('feed.rangeLabel')} />
-        </View>
-      </Floating>
+      <BarButton icon="where" on={!!place} label={place ? t('filter.placeOpenSet', { place }) : t('filter.placeOpen')} onPress={() => router.push('/place' as Href)} />
+      <BarDays>
+        <DayStrip options={dayOptions(now, region.city?.timezone)} value={range} onChange={pickRange} label={t('feed.rangeLabel')} />
+      </BarDays>
       {trailing ? <Floating>{trailing}</Floating> : null}
     </View>
+  );
+}
+
+/**
+ * A round button of the bar (`DayBar`, the Kino page's): a `Floating` capsule; with `on` it sits on a disc in the
+ * selected colour (owner, 2026-11-26: the one coloured control on the bar, so an active filter is never overlooked).
+ */
+export function BarButton({ icon, on, label, onPress }: { icon: 'filter' | 'where'; on: boolean; label: string; onPress: () => void }) {
+  const brand = useBrand();
+  return (
+    <Floating>
+      <IconButton
+        // Off iOS the buttons sit on the bar itself: as high as the days (hitSlop keeps the target), so the days get the room.
+        size={ios ? 'md' : 'sm'}
+        variant={on ? 'fill' : 'plain'}
+        icon={icon}
+        iconSize="body"
+        background={brand.selected}
+        color={on ? brand.onSelected : colors.label}
+        label={label}
+        onPress={onPress}
+      />
+    </Floating>
+  );
+}
+
+/** The days of the bar: a `Floating` capsule that takes the rest of the row, around a `DayStrip`. */
+export function BarDays({ children }: { children: ReactNode }) {
+  return (
+    // iOS: the days (36) plus this padding make the capsule as high as the round buttons (44).
+    <Floating style={ios ? { flex: 1, padding: space.xs } : { flex: 1 }}>
+      {/* iOS: the days scroll right up to the capsule's round ends, so they clip to that shape (inside the glass, never
+          on it). Elsewhere there is no capsule, and the round clip would cut the end chips. */}
+      <View style={ios ? { borderRadius: radius.full, borderCurve: 'continuous', overflow: 'hidden' } : undefined}>{children}</View>
+    </Floating>
   );
 }

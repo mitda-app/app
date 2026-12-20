@@ -71,6 +71,9 @@ export const de = {
     ageNoFit: 'passt nicht zu deinem Alter',
     // Instead of a start time, on an event over several days that is simply on: "bis 23:00", "bis So".
     until: 'bis %{when}',
+    // An event's later dates in a list (convex/lib/dates.ts): "+ So. 11:00 und 14:40"
+    alsoAnd: 'und',
+    alsoMore: '+ %{count} weitere Termine',
     // A long run (an exhibition) on a day it is open, before the price: "läuft noch bis 11.1.".
     runsUntil: 'läuft noch bis %{date}',
     // The same run on a rail card, which it only gets in its last 14 days.

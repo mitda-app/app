@@ -23,7 +23,7 @@ import { useNearText } from '@/hooks/use-near';
 import { useDealState } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { dayOptions, useWhen } from '@/screens/feed/filters';
-import { formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
+import { alsoLine, formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
 import type { Pin } from '@/utils/map-pins';
 import { useRoute } from '@/utils/place-route';
 import { openInMaps } from '@/utils/share';
@@ -114,6 +114,8 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
                       leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
                       meta={run ?? formatTime(e.startsAt)}
                       title={e.title}
+                      // One event on several dates once, its later ones quietly under it (mock-up termine.html).
+                      subtitle={alsoLine(e.also, e.startsAt) ?? undefined}
                       trailing={
                         price ? (
                           <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>

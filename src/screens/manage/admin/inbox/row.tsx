@@ -8,7 +8,7 @@ import type { icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { dots, ItemRow, Thumb, ThumbIcon, type Line } from '../panes';
-import type { Entry } from './decide';
+import { datesOf, type Entry } from './decide';
 import { dueIn, isFound, lacks, waited } from './logic';
 
 const ICON: Record<Entry['kind'], keyof typeof icons> = {
@@ -122,6 +122,8 @@ export const InboxRow = memo(function InboxRow({
     held !== undefined && { label: t('manage.inbox.heldBy', { name: held ?? t('manage.inbox.someone') }), tone: 'default' },
     // Urgent is a word, never a colour.
     entry.kind === 'ask' && entry.card.urgent && { label: t('manage.inbox.urgent'), tone: 'default' },
+    // One found event on several dates is one row (convex/lib/dates.ts).
+    datesOf(entry).length > 1 && { label: t('manage.inbox.dates', { count: datesOf(entry).length }), tone: 'default' },
   ];
   const row = <ItemRow thumb={thumb(entry)} title={entry.title} subtitle={lines} badges={badges} selected={selected} onPress={() => onOpen(entry.key)} />;
   if (!onSwipe || held !== undefined) return row;

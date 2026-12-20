@@ -124,6 +124,10 @@ What they change (all in `src/utils/near.ts`, pure and tested; the server sends 
 
 Not changed: "Wie komm ich heim?" still starts at the pin, Überrasch mich measures stop to stop from pin to pin, and the OpenStreetMap hours import still looks within 50 m of the pin. Stages have no position. A drawn outline (polygon) is not built: a radius is enough at this scale.
 
+## Linked dates
+
+`events.dates` (optional, index `by_dates` with `startsAt`): the link of a found event that runs on several dates, one event per date, same source + title + place (`convex/lib/dates.ts`). Set by the finder; what it does in the inbox and the lists: [FINDS.md](FINDS.md#several-dates-convexlibdatests-tested).
+
 ## Programme
 
 `events.program` (optional, unset when empty): the line-up, an array of `{ title, startsAt, endsAt?, stage? }` sorted by start. `stage` is a name only. Checked by `checkProgram` (`convex/lib/manage.ts`): at most 150 acts, an act starts while the event runs (an event without an end: within 24 h of its start), names up to 80 and stages up to 40 characters. Display logic is pure (`convex/lib/program.ts`): by night (to 06:00), then by stage in the order the stages first play; an act without an end counts as on for an hour, or until the next act on its stage.

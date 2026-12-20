@@ -63,7 +63,6 @@ export function FilterSheet() {
   const { kind } = filters;
   const gate = useGate();
   const close = useGoBack();
-  const insets = useSafeAreaInsets();
   // The last known count stays while the next one loads, so the button doesn't blink.
   const shown = useKept(count);
   const filtered = filterLabels(filters).length > 0;
@@ -140,17 +139,33 @@ export function FilterSheet() {
     />
   );
 
+  return (
+    <FilterFrame title={t('filter.title')} show={show} reset={reset}>
+      {groups}
+    </FilterFrame>
+  );
+}
+
+
+/**
+ * The frame of a filter page (Entdecken's /filter, the Kino page's /kino-filter): a modal page with the close button
+ * and `reset` in a solid bar, the title in the content, the groups, and `show` pinned under them. Web: the house
+ * dialog, which scrolls its body and pins its buttons.
+ */
+export function FilterFrame({ title, show, reset, children }: { title: string; /** The pinned button: how many are left; it closes. */ show: ReactNode; /** Zurücksetzen. */ reset: ReactNode; children: ReactNode }) {
+  const close = useGoBack();
+  const insets = useSafeAreaInsets();
   if (os === 'web') {
     return (
       <Sheet
-        title={t('filter.title')}
+        title={title}
         actions={
           <>
             {show}
             {reset}
           </>
         }>
-        <View style={{ paddingVertical: space.sm }}>{groups}</View>
+        <View style={{ paddingVertical: space.sm }}>{children}</View>
       </Sheet>
     );
   }
@@ -167,8 +182,8 @@ export function FilterSheet() {
       {/* iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too. */}
       <BarLeading icon="close" label={t('common.close')} onPress={close} />
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[pageContent, { paddingBottom: space.xl }]}>
-        <PageTitle title={t('filter.title')} />
-        {groups}
+        <PageTitle title={title} />
+        {children}
       </ScrollView>
       {/* Pinned under the scroller: the group that is cut off above it says there is more. */}
       <View style={{ width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: Math.max(insets.bottom, space.lg) }}>

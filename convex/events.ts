@@ -10,6 +10,7 @@ import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
 import { isOn } from './lib/items';
 import { isSolo } from './lib/social';
+import { DAY } from './lib/time';
 
 /** Event detail. Returns null for unknown ids and for draft/hidden events. */
 export const get = query({
@@ -23,6 +24,16 @@ export const get = query({
     const [city, place] = await Promise.all([ctx.db.get(event.cityId), event.placeId ? ctx.db.get(event.placeId) : null]);
     const visiblePlace = place?.status === 'published' ? place : null;
     const deal = visiblePlace && city ? await dealAt(ctx, visiblePlace._id, event.startsAt, city.timezone) : null;
+    // Its other dates (convex/lib/dates.ts), live ones; the client leaves out what is over by its own clock.
+    const key = event.dates;
+    const others = key
+      ? (
+          await ctx.db
+            .query('events')
+            .withIndex('by_dates', (q) => q.eq('dates', key).gte('startsAt', event.startsAt - 30 * DAY))
+            .take(40)
+        ).filter((e) => e._id !== event._id && e.status === 'published')
+      : [];
 
     return {
       _id: event._id,
@@ -58,6 +69,7 @@ export const get = query({
         : null,
       organizer: await followableOrganizer(ctx, event, visiblePlace), // { _id, name } when it can be followed apart from the place (docs/tech/SOCIAL.md "Folgen")
       deal: deal && publicDeal(deal, visiblePlace),
+      dates: others.map((e) => ({ _id: e._id, startsAt: e.startsAt })), // "Weitere Termine" (since 1.79)
     };
   },
 });

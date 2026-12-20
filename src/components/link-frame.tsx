@@ -16,7 +16,7 @@ import { coldAt } from '@/utils/start';
 
 // The pages a link is handed out for: event, place, vote, list, evening, invitation, crew link, round, team invite.
 // The screen's own route (`e/[id]`), not the path: the tabs mounted under a link page share its path.
-const LINK = /^(e|p|v|l|a|g|c|r|invite)\/\[/;
+const LINK = /^(e|p|f|v|l|a|g|c|r|invite)\/\[/;
 
 /**
  * Is this page framed as a page from a link? On the web, on one of the link routes, and only while it is the page the

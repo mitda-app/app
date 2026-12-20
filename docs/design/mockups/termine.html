@@ -1,0 +1,273 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Termine: one event, several dates</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Kino, round 3, 2026-12-20. Owner: the Kino page looks cluttered; filters as on Entdecken, no "Mo. Kinotag", no time pills on the list or the film page. Styles from kino-2.html. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.66);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--red:#C8102E;
+     font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* shared parts, as in mein-place-rework.html */
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--plum);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px;overflow:hidden;text-overflow:ellipsis}
+  .r>.ic.ch{color:var(--l3);font-size:18px} .r.sel{background:var(--fill)}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .pic{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} .pic2{background:linear-gradient(135deg,#9DB8FF,#004AFD)} .pic3{background:linear-gradient(135deg,#FFE9A3,#D99A00)} .pic4{background:linear-gradient(135deg,#C6F0D6,#1F8F5F)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.deal{background:var(--plum);color:#fff}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px} .pill.rnd{width:40px;padding:0;justify-content:center}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip.on{background:var(--ink);color:#FFF0F8} .chip.ico{width:34px;padding:0;justify-content:center}
+  .empty{margin:0 14px;border-radius:24px;background:var(--sf);padding:18px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px} .empty img{width:84px;height:84px;object-fit:contain} .empty b{font-size:16.5px} .empty p{margin:0 0 10px;font-size:14px;color:var(--l2)}
+  .rm{text-align:center;color:var(--red);font-weight:600;font-size:14.5px;margin-top:14px}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:rgba(255,252,253,.94);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .sp{flex:1} .dock.two{flex-wrap:wrap} .dock.two .proof{width:100%;padding:0 2px 2px} .dock.two .pill:last-child{flex:1;justify-content:center}
+  .toast{position:absolute;height:50px;border-radius:99px;background:#fff;color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none;padding-left:14px}
+
+  /* guest parts */
+  .faces{display:inline-flex;flex:none} .faces i{width:24px;height:24px;border-radius:50%;border:2px solid var(--flamingo);margin-left:-7px;display:block} .faces i:first-child{margin-left:0}
+  .f1{background:radial-gradient(circle at 40% 35%,#FF8A4C,#E8591C)} .f2{background:radial-gradient(circle at 40% 35%,#FFD84C,#D99A00)} .f3{background:radial-gradient(circle at 40% 35%,#4CC98A,#1F8F5F)}
+  .proof{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--l2);min-width:0} .proof span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden;position:relative} .card .im{height:132px} .card .bo{padding:11px 14px 13px} .card b{font-size:17px;line-height:1.2;display:block} .card .me{font-size:13.5px;color:var(--l2);margin-top:2px}
+  .card .plus{position:absolute;right:12px;bottom:14px;width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 6px rgba(42,10,30,.12)}
+  .hem{background:var(--plum);color:#fff;padding:8px 14px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px} .hem b{font:800 15px Unbounded,system-ui;display:inline}
+  .rail2{display:flex;gap:10px;margin:0 14px;overflow:hidden} .rail2 .card{margin:0;width:190px;flex:none} .rail2 .card .im{height:104px} .rail2 .card b{font-size:15px}
+  .wel{margin:14px 14px 0;border-radius:28px;background:linear-gradient(150deg,#FAC7E1 30%,#D98BB6);padding:14px 16px 16px;position:relative} .wel .bl{display:flex;height:58px;margin-left:-4px} .wel .bl img{width:58px;height:58px;object-fit:contain;margin-right:-8px} .wel .bl img:nth-child(2){transform:scale(1.2)} .wel .ey{font-size:13px;color:var(--l2);margin-top:8px} .wel h5,.wel .wh{font:800 21px/1.08 Unbounded,system-ui;letter-spacing:-.02em;margin:2px 0 10px} .wel .x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.55);display:grid;place-items:center} .wel .x .ic{font-size:18px} .wel .s3{display:flex;gap:6px} .wel .s3 div{flex:1;border-radius:14px;background:rgba(255,255,255,.5);padding:8px 4px 7px;text-align:center;font-size:12px;font-weight:600;line-height:1.2} .wel .s3 .ic{display:block;font-size:20px;margin:0 auto 3px} .wel .go{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;line-height:1.3;color:var(--l2)} .wel .go span:first-child{flex:1}
+  .story{margin:14px 14px 0;border-radius:24px;background:linear-gradient(160deg,#FAC7E1,#E9A3C9);padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px} .story img{width:44px;height:44px;object-fit:contain;flex:none} .story div{flex:1;min-width:0;font-size:13.5px;line-height:1.3} .story b{display:block;font-size:15px}
+  .tray{position:absolute;left:10px;right:10px;bottom:80px;height:54px;border-radius:27px;background:var(--ink);color:#FFF0F8;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.25)} .tray small{display:block;font-weight:500;font-size:12px;opacity:.75} .tray .sp{flex:1}
+  .trk{display:flex;gap:4px} .trk i{width:22px;height:6px;border-radius:3px;background:rgba(255,240,248,.28);display:block} .trk i.on{background:#FAC7E1} .trk.dk i{background:var(--fill)} .trk.dk i.on{background:var(--plum)}
+  .hero{height:150px;position:relative} .hero .gb{position:absolute;top:14px} .tb{background:#FFE9A3;padding:14px 16px 16px} .tb .ey{font-size:13.5px;color:var(--l2)} .tb h3{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;margin:5px 0 8px} .tb .me{font-size:17px;font-weight:700;line-height:1.25} .tb .proof{margin-top:9px;--flamingo:#FFE9A3}
+  .qa4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 14px 0} .qa4 div{background:var(--sf);border-radius:16px;padding:9px 4px;text-align:center;font-size:12px;font-weight:600} .qa4 .ic{display:block;margin:0 auto 3px;font-size:22px}
+  .deal{margin:0 14px;border-radius:24px;overflow:hidden;background:var(--sf)} .deal .top{background:var(--plum);color:#fff;padding:12px 14px} .deal .top b{font:800 17px Unbounded,system-ui;display:block} .deal .top small{font-size:13px;opacity:.9} .deal .lad{padding:11px 14px 13px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .web{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--sep);font:800 17px Unbounded,system-ui;letter-spacing:-.03em} .web img{width:24px;height:24px} .web .sp{flex:1} .web .pill{height:34px;font:700 13.5px system-ui;letter-spacing:0}
+  .foot{border-top:1px solid var(--sep);padding:14px 16px;font-size:12.5px;color:var(--l2);display:flex;gap:14px;align-items:center} .foot b{font:800 14px Unbounded,system-ui;color:var(--label);letter-spacing:-.03em}
+
+  /* phone */
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:150px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center;position:relative} .gb.act{background:var(--blue);color:#fff}
+  .ts{position:absolute;right:10px;bottom:10px;width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;place-items:center} .ts .ic{font-size:25px}
+  .tabs{position:absolute;left:10px;right:80px;bottom:10px;height:62px;border-radius:31px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 2px 14px rgba(42,10,30,.14);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-size:11px;font-weight:600;color:var(--l2)}
+  .tabs .ic{display:block;font-size:23px;margin:0 auto 1px} .tabs .on{color:var(--label)} .tabs .on .ic{background:var(--fill);border-radius:99px;width:48px;padding:2px 0}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 18px} .sheet .grp{margin:0 0 12px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 2px 6px}
+  .note{font-size:13px;color:var(--l2);margin:0 2px 12px;line-height:1.4}
+
+  /* desk: drawn at 1040, shrunk to fit the chat, full size in a wide window */
+  .desk{width:1040px;height:680px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:200px 380px 1fr;position:relative}
+  @media (min-width:1100px){.desk{zoom:1}}
+  .rail{background:var(--sf);padding:16px 10px;display:flex;flex-direction:column;gap:2px} .rail .wm{font:800 19px Unbounded,system-ui;letter-spacing:-.03em;padding:2px 10px 14px;display:flex;align-items:center;gap:8px} .rail .wm img{width:26px;height:26px}
+  .rail .se{height:38px;border-radius:99px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:14px;margin-bottom:12px}
+  .rail a{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:14px;font-weight:600;font-size:14.5px;color:var(--l2)} .rail a.on{background:var(--ink);color:#FFF0F8} .rail a u{margin-left:auto;text-decoration:none;min-width:22px;height:22px;border-radius:11px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .rail .gap{flex:1}
+  .rail .mini{border-radius:18px;background:var(--ink);color:#FFF0F8;padding:11px 12px;font-size:13px;font-weight:700;margin-bottom:8px} .rail .mini small{display:block;font-weight:500;opacity:.75;margin:1px 0 8px}
+  .rail .get{border-radius:18px;background:#fff;padding:11px 12px;font-size:12.5px;color:var(--l2);line-height:1.35} .rail .get b{display:block;color:var(--label);font-size:13.5px}
+  .list{border-right:1px solid var(--sep);overflow:hidden;position:relative} .list .disp{padding-top:22px}
+  .pane{position:relative;overflow:hidden} .pane .in{max-width:620px;margin:0 auto;padding-bottom:90px}
+  .pane .hero{height:130px;margin:14px 14px 0;border-radius:24px} .pane .tb{margin:0 14px;border-radius:0 0 24px 24px} .pane .hero{border-radius:24px 24px 0 0}
+  .wide{grid-template-columns:1fr;grid-template-rows:auto 1fr auto} .wide .web{height:60px;padding:0 max(24px,calc(50% - 470px))} .wide .foot{padding:14px max(24px,calc(50% - 470px))}
+  .wide .body{display:grid;grid-template-columns:1fr 330px;gap:22px;max-width:940px;width:100%;margin:0 auto;padding:18px 0 0;overflow:hidden} .wide .body .grp,.wide .body .deal,.wide .body .qa4{margin-left:0;margin-right:0} .wide .body .h{margin-left:2px}
+  .side{border-radius:24px;background:var(--sf);padding:14px;align-self:start} .side .pill{margin-top:8px}
+
+  /* one of each */
+  .kit{max-width:692px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border-radius:22px;background:var(--bg);color:var(--label);border:1px solid var(--sep);padding:14px 0 16px} .box .grp,.box .empty{margin-left:12px;margin-right:12px}
+  .box h4,.box h3{font:700 12.5px system-ui;margin:0 14px 10px;color:var(--l2)} .box h4 b{color:var(--label)}
+  .old{margin:0 12px 10px;display:flex;flex-direction:column;gap:5px} .old div{display:flex;align-items:center;gap:8px;min-height:32px;border-radius:11px;background:var(--sf);padding:4px 10px;font-size:12.5px;color:var(--l2)} .old .ic{font-size:16px}
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{font-weight:600;width:24%} table.v td:nth-child(2){color:var(--muted-foreground,color-mix(in srgb,CanvasText 62%,Canvas));width:34%}
+  @media (max-width:700px){.kit{grid-template-columns:1fr}}
+
+  /* Pläne parts */
+  .me{font-size:13px;color:var(--l2)}
+  .vc{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .vh{display:flex;align-items:center;gap:8px;padding:12px 12px 6px 14px} .vh .me{flex:1}
+  .opt{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 10px} .opt .tx{flex:1;min-width:0;font-weight:600;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .opt small{display:block;font-weight:400;font-size:13px;color:var(--l2)} .opt .t{width:42px;height:42px;border-radius:12px}
+  .vf{display:flex;align-items:center;gap:8px;border-top:1px solid var(--sep);padding:8px 10px 8px 14px;min-height:56px} .vf .sp{flex:1}
+  .chip.sm{height:30px;padding:0 11px;font-size:13px;background:var(--fill)} .chip.sm.on{background:var(--ink);color:#FFF0F8}
+  .bd.act{background:var(--ink);color:#FFF0F8}
+  .rate{display:flex;gap:6px;padding:4px 12px 12px 68px} .rate span{height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-weight:600;font-size:13px;display:inline-flex;align-items:center}
+  .stub{line-height:1.05}
+
+  .pa{margin:14px 14px 0;border-radius:24px;background:linear-gradient(160deg,#FAC7E1,#E9A3C9);padding:14px 16px 16px} .pa img{width:56px;height:56px;object-fit:contain;display:block} .pa h3{font:800 20px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:8px 0 4px} .pa p{margin:0 0 12px;font-size:14px;line-height:1.4;color:var(--l2)}
+  .msg{margin:14px 14px 0;display:flex;gap:12px;align-items:center} .msg img{width:56px;height:56px;object-fit:contain;flex:none} .msg div{font-size:14px;line-height:1.4;color:var(--l2)} .msg b{display:block;color:var(--label);font-size:16px}
+  .pl{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 6px rgba(42,10,30,.12);flex:none} .pl .ic{font-size:20px}
+
+  /* Kino parts */
+  .post{width:46px;height:66px;border-radius:10px;flex:none}
+  .fr{padding:11px 14px 12px 10px;display:flex;gap:12px;position:relative} .fr+.fr::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .fr .tx{flex:1;min-width:0} .fr .tx b{display:block;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .fr .tx small{display:block;font-size:13px;color:var(--l2);margin-top:1px}
+  .tms{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px} .tm{height:30px;padding:0 10px;border-radius:99px;background:#fff;font-weight:700;font-size:13.5px;display:inline-flex;align-items:center;gap:4px;box-shadow:0 0 0 1px var(--sep) inset} .tm.gone{background:none;color:var(--l2);box-shadow:none;text-decoration:line-through;font-weight:600} .tm u{text-decoration:none;font-size:11px;font-weight:800;padding:1px 5px;border-radius:6px;background:var(--fill)} .tm.on{background:var(--ink);color:#FFF0F8;box-shadow:none} .tm.on u{background:rgba(255,240,248,.2)}
+  .fk{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:5px;background:var(--fill);color:var(--label);margin-left:2px;vertical-align:1px}
+  .prail{display:flex;gap:10px;margin:0 14px;overflow:hidden} .pc{width:104px;flex:none} .pc .post{width:104px;height:150px;border-radius:16px} .pc b{display:block;font-size:13.5px;line-height:1.2;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .pc small{display:block;font-size:12.5px;color:var(--l2)}
+  .k1{background:linear-gradient(160deg,#D99A00,#5A2A00)} .k2{background:linear-gradient(160deg,#5A6BFF,#120A3A)} .k3{background:linear-gradient(160deg,#9DE0FF,#1F6FB0)} .k4{background:linear-gradient(160deg,#C8102E,#2A0A1E)} .k5{background:linear-gradient(160deg,#FFE9A3,#E8591C)} .k6{background:linear-gradient(160deg,#C6F0D6,#1F8F5F)}
+  .sub{display:block;font-size:12.5px;color:var(--l2);font-weight:600}
+
+  .tm.nx{background:var(--ink);color:#FFF0F8;box-shadow:none}
+  .pc{position:relative} .nw{position:absolute;left:7px;top:7px;height:20px;padding:0 7px;border-radius:99px;background:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center}
+  .pc .proof{margin-top:3px;font-size:12px} .pc .faces i{width:18px;height:18px;margin-left:-6px}
+  .post.l{width:58px;height:84px;border-radius:12px}
+  .fr .proof{margin-top:5px;font-size:12.5px} .fr .faces i{width:20px;height:20px;border-color:var(--sf)}
+  .soon{color:var(--plum);font-weight:700}
+  .tl .r{min-height:56px} .tl .r .tx{line-height:1.3} .tl .stub{color:var(--label)} .tl .r.film{background:var(--fill)}
+  .tl .r .hem2{display:inline-flex;align-items:center;gap:5px;margin-top:4px;height:22px;padding:0 8px;border-radius:99px;background:var(--plum);color:#fff;font-size:12px;font-weight:700} .hem2 b{font:800 12.5px Unbounded,system-ui}
+  .pick{display:flex;gap:6px;margin:0 2px 12px;align-items:center;font-size:13px;color:var(--l2);font-weight:600} .pick .chip{height:32px;font-size:13.5px}
+  .row2{display:flex;gap:8px} .row2 .pill.q{flex:none}
+  .vo{display:flex;align-items:center;gap:12px;padding:12px 14px;position:relative} .vo+.vo::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)} .vo .tx{flex:1} .vo .tx b{font:800 22px Unbounded,system-ui;letter-spacing:-.02em;display:block} .vo .tx small{font-size:13px;color:var(--l2)} .vo.on{background:var(--fill)}
+  .ck{width:28px;height:28px;border-radius:50%;border:2px solid var(--l3);flex:none} .ck.on{background:var(--ink);border-color:var(--ink);display:grid;place-items:center;color:#FFF0F8} .ck.on .ic{font-size:18px}
+  .facts{display:flex;gap:6px;margin:12px 14px 0;flex-wrap:wrap} .facts span{height:32px;padding:0 11px;border-radius:99px;background:var(--sf);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:5px} .facts .ic{font-size:17px}
+  table.v td:first-child{width:22%} table.v td:nth-child(2){width:40%}
+
+  /* round 3: Entdecken's pinned bar, a poster shelf, plain time lines */
+  .ttl{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:4px 16px 0}
+  .dbar{display:flex;gap:8px;align-items:center;margin:12px 14px 0}
+  .dbar .gb{flex:none;width:44px;height:44px} .dbar .gb.on{background:var(--ink);color:#FFF0F8}
+  .cap2{flex:1;height:44px;border-radius:99px;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:flex;align-items:center;gap:2px;padding:4px;overflow:hidden}
+  .cap2 span{height:36px;padding:0 13px;border-radius:99px;display:inline-flex;align-items:center;font-weight:600;font-size:14px;white-space:nowrap;color:var(--l2)} .cap2 span.on{background:var(--fill);color:var(--label)}
+  .ctx{display:flex;align-items:center;gap:8px;margin:12px 16px 0;font-size:14px;font-weight:600;color:var(--l2)} .ctx b{color:var(--label)} .ctx u{margin-left:auto;text-decoration:none;color:var(--blue)}
+  .shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px;margin:16px 14px 0}
+  .shelf .pc .post{width:100%;height:auto;aspect-ratio:2/3;border-radius:14px}
+  .shelf .pc b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.2;margin-top:6px}
+  .shelf small{display:block;font-size:12.5px;color:var(--l2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shelf .pc{width:auto;min-width:0}
+  .lt{display:block;font-size:13px;color:var(--l2);margin-top:5px;font-variant-numeric:tabular-nums} .lt i{font-style:normal;font-size:11px;font-weight:800;padding:0 4px;border-radius:5px;background:var(--fill);color:var(--label);margin-left:2px}
+  .fr .ch{align-self:center;color:var(--l3);font-size:18px}
+  .mbar{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 0;height:58px} .mbar u{text-decoration:none;color:var(--l3);font-weight:600;font-size:15px} .mbar u.ok{color:var(--blue)}
+  .fg{margin:22px 16px 0} .fg .sh2{font:700 13px system-ui;color:var(--l2);margin-bottom:10px} .fg .cs{display:flex;flex-wrap:wrap;gap:8px}
+  .fg .chip{background:var(--sf)} .fg .chip.on{background:var(--ink);color:#FFF0F8}
+  .when .r{min-height:52px;align-items:baseline;padding-top:15px;padding-bottom:13px} .when .r+.r::before{left:14px} .when .d{width:86px;flex:none;font-weight:600;font-size:15px} .when .tt{flex:1;font-size:15px;color:var(--l2);font-variant-numeric:tabular-nums;line-height:1.5} .when .tt i{font-style:normal;font-size:11px;font-weight:800;padding:0 4px;border-radius:5px;background:var(--fill);color:var(--label);margin-left:2px;vertical-align:1px}
+  .qa2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 14px 0} .qa2 div{background:var(--sf);border-radius:16px;padding:9px 4px;text-align:center;font-size:12px;font-weight:600} .qa2 .ic{display:block;margin:0 auto 3px;font-size:22px}
+  .ppl{margin:0 16px;font-size:15px;line-height:1.45} .ppl small{display:block;color:var(--l2);font-size:13.5px;margin-top:3px}
+  .sheet .grp{background:var(--sf)}
+  .vo.sm{padding:9px 14px} .vo.sm .tx b{font-size:19px}
+  .fd{display:flex;gap:6px;margin:0 0 12px;overflow:hidden}
+  .fd .chip{height:32px;font-size:13.5px;padding:0 12px;background:var(--sf)} .fd .chip.on{background:var(--ink);color:#FFF0F8}
+  .shd{display:flex;gap:12px;align-items:center;margin:0 2px 12px} .shd .post{width:40px;height:58px;border-radius:9px} .shd .sh{margin:0} .shd .me{font-size:13px}
+
+  /* round 4: the shelf at any title length, one time line; the sheet in the plan's steps (Track, back, one filled action) */
+  .shelf .pc b{-webkit-line-clamp:2}
+  .shelf .nx{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:var(--l2);margin-top:3px;white-space:nowrap;font-variant-numeric:tabular-nums} .shelf .nx.soon{color:var(--plum)} .shelf .nx i{font-style:normal;font-size:11px;font-weight:800;padding:0 4px;border-radius:5px;background:var(--fill);color:var(--label)}
+  .shelf .post{position:relative} .shelf .art{display:grid;place-items:center} .shelf .art img{width:58%;opacity:.9}
+  .shelf.two{grid-template-columns:1fr 1fr;gap:18px 12px} .shelf.two .pc b{font-size:18px;line-height:1.2} .shelf.two .nx{font-size:16.5px} .ttl.lg{font-size:34px}
+  .sheet.tall{top:58px;border-radius:30px 30px 0 0;display:flex;flex-direction:column;padding-bottom:16px} .sheet .fill{flex:1}
+  .shtop{display:flex;align-items:center;height:40px;margin:-2px 0 8px} .shtop .gb{width:36px;height:36px;background:var(--sf);box-shadow:none}
+  .sht{display:flex;gap:12px;align-items:center;margin:0 2px 16px} .sht .post{width:42px;height:60px;border-radius:9px;flex:none} .sht .sh{margin:0} .sht .me{font-size:13.5px;margin-top:2px}
+  .trak{margin:0 2px 18px} .trak .ln{display:flex;align-items:center;gap:4px} .trak .pt{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center} .trak .pt .ic{font-size:15px}
+  .trak .p1{background:var(--ink);color:#FFF0F8} .trak .p2{border:4px solid var(--ink)} .trak .p3{background:var(--fill)}
+  .trak .bar2{flex:1;height:4px;border-radius:9px;background:var(--fill);overflow:hidden} .trak .bar2 i{display:block;height:100%;background:var(--ink);border-radius:9px}
+  .trak .wd{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;font-size:12px;color:var(--l2)} .trak .wd b{text-align:center;color:var(--label);font-weight:700} .trak .wd span:last-child{text-align:right}
+  .dstrip{display:flex;gap:2px;margin:0 0 12px;overflow:hidden} .dstrip span{height:36px;padding:0 14px;border-radius:99px;display:inline-flex;align-items:center;font-weight:600;font-size:14px;color:var(--l2);white-space:nowrap} .dstrip span.on{background:var(--fill);color:var(--label)}
+  .acts{display:flex;flex-direction:column;gap:6px;margin-top:14px} .acts .pill{width:100%;justify-content:center;height:50px;font-size:16px} .acts .pl2{height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:15px;color:var(--blue)}
+  .fine{font-size:12.5px;color:var(--l2);text-align:center;margin-top:6px}
+  .mom{text-align:center} .mom img{width:56px;height:56px;margin:6px auto 8px;display:block} .mom .sh{margin:0 0 4px} .mom .note{margin:0 0 14px}
+  .sheet .grp.tl{margin:0}
+  .arrow{display:flex;align-items:center;justify-content:center;color:var(--l3);font-size:28px;width:18px;flex:none;align-self:center}
+
+  /* Termine, 2026-12-20: one event on several dates. The inbox drawn in light, like the other mock-ups. */
+  .ib{width:1040px;height:600px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:360px 1fr}
+  @media (min-width:1100px){.ib{zoom:1}}
+  .il{border-right:1px solid var(--sep);overflow:hidden}
+  .ir{display:flex;gap:12px;padding:12px 14px;border-bottom:1px solid var(--sep);align-items:flex-start} .ir.on{background:var(--fill)} .ir .th{width:52px;height:52px;border-radius:12px;flex:none} .ir b{display:block;font-size:15px} .ir small{display:block;font-size:13px;color:var(--l2);line-height:1.4}
+  .ir .n{display:inline-flex;height:20px;padding:0 8px;border-radius:99px;background:var(--ink);color:#FFF0F8;font-size:11.5px;font-weight:700;align-items:center;margin-left:6px;vertical-align:2px}
+  .ip{padding:18px 22px;overflow:hidden}
+  .it{border-radius:22px;background:var(--sf);padding:16px}
+  .ith{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px} .ith b{font-size:17px;display:block} .ith small{color:var(--l2);font-size:13.5px} .ith .bd{margin-left:auto}
+  .cells{display:grid;grid-template-columns:1fr 1fr;gap:8px} .cell{border-radius:14px;border:1px solid var(--sep);background:var(--bg);padding:8px 12px;min-height:54px} .cell.w{grid-column:1/-1} .cell .k{font-size:12px;color:var(--l2);display:flex;align-items:center;gap:5px} .cell .k .ic{font-size:15px} .cell .vv{font-weight:600;font-size:14.5px;margin-top:2px} .cell .vv.add{color:var(--blue)} .cell.miss{border-color:#E8591C}
+  .dts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .dt{height:32px;padding:0 6px 0 12px;border-radius:99px;background:var(--sf);font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums} .dt .ic{font-size:17px;color:var(--l2)} .dt.off{background:none;color:var(--l2);text-decoration:line-through;box-shadow:0 0 0 1px var(--sep) inset} .dt.off .ic{color:var(--blue)}
+  .iact{display:flex;gap:8px;margin-top:14px;align-items:center} .iact .pill{height:40px} .iact .sp{flex:1} .iact .q{color:var(--l2);font-size:13px}
+  .all{font-size:12.5px;color:var(--l2);margin-top:10px}
+  .more{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:99px;background:var(--fill);font-size:12px;font-weight:700;margin-top:4px}
+  .stub2{width:52px;text-align:center;flex:none;line-height:1.05} .stub2 b{font:800 15px Unbounded,system-ui;letter-spacing:-.03em;display:block} .stub2 small{font-size:11.5px;color:var(--l2);font-weight:600}
+</style>
+<div class="m" style="max-width:1080px;margin:0 auto;padding:8px 8px 40px">
+<h2 class="sec">Termine: one event, several dates</h2>
+<p class="lead">You picked option 2: the dates of one event stay one event each (plans, votes and older builds keep working), but they are <b>linked</b>. The finder links a new date when source, title and place match one it already has. Then <b>the inbox</b> shows one card for all of them, and <b>guests</b> see the event once in a list, with its other dates on its page. Built in two stages, inbox first. Drawn with the Disney Junior Mitmach-Kino from your screenshot; the dates are samples.</p>
+
+<p class="cap" style="max-width:1040px;margin:0 auto 8px"><b>1 · The inbox</b> · stage 1: one card, every date on it</p>
+<div class="ib">
+ <div class="il">
+  <div class="ir"><div class="th k5"></div><div><b>Weihnachtsquiz</b><small>Neues Event · Atomino<br>Fehlt: Preis · wartet seit 1 Std.</small></div></div>
+  <div class="ir on"><div class="th k3"></div><div><b>Disney Junior Mitmach-Kino 2027<span class="n">6 Termine</span></b><small>Neues Event · mitda Redaktion (Partner)<br>CineStar Chemnitz · Fehlt: Preis<br>wartet seit 2 Std.</small></div></div>
+  <div class="ir"><div class="th k2"></div><div><b>Best of Cinema: Zurück in die Zukunft</b><small>Neues Event · mitda Redaktion (Partner)<br>CineStar Chemnitz · wartet seit 2 Std.</small></div></div>
+  <div class="ir"><div class="th k6"></div><div><b>Kneipenquiz<span class="n">3 Termine</span></b><small>Neues Event · Weltecho<br>Fehlt: Preis · wartet seit 5 Std.</small></div></div>
+ </div>
+ <div class="ip"><div class="it">
+  <div class="ith"><div class="stub2"><b>14:40</b><small>Sa.</small></div><div><b>Disney Junior Mitmach-Kino 2027</b><small>CineStar Chemnitz · 6 Termine, 16.1. bis 31.1.</small></div><span class="bd">Neues Event</span></div>
+  <div class="cells">
+   <div class="cell w"><div class="k"><span class="ic">event</span>Termine · Quelle</div>
+    <div class="dts"><span class="dt">Sa. 16.1. · 14:40<span class="ic">close</span></span><span class="dt">So. 17.1. · 11:00<span class="ic">close</span></span><span class="dt">So. 17.1. · 14:40<span class="ic">close</span></span><span class="dt off">Sa. 23.1. · 14:40<span class="ic">undo</span></span><span class="dt">So. 24.1. · 11:00<span class="ic">close</span></span><span class="dt">Sa. 31.1. · 14:40<span class="ic">close</span></span></div></div>
+   <div class="cell w"><div class="k"><span class="ic">help</span>Titel · Quelle</div><div class="vv">Disney Junior Mitmach-Kino 2027</div></div>
+   <div class="cell"><div class="k"><span class="ic">help</span>Place · Quelle</div><div class="vv">CineStar Chemnitz</div></div>
+   <div class="cell miss"><div class="k"><span class="ic">add</span>Eintritt</div><div class="vv add">Eintragen</div></div>
+   <div class="cell"><div class="k"><span class="ic">help</span>Kategorien · Quelle</div><div class="vv">Kino</div></div>
+   <div class="cell"><div class="k"><span class="ic">help</span>Alter · KI</div><div class="vv">ab 0</div></div>
+  </div>
+  <div class="all">Was du hier einträgst, gilt für alle 6 Termine.</div>
+  <div class="iact"><span class="pill">Alle 5 freigeben</span><span class="pill q">Verwerfen</span><span class="sp"></span><span class="q">A Freigeben · R Verwerfen · J / K weiter</span></div>
+ </div></div>
+</div>
+<p class="fx" style="max-width:1040px;margin:8px auto 0"><b>One row in the list</b>, with "6 Termine" on it, instead of six. <b>The card's first cell is the dates</b>, each a chip; × takes one date out (it is dropped on approval, ↺ brings it back), so a wrong or doubled date never needs its own card. <b>Every other cell is shared:</b> a price typed once goes to all six. Approving or discarding acts on the whole group; the button counts what goes live. The bulk line "Alle von mitda Redaktion freigeben" counts events, as now. A date that comes in later, once the group is live, joins it without a card (same facts, already checked).</p>
+
+<h2 class="sec">2 · For guests</h2>
+<p class="lead">Stage 2. A list that spans several days shows a linked event once; a day with two of its times shows one card with both; its page lists the other dates.</p>
+<div class="rowx">
+ <div class="col"><p class="cap"><b>Wochenende</b> · once, with what else there is</p>
+ <div class="ph"><div class="scr"><div class="bar"></div><div class="disp">Am Wochenende.</div>
+  <div class="dbar" style="margin-top:12px"><span class="gb"><span class="ic">filter_list</span></span><span class="gb"><span class="ic">location_on</span></span><div class="cap2"><span>Heute</span><span>Morgen</span><span class="on">Wochenende</span></div></div>
+  <div class="h">Alles am Wochenende</div>
+  <div class="grp">
+   <div class="r"><div class="stub2"><b>11:00</b><small>Sa.</small></div><div class="tx">Wintermarkt am Schloss<small>Schloßteich · Eintritt frei</small></div></div>
+   <div class="r"><div class="stub2"><b>14:40</b><small>Sa.</small></div><div class="tx">Disney Junior Mitmach-Kino<small>CineStar · 6 €</small><span class="more">+ So. 11:00 und 14:40</span></div></div>
+   <div class="r"><div class="stub2"><b>20:00</b><small>Sa.</small></div><div class="tx">Kneipenquiz<small>Weltecho · 3 €</small></div></div>
+  </div>
+ </div><div class="tabs"><div class="on"><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+ <p class="fx">The first date in the range is the card; the others in the same range are one quiet line under it ("+ So. 11:00 und 14:40"). Today they would be three cards in a row. Search, the map and a place's "Demnächst hier" do the same.</p></div>
+
+ <div class="col"><p class="cap"><b>One day, two times</b> · one card</p>
+ <div class="ph"><div class="scr"><div class="bar"></div><div class="disp">Morgen.</div>
+  <div class="dbar" style="margin-top:12px"><span class="gb"><span class="ic">filter_list</span></span><span class="gb"><span class="ic">location_on</span></span><div class="cap2"><span>Heute</span><span class="on">Morgen</span><span>Wochenende</span></div></div>
+  <div class="h">Alles morgen</div>
+  <div class="grp">
+   <div class="r"><div class="stub2"><b>11:00</b><small>So.</small></div><div class="tx">Disney Junior Mitmach-Kino<small>CineStar · 6 €</small><span class="more">+ 14:40</span></div></div>
+   <div class="r"><div class="stub2"><b>15:00</b><small>So.</small></div><div class="tx">Weihnachtsbaum-Verbrennen<small>Kaßberg · Eintritt frei</small></div></div>
+  </div>
+ </div><div class="tabs"><div class="on"><span class="ic">explore</span>Entdecken</div><div><span class="ic">map</span>Karte</div><div><span class="ic">waving_hand</span>Pläne</div><div><span class="ic">account_circle</span>Konto</div></div><div class="ts"><span class="ic">search</span></div></div>
+ <p class="fx">The card is the earlier time; the later one is the quiet line. Once the first has started, the card is the next one. It ranks as one event, so a group with many dates never crowds the day.</p></div>
+
+ <div class="col"><p class="cap"><b>The event page</b> · "Weitere Termine"</p>
+ <div class="ph"><div class="scr">
+  <div class="hero k3" style="height:130px"><span class="gb" style="left:14px"><span class="ic">chevron_left</span></span></div>
+  <div class="tb" style="background:#C9D8FF"><div class="ey">Kino · Mit Kindern</div><h3 style="font-size:26px">Disney Junior Mitmach-Kino 2027</h3><div class="me" style="font-size:15px;font-weight:600">Sa., 16.1., 14:40 · 6 €</div></div>
+  <div class="h">Weitere Termine</div>
+  <div class="grp">
+   <div class="r"><div class="stub2"><b>11:00</b><small>So.</small></div><div class="tx">So., 17.1.<small>und 14:40</small></div><span class="ic ch">chevron_right</span></div>
+   <div class="r"><div class="stub2"><b>14:40</b><small>Sa.</small></div><div class="tx">Sa., 23.1.</div><span class="ic ch">chevron_right</span></div>
+   <div class="r"><div class="stub2"><b>11:00</b><small>So.</small></div><div class="tx">So., 24.1.</div><span class="ic ch">chevron_right</span></div>
+  </div>
+ </div><div class="dock"><span class="pill w"><span class="ic">add</span>Zum Plan</span></div></div>
+ <p class="fx">One row per day, its times in it; a tap opens that date's page, which is the one you plan. After the facts, before "Hinkommen": when you can go decides before how you get there. A date that is over is gone; the last one left has no "Weitere Termine".</p></div>
+</div>
+
+<h2 class="sec">What I need from you</h2>
+<table class="v" style="margin-top:10px">
+<tr><td>1 · What counts as the same</td><td>Same source, same title (case and spaces ignored), same place.</td><td>My pick. Safe: two different events never merge. A title that changes per date ("Quiz #12") stays separate; you can link those by hand later if it matters.</td></tr>
+<tr><td>2 · Dates added later</td><td>Join a live group without a card.</td><td>My pick. The facts are already checked; a new date only adds a time. A date that changes the title would not match and gets its own card anyway.</td></tr>
+<tr><td>3 · The list line</td><td>"+ So. 11:00 und 14:40" under the card.</td><td>My pick. Alternative: nothing in the list, the dates only on the page.</td></tr>
+</table>
+</div>

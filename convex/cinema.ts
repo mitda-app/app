@@ -72,15 +72,23 @@ export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, 
   // Runtime, first name of the cast and our copy of the poster: once per film, read from its own page in the feed.
   const known = new Map((await ctx.runQuery(internal.cinema.known, { keys: films.map((f) => f.key) })).map((k) => [k.key, k]));
   let reads = 0;
-  const extra = new Map<string, { minutes?: number; cast?: string; posterId?: Id<'_storage'> }>();
+  const extra = new Map<string, { minutes?: number; cast?: string; people?: string[]; director?: string; year?: number; country?: string; posterId?: Id<'_storage'> }>();
   for (const f of films) {
     const k = known.get(f.key);
     if (k?.read || reads >= MAX_FILM_READS) continue;
     reads++;
-    const movie = await json<{ duration?: number | string; unmappedStars?: { casts?: string[] } }>(`${CINESTAR}/api/movie/${f.movie}/`).catch(() => null);
+    const movie = await json<{ duration?: number | string; productionYear?: number | string; productionCountry?: string; unmappedStars?: { casts?: string[]; directors?: string[] } }>(`${CINESTAR}/api/movie/${f.movie}/`).catch(() => null);
+    const names = (list: unknown) => (Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string' && !!c.trim()).map((c) => c.trim().slice(0, 60)) : []);
+    const people = names(movie?.unmappedStars?.casts).slice(0, 5);
+    const year = Number(movie?.productionYear);
     const minutes = Number(movie?.duration);
     const posterId = !k?.posterId && f.poster ? ((await copy(ctx, f.poster).catch(() => null)) ?? undefined) : undefined;
-    extra.set(f.key, { minutes: Number.isFinite(minutes) && minutes > 0 && minutes < 600 ? minutes : undefined, cast: movie?.unmappedStars?.casts?.find((c) => typeof c === 'string')?.slice(0, 60), posterId });
+    extra.set(f.key, {
+      minutes: Number.isFinite(minutes) && minutes > 0 && minutes < 600 ? minutes : undefined,
+      cast: people[0],
+      ...(movie && { people, director: names(movie.unmappedStars?.directors)[0], year: year > 1880 && year < 2100 ? year : undefined, country: typeof movie.productionCountry === 'string' ? movie.productionCountry.slice(0, 60) || undefined : undefined }),
+      posterId,
+    });
   }
   await ctx.runMutation(internal.cinema.store, {
     sourceId: s._id,
@@ -102,8 +110,8 @@ export const known = internalQuery({
             .query('films')
             .withIndex('by_key', (q) => q.eq('key', key))
             .unique();
-          // `read`: its own page was read once (a runtime or a cast may simply not exist).
-          return f && { key, read: f.minutes !== undefined || f.cast !== undefined, posterId: f.posterId };
+          // `read`: its own page was read once (`people` is set by every read that got it, [] when none are listed).
+          return f && { key, read: f.people !== undefined, posterId: f.posterId };
         }),
       )
     ).filter((x) => x !== null),
@@ -120,6 +128,10 @@ const filmV = v.object({
   poster: v.optional(v.string()),
   minutes: v.optional(v.number()),
   cast: v.optional(v.string()),
+  people: v.optional(v.array(v.string())),
+  director: v.optional(v.string()),
+  year: v.optional(v.number()),
+  country: v.optional(v.string()),
   posterId: v.optional(v.id('_storage')),
 });
 const showingV = v.object({ key: v.string(), film: v.string(), startsAt: v.number(), ov: v.boolean(), ticketUrl: v.optional(v.string()) });
@@ -137,7 +149,7 @@ export const store = internalMutation({
         .query('films')
         .withIndex('by_key', (q) => q.eq('key', f.key))
         .unique();
-      const row = { ...f, seenAt: at, posterId: f.posterId ?? old?.posterId, minutes: f.minutes ?? old?.minutes, cast: f.cast ?? old?.cast };
+      const row = { ...f, seenAt: at, posterId: f.posterId ?? old?.posterId, minutes: f.minutes ?? old?.minutes, cast: f.cast ?? old?.cast, people: f.people ?? old?.people, director: f.director ?? old?.director, year: f.year ?? old?.year, country: f.country ?? old?.country };
       if (old) {
         // A poster copied twice (two reads at once): the newer copy is not kept.
         if (f.posterId && old.posterId && f.posterId !== old.posterId) await ctx.storage.delete(f.posterId);
@@ -178,7 +190,7 @@ export const store = internalMutation({
 /** "Ende ca.": the start, the ads, the film. Unknown runtime: none. */
 export const endOfShowing = (startsAt: number, minutes: number | undefined) => (minutes ? startsAt + (ADS_MIN + minutes) * MIN : undefined);
 
-/** Daily: past showings go, and films no read listed for three days, with our copy of their poster. */
+/** Daily: past showings go, and films no read listed for a month, with our copy of their poster. */
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -191,7 +203,8 @@ export const cleanup = internalMutation({
       .take(1000);
     for (const x of old) if (x.startsAt < now - DAY) await ctx.db.delete(x._id);
     for (const f of await ctx.db.query('films').take(1000)) {
-      if (f.seenAt > now - 3 * DAY) continue;
+      // A month: a shared link to a film that ended still shows its name and poster, and what runs instead.
+      if (f.seenAt > now - 30 * DAY) continue;
       const left = await ctx.db
         .query('showings')
         .withIndex('by_film', (q) => q.eq('filmId', f._id))
@@ -366,5 +379,51 @@ export const after = query({
     return Promise.all(
       top.map(async ({ p, min, until, deal }) => ({ _id: p._id, name: p.name, categories: p.categories, min, until, deal, ...(await imageFor(ctx, p)) })),
     );
+  },
+});
+
+/**
+ * One film's page (`/f/<id>`): its facts and every showing still ahead (the next 14 days), at every cinema. `onNow`
+ * false: it is no longer on (or the id is unknown, then null), and the page shows what runs instead.
+ */
+export const film = query({
+  args: { id: v.string(), now: v.number() },
+  handler: async (ctx, { id, now }) => {
+    const filmId = ctx.db.normalizeId('films', id);
+    const f = filmId && (await ctx.db.get(filmId));
+    if (!f) return null;
+    const rows = await ctx.db
+      .query('showings')
+      .withIndex('by_film', (q) => q.eq('filmId', f._id))
+      .take(500);
+    const ahead = rows.filter((x) => x.startsAt > now - 5 * MIN).sort((a, b) => a.startsAt - b.startsAt);
+    const places = new Map<Id<'places'>, Doc<'places'> | null>();
+    for (const x of ahead) if (!places.has(x.placeId)) places.set(x.placeId, await ctx.db.get(x.placeId));
+    const live = ahead.filter((x) => places.get(x.placeId)?.status === 'published');
+    const cinemas = await Promise.all(
+      [...places.values()].flatMap((p) => (p?.status === 'published' ? [p] : [])).map(async (p) => {
+        const source = (await ctx.db.query('sources').withIndex('by_place', (q) => q.eq('placeId', p._id)).take(20)).find((s) => s.discountDay);
+        return { _id: p._id, name: p.name, lat: p.lat, lng: p.lng, discountDay: source?.discountDay ?? null, kinotag: false };
+      }),
+    );
+    return {
+      _id: f._id,
+      title: f.title,
+      genres: f.genres,
+      moods: f.moods,
+      minutes: f.minutes ?? null,
+      fsk: f.fsk ?? null,
+      cast: f.cast ?? null,
+      people: f.people ?? [],
+      director: f.director ?? null,
+      year: f.year ?? null,
+      country: f.country ?? null,
+      isNew: f.week === 1,
+      url: f.url ?? null,
+      poster: f.posterId ? await ctx.storage.getUrl(f.posterId) : null,
+      onNow: live.length > 0,
+      cinemas,
+      showings: live.map((x) => ({ _id: x._id, startsAt: x.startsAt, endsAt: endOfShowing(x.startsAt, f.minutes) ?? null, ov: x.ov, placeId: x.placeId, ticketUrl: x.ticketUrl ?? null, eventId: x.eventId ?? null })),
+    };
   },
 });

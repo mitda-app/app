@@ -69,6 +69,8 @@ export const en: Strings = {
     ageMax: 'up to %{age}',
     ageNoFit: "doesn't fit your age",
     until: 'until %{when}',
+    alsoAnd: 'and',
+    alsoMore: '+ %{count} more dates',
     runsUntil: 'on until %{date}',
     lastDays: 'Only until %{date}',
     rowCrew: 'with %{who}',

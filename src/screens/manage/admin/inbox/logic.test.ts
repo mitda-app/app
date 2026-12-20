@@ -114,6 +114,8 @@ test('a swipe is the main decision only where it needs no second look', () => {
   const event = { placeId: 'p', categories: ['club'], isFree: true, priceMin: null, image: 'i', source: 'organizer' };
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: event }), 'approve');
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, image: null } }), null); // gaps: the tile names them
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, dates: [{}, {}] } }), null); // several dates: the card says which go
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, dates: [{}] } }), 'approve');
   assert.equal(swipeOf({ lane: 'look', kind: 'event', card: { ...event, image: null } }), 'seen');
   assert.equal(swipeOf({ lane: 'look', kind: 'place', card: {} }), 'seen');
   assert.equal(swipeOf({ lane: 'review', kind: 'awareness', card: {} }), 'awareness');

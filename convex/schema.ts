@@ -275,6 +275,9 @@ export default defineSchema({
     seriesId: v.optional(v.id('eventSeries')),
     occurrence: v.optional(v.string()), // 'YYYY-MM-DD' city-local date within the series; makes materialising idempotent
     detached: v.optional(v.boolean()), // edited on its own: series edits no longer touch it
+    // Linked dates (convex/lib/dates.ts `datesKey`): a found event a source lists on several dates, one event per date.
+    // Set by the finder on every event it brings; a group is the events with the same key.
+    dates: v.optional(v.string()),
     ...descriptionFields,
     tip: v.optional(v.string()), // "Der Tipp": one insider line an admin wrote (docs/tech/GUIDES.md). German only.
     solo: v.optional(v.boolean()), // "Auch solo": good to go to alone (docs/tech/SOCIAL.md); places use the tag 'solo'
@@ -294,6 +297,7 @@ export default defineSchema({
     .index('by_organizer_start', ['organizerId', 'startsAt'])
     .index('by_place_start', ['placeId', 'startsAt'])
     .index('by_series_occurrence', ['seriesId', 'occurrence'])
+    .index('by_dates', ['dates', 'startsAt'])
     .index('by_review', ['review'])
     .index('by_awareness_pending', ['awarenessPending']), // unset sorts before every array: gte([]) = "has a claim waiting"
 
@@ -306,6 +310,11 @@ export default defineSchema({
     minutes: v.optional(v.number()), // the runtime, from the film's own page in the feed
     fsk: v.optional(v.number()),
     cast: v.optional(v.string()), // the first name the feed lists
+    // The film's page (`/f/<id>`): set together once its own page in the feed was read; `people` [] = none listed.
+    people: v.optional(v.array(v.string())), // the cast, first five
+    director: v.optional(v.string()),
+    year: v.optional(v.number()),
+    country: v.optional(v.string()),
     week: v.optional(v.number()), // its week in the cinema: 1 = new, 0 = not started yet
     url: v.optional(v.string()), // the film's page at the cinema
     poster: v.optional(v.string()), // the feed's address

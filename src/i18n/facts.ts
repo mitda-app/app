@@ -6,6 +6,7 @@ export const de = {
     on: 'Was läuft',
     place: 'Der Place',
     evening: 'Der Abend',
+    dates: 'Weitere Termine',
     way: 'Hinkommen',
   },
   // On the awareness block: it opens the sheet with what each signal means.
@@ -25,6 +26,7 @@ export const en: typeof de = {
     on: 'What’s on',
     place: 'The place',
     evening: 'The night',
+    dates: 'More dates',
     way: 'Getting there',
   },
   more: 'What does that mean?',

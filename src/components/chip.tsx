@@ -52,7 +52,7 @@ export function Chip({ label, selected, onPress, category, tag }: ChipProps) {
       <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: space.xs, opacity: selected ? 0 : 1 }, fade]}>
         <ThemedText variant="label">{label}</ThemedText>
         {tag ? (
-          <ThemedText variant="captionStrong" tone="secondaryLabel">
+          <ThemedText variant="caption" tone="secondaryLabel">
             {tag}
           </ThemedText>
         ) : null}
@@ -69,7 +69,7 @@ export function Chip({ label, selected, onPress, category, tag }: ChipProps) {
           </ThemedText>
           {tag ? (
             // design-ok: on the picked fill (`bg`), as the label beside it
-            <ThemedText variant="captionStrong" style={{ color: fg }}>
+            <ThemedText variant="caption" style={{ color: fg }}>
               {tag}
             </ThemedText>
           ) : null}

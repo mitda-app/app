@@ -34,8 +34,10 @@ type LookKind = 'event' | 'deal' | 'series' | 'place';
 export const list = query({
   // `pages`: also the link pages to look at (kind 'page', since 1.50). Older builds have no card for them and send nothing.
   // `gatherings`: also people's invitations that ask to be shown in the app (kind 'gathering', since 1.51); as `pages`.
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings }) => {
+  // `dates`: the dates of one found event (convex/lib/dates.ts) as one entry, its first date, every date on its card
+  // (since 1.79). Older builds get one entry per date, each with only its own date.
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
@@ -173,9 +175,11 @@ export const list = query({
       ),
       // review: items of venues at level `new`, name/address changes, awareness claims
       Promise.all(
-        events.map(async (e) =>
-          entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card: await eventOut(ctx, get, e) }),
-        ),
+        [...groupDates(events, !!withDates).values()].map(async (group) => {
+          const e = group[0];
+          const card = { ...(await eventOut(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })) };
+          return entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card });
+        }),
       ),
       Promise.all(
         deals.map(async (d) => {
@@ -398,3 +402,13 @@ export const pull = mutation({
     await demote(ctx, user, organizerId, `${kind}.pull ${id}`);
   },
 });
+
+/** Waiting events by linked dates, each group by start (its first date leads); `on` false: each event its own. */
+function groupDates(events: Doc<'events'>[], on: boolean) {
+  const groups = new Map<string, Doc<'events'>[]>();
+  for (const e of [...events].sort((a, b) => a.startsAt - b.startsAt)) {
+    const key = (on && e.dates) || e._id;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return groups;
+}

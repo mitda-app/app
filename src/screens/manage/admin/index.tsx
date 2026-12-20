@@ -22,7 +22,7 @@ import { countText, weekdayName } from '@/utils/format';
 import { InfoCard } from '../page';
 import { useRowAction } from './actions';
 import { InboxCard, type CardKeys } from './inbox/cards';
-import { ASKS, heldNow, inView, setJoined, useDecisions, useInbox, useJoined, venueOf, type Entry, type EntryOf } from './inbox/decide';
+import { ASKS, heldNow, inView, setJoined, useDecisions, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
 import { isFound, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewCounts, viewLane, type ViewLane } from './inbox/logic';
 import { itemPage } from './inbox/pages';
 import { InboxRow, rowLines } from './inbox/row';
@@ -258,7 +258,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
             entry={open}
             clock={clock}
             // How many items of this venue wait in review: "Alle von … freigeben" on the tile from 2.
-            bulk={open.venue ? all.filter((x) => x.lane === 'review' && x.venue?.id === open.venue!.id && (x.kind === 'event' || x.kind === 'deal' || x.kind === 'series')).length : 0}
+            bulk={open.venue ? waitingFrom(all, open.venue.id) : 0}
             wide
             onDecided={() => pick(nextKey(free, open.key))}
             onKeys={onKeys}

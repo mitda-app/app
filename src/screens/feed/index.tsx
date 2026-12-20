@@ -27,7 +27,7 @@ import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
 import { PlacesHeader } from '@/components/near';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
-import { useProgramme } from '@/screens/kino/parts';
+import { useNextProgramme } from '@/screens/kino/parts';
 import { KinoRail } from '@/screens/kino/rail';
 import { Illustration, Message, OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
@@ -241,7 +241,7 @@ export function Feed() {
   const filterKey = [range, kind, filters.categories.join('+'), filters.price, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
   // The same query the rail reads (one subscription): its row only on a day with films, so no empty gap.
-  const kinoFilms = useProgramme(range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : null).data?.films.length ?? 0;
+  const kinoFilms = useNextProgramme(range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : null).data?.films.length ?? 0;
   useTabUse('tabFeed');
   // A secret: shaking the phone here deals an evening, the same as the "Überrasch mich" row (which shakes on in there).
   useShake(() => router.push('/surprise' as Href));
@@ -404,7 +404,8 @@ export function Feed() {
       const dealRail = placeDeals.length >= RAIL_MIN;
       // Nothing twice: a place on the deal rail is not a row again.
       const rest = dealRail ? p.filter((x) => !placeDeals.includes(x)) : p;
-      list.push({ type: 'note' }, ...laterRail, ...guideRail);
+      // Films still count on a night without events (their rail shows tomorrow's once tonight's are over).
+      list.push({ type: 'note' }, ...(kinoFilms > 0 && !dealsOnly && !freeOnly ? [{ type: 'kino' } as const] : []), ...laterRail, ...guideRail);
       if (dealRail) list.push({ type: 'deals', items: placeDeals });
       if (rest.length > 0) list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of rest.slice(0, PLACES_LIST)) list.push({ type: 'row', item: place });

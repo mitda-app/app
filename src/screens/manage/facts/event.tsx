@@ -279,7 +279,21 @@ export function EventFactEditor({ eventId, fact: name }: { eventId: string; fact
  * caller's actions. `children` as a function gets the state: list `missing` (the labels of missing facts) before
  * approving.
  */
-export function EventTile({ eventId, kind, children }: { eventId: string; kind?: string; children?: ReactNode | ((state: EventTileState) => ReactNode) }): ReactNode {
+export function EventTile({
+  eventId,
+  kind,
+  subtitle,
+  top,
+  children,
+}: {
+  eventId: string;
+  kind?: string;
+  /** In place of "place · date" (the inbox's card of several dates says their span). */
+  subtitle?: string;
+  /** A cell of the caller's before the facts (the inbox's dates). */
+  top?: ReactNode;
+  children?: ReactNode | ((state: EventTileState) => ReactNode);
+}): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.event, { eventId });
   const [state, setState] = useState<EventTileState>({ card: undefined, dirty: false, missing: [] });
@@ -296,7 +310,8 @@ export function EventTile({ eventId, kind, children }: { eventId: string; kind?:
     );
   }
   return (
-    <Tile leading={<Stub time={card.startsAt} day />} title={card.title} subtitle={[card.placeName, formatDate(card.startsAt)].filter(Boolean).join(' · ')} kind={kind}>
+    <Tile leading={<Stub time={card.startsAt} day />} title={card.title} subtitle={subtitle ?? [card.placeName, formatDate(card.startsAt)].filter(Boolean).join(' · ')} kind={kind}>
+      {top}
       {facts}
       {actions}
     </Tile>

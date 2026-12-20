@@ -9,6 +9,7 @@ import { hasSignal } from './lib/awareness';
 import { byPlace, dealAt, dealTeaser, pickDeal, standingDeal } from './lib/deals';
 import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
+import { foldDates } from './lib/dates';
 import { dealIn, inCategories, inPrice, onePerPlace, placeInPrice } from './lib/feed';
 import { imageFor } from './lib/images';
 import { proofOf } from './lib/hype';
@@ -257,12 +258,13 @@ export const list = query({
     const visible = items.filter(({ event, place, deal }) => !(args.deals && !deal) && eventFits(args, event, place, followed));
     // The list stays in time order; weather only badges outdoor events (they may still happen, the organizer decides).
     // Ranking ("Für dich", picks, compact rows) happens on the client from tier + fitAge: docs/tech/RANKING.md.
+    // One event on several dates is one card, its later dates in the window its `also` (convex/lib/dates.ts).
     const rows = await forecast(ctx, city._id);
     return Promise.all(
-      visible.map(({ event, time, place, deal }) => {
+      foldDates(visible, (x) => x.event.dates, (x) => x.time.startsAt, args.now).map(async ({ row: { event, time, place, deal }, also }) => {
         const end = endOf({ startsAt: time.startsAt, endsAt: time.endsAt === undefined ? event.endsAt : time.endsAt });
         const w = classify(rows, time.startsAt, Math.min(end, to), args.now);
-        return eventRow(ctx, event, place, deal, weatherBadge(w, event.setting), time);
+        return { ...(await eventRow(ctx, event, place, deal, weatherBadge(w, event.setting), time)), ...(also.length > 0 && { also }) };
       }),
     );
   },

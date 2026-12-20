@@ -71,6 +71,19 @@ export const formatRun = (row: { startsAt: number; runsUntil?: number | null }) 
   row.runsUntil == null ? null : t('feed.until', { when: row.runsUntil - row.startsAt <= DAY ? formatTime(row.runsUntil) : formatDay(row.runsUntil) });
 export const formatLong = (ms: number) => longFmt.format(ms);
 export const formatDate = (ms: number) => dateFmt.format(ms);
+
+/**
+ * An event's later dates under its card in a list (convex/lib/dates.ts): "+ So. 11:00 und 14:40", "+ 14:40" on the
+ * card's own day. More than three: "+ 4 weitere Termine" (its page lists them).
+ */
+export function alsoLine(also: readonly number[] | undefined, lead: number) {
+  if (!also?.length) return null;
+  if (also.length > 3) return t('feed.alsoMore', { count: also.length });
+  const days = new Map<string, number[]>();
+  for (const at of also) days.set(formatDayMonth(at), [...(days.get(formatDayMonth(at)) ?? []), at]);
+  const and = ` ${t('feed.alsoAnd')} `;
+  return `+ ${[...days].map(([day, times]) => [day !== formatDayMonth(lead) && formatDay(times[0]), times.map(formatTime).join(and)].filter(Boolean).join(' ')).join(', ')}`;
+}
 /** "5.12.2026, 20:00": when something happened, in the admin area's logs and lists. */
 export const formatStamp = (ms: number) => `${formatDate(ms)}, ${formatTime(ms)}`;
 /** How long ago: "gerade eben", "vor 5 Min.", "gestern", "vor 3 Tagen"; from a week on the date. */

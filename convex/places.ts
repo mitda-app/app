@@ -6,6 +6,7 @@ import { siteOf } from './feed';
 import { townName } from './cities';
 import { signals } from './lib/awareness';
 import { cityBySlug } from './lib/city';
+import { foldDates } from './lib/dates';
 import { dealOn, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
@@ -59,7 +60,11 @@ export async function placeView(ctx: QueryCtx, place: Doc<'places'>, now: number
     tonightUntil: place.tonightUntil ?? null, // "Heute was los" until then (HYPE.md "Live signals")
     ...(await imageFor(ctx, place)),
     deal: deal ? publicDeal(deal, place) : null,
-    events: upcoming.map((e) => ({ _id: e._id, title: e.title, subtitle: e.subtitle ?? null, categories: e.categories, ...cardTime(e, now, Infinity, now), isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null })),
+    // One event on several dates once, its later ones as `also` (convex/lib/dates.ts).
+    events: foldDates(upcoming, (e) => e.dates, (e) => e.startsAt, now).map(({ row: e, also }) => ({
+      ...{ _id: e._id, title: e.title, subtitle: e.subtitle ?? null, categories: e.categories, ...cardTime(e, now, Infinity, now) },
+      ...{ isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null, also },
+    })),
   };
 }
 

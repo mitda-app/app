@@ -18,7 +18,7 @@ import { AdminScreen, DetailTitle, ListSkeleton, Submit, useWide } from '../pane
 import { PinField } from '../pin';
 import { AdminChat, type ThreadAbout } from '../thread';
 import { accepted, InboxCard } from './cards';
-import { heldNow, inView, useDecisions, useInbox, type Entry, type EntryOf } from './decide';
+import { heldNow, inView, useDecisions, useInbox, waitingFrom, type Entry, type EntryOf } from './decide';
 import { nextKey, viewLane } from './logic';
 import { kindOf } from './row';
 
@@ -63,7 +63,7 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
   const next = entryKey ? nextKey(free, entryKey) : free[0];
   const go = () => (next ? router.replace(itemPage(next, laneParam, venue)) : back());
   // How many items of this venue wait in review: "Alle von … freigeben" on the tile from 2.
-  const bulk = entry?.venue ? all.filter((x) => x.lane === 'review' && x.venue?.id === entry.venue!.id && (x.kind === 'event' || x.kind === 'deal' || x.kind === 'series')).length : 0;
+  const bulk = entry?.venue ? waitingFrom(all, entry.venue.id) : 0;
 
   return (
     <AdminScreen title={entry ? kindOf(entry) : t('manage.inbox.title')} section="inbox">

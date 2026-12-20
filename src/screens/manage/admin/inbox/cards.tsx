@@ -6,12 +6,14 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { OUTCOMES, REASON_MAX, type Outcome } from '@convex/lib/report';
 import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Photo } from '@/components/media';
@@ -20,10 +22,10 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { avatar, radius, space } from '@/constants/theme';
+import { avatar, colors, radius, selectFade, space, unfitOpacity } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatDayDate, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
+import { formatDate, formatDay, formatDayDate, formatDayMonth, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
 import { formatEuro } from '@/utils/money';
 
 import { EventTile } from '../../facts/event';
@@ -36,7 +38,7 @@ import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
 import { dots, VenueFilter } from '../panes';
 import { ThreadView, useThreadPages } from '../../thread/view';
 import type { ThreadAbout, ThreadTarget } from '../thread';
-import { setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
+import { datesOf, setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
 import { Ask, FoundPlace } from './finds';
 import { category, Cells, Decide, grow, stack, STILL, useKeys, web, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
 import { isFound, waited } from './logic';
@@ -118,13 +120,29 @@ const formOf = (entry: Item) => ((entry.kind === 'deal' || entry.kind === 'serie
  * The thing itself: an event or a place as its live tile (every fact a cell, edited in place), a deal or a series as
  * cells that only show. `note`: one line above the decisions. `actions` get the tile's state.
  */
-function ItemTile({ entry, kind, note, actions }: { entry: Item; kind: string; note?: string | false | null; actions: (state: TileState) => ReactNode }) {
+function ItemTile({
+  entry,
+  kind,
+  note,
+  subtitle,
+  top,
+  actions,
+}: {
+  entry: Item;
+  kind: string;
+  note?: string | false | null;
+  /** An event's: in place of its place and date. */
+  subtitle?: string;
+  /** An event's: a cell before its facts. */
+  top?: ReactNode;
+  actions: (state: TileState) => ReactNode;
+}) {
   const line = note ? quiet(note) : null;
   switch (entry.kind) {
     case 'event': {
       const e = entry.card;
       return (
-        <EventTile eventId={entry.id} kind={kind}>
+        <EventTile eventId={entry.id} kind={kind} subtitle={subtitle} top={top}>
           {(s) => (
             <View style={stack}>
               {line}
@@ -175,19 +193,75 @@ function ItemTile({ entry, kind, note, actions }: { entry: Item; kind: string; n
   }
 }
 
+const dateText = (ms: number) => `${formatDay(ms)} ${formatDayMonth(ms)} · ${formatTime(ms)}`;
+
+/**
+ * The dates of one found event as the first cell of its card (mock-up termine.html): each a chip, × takes one out (it
+ * is discarded with the decision), ↺ brings it back. The last one left cannot go: discarding all is "Verwerfen".
+ */
+function DatesCell({ dates, dropped, onToggle }: { dates: { _id: string; startsAt: number }[]; dropped: string[]; onToggle: (id: string) => void }) {
+  const left = dates.length - dropped.length;
+  return (
+    <View style={{ gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+        <Icon name="calendar" size="inline" color={colors.secondaryLabel} />
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {t('manage.inbox.datesCell')}
+        </ThemedText>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {dates.map((d) => {
+          const out = dropped.includes(d._id);
+          const text = dateText(d.startsAt);
+          return (
+            <View key={d._id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xxs, paddingStart: space.md, borderRadius: radius.full, backgroundColor: colors.background }}>
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator }]} />
+              <Animated.View style={[{ opacity: out ? unfitOpacity : 1 }, selectFade]}>
+                <ThemedText variant="label" style={out ? { textDecorationLine: 'line-through' } : undefined}>
+                  {text}
+                </ThemedText>
+              </Animated.View>
+              <IconButton
+                variant="plain"
+                size="sm"
+                icon={out ? 'undo' : 'close'}
+                color={colors.secondaryLabel}
+                label={t(out ? 'manage.inbox.keepDate' : 'manage.inbox.dropDate', { date: text })}
+                disabled={!out && left === 1}
+                onPress={() => onToggle(d._id)}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 /** review: Freigeben, Zurückgeben (a find: Verwerfen), and "Alle von … freigeben". A deal or series also has its form. */
 function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'placeChange'>) {
   const router = useRouter();
   const run = useRowAction();
-  const { reviewItem, approveAll } = useDecisions();
+  const { reviewItem, decideDates, approveAll } = useDecisions();
   const [asking, setAsking] = useState(false);
   const form = formOf(entry);
   const venue = venueName(entry);
   // What a source found is discarded, not returned to a venue: nobody sent it (docs/tech/FINDS.md "Discarding a find").
   const found = isFound(entry);
+  // One found event on several dates (convex/lib/dates.ts): the card decides them together, without the ones taken out.
+  const dates = datesOf(entry);
+  const [taken, setDropped] = useState<string[]>([]);
+  // Only this card's: the state outlives a card when the next one takes its place.
+  const dropped = taken.filter((id) => dates.some((d) => d._id === id));
+  const group = dates.length > 1;
+  const going = dates.filter((d) => !dropped.includes(d._id));
+  const together = { eventId: entry.id as Id<'events'>, keep: going.filter((d) => d._id !== entry.id).map((d) => d._id), drop: dropped as Id<'events'>[] };
   const decide = (approve: boolean, reason?: string) => {
     onDecided();
-    run(() => reviewItem({ kind: entry.kind, id: entry.id, approve, reason }), t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'));
+    run(
+      () => (group ? decideDates({ ...together, approve }) : reviewItem({ kind: entry.kind, id: entry.id, approve, reason })),
+      t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'),
+    );
   };
 
   return (
@@ -195,7 +269,13 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
       <ItemTile
         entry={entry}
         kind={t(`manage.inbox.kind.${found ? 'found' : entry.kind}`)}
-        note={entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
+        note={group ? t('manage.inbox.datesNote', { count: going.length }) : entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
+        subtitle={
+          group && entry.kind === 'event'
+            ? dots(entry.card.placeName, t('manage.inbox.datesSpan', { count: dates.length, from: formatDayMonth(dates[0].startsAt), to: formatDayMonth(dates[dates.length - 1].startsAt) })) || undefined
+            : undefined
+        }
+        top={group ? <DatesCell dates={dates} dropped={dropped} onToggle={(id) => setDropped((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]))} /> : undefined}
         actions={(state) => (
           <Decide
             state={state}
@@ -204,7 +284,7 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
             wide={wide}
             // The feed would show an event's gaps as they are; a name change is not about the profile's gaps.
             gaps={entry.kind === 'event'}
-            main={{ label: t('manage.admin.approve'), run: () => decide(true) }}
+            main={{ label: group ? t('manage.inbox.approveDates', { count: going.length }) : t('manage.admin.approve'), run: () => decide(true) }}
             edit={form ? { label: t('manage.inbox.editApprove'), run: () => router.push(form as Href) } : undefined}
             no={{ label: found ? t('manage.admin.finds.discard.action') : t('manage.inbox.return'), run: () => setAsking(true) }}>
             {bulk > 1 && entry.venue ? (
@@ -233,7 +313,7 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
         )}
       />
       {locked || !asking ? null : found ? (
-        <DiscardSheet eventId={entry.id} onClose={() => setAsking(false)} onDone={onDecided} />
+        <DiscardSheet eventId={entry.id} dates={group ? together : undefined} onClose={() => setAsking(false)} onDone={onDecided} />
       ) : (
         <WordsSheet
           title={t('manage.inbox.returnTitle')}

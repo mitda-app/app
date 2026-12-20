@@ -22,6 +22,8 @@ export function swipeOf(e: { lane: string; kind: string; card: object }): 'check
   if (e.lane !== 'review') return null;
   if (e.kind === 'awareness') return 'awareness';
   if (e.kind === 'event' && lacks(e.card as Parameters<typeof lacks>[0]).length > 0) return null;
+  // Several dates: the card shows which go live (one may be taken out first).
+  if (e.kind === 'event' && 'dates' in e.card && (e.card.dates as unknown[]).length > 1) return null;
   return item || e.kind === 'placeChange' ? 'approve' : null;
 }
 

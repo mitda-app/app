@@ -6,6 +6,7 @@ import { query } from './_generated/server';
 import { townName } from './cities';
 import { inTown, siteOf, townFilter, townsFilter } from './feed';
 import { cityBySlug } from './lib/city';
+import { foldDates } from './lib/dates';
 import { activeDeals, dealTeaser } from './lib/deals';
 import { dealIn } from './lib/feed';
 import { openRank } from './lib/hours';
@@ -71,6 +72,8 @@ export const place = query({
         return time ? [{ e, time }] : [];
       })
       .sort((a, b) => a.time.startsAt - b.time.startsAt);
+    // One event on several dates once (convex/lib/dates.ts).
+    const shown = foldDates(rows, (x) => x.e.dates, (x) => x.time.startsAt, now);
     // The picked day's deal, read as the feed's Place rows read it (convex/feed.ts `placesFor`), so the preview, the pin
     // and the Entdecken card agree: valid at some time in the day's window, by weekday and hours, not by dates alone.
     const deal = dealIn(await activeDeals(ctx, found._id), from, to, tz);
@@ -82,8 +85,8 @@ export const place = query({
       ...siteOf(found),
       hours: found.hours ?? null,
       deal: deal ? dealTeaser(deal) : null,
-      total: rows.length,
-      events: rows.slice(0, PREVIEW_EVENTS).map(({ e, time }) => ({
+      total: shown.length,
+      events: shown.slice(0, PREVIEW_EVENTS).map(({ row: { e, time }, also }) => ({
         _id: e._id,
         title: e.title,
         categories: e.categories,
@@ -93,6 +96,7 @@ export const place = query({
         priceMin: e.priceMin ?? null,
         ageMin: e.ageMin ?? null,
         ageMax: e.ageMax ?? null,
+        also,
       })),
     };
   },

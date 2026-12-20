@@ -183,6 +183,7 @@ function RootLayout() {
           <Stack.Screen name="gather-publish" options={{ title: t('gather.ask.entry'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title: five groups, and a sheet cannot scroll, so a modal page; the dialog on web. */}
           <Stack.Screen name="filter" options={{ title: t('filter.open'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
+          <Stack.Screen name="kino-filter" options={{ title: t('kino.filterOpen'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}
           <Stack.Screen name="place" options={{ title: t('filter.placeOpen'), ...sheetScreenOptions }} />
           {/* A Place's preview over the map (a tap on a pin): the sheet stays low and the map above it live and undimmed. */}

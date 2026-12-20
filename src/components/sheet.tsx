@@ -71,7 +71,7 @@ function useKeyboardHeight(on: boolean) {
  * and scrolls everything above the actions, so the main button stays in reach at any text size.
  * @use The whole body of a sheet route (its screen uses `sheetScreenOptions`), or of a `SheetHost` in the dashboard. One per sheet.
  * @not A sheet body laid out by hand. A confirm for delete, remove or cancel (`confirm()`). A native alert or a centred custom dialog. A long form with a keyboard (a pushed `Page`). "Saved" feedback (`useToast()`).
- * @limit Actions: one filled primary, at most one quiet alternative, destructive last as red text, never two equal buttons side by side. No Cancel or "Später" button. Errors go in `status`, not in a `StatusLine` of your own. No `ScrollView` inside on iOS.
+ * @limit Actions: one filled primary, at most one quiet alternative, destructive last as red text, never two equal buttons side by side. No Cancel or "Später" button. Errors go in `status`, not in a `StatusLine` of your own. No `ScrollView` inside on iOS. `art` (`ask` only): a small picture beside the title and its line, the thing the sheet is about (a film's poster); with `titleLines` a title that still does not fit is cut.
  */
 export function Sheet({
   kind = 'ask',
@@ -85,6 +85,8 @@ export function Sheet({
   onClose,
   closable,
   onBack,
+  art,
+  titleLines,
 }: {
   kind?: 'ask' | 'moment';
   /** `moment` only: the hand, the logo, a sticker. */
@@ -104,6 +106,10 @@ export function Sheet({
   onClose?: () => void;
   /** The close button on iOS and Android as well: only for a sheet that stays open over a live page. */
   closable?: boolean;
+  /** `ask` only: a small picture beside the title and its line (a film's poster), the thing the sheet is about. */
+  art?: ReactNode;
+  /** Cut the title to this many lines once it has stepped down (a name that may be long). */
+  titleLines?: number;
 }) {
   const back = useGoBack();
   const close = onClose ?? back;
@@ -144,7 +150,9 @@ export function Sheet({
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (onBack(), true));
     return () => sub.remove();
   }, [onBack]);
-  const breaks = titleBreak();
+  // A cut title keeps one line: the web's balanced wrapping would undo the cut (`text-wrap` sets wrapping back on).
+  const breaks = titleLines ? {} : titleBreak();
+  const side = !centred && !!art;
   const backButton = onBack ? <IconButton icon="back" label={t('common.goBack')} onPress={onBack} style={{ alignSelf: 'flex-start' }} /> : null;
 
   const closeButton =
@@ -152,10 +160,12 @@ export function Sheet({
   const top = (
     <>
       {centred && hero ? <View style={{ alignItems: 'center' }}>{hero}</View> : null}
-      <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && closeButton ? space.xxxl : 0 }}>
+      <View style={[{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && closeButton ? space.xxxl : 0 }, side && { flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
+        {side ? art : null}
+        <View style={side ? { flex: 1, gap: space.xs } : { gap: space.sm, alignItems: centred ? 'center' : undefined }}>
         {/* A sheet that moves on a step (asked → done) cross-fades its words in place. */}
         <Swap id={title}>
-          <ThemedText variant={centred ? 'displaySmall' : titleVariant(title, 1)} accessibilityRole="header" aria-level={2} {...breaks} style={[breaks.style, { textAlign: centred ? 'center' : 'left' }]}>
+          <ThemedText variant={centred ? 'displaySmall' : titleVariant(title, 1)} accessibilityRole="header" aria-level={2} {...breaks} numberOfLines={titleLines} style={['style' in breaks && breaks.style, { textAlign: centred ? 'center' : 'left' }]}>
             {title}
           </ThemedText>
         </Swap>
@@ -168,6 +178,7 @@ export function Sheet({
         ) : (
           body || null
         )}
+        </View>
       </View>
       {children}
     </>

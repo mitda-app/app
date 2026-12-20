@@ -156,6 +156,16 @@ Per web source, on its page: **"Hinweise für die KI"** (`sources.notes`, free t
 
 `npx convex run finds:clearRejected` deletes every found draft that was rejected the old way, with its finds, so the sources bring them again (one-off, run 2026-11-30).
 
+## Several dates (`convex/lib/dates.ts`, tested)
+
+Owner, 2026-12-21 (mock-up `docs/design/mockups/termine.html`): an event a source lists on several dates (a cinema special, a weekly quiz) came as one inbox card per date. Each date stays **its own event** (plans, votes, "Wie war's?" and older builds work unchanged), but the dates are **linked**: every event the finder brings gets `events.dates` = `datesKey(source, place, title)`, the source's whole title with case and spaces ignored. Same source, same title, same place is the same event; a title that changes per date ("Quiz #12") never links, so two events never merge.
+
+- **Inbox** (`inbox.list` with `dates`, since 1.79): the waiting dates of one group are one entry, its first date, with every date on the card (`card.dates`). The row says "6 Termine". The tile's first cell lists the dates as chips: × takes one out (↺ brings it back; the last one cannot go). What is typed in the other cells holds for all ("Was du hier einträgst, gilt für alle 6 Termine."). **"Alle 5 freigeben"** and **"Verwerfen"** act on the group (`finds.decideDates`): approving first copies the card's facts to the other dates (`SHARED`, not the times, tickets or the source's page), the dates taken out are discarded once. The bulk "Alle von … freigeben" counts each date. A group is never approved by a swipe. Older builds get one entry per date, as before.
+- **A date that comes later** joins a live group without a card (`liveDate` in `takeFact`): when an upcoming date of its group is published, the new one goes live at once with that date's facts.
+- **Guests**: a list shows a group once (`foldDates`): the first date not yet begun is the card, the later ones in the list's window are its `also`, a quiet line under it ("+ So. 11:00 und 14:40", "+ 14:40" on the card's own day, past three "+ 4 weitere Termine"). Entdecken (`feed.list`), the map's preview (`map.place`) and a place's "Was läuft" (`places.get`) do it; search shows a group once (`once`). The event page lists the other dates under **"Weitere Termine"** (`events.get` `dates`), one row per day with its times, before "Hinkommen"; a tap opens that date's page.
+- `npx convex run finds:linkDates` links what the sources found before 1.79 (waiting drafts and upcoming live events; one-off, safe to run again).
+- shortcut: an uploaded picture (`imageId`) is not shared on approval (it is a file one event owns); a picture link is, and is mirrored again for each date.
+
 ## Instagram (`convex/lib/instagram.ts`)
 
 Owner, 2026-11-30: Instagram is no longer parked; bars and clubs announce most nights there. A web source whose address is an account (`https://www.instagram.com/clubatomino/`) is read through Meta's official API, never by fetching the page (guests get a login wall). Nothing else about the source differs: same queue, same notes and skip list, same switch for publishing without review.

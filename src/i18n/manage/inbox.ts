@@ -46,6 +46,14 @@ export const de = {
 
   // Review
   editApprove: 'Anpassen & freigeben',
+  // One found event on several dates, one card (convex/lib/dates.ts, mock-up termine.html)
+  dates: { one: '1 Termin', other: '%{count} Termine' },
+  datesSpan: '%{count} Termine, %{from} bis %{to}',
+  datesCell: 'Termine',
+  datesNote: 'Was du hier einträgst, gilt für alle %{count} Termine.',
+  approveDates: 'Alle %{count} freigeben',
+  dropDate: '%{date} herausnehmen',
+  keepDate: '%{date} wieder aufnehmen',
   edit: 'Bearbeiten',
   return: 'Zurückgeben',
   returnTitle: 'Was soll der Place ändern?',
@@ -299,6 +307,13 @@ export const en: typeof de = {
   toList: 'To the inbox',
 
   editApprove: 'Adjust & approve',
+  dates: { one: '1 date', other: '%{count} dates' },
+  datesSpan: '%{count} dates, %{from} to %{to}',
+  datesCell: 'Dates',
+  datesNote: 'What you enter here holds for all %{count} dates.',
+  approveDates: 'Approve all %{count}',
+  dropDate: 'Take out %{date}',
+  keepDate: 'Put %{date} back',
   edit: 'Edit',
   return: 'Send back',
   returnTitle: 'What should the place change?',

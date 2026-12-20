@@ -14,6 +14,8 @@ import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
+import { useDecisions } from './inbox/decide';
+
 /**
  * Runs the action of a row in a list that has no form (COMPONENTS.md "Feedback"): success haptic + toast (`done`), or
  * error haptic + the backend's reason as a toast. A form uses `useRun` (src/hooks/use-run.ts) and shows its error inline.
@@ -104,9 +106,22 @@ export function ReasonSheet({ onClose, ...form }: ReasonProps & { onClose: () =>
  * nobody is told. The two chips are "only this one" and "read wrongly"; anything typed is a word to the model about
  * what to leave out at this source from now on.
  */
-export function DiscardSheet({ eventId, onClose, onDone }: { eventId: string; onClose: () => void; onDone?: () => void }) {
+export function DiscardSheet({
+  eventId,
+  dates,
+  onClose,
+  onDone,
+}: {
+  eventId: string;
+  /** Several dates of one found event (inbox card): the others that go with it, and the ones taken out. */
+  dates?: { keep: Id<'events'>[]; drop: Id<'events'>[] };
+  onClose: () => void;
+  onDone?: () => void;
+}) {
   const run = useRowAction();
-  const discard = useMutation(api.finds.discard);
+  const discardOne = useMutation(api.finds.discard);
+  const { decideDates } = useDecisions();
+  const discard = (a: { eventId: Id<'events'>; mode: 'once' | 'kind' | 'reread'; note?: string }) => (dates ? decideDates({ ...a, ...dates, approve: false }) : discardOne(a));
   const f = (key: string) => t(`manage.admin.finds.discard.${key}`);
   const [once, reread] = [f('once'), f('reread')];
   return (

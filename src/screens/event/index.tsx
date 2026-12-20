@@ -25,17 +25,19 @@ import { Appear, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
 import { ShareButton, useStoryShare } from '@/components/share-button';
 import { ShareMenu } from '@/components/share-menu';
+import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColor, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useHomeStop } from '@/hooks/use-home';
 import { useShareLink } from '@/hooks/use-share-link';
 import { useNearText } from '@/hooks/use-near';
+import { useNow } from '@/hooks/use-now';
 import { useSeen } from '@/hooks/use-seen';
 import { busyLabel, phaseLabel } from '@/hooks/use-tonight';
 import { useNearHint } from '@/hooks/use-visit-hint';
 import { t } from '@/i18n';
-import { formatDate, formatPrice, formatShort, formatTime, nightKey } from '@/utils/format';
+import { formatDate, formatDay, formatDayDate, formatDayOfMonth, formatPrice, formatShort, formatTime, nightKey } from '@/utils/format';
 import { useAddToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { firstTier } from '@/utils/entry';
@@ -85,6 +87,35 @@ export function EventDetail({ id }: { id: string }) {
         )}
       </Swap>
       {event && <JsonLd data={eventLd(event)} />}
+    </>
+  );
+}
+
+/**
+ * "Weitere Termine": the event's other dates (convex/lib/dates.ts), one row per day with its times; a tap opens that
+ * date's page, which is the one people plan. What is over is gone; with none left the chapter goes too.
+ */
+function MoreDates({ dates, categories }: { dates: { _id: string; startsAt: number }[] | undefined; categories: string[] }) {
+  const open = useOpenDetail();
+  const now = useNow();
+  const days = new Map<string, { _id: string; startsAt: number }[]>();
+  for (const d of [...(dates ?? [])].filter((d) => d.startsAt > now).sort((a, b) => a.startsAt - b.startsAt)) days.set(formatDate(d.startsAt), [...(days.get(formatDate(d.startsAt)) ?? []), d]);
+  if (!days.size) return null;
+  return (
+    <>
+      <DetailChapter title={t('facts.chapter.dates')} />
+      <Section tiles>
+        {[...days.values()].map((day) => (
+          <ListRow
+            key={day[0]._id}
+            accessibilityRole="link"
+            leading={<StubTile caption={formatDay(day[0].startsAt)} big={formatDayOfMonth(day[0].startsAt)} color={categoryColor(categories).soft} />}
+            title={formatDayDate(day[0].startsAt)}
+            subtitle={day.map((d) => formatTime(d.startsAt)).join(` ${t('feed.alsoAnd')} `)}
+            onPress={() => open('e', day[0]._id)}
+          />
+        ))}
+      </Section>
     </>
   );
 }
@@ -269,6 +300,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
 
       {/* Going alone or short of people for the deal: groups that take people in (docs/tech/SOCIAL.md). */}
       {live ? <RoundSection eventId={event._id} startsAt={event.startsAt} deal={tier ? { minGroupSize: tier.minGroupSize, perk: tier.perk } : null} /> : null}
+
+      {/* When you can go decides before how you get there (mock-up termine.html). */}
+      <MoreDates dates={event.dates} categories={event.categories} />
 
       {where ? <DetailChapter title={t('facts.chapter.way')} /> : null}
 

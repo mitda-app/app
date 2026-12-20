@@ -33,7 +33,7 @@ import { t } from '@/i18n';
 import { addToPlan, tapOf } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
-import { formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
+import { alsoLine, formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
 import { useInPlan, type PlanFace } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
@@ -260,8 +260,14 @@ export const EventCard = memo(function EventCard({ item, age, signal, reason }: 
               reason={live ?? reason ?? proofText(item.proof)}
               meta={<EventMeta time={stub.time} where={[stub.day, item.place?.name, item.place?.town, near].filter(Boolean).join(' · ')} />}
               facts={
-                price != null || item.ageMin != null || item.ageMax != null || item.isSample || item.weather || item.solo || item.awareness ? (
+                price != null || item.ageMin != null || item.ageMax != null || item.isSample || item.weather || item.solo || item.awareness || item.also ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xxs }}>
+                    {/* One event on several dates is one card; its later ones in a quiet line (mock-up termine.html). */}
+                    {item.also ? (
+                      <ThemedText variant="caption" tone="secondaryLabel" style={{ flexBasis: '100%' }}>
+                        {alsoLine(item.also, item.startsAt)}
+                      </ThemedText>
+                    ) : null}
                     {price != null ? <Badge label={price} /> : null}
                     {item.ageMin != null ? <Badge label={t('feed.age', { age: item.ageMin })} /> : null}
                     {item.ageMax != null ? <Badge label={t('feed.ageMax', { age: item.ageMax })} /> : null}
@@ -625,6 +631,12 @@ export const FeedRow = memo(function FeedRow({
                 <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
                   {event ? [dated && formatDayDate(event.startsAt), event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
                 </ThemedText>
+                {/* One event on several dates is one row; its later ones in a quiet line (mock-up termine.html). */}
+                {event && 'also' in event && event.also ? (
+                  <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
+                    {alsoLine(event.also, event.startsAt)}
+                  </ThemedText>
+                ) : null}
                 {fact ? (
                   // The walking distance arrives once the location is known: it cross-fades in, row by row in place.
                   <Swap id={fact}>

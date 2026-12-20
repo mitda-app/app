@@ -321,6 +321,42 @@
         ],
         "createdAt": "2026-12-20T18:43:25.195Z",
         "reason": "Claude: mock-up kit false positives (phone frame .ph whose blocks carry their own padding, square icon chip .chip.ico, icon tile .t, empty vote circle .ck), same parts as earlier approved mock-ups"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/kino-4.html"
+        ],
+        "createdAt": "2026-12-20T21:49:02.217Z",
+        "reason": "Claude: phone-frame mock-up; day capsule and poster grid run to the frame edge on purpose to show scrolling, as in kino-3.html"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/kino-3.html"
+        ],
+        "createdAt": "2026-12-20T21:00:00.000Z",
+        "reason": "Claude: mock-up kit false positives (phone frame .ph, round glass icon buttons .gb, vote circle .ck), same parts as kino-2.html"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/termine.html"
+        ],
+        "createdAt": "2026-12-20T22:58:43.307Z",
+        "reason": "Claude: phone-frame mock-up; day capsule runs to the frame edge on purpose to show scrolling, as in kino-3/kino-4"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/termine.html"
+        ],
+        "createdAt": "2026-12-20T22:58:43.480Z",
+        "reason": "Claude: the time tile (stub2) is a stacked display time over a weekday, drawn tight like the app's Stub; not running text"
       }
     ]
   }
