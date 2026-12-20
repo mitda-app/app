@@ -359,8 +359,9 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
 }
 
 /**
- * One-off, after a change to what a panel brings (1.69.0: the card's photo, a holiday's week): every place Maps found
- * that is not ours yet is read again at the next round, first. Its card stays meanwhile (a `readAt` of 1 is "read").
+ * One-off, after a change to what a panel brings (1.69.0: the card's photo, a holiday's week; 1.80.0: the week before
+ * a holiday, photos the viewer was too slow for): every place Maps found that is not ours yet is read again at the next
+ * round, first, and then our own places. A card stays meanwhile (a `readAt` of 1 is "read").
  * `npx convex run maps:reread`, then "Jetzt lesen" on the source, or wait for the daily read.
  */
 export const reread = internalMutation({
@@ -372,6 +373,11 @@ export const reread = internalMutation({
     for (const f of finds) {
       if (!f.sourceId || !sources.has(f.sourceId) || f.placeId || !f.spot?.readAt) continue;
       await ctx.db.patch(f._id, { spot: { ...f.spot, readAt: 1 } });
+      n++;
+    }
+    for (const p of await ctx.db.query('places').take(10_000)) {
+      if (!p.mapsAt) continue;
+      await ctx.db.patch(p._id, { mapsAt: undefined });
       n++;
     }
     return n;

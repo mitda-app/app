@@ -188,7 +188,7 @@ export function FactCells<C extends CardBase>({
   link,
   onState,
 }: {
-  kind: 'place' | 'event';
+  kind: 'place' | 'event' | 'spot';
   id: string;
   card: C | null | undefined;
   // `any`: the cells never patch.

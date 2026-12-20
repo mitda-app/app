@@ -41,7 +41,7 @@ import type { ThreadAbout, ThreadTarget } from '../thread';
 import { datesOf, setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
 import { Ask, FoundPlace } from './finds';
 import { category, Cells, Decide, grow, stack, STILL, useKeys, web, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
-import { isFound, waited } from './logic';
+import { isFound, originOf, waited } from './logic';
 
 export type { CardKeys } from './kit';
 
@@ -148,7 +148,8 @@ function ItemTile({
               {line}
               {isFound(entry) ? (
                 <Actions>
-                  <View style={{ flexShrink: 1 }}>{quiet(dots(t('manage.inbox.foundBy', { source: e.source }), s.card?.reader && t(`manage.admin.finds.reader.${s.card.reader}`, { defaultValue: s.card.reader })))}</View>
+                  {/* Which source: the card's origin line (`Head`). Here: how it was read. */}
+                  <View style={{ flexShrink: 1 }}>{s.card?.reader ? quiet(t(`manage.admin.finds.reader.${s.card.reader}`, { defaultValue: s.card.reader })) : null}</View>
                   {e.sourceUrl ? <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} onPress={web(e.sourceUrl)} /> : null}
                 </Actions>
               ) : null}
@@ -911,15 +912,20 @@ function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
   );
 }
 
-/** Whose it is and since when (the tile says what it is); and the quiet way to the venue, where its whole story is. */
+/** Whose it is and since when (the tile says what it is), where it comes from, and the quiet way to the venue, where its whole story is. */
 function Head({ entry, clock }: { entry: Entry; clock: number }) {
   const router = useRouter();
   const w = entry.waitingSince == null ? null : waited(entry.waitingSince, clock);
   const line = dots(entry.venue && t('manage.inbox.venueLine', { name: entry.venue.name, trust: t(`manage.inbox.trust.${entry.venue.trust}`) }), w && t(`manage.inbox.waited.${w.key}`, { count: w.count }));
-  if (!line) return null;
+  const from = originOf(entry);
+  const origin = from && t(`manage.inbox.origin.${from.key}`, { source: from.source });
+  if (!line && !origin) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingHorizontal: space.xs }}>
-      <View style={{ flexShrink: 1 }}>{quiet(line)}</View>
+      <View style={{ flexShrink: 1, gap: space.xxs }}>
+        {line ? quiet(line) : null}
+        {origin ? quiet(origin) : null}
+      </View>
       {entry.venue ? <Button variant="plain" icon="store" label={t('manage.inbox.toVenue')} onPress={() => router.push(`/manage/admin/organizer/${entry.venue!.id}` as Href)} /> : null}
     </View>
   );

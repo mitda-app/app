@@ -47,3 +47,10 @@ test('hours from text: open, closed, unknown; bad answers are refused', () => {
   assert.equal(hoursFromText({ week: [{ answer: 'open', spans: [] }, u, u, u, u, u, u] }), null);
   assert.equal(hoursFromText(null), null);
 });
+
+test('draft input: a change only with a text to change; the note is bounded', () => {
+  const f = { kind: 'place' as const, title: 'Bar', categories: [], lang: 'de' as const };
+  assert.match(draftInput({ ...f, current: 'Alt.', change: 'shorter', note: 'Live-Band  ab 21 Uhr' }), /CURRENT: Alt\.\nCHANGE: shorter\nNOTE: Live-Band ab 21 Uhr$/);
+  assert.doesNotMatch(draftInput({ ...f, change: 'shorter' }), /CHANGE/);
+  assert.equal(draftInput({ ...f, note: 'x'.repeat(900) }).split('NOTE: ')[1].length, 500);
+});

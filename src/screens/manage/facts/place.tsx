@@ -1,11 +1,12 @@
 // A place as a tile of facts (docs/tech/ADMIN.md "Rework v4: the fact contract"): every fact of `PLACE_FACTS` a cell,
 // each edited on its own surface (./editor, the route /fact) and saved on its own. Here is the list.
 import { useMutation, useQuery } from 'convex/react';
-import type { FunctionArgs } from 'convex/server';
+import type { FunctionArgs, FunctionReturnType } from 'convex/server';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
-import { PLACE_FACTS, type PlaceCard, type PlaceFact } from '@convex/lib/facts';
+import type { Id } from '@convex/_generated/dataModel';
+import { PLACE_FACTS, type FactInfo, type PlaceCard, type PlaceFact } from '@convex/lib/facts';
 import type { Hours } from '@convex/lib/hours';
 import { Card } from '@/components/card';
 import { ChoiceChips, Section } from '@/components/form';
@@ -236,6 +237,61 @@ export function PlaceFactEditor({ placeId, fact: name }: { placeId: string; fact
   const card = useQuery(api.facts.place, { placeId });
   const patch = useMutation(api.facts.patchPlace);
   return <FactEditor card={card} specs={SPECS} name={name} patch={(args: Args) => patch({ placeId, ...args })} />;
+}
+
+// --- A place a source found and nobody took in yet ("Neuer Place" in the Eingang, docs/tech/FINDS.md) ---
+
+type Found = FunctionReturnType<typeof api.finds.queue>[number];
+// What a source can say of a place: the facts its card shows and an admin may correct before taking it in.
+const SPOT_FACTS = ['name', 'address', 'pin', 'categories', 'hours', 'website', 'phone'] as const;
+const SPOT_SPECS = SPECS.filter((s) => (SPOT_FACTS as readonly string[]).includes(s.fact));
+
+/**
+ * The found place as a place's card, so its cells and editors are the place's own: the source's values with the
+ * admin's corrections over them (`finds.fixSpot`). The source's are guesses until someone looked.
+ */
+export function spotCard(r: Found): PlaceCard | null {
+  const s = r.spot;
+  if (!s) return null;
+  const x = r.fix ?? {};
+  const card = {
+    ...{ _id: r._id, side: 'admin', organizerId: null, organizerName: null, status: 'hidden' },
+    name: x.name ?? s.name,
+    address: x.address ?? s.address ?? '',
+    lat: x.lat ?? s.lat,
+    lng: x.lng ?? s.lng,
+    categories: x.categories ?? (s.category ? [s.category] : []),
+    hours: x.hours !== undefined ? x.hours : s.week ? { week: s.week } : null,
+    website: x.website !== undefined ? x.website : (s.website ?? null),
+    phone: x.phone !== undefined ? x.phone : (s.phone ?? null),
+    ...{ tags: [], setting: 'indoor', priceLevel: 2, description: null, bookingUrl: null, canBook: true, awareness: [], awarenessPending: [], awarenessNote: null },
+    ...{ image: r.picture, pendingChange: null, reviewNote: null, gaps: [], verifiedAt: 0 },
+  };
+  const has: Record<(typeof SPOT_FACTS)[number], boolean> = { name: true, address: !!card.address, pin: true, categories: card.categories.length > 0, hours: !!card.hours, website: !!card.website, phone: !!card.phone };
+  const fact = (f: (typeof SPOT_FACTS)[number]): FactInfo =>
+    (f === 'pin' ? 'lat' : f) in x ? { state: 'ok', origin: 'admin' } : has[f] ? { state: 'guess', origin: 'source' } : f === 'website' || f === 'phone' ? { state: 'ok' } : { state: 'missing' };
+  return { ...card, facts: Object.fromEntries(SPOT_FACTS.map((f) => [f, fact(f)])) } as unknown as PlaceCard;
+}
+
+/** The found place's facts as cells; a tap opens that fact's editor (`factHref('spot', findId, fact)`). */
+export function SpotFacts({ row }: { row: Found }): ReactNode {
+  return <FactCells kind="spot" id={row._id} card={spotCard(row)} specs={SPOT_SPECS} />;
+}
+
+/** The body of /fact for a found place: a place's editor, saved onto the find. "Stimmt so" makes the source's value the admin's. */
+export function SpotFactEditor({ findId, fact: name }: { findId: string; fact: string }): ReactNode {
+  const queue = useQuery(api.finds.queue, {});
+  const fix = useMutation(api.finds.fixSpot);
+  const row = queue?.find((r) => r._id === findId);
+  const card = queue === undefined ? undefined : row ? spotCard(row) : null;
+  const agreed = (c: PlaceCard, f: string | undefined): Args =>
+    ({ name: { name: c.name }, address: { address: c.address }, pin: { lat: c.lat, lng: c.lng }, categories: { categories: c.categories }, hours: { hours: c.hours }, website: { website: c.website }, phone: { phone: c.phone } })[f ?? ''] ?? {};
+  const patch = async (sent: Args) => {
+    const { name: n, address, lat, lng, categories, hours, website, phone } = { ...sent, ...(card && agreed(card, sent.confirm?.[0])) };
+    await fix({ findId: findId as Id<'finds'>, name: n, address, lat, lng, categories, hours, website, phone });
+    return {};
+  };
+  return <FactEditor card={card} specs={SPOT_SPECS} name={name} patch={patch} />;
 }
 
 /**

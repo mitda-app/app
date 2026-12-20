@@ -35,6 +35,43 @@ type Laned = { lane: string; kind: string; card: object };
 export const isFound = (e: Laned) => e.kind === 'event' && e.lane === 'review' && 'source' in e.card && !OWN_SOURCES.includes(String(e.card.source));
 export const laneOf = (e: Laned) => (isFound(e) ? 'find' : e.lane) as ViewLane;
 
+export type Origin = { key: 'venue' | 'manual' | 'sample' | 'form' | 'person' | 'maps' | 'osm' | 'found' | 'ours'; source?: string };
+
+/**
+ * Where an entry comes from (owner, 2026-12-21): a Place entered it itself, we made it by hand, someone filled in a
+ * form, or a source was read, and which one. null: its kind says it already (a report, a mail).
+ */
+export function originOf(e: Laned): Origin | null {
+  const card = e.card as { source?: unknown };
+  switch (e.kind) {
+    case 'event': {
+      const source = String(card.source ?? 'organizer');
+      return source === 'organizer' ? { key: 'venue' } : source === 'manual' || source === 'sample' ? { key: source } : { key: 'found', source };
+    }
+    case 'deal':
+    case 'series':
+    case 'place':
+    case 'placeChange':
+    case 'page':
+    case 'awareness':
+      return { key: 'venue' };
+    case 'join':
+    case 'claim':
+      return { key: 'form' };
+    case 'gathering':
+      return { key: 'person' };
+    case 'foundPlace':
+      return { key: 'osm' };
+    case 'ask': {
+      // No source: two entries of ours that look like one.
+      const s = card.source as { name: string; kind?: string } | null | undefined;
+      return !s ? { key: 'ours' } : s.kind === 'maps' || s.kind === 'osm' ? { key: s.kind } : { key: 'found', source: s.name };
+    }
+    default:
+      return null;
+  }
+}
+
 /** The server's counts as the screen's: found events leave `review` for `find`, with the sources' questions and found places. */
 export function viewCounts(counts: Record<string, number>, foundEvents: number, asks: number, places: number) {
   return { ...Object.fromEntries(VIEW_LANES.map((l) => [l, counts[l] ?? 0])), review: Math.max(0, (counts.review ?? 0) - foundEvents), find: foundEvents + asks + places } as Record<ViewLane, number>;

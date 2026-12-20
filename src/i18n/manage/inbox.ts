@@ -173,7 +173,18 @@ export const de = {
   saveFirst: 'Erst speichern oder verwerfen, dann entscheiden.',
   gapsBody: 'Es fehlt noch: %{list}. Gäste sehen es dann so.',
   view: 'Ansehen',
-  foundBy: 'Gefunden bei %{source}',
+  // Where an entry comes from (./logic.ts `originOf`), one line on every card.
+  origin: {
+    venue: 'Herkunft: vom Place selbst eingetragen',
+    manual: 'Herkunft: von uns von Hand angelegt',
+    sample: 'Herkunft: Beispieldaten',
+    form: 'Herkunft: Anfrage über unser Formular',
+    person: 'Herkunft: Einladung einer Person',
+    maps: 'Herkunft: automatisch aus Google Maps gelesen',
+    osm: 'Herkunft: automatisch aus OpenStreetMap gelesen',
+    found: 'Herkunft: automatisch gelesen bei %{source}',
+    ours: 'Herkunft: zwei Einträge von uns',
+  },
   insteadOf: '%{price} statt %{regular}',
   perGuest: { day: '%{count}× pro Gast am Tag', week: '%{count}× pro Gast in der Woche', month: '%{count}× pro Gast im Monat', ever: '%{count}× pro Gast insgesamt' },
   cell: {
@@ -424,7 +435,17 @@ export const en: typeof de = {
   saveFirst: 'Save or discard first, then decide.',
   gapsBody: 'Still missing: %{list}. Guests will see it like that.',
   view: 'View',
-  foundBy: 'Found at %{source}',
+  origin: {
+    venue: 'Origin: entered by the place itself',
+    manual: 'Origin: made by us by hand',
+    sample: 'Origin: sample data',
+    form: 'Origin: a request through our form',
+    person: "Origin: a person's invitation",
+    maps: 'Origin: read automatically from Google Maps',
+    osm: 'Origin: read automatically from OpenStreetMap',
+    found: 'Origin: read automatically at %{source}',
+    ours: 'Origin: two entries of ours',
+  },
   insteadOf: '%{price} instead of %{regular}',
   perGuest: { day: '%{count}× per guest a day', week: '%{count}× per guest a week', month: '%{count}× per guest a month', ever: '%{count}× per guest in total' },
   cell: {

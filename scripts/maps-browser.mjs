@@ -273,18 +273,37 @@ async function photosHere(b) {
     return !!hero;
   });
   if (!opened) return [];
-  for (let t = 0; t < 8000 && !(await b.run(() => !!document.querySelector('[data-photo-index]'))); t += 500) await sleep(500);
-  const thumbs = await b.run(() => [...document.querySelectorAll('[data-photo-index]')].filter((e) => /^Foto/.test(e.getAttribute('aria-label') ?? '')).map((e) => e.getAttribute('data-photo-index')));
+  const list = () => [...document.querySelectorAll('[data-photo-index]')].filter((e) => /^Foto/.test(e.getAttribute('aria-label') ?? '')).map((e) => e.getAttribute('data-photo-index'));
+  // The thumbnails come in one after the other: wait until there are enough, or no more arrive.
+  let thumbs = [];
+  for (let t = 0, same = 0; t < 8000 && thumbs.length < PHOTOS && same < 3; t += 500) {
+    await sleep(500);
+    const now = await b.run(list);
+    same = now.length > 0 && now.length === thumbs.length ? same + 1 : 0;
+    thumbs = now;
+  }
+  const read = () => {
+    const link = [...document.querySelectorAll('a[href*="/contrib/"]')].find((a) => a.innerText.trim());
+    const raw = decodeURIComponent(location.href).split('!6s')[1]?.split('!')[0];
+    return { url: raw?.startsWith('https://lh') ? raw : undefined, author: link?.innerText.trim(), authorUrl: link?.href };
+  };
   const out = [];
+  let before;
   for (const index of thumbs.slice(0, PHOTOS)) {
     await b.run((i) => document.querySelector(`[data-photo-index="${i}"]`)?.click(), index);
-    await sleep(1200);
-    const shown = await b.run(() => {
-      const link = [...document.querySelectorAll('a[href*="/contrib/"]')].find((a) => a.innerText.trim());
-      const raw = decodeURIComponent(location.href).split('!6s')[1]?.split('!')[0];
-      return { url: raw?.startsWith('https://lh') ? raw : undefined, author: link?.innerText.trim(), authorUrl: link?.href };
-    });
-    if (shown.url && shown.author && !out.some((p) => p.url === shown.url)) out.push({ ...shown, url: sized(shown.url, 1600, 1200) });
+    // Until the viewer shows another photo than before: a fixed wait read the old one on a slow page, and a place
+    // came back with one photo of six, or none (seen 2026-12-21: 57 of 157 places without).
+    let shown = {};
+    for (let t = 0; t < 6000; t += 300) {
+      await sleep(300);
+      shown = await b.run(read);
+      if (shown.url && shown.url !== before && shown.author) break;
+    }
+    if (!shown.url || shown.url === before) continue;
+    before = shown.url;
+    await sleep(400); // the author's name follows its photo
+    shown = { ...(await b.run(read)), url: shown.url };
+    if (shown.author && !out.some((p) => p.url === shown.url)) out.push({ ...shown, url: sized(shown.url, 1600, 1200) });
   }
   return out;
 }

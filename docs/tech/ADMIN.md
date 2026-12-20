@@ -33,6 +33,8 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 
 **Urgency** (pure, `convex/lib/inbox.ts`, tested): reports first; then messages and nudged requests by how long they wait; an item whose event starts or whose deal becomes valid within 48 hours beats one further out; otherwise oldest first. `look` entries come last and never block "alles erledigt".
 
+**Where it comes from** (owner, 2026-12-21): every open card says it in one line under who and since when (`originOf` in `inbox/logic.ts`, tested): "vom Place selbst eingetragen", "von uns von Hand angelegt", "Anfrage über unser Formular", "automatisch aus Google Maps gelesen", "automatisch aus OpenStreetMap gelesen", "automatisch gelesen bei <Quelle>", "zwei Einträge von uns". A report, a mail and a conversation have none: their kind says it.
+
 **Who has it** (several admins): opening a card claims it (`inbox.claim`), a claim lasts 10 minutes and is renewed while the card is open; other admins see "Lena ist dran" on the row and can take it over. Table `adminClaims`. A decision clears the claim. No assignment, no permanent owner.
 
 **Deciding**

@@ -6,7 +6,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { allPlaces, decide as review, eventOut } from './admin';
+import { allPlaces, decide as review, eventOut, patchPlace, placeText } from './admin';
 import { eventChanged } from './changes';
 import { townIdFor } from './cities';
 import { announce } from './follows';
@@ -20,7 +20,8 @@ import type { Fact } from './lib/extract';
 import { fetchableUrl, imageFor } from './lib/images';
 import { eventFacts, marked, noteOrigins, originsOf, placeFacts } from './lib/facts';
 import { countFind, noteEdit } from './lib/findStats';
-import { checkEvent, labels, text } from './lib/manage';
+import { validHours } from './lib/hours';
+import { checkCoords, checkEvent, checkPhone, checkUrl, labels, text } from './lib/manage';
 import { mapsPlaceUrl } from './lib/maps';
 import { parseOpeningHours } from './lib/osmHours';
 import { partsOf } from './lib/subtitle';
@@ -32,6 +33,7 @@ import { CITY_TZ, DAY, HOUR } from './lib/time';
 import { cached } from './lib/cache';
 import { mergeEvents, mergePlaces } from './merge';
 import { mirrorImages } from './mirror';
+import { spotFix } from './schema';
 import { findStockPhoto } from './stock';
 
 type Source = Doc<'sources'> & { details?: number }; // details: the detail reads scheduled in this run (`askDetail`)
@@ -782,9 +784,11 @@ export const queue = query({
           kind: f.spot || f.placeId || f.otherPlaceId ? ('place' as const) : ('event' as const),
           askedAt: f.askedAt ?? f._creationTime,
           urgent: starts !== undefined && starts > now && starts - now < URGENT_MS,
-          source: source ? { name: source.name, url: f.fact?.url ?? (source.kind === 'maps' && f.key ? mapsPlaceUrl(f.key) : source.url) ?? null, auto: source.auto } : null,
+          source: source ? { name: source.name, kind: source.kind, url: f.fact?.url ?? (source.kind === 'maps' && f.key ? mapsPlaceUrl(f.key) : source.url) ?? null, auto: source.auto } : null,
           fact: f.fact ?? null,
-          spot: f.spot ?? null,
+          // `week`: OpenStreetMap's hours too as a week, for the card's hours editor.
+          spot: f.spot ? { ...f.spot, week: f.spot.week ?? (f.spot.hours ? (parseOpeningHours(f.spot.hours) ?? undefined) : undefined) } : null,
+          fix: f.fix ?? null, // 'new': what an admin corrected on the card (`fixSpot`); it wins over `spot`
           picture: f.spot?.image?.storageId ? await ctx.storage.getUrl(f.spot.image.storageId) : null, // our copy of the spot's photo (convex/maps.ts)
           // The photos to pick from on the card, best first (`pickPhoto`); empty with one or none.
           photos: await Promise.all((f.spot?.photos ?? []).map(async (x, i) => ({ i, url: x.storageId ? await ctx.storage.getUrl(x.storageId) : null, chosen: x.url === f.spot?.image?.url }))),
@@ -950,7 +954,17 @@ export const decide = mutation({
       await ctx.db.patch(findId, done);
     } else if (find.ask === 'new') {
       if (!find.spot) throw new ConvexError('not pending');
-      const placeId = yes ? await placeFromSpot(ctx, find.cityId, find.spot, {}, spotKind(source)) : undefined;
+      // What the admin corrected on the card comes in with the place, as an admin's own values. The website first: the
+      // source's is read at once (`fillPlace`), and a corrected one must be the one that is read.
+      const { fix } = find;
+      const spot = fix?.website === undefined ? find.spot : { ...find.spot, website: fix.website ?? undefined };
+      const placeId = yes ? await placeFromSpot(ctx, find.cityId, spot, {}, spotKind(source)) : undefined;
+      if (placeId && fix) {
+        await patchPlace(ctx, user, { placeId, ...fix });
+        // Also what was only confirmed ("Stimmt so"): a person looked at it.
+        const facts = Object.keys(fix).flatMap((k) => (k === 'lng' ? [] : [k === 'lat' ? 'pin' : k]));
+        await ctx.db.patch(placeId, { origins: marked((await ctx.db.get(placeId))?.origins, facts, 'admin') });
+      }
       target = placeId;
       await ctx.db.patch(findId, { ...done, placeId });
     } else if (find.sourceId && source) {
@@ -1001,6 +1015,33 @@ export const decide = mutation({
       await ctx.db.patch(findId, { spot });
     }
     await audit(ctx, { user }, `admin.find.${find.ask}.${yes ? 'yes' : 'no'}`, { target, detail: find.fact?.title ?? find.spot?.name });
+  },
+});
+
+/**
+ * A "Neuer Place" corrected on its card, one fact at a time (the place's own editors, src/screens/manage/facts/place.tsx
+ * `SpotFactEditor`): kept on the find, never on the source's `spot`, so the next read does not undo it. "Aufnehmen"
+ * makes the place with it (`decide`).
+ */
+export const fixSpot = mutation({
+  args: { findId: v.id('finds'), ...spotFix },
+  handler: async (ctx, { findId, lat, lng, categories, hours, website, phone, ...identity }) => {
+    await requireAdmin(ctx);
+    const find = await ctx.db.get(findId);
+    if (find?.ask !== 'new' || !find.spot) throw new ConvexError('not pending');
+    checkCoords(lat, lng);
+    if (hours && !validHours(hours)) throw new ConvexError('bad hours');
+    const { source: _, ...week } = hours ?? {}; // a person's hours: no credit to a source
+    const fix = {
+      ...find.fix,
+      ...placeText(identity),
+      ...(lat !== undefined && lng !== undefined && { lat, lng }),
+      ...(categories && { categories: labels(categories, 10, 'bad categories') }),
+      ...(hours !== undefined && { hours: hours && (week as typeof hours) }),
+      ...(website !== undefined && { website: checkUrl(website ?? undefined) ?? null }),
+      ...(phone !== undefined && { phone: checkPhone(phone ?? undefined) ?? null }),
+    };
+    await ctx.db.patch(findId, { fix });
   },
 });
 

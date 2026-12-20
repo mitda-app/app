@@ -18,7 +18,7 @@ import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatLong, formatPrice } from '@/utils/format';
 
-import { PlaceTile } from '../../facts/place';
+import { PlaceTile, SpotFacts } from '../../facts/place';
 import { Actions, Stub } from '../../page';
 import { ThumbIcon } from '../thumb';
 import { Diff, Tile } from '../../tile';
@@ -103,15 +103,8 @@ function Twins({ r }: { r: Row }) {
 function newCells(r: Row): Cell[] {
   if (r.spot) {
     const s = r.spot;
-    // Every fact a place can bring, each marked missing when the source has none ("unknown" in the hours: a holiday's note).
-    return [
-      { label: c('kind'), value: s.category && category(s.category), state: 'guess' },
-      { label: c('website'), value: s.website && host(s.website), state: 'guess', onPress: s.website ? web(s.website) : undefined },
-      { label: c('phone'), value: s.phone, state: 'guess' },
-      { label: c('picture'), value: s.image?.creator, state: 'guess', onPress: s.image ? web(s.image.pageUrl) : undefined },
-      { label: c('address'), value: s.address, state: 'guess', wide: true },
-      { label: c('hours'), value: s.hours, state: 'guess', wide: true },
-    ];
+    // Its other facts are the place's own cells, each corrected in place before it is taken in (`SpotFacts`).
+    return [{ label: c('picture'), value: s.image?.creator, state: 'guess', onPress: s.image ? web(s.image.pageUrl) : undefined }];
   }
   if (!r.fact) return [];
   const x = r.fact;
@@ -210,10 +203,13 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
     <Cells cells={[{ label: t('manage.content.about.draftLabel'), value: about, state: 'guess', wide: true, lines: 8, onPress: locked ? undefined : () => setDrafting(true) }]} />
   ) : null;
   const draftSheet = drafting && !locked ? <DraftSheet value={about} onClose={() => setDrafting(false)} onKeep={setAbout} /> : null;
+  // A found place as its card shows it: what an admin corrected on the card over what the source said.
+  const site = r.ask === 'new' && r.spot ? (r.fix?.website !== undefined ? r.fix.website : r.spot.website) : null;
   const links =
     r.source?.url || (r.ask === 'new' && r.spot) || page ? (
       <Actions>
         {r.source?.url ? link(r.source.name, web(r.source.url)) : null}
+        {site ? link(host(site), web(site)) : null}
         {r.ask === 'new' && r.spot ? link(f('osmPlace.maps'), web(mapsUrl(r.spot))) : null}
         {page ? <Button variant="plain" label={t('manage.inbox.view')} onPress={() => router.push(page as Href)} /> : null}
       </Actions>
@@ -241,7 +237,7 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
       <Tile
         leading={starts !== undefined ? <Stub time={starts} day /> : <ThumbIcon icon="place" />}
         title={name}
-        subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? r.spot.address : r.fact?.venue) || undefined}
+        subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? (r.fix?.address ?? r.spot.address) : r.fact?.venue) || undefined}
         // Urgent is a word, never a colour.
         kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
         {r.ask === 'change' ? <Diff rows={changes(r)} /> : null}
@@ -272,6 +268,7 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
             )}
           </View>
         ) : null}
+        {r.ask === 'new' && r.spot ? <SpotFacts row={r} /> : null}
         {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
         {r.ask === 'gone' && r.source && !r.closed ? quiet(f('goneAt', { source: r.source.name })) : null}
         {r.ask === 'gone' && r.closed ? quiet(f('closedMaps')) : null}

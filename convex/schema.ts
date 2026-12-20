@@ -133,6 +133,19 @@ export const spot = v.object({
   photos: v.optional(v.array(spotPhoto)),
 });
 
+// What an admin corrected on a "Neuer Place" card before taking the place in (finds.ts `fixSpot`): place fields as
+// `admin.patchPlace` takes them, applied by "Aufnehmen". null: the source is wrong and there is none.
+export const spotFix = {
+  name: v.optional(v.string()),
+  address: v.optional(v.string()),
+  lat: v.optional(v.number()),
+  lng: v.optional(v.number()),
+  categories: v.optional(v.array(v.string())),
+  hours: v.optional(v.union(hours, v.null())),
+  website: v.optional(v.union(v.string(), v.null())),
+  phone: v.optional(v.union(v.string(), v.null())),
+};
+
 // Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →
 // 'venue' | 'admin' | 'source' | 'ai' | 'stock' | 'default' | 'none:source' | 'none:ai'. Unset on older rows (inferred).
 const origins = v.optional(v.record(v.string(), v.string()));
@@ -1198,6 +1211,7 @@ export default defineSchema({
     fact: v.optional(fact), // what the source said last
     settled: v.optional(fact), // what it said when we last applied it or an admin last answered: asked again only when it says something new
     spot: v.optional(spot), // OSM places
+    fix: v.optional(v.object(spotFix)), // 'new': what an admin corrected on the card; the place is made with it
     seenAt: v.number(), // when the source last listed it
     // new: a place OSM has and we don't. change: the source says something else than we show. gone: the source no
     // longer lists it. duplicate: it may be the same as `other…`.

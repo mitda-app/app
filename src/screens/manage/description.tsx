@@ -1,14 +1,18 @@
 // "Worum geht's?" (docs/tech/DESCRIPTIONS.md): the description field of the event, series and place forms, with
 // "Entwurf schreiben" under it. One component, so every form writes it the same way.
 import { useAction } from 'convex/react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import type { DraftChange } from '@convex/lib/describe';
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
-import { Field, Section } from '@/components/form';
+import { Field, ListRow, Section } from '@/components/form';
 import { slide } from '@/components/motion';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
@@ -32,21 +36,25 @@ export type DraftFacts = {
 
 // The counter shows only near the limit: below it, a number is noise.
 const COUNT_FROM = MAX_DESCRIPTION - 100;
+const CHANGES: DraftChange[] = ['shorter', 'longer', 'precise', 'reword'];
 const a = (key: string, options?: Record<string, unknown>) => t(`manage.content.about.${key}`, options);
 
 /**
  * The text field and "Entwurf schreiben". The draft fills the field; text already there is replaced only after our own
- * confirm sheet. `pending`: the text waits for review (a venue's place). Errors sit above the draft button.
+ * confirm sheet. "Anpassen" opens a sheet that rewrites it: a note for the model, and shorter / longer / more precise /
+ * reworded in one tap. `pending`: the text waits for review (a venue's place). Errors sit above the draft button.
  */
 export function DescriptionField({ value, onChange, facts, pending }: { value: string; onChange: (text: string) => void; facts: DraftFacts; pending?: boolean }) {
   const draft = useAction(api.descriptions.draft);
   const { busy, error, run } = useRun();
-  const write = () =>
+  const [note, setNote] = useState<string>(); // set: the "Anpassen" sheet is open
+  const write = (change?: DraftChange) =>
     run(
-      () => draft({ ...facts, title: facts.title.trim(), current: value.trim() || undefined, lang: i18n.locale === 'en' ? 'en' : 'de' }),
-      (r) => onChange(r.text),
+      () => draft({ ...facts, title: facts.title.trim(), current: value.trim() || undefined, change, note: note?.trim() || undefined, lang: i18n.locale === 'en' ? 'en' : 'de' }),
+      (r) => (onChange(r.text), setNote(undefined)),
     );
-  const ask = () => (value.trim() ? confirm({ title: a('replaceTitle'), body: a('replaceBody'), action: a('replace'), destructive: false, onConfirm: write }) : write());
+  const ready = facts.title.trim().length >= 2; // without a title there is nothing to write about
+  const ask = () => (value.trim() ? confirm({ title: a('replaceTitle'), body: a('replaceBody'), action: a('replace'), destructive: false, onConfirm: () => write() }) : write());
   return (
     <Section footer={pending ? a('pending') : a('hint')}>
       <Field
@@ -60,11 +68,28 @@ export function DescriptionField({ value, onChange, facts, pending }: { value: s
       />
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.sm, alignItems: 'flex-start' }}>
         <StatusLine text={error} error />
-        <Animated.View layout={slide}>
-          {/* Without a title there is nothing to write about. */}
-          <Button variant="tonal" icon="edit" label={a('draft')} busy={busy} disabled={facts.title.trim().length < 2} onPress={ask} />
+        <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          <Button variant="tonal" icon="edit" label={a('draft')} busy={busy && note === undefined} disabled={!ready} onPress={ask} />
+          <Button variant="plain" label={a('adjust')} disabled={!ready} onPress={() => setNote('')} />
         </Animated.View>
       </View>
+      {note !== undefined ? (
+        <RouteSheet onClose={() => setNote(undefined)}>
+          <Sheet title={a('adjustTitle')} status={{ text: error ?? (busy ? a('writing') : undefined), error: !!error }} actions={<Button label={a('draft')} busy={busy} onPress={() => write()} />}>
+            <Section footer={a('noteHint')}>
+              <Field label={a('note')} value={note} onChangeText={setNote} placeholder={a('notePlaceholder')} multiline maxLength={500} />
+            </Section>
+            {/* Ways to change a text that is there; an empty field only gets a draft. */}
+            {value.trim() ? (
+              <Section>
+                {CHANGES.map((c) => (
+                  <ListRow key={c} title={a(`change.${c}`)} accessory={null} onPress={() => write(c)} />
+                ))}
+              </Section>
+            ) : null}
+          </Sheet>
+        </RouteSheet>
+      ) : null}
     </Section>
   );
 }

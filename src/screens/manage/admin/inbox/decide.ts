@@ -32,7 +32,7 @@ export function findEntries(queue: Ask[], places: Spotted[], now: number): FindE
   return [
     ...queue.map((r) => {
       const due = r.event?.startsAt ?? r.fact?.startsAt ?? null;
-      const title = r.event?.title ?? r.place?.name ?? r.spot?.name ?? r.fact?.title ?? '';
+      const title = r.event?.title ?? r.place?.name ?? r.fix?.name ?? r.spot?.name ?? r.fact?.title ?? '';
       return { key: `find:${r._id}`, lane: 'find' as const, kind: 'ask' as const, id: r._id, urgency: urgency({ lane: 'review', waitingSince: r.askedAt, due }, now), waitingSince: r.askedAt, due, title, venue: null, claim: null, card: r };
     }),
     ...places.map((p, i) => ({ key: `find:${p.findId}`, lane: 'find' as const, kind: 'foundPlace' as const, id: p.findId, urgency: -i, waitingSince: null, due: null, title: p.name, venue: null, claim: null, card: p })),

@@ -37,7 +37,7 @@ Feed cards, share cards, vote options and pushes leave it out on purpose: cards 
 ## Writing it
 
 - In the event, series and place forms the field sits right after the title, with a placeholder that asks what to expect, for whom, and what's special.
-- **"Entwurf schreiben"** (`descriptions.draft`, managers and admins, rate-limited): the model writes 2–3 sentences from the form's own facts in our voice (BRAND.md's words and address) and fills the field. Events and Places are described by the Redaktion, in the third person, never "wir"/"unser". Nothing is invented: only what the form says.
+- **"Entwurf schreiben"** (`descriptions.draft`, managers and admins, rate-limited): the model writes 2–3 sentences from the form's own facts in our voice (BRAND.md's words and address) and fills the field. Events and Places are described by the Redaktion, in the third person, never "wir"/"unser". The style is one block, `STYLE` in `convex/lib/describe.ts` (precise, every sentence a fact, no filler, mood or hype, our words), shared with the summary the finder's model writes for a found event (`SUMMARY_RULE` in `lib/reader.ts`), so the two sound alike. **"Anpassen"** (1.80) beside it opens a sheet: a note for the model (context and wishes; its facts count as given) and four one-tap changes of the text in the field, "Kürzer", "Länger", "Genauer", "Anders formulieren" (`change` and `note` on `descriptions.draft`, both optional, so older builds are untouched). Nothing is invented: only what the form says.
 - The venue's profile checklist asks for the place's description.
 - Changing the text notifies nobody (`convex/changes.ts` tracks time, place and cancellation only).
 

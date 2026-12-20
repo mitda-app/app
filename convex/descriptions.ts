@@ -98,6 +98,9 @@ export const draft = action({
     ageMin: v.optional(v.number()),
     setting: v.optional(setting),
     current: v.optional(v.string()),
+    // "Text anpassen": how to rewrite `current`, and what the author wants the model to know.
+    change: v.optional(v.union(v.literal('shorter'), v.literal('longer'), v.literal('precise'), v.literal('reword'))),
+    note: v.optional(v.string()),
     lang,
   },
   handler: async (ctx, args): Promise<{ text: string }> => {

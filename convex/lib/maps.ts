@@ -42,6 +42,8 @@ const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samsta
 const ROW = new RegExp(`^(${DAYS.join('|')})\\s*(\\([^)]*\\))?\\s*,\\s*(.*?)(?:,\\s*Öffnungszeiten kopieren)?\\s*$`);
 const SPAN = /^(\d{1,2})(?::(\d{2}))?\s*(?:bis|–|-)\s*(\d{1,2})(?::(\d{2}))?(?:\s*Uhr)?$/;
 const MAX_UNSET = 2;
+// Before a holiday Maps shows the usual hours with this warning; hours the venue set for the day come without it.
+const MAY_DIFFER = /,?\s*Die Öffnungszeiten können abweichen\.?\s*$/;
 
 const minute = (h: string, m = '0') => (Number(h) % 24) * 60 + Number(m);
 
@@ -58,8 +60,10 @@ function rangesOf(value: string): Range[] | null {
 }
 
 /**
- * The week from the panel's rows (their aria-labels, German). A day that is missing, unreadable or carries a note (a
- * holiday's hours stand in for the usual ones) is left unset, not closed; more than two such days and nothing is taken.
+ * The week from the panel's rows (their aria-labels, German). A day that is missing, unreadable or carries a holiday's
+ * own hours (they stand in for the usual ones) is left unset, not closed; more than two such days and nothing is taken.
+ * A holiday row that only warns "Die Öffnungszeiten können abweichen." still shows the usual hours and is taken
+ * (Christmas week 2026: three such rows per place, and no place got hours).
  */
 export function mapsWeek(rows: string[]): { week: Range[][]; unset?: number[] } | null {
   const week: (Range[] | null)[] = DAYS.map(() => null);
@@ -67,8 +71,8 @@ export function mapsWeek(rows: string[]): { week: Range[][]; unset?: number[] } 
     const m = ROW.exec(row.trim());
     if (!m) continue;
     const day = DAYS.indexOf(m[1]);
-    if (week[day] !== null || m[2]) continue;
-    week[day] = rangesOf(m[3].trim());
+    if (week[day] !== null || (m[2] && !MAY_DIFFER.test(m[3]))) continue;
+    week[day] = rangesOf(m[3].replace(MAY_DIFFER, '').trim());
   }
   const unset = week.flatMap((d, i) => (d === null ? [i] : []));
   if (unset.length > MAX_UNSET) return null;

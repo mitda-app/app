@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
+import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, originOf, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -124,4 +124,20 @@ test('a swipe is the main decision only where it needs no second look', () => {
   assert.equal(swipeOf({ lane: 'find', kind: 'ask', card: {} }), null);
   assert.equal(swipeOf({ lane: 'request', kind: 'join', card: {} }), null);
   assert.equal(swipeOf({ lane: 'report', kind: 'report', card: {} }), null);
+});
+
+test('where an entry comes from: a Place, us by hand, a form, or the source that was read', () => {
+  const event = (source: string) => originOf({ lane: 'review', kind: 'event', card: { source } });
+  assert.deepEqual(event('organizer'), { key: 'venue' });
+  assert.deepEqual(event('manual'), { key: 'manual' });
+  assert.deepEqual(event('Weltecho'), { key: 'found', source: 'Weltecho' });
+  assert.deepEqual(originOf({ lane: 'review', kind: 'deal', card: {} }), { key: 'venue' });
+  assert.deepEqual(originOf({ lane: 'request', kind: 'join', card: {} }), { key: 'form' });
+  const ask = (source: object | null) => originOf({ lane: 'find', kind: 'ask', card: { source } });
+  assert.deepEqual(ask({ name: 'Google Maps', kind: 'maps' }), { key: 'maps' });
+  assert.deepEqual(ask({ name: 'OSM Chemnitz', kind: 'osm' }), { key: 'osm' });
+  assert.deepEqual(ask({ name: 'Weltecho', kind: 'web' }), { key: 'found', source: 'Weltecho' });
+  assert.deepEqual(ask(null), { key: 'ours' });
+  assert.deepEqual(originOf({ lane: 'find', kind: 'foundPlace', card: {} }), { key: 'osm' });
+  assert.equal(originOf({ lane: 'report', kind: 'report', card: {} }), null);
 });

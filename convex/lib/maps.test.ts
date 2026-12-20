@@ -54,6 +54,20 @@ test('a day with a holiday note or unreadable hours is unset, not closed', () =>
   assert.deepEqual(mapsWeek([...rows.slice(0, 5), row('Sonntag', 'Nach Vereinbarung')])?.unset, [3, 6]); // Donnerstag missing, Sonntag unreadable
 });
 
+test('a holiday row that only warns the hours may differ shows the usual hours', () => {
+  // Brauclub's panel on 2026-12-21, as scripts/maps-browser.mjs reports it.
+  const rows = [
+    'Montag,Geschlossen, Öffnungszeiten kopieren',
+    'Dienstag,Geschlossen, Öffnungszeiten kopieren',
+    'Mittwoch,Geschlossen, Öffnungszeiten kopieren',
+    'Donnerstag (Heiligabend),Geschlossen,Die Öffnungszeiten können abweichen., Öffnungszeiten kopieren',
+    'Freitag (Erster Weihnachtstag),23:00 bis 05:00,Die Öffnungszeiten können abweichen., Öffnungszeiten kopieren',
+    'Samstag (Zweiter Weihnachtstag),23:00 bis 05:00,Die Öffnungszeiten können abweichen., Öffnungszeiten kopieren',
+    'Sonntag,Geschlossen, Öffnungszeiten kopieren',
+  ];
+  assert.deepEqual(mapsWeek(rows), { week: [[], [], [], [], [h(23, 5)], [h(23, 5)], []] });
+});
+
 test('too little to go on: nothing', () => {
   assert.equal(mapsWeek([row('Donnerstag', 'Geschlossen')]), null);
   assert.equal(mapsWeek([]), null);
