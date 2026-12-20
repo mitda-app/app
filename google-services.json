@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1054371081151",
+    "project_id": "mitda-66700",
+    "storage_bucket": "mitda-66700.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1054371081151:android:bdca8830fe8228bd3ccf0a",
+        "android_client_info": {
+          "package_name": "de.mitda.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCscdDqJ0Yeo6AyNqdHZ0yWuymgpBRNuS4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

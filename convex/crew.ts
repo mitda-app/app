@@ -655,13 +655,13 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
 
 // --- The Crew widget (2026-11-30, docs/design/SYSTEM_INTEGRATION.md "Home-screen widgets") ---
 // A widget can't fetch, and the app is closed: the server sends who is out tonight as a silent push, and the app's push
-// task writes the widget from it (src/widgets/index.ios.ts). The widget shows it for 30 minutes (owner: never more than
+// task writes the widget from it (src/widgets/index.ios.ts; on Android the app's one push task, src/live/heimweg.android.ts). The widget shows it for 30 minutes (owner: never more than
 // 30 minutes behind), so while anyone is out the push repeats every 15 (`widgetBeat`).
 const WIDGET_NAMES = 6; // the widget shows four faces and three lines; APNs takes 4 KB
 const BEAT_ROWS = 500;
 const CHUNK = 50;
 
-/** Per person: their iOS devices and who of their crew is out tonight. */
+/** Per person: their phones and who of their crew is out tonight. Builds without a handler for it ignore the push. */
 export const widgetStates = internalQuery({
   args: { userIds: v.array(v.id('users')), now: v.number() },
   handler: async (ctx, { userIds, now }) => {
@@ -673,7 +673,7 @@ export const widgetStates = internalQuery({
             .query('pushTokens')
             .withIndex('by_user', (q) => q.eq('userId', userId))
             .take(20)
-        ).filter((t) => t.platform === 'ios');
+        ).filter((t) => t.platform === 'ios' || t.platform === 'android');
         const me = tokens.length ? await ctx.db.get(userId) : null;
         if (!me) return null;
         // Someone home is no longer out, also for the people who were with them.

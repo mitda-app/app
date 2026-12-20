@@ -4,6 +4,8 @@ import { requireOptionalNativeModule } from 'expo';
 import { accentHex } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatTime } from '@/utils/format';
+import { store } from '@/utils/guest';
+import { CREW_KEY, parseCrewPush, writeCrew, type CrewSaved } from '@/widgets/feed';
 
 import { HeimwegLive } from '../../modules/heimweg-live';
 import { androidSpec, isOver, liveUrl, parseHeimwegPush, sameReminder, startable, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
@@ -30,6 +32,13 @@ if (HeimwegLive && requireOptionalNativeModule('ExpoTaskManager')) {
     if (!data || 'actionIdentifier' in data) return;
     // One notifications task for the app: a round's live data (round-live.android.ts) goes there.
     if (await handleRoundPush(data.data).catch(() => false)) return;
+    // And the Crew widget's who-is-out (convex/crew.ts pushWidget), as on iOS (src/widgets/index.ios.ts).
+    const out = parseCrewPush(data.data);
+    if (out) {
+      const saved = store.json<CrewSaved>(CREW_KEY, { plans: [], crew: true });
+      if (saved.authed !== false) writeCrew(out, saved, Date.now(), Date.now());
+      return;
+    }
     const msg = parseHeimwegPush(data.data);
     if (!msg) return;
     if ('end' in msg) return endHeimweg();

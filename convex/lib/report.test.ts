@@ -17,6 +17,16 @@ test('reasons depend on the kind', () => {
   assert.throws(() => checkReport({ kind: 'event', reason: NO_HOURS }));
 });
 
+test('an invitation has its own reasons, the DSA notice among them', () => {
+  assert.deepEqual(reasonsFor('gathering'), ['spam', 'offensive', 'unsafe', 'illegal']);
+  assert.deepEqual(checkReport({ kind: 'gathering', reason: 'spam' }), NONE);
+  assert.throws(() => checkReport({ kind: 'gathering', reason: 'time' }));
+  assert.throws(() => checkReport({ kind: 'gathering', reason: NOT_HELD }));
+  assert.throws(() => checkReport({ kind: 'gathering', reason: NO_HOURS }));
+  assert.throws(() => checkReport({ kind: 'event', reason: 'spam' }));
+  assert.equal(checkReport({ kind: 'gathering', reason: 'illegal', note: 'Hetze', email: 'a@b.de' }).email, 'a@b.de');
+});
+
 test('the note is optional, trimmed and bounded', () => {
   assert.deepEqual(checkReport({ kind: 'event', reason: 'time', note: '  ' }), NONE);
   assert.equal(checkReport({ kind: 'event', reason: 'time', note: ' 21 Uhr ' }).note, '21 Uhr');

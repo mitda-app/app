@@ -73,7 +73,7 @@ These are free, so don't buy them:
   - [ ] Play Console: create the app, then the identity check and trader details.
   - [ ] Google Cloud: an OAuth client "Web" (`AUTH_GOOGLE_CLIENT_ID` / `_SECRET`) with redirect `<CONVEX_SITE_ORIGIN>/oauth/google/callback`. Set the consent screen to "In production", with the privacy URL `https://mitda.de/legal/privacy`.
   - [ ] Google Cloud, same project: the OAuth clients "Android" for the account sheet (§5 "Google sheet on Android").
-  - [ ] Firebase:
+  - [x] Firebase (project `mitda-66700`, `FCM_SERVICE_ACCOUNT` set on the production backend 2026-12-20):
     - create a project and add an Android app `de.mitda.app`;
     - download `google-services.json` (it goes into the repo root, §5 "Android push");
     - Project settings → Service accounts → Generate new private key; set the whole JSON on the backend as `FCM_SERVICE_ACCOUNT` (`npx convex env set FCM_SERVICE_ACCOUNT "$(cat key.json)"`). The account needs the role "Firebase Cloud Messaging API Admin", and the Firebase Cloud Messaging API (V1) must be enabled. Missing: the log says `FCM not configured`.
@@ -109,9 +109,9 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
 
 ## 4. Production server
 
-Today there is one self-hosted Convex backend on Coolify, used for development. For launch:
+Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use the production backend on Coolify: API `https://serve.mitda.de`, HTTP actions `https://login.serve.mitda.de`, dashboard `https://dashboard.serve.mitda.de`. The old test backend (`*.temp.buffinteractive.net`) is no longer used.
 
-- [ ] **A separate production backend** (recommended). A second Convex service on Coolify with its own volume, URL and admin key. Dev keeps working without risking real data. MOTIS can be shared: same `coolify` network, alias `motis`.
+- [x] **A separate production backend.** A second Convex service on Coolify with its own volume, URL and admin key. It runs on its own server, so MOTIS and the maps browser run there too (`motis-prod`, `maps-prod`, same `coolify` network, aliases `motis` and `maps`, no public domain).
 - [ ] **Backend settings (Coolify env):**
   - `CONVEX_CLOUD_ORIGIN=https://api.mitda.de` (or similar) and `CONVEX_SITE_ORIGIN=https://<site origin>`, both public HTTPS.
   - A strong, unique `INSTANCE_SECRET`.
@@ -189,7 +189,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - `EXPO_PUBLIC_WEB_URL=https://mitda.de`;
   - `EXPO_PUBLIC_CONVEX_HTTP_URL` only if a proxy serves HTTP actions under a path.
   - `EXPO_PUBLIC_IOS_STORE_URL` = the App Store link (`https://apps.apple.com/de/app/mitda/id…`) and `EXPO_PUBLIC_ANDROID_STORE_URL` = the Play link, as soon as each exists ([CONVERSION.md](tech/CONVERSION.md)). Without them a build still reaches its store from the update screen (Play by package id; the App Store through Apple's lookup, which only finds a listed app) and Android still shows "mitda bewerten"; the iOS "mitda bewerten" row needs the link.
-- [ ] **Android push:** put Firebase's `google-services.json` (§2) into the repo root and commit it. That is the only step: `app.config.js` sets `android.googleServicesFile` when the file is there, and leaves it out when not (the build then works as before, without push, and a `production` build prints a warning). The file holds no secret (the same values ship in every APK). To keep it out of git instead: put its text in the GitHub secret `GOOGLE_SERVICES_JSON`; Release Android writes it to a file and `app.config.js` prefers that. Check: `npx expo config --json` shows `android.googleServicesFile`; after the build a push from the server arrives on an Android phone (§8). The FCM V1 service-account key for sending is a second, separate step (§2).
+- [x] **Android push:** (file in the repo root since 2026-12-20; the check on a phone is still open) put Firebase's `google-services.json` (§2) into the repo root and commit it. That is the only step: `app.config.js` sets `android.googleServicesFile` when the file is there, and leaves it out when not (the build then works as before, without push, and a `production` build prints a warning). The file holds no secret (the same values ship in every APK). To keep it out of git instead: put its text in the GitHub secret `GOOGLE_SERVICES_JSON`; Release Android writes it to a file and `app.config.js` prefers that. Check: `npx expo config --json` shows `android.googleServicesFile`; after the build a push from the server arrives on an Android phone (§8). The FCM V1 service-account key for sending is a second, separate step (§2).
 - [ ] **Google sheet on Android:** signing in with Google opens Android's own account sheet instead of a browser tab ([AUTH.md](tech/AUTH.md) "Google, Android build"). It is built and off; until both steps are done the button uses the browser, as before. Nothing goes into the app build or the repo, and no new variable: the sheet uses the web client id the backend already has (`AUTH_GOOGLE_CLIENT_ID`, §4).
   1. **Register the app with Google**, once per signing key. [console.cloud.google.com](https://console.cloud.google.com/) → the **same project** as the "Web" client (§2) → Google Auth Platform → Clients → Create client → Application type **Android** → package name `de.mitda.app` → SHA-1 certificate fingerprint → Create. One client for each key a build is signed with:
      - the store app: Play Console → the app → Test and release → App integrity → Play app signing → **App signing key certificate** → SHA-1 (not the upload key);
@@ -268,12 +268,12 @@ With store-signed builds (TestFlight and a Play internal test), on one iPhone an
 - [ ] Universal links: a `mitda.de/v/…`, a `/e/…`, a `/l/…` and a `/r/…` link from WhatsApp open the app; without the app they open the web page.
 - [ ] Email sign-in: ask for the link in the app, tap it in the mail app (Apple Mail, Gmail) → it signs in inside the app. In Gmail's in-app browser the page shows "In der App öffnen", which finishes it in the app. An `/invite/…` link opens the app on Android too (needs a build from 1.4.0 on).
 - [ ] Share card, vote page on the web, guest vote → sign-in claims it.
+- [ ] Home-screen widgets on both phones: place Heute Abend, Als Nächstes and Crew; a tap opens the app; on Android the Crew widget shows a crew member who says "Ich bin heute unterwegs" within about 15 minutes with the app closed (the server's crew push, since 1.74.0). Android's were last compiled on 2026-12-07, before the 1.59 restyle: the local `android/` project no longer configures on the Windows machine, so the next Release Android run is their first compile since ([SYSTEM_INTEGRATION.md](design/SYSTEM_INTEGRATION.md#android-built-2026-12-07-new-look-2026-12-16-not-yet-compiled-or-tried-on-a-device)).
 - [ ] Light/dark mode, the largest text size, VoiceOver/TalkBack on the main screens (design checklist, [design/README.md](design/README.md)).
 - [ ] Poor network or flight mode: every screen shows a state, nothing hangs.
 
 ## 9. Can wait until after launch
 
-- Home-screen widgets on Android (iOS has three: [SYSTEM_INTEGRATION.md](design/SYSTEM_INTEGRATION.md#home-screen-widgets)).
 - Starting the Live Activity from the server (push-to-start), so it appears without opening the app ([TRANSIT.md](tech/TRANSIT.md#later)).
 - Analytics (needs an age check if it relies on consent, [LEGAL.md](tech/LEGAL.md)).
 - English store listing, more cities, the paid venue tier.

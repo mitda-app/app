@@ -299,15 +299,32 @@ export const update = mutation({
   },
 });
 
+/** `byHost`: the push names the host as the one who called it off; else it says only that it is off. */
+async function callOff(ctx: MutationCtx, g: Gathering, byHost: boolean) {
+  // The address has no use any more.
+  await ctx.db.patch(g._id, { status: 'cancelled', ...(g.where.kind === 'home' && { where: { kind: 'home' as const } }) });
+  await pushTo(ctx, await coming(ctx, g), 'gathering.cancelled', { title: g.title, name: byHost ? g.hostName : undefined }, `/g/${g.shareToken}`);
+}
+
 /** "Absagen": the page stays and says so, nobody can answer any more, and everyone signed in who said yes or maybe hears it. */
 export const cancel = mutation({
   args: { token: v.string(), guestToken: v.optional(v.string()) },
   handler: async (ctx, { token, guestToken }) => {
     const g = await hosted(ctx, token, guestToken);
     if (g.status === 'cancelled') return;
-    // The address has no use any more.
-    await ctx.db.patch(g._id, { status: 'cancelled', ...(g.where.kind === 'home' && { where: { kind: 'home' as const } }) });
-    await pushTo(ctx, await coming(ctx, g), 'gathering.cancelled', { title: g.title, name: g.hostName }, `/g/${token}`);
+    await callOff(ctx, g, true);
+  },
+});
+
+/** Admin inbox, on a report: calls the invitation off as its host would. The guests hear only that it was called off. */
+export const adminCancel = mutation({
+  args: { id: v.id('gatherings') },
+  handler: async (ctx, { id }) => {
+    const user = await requireAdmin(ctx);
+    const g = await ctx.db.get(id);
+    if (!g || g.status === 'cancelled') return;
+    await callOff(ctx, g, false);
+    await audit(ctx, { user }, 'admin.gathering.cancel', { target: id, detail: g.title });
   },
 });
 

@@ -54,8 +54,8 @@ export function LegalNote({ note, style }: { note?: 'signIn' | 'partnerRequest' 
   );
 }
 
-/** "Stimmt was nicht?" in the page menu of an event or place: opens the report form (docs/tech/LEGAL.md#reports), which names it. */
-export const reportItem = (kind: 'event' | 'place', id: string, name: string): PageMenuItem => ({
+/** "Stimmt was nicht?" in the page menu of an event, place or invitation (its share token): opens the report form (docs/tech/LEGAL.md#reports), which names it. */
+export const reportItem = (kind: 'event' | 'place' | 'gathering', id: string, name: string): PageMenuItem => ({
   title: t('report.link'),
   icon: 'flag',
   onPress: () => router.push({ pathname: '/report', params: { kind, id, name } }),

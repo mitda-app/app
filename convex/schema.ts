@@ -885,10 +885,10 @@ export default defineSchema({
 
   // "Stimmt was nicht?" (docs/tech/LEGAL.md#reports). Created = _creationTime. Closed reports go after 6 months.
   reports: defineTable({
-    kind: v.union(v.literal('event'), v.literal('place'), v.literal('round')),
-    targetId: v.string(), // the round's id for 'round' (gone a day after its event: `context` keeps what it was)
-    aboutId: v.optional(v.id('users')), // 'round': the person reported
-    context: v.optional(v.string()), // 'round': "Event · Tag · Runde von Lena", written when it was reported
+    kind: v.union(v.literal('event'), v.literal('place'), v.literal('round'), v.literal('gathering')),
+    targetId: v.string(), // the round's or invitation's id for 'round' / 'gathering' (both go: `context` keeps what it was)
+    aboutId: v.optional(v.id('users')), // 'round': the person reported; 'gathering': the host, when signed in
+    context: v.optional(v.string()), // 'round': "Event · Tag · Runde von Lena"; 'gathering': "Titel · Tag · von Lena · „Text“"; written when reported
     reason: v.string(), // convex/lib/report.ts REASONS; 'illegal' = DSA notice
     note: v.optional(v.string()),
     email: v.optional(v.string()), // DSA notices only; cleared when the report is closed

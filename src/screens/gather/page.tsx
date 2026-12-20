@@ -13,6 +13,7 @@ import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { CancelledLine, DecisionLine, DetailEyebrow, DetailMissing, DetailPage, heroOf } from '@/components/detail';
 import { Field, ListRow, Section } from '@/components/form';
+import { reportItem } from '@/components/legal';
 import { slide, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
 import type { PageMenuItem } from '@/components/page-menu';
@@ -168,7 +169,8 @@ function Content({ g, device }: { g: Gathering; device: string }) {
       title={g.title}
       {...heroOf('event', { _id: token, title: g.title, image: w.kind === 'place' ? w.image : null, credit: w.kind === 'place' ? w.credit : null, crop: w.kind === 'place' ? w.crop : null, noImage: false, categories: [g.category] })}
       tint={categoryColor([g.category]).soft}
-      menu={web || !g.mine || !live ? undefined : hostMenu}
+      // A guest's one entry is the report: what a host wrote is theirs, and a guest has no other way to flag it.
+      menu={g.mine ? (web || !live ? undefined : hostMenu) : [reportItem('gathering', token, g.title)]}
       bar={bar}
       head={
         <PageTitle

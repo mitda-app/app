@@ -41,7 +41,7 @@ export async function postVote(
 }
 
 /** "Stimmt was nicht?" goes through an HTTP action too (per-IP rate limit). Throws the backend's reason, as a mutation would. */
-export async function postReport(body: { kind: 'event' | 'place'; id: string; reason: string; note?: string; email?: string; name?: string; goodFaith?: boolean }, accessToken: string | null) {
+export async function postReport(body: { kind: 'event' | 'place' | 'gathering'; id: string; reason: string; note?: string; email?: string; name?: string; goodFaith?: boolean }, accessToken: string | null) {
   const res = await fetch(`${SITE}/report`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },

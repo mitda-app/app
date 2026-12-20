@@ -61,15 +61,19 @@ One rule, `sees` in `convex/lib/gathering.ts` (pure, tested), applied in `gather
 | `update` | The host changes title, category, time, place or their name. |
 | `cancel` | "Absagen": the page stays and says so. |
 | `kick` | "Rausnehmen". |
+| `adminCancel` | Admin inbox, on a report: calls it off as `cancel` does; the guests' push says only that it is off, not who. |
 | `cleanup` (daily, 03:02 UTC) | Addresses after two days, invitations with their replies after 90 days. |
 
 Account: signing in makes the device's invitations and answers the account's (`users.claimGuestVotes`); deleting the account keeps hosted invitations for the guests without the account or name, like plans, and deletes the answers; the data export lists both.
+
+## Reports (1.74.0)
+
+"Stimmt was nicht?" is the one entry in a guest's ··· menu on the invitation page, in the app and on the web; the host's menu is unchanged. It opens the same form as events and places (`/report?kind=gathering`) and goes through the same no-account `POST /report` (5 a day per account or IP hash), with the share token as the id, because that is all a guest has. Its reasons are its own (`GATHER_REASONS`: Spam oder Fake, Beleidigend oder belästigend, Wirkt unsicher oder gefährlich, and the DSA notice "Unangemessen oder illegal" with its name, email, good faith and decision mail): what a host wrote is theirs to fix, so none of the "is it right" reasons. The report stores the invitation's id, its host's account (`aboutId`, unset for a host without one) and what it said at that moment (`context`: title, day, host's name, a spot's words, the note; never a home's address), since the host can change or delete it. Admins see it in the inbox's report lane: the snapshot, the page while it lasts, "Einladung absagen" and, for a host with an account, "Sperren". No venue sees these reports, also for an invitation into a Place.
 
 ## Not built yet
 
 - **"Meine Crew"** as an audience. (Public: see "In mitda zeigen" above.)
 - **Reservations** (mock-up 2, sections 3 and 4): "Tisch anfragen" in the sheet and on the page; the Place chooses in Mein Place how requests arrive (in the app, by a mail we write, its own link or phone, or none). Open: whether a confirmed table is a promise, and answering from the mail without signing in.
-- **"Stimmt was nicht?" on an invitation.** Reports know events, places and rounds only (`convex/reports.ts`). Needed before release: this is content a person wrote.
 - A description ("Ein Satz dazu": the backend takes `note`, the sheet has no field), a seat limit, +1, the host's preset messages ("Bescheid sagen"), the way home and the calendar entry on the page, the story share and the QR code, a share card as the link's preview picture.
 - A pin for "Draußen": today it is words, and Route searches the map for them.
 - More than seven days ahead in the sheet (the backend takes 90).

@@ -4,11 +4,14 @@ import { ConvexError } from 'convex/values';
 import { isEmail } from './loginCode.ts';
 import type { Mail } from './mail.ts';
 
-export type ReportKind = 'event' | 'place';
+/** 'gathering': an invitation (docs/tech/INVITATIONS.md), sent with its share token; it is a person's own words. */
+export type ReportKind = 'event' | 'place' | 'gathering';
 
 /** 'illegal' is the DSA Art. 16 notice: it needs a written reason, and may carry a name and an email (Art. 16(2)(c)). */
 export const REASONS = ['cancelled', 'time', 'address', 'hours', 'price', 'awareness', 'illegal'] as const;
-export type Reason = (typeof REASONS)[number] | 'noHours' | 'notHeld';
+/** An invitation's reasons: what a host wrote is theirs to fix, so none of the "is it right" ones. */
+export const GATHER_REASONS = ['spam', 'offensive', 'unsafe', 'illegal'] as const;
+export type Reason = (typeof REASONS)[number] | (typeof GATHER_REASONS)[number] | 'noHours' | 'notHeld';
 /** Not in the form: sent by itself when a guest looks up a place without hours in the maps app (src/components/hours.tsx). */
 export const NO_HOURS = 'noHours';
 /** Not in the form either: "Fand nicht statt" on the "Wie war's?" card, about last night's event or place (docs/tech/VISITS.md). */
@@ -25,7 +28,7 @@ export const EMAIL_MAX = 254;
 export const NAME_MAX = 80;
 export { isEmail };
 
-export const reasonsFor = (kind: ReportKind) => REASONS.filter((r) => !ONLY[r] || ONLY[r] === kind);
+export const reasonsFor = (kind: ReportKind): readonly Reason[] => (kind === 'gathering' ? GATHER_REASONS : REASONS.filter((r) => !ONLY[r] || ONLY[r] === kind));
 /** Venues see reports about their own items, but never a DSA notice. */
 export const venueSees = (reason: string) => reason !== 'illegal';
 
@@ -35,8 +38,8 @@ export const venueSees = (reason: string) => reason !== 'illegal';
  * Name and email stay optional: the law excepts some offences from them, and a notice without them is still a notice.
  */
 export function checkReport(input: { kind: ReportKind; reason: string; note?: string; email?: string; name?: string; goodFaith?: boolean }) {
-  const auto = (input.reason === NO_HOURS && input.kind === 'place') || input.reason === NOT_HELD;
-  if (!auto && !(reasonsFor(input.kind) as string[]).includes(input.reason)) throw new ConvexError('bad reason');
+  const auto = (input.reason === NO_HOURS && input.kind === 'place') || (input.reason === NOT_HELD && input.kind !== 'gathering');
+  if (!auto && !(reasonsFor(input.kind) as readonly string[]).includes(input.reason)) throw new ConvexError('bad reason');
   const dsa = input.reason === 'illegal';
   const note = input.note?.trim() || undefined;
   if ((dsa && !note) || (note && note.length > NOTE_MAX)) throw new ConvexError('bad reason');

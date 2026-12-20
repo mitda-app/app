@@ -1,4 +1,4 @@
-// "Stimmt was nicht?" (docs/tech/LEGAL.md#reports): anyone reports a wrong or problematic event or place.
+// "Stimmt was nicht?" (docs/tech/LEGAL.md#reports): anyone reports a wrong or problematic event or place, or an invitation.
 // Reports wait for an admin; nothing is hidden automatically.
 import { ConvexError, v } from 'convex/values';
 
@@ -13,13 +13,16 @@ import { checkReport, decisionMail, NO_HOURS, OUTCOMES, REASON_MAX, venueSees } 
 import { reportReceiptMail } from './lib/mail';
 import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
-import { DAY } from './lib/time';
+import { firstName } from './lib/social';
+import { CITY_TZ, DAY, deDate } from './lib/time';
+import { isToken } from './lib/token';
 const KEEP_CLOSED = 183 * DAY; // 6 months
-const kind = v.union(v.literal('event'), v.literal('place'));
+const kind = v.union(v.literal('event'), v.literal('place'), v.literal('gathering'));
 
-async function targetOf(ctx: QueryCtx, r: { kind: 'event' | 'place' | 'round'; targetId: string; context?: string }) {
-  // A round report names no venue (never in `forOrganizer`); its title is what the round was when it was reported.
+async function targetOf(ctx: QueryCtx, r: { kind: Doc<'reports'>['kind']; targetId: string; context?: string }) {
+  // A round or invitation report names no venue (never in `forOrganizer`); its title is what it was when it was reported.
   if (r.kind === 'round') return { title: r.context ?? 'Offene Runde', organizerId: undefined };
+  if (r.kind === 'gathering') return { title: r.context ?? 'Einladung', organizerId: undefined };
   const id = ctx.db.normalizeId(r.kind === 'event' ? 'events' : 'places', r.targetId);
   const doc = id ? await ctx.db.get(id) : null;
   return doc && { title: 'title' in doc ? doc.title : doc.name, organizerId: doc.organizerId };
@@ -43,6 +46,28 @@ async function roundReport(ctx: QueryCtx, r: Doc<'reports'>) {
   };
 }
 
+/** The admin's view of an invitation report: its page while it lasts (to read, to call off) and its host (to ban). */
+async function gatheringReport(ctx: QueryCtx, r: Doc<'reports'>) {
+  const id = ctx.db.normalizeId('gatherings', r.targetId);
+  const [g, host, by] = await Promise.all([id ? ctx.db.get(id) : null, r.aboutId ? ctx.db.get(r.aboutId) : null, r.userId ? ctx.db.get(r.userId) : null]);
+  return {
+    gatheringId: g?._id ?? null,
+    token: g?.shareToken ?? null,
+    open: g?.status === 'open',
+    aboutId: host?._id ?? null, // null: the host had no account, or deleted it
+    aboutName: host?.name?.trim() || null,
+    aboutBanned: !!host?.bannedAt,
+    byName: by?.name?.trim() || null,
+  };
+}
+
+/** What an invitation was when it was reported, for the queue: it may change or go before an admin reads it. */
+async function gatheringContext(ctx: QueryCtx, g: Doc<'gatherings'>) {
+  const tz = (await ctx.db.get(g.cityId))?.timezone ?? CITY_TZ;
+  const host = g.hostName || firstName(g.hostId && (await ctx.db.get(g.hostId))?.name) || '?';
+  return [g.title, deDate(g.startsAt, tz), `von ${host}`, g.where.kind === 'spot' && g.where.label, g.note && `„${g.note}“`].filter(Boolean).join(' · ');
+}
+
 /** The newest 200 open reports (the inbox's `report` lane). */
 export const openReports = (ctx: QueryCtx) =>
   ctx.db
@@ -51,7 +76,10 @@ export const openReports = (ctx: QueryCtx) =>
     .order('desc')
     .take(200);
 
-/** No account needed. Called by POST /report (convex/http.ts), which sees the IP: 5 a day per account, or per IP hash when signed out. */
+/**
+ * No account needed. Called by POST /report (convex/http.ts), which sees the IP: 5 a day per account, or per IP hash when
+ * signed out. An invitation comes as its share token (all its guests have), and is stored by id with what it said.
+ */
 export const send = internalMutation({
   args: {
     kind,
@@ -72,9 +100,17 @@ export const send = internalMutation({
     if (args.reason === NO_HOURS && (await openReports(ctx)).some((r) => r.reason === NO_HOURS && r.targetId === args.id)) return;
     await hit(ctx, `flag:${userId ?? args.ipHash}`, 5, DAY);
     const { note, email, name, goodFaith } = checkReport(args);
-    const target = await targetOf(ctx, { kind: args.kind, targetId: args.id });
+    const gathering =
+      args.kind === 'gathering' && isToken(args.id)
+        ? await ctx.db
+            .query('gatherings')
+            .withIndex('by_token', (q) => q.eq('shareToken', args.id))
+            .unique()
+        : null;
+    const about = gathering ? { targetId: gathering._id as string, aboutId: gathering.hostId, context: await gatheringContext(ctx, gathering) } : { targetId: args.id };
+    const target = args.kind === 'gathering' ? gathering && { title: gathering.title, organizerId: undefined } : await targetOf(ctx, { kind: args.kind, targetId: args.id });
     if (!target) throw new ConvexError('not found');
-    await ctx.db.insert('reports', { kind: args.kind, targetId: args.id, reason: args.reason, note, email, name, goodFaith, userId: userId ?? undefined, status: 'open', organizerId: target.organizerId });
+    await ctx.db.insert('reports', { kind: args.kind, ...about, reason: args.reason, note, email, name, goodFaith, userId: userId ?? undefined, status: 'open', organizerId: target.organizerId });
     // DSA Art. 16(4): confirm receipt. Without a mail key the report still counts. The note isn't quoted: the address is unverified.
     // At most 3 confirmations a day per address (salted hash, no raw address in the counter): the address is anyone's.
     if (email && (await tryHit(ctx, `flagMail:${await saltedHash(normalEmail(email))}`, 3, DAY))) {
@@ -102,6 +138,8 @@ export async function reportOut(ctx: QueryCtx, r: Doc<'reports'>) {
     goodFaith: r.goodFaith ?? false, // DSA notices: the form carried the good-faith statement (Art. 16(2)(d))
     // 'round' (convex/rounds.ts report): who it is about, who reported, and whether the round still exists.
     round: r.kind === 'round' ? await roundReport(ctx, r) : null,
+    // 'gathering' (an invitation): its page while it lasts and its host.
+    gathering: r.kind === 'gathering' ? await gatheringReport(ctx, r) : null,
   };
 }
 
@@ -189,7 +227,7 @@ export const cleanup = internalMutation({
 export const backfillOrganizer = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const old = (await openReports(ctx)).filter((r) => !r.organizerId && r.kind !== 'round');
+    const old = (await openReports(ctx)).filter((r) => !r.organizerId && r.kind !== 'round' && r.kind !== 'gathering');
     for (const r of old) {
       const organizerId = (await targetOf(ctx, r))?.organizerId;
       if (organizerId) await ctx.db.patch(r._id, { organizerId });

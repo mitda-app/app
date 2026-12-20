@@ -3,7 +3,7 @@ export const de = {
   link: 'Stimmt was nicht?',
   body: 'Sag kurz, was los ist. Wir schauen’s uns an.',
   bodyNamed: '%{name}: sag kurz, was los ist. Wir schauen’s uns an.',
-  // Keys: convex/lib/report.ts REASONS
+  // Keys: convex/lib/report.ts REASONS, then GATHER_REASONS (an invitation)
   reason: {
     cancelled: 'Fällt aus',
     time: 'Zeit falsch',
@@ -14,6 +14,9 @@ export const de = {
     illegal: 'Unangemessen oder illegal',
     noHours: 'Öffnungszeiten fehlen',
     notHeld: 'Fand nicht statt (Wie war’s?)',
+    spam: 'Spam oder Fake',
+    offensive: 'Beleidigend oder belästigend',
+    unsafe: 'Wirkt unsicher oder gefährlich',
   },
   // "Melden" on a round, about one person in it: the same words for the guest who reports and the admin who reads it.
   // Keys: convex/lib/report.ts ROUND_REASONS
@@ -61,6 +64,13 @@ export const de = {
     roundClosed: 'Runde geschlossen.',
     ban: 'Sperren',
     banPreset: 'Meldung: %{reason} in einer Runde',
+    gathering: 'Einladung',
+    guestHost: 'Gast ohne Konto',
+    cancelGathering: 'Einladung absagen',
+    cancelGatheringConfirm: 'Einladung für alle absagen?',
+    cancelGatheringBody: 'Die Seite sagt dann, dass sie abgesagt ist, und wer zugesagt hat, erfährt es. Wer abgesagt hat, steht nirgends.',
+    gatheringCancelled: 'Einladung abgesagt.',
+    banPresetGathering: 'Meldung: %{reason} in einer Einladung',
   },
   venue: {
     title: 'Von Gästen gemeldet',
@@ -82,6 +92,9 @@ export const en: typeof de = {
     illegal: 'Inappropriate or illegal',
     noHours: 'Opening hours missing',
     notHeld: 'Didn’t take place (How was it?)',
+    spam: 'Spam or fake',
+    offensive: 'Offensive or harassing',
+    unsafe: 'Seems unsafe or dangerous',
   },
   round: {
     harass: 'Harassing or insulting',
@@ -125,6 +138,13 @@ export const en: typeof de = {
     roundClosed: 'Round closed.',
     ban: 'Block',
     banPreset: 'Report: %{reason} in a round',
+    gathering: 'Invitation',
+    guestHost: 'Guest without an account',
+    cancelGathering: 'Call off invitation',
+    cancelGatheringConfirm: 'Call off the invitation for everyone?',
+    cancelGatheringBody: 'Its page then says it’s called off, and everyone who said yes hears it. Nothing says who called it off.',
+    gatheringCancelled: 'Invitation called off.',
+    banPresetGathering: 'Report: %{reason} in an invitation',
   },
   venue: {
     title: 'Reported by guests',

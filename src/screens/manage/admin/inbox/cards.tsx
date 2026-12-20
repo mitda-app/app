@@ -608,20 +608,25 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
     onDecided();
     run(() => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }), decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
   };
-  const link = r.round ? (r.round.eventId ? `/e/${r.round.eventId}` : null) : r.title ? `/${r.kind === 'event' ? 'e' : 'p'}/${r.targetId}` : null;
+  // An invitation: its page while it lasts, its host to ban (an account only), the invitation to call off.
+  const g = r.gathering;
+  const link = r.round ? (r.round.eventId ? `/e/${r.round.eventId}` : null) : g ? (g.token ? `/g/${g.token}` : null) : r.title ? `/${r.kind === 'event' ? 'e' : 'p'}/${r.targetId}` : null;
   const name: string = r.round?.aboutName ?? t('report.admin.deletedAccount');
+  const hostName: string = g?.aboutName ?? t('report.admin.deletedAccount');
+  const host = g?.aboutId && !g.aboutBanned ? { userId: g.aboutId, name: hostName } : null;
 
   return (
     <>
       <Tile
         leading={<ThumbIcon icon="flag" />}
-        title={r.round ? t('report.admin.roundAbout', { name }) : (r.title ?? t('report.admin.gone'))}
+        title={r.round ? t('report.admin.roundAbout', { name }) : g ? t('report.admin.gathering') : (r.title ?? t('report.admin.gone'))}
         subtitle={formatDate(r._creationTime)}
         kind={t('manage.inbox.kind.report')}>
         <Cells
           cells={[
-            { label: c('reason'), value: r.reason === 'illegal' && !r.goodFaith ? dots(reportReason(r), t('report.admin.goodFaithMissing')) : reportReason(r), wide: !r.round },
-            r.round && { label: c('about'), value: r.title },
+            { label: c('reason'), value: r.reason === 'illegal' && !r.goodFaith ? dots(reportReason(r), t('report.admin.goodFaithMissing')) : reportReason(r), wide: !r.round && !g },
+            (r.round || g) && { label: c('about'), value: r.title },
+            !!g?.byName && { label: c('by'), value: g.byName },
             r.round && { label: c('by'), value: r.round.byName ?? t('report.admin.deletedAccount') },
             !!r.name && { label: c('name'), value: r.name },
             !!r.email && { label: c('replyTo'), value: r.email, wide: true },
@@ -649,6 +654,19 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
                   icon="shield"
                   label={t('report.admin.ban')}
                   onPress={() => setBanning({ userId: r.round!.aboutId!, name, preset: t('report.admin.banPreset', { reason: reportReason(r) }) })}
+                />
+              ) : null}
+            </Actions>
+          ) : g?.open || host ? (
+            <Actions>
+              {g?.open && g.gatheringId ? <CancelGathering id={g.gatheringId} /> : null}
+              {host ? (
+                <Button
+                  variant="plain"
+                  tone="destructive"
+                  icon="shield"
+                  label={t('report.admin.ban')}
+                  onPress={() => setBanning({ ...host, preset: t('report.admin.banPresetGathering', { reason: reportReason(r) }) })}
                 />
               ) : null}
             </Actions>
@@ -709,6 +727,26 @@ function CloseRound({ roundId }: { roundId: Id<'rounds'> }) {
           body: t('report.admin.closeRoundBody'),
           action: t('report.admin.closeRound'),
           onConfirm: () => run(() => closeRound({ roundId }), t('report.admin.roundClosed')),
+        })
+      }
+    />
+  );
+}
+
+function CancelGathering({ id }: { id: Id<'gatherings'> }) {
+  const run = useRowAction();
+  const cancel = useMutation(api.gatherings.adminCancel);
+  return (
+    <Button
+      variant="plain"
+      tone="destructive"
+      label={t('report.admin.cancelGathering')}
+      onPress={() =>
+        confirm({
+          title: t('report.admin.cancelGatheringConfirm'),
+          body: t('report.admin.cancelGatheringBody'),
+          action: t('report.admin.cancelGathering'),
+          onConfirm: () => run(() => cancel({ id }), t('report.admin.gatheringCancelled')),
         })
       }
     />

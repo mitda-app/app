@@ -116,7 +116,7 @@ postRoute('/pulse', async (ctx, body, req) => {
 postRoute('/report', async (ctx, body, req) => {
   const str = strOf(body);
   const kind = str('kind');
-  if (kind !== 'event' && kind !== 'place') return 'bad kind';
+  if (kind !== 'event' && kind !== 'place' && kind !== 'gathering') return 'bad kind';
   await ctx.runMutation(internal.reports.send, {
     kind,
     id: str('id'),
