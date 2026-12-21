@@ -32,6 +32,7 @@ import { counted } from './lib/redeem';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
+import { noteWritten } from './lib/note';
 import { newShareToken } from './lib/plan';
 import { INVITE_TTL } from './lib/team';
 import { placeGaps } from './lib/placeGaps';
@@ -511,6 +512,7 @@ export const createPlace = mutation({
       status: args.status ?? 'published',
     });
     if (description) await translateLater(ctx, 'places', placeId);
+    await noteWritten(ctx, user._id, 'draft', name, description, { placeId });
     // Before the stock photo is looked for: a photo from Maps is the place's own. fillPlace mirrors what it filled.
     const filled = args.spot && !imageUrl && !!args.spot.image;
     if (args.spot) await fillPlace(ctx, {}, (await ctx.db.get(placeId))!, { ...args.spot, lat: args.lat, lng: args.lng }, 'maps');

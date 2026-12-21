@@ -34,6 +34,7 @@ A brewery or drinks brand pays for a round at the venues that join its campaign.
 | Poster, hem, claim sheet | `src/components/deal-box.tsx`, `card-frame.tsx`, `rail-card.tsx`, `src/screens/redeem/pick.tsx` |
 | Offer card, join sheet, read-only deal page | `src/screens/manage/home.tsx`, `campaign-join.tsx`, `content/deal.tsx` |
 | Admin list and editor | `src/screens/manage/admin/campaigns.tsx`, `campaign-editor.tsx` |
+| The page that sells campaigns, and its enquiries | `/for-brands` ([SITE.md](SITE.md#the-partner-pages)), `convex/enquiries.ts` |
 | Brand report | `src/screens/site/campaign-report.tsx`, route `src/app/campaign/[token].tsx` |
 
 ## Open

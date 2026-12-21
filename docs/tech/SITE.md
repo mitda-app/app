@@ -16,7 +16,10 @@ Most visitors never see the start page: vote links, share cards and event pages 
 |---|---|---|---|
 | `/hello` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
 | `/about` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
-| `/for-places` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Wie heißt Ihr Place?" → `/for-places/start` (`venue-search.tsx`, `venue-start.tsx`, no account; see "The lead flow" below) |
+| `/for-places` | `Places` (`story/places.web.tsx`) | The pitch to venues, in "Sie", facts only | "Wie heißt Ihr Place?" → `/for-places/start` (`venue-search.tsx`, `venue-start.tsx`, no account; see "The lead flow" below) |
+| `/partners` | `Partners` (`story/partners.web.tsx`) | The door for everyone who is not a guest: Place, event or brand, and who pays what | One of the three pages |
+| `/for-organizers` | `Organizers` (`story/organizers.web.tsx`) | People who run events, with or without a Place of their own | An address → `requests.organizer` |
+| `/for-brands` | `Brands` (`story/brands.web.tsx`) | What a brand gains by buying groups a round ([CAMPAIGNS.md](CAMPAIGNS.md)) | An address → `enquiries.brand` |
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
 | `/lists`, `/lists/<slug>`, `/by/<slug>` | `guides.tsx` | Curated lists and their authors ([GUIDES.md](GUIDES.md#web-sitemd-seomd)) | "Abstimmung starten" with the list's entries; before launch the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
@@ -83,21 +86,19 @@ Rebuilt 2026-11-28 (owner: "as premium, branded and alive as possible"; mobile f
 
 **Routes are English** (owner, 2026-12-14). Renamed that day: `/hallo` → `/hello` (with `/creator`, `/testflight`), `/listen` → `/lists`, `/von/<slug>` → `/by/<slug>`, `/warteliste` → `/waitlist`, `/revier` → `/turf`. The old paths are `redirects` of the router plugin in `app.json`: `301` with the query kept on the web, the new page in the apps. `/listen` and `/von/` stay in the app-link lists (`app.json`, `scripts/well-known.mjs`), so a link already out there still opens the app. A new route gets an English name.
 
-`/about` and `/for-places` use the same blocks (renamed from `/ueber` and `/fuer-laeden` on 2026-11-28; the old paths answer `301` in `src/app/+middleware.ts`, so printed and mailed links keep working). `/about` has the Chemnitz photo card as its hero, the why as two numbered chapters (one big statement; then three goals with an icon each and the name's meaning as a poster card), and the "nevers" as a `TileCard` ("Versprochen"). The blob crew belongs to the start page's card only (owner, 2026-11-28): the other `TileCard`s pass `art`, Kitbitz objects of their own (a stop sign on `/about`, a table with two chairs on `/for-places`), and "Wer wir sind" shows a sofa for two until there is a photo of the founders. `/for-places` has an ink hero with the empty Tuesday, a `TileCard` of what a Place gets (each tile is what the dashboard does today), a `PhoneStory` of venue screens (`venue-screens.tsx`, each tagged "Beispiel"), "Was es kostet" (below), the facts as a `Faq` accordion (cost and commitment link to `/legal/partners`), and the sticky pill (`JoinBar` with "Place eintragen" → `/manage/join`) between the hero's button and the closing poster.
+`/about` and `/for-places` use the same blocks (renamed from `/ueber` and `/fuer-laeden` on 2026-11-28; the old paths answer `301` in `src/app/+middleware.ts`, so printed and mailed links keep working). `/about` has the Chemnitz photo card as its hero, the why as two numbered chapters (one big statement; then three goals with an icon each and the name's meaning as a poster card), and the "nevers" as a `TileCard` ("Versprochen"). The blob crew belongs to the start page's card only (owner, 2026-11-28): the other `TileCard`s pass `art`, Kitbitz objects of their own (a stop sign on `/about`), and "Wer wir sind" shows a sofa for two until there is a photo of the founders. `/for-places` is one of the partner pages below.
 
 **Photos**: a card shows the event's real photo, or its category art when the owner turned photos off (`noImage`). The site never brings photos of its own.
 
 ### "Was kostet das?" on /for-places
 
-Reworked 2026-12-09 (owner: the label was tiny and the answer stood big without context): no eyebrow; the **question is the headline** and its answer the lead right under it ("Zurzeit nichts. Später zahlen Sie nur für Gruppen, …"), then one line on founding partners. The section sits right after "what you get", before the phone story, and the FAQ no longer repeats the cost question.
+Reworked 2026-12-09 (owner: the label was tiny and the answer stood big without context): no eyebrow; the **question is the headline** and its answer the lead right under it ("Zurzeit nichts. Später zahlen Sie nur für Gruppen, …"), then one line on founding partners. The section sits after the film ("The partner pages"), and the FAQ no longer repeats the cost question.
 
-`venue-cost.tsx`, between "So läuft es ab." and the facts (owner, 2026-12-02; mock-up `docs/design/mockups/free-to-paid.html` §3, product: PRODUCT §12.1). **No price, discount or date anywhere** (§12.1 point 7): the copy only says what holds at any price.
+`venue-cost.tsx` (owner, 2026-12-02; mock-up `docs/design/mockups/free-to-paid.html` §3, product: PRODUCT §12.1). **No price, discount or date anywhere** (§12.1 point 7): the copy only says what holds at any price.
 
 - **The comparison**: four rows (Place, Events, Zeiten · Follower und Ihre Zahlen · Gruppen-Deals · Ohne Ihr Ja) in three columns: Heute, Nach dem Start, Gründungspartner. The founding column is last, on ink, with the flamingo tag "Nur bis zur Ankündigung": the only column better than "Nach dem Start" (the decoy), and a scarcity that is true and has no date. What is free carries the filled check (`checked`).
 - **Two layouts, picked by CSS**: from `siteShell.cost.wide` (900 px of window) one table of four columns (`role="table"`, column shares `siteShell.cost.columns`); below it "Heute" and "Nach dem Start" condensed (each row's name over its two answers), then the founding column as its own ink card, last and the strongest thing in the section. Both are in the server's HTML and a media query shows one, so nothing reflows on hydration; native renders only the stacked one.
 - **Proof**: `api.recap.partners({ citySlug: DEFAULT_CITY })` returns `null` below 5 founding partners (`PROOF_MIN_PARTNERS`), else `{ count, faces }`, faces being up to 5 of the newest partners' place pictures (`name`, `image`). With it the strip shows the overlapping pictures (alt = the place's name), "<count> Places in Chemnitz sind schon Gründungspartner." and the notice line; without it only "Preis und Start erfahren Sie 2 Monate vorher, schriftlich." Either way the blue "Gründungspartner werden" jumps to the search on the closing poster (`jumpTo('join')`), like the page's other buttons. The count and pictures rise in when the query answers (`m('in')`). This is the one piece of live data the site shows before launch: it only ever names venues, never guests.
-- **Signature**: "Felix & Leon" in the display font and "Wir kommen gern vorbei und richten alles mit Ihnen ein." A scanned signature (SVG) replaces the names once the owner sends one.
-- The FAQ's "Was kostet das?" and the perk "Bleibt kostenlos" say the same, in more words.
 
 ### The hero
 
@@ -142,7 +143,7 @@ There are no testimonials and no user counts before launch, and PRODUCT §4 forb
 
 ## Motion
 
-CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, server-rendered, web only. Moves: the hero's typed objections, the board flipping in as it scrolls into view, throwable stickers, the pinned phone, answers dropping in, the waving hand, scroll-linked reveals, the curtain (splash and page swap) on /hello, /about and /for-places. Rules and reduce motion: [MOTION.md "The public site"](../design/MOTION.md#the-public-site).
+CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, server-rendered, web only. Moves: the hero's typed objections, the board flipping in as it scrolls into view, throwable stickers, the pinned phone, answers dropping in, the waving hand, scroll-linked reveals, the curtain (splash and page swap) on /hello, /about, /for-places and the partner pages. Rules and reduce motion: [MOTION.md "The public site"](../design/MOTION.md#the-public-site).
 
 ## Counting
 
@@ -162,6 +163,26 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 - **The partner count arrives after the page**: it rises in, but the strip grows by its line and pictures when it does.
 - City and time zone are hardcoded (`chemnitz`, `Europe/Berlin`), like the feed's.
 - Later: an Erstiwoche campaign page before the semester starts; a public archive of the Wochenend-Drop.
+
+## The partner pages
+
+`/partners`, `/for-places`, `/for-organizers` and `/for-brands` (owner, 2026-12-21 and 22; four rounds of mock-ups, the last is `docs/design/mockups/partner-pages-4.html`; `/for-places` followed in the same language without one). Code: `src/screens/site/story/`. The nav's "Für Partner" replaces "Für Places" and is marked on all four pages; the foot links each of them. `/about` names both who pay (brands now, Places later).
+
+- **One thought per screen**, in one order: line, sentence, picture. What the visitor says runs through the page: what a brand gives away, an organizer's event on the stage and in every slide, a Place's empty evening and its name.
+- **`/for-brands` asks what is given away** (drink, food, goodie), never for a colour. The choice changes the noun, the verb, the objects and the page's colour (theme `siteStory.kinds`). Until someone picks, the hero shows all three by itself; switching fades one out as the next grows in (`Turn`, `Goods` in `kit.web.tsx`), nothing is swapped hard. The brand's name is not asked in the hero (owner, 2026-12-22), only at the end, where it fills the page's last picture; until then a star stands for its logo. A goodie is kept, not tasted: step 2 has its own words.
+- **`/for-places` asks which evening is empty.** The week in the hero is the control: a tapped evening empties and fills with a group, and headline, scene, deal and report are about that day and the typed name. The hero's button goes straight to `/for-places/start`. Its scene is seen from above: free tables, a group that does not know where to go, the gap, the group at the table. Then "Was kostet das?" (above), the round a brand pays for, the questions, and the Place's own shop front, whose lights go on.
+- **Heroes**: the picture stands on the fold (`Hero` `pic` is its height), the text in the middle of what is left.
+- **No names of ours** ("Felix & Leon") on these pages (owner, 2026-12-22).
+- **The ground acts the line out**: "Werbung wird weggewischt." sweeps the ads away; then the drink sinks, the food is bitten into, the goodie is the bag.
+- **Every picture once** (owner): the four friends at the counter are the hero's alone. Each page ends on its own big thing: the brand's name, the hall, the wordmark with its waving hand, the shop front.
+- **The film** (`Film` in `kit.web.tsx`): colours and texts really scroll, the picture stays and changes exactly where the colour's edge crosses it (`scroll.ts`, a clip per slide).
+- **Sections are sheets**: each slides over the last with round shoulders that flatten as it arrives (`.sheet`, `--e`), so there is no hard cut. The foot goes on in the last section's colour (`SitePage foot`).
+- **Built as plain HTML and CSS** (`css.ts`, classes under `.st`), because they are web pages; the app shows the same words from the site's blocks (`plain.tsx`). `scroll.ts` writes variables and classes, never React state. Nav, fields (`Pill`), questions (`Faq`) and the sticky button (`JoinBar`) are the site's own.
+- **Light and dark**: the canvas sections follow, the coloured sheets and the line scenes are fixed. Reduce Motion: everything stands, all words lit.
+- **The leads**: a brand's enquiry waits in the admin inbox's mail lane, "Antworten" opens its conversation ([ADMIN.md](ADMIN.md)). An organizer's is a request without a Place; its name is asked after the address is stored ([MANAGE.md](MANAGE.md)).
+- **No price**, as on /for-places. Every number on the pages is marked "Beispiel".
+- shortcut: the app's version of `/for-brands` does not ask what is given away (it sends "drink"); add the choice when brands really come from the app.
+- **Before the web goes live with them**: the backend first (`enquiries.brand`, `requests.organizer`), and campaigns seen once on a device, since `/for-brands` sells them.
 
 ## The lead flow (/for-places → /for-places/start)
 

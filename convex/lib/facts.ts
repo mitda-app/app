@@ -4,6 +4,7 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import type { Hours } from './hours';
+import { noteFacts } from './note.ts';
 import type { Gap } from './placeGaps';
 import { titleIs } from './subtitle.ts';
 
@@ -52,6 +53,8 @@ export type PlaceCard = ImageForm & {
   setting: 'indoor' | 'outdoor' | 'mixed';
   priceLevel: number;
   hours: Hours | null;
+  /** Read off its own website and not live yet: waits for its people's "Stimmt so" (convex/draftPage.ts). Only they get it. */
+  hoursDraft?: Hours | null;
   /** The house's age lock; both null = for everyone. */
   ageMin: number | null;
   ageMax: number | null;
@@ -170,13 +173,17 @@ export function touched(before: Record<string, unknown>, after: Record<string, u
 /**
  * Call after a save, with the row as it was: the facts it changed are `by`'s from now on (and `also`: facts a person
  * confirmed without changing them). The one place a save writes origins, so every form and patch marks alike.
+ * `userId`: the person whose judgement this is: what was the model's until now is noted as a correction (lib/note.ts).
+ * null: nobody judged the old value (the source has a new one).
  */
-export async function noteOrigins(ctx: MutationCtx, before: Doc<'places'> | Doc<'events'>, by: Mark, also: readonly string[] = []) {
+export async function noteOrigins(ctx: MutationCtx, before: Doc<'places'> | Doc<'events'>, by: Mark, userId: Id<'users'> | null, also: readonly string[] = []) {
   const id = before._id as Id<'places'>; // either table: both carry `origins`
   const after = await ctx.db.get(id);
   if (!after) return;
-  const facts = [...touched(before, after), ...also];
-  if (facts.length > 0) await ctx.db.patch(id, { origins: marked(after.origins, facts, by) });
+  const facts = [...new Set([...touched(before, after), ...also])];
+  if (facts.length === 0) return;
+  if (userId) await noteFacts(ctx, before, after, facts, userId);
+  await ctx.db.patch(id, { origins: marked(after.origins, facts, by) });
 }
 
 // --- The cells ---

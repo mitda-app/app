@@ -1,7 +1,7 @@
 // Daily (convex/crons.ts): what the privacy policy promises to delete, outside the tables that clean up after themselves.
 import { internal } from './_generated/api';
 import { internalMutation } from './_generated/server';
-import { DAY } from './lib/time';
+import { CITY_TZ, DAY, localDate } from './lib/time';
 
 export const cleanup = internalMutation({
   args: {},
@@ -19,8 +19,16 @@ export const cleanup = internalMutation({
     ]);
     // The feed's anonymous outcome rows (convex/learn.ts): the fit reads the newest, nothing needs the rest.
     const outcomes = await ctx.db.query('outcomes').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY)).take(500);
-    await Promise.all([...limits, ...logs, ...redeemed, ...outcomes].map((r) => ctx.db.delete(r._id)));
+    // The model's memory after a year (docs/tech/AI.md), its day counts after 400 days, what it wrote into a form nobody saved after a day.
+    // A page drafted and never taken over, and an event's texts to post (docs/tech/MANAGE.md "What we suggest"), after 90 days.
+    const suggested = (await Promise.all((['placeDrafts', 'postTexts'] as const).map((t) => ctx.db.query(t).withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY)).take(500)))).flat();
+    const [corrections, days, written] = await Promise.all([
+      ctx.db.query('aiCorrections').withIndex('by_at', (q) => q.lt('at', Date.now() - 365 * DAY)).take(500),
+      ctx.db.query('aiDays').withIndex('by_day', (q) => q.lt('day', localDate(Date.now() - 400 * DAY, CITY_TZ))).take(500),
+      ctx.db.query('aiWritten').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - DAY)).take(500),
+    ]);
+    await Promise.all([...limits, ...logs, ...redeemed, ...outcomes, ...corrections, ...days, ...written, ...suggested].map((r) => ctx.db.delete(r._id)));
     // More left than one batch: continue right away instead of waiting a day.
-    if (outcomes.length === 500 || limits.length === 500 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.retention.cleanup, {});
+    if ([corrections, days, written].some((x) => x.length === 500) || outcomes.length === 500 || limits.length === 500 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.retention.cleanup, {});
   },
 });

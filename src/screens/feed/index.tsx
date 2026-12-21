@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { holidayOn } from '@convex/lib/holidays';
 import { openRank } from '@convex/lib/hours';
-import { LESS, PERSONAL, pickRail, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
+import { frontOf, LESS, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
 import { partOf } from '@convex/lib/learn';
 import { CITY_TZ, feedWindow, wallClock } from '@convex/lib/time';
 import type { FunctionReturnType } from 'convex/server';
@@ -114,9 +114,6 @@ type Row =
 /** Our page first, with the post lit up there; a city link has no page of ours, so it opens the post. */
 const pageOf = (link: LinkCardData): Href | undefined =>
   link.about ? { pathname: link.about.kind === 'event' ? '/e/[id]' : '/p/[id]', params: { id: link.about._id, link: link._id } } : undefined;
-const PICKS_MAX = 6;
-// Places among the picks: the evening stays the rail's subject.
-const PLACE_PICKS = 2;
 // On a night without events: the best places, not a directory; "Alle Orte" ends the list.
 const PLACES_LIST = 10;
 const ios = process.env.EXPO_OS === 'ios';
@@ -362,27 +359,10 @@ export function Feed() {
     const dropLead: Row[] = hasDrop ? [{ type: 'lead', item: null }] : [];
     if (e.length === 0 && p.length === 0) return [...dropLead, { type: 'empty' }];
 
-    // Best first; equal scores keep the server's order (by time).
-    const score = (id: string) => scores.get(id)?.score ?? 1;
-    // A long run is a row of the day, not a poster: it would fill the rails for months.
-    const ranked = e.filter((x) => !everyDay(x)).sort((a, b) => score(b._id) - score(a._id));
-    // Never something they asked for less of ("Weniger davon").
-    const top = hasDrop ? undefined : ranked.find((x) => !scores.get(x._id)?.less);
-    // Not five of the same, and one card outside their taste once we know it ("Mal was anderes").
-    // A Place is a pick only for a reason of the viewer's own (their thing, followed, "others also liked"): it is there
-    // every day, so the editorial tier alone would put the same two bars on the rail each night. On "Heute" one that is
+    // A long run is a row of the day, not a poster: it would fill the rails for months. On "Heute" a Place that is
     // open or opens later.
-    const placePicks =
-      kind === 'places'
-        ? []
-        : p
-            .filter((x) => {
-              const r = scores.get(x._id);
-              return !!r?.pick && PERSONAL.includes(r.reason?.kind ?? '') && (!today || openRank(x.hours, at) <= 1);
-            })
-            .sort((a, b) => score(b._id) - score(a._id))
-            .slice(0, PLACE_PICKS);
-    const picks = pickRail<FeedItem | FeedPlace>([...ranked.filter((x) => x !== top), ...placePicks], (id) => scores.get(id), PICKS_MAX, knowsTaste, (x) => ('title' in x ? x.place?._id : x._id));
+    const pickable = kind === 'places' ? [] : p.filter((x) => !today || openRank(x.hours, at) <= 1);
+    const { top, picks } = frontOf<FeedItem, FeedPlace>(e.filter((x) => !everyDay(x)), pickable, (id) => scores.get(id), { lead: !hasDrop, explore: knowsTaste, placeOf: (x) => ('title' in x ? x.place?._id : x._id) });
     const hasDeal = (x: FeedItem | FeedPlace) => !!teaserFor(x.deal, age)?.firstTier;
     // With the filter on, every card has a deal: the rail would repeat the list.
     const dealEvents = dealsOnly ? [] : e.filter((x) => !everyDay(x) && hasDeal(x));

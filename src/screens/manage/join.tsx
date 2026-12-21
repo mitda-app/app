@@ -96,6 +96,9 @@ function stateText(r: Mine) {
   return `${why}\n${t(`manage.requests.rejectedNext.${r.kind}`)}`;
 }
 
+/** An organizer without a Place (convex/requests.ts `organizer`) is a join of its own kind. */
+const kindOf = (r: Mine) => (r.noPlace ? 'noPlace' : r.kind);
+
 const sentText = (then: number, now: number) => t('manage.requests.sentAt', { when: formatAgo(then, now) });
 
 /** A request that waits for us: where it stands, and what its sender can do about it. */
@@ -112,12 +115,12 @@ function PendingCard({ r, now, onEdit }: { r: Mine; now: number; onEdit: () => v
     <Card>
       <View style={{ gap: space.xs }}>
         <ThemedText variant="caption" tone="secondaryLabel">
-          {`${t(`manage.requests.kind.${r.kind}`)} · ${sentText(r._creationTime, now)}`}
+          {`${t(`manage.requests.kind.${kindOf(r)}`)} · ${sentText(r._creationTime, now)}`}
         </ThemedText>
         <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
           {r.venueName}
         </ThemedText>
-        <ThemedText tone="secondaryLabel">{r.address}</ThemedText>
+        {r.address ? <ThemedText tone="secondaryLabel">{r.address}</ThemedText> : null}
         <Swap id={r.nudgedAt ?? 0}>
           <ThemedText>{t(r.nudgedAt ? 'manage.requests.state.nudged' : canNudge ? 'manage.requests.state.late' : 'manage.requests.state.pending')}</ThemedText>
         </Swap>
@@ -133,8 +136,8 @@ function PendingCard({ r, now, onEdit }: { r: Mine; now: number; onEdit: () => v
         {canNudge ? (
           <Button variant="tonal" icon="bell" label={t('manage.requests.nudge')} onPress={() => act(() => nudge({ requestId: r._id }), t('manage.requests.nudged'))} />
         ) : null}
-        {/* A claim is about a listed place: nothing of it to change, only to take back. */}
-        {r.kind === 'join' ? <Button variant="tonal" icon="edit" label={t('manage.requests.edit')} onPress={onEdit} /> : null}
+        {/* A claim is about a listed place: nothing of it to change, only to take back. Without a Place the form's fields don't apply. */}
+        {r.kind === 'join' && !r.noPlace ? <Button variant="tonal" icon="edit" label={t('manage.requests.edit')} onPress={onEdit} /> : null}
         <Button variant="plain" icon="mail" label={t('manage.threads.toUs')} href={`/manage/join/messages?request=${r._id}` as Href} />
         <Button
           variant="plain"
@@ -264,7 +267,7 @@ export function ManageJoin() {
           {decided.map((r) => (
             <ListRow
               key={r._id}
-              meta={`${t(`manage.requests.kind.${r.kind}`)} · ${sentText(r._creationTime, now)}`}
+              meta={`${t(`manage.requests.kind.${kindOf(r)}`)}· ${sentText(r._creationTime, now)}`}
               title={r.venueName}
               subtitle={stateText(r)}
               badge={{

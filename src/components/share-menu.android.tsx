@@ -12,13 +12,14 @@ import { haptic } from '@/utils/haptics';
 
 export type { ShareMenuProps } from '@/components/share-menu';
 
-/** Our share button opening the Expressive Compose menu over it (the `PageMenu` pattern); the story item has its hint as supporting text. */
-export function ShareMenu({ trigger, stretch, onLink, onStory }: ShareMenuProps) {
+/** Our share button opening the Expressive Compose menu over it (the `PageMenu` pattern); the story and text items have their hint as supporting text. */
+export function ShareMenu({ trigger, stretch, onLink, onStory, onText }: ShareMenuProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const items: { icon: keyof typeof icons; title: string; hint?: string; onPress: () => void }[] = [
     { icon: 'share', title: t('action.shareLink'), onPress: onLink },
-    { icon: 'story', title: t('action.shareStory'), hint: t('action.shareStoryHint'), onPress: onStory },
+    ...(onStory ? [{ icon: 'story' as const, title: t('action.shareStory'), hint: t('action.shareStoryHint'), onPress: onStory }] : []),
+    ...(onText ? [{ icon: 'edit' as const, title: t('manage.suggest.post.row'), hint: t('manage.suggest.post.menuHint'), onPress: onText }] : []),
   ];
   return (
     <View style={stretch ? { flex: 1 } : undefined}>

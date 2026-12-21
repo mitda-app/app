@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
 import { spring, stagger } from '@/constants/theme';
@@ -12,7 +13,7 @@ import { spring, stagger } from '@/constants/theme';
  * @not Rows that come with scrolling or a live update (`itemLayoutAnimation={slide}`). A block that is only sometimes there (`Appear`). Text that changes in place (`Swap`). A whole list asked again (`useFadeThrough`).
  * @limit Only the first `stagger.max` rows animate. Pass `play` false while the row's tab is in the background.
  */
-export function StaggerIn({ index, play = true, children }: { index: number; play?: boolean; children: ReactNode }) {
+export function StaggerIn({ index, play = true, style: place, children }: { index: number; play?: boolean; /** Its place in the row it stands in (a cell of a grid). */ style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const staggered = index < stagger.max;
   const p = useSharedValue(staggered ? 0 : 1);
   useEffect(() => {
@@ -21,5 +22,5 @@ export function StaggerIn({ index, play = true, children }: { index: number; pla
   }, [p, play, index, staggered]);
   // The spring may overshoot a hair: fine for the rise, never for opacity.
   const style = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()), transform: [{ translateY: (1 - p.get()) * stagger.rise }] }));
-  return <Animated.View style={style}>{children}</Animated.View>;
+  return <Animated.View style={[place, style]}>{children}</Animated.View>;
 }

@@ -4,8 +4,8 @@ import type { Href } from 'expo-router';
 
 import type { EventFact, PlaceFact } from '@convex/lib/facts';
 
-/** The editor of one fact, on its own surface (src/app/fact.tsx): what a cell's tap pushes, and a "next step" button. `spot`: a place a source found, by its find (./place.tsx `SpotFactEditor`). */
-export const factHref = (kind: 'place' | 'event' | 'spot', id: string, fact: PlaceFact | EventFact) => `/fact?kind=${kind}&id=${encodeURIComponent(id)}&fact=${fact}` as Href;
+/** The editor of one fact, on its own surface (src/app/fact.tsx): what a cell's tap pushes, and a "next step" button. `spot`: a place a source found, by its find (./place.tsx `SpotFactEditor`). `draft`: a Place's drafted page, by the Place (../suggest/draft-fact.tsx). */
+export const factHref = (kind: 'place' | 'event' | 'spot' | 'draft', id: string, fact: PlaceFact | EventFact) => `/fact?kind=${kind}&id=${encodeURIComponent(id)}&fact=${fact}` as Href;
 
 const CLIP = 120;
 /** A stored value in one line above its editor: a long one (a description) is cut, the field below has it whole. */

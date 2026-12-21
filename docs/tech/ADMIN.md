@@ -25,11 +25,13 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 |---|---|---|
 | `report` | Open "Stimmt was nicht?" reports | Erledigt |
 | `message` | A conversation where the venue wrote last. Not a lane of the app's inbox since 2026-12-02: these wait on the desk "Gespräche" (its row carries the count); the server still returns them for older builds | Answer |
-| `request` | Join and claim requests | Annehmen (join: pin + publish in the same card) / Ablehnen |
+| `request` | Join and claim requests | Annehmen (join: pin + publish in the same card; an organizer without a Place: neither, [MANAGE.md](MANAGE.md#organizer-without-a-place)) / Ablehnen |
 | `review` | Events, deals, series of venues at trust level *Neu*; name/address changes; awareness claims | Freigeben / Anpassen & freigeben / Zurückgeben |
 | `look` | New or edited items of venues at level *Vertraut*: already live | Gesehen / Rausnehmen |
 | `look`, kind `page` | A Place's link page with a new link, sentence or logo, of a venue at any level: already live ([PLACE_LINK.md](PLACE_LINK.md#our-look-at-a-page)) | Gesehen / the bin on one row. No demotion |
-| `mail` | Inbound mail we could not put into a conversation | Zuordnen / Verwerfen |
+| `mail` | Inbound mail we could not put into a conversation; a brand's enquiry from /for-brands | Zuordnen / Verwerfen; an enquiry: Antworten |
+
+**A brand's enquiry** (`enquiries.brand`, `convex/enquiries.ts`) is a row in `inboundMail` with the reason `brand enquiry` and an `emailId` starting `form:` (nothing of it is at Resend, so no attachments are fetched). The sender gets a receipt. "Antworten" moves it into the sender's own conversation (`inbound.attach` `toSender`) and opens that; from there it is a mail contact like any other.
 
 **Urgency** (pure, `convex/lib/inbox.ts`, tested): reports first; then messages and nudged requests by how long they wait; an item whose event starts or whose deal becomes valid within 48 hours beats one further out; otherwise oldest first. `look` entries come last and never block "alles erledigt".
 
@@ -45,6 +47,17 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 - Clearing the last entry (lanes other than `look`) is a brand moment.
 
 **Join in one card:** the request carries the position of the picked address suggestion (`requests.lat/lng`). *Annehmen* shows the pin (pre-set from it, else the city centre, movable) and one switch "gleich veröffentlichen" (on when there is a position). One call creates venue, place and owner, and publishes.
+
+**What the KI thinks** (owner, 2026-12-21; mock-up `docs/design/mockups/ai-admin.html` §2; `inbox/verdict.tsx`, `inbox/judged.tsx`): no new lane and no new decision. A card with a word of it has the one `Verdict` block: what it says, how sure in a word, why, and the editors' rule it went by (a tap opens the rule's sheet). All in the Funde lane:
+
+| Card | What | Decision |
+|---|---|---|
+| Found event | "Warum sie fragt" when the gate doubts it (its row says "Fraglich" and what about; "Unsicher" is only ever how sure the KI is), else "Was sie meint" | Freigeben / Verwerfen (A, R). A doubted one is never approved by a swipe |
+| "Doppelt?" | Its answer over the two entries, "So bleibt es" under them. The filled button is what it advises | A: the same, R: not. It never merges by itself |
+| "Kategorie" (`category`) | A live event whose category it was not sure of, two guesses as big choices | 1, 2, or E for another. One tap, no pinned bar, "Zurück" in the toast |
+| "Quelle repariert?" (`repair`) | A broken source's new page, with real events from it ([FINDS.md](FINDS.md#repair)) | Übernehmen / Verwerfen (A, R) |
+
+The badge and the digest count the last two (`digest.lanesOf`); they still do not count the sources' other questions.
 
 ## Trust: three levels
 
@@ -180,7 +193,7 @@ Origins are stored per fact (`places.origins`, `events.origins`) from now on and
 | Programm | `/manage/admin/program` (`?view=events\|deals\|places`), `/manage/admin/event/[id]` | `AdminProgram`, `AdminEvent`, `EventPane` (`admin/program/`), queries in `convex/program.ts` |
 | Place-Konten | `/manage/admin/organizers`, `…/organizer/[id]`, `/manage/admin/place/[id]` | `AdminOrganizers` (`admin/organizers.tsx`, `admin/venues/`), `AdminPlace`, `PlacePane` (`admin/place.tsx`) |
 | Zahlen | `/manage/admin/numbers` | `AdminNumbers` |
-| Mehr | `/manage/admin/more`, then `users`, `drop`, `links`, `replies`, `log`, `sources`, `source/[id]`, `flags` ([FLAGS.md](FLAGS.md) §6) | `AdminMore` (`admin/more.tsx`: the hub and the setup tools), `AdminSources` / `AdminSource` (`admin/sources.tsx`), the rest as before |
+| Mehr | `/manage/admin/more`, then `users`, `drop`, `links`, `replies`, `log`, `sources`, `source/[id]`, `guides`, `guides/[id]` ([GUIDES.md](GUIDES.md#suggestions)), `ai`, `ai/[task]` ([AI.md](AI.md#the-page)), `audience` ([RANKING.md](RANKING.md#test-audience)), `flags` ([FLAGS.md](FLAGS.md) §6) | `AdminMore` (`admin/more.tsx`: the hub and the setup tools), `AdminSources` (`admin/sources.tsx`, list and pane), `AdminAi` (`admin/ai/`), the rest as before |
 | Venue | `/manage/[org]` with tabs Heute, Programm, Nachrichten, Place | `src/screens/manage/*.tsx`, routes `src/app/manage/[org]/` |
 
 Old addresses redirect: `content` → `program`, `finds` → `/manage/admin?lane=find`, `stale` → `program?view=places`.
@@ -193,7 +206,7 @@ Old addresses redirect: `content` → `program`, `finds` → `/manage/admin?lane
   - Moving an event's start without its end moves the end and the programme along. An admin who changes a place's website has it read again.
   - A template in the kind editor sets only the categories (a save is one fact). The programme opens the venue's event form (the one jump left for an event). The picture is saved without the overwrite check and without undo.
 - **Frame** (`admin/panes.tsx`, routes `src/app/manage/admin/`): five tabs on phones (`_layout.tsx`, one route group and stack per tab), the sidebar on wide web, the selection in the address (`?id=` on a list route, the segment on `…/[id]`; a pick replaces the address). `AdminMore` (`admin/more.tsx`) is the hub with the setup tools. A page opened from another tab gets a leading button to that tab's first screen.
-- **Eingang** (`admin/index.tsx`, `admin/inbox/`): every kind is a tile (`cards.tsx`, shared `kit.tsx`); deals and series show read-only cells and open their form. The Funde lane is put together on the client: found events are the inbox's own waiting events from a source, the sources' questions come from `finds.queue` (duplicates side by side with the differing cells marked), found places from `finds.foundPlaces`. The tab's badge still counts the digest only. Quellen: `admin/sources.tsx`.
+- **Eingang** (`admin/index.tsx`, `admin/inbox/`): every kind is a tile (`cards.tsx`, shared `kit.tsx`); deals and series show read-only cells and open their form. The Funde lane is put together on the client: found events are the inbox's own waiting events from a source, the sources' questions come from `finds.queue` (duplicates side by side with the differing cells marked), found places from `finds.foundPlaces`. The tab's badge still counts the digest only. Quellen: `admin/sources.tsx`, since 1.90 a list with its pane: who needs a person first (stuck, or a repair waiting in the inbox), then who runs, then who is paused; the pane has the health cells, what was repaired and learned there, and the settings, each saved at once in its own sheet. Only a new source has a form.
 - **Programm** (`admin/program/`, `convex/program.ts`): `program.week` gives a city's week as day summaries (thin = the digest's rule); `?day=YYYY-MM-DD` opens a week on a day (Zahlen links it). Series, deals and places are summary lists; an event opens `EventPane` (tile, decisions, ranking, links).
 - **Venues** (`admin/organizers.tsx`, `admin/venues/`): `nextStep` (`venues/status.ts`, tested) decides whose move it is and the tile's button; "Erinnern" posts a message about the profile gaps into the venue's conversation. The venue page is `VenuePane` (phone: Überblick, Programm, Gespräch, Intern; desk: two columns from about 1160 px). The place page (`admin/place.tsx`) is `PlaceTile` plus what only we set; only a new place has a short form.
 - **Zahlen and the pages under Mehr** (`numbers.tsx`, `users.tsx`, `drop.tsx`, `links.tsx`, `replies.tsx`, `log.tsx`): reworked in the same language; the log shows a change as before / after.
@@ -235,4 +248,6 @@ Old addresses redirect: `content` → `program`, `finds` → `/manage/admin?lane
 | `convex/facts.ts`, `convex/lib/facts.ts`, `src/screens/manage/facts/`, `src/screens/manage/tile.tsx` | Fact cells: cards, single-fact patches, origins, the editors |
 | `src/screens/manage/admin/program/`, `convex/program.ts` | Programm |
 | `src/screens/manage/admin/sources.tsx` | Quellen |
+| `src/screens/manage/admin/guides.tsx`, `guide-ideas.tsx` | Listen: suggestions from our data, the lists, the authors |
+| `src/screens/manage/admin/audience.tsx` | Testpublikum: tonight as six made-up people see it |
 | `src/screens/manage/admin/numbers.tsx` | Zahlen |

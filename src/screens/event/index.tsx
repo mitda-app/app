@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -52,6 +52,7 @@ import { CrewSignal, EventFollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { SaveButton, useSave } from '@/screens/list';
 import { WayHome } from '@/screens/home';
+import { PostRow, PostSheet, usePostEvent } from '@/screens/manage/suggest/post';
 import { RoundSection } from '@/screens/round';
 
 import { Program } from './program';
@@ -132,6 +133,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   const { age } = useAge();
   const signals = useSignals();
   const place = event.place;
+  // "Text zum Posten", for the event's own team: guests see the page and its menu as ever.
+  const post = usePostEvent(event._id);
+  const [posting, setPosting] = useState(false);
   const near = useNearText(place);
   // The transit data credit only once the way home can show a connection (a home is set).
   const { home } = useHomeStop();
@@ -281,9 +285,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
                 <DetailAction icon={following ? 'following' : 'follow'} label={t(following ? 'social.crew.followed' : 'social.crew.follow')} checked={following} onPress={onPress} />
               )}
             />
-          ) : toStory ? (
-            // Instagram can take a story: the tile opens the platform's menu, the link or the story (owner, 2026-12-09).
-            <ShareMenu key={act} stretch onLink={share} onStory={toStory} trigger={(onPress) => <DetailAction icon="share" label={t('action.share')} onPress={onPress} />} />
+          ) : toStory || post ? (
+            // Instagram can take a story: the tile opens the platform's menu, the link or the story (owner, 2026-12-09). Its team also gets the text to post.
+            <ShareMenu key={act} stretch onLink={share} onStory={toStory} onText={post ? () => setPosting(true) : undefined} trigger={(onPress) => <DetailAction icon="share" label={t('action.share')} onPress={onPress} />} />
           ) : (
             <DetailAction key={act} icon="share" label={t('action.share')} onPress={share} />
           ),
@@ -292,6 +296,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
 
       {/* The house's one line on the evening, right where the page is decided (docs/tech/GUIDES.md). */}
       {live && event.tip ? <GuideTip tip={event.tip} /> : null}
+
+      {live ? <PostRow event={post} onPress={() => setPosting(true)} /> : null}
+      {posting && post ? <PostSheet event={post} onClose={() => setPosting(false)} /> : null}
 
       {/* The deal is the reason to go as a group: the page's one coloured block, before any chapter. */}
       {dealClaim ? <DealBox claim={dealClaim} /> : null}

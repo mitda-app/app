@@ -143,7 +143,7 @@ const unlink = (s: string) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\
  * `readFacts`: the link whose text is exactly this (`byText`), the picture described as this (`byAlt`), and the
  * picture that sits inside the link to an address (`inLink`). The first of each wins.
  */
-function marks(markup: string) {
+export function marks(markup: string) {
   const PICTURE = /!\[([^\]]*)\]\(([^)]+)\)/g;
   const first = (pairs: [string, string][]) => new Map(pairs.filter(([k]) => k).reverse());
   const pics = [...markup.matchAll(PICTURE)];

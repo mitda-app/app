@@ -1,12 +1,17 @@
 // Shared by the event, deal and series forms.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { MIN_QUERY } from '@convex/lib/search';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, MoneyField, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, Field, ListRow, MoneyField, Section, SwitchRow } from '@/components/form';
+import { Appear } from '@/components/motion';
+import { RouteSheet } from '@/components/route-sheet';
+import { Sheet } from '@/components/sheet';
 import { type icons } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import type { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -106,6 +111,69 @@ export function PlaceChips({ places, value, onChange }: { places: Places; value:
         onChange={([placeId]) => onChange(placeId)}
       />
     </Section>
+  );
+}
+
+/** A place an event can be at: one of the organizer's own, or somebody else's found by name. */
+type HostPlace = { _id: string; name: string };
+
+/** The places an event's or series' form offers: the own ones, and the one of somebody else that is picked (`at`: it is there already). */
+export function useHostPlaces(own: Places, at: { id?: string | null; name?: string | null }) {
+  const [other, setOther] = useState<HostPlace | undefined>(at.id && at.name && !own.some((p) => p._id === at.id) ? { _id: at.id, name: at.name } : undefined);
+  const places: HostPlace[] = other ? [...own, other] : own;
+  return [places, setOther] as const;
+}
+
+/** Where an event or a series takes place: the places as chips, and "Anderer Place" for any other one of the city, searched in a sheet. */
+export function EventPlace({ org, places, value, onChange, onOther }: { org: string; places: HostPlace[]; value: string | undefined; onChange: (placeId: string) => void; onOther: (place: HostPlace) => void }) {
+  const [searching, setSearching] = useState(false);
+  return (
+    <>
+      <Section title={t('manage.content.place')}>
+        {places.length > 0 ? (
+          <ChoiceChips single options={places.map((p) => ({ value: p._id, label: p.name }))} value={value === undefined ? [] : [value]} onChange={([placeId]) => onChange(placeId)} />
+        ) : null}
+        <ListRow icon="search" title={t('manage.content.otherPlace')} subtitle={t('manage.content.otherPlaceHint')} onPress={() => setSearching(true)} />
+      </Section>
+      {searching ? (
+        <PlaceSearchSheet
+          org={org}
+          onClose={() => setSearching(false)}
+          onPick={(place) => {
+            setSearching(false);
+            onOther(place);
+            onChange(place._id);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function PlaceSearchSheet({ org, onClose, onPick }: { org: string; onClose: () => void; onPick: (place: HostPlace) => void }) {
+  const [search, setSearch] = useState('');
+  // Asked once the typing pauses, as the quick form's place search (admin/quick-event.tsx `PlacePicker`).
+  const [text, setText] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setText(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const asked = text.length >= MIN_QUERY;
+  const hits = useKept(useQuery(api.manage.searchPlaces, asked ? { organizerId: org, text } : 'skip'), asked);
+  const shown = asked && search.trim().length >= MIN_QUERY ? hits : undefined;
+  return (
+    <RouteSheet onClose={onClose}>
+      <Sheet title={t('manage.content.otherPlace')} body={t('manage.content.otherPlaceBody')}>
+        <Section footer={shown?.length === 0 ? t('manage.content.otherPlaceNone') : undefined}>
+          <Field label={t('manage.content.otherPlaceSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={80} />
+          {shown?.map((p) => (
+            <Appear key={p._id}>
+              <ListRow icon="place" title={p.name} subtitle={p.address} onPress={() => onPick({ _id: p._id, name: p.name })} />
+            </Appear>
+          ))}
+        </Section>
+      </Sheet>
+    </RouteSheet>
   );
 }
 

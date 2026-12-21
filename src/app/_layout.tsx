@@ -249,6 +249,9 @@ function RootLayout() {
           <Stack.Screen name="hello/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="partners" options={{ title: t('partners.nav.hub'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="for-organizers" options={{ title: t('partners.nav.org'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="for-brands" options={{ title: t('partners.nav.brand'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="claim/[code]" options={{ title: t('claim.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />

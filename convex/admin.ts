@@ -18,6 +18,8 @@ import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { validHours } from './lib/hours';
 import { notifyOrganizer, notifyUser } from './lib/notify';
+import { factText, fixOf } from './lib/memory';
+import { creatorOf, note } from './lib/note';
 import { placeGaps } from './lib/placeGaps';
 import { entrance, hours as hoursValidator, hypeOverride, setting, tier } from './schema';
 import { imageArgs, imageDoc } from './manage';
@@ -229,11 +231,12 @@ export const organizerText = (a: { name?: string; contactName?: string; contact?
 export async function requestOut(get: Get, r: Doc<'requests'>, placesOf: (cityId: Id<'cities'>) => Promise<Doc<'places'>[]>) {
   const claimed = await get(r.placeId);
   // The map pin starts at the claimed place, else where the picked address suggestion is, else the city centre.
-  const at = claimed ?? (r.lat !== undefined && r.lng !== undefined ? r : await get(r.cityId));
+  const at = claimed ?? (r.noPlace ? null : r.lat !== undefined && r.lng !== undefined ? r : await get(r.cityId));
   return {
     _id: r._id,
     _creationTime: r._creationTime,
     kind: r.kind,
+    noPlace: r.noPlace ?? false, // an organizer without a Place: no pin, no address, nothing to publish
     userId: r.userId ?? null,
     userName: await nameOf(get, r.userId),
     email: r.email ?? null, // the public form's sender (no account yet)
@@ -305,6 +308,7 @@ async function moveThread(ctx: MutationCtx, requestId: Id<'requests'>, organizer
 export const approveRequest = mutation({
   // `placeId`: a join request for a place that is already listed (the inbox's `match`) takes that place over, as a claim would.
   // A join's pin: `lat`/`lng`, else the request's picked address, else the city centre. `publish`: the new place goes on the map now.
+  // A join without a Place (`request.noPlace`) gets an account only: no `placeId` in the answer, nothing published.
   args: {
     requestId: v.id('requests'),
     lat: v.optional(v.number()),
@@ -352,9 +356,12 @@ export const approveRequest = mutation({
     };
 
     let organizerId: Id<'organizers'>;
-    let placeId: Id<'places'>;
+    let placeId: Id<'places'> | undefined;
     let published = false;
-    if (kind === 'join') {
+    if (kind === 'join' && request.noPlace) {
+      organizerId = await newOrganizer();
+      await makeOwner(organizerId);
+    } else if (kind === 'join') {
       const city = await ctx.db.get(request.cityId);
       if (!city) throw new ConvexError('no city');
       organizerId = await newOrganizer();
@@ -456,7 +463,7 @@ export const approveRequest = mutation({
     } else if (token && request.email) {
       const url = `${env.SITE_URL}/invite/${token}`;
       // No account yet: German (lib/mail.ts).
-      const welcome = requestApprovedMail(request.venueName, url, 'de');
+      const welcome = requestApprovedMail(request.venueName, url, 'de', !placeId);
       await mailTo(ctx, request.email, welcome.subject, welcome.mail);
     }
     return { organizerId, placeId, published };
@@ -529,7 +536,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
       reviewNote,
     });
     if (described) await translateLater(ctx, 'places', place._id);
-    await noteOrigins(ctx, place, 'venue'); // what goes live now is what the venue wrote
+    await noteOrigins(ctx, place, 'venue', user._id); // what goes live now is what the venue wrote
   } else if (kind === 'event') {
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
@@ -549,7 +556,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
           }
         : { review: 'rejected', reviewNote },
     );
-    await countFind(ctx, event._id, approve ? 'review' : 'discarded');
+    await countFind(ctx, event._id, approve ? 'review' : 'discarded', user._id, reviewNote);
     await announce(ctx, 'events', event._id);
     await eventChanged(ctx, event); // a live event that was edited and reviewed is back: people hear what changed
   } else if (kind === 'deal') {
@@ -606,7 +613,7 @@ export async function approvedEdit(
 ) {
   const detail = changed.join(', ') || undefined;
   const eventId = kind === 'event' ? ctx.db.normalizeId('events', id) : null;
-  if (eventId) await countFind(ctx, eventId, 'review');
+  if (eventId) await countFind(ctx, eventId, 'review', user._id);
   if (organizerId) await countApproval(ctx, organizerId);
   await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user, asAdmin: true }, `admin.${kind}.approve`, { organizerId, target: id, detail });
@@ -858,7 +865,7 @@ export async function patchPlace(
     ...(awareness && claim(awareness, [], true)),
   };
   await ctx.db.patch(placeId, patch);
-  await noteOrigins(ctx, place, 'admin');
+  await noteOrigins(ctx, place, 'admin', user._id);
   if (described) await translateLater(ctx, 'places', placeId);
   if (pictured) await mirrorImages(ctx, [{ table: 'places', id: placeId }]); // imageDoc already dropped a replaced copy
   else if ('imageCopyId' in patch) {
@@ -902,6 +909,11 @@ export const rankEvent = mutation({
       fitAgeMax: fitAgeMax ?? undefined,
       hypeOverride: forced ?? undefined,
     });
+    // The ages of a found event are the detail read's judgement until someone sets others.
+    const found = event.fitAgeMin !== undefined || event.fitAgeMax !== undefined ? await creatorOf(ctx, eventId) : null;
+    const fit = { fitAgeMin: fitAgeMin ?? undefined, fitAgeMax: fitAgeMax ?? undefined };
+    const ages = fixOf('fitAge', factText('fitAge', event), factText('fitAge', fit));
+    if (found && ages.was !== ages.now) await note(ctx, { task: 'detail', by: user._id, title: event.title, target: event.dates ?? eventId, fields: [ages], sourceId: found.source._id, placeId: event.placeId });
     await audit(ctx, { user }, 'admin.event.rank', {
       organizerId: event.organizerId,
       target: eventId,

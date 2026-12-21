@@ -6,6 +6,6 @@ import type { ReactNode } from 'react';
  * @not In a screen or a sheet route directly (`Sheet`). A custom centred dialog for picking or confirming (a sheet route with `Sheet`, or `confirm()`).
  * @limit Web draws it; on native it renders its children unchanged.
  */
-export function SheetModal({ children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function SheetModal({ children }: { label: string; onClose: () => void; broad?: boolean; children: ReactNode }) {
   return children;
 }

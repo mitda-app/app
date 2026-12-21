@@ -8,22 +8,26 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { DealMark } from '@/components/deal-box';
 import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { DealPreview } from '@/components/preview';
 import { RouteSheet } from '@/components/route-sheet';
+import { Message } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
-import { formatDate } from '@/utils/format';
+import { formatDate, weekdayName } from '@/utils/format';
 import { endOfDay, fromHHMM, isoWeekday, nightDay, startOfDay, toHHMM } from '@/utils/manage-dates';
 
 import { useRowAction } from '../admin/actions';
 import { nightsText } from '../campaign-join';
 import { AddRow, InfoCard, Page, PageState } from '../page';
+import { TipRow, tipHref } from '../suggest/tip';
 import { guessAgeMin } from './alcohol';
 import { tierProblems } from './program';
 import { Danger, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
@@ -49,7 +53,6 @@ const PRESETS: readonly { key: string; sizes: number[]; alcohol?: Alcohol; weekd
   { key: 'snack', sizes: [5], alcohol: 0 },
   { key: 'sekt', sizes: [8], alcohol: 16, free: true },
 ];
-const PRESET_CHIPS = PRESETS.map((p) => ({ value: p.key, label: t(`manage.content.preset.${p.key}.label`) }));
 // Perks to tap instead of typing (a new deal only): the chip's text becomes the perk, and stays editable.
 const PERK_CHIPS = (['percent', 'twoForOne', 'entry', 'drink', 'shots', 'snack'] as const).map((key) => {
   const label = t(`manage.content.perkExample.${key}`);
@@ -69,8 +72,11 @@ export function offerPauseUntilMorning(title: string, onYes: () => void) {
   confirm({ title: t('manage.shell.pauseAskTitle', { title }), body: t('manage.shell.pauseAsk'), action: t('manage.shell.pauseUntilMorning'), destructive: false, onConfirm: onYes });
 }
 
-/** Create (`id` unset; `from` = the deal to copy, `tonight` = the "Dienstags-Retter" preset) and edit (`id`) in one form. */
-export function ManageDeal({ org, id, from, tonight }: { org: string; id?: string; from?: string; tonight?: boolean }) {
+/** What a deal tip fills in: its day and times, the group size, and the template it stands for when it copies no deal (`from`). */
+type FromTip = { deal: string; placeId: string; preset?: string; weekday: number; start: string; end: string; size: number };
+
+/** Create (`id` unset; `from` = the deal to copy, `tonight` = the "Dienstags-Retter" preset, `tip` = what a deal tip fills in) and edit (`id`) in one form. */
+export function ManageDeal({ org, id, from, tonight, tip }: { org: string; id?: string; from?: string; tonight?: boolean; tip?: FromTip }) {
   const router = useRouter();
   const places = usePlaces(org);
   const sourceId = id ?? from;
@@ -87,10 +93,18 @@ export function ManageDeal({ org, id, from, tonight }: { org: string; id?: strin
       />
     );
   }
+  // A deal is a Place's: an organizer without one gets the reason, not a form that can't be sent.
+  if (!id && places.length === 0) {
+    return (
+      <Page title={t('manage.content.newDeal')}>
+        <Message icon="calm-blob" title={t('manage.content.dealNoPlaceTitle')} body={t('manage.content.dealNoPlace')} action={{ label: t('manage.content.newEvent'), onPress: () => router.replace(`/manage/${org}/event/new` as Href) }} />
+      </Page>
+    );
+  }
   // A brand's round (convex/campaigns.ts): its terms are the campaign's, so there is nothing to edit.
   if (id && source?.campaignId) return <CampaignDeal org={org} deal={source} onDeleting={setDeleting} />;
   // Mounted once the data has loaded, so the fields (MoneyField above all) can start from its values.
-  return <DealForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} tonight={!!tonight} onDeleting={setDeleting} />;
+  return <DealForm key={`${sourceId}${tip?.deal ?? ''}`} org={org} places={places} source={source ?? undefined} edit={!!id} tonight={!!tonight} tip={id ? undefined : tip} onDeleting={setDeleting} />;
 }
 
 /**
@@ -142,12 +156,36 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
   );
 }
 
+/** The templates as rows, each with its group size and what the group gets; the week's tip is the first for as long as it holds. */
+function QuickStart({ org, placeId, now, picked, onPick }: { org: string; placeId: string | undefined; now: number; picked: string | undefined; onPick: (key: string) => void }) {
+  const router = useRouter();
+  const tip = useQuery(api.dealTip.current, placeId ? { placeId, now: queryClock(now) } : 'skip');
+  return (
+    <Section title={t('manage.content.presets')} footer={t('manage.content.presetsHint')}>
+      {/* It opens this form anew, filled in: the same way the card on "Heute" goes. */}
+      {tip ? <TipRow key="tip" tip={tip} onPress={() => router.replace(tipHref(org, tip))} /> : null}
+      {PRESETS.map((x) => (
+        <ListRow
+          key={x.key}
+          leading={<DealMark minGroupSize={x.sizes[0]} />}
+          title={t(`manage.content.preset.${x.key}.title`)}
+          subtitle={t(`manage.content.preset.${x.key}.perk1`)}
+          accessory={null}
+          trailing={picked === x.key ? <Icon name="checked" size="button" /> : undefined}
+          onPress={() => onPick(x.key)}
+        />
+      ))}
+    </Section>
+  );
+}
+
 function DealForm({
   org,
   places,
   source,
   edit,
   tonight,
+  tip,
   onDeleting,
 }: {
   org: string;
@@ -155,6 +193,7 @@ function DealForm({
   source: DealData | undefined;
   edit: boolean;
   tonight: boolean;
+  tip?: FromTip;
   onDeleting: (deleting: boolean) => void;
 }) {
   const router = useRouter();
@@ -162,29 +201,35 @@ function DealForm({
   const updateDeal = useMutation(api.manage.updateDeal);
   const setDealStatus = useMutation(api.manage.setDealStatus);
   const deleteDeal = useMutation(api.manage.deleteDeal);
+  const answerTip = useMutation(api.dealTip.answer);
   const { busy, error, run, fail } = useRun();
   const [now] = useState(() => Date.now());
   // "Deal für heute" is for this night: after midnight that is still yesterday's date and weekday.
   const today = nightDay(now);
   const existing = edit ? source : undefined;
 
-  const [placeId, setPlaceId] = useState<string | undefined>(source?.placeId ?? (places.length === 1 ? places[0]._id : undefined));
-  const [title, setTitle] = useState(source?.title ?? (tonight ? t('manage.content.tonightTitle') : ''));
+  // A tip without a deal of their own to copy stands for a template.
+  const begun = tip && !source ? PRESETS.find((x) => x.key === tip.preset) : undefined;
+  const words = (field: string) => t(`manage.content.preset.${begun?.key}.${field}`);
+  const [placeId, setPlaceId] = useState<string | undefined>(tip?.placeId ?? source?.placeId ?? (places.length === 1 ? places[0]._id : undefined));
+  const [title, setTitle] = useState(tip ? t('manage.suggest.tip.name', { day: weekdayName(tip.weekday, 'long') }) : (source?.title ?? (tonight ? t('manage.content.tonightTitle') : '')));
   const [description, setDescription] = useState(source?.description ?? '');
-  const [weekdays, setWeekdays] = useState(source?.validWeekdays ?? (tonight ? [isoWeekday(today)] : []));
+  const [weekdays, setWeekdays] = useState(tip ? [tip.weekday] : source?.validWeekdays ?? (tonight ? [isoWeekday(today)] : []));
   // Times of day travel through DateTimeField as ms on today's date.
-  const [fromTime, setFromTime] = useState(source?.validFromTime ? fromHHMM(source.validFromTime, now) : undefined);
-  const [toTime, setToTime] = useState(source?.validToTime ? fromHHMM(source.validToTime, now) : undefined);
-  const [fromDate, setFromDate] = useState(source?.validFromDate ?? (tonight ? startOfDay(today) : undefined));
-  const [toDate, setToDate] = useState(source?.validToDate ?? (tonight ? endOfDay(today) : undefined));
+  const [fromTime, setFromTime] = useState(tip ? fromHHMM(tip.start, now) : source?.validFromTime ? fromHHMM(source.validFromTime, now) : undefined);
+  const [toTime, setToTime] = useState(tip ? fromHHMM(tip.end, now) : source?.validToTime ? fromHHMM(source.validToTime, now) : undefined);
+  const [fromDate, setFromDate] = useState(tip ? undefined : source?.validFromDate ?? (tonight ? startOfDay(today) : undefined));
+  const [toDate, setToDate] = useState(tip ? undefined : source?.validToDate ?? (tonight ? endOfDay(today) : undefined));
   const [tiers, setTiers] = useState<Tier[]>(() =>
     source
-      ? source.tiers.map((x, key) => ({ key, size: x.minGroupSize, perk: x.perk, perkFree: x.perkAlcoholFree ?? '', condition: x.condition ?? '', price: x.price ?? undefined, regularPrice: x.regularPrice ?? undefined }))
-      : [{ key: 0, size: 4, perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }],
+      ? source.tiers.map((x, key) => ({ key, size: x.minGroupSize + (tip ? tip.size - Math.min(...source.tiers.map((y) => y.minGroupSize)) : 0), perk: x.perk, perkFree: x.perkAlcoholFree ?? '', condition: x.condition ?? '', price: x.price ?? undefined, regularPrice: x.regularPrice ?? undefined }))
+      : begun
+        ? begun.sizes.map((size, i) => ({ key: i, size: size + (tip?.size ?? 0) - begun.sizes[0], perk: words(`perk${i + 1}`), perkFree: begun.free ? words('perkFree') : '', condition: '', price: undefined, regularPrice: undefined }))
+        : [{ key: 0, size: 4, perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }],
   );
   // undefined = not chosen by hand: the keyword guess shows until the venue taps an option.
-  const [picked, setPicked] = useState<Alcohol | undefined>(source ? (source.ageMin === 16 || source.ageMin === 18 ? source.ageMin : 0) : undefined);
-  const [titleFree, setTitleFree] = useState(source?.titleAlcoholFree ?? '');
+  const [picked, setPicked] = useState<Alcohol | undefined>(source ? (source.ageMin === 16 || source.ageMin === 18 ? source.ageMin : 0) : begun?.alcohol);
+  const [titleFree, setTitleFree] = useState(source?.titleAlcoholFree ?? (begun?.free ? words('titleFree') : ''));
   const [rules, setRules] = useState<Rule[]>(source?.rules ?? []);
   const [finePrint, setFinePrint] = useState(source?.finePrint ?? '');
   // Unset on the server = once a night, the same as the default here.
@@ -276,6 +321,8 @@ function DealForm({
       },
       // New or changed: the toast says what became of it, and back.
       (r) => {
+        // The tip was taken, with the group size it ended up with: the next one starts there (convex/dealTip.ts).
+        if (tip) void answerTip({ placeId, weekday: tip.weekday, deal: tip.deal, answer: 'taken', size: sorted[0].size, offered: tip.size }).catch(() => {});
         back();
         return savedText(outcomeOf(r), !!existing && existing.status !== 'draft' && !rejected);
       },
@@ -328,11 +375,7 @@ function DealForm({
         />
       )}
       {/* On and off is the switch on "Heute", where it saves at once: nothing inside this form saves by itself. */}
-      {!source && !tonight ? (
-        <Section title={t('manage.content.presets')} footer={t('manage.content.presetsHint')}>
-          <PickOne options={PRESET_CHIPS} value={preset} onChange={applyPreset} />
-        </Section>
-      ) : null}
+      {!source && !tonight && !tip ? <QuickStart org={org} placeId={placeId} now={now} picked={preset} onPick={applyPreset} /> : null}
 
       <Section title={t('manage.content.basics')}>
         <Field label={t('manage.content.title')} value={title} onChangeText={setTitle} placeholder={t('manage.content.dealPlaceholder')} maxLength={80} />

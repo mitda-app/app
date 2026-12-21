@@ -55,6 +55,10 @@ export type Spec<C, A> = {
   verb: 'fillIn' | 'add' | 'pick' | 'write';
   /** A row of its own; by default a long value takes one. */
   wide?: boolean;
+  /** A line under the cell's value: what it still waits for. */
+  foot?: (card: C) => string | undefined;
+  /** The line above its editor, when "Jetzt: …" would be wrong: the value shown is not the live one. */
+  line?: (card: C) => string | undefined;
   /** This side may not edit it: the cell stays, read-only. */
   locked?: (card: C) => boolean;
   // `any`: each fact has its own draft type, and the list holds them all.
@@ -68,9 +72,11 @@ const f = (key: string) => t(`manage.facts.${key}`);
 export const label = (name: string) => f(`label.${name}`);
 const e = (key: string, options?: Record<string, unknown>) => t(`manage.facts.edit.${key}`, options);
 export const OK: FactInfo = { state: 'ok' };
-/** Whose value it is when not this side's own; for a missing one, why. */
+/** Whose value it is when not this side's own; for a missing one, why. A venue reads "Vorschlag" where we say which machine it was. */
 export const originOf = (card: CardBase, info: FactInfo) =>
-  (info.state === 'missing' ? info.why && f(`why.${info.why}`) : info.origin && info.origin !== card.side ? f(`origin.${info.origin}`) : undefined) || undefined;
+  card.side === 'venue' && (info.origin === 'ai' || info.why === 'aiNone')
+    ? info.origin && t('manage.suggest.mark')
+    : (info.state === 'missing' ? info.why && f(`why.${info.why}`) : info.origin && info.origin !== card.side ? f(`origin.${info.origin}`) : undefined) || undefined;
 
 /**
  * The state of one open editor. The draft starts from the card it opened with (`opened`); a save sends `expect` built
@@ -168,7 +174,7 @@ export function HeadSkeleton() {
   );
 }
 
-type CellProps = { label: string; value: string; state: FactState; origin?: string; wide: boolean; href?: Href };
+type CellProps = { label: string; value: string; state: FactState; origin?: string; foot?: string; wide: boolean; href?: Href };
 // Told in plain values, so a tile that renders again (its card, its parent) leaves the cells that say the same alone.
 const Cell = memo(function Cell({ href, ...cell }: CellProps) {
   return <Fact {...cell} onPress={href ? () => router.push(href) : undefined} />;
@@ -188,7 +194,7 @@ export function FactCells<C extends CardBase>({
   link,
   onState,
 }: {
-  kind: 'place' | 'event' | 'spot';
+  kind: 'place' | 'event' | 'spot' | 'draft';
   id: string;
   card: C | null | undefined;
   // `any`: the cells never patch.
@@ -212,7 +218,7 @@ export function FactCells<C extends CardBase>({
         const value = text || f(`verb.${s.verb}`);
         const editable = !!s.edit && !s.locked?.(card);
         const href = link?.(s.fact, card) ?? (editable ? factHref(kind, id, s.fact as Parameters<typeof factHref>[2]) : undefined);
-        return <Cell key={s.fact} label={label(s.fact)} value={value} state={info.state} origin={originOf(card, info)} wide={s.wide ?? isWide(value)} href={href} />;
+        return <Cell key={s.fact} label={label(s.fact)} value={value} state={info.state} origin={originOf(card, info)} foot={s.foot?.(card)} wide={s.wide ?? isWide(value)} href={href} />;
       })}
     </Facts>
   );

@@ -54,12 +54,16 @@ export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz
 
 /** The week in one short line for a fact cell: "Di–Sa 17–1", and "…" when other days differ. Null hours: undefined. */
 export function hoursShort(hours: Hours | null | undefined) {
+  const [first, more] = hoursLines(hours) ?? [];
+  return first && `${first}${more ? ' …' : ''}`;
+}
+
+/** The whole week, a line per stretch of days that keep the same hours: "Di.–Fr. 18–2", "Sa. 18–3". */
+export function hoursLines(hours: Hours | null | undefined) {
   if (!hours) return undefined;
   const open = weekGroups(hours).filter((g) => !g.unset && g.ranges.length > 0);
-  if (open.length === 0) return t('hours.closed');
-  const [g] = open;
-  const days = g.from === g.to ? weekdayName(g.from + 1, 'short') : `${weekdayName(g.from + 1, 'short')}–${weekdayName(g.to + 1, 'short')}`;
-  return `${days} ${g.ranges.map(span).join(', ')}${open.length > 1 ? ' …' : ''}`;
+  if (open.length === 0) return [t('hours.closed')];
+  return open.map((g) => `${g.from === g.to ? weekdayName(g.from + 1, 'short') : `${weekdayName(g.from + 1, 'short')}–${weekdayName(g.to + 1, 'short')}`} ${g.ranges.map(span).join(', ')}`);
 }
 
 /** Name of a weekday, 0 = Monday (convex/lib/hours.ts counts from 0). */

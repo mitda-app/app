@@ -68,6 +68,7 @@ export const de = {
       hidden: 'Wir schalten deinen Place gerade frei.',
       profile: { one: 'Noch 1 Angabe, dann ist dein Profil komplett.', other: 'Noch %{count} Angaben, dann ist dein Profil komplett.' },
       first: 'Dein Profil steht. Jetzt fehlt dein erstes Event.',
+      firstNoPlace: 'Dein Konto steht. Jetzt fehlt dein erstes Event.',
       review: { one: '1 Eintrag ist in Prüfung.', other: '%{count} Einträge sind in Prüfung.' },
       trust: { one: 'Noch 1 Freigabe, dann geht alles sofort live.', other: 'Noch %{count} Freigaben, dann geht alles sofort live.' },
     },
@@ -79,7 +80,7 @@ export const de = {
   },
   // The tab "Place" (place.tsx)
   noPlaceTitle: 'Noch kein Place',
-  noPlace: 'Zu diesem Place-Konto gehört noch kein Place. Schreib uns, wir legen ihn an.',
+  noPlace: 'Events kannst du trotzdem einstellen, an jedem Place in mitda. Hast du einen eigenen? Schreib uns, wir legen ihn an.',
   teamHint: 'Wer mitarbeitet, und neue Leute einladen',
   placeRejectedCell: 'Tipp unten auf die Angabe, pass sie an und speicher noch mal.',
   // Hero of "Heute": the status line is built from what is really live.
@@ -136,6 +137,12 @@ export const de = {
         eyebrow: 'Nächster Schritt',
         title: 'Zeig, was bei dir los ist.',
         body: 'Mit einem Event oder Deal sehen Gäste, warum sie heute zu dir sollten. Deine ersten %{total} Einträge schauen wir kurz an, danach geht alles sofort live.',
+      },
+      // An organizer without a Place of its own
+      firstNoPlace: {
+        eyebrow: 'Nächster Schritt',
+        title: 'Zeig, was du vorhast.',
+        body: 'Trag dein erstes Event ein und such den Place aus, an dem es läuft. Deine ersten %{total} Einträge schauen wir kurz an, danach geht alles sofort live.',
       },
       review: {
         eyebrow: 'In Prüfung',
@@ -398,6 +405,7 @@ export const en: typeof de = {
       hidden: 'We are publishing your Place right now.',
       profile: { one: '1 more detail, then your profile is complete.', other: '%{count} more details, then your profile is complete.' },
       first: 'Your profile is done. Now your first event is missing.',
+      firstNoPlace: 'Your account is ready. Now your first event is missing.',
       review: { one: '1 entry is with us for review.', other: '%{count} entries are with us for review.' },
       trust: { one: '1 more approval, then everything goes live at once.', other: '%{count} more approvals, then everything goes live at once.' },
     },
@@ -408,7 +416,7 @@ export const en: typeof de = {
     tonight: 'Tonight',
   },
   noPlaceTitle: 'No Place yet',
-  noPlace: 'This Place account has no Place yet. Write to us and we will add it.',
+  noPlace: 'You can still post events, at any Place on mitda. Do you have one of your own? Write to us and we will add it.',
   teamHint: 'Who works with you, and inviting new people',
   placeRejectedCell: 'Tap the detail below, adjust it and save again.',
   status: {
@@ -462,6 +470,11 @@ export const en: typeof de = {
         eyebrow: 'Next step',
         title: 'Show what’s on at yours.',
         body: 'An event or a deal shows guests why they should come to you today. We take a quick look at your first %{total} entries; after that everything goes live at once.',
+      },
+      firstNoPlace: {
+        eyebrow: 'Next step',
+        title: 'Show what you have planned.',
+        body: 'Add your first event and pick the Place it happens at. We take a quick look at your first %{total} entries; after that everything goes live at once.',
       },
       review: {
         eyebrow: 'In review',

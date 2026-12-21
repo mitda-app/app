@@ -1,0 +1,118 @@
+// The partner pages in the app (docs/tech/SITE.md "The partner pages"): the same words, standing still, from the site's own
+// blocks. The web's are the *.web.tsx files beside it.
+import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { siteShell, space, type CategoryFamily } from '@/constants/theme';
+import { t } from '@/i18n';
+import { weekdayName } from '@/utils/format';
+
+import { Band, Closing, CONTACT, Faq, P, Pitch, SiteLink, SitePage, Steps } from '../shell';
+import { VenueCost } from '../venue-cost';
+import { Pill, VenueSearch } from '../venue-search';
+import { KINDS, Lead } from './lead';
+
+const FAMILIES: CategoryFamily[] = ['violet', 'pink', 'yellow', 'green'];
+
+function Page({ title, lead, base, steps, faq, more, children }: { title: string; lead: string; base: string; steps: readonly string[]; faq: readonly string[]; more?: ReactNode; children: ReactNode }) {
+  return (
+    <SitePage>
+      <Band tone="poster">
+        <Pitch level={1}>{title}</Pitch>
+        <P lead>{lead}</P>
+        {children}
+      </Band>
+      <Band>
+        <Steps steps={steps.map((s, i) => ({ title: t(`${base}.steps.${s}.title`), body: t(`${base}.steps.${s}.body`), family: FAMILIES[i] }))} />
+      </Band>
+      {more}
+      <Band tone="soft">
+        <Pitch>{t('partners.faq')}</Pitch>
+        <Faq rows={faq.map((q) => ({ q: t(`${base}.faq.${q}.q`), a: t(`${base}.faq.${q}.a`), d: t(`${base}.faq.${q}.d`) }))} />
+      </Band>
+    </SitePage>
+  );
+}
+
+export function Brands() {
+  const [brand, setBrand] = useState('');
+  const b = 'partners.brand';
+  return (
+    <Page
+      title={`${t(`${b}.round`)} ${t(`${b}.kinds.drink.noun`)}\n${t(`${b}.on`)} ${brand.trim() || t(`${b}.you`)}.`}
+      lead={t(`${b}.lead`)}
+      base={b}
+      steps={['seen', 'tried', 'door', 'counted']}
+      faq={['cost', 'goods', 'age', 'ad']}>
+      <Pill tone="poster" value={brand} onChangeText={setBrand} label={t(`${b}.field`)} placeholder={t(`${b}.ask`)} maxLength={20} autoCorrect={false} />
+      <Lead tone="poster" about={{ brand: brand.trim(), give: KINDS[0] }} />
+    </Page>
+  );
+}
+
+export function Organizers() {
+  const [event, setEvent] = useState('');
+  const o = 'partners.org';
+  return (
+    <Page title={t(`${o}.title`)} lead={t(`${o}.lead`)} base={o} steps={['add', 'push', 'vote', 'go']} faq={['cost', 'place', 'change']}>
+      <Pill tone="poster" value={event} onChangeText={setEvent} label={t(`${o}.field`)} placeholder={t(`${o}.ask`)} maxLength={28} autoCorrect={false} />
+      <Lead tone="poster" about={{ event: event.trim() }} />
+    </Page>
+  );
+}
+
+export function Places() {
+  const [name, setName] = useState('');
+  const p = 'partners.places';
+  return (
+    <Page
+      title={t(`${p}.title`, { day: weekdayName(2, 'long') }).replace(/\[\[|\]\]/g, '')}
+      lead={t(`${p}.lead`)}
+      base={p}
+      steps={['set', 'found', 'check', 'see']}
+      faq={['bound', 'staff', 'bargain', 'age', 'plain']}
+      more={
+        <Band style={{ gap: space.xxl }}>
+          <VenueCost onJoin={() => router.push('/for-places/start')} />
+        </Band>
+      }>
+      <VenueSearch tone="poster" name={name} onName={setName} />
+      <SiteLink href="/legal/partners" label={t(`${p}.terms`)} chevron />
+    </Page>
+  );
+}
+
+const WAYS = [
+  { key: 'place', href: '/for-places', nav: 'places' },
+  { key: 'event', href: '/for-organizers', nav: 'org' },
+  { key: 'brand', href: '/for-brands', nav: 'brand' },
+] as const;
+
+export function Partners() {
+  const h = 'partners.hub';
+  return (
+    <SitePage>
+      <Band tone="poster">
+        <Pitch level={1}>{t(`${h}.title`)}</Pitch>
+        {WAYS.map((w) => (
+          <View key={w.key} style={{ gap: space.xs }}>
+            <ThemedText variant="display" accessibilityRole="header" aria-level={2} style={siteShell.type.answer}>
+              {t(`${h}.${w.key}.title`)}
+            </ThemedText>
+            <P>{t(`${h}.${w.key}.body`)}</P>
+            <SiteLink href={w.href} label={t(`partners.nav.${w.nav}`)} chevron />
+          </View>
+        ))}
+      </Band>
+      <Band>
+        <Pitch>{t(`${h}.pay.title`)}</Pitch>
+        <Faq rows={(['guests', 'org', 'places', 'brands'] as const).map((p) => ({ q: t(`${h}.pay.${p}.who`), a: t(`${h}.pay.${p}.what`), d: t(`${h}.pay.${p}.why`) }))} />
+        <P>{t(`${h}.pay.never`)}</P>
+      </Band>
+      <Closing title={t(`${h}.end.title`)} body={t(`${h}.end.body`)} cta={CONTACT} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
+    </SitePage>
+  );
+}

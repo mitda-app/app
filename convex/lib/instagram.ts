@@ -5,7 +5,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { env } from './env.ts';
 import { fetchChecked } from './fetchChecked.ts';
-import { claude } from './reader.ts';
+import { claude, type Meter } from './reader.ts';
 import { DAY } from './time.ts';
 
 const RECENT = 30 * DAY; // older posts announce nothing that is still ahead
@@ -28,16 +28,19 @@ type Media = { id: string; caption?: string; media_type?: string; media_url?: st
 export const INSTAGRAM_NOTE = `This is not a web page: these are the latest Instagram posts of one venue, each with its caption and the text that stands on its pictures. Take an event only when its post states a calendar date (a day and a month); "this Saturday" alone is not enough. An event's link is the link of its post. A post that looks back at a past night is no event.`;
 
 /** The account's posts of the last 30 days, newest first. Throws `no instagram key` and `instagram <code>` (Meta's error code). */
-export async function instagramPosts(handle: string, now: number): Promise<Post[]> {
+export const instagramPosts = async (handle: string, now: number) => (await instagramAccount(handle, now)).posts;
+
+/** The same with what the account says about itself: its bio and the website it links (convex/draftPage.ts). */
+export async function instagramAccount(handle: string, now: number): Promise<{ bio: string; website?: string; posts: Post[] }> {
   if (!env.INSTAGRAM_TOKEN || !env.INSTAGRAM_USER_ID) throw new Error('no instagram key');
-  const fields = `business_discovery.username(${handle}){media.limit(${MAX_POSTS}){id,caption,media_type,media_url,permalink,timestamp,children{media_type,media_url}}}`;
+  const fields = `business_discovery.username(${handle}){biography,website,media.limit(${MAX_POSTS}){id,caption,media_type,media_url,permalink,timestamp,children{media_type,media_url}}}`;
   const res = await fetch(`https://graph.facebook.com/v27.0/${env.INSTAGRAM_USER_ID}?fields=${encodeURIComponent(fields)}`, {
     headers: { Authorization: `Bearer ${env.INSTAGRAM_TOKEN}` },
     signal: AbortSignal.timeout(30_000),
   });
-  const body = (await res.json().catch(() => null)) as { business_discovery?: { media?: { data?: Media[] } }; error?: { code?: number } } | null;
+  const body = (await res.json().catch(() => null)) as { business_discovery?: { biography?: string; website?: string; media?: { data?: Media[] } }; error?: { code?: number } } | null;
   if (!res.ok || !body?.business_discovery) throw new Error(`instagram ${body?.error?.code ?? res.status}`);
-  return (body.business_discovery.media?.data ?? [])
+  const posts = (body.business_discovery.media?.data ?? [])
     .filter((m) => Date.parse(m.timestamp) > now - RECENT)
     .map((m) => ({
       id: m.id,
@@ -46,6 +49,7 @@ export async function instagramPosts(handle: string, now: number): Promise<Post[
       // A video carries no picture address; a carousel's pictures are its slides.
       images: [m, ...(m.children?.data ?? [])].flatMap((x) => (x.media_type === 'IMAGE' && x.media_url ? [x.media_url] : [])),
     }));
+  return { bio: body.business_discovery.biography ?? '', website: body.business_discovery.website, posts };
 }
 
 const FLYER_PROMPT = `You are given the pictures of one Instagram post of a venue, often event flyers. Write down every piece of text that stands on them, exactly as written, in reading order, one line per line of text. Keep dates, times, prices and names character for character. Add nothing, explain nothing, guess nothing: text you cannot read is left out. No text at all: an empty string.`;
@@ -73,11 +77,11 @@ async function readUpTo(res: Response, max: number) {
 }
 
 /** A picture as the model takes it (inline, base64); [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
-export async function picture(url: string): Promise<Anthropic.ImageBlockParam[]> {
+export async function picture(url: string, max = MAX_IMAGE_BYTES): Promise<Anthropic.ImageBlockParam[]> {
   const got = await fetchChecked(url, {});
   const type = (got?.res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   if (!got?.res.ok || !TYPES.includes(type)) return [];
-  const bytes = await readUpTo(got.res, MAX_IMAGE_BYTES).catch(() => null);
+  const bytes = await readUpTo(got.res, max).catch(() => null);
   if (!bytes) return [];
   let raw = '';
   for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); // in pieces: one call cannot take them all
@@ -85,7 +89,7 @@ export async function picture(url: string): Promise<Anthropic.ImageBlockParam[]>
 }
 
 /** The text on a post's pictures, as the model reads it ('' for none). What it says is then checked like a page's text. */
-export async function flyerText(images: string[]) {
+export async function flyerText(images: string[], meter: Meter) {
   // One picture at a time, up to what one request may carry: the posts are read side by side (convex/finder.ts), so
   // all their pictures at once would be ~120 held in memory.
   const parts: Anthropic.ImageBlockParam[] = [];
@@ -97,7 +101,7 @@ export async function flyerText(images: string[]) {
     parts.push(part);
   }
   if (parts.length === 0) return '';
-  const said = await claude<{ text?: unknown }>('flyer', FLYER_PROMPT, [{ type: 'text', text: 'The pictures of one post:' }, ...parts], FLYER_SCHEMA);
+  const said = await claude<{ text?: unknown }>('flyer', FLYER_PROMPT, [{ type: 'text', text: 'The pictures of one post:' }, ...parts], FLYER_SCHEMA, { meter });
   return typeof said.text === 'string' ? said.text : '';
 }
 

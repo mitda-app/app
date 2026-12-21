@@ -14,7 +14,8 @@ import { CampaignLogo } from '@/components/campaign';
 import { Card } from '@/components/card';
 import { DealMark } from '@/components/deal-box';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
-import { Appear, Swap } from '@/components/motion';
+import { Appear, Fold, Swap } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import { hoursLabel } from '@/components/hours';
 import { Message } from '@/components/screen-state';
 import { StoryCard, type BlobName } from '@/components/story-card';
@@ -39,6 +40,8 @@ import { factHref } from './facts/model';
 import { PlaceFacts } from './facts/place';
 import { Actions, Block, Columns, Hero, InfoCard, Page, PageSkeleton, StubRow, ThumbIcon, useWide } from './page';
 import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './redemptions';
+import { PageDraft, readable } from './suggest/draft';
+import { TipCard, tipHref } from './suggest/tip';
 import { useVenue } from './venue/shell';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
@@ -130,20 +133,29 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
   const open = [...places].sort((a, b) => b.gaps.length - a.gaps.length)[0];
   const gaps = open?.gaps ?? [];
   const profile = stage === 'profile';
-  const at = `manage.shell.journey.stage.${stage}`;
+  const at = `manage.shell.journey.stage.${stage === 'first' && !open ? 'firstNoPlace' : stage}`;
+  const fills = profile || (stage === 'hidden' && gaps.length > 0);
+  // The editor of the first thing that is missing ("hoursDays" is the hours fact too).
+  const first = gaps[0] && factHref('place', open._id, gaps[0].key === 'hoursDays' ? 'hours' : gaps[0].key);
+  // Most of a profile stands on their own website already: that is asked first, "Selbst ausfüllen" is in there.
+  const page = useQuery(api.draftPage.get, fills && open ? { placeId: open._id } : 'skip');
+  const [drafting, setDrafting] = useState(false);
+  const draft = page?.draft;
+  // Read already, and waiting for their "Stimmt so": the next step, as soon as nothing else can be read.
+  const confirmHours = !draft && !!page?.hoursWait && gaps[0]?.key === 'hours' && !readable(page, gaps);
   const action =
-    profile || (stage === 'hidden' && gaps.length > 0)
+    fills
       ? {
-          label: t('manage.shell.journey.fillProfile'),
-          // Straight to the editor of the first thing that is missing ("hoursDays" is the hours fact too).
-          onPress: gaps[0] ? () => router.push(factHref('place', open._id, gaps[0].key === 'hoursDays' ? 'hours' : gaps[0].key)) : go(placePath(places, open._id)),
+          label: draft ? t(`manage.suggest.page.${draft.reading ? 'openReading' : 'open'}`) : t(confirmHours ? 'manage.suggest.page.confirmHours' : 'manage.shell.journey.fillProfile'),
+          onPress: readable(page, gaps) ? () => setDrafting(true) : first ? () => router.push(first) : go(placePath(places, open._id)),
         }
       : stage === 'first' || stage === 'hidden'
         ? { label: t('manage.shell.newEvent'), onPress: go('event/new') }
         : null;
   return (
     // The stage changes live (we publish the place, approve an entry): the card cross-fades to the next one.
-    <Swap id={stage}>
+    <>
+    <Swap id={`${stage}${draft ? (draft.reading ? 'r' : 'd') : confirmHours ? 'h' : ''}`}>
       <StoryCard
         crew={CREW[stage]}
         align="start"
@@ -152,7 +164,7 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
           total: profile ? GAP_TOTAL : organizer.trustAfter,
         })}
         title={t(`${at}.title`)}
-        body={t(`${at}.body`, {
+        body={draft ? t(`manage.suggest.page.${draft.reading ? 'openReadingLine' : 'openLine'}`) : confirmHours ? t('manage.suggest.page.confirmHoursLine') : t(`${at}.body`, {
           place: open?.name ?? organizer.name,
           gaps: gaps.map(gapLabel).join(', '),
           count: stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount,
@@ -170,6 +182,8 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
         </View>
       </StoryCard>
     </Swap>
+    {drafting ? <PageDraft placeId={open._id} self={first} onClose={() => setDrafting(false)} /> : null}
+    </>
   );
 }
 
@@ -246,10 +260,10 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
       done: places.some((p) => p.hasLink),
       hint: t('manage.shell.journey.linkHint'),
       // Before the Place is live too: the page is made now and goes public with the Place (placePage.get `preview`).
-      // A Place-Konto without a Place has no page to make: the Place tab says so and how to get one. Never a dead row.
-      path: places[0] ? `link/${places[0]._id}` : 'place',
+      path: places[0] && `link/${places[0]._id}`,
     },
-  ];
+    // An organizer without a Place has no profile, pin, deal or page: only what it can do is a step.
+  ].filter((s) => places.length > 0 || s.key === 'accepted' || s.key === 'event');
   return (
     <Block
       title={t('manage.shell.journey.title')}
@@ -441,7 +455,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
       .filter(Boolean)
       .join(' · ') || t('manage.shell.status.quiet');
   const line = setup
-    ? t(`manage.shell.home.line.${stage}`, { count: stage === 'profile' ? (open?.gaps.length ?? 0) : stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount })
+    ? t(`manage.shell.home.line.${stage === 'first' && !open ? 'firstNoPlace' : stage}`, { count: stage === 'profile' ? (open?.gaps.length ?? 0) : stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount })
     : organizer.asAdmin
       ? `${running}\n${t('manage.shell.asAdmin', { name: organizer.name })}`
       : running;
@@ -449,6 +463,9 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
   // Running and nothing sent back: the one card on top is the hole in the next two evenings, if there is one.
   const tomorrow = now + 24 * 60 * 60 * 1000;
   const gap = setup || rejected.length > 0 ? null : tonight.length === 0 ? ('tonight' as const) : events.some((e) => night(e.startsAt) === night(tomorrow)) ? null : ('tomorrow' as const);
+
+  // Last in line for the one card: nothing to set up, nothing sent back, both evenings filled (convex/dealTip.ts says when).
+  const tip = useQuery(api.dealTip.current, only && !setup && rejected.length === 0 && !gap ? { placeId: only._id, now } : 'skip');
 
   const toggle = (d: Deal, on: boolean) => {
     // The iOS switch brings its own haptic.
@@ -510,6 +527,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
           </StoryCard>
         </Appear>
       ) : null}
+      <Fold gap={pageContent.gap}>{tip?.card && offers.every((o) => o.places.length === 0) ? <TipCard tip={tip} onTake={() => router.push(tipHref(org, tip), { withAnchor: true })} /> : null}</Fold>
       {profile ? (
         <Block
           title={t('manage.shell.home.profile')}
@@ -577,7 +595,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
           </Section>
         </Block>
       ) : null}
-      {deals.length > 0 || !setup ? (
+      {deals.length > 0 || (!setup && places.length > 0) ? (
         <Block title={t('manage.shell.deals')}>
           {deals.length > 0 ? (
             <Section>
@@ -618,7 +636,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
     <>
       {deals.length > 0 || red.data.counts.month > 0 ? <Redeemed org={org} red={red} how={false} /> : null}
       {/* The month so far, once the venue is running (docs/tech/MANAGE.md "Free now, paid later"). */}
-      {recap && !setup ? <Recap data={recap} noDeal={deals.length === 0} go={go} /> : null}
+      {recap && !setup ? <Recap data={recap} noDeal={deals.length === 0 && places.length > 0} go={go} /> : null}
       {/* Making something new is the bar's "+" (`VenueMenu`), on every tab. */}
     </>
   );

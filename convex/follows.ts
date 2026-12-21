@@ -9,6 +9,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { crewOf } from './crew';
 import { authUserId, optionalUser, requireUser } from './lib/access';
 import { dealAgeMin } from './lib/age';
+import { placeHears } from './lib/manage';
 import { bundleAt, newsArgs, pushTo } from './lib/notify';
 import { ageOf, firstName, isAdult, pushTooYoung } from './lib/social';
 import { CITY_TZ, DAY } from './lib/time';
@@ -158,15 +159,21 @@ async function queue(ctx: MutationCtx, source: Id<'places'> | Id<'organizers'>, 
   await ctx.scheduler.runAt(at, internal.follows.flush, { source });
 }
 
-/** The published place and the public organizer whose followers hear about something there, or by them. */
+/**
+ * The published place and the public organizer whose followers hear about something there, or by them. An organizer's
+ * event at a place that is not its own is told to the organizer's followers only (lib/manage.ts `placeHears`). What we
+ * enter ourselves belongs to the place's organizer or to the house, so both hear it as ever.
+ */
 async function sourcesOf(ctx: QueryCtx, placeId: Id<'places'> | undefined, organizerId: Id<'organizers'> | undefined) {
   const found = placeId ? await ctx.db.get(placeId) : null;
-  return { place: found?.status === 'published' ? found : null, organizer: await publicOrganizer(ctx, organizerId) };
+  const by = organizerId ? await ctx.db.get(organizerId) : null;
+  const place = found?.status === 'published' && placeHears(organizerId, found.organizerId, !!by?.isHouse) ? found : null;
+  return { place, organizer: await publicOrganizer(ctx, organizerId) };
 }
 
 /**
- * Notes a new event or deal for the followers of its place, and a new event for the followers of its organizer (with
- * or without a place), once per item (`announcedAt`). Deals are a place matter. Call it after every mutation that may
+ * Notes a new event or deal for the followers of its place (an event only by the place's own organizer or by us), and
+ * a new event for the followers of its organizer (with or without a place), once per item (`announcedAt`). Deals are a place matter. Call it after every mutation that may
  * have put the item live; it does nothing for drafts, past events, dates of a series (`announceSeries`) and items
  * already announced. The push goes out later, one for everything the place or organizer published in the window (`flush`).
  */

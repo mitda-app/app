@@ -21,6 +21,7 @@ import { de as privacy } from './privacy';
 import { de as report } from './report';
 import { de as konto } from './konto';
 import { de as signIns } from './sign-ins';
+import { de as partners } from './partners';
 import { de as site } from './site';
 import { de as social } from './social';
 import { de as gather } from './gather';
@@ -994,6 +995,8 @@ export const de = {
   // Changes to events: ./changes.ts
   changes,
   site,
+  // /partners, /for-organizers, /for-brands: ./partners.ts
+  partners,
   // "Stimmt was nicht?": ./report.ts
   report,
   // Consent to changed terms, the counting switch, "Meine Daten": ./privacy.ts

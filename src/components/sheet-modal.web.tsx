@@ -15,7 +15,7 @@ if (typeof document !== 'undefined') document.addEventListener('focusout', (e) =
  * the page inert, moves focus in and back out, and turns Escape into `cancel`; a click on the scrim closes too.
  * Phone widths: docked to the bottom. Wider: a centred card. It springs in; under Reduce Motion it only fades.
  */
-export function SheetModal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function SheetModal({ label, onClose, broad, children }: { label: string; onClose: () => void; /** Room for a second column beside the sheet (`Sheet` `aside`). */ broad?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const wide = useWindowDimensions().width > MaxContentWidth;
   const reduce = useReducedMotion();
@@ -64,7 +64,7 @@ export function SheetModal({ label, onClose, children }: { label: string; onClos
         style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: wide ? 'center' : 'flex-end', padding: wide ? sheetFrame.gap / 2 : 0, boxSizing: 'border-box' }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: sheetFrame.scrim }, scrim]} />
         {/* @ts-expect-error dataSet is react-native-web's (global.css lifts the card in dark mode, like the native sheets). */}
-        <Animated.View dataSet={{ sheet: 'card' }} style={[{ width: '100%', maxWidth: MaxContentWidth, maxHeight: '100%', overflow: 'hidden', backgroundColor: colors.background }, corners, card]}>
+        <Animated.View dataSet={{ sheet: 'card' }} style={[{ width: '100%', maxWidth: broad ? sheetFrame.broad : MaxContentWidth, maxHeight: '100%', overflow: 'hidden', backgroundColor: colors.background }, corners, card]}>
           {children}
         </Animated.View>
       </div>

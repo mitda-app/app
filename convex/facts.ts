@@ -11,6 +11,7 @@ import { mutation, query, type QueryCtx } from './_generated/server';
 import { patchPlace as adminPatchPlace } from './admin';
 import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
+import { answerHours, waitingHours } from './draftPage';
 import { nightAge, OWN_SOURCES } from './finds';
 import { announce } from './follows';
 import { markLongRun } from './lib/longRun';
@@ -67,6 +68,8 @@ export const place = query({
     // OpenStreetMap brought the place when its find is as old as the place, or older (it asked first). A later find
     // only matched a place we had: that one's values are a person's.
     const spot = finds.find((f) => f.spot && f._creationTime < p._creationTime + 1000)?.spot;
+    const hoursDraft = access ? waitingHours(p) : null; // read off their website: theirs to say yes to (convex/draftPage.ts)
+    const facts = placeFacts(p, { spot, person: organizer && !organizer.isHouse ? 'venue' : 'admin' });
     return {
       ...{ _id: p._id, side, organizerId: p.organizerId ?? null, organizerName: organizer?.name ?? null, status: p.status },
       canBook: !access || !needsReview(access),
@@ -74,7 +77,8 @@ export const place = query({
       ...(await imageOut(ctx, p)),
       image: (await imageFor(ctx, p)).image,
       ...{ pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null, gaps: placeGaps(p), verifiedAt: p.verifiedAt },
-      facts: placeFacts(p, { spot, person: organizer && !organizer.isHouse ? 'venue' : 'admin' }),
+      hoursDraft,
+      facts: hoursDraft ? { ...facts, hours: { state: 'guess', origin: 'ai' } } : facts,
     };
   },
 });
@@ -154,13 +158,17 @@ export const patchPlace = mutation({
     if (unknownFact(confirm, PLACE_FACTS)) throw new ConvexError('bad fact');
     if (expect !== undefined && expect !== expectOf(placeFields(p), keys)) throw new ConvexError('changed');
     let waiting = false;
+    // "Stimmt so" at hours that still wait: they go live now, as they were read.
+    const agreed = access && confirm.includes('hours') ? waitingHours(p) : null;
+    if (agreed) await venuePatchPlace(ctx, access!, p, { hours: agreed }, 'hours');
     if (keys.length > 0 && access) {
       const { website, lat, lng, ...own } = sent;
       if (website !== undefined || lat !== undefined || lng !== undefined) throw new ConvexError('forbidden'); // the pin and the website are ours to set
       waiting = (await venuePatchPlace(ctx, access, p, own, keys.join(','))).waiting;
     } else if (keys.length > 0) await adminPatchPlace(ctx, user, { placeId: p._id, ...sent });
+    if (agreed || keys.includes('hours')) await answerHours(ctx, p, user._id);
     if (confirm.length > 0) {
-      await noteOrigins(ctx, p, side, confirm);
+      await noteOrigins(ctx, p, side, user._id, confirm);
       await audit(ctx, access ?? { user }, access ? 'place.confirm' : 'admin.place.confirm', { organizerId: p.organizerId, target: p._id, detail: confirm.join(',') });
     }
     return { waiting };
@@ -265,7 +273,7 @@ export const patchEvent = mutation({
       review = back;
       if (described) await translateLater(ctx, 'events', e._id);
       if (!access) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
-      await noteOrigins(ctx, e, side);
+      await noteOrigins(ctx, e, side, user._id);
       if (sent.image) await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
       await announce(ctx, 'events', e._id);
       await eventChanged(ctx, e);
@@ -273,7 +281,7 @@ export const patchEvent = mutation({
       await audit(ctx, access ?? { user }, access ? 'event.update' : 'admin.event.update', { organizerId, target: e._id, detail: keys.join(',') });
     }
     if (confirm.length > 0) {
-      await noteOrigins(ctx, e, side, confirm);
+      await noteOrigins(ctx, e, side, user._id, confirm);
       await audit(ctx, access ?? { user }, access ? 'event.confirm' : 'admin.event.confirm', { organizerId: e.organizerId, target: e._id, detail: confirm.join(',') });
     }
     return { review };

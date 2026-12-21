@@ -17,5 +17,13 @@ export function moved<T>(list: readonly T[], from: number, to: number) {
 const AUTHOR = 'author-';
 /** The address of an author's editor inside the lists' route: `/manage/admin/guides/author-<id|new>`. */
 export const authorPath = (id: string) => AUTHOR + id;
-/** What the route's `id` names: a list or an author; either may be `new`. */
-export const paneOf = (id: string) => (id.startsWith(AUTHOR) ? { kind: 'author' as const, id: id.slice(AUTHOR.length) } : { kind: 'guide' as const, id });
+const IDEA = 'idea-';
+const THIN = 'thin-';
+/** The address of a suggestion, and of a theme we know too little for (by its key), in the same route. */
+export const ideaPath = (id: string) => IDEA + id;
+export const thinPath = (key: string) => THIN + key;
+/** What the route's `id` names: a list or an author (either may be `new`), a suggestion or a theme. */
+export function paneOf(id: string) {
+  for (const [prefix, kind] of [[AUTHOR, 'author'], [IDEA, 'idea'], [THIN, 'thin']] as const) if (id.startsWith(prefix)) return { kind, id: id.slice(prefix.length) };
+  return { kind: 'guide' as const, id };
+}

@@ -4,12 +4,15 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
+import { ask, nextDay } from './ai';
 import { audit, authUserId, requireAdmin } from './lib/access';
 import { byRank, checkAnnouncement, checkEn, fitsAccount, fitsVersion, inLang, isLive, pushCopy, sourceOf, targetOf, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, VENUE_ROOT } from './lib/announce';
 import { cityBySlug, requireCity } from './lib/city';
+import { textFixes } from './lib/memory';
+import { note } from './lib/note';
 import { pushTo } from './lib/notify';
-import { claude } from './lib/reader';
 import { pushTooYoung } from './lib/social';
+import { isPaused } from './lib/sourceProblem';
 
 const PUSH_BATCH = 500; // accounts read per mutation of the fan-out
 const LIST_CAP = 100;
@@ -126,6 +129,8 @@ export const save = mutation({
     const doc = { ...fields, cityId, status, en, pushedAt: old?.pushedAt };
     const savedId = old ? (await ctx.db.replace(old._id, doc), old._id) : await ctx.db.insert('announcements', doc);
     if (!en) await ctx.scheduler.runAfter(0, internal.announcements.translate, { id: savedId });
+    // The model's English changed, or gone out as it was.
+    if (en && old?.en?.ai && old.en.of === en.of && (written || status === 'published')) await note(ctx, { task: 'translate', by: user._id, title: fields.title, target: savedId, fields: textFixes(old.en, en) });
     // The push waits for the start. A start moved later leaves the old job to find nothing due; one moved earlier sends first and the old one finds it sent.
     if (status === 'published' && fields.push && !doc.pushedAt) await ctx.scheduler.runAt(Math.max(fields.startsAt, Date.now()), internal.announcements.send, { id: savedId, cursor: null });
     await audit(ctx, { user }, old ? 'announcement.update' : 'announcement.create', { target: savedId, detail: `${status}: ${fields.title}` });
@@ -172,7 +177,7 @@ export const storeEn = internalMutation({
   returns: v.null(),
   handler: async (ctx, { id, en }) => {
     const a = await ctx.db.get(id);
-    if (a && sourceOf(a) === en.of) await ctx.db.patch(id, { en });
+    if (a && sourceOf(a) === en.of) await ctx.db.patch(id, { en: { ...en, ai: true } });
     return null;
   },
 });
@@ -186,9 +191,10 @@ export const translate = internalAction({
     if (!a) return null;
     let said: unknown;
     try {
-      said = await claude('translate', TRANSLATE_PROMPT, sourceOf(a), TRANSLATE_SCHEMA);
+      said = await ask(ctx, 'translate', TRANSLATE_PROMPT, sourceOf(a), TRANSLATE_SCHEMA);
     } catch (e) {
-      if ((e as Error).message !== 'no key') console.warn('announcement translate failed', id, (e as Error).message);
+      if (isPaused(e)) await ctx.scheduler.runAt(nextDay(), internal.announcements.translate, { id });
+      else if ((e as Error).message !== 'no key') console.warn('announcement translate failed', id, (e as Error).message);
       return null;
     }
     const en = checkEn(said, a);

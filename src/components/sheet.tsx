@@ -10,7 +10,7 @@ import { Swap } from '@/components/motion';
 import { SheetModal } from '@/components/sheet-modal';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
+import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space, WideBreakpoint } from '@/constants/theme';
 import { t } from '@/i18n';
 import { titleVariant } from '@/utils/title-fit';
 
@@ -71,7 +71,7 @@ function useKeyboardHeight(on: boolean) {
  * and scrolls everything above the actions, so the main button stays in reach at any text size.
  * @use The whole body of a sheet route (its screen uses `sheetScreenOptions`), or of a `SheetHost` in the dashboard. One per sheet.
  * @not A sheet body laid out by hand. A confirm for delete, remove or cancel (`confirm()`). A native alert or a centred custom dialog. A long form with a keyboard (a pushed `Page`). "Saved" feedback (`useToast()`).
- * @limit Actions: one filled primary, at most one quiet alternative, destructive last as red text, never two equal buttons side by side. No Cancel or "Später" button. Errors go in `status`, not in a `StatusLine` of your own. No `ScrollView` inside on iOS. `art` (`ask` only): a small picture beside the title and its line, the thing the sheet is about (a film's poster); with `titleLines` a title that still does not fit is cut.
+ * @limit Actions: one filled primary, at most one quiet alternative, destructive last as red text, never two equal buttons side by side. No Cancel or "Später" button. Errors go in `status`, not in a `StatusLine` of your own. No `ScrollView` inside on iOS. `art` (`ask` only): a small picture beside the title and its line, the thing the sheet is about (a film's poster); with `titleLines` a title that still does not fit is cut. `aside`: the live result beside the sheet at the desk and nothing else (as `FormScreen`'s); a phone leaves it out.
  */
 export function Sheet({
   kind = 'ask',
@@ -88,6 +88,7 @@ export function Sheet({
   art,
   titleLines,
   grows,
+  aside,
 }: {
   kind?: 'ask' | 'moment';
   /** `moment` only: the hand, the logo, a sticker. */
@@ -116,6 +117,8 @@ export function Sheet({
    * from the start. Turning tall mid-word mounts the content again, and the field loses its keyboard.
    */
   grows?: boolean;
+  /** Web, wide windows only: a second column with what comes of it (how guests will see the page). */
+  aside?: ReactNode;
 }) {
   const back = useGoBack();
   const close = onClose ?? back;
@@ -123,7 +126,8 @@ export function Sheet({
   // A route on Android or web (not inside a BottomSheet, which brings its own frame).
   const framed = os !== 'ios' && !onClose;
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const beside = os === 'web' && width >= WideBreakpoint ? aside : null;
   const keyboard = useKeyboardHeight(framed && os === 'android');
   // Unframed (iOS, a BottomSheet): taller than the screen can show. Stays until the content fits again by a margin (`fitsAgain`), so the sheet doesn't flip back and
   // forth around the limit; the content mounts again once when it turns (it moves into the scroller).
@@ -251,9 +255,8 @@ export function Sheet({
       </View>
     );
   }
-  return (
-    <SheetModal label={title} onClose={close}>
-      {/* No background: the sheet's own surface shows (Android: the rounded native sheet; web: the card). */}
+  const card = (
+      // No background: the sheet's own surface shows (Android: the rounded native sheet; web: the card).
       <View
         style={{
           ...column,
@@ -281,6 +284,17 @@ export function Sheet({
         </ScrollView>
         {actions || status || footnote ? <View style={{ gap: space.lg, paddingHorizontal: space.xl }}>{bottom}</View> : null}
       </View>
+  );
+  return (
+    <SheetModal label={title} onClose={close} broad={!!beside}>
+      {beside ? (
+        <View style={{ flexDirection: 'row', flexShrink: 1 }}>
+          <View style={{ flex: 1 }}>{card}</View>
+          <View style={{ width: sheetFrame.aside, padding: space.xl, backgroundColor: colors.surface }}>{beside}</View>
+        </View>
+      ) : (
+        card
+      )}
     </SheetModal>
   );
 }

@@ -442,7 +442,7 @@ export const siteHero = {
 export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8, press: 0.97, fade: 56, tilt: 0.6 } as const;
 
 /**
- * What the three site pages share (src/screens/site/shell.tsx, about, venues, week, venue-screens).
+ * What the three site pages share (src/screens/site/shell.tsx, about, week).
  * `type`: `closing` = "Bist du mitda?" on the last poster, `statement` = a page's own headline on its hero poster,
  * `answer` = the answer of an objection ("Nein."). `quote` = a statement of a few sentences (/about's why). `band`: a band's room above and below when it is not the default
  * (`site.band`), so the page gets a rhythm. `pitch`: the widest a display headline runs.
@@ -452,10 +452,9 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * `hand`: it leans up to `lean`° and `shift` px toward a pointer within `reach` px, catching up over `ms`.
  * `link`: the chevron's nudge in px, the underline's thickness and its opacity under the pointer, both over `ms`.
  * `ring`: the focus ring. `week`: the empty Tuesday (week.tsx): most dots in a column, the dot's widest size, how far
- * one drops in, its starting size, `beat` ms between two of the group and `wait` before the first, how faint the other
+ * one drops in, its starting size, how faint the other
  * evenings' dots and names are, and when the group arrives: once the picture is whole in the window, one every `gap`
  * px of scrolling, each over `span` px (`range`: the same in % of `cover`, for a browser that takes no lengths there).
- * `mock`: the venue page's phone screens (venue-screens.tsx): the side of the sign's colour square.
  * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, the question's type, and the + ring's width.
  * `cost`: "Was es kostet" on /for-places (venue-cost.tsx): from `wide` px of window the comparison is one table, its
  * `columns` sharing a row in these parts; `head` the founding column's name; `thumb` a partner's picture, `overlap` px it
@@ -480,8 +479,7 @@ export const siteShell = {
   /** Height of the error pages' street art (screens/site/lost.tsx): the tall sign, the squat cone. */
   lost: { sign: 220, cone: 160 },
   faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) }, edge: 1.5 },
-  week: { rows: 6, dot: 40, drop: 14, from: 0.9, beat: 140, wait: 600, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
-  mock: { swatch: 64, ring: 168 },
+  week: { rows: 6, dot: 40, drop: 14, from: 0.9, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
   cost: {
     wide: 900,
     columns: [1.1, 0.9, 0.9, 1.4],
@@ -490,6 +488,31 @@ export const siteShell = {
     overlap: 12,
     ring: 3,
   },
+} as const;
+
+/**
+ * The partner pages /partners, /for-organizers and /for-brands (src/screens/site/story, docs/tech/SITE.md "The partner
+ * pages"). `kinds`: what a brand gives away (drink, food, goodie), its strong colour (white text on it) and its ground.
+ * `greys`: the pale drawings of other advertising, light to dark. `dusk` / `night`: a phone's lock screen. `hand`: the wordmark's hand on ink.
+ * `art`: the drawn products. `faces`: the px a friend's picture is loaded at. `turn`: ms each kind stands in the hero until
+ * someone picks one. `sheet`: the round shoulders of a section sliding over the last. `narrow`: up to this window the picture sits under the text.
+ */
+export const siteStory = {
+  kinds: [
+    { strong: '#17694A', ground: categoryColors.green.soft },
+    { strong: '#B9400F', ground: categoryColors.orange.soft },
+    { strong: '#6B3FE0', ground: categoryColors.violet.soft },
+  ],
+  greys: ['#F8F2F5', '#EDE4E9', '#D8C8D1', '#B9A3AF'],
+  paper: '#FFFCFD',
+  dusk: '#8E3A6A',
+  hand: '#3A67FF',
+  night: '#4A1A38',
+  art: { glass: '#2FA574', cap: '#FFD84D', fry: '#FFC629', fryEdge: '#E8A400', box: '#E8591C', dough: '#C98A4B' },
+  faces: [400, 381],
+  turn: 3800,
+  sheet: 56,
+  narrow: 800,
 } as const;
 
 /**
@@ -595,6 +618,20 @@ export const timeRing = { max: 248, claimed: 184, stroke: space.md } as const;
  */
 export const recap = { dot: 7, dotGap: 2, chart: 72, seal: avatar.size.sm, node: avatar.size.sm, line: 3 } as const;
 /**
+ * What we suggest to a Place (screens/manage/suggest/): the week's bars on the tip card and in a row's tile (`faint`: every
+ * day but the quiet one), the share of the window a draft's cells stand in (`room`), the pictures it offers, the cards of a text to post with their picture and the link's
+ * preview, the sticker on the story, the picture beside an example of how the Place sounds.
+ */
+export const suggest = {
+  week: { width: 92, height: 44, gap: 4, faint: 0.24, dot: 3 },
+  tile: { width: 30, height: 26, gap: 2, dot: 2 },
+  unpicked: 0.45,
+  room: 0.52,
+  post: { width: 320, height: 336, picture: 2, link: 84, sticker: 212 },
+  sample: { width: 84, height: 104 },
+  beat: 700,
+} as const;
+/**
  * Scroll-linked parallax (the lead card's picture): the picture is drawn `scale` times too large and moves at
  * `factor` of the scroll, never further than the extra room. Off under Reduce Motion.
  */
@@ -633,7 +670,7 @@ export const MaxWideWidth = 1240;
  * height in a form. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
  * loading heading and of a row's two lines.
  */
-export const manageLayout = { nav: 200, list: 420, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+export const manageLayout = { nav: 200, list: 420, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, skeleton: { heading: 20, title: 18, line: 14 } } as const;
 /** The sign page of Mein Place (screens/manage/door-sign.tsx): the well's fixed height, and the A4 and A6 sheets' widths in it. */
 export const signPreview = { well: 274, door: 182, table: 138 } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
@@ -695,9 +732,9 @@ export const sheetScreenOptions = {
 
 /**
  * What `Sheet` draws itself around a sheet route on Android and web. `handle`: the M3 drag handle (Android).
- * `scrim`: the M3 scrim over the page (web). `gap`: room always left above a sheet, so it never reaches the status bar.
+ * `broad`, `aside`: the web's dialog with a second column, and that column's width. `scrim`: the M3 scrim over the page (web). `gap`: room always left above a sheet, so it never reaches the status bar.
  */
-export const sheetFrame = { handle: { width: 32, height: 4 }, scrim: 'rgba(0, 0, 0, 0.32)', gap: space.xxxl } as const;
+export const sheetFrame = { handle: { width: 32, height: 4 }, scrim: 'rgba(0, 0, 0, 0.32)', gap: space.xxxl, broad: 900, aside: 320 } as const;
 
 /** Minimum touch target: 44pt iOS, 48dp Android. */
 export const touchTarget = ios ? 44 : 48;
@@ -1161,6 +1198,8 @@ export const icons = {
   call: icon('phone.fill', 'call'), // a number that fills the dialler ("Hilfe" on a round page)
   add: icon('plus', 'add'),
   send: icon('arrow.up', 'arrow_upward'), // a chat's send button
+  moveUp: icon('arrow.up', 'arrow_upward'), // how far a row moved ("Testpublikum")
+  moveDown: icon('arrow.down', 'arrow_downward'),
   replies: icon('text.bubble.fill', 'chat'), // saved replies by a chat's field
   minus: icon('minus', 'remove'),
   calendar: icon('calendar', 'event'),
@@ -1210,6 +1249,14 @@ export const icons = {
   // Schalter (admin flags): a kill switch, a test, this device, a share, the winner, undo.
   power: icon('power.circle.fill', 'power_settings_new'),
   flask: icon('flask.fill', 'science'),
+  // The model at work ("die KI", docs/tech/AI.md): itself, a source it repaired, two entries that are one, a rule that holds everywhere, one that leaves out.
+  ai: icon('brain.head.profile.fill', 'psychology'),
+  repair: icon('wrench.adjustable.fill', 'build'),
+  same: icon('square.filled.on.square', 'join_inner'),
+  translate: icon('character.bubble.fill', 'translate'),
+  everywhere: icon('globe.europe.africa.fill', 'public'),
+  block: icon('nosign', 'block'),
+  refresh: icon('arrow.clockwise', 'refresh'),
   phone: icon('iphone.gen3', 'smartphone'),
   percent: icon('percent', 'percent'),
   trophy: icon('trophy.fill', 'emoji_events'),

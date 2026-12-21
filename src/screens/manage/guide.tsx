@@ -31,11 +31,13 @@ export function ManageGuide({ org }: { org: string }) {
   const mine = useQuery(api.manage.myOrganizers);
   const title = t('manage.guide.title');
   const role = mine?.organizers.find((o) => o._id === org)?.role;
+  const edits = role ? roleCovers(role, 'manager') : !!mine?.isAdmin;
+  // An organizer without a Place gets no way into a deal's form.
+  const placeless = useQuery(api.manage.places, edits ? { organizerId: org } : 'skip')?.length === 0;
   // An admin who is no member acts as the venue (MANAGE.md "Roles").
   if (!mine || (!role && !mine.isAdmin)) {
     return <PageState title={title} loading={!mine} back={t('manage.shell.title')} onBack={() => router.replace('/manage' as Href)} />;
   }
-  const edits = !role || roleCovers(role, 'manager');
   const go = (path: string, label: string) => <Button variant="tonal" label={label} href={`/manage/${org}/${path}` as Href} />;
 
   return (
@@ -82,9 +84,9 @@ export function ManageGuide({ org }: { org: string }) {
             ['tonight', 'bolt'],
           ]}
         />
-        {edits ? (
+        {edits && !placeless ? (
           <Actions>
-            {go('deal/new', t('manage.guide.deals.action'))}
+            {go('deal/new',t('manage.guide.deals.action'))}
             {go('deal/new?preset=tonight', t('manage.guide.deals.actionTonight'))}
           </Actions>
         ) : null}

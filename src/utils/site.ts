@@ -1,3 +1,4 @@
+import { hashString } from '@/utils/hash';
 import { ConvexError } from 'convex/values';
 
 import { CONVEX_HTTP as SITE } from '@/utils/origins';
@@ -10,8 +11,8 @@ export const appAuthReturnUrl = `${SITE}/auth/app`;
 /** Share card PNG for a plan: link preview image and the option B image. */
 export const cardUrl = (token: string) => `${SITE}/card?t=${encodeURIComponent(token)}`;
 
-/** The two pictures of an Instagram story (convex/card.tsx `story`): an event (`e`) or an open round (`r`). */
-export const storyUrl = (kind: 'e' | 'r', id: string, part: 'bg' | 'sticker') => `${SITE}/story?k=${kind}&id=${encodeURIComponent(id)}&p=${part}`;
+/** The two pictures of an Instagram story (convex/card.tsx `story`): an event (`e`) or an open round (`r`). `own`: the sentence its Place just put on the sticker (convex/posts.ts); only its hash goes along, so a new sentence is a new picture. */
+export const storyUrl = (kind: 'e' | 'r', id: string, part: 'bg' | 'sticker', own?: string) => `${SITE}/story?k=${kind}&id=${encodeURIComponent(id)}&p=${part}${own ? `&own=${hashString(own)}` : ''}`;
 
 // The backend's refusals (convex/plans.ts `vote`) the vote page has a line of its own for, the network, and the rest.
 const REFUSALS = ['rate limited', 'plan closed', 'plan over', 'plan full', 'name 1–30 chars', 'bad words', 'no contact'] as const;

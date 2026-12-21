@@ -22,7 +22,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { categoryColors, colors, control, iconSize, lightColors, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, useBrand, WideBreakpoint } from '@/constants/theme';
+import { categoryColors, colors, control, iconSize, lightColors, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, unfitOpacity, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { toHHMM, toYmd } from '@/utils/manage-dates';
@@ -70,6 +70,8 @@ export const tileFamily: Partial<Record<keyof typeof icons, CategoryFamily>> = {
   approachable: 'green',
   water: 'green',
   quietRoom: 'green',
+  same: 'green',
+  repair: 'green',
   // Plans, dates and messages (feedback and a rating are messages to us).
   calendar: 'blue',
   plans: 'blue',
@@ -84,11 +86,15 @@ export const tileFamily: Partial<Record<keyof typeof icons, CategoryFamily>> = {
   tickets: 'blue',
   call: 'blue',
   thumbDown: 'blue',
+  translate: 'blue',
+  edit: 'blue',
   // Notices, and the place's owner.
   bell: 'yellow',
   store: 'yellow',
+  costs: 'yellow',
   // The app and its tools.
   phone: 'violet',
+  ai: 'violet',
   language: 'violet',
   haptics: 'violet',
   chart: 'violet',
@@ -452,12 +458,15 @@ export function SwitchRow({
   accessibilityLabel,
   icon,
   light,
+  leading,
   flush,
   disabled,
 }: {
   label: string;
   hint?: string;
   icon?: keyof typeof icons;
+  /** In front instead of an icon: the dashboard's coloured tile (`ThumbIcon`), as in `ListRow`. */
+  leading?: ReactNode;
   /** The tile's traffic light in a `tiles` group, for a state that matters now. */
   light?: Light;
   value: boolean;
@@ -473,7 +482,7 @@ export function SwitchRow({
   const tiles = useContext(Tiles);
   return (
     <Touchable row accessible={false} disabled={disabled} onPress={() => onValueChange(!value)} style={[flush ? null : pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
-      {icon ? tiles ? <ThumbIcon icon={icon} light={light} /> : <Icon name={icon} size="button" /> : null}
+      {leading ?? (icon ? tiles ? <ThumbIcon icon={icon} light={light} /> : <Icon name={icon} size="button" /> : null)}
       <View style={{ flex: 1, gap: space.xxs }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <ThemedText variant="headline">{label}</ThemedText>
         {hint ? (
@@ -482,15 +491,27 @@ export function SwitchRow({
           </ThemedText>
         ) : null}
       </View>
-      {/* The switch takes its own touch (native: the responder; web: the click, which bubbled up twice, from the label
-          and from its input): without this the row's press fired too, and one tap called the handler up to three
-          times (unseen while each sets the same value; a handler that asks first opened its sheet as often). */}
-      <View onStartShouldSetResponder={() => true} {...(os === 'web' ? ({ onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() } as object) : null)}>
-        <Host matchContents ignoreSafeArea="all">
-          <Switch value={value} onValueChange={onValueChange} disabled={disabled} modifiers={switchLabel(accessibilityLabel ?? label)} />
-        </Host>
-      </View>
+      <Toggle label={accessibilityLabel ?? label} value={value} onValueChange={onValueChange} disabled={disabled} />
     </Touchable>
+  );
+}
+
+/**
+ * The native switch alone, for a row whose press does something else (`ListRow` `trailing`).
+ * @use The on/off of a thing in a list whose row opens that thing: a rule the model learned.
+ * @not A setting (`SwitchRow`, whose whole row toggles).
+ * @limit `label` says what it turns on: nothing visible belongs to it. It takes its own touch, the row's press does not fire.
+ */
+export function Toggle({ label, value, onValueChange, disabled }: { label: string; value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean }) {
+  return (
+    // Its own touch (native: the responder; web: the click, which bubbled up twice, from the label and from its input):
+    // without this the row's press fired too, and one tap called the handler up to three times (unseen while each sets
+    // the same value; a handler that asks first opened its sheet as often).
+    <View onStartShouldSetResponder={() => true} {...(os === 'web' ? ({ role: 'group', 'aria-label': label, onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() } as object) : null)}>
+      <Host matchContents ignoreSafeArea="all">
+        <Switch value={value} onValueChange={onValueChange} disabled={disabled} modifiers={switchLabel(label)} />
+      </Host>
+    </View>
   );
 }
 
@@ -584,6 +605,7 @@ export function ListRow({
   accessibilityLabel,
   above,
   below,
+  faded,
   longPress,
   titleLines,
 }: {
@@ -613,10 +635,13 @@ export function ListRow({
   above?: ReactNode;
   /** A block under the words: a labelled button ("Bin dabei") that would squeeze them as `trailing`. */
   below?: ReactNode;
+  /** Switched off, still there: its tile and words step back, its switch does not. Leave it out where a row is never off. */
+  faded?: boolean;
   longPress?: { label: string; onPress: () => void };
 }) {
   const tags = badges ?? (badge ? [badge] : []);
   const tiles = useContext(Tiles);
+  const lead = leading ?? (icon ? tiles ? <ThumbIcon icon={icon} light={light} /> : <Icon name={icon} size="button" /> : null);
   const content = (
     <>
       {/* The open row of a list-detail layout: its fill fades (a platform colour, so opacity, not colour). */}
@@ -626,8 +651,8 @@ export function ListRow({
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.fill, opacity: selected ? 1 : 0 }, selectFade]}
         />
       )}
-      {leading ?? (icon ? tiles ? <ThumbIcon icon={icon} light={light} /> : <Icon name={icon} size="button" /> : null)}
-      <View style={{ flex: 1, gap: space.xxs }}>
+      {faded === undefined ? lead : <Animated.View style={[{ opacity: faded ? unfitOpacity : 1 }, selectFade]}>{lead}</Animated.View>}
+      <Animated.View style={[{ flex: 1, gap: space.xxs }, faded === undefined ? null : [{ opacity: faded ? unfitOpacity : 1 }, selectFade]]}>
         {above ? <View style={title ? { marginBottom: space.xs } : undefined}>{above}</View> : null}
         {meta ? (
           <Swap id={meta}>
@@ -659,7 +684,7 @@ export function ListRow({
           </Swap>
         ) : null}
         {below ? <View style={{ flexDirection: 'row', marginTop: space.xs }}>{below}</View> : null}
-      </View>
+      </Animated.View>
       {trailing}
       {(onPress || href) && accessory ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}
     </>

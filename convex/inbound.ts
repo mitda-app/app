@@ -11,6 +11,7 @@ import type { MutationCtx } from './_generated/server';
 import { internalAction, internalMutation, internalQuery, mutation } from './_generated/server';
 import { audit, requireAdmin } from './lib/access';
 import { env } from './lib/env';
+import { isEmail } from './lib/loginCode';
 import { guessLang, receivedMail } from './lib/mail';
 import { tryHit } from './lib/rateLimit';
 import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
@@ -206,23 +207,36 @@ async function unmatched(ctx: MutationCtx, id: Id<'inboundMail'>) {
   return row;
 }
 
-/** Puts an unmatched mail into a conversation, as a venue message by mail (author unknown). */
+/** `emailId` of a row a form of our site wrote (convex/enquiries.ts): nothing of it is at Resend. */
+export const FORM_MAIL = 'form:';
+
+/**
+ * Puts an unmatched mail into a conversation, as a venue message by mail (author unknown). `toSender`: into the
+ * sender's own, by address, to answer it there. Returns the conversation.
+ */
 export const attach = mutation({
-  args: { id: v.id('inboundMail'), threadId: v.optional(v.id('threads')), organizerId: v.optional(v.id('organizers')) },
-  returns: v.null(),
-  handler: async (ctx, { id, threadId, organizerId }) => {
+  args: { id: v.id('inboundMail'), threadId: v.optional(v.id('threads')), organizerId: v.optional(v.id('organizers')), toSender: v.optional(v.boolean()) },
+  returns: v.id('threads'),
+  handler: async (ctx, { id, threadId, organizerId, toSender }) => {
     const user = await requireAdmin(ctx);
     const row = await unmatched(ctx, id);
     if (!row.text) throw new ConvexError('empty');
-    if (!!threadId === !!organizerId) throw new ConvexError('bad target');
-    const thread = threadId ? await ctx.db.get(threadId) : (await ctx.db.get(organizerId!)) && (await threadFor(ctx, { organizerId: organizerId! }));
+    if ([threadId, organizerId, toSender].filter(Boolean).length !== 1) throw new ConvexError('bad target');
+    const email = addressOf(row.from);
+    if (toSender && !isEmail(email)) throw new ConvexError('bad email');
+    const thread = toSender
+      ? await threadFor(ctx, { email })
+      : threadId
+        ? await ctx.db.get(threadId)
+        : (await ctx.db.get(organizerId!)) && (await threadFor(ctx, { organizerId: organizerId! }));
     if (!thread) throw new ConvexError('not found');
-    const messageId = await post(ctx, thread, { from: 'venue', via: 'mail', body: row.text });
-    await ctx.scheduler.runAfter(0, internal.inbound.attachments, { emailId: row.emailId, messageId });
+    // To its sender: the admin is about to answer it, so nobody needs a push.
+    const messageId = await post(ctx, thread, { from: 'venue', via: 'mail', body: row.text, ...(toSender && { subject: row.subject, sender: email }) }, !!toSender);
+    if (!row.emailId.startsWith(FORM_MAIL)) await ctx.scheduler.runAfter(0, internal.inbound.attachments, { emailId: row.emailId, messageId });
     await ctx.db.patch(id, { status: 'posted', threadId: thread._id });
     await clearClaim(ctx, claimKey('mail', id));
     await audit(ctx, { user, asAdmin: true }, 'admin.inbound.attach', { organizerId: thread.organizerId, target: id });
-    return null;
+    return thread._id;
   },
 });
 

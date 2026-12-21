@@ -6,7 +6,7 @@
 
 | Paths | Index | Why |
 |---|---|---|
-| `/hello`, `/about`, `/for-places`, `/get`, `/legal/*` | yes | The public site |
+| `/hello`, `/about`, `/partners`, `/for-places`, `/for-organizers`, `/for-brands`, `/get`, `/legal/*` | yes | The public site |
 | `/lists`, `/lists/<slug>`, `/by/<slug>` | **only once `launched`**, and only with something to show | Curated lists and their authors ([GUIDES.md](GUIDES.md)). A missing list or author is `noindex` and the 404 |
 | `/e/<id>`, `/p/<id>` | **only once `launched`** (`indexLive` in `src/utils/seo.ts`) | Before launch the site shows no live data (SITE.md "Before launch"). Their previews work before. A cancelled event is never indexed. |
 | `/v`, `/l`, `/invite`, `/share`, `/redeem`, `/round`, `/confirm`, `/auth`, `/waitlist`, 404 | **never** (`noindex`) | Secret links and personal pages. A vote page names friends. |

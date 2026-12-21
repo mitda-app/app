@@ -1,6 +1,6 @@
 # Simulated users: AI personas and load
 
-Two free ways to see the app through users' eyes before real ones arrive. Neither needs a test framework.
+Two free ways to see the app through users' eyes before real ones arrive. Neither needs a test framework. A third, "Testpublikum" in the admin area, shows what the ranking puts first tonight for six made-up people (`lena`, `jonas`, `aylin` and `tim` from below, and two who fit a ranking better than a voter and a bar owner): [RANKING.md](RANKING.md#test-audience).
 
 ## AI personas (UX)
 

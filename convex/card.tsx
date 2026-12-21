@@ -247,6 +247,9 @@ const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
   '/hallo': { kicker: 'Chemnitz', title: 'Was geht heute?', line: 'Events, Places und Gruppen-Deals, kostenlos und ohne Abo.' },
   '/about': { kicker: 'Über uns', title: 'Chemnitz ist nicht tot.', line: 'Man kriegt es nur nicht mit.' },
   '/for-places': { kicker: 'Für Places', title: 'Ihr Dienstag ist leer.', line: 'mitda bringt Gruppen an den Abenden, an denen Platz ist.' },
+  '/partners': { kicker: 'Für Partner', title: 'Womit sind Sie mitda?', line: 'Mit einem Place, einem Event oder einer Marke.' },
+  '/for-organizers': { kicker: 'Für Veranstalter', title: 'Eine entdeckt es. Alle kommen mit.', line: 'Events in mitda eintragen, kostenlos und ohne eigenen Place.' },
+  '/for-brands': { kicker: 'Für Marken', title: 'Eine Runde geht auf Sie.', line: 'Ihr Produkt in der Hand ganzer Gruppen, statt im Feed.' },
   '/get': { kicker: 'Die App', title: 'Hol dir mitda.', line: 'Was heute in Chemnitz geht, auf deinem Handy.' },
 };
 
@@ -469,11 +472,12 @@ export const storySticker = async (card: StoryCard) => toPng(await satori(<Story
 
 /**
  * PNG for `/story?k=e|r&id=…&p=bg|sticker`: an event (`e`) or an open round (`r`), or null for anything unknown, cancelled
- * or a crew round. Fixed German copy, like the share card: a request can never put its own words on it.
+ * or a crew round. Fixed German copy, like the share card: a request can never put its own words on it. `own`: with the
+ * sentence the event's Place wrote for it (convex/posts.ts `used`).
  */
 export const story = internalAction({
-  args: { kind: v.string(), id: v.string(), part: v.string() },
-  handler: async (ctx, { kind, id, part }): Promise<ArrayBuffer | null> => {
+  args: { kind: v.string(), id: v.string(), part: v.string(), own: v.optional(v.boolean()) },
+  handler: async (ctx, { kind, id, part, own }): Promise<ArrayBuffer | null> => {
     if ((kind !== 'e' && kind !== 'r') || (part !== 'bg' && part !== 'sticker')) return null;
     const round = kind === 'r' ? await ctx.runQuery(internal.story.round, { id }) : null;
     if (kind === 'r' && !round) return null;
@@ -481,6 +485,7 @@ export const story = internalAction({
     if (!e || e.cancelled) return null;
     const image = e.noImage ? null : await photo(e.image);
     if (part === 'bg') return storyBackground(image, e.crop);
-    return storySticker({ ...storyCopy(e, round), image, crop: e.crop });
+    const say = own && !round ? await ctx.runQuery(internal.posts.storyLine, { eventId: id }) : null;
+    return storySticker({ ...storyCopy(e, round, say), image, crop: e.crop });
   },
 });

@@ -13,7 +13,7 @@ import { isEmail, normalEmail } from './lib/loginCode';
 import { imageFor } from './lib/images';
 import { checkCoords, text } from './lib/manage';
 import { placeGaps } from './lib/placeGaps';
-import { followUpOpen, guestGaps } from './lib/requests';
+import { addNote, firstEvent, followUpOpen, guestGaps } from './lib/requests';
 import { MIN_QUERY, ranked, type Fields } from './lib/search';
 import { caller, hit } from './lib/rateLimit';
 import { requestReceivedMail } from './lib/mail';
@@ -53,6 +53,23 @@ function pendingOf(ctx: QueryCtx, userId: Id<'users'>) {
     .query('requests')
     .withIndex('by_user_status', (q) => q.eq('userId', userId).eq('status', 'pending'))
     .take(MAX_PENDING);
+}
+
+/**
+ * The door of every public form without an account (also convex/enquiries.ts): a real, not disposable address, the
+ * honeypot `website`, the limits per caller and per address (counted under `form`) and bans. Returns the address, or
+ * null for a bot or a banned address: the form then answers as if it had worked.
+ */
+export async function publicSender(ctx: MutationCtx, form: 'apply' | 'enquiry', args: { email: string; website?: string }) {
+  const email = normalEmail(args.email);
+  if (!isEmail(email)) throw new ConvexError('bad email');
+  if (isDisposable(email)) throw new ConvexError('disposable email');
+  if (args.website) return null;
+  const who = await caller(ctx);
+  await hit(ctx, `${form}:${who.key}`, who.user ? 10 : 5, HOUR);
+  const value = await emailValue(email);
+  await hit(ctx, `${form}-mail:${value}`, 3, DAY);
+  return (await isBanned(ctx, value)) ? null : email;
 }
 
 export const submitJoin = mutation({
@@ -103,9 +120,8 @@ export const apply = mutation({
     ...spotArgs,
   },
   handler: async (ctx, args): Promise<'sent'> => {
-    const email = normalEmail(args.email);
-    if (!isEmail(email)) throw new ConvexError('bad email');
-    if (isDisposable(email)) throw new ConvexError('disposable email');
+    const email = await publicSender(ctx, 'apply', args);
+    if (!email) return 'sent';
     const phone = text(args.phone ?? '', 0, 40, 'bad phone');
     const fields = {
       venueName: text(args.venueName, 2, 80, 'bad venue name'),
@@ -114,12 +130,6 @@ export const apply = mutation({
       ...kindOf(args.category),
       ...spotOf(args),
     };
-    if (args.website) return 'sent';
-    const who = await caller(ctx);
-    await hit(ctx, `apply:${who.key}`, who.user ? 10 : 5, HOUR);
-    const value = await emailValue(email);
-    await hit(ctx, `apply-mail:${value}`, 3, DAY);
-    if (await isBanned(ctx, value)) return 'sent';
     if (!args.citySlug) throw new ConvexError('no city');
     const city = await requireCity(ctx, args.citySlug);
     const userId = await authUserId(ctx);
@@ -260,6 +270,7 @@ export const mine = query({
       placeId: r.placeId ?? null,
       venueName: r.venueName,
       address: r.address,
+      noPlace: r.noPlace ?? false,
       status: r.status,
       rejectReason: r.rejectReason ?? null,
       category: r.category ?? null,
@@ -309,25 +320,29 @@ async function listingOf(ctx: QueryCtx, place: Doc<'places'>) {
 const LOOKUP_LIMIT = 5;
 
 /**
- * "Wie heißt Ihr Place?": the city's published Places by name (the address counts too), best first, one typo allowed
- * only when nothing fits as typed. Public and it only reads what the place page shows anyway.
+ * The city's published Places by name (the address counts too), best first, one typo allowed only when nothing fits as
+ * typed. Also the event form's "Anderer Place" (`manage.searchPlaces`).
  * shortcut: scans the city's places (up to 1000) per search like `search.find`; a search index past that.
  */
+export async function placesNamed(ctx: QueryCtx, cityId: Id<'cities'>, typed: string) {
+  const words = typed.trim().slice(0, 80);
+  if (words.length < MIN_QUERY) return [];
+  const places = await ctx.db
+    .query('places')
+    .withIndex('by_city_status', (q) => q.eq('cityId', cityId).eq('status', 'published'))
+    .take(1000);
+  const fields = (p: Doc<'places'>): Fields => ({ title: [p.name], text: [p.address] });
+  const found = ranked(words, places, fields, { limit: LOOKUP_LIMIT });
+  const hits = found.length ? found : ranked(words, places, fields, { limit: LOOKUP_LIMIT, typos: true });
+  return hits.map((x) => x.item);
+}
+
+/** "Wie heißt Ihr Place?" Public: it only reads what the place page shows anyway. */
 export const lookup = query({
   args: { citySlug: v.string(), text: v.string() },
   handler: async (ctx, args) => {
-    const words = args.text.trim().slice(0, 80);
-    if (words.length < MIN_QUERY) return [];
     const city = await cityBySlug(ctx, args.citySlug);
-    if (!city) return [];
-    const places = await ctx.db
-      .query('places')
-      .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
-      .take(1000);
-    const fields = (p: Doc<'places'>): Fields => ({ title: [p.name], text: [p.address] });
-    const found = ranked(words, places, fields, { limit: LOOKUP_LIMIT });
-    const hits = found.length ? found : ranked(words, places, fields, { limit: LOOKUP_LIMIT, typos: true });
-    return Promise.all(hits.map((x) => listingOf(ctx, x.item)));
+    return city ? Promise.all((await placesNamed(ctx, city._id, args.text)).map((p) => listingOf(ctx, p))) : [];
   },
 });
 
@@ -356,38 +371,53 @@ export const start = mutation({
     website: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<Id<'requests'> | null> => {
-    const email = normalEmail(args.email);
-    if (!isEmail(email)) throw new ConvexError('bad email');
-    if (isDisposable(email)) throw new ConvexError('disposable email');
     const typed = args.placeId ? null : { venueName: text(args.venueName ?? '', 2, 80, 'bad venue name'), address: text(args.where ?? '', 2, 200, 'bad address') };
-    if (args.website) return null;
-    const who = await caller(ctx);
-    await hit(ctx, `apply:${who.key}`, who.user ? 10 : 5, HOUR);
-    const value = await emailValue(email);
-    await hit(ctx, `apply-mail:${value}`, 3, DAY);
-    if (await isBanned(ctx, value)) return null;
+    const email = await publicSender(ctx, 'apply', args);
+    if (!email) return null;
     const city = await requireCity(ctx, args.citySlug);
     const placeId = args.placeId ? ctx.db.normalizeId('places', args.placeId) : null;
     const place = placeId ? await ctx.db.get(placeId) : null;
     if (!typed && (!place || place.status !== 'published' || place.cityId !== city._id)) throw new ConvexError('no place');
     if (place && !(await claimable(ctx, place))) throw new ConvexError('already claimed');
-    const userId = await authUserId(ctx);
-    if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
-    const fields = typed ? { kind: 'join' as const, ...typed } : { kind: 'claim' as const, placeId: place!._id, venueName: place!.name, address: place!.address };
-    // The name comes with `more`, or when we talk: until then the address is the contact.
-    const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId: city._id, status: 'pending', contactName: '', contact: email });
-    const receipt = requestReceivedMail(fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
-    await mailTo(ctx, email, receipt.subject, receipt.mail);
-    return id;
+    return lead(ctx, city._id, email, typed ? { kind: 'join', ...typed } : { kind: 'claim', placeId: place!._id, venueName: place!.name, address: place!.address });
+  },
+});
+
+/** Stores a lead (tied to the account when signed in) and mails its receipt. */
+async function lead(ctx: MutationCtx, cityId: Id<'cities'>, email: string, fields: Pick<Doc<'requests'>, 'kind' | 'placeId' | 'venueName' | 'address' | 'noPlace' | 'message'>) {
+  const userId = await authUserId(ctx);
+  if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
+  // The name comes with `more`, or when we talk: until then the address is the contact.
+  const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId, status: 'pending', contactName: '', contact: email });
+  // Without an event the stored name is only the address's first half: the mail then names nothing.
+  const receipt = requestReceivedMail(fields.noPlace && !fields.message ? '' : fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
+  await mailTo(ctx, email, receipt.subject, receipt.mail);
+  return id;
+}
+
+/**
+ * The lead of /for-organizers: someone who puts on events without a Place of their own (a collective, a Fachschaft, an
+ * agency). An address and, if they like, their first event; its title, or the address before the @, stands in for the
+ * name until `more`. As `start`: same door, same budget, same return.
+ */
+export const organizer = mutation({
+  args: { citySlug: v.string(), email: v.string(), event: v.optional(v.string()), website: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<Id<'requests'> | null> => {
+    const event = text(args.event ?? '', 0, 80, 'bad title');
+    const email = await publicSender(ctx, 'apply', args);
+    if (!email) return null;
+    const city = await requireCity(ctx, args.citySlug);
+    return lead(ctx, city._id, email, { kind: 'join', noPlace: true, venueName: event || email.split('@')[0].slice(0, 80), address: '', message: firstEvent(event) });
   },
 });
 
 /**
- * After `start`: a name, a phone number, when to call. Only from the address the request was sent with, while it waits,
- * within the hour (`followUpOpen`): the id alone opens nothing.
+ * After `start` or `organizer`: a name, a phone number, when to call; `venueName`: what the group or company is called,
+ * only for a request without a Place. Only from the address the request was sent with, while it waits, within the hour
+ * (`followUpOpen`): the id alone opens nothing.
  */
 export const more = mutation({
-  args: { id: v.string(), email: v.string(), contactName: v.optional(v.string()), phone: v.optional(v.string()), message: v.optional(v.string()) },
+  args: { id: v.string(), email: v.string(), contactName: v.optional(v.string()), phone: v.optional(v.string()), message: v.optional(v.string()), venueName: v.optional(v.string()) },
   handler: async (ctx, args): Promise<'saved'> => {
     const who = await caller(ctx);
     await hit(ctx, `apply-more:${who.key}`, 10, HOUR);
@@ -398,10 +428,12 @@ export const more = mutation({
     const phone = text(args.phone ?? '', 0, 40, 'bad phone');
     const message = args.message?.trim();
     if (message && message.length > 500) throw new ConvexError('bad message');
+    const venueName = row.noPlace && args.venueName?.trim() ? text(args.venueName, 2, 80, 'bad venue name') : undefined;
     await ctx.db.patch(row._id, {
       ...(name && { contactName: name }),
       ...(phone && { contact: `${row.email} · ${phone}` }),
-      ...(message && { message }),
+      ...(message && { message: row.noPlace ? addNote(row.message, message) : message }),
+      ...(venueName && { venueName }),
     });
     return 'saved';
   },

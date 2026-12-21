@@ -266,3 +266,33 @@ export function pickRail<T extends { _id: string; tier: Tier; placeId?: string |
   }
   return rail;
 }
+
+const PICKS_MAX = 6;
+// Places among the picks: the evening stays the rail's subject.
+const PLACE_PICKS = 2;
+
+/**
+ * What stands first for a viewer on Entdecken: the lead (`lead`: not on a day the Drop has it), then the "Für dich" rail.
+ * `events`: the day's, without the runs that are on every day; `places`: those a pick may be (on "Heute" the ones that are
+ * open or open later). A Place is a pick only for a reason of the viewer's own (their thing, followed, "others also
+ * liked"): it is there every day, so the editorial tier alone would put the same two bars on the rail each night.
+ * The feed renders it, and "Testpublikum" (lib/audience.ts) looks at the very same.
+ */
+export function frontOf<E extends { _id: string; tier: Tier; categories: string[] }, P extends { _id: string; tier: Tier; categories: string[] }>(
+  events: readonly E[],
+  places: readonly P[],
+  ranked: (id: string) => Ranked | undefined,
+  { lead, explore, placeOf }: { lead: boolean; explore: boolean; placeOf: (item: E | P) => string | null | undefined },
+) {
+  // Best first; equal scores keep the order they came in (by time).
+  const score = (x: { _id: string }) => ranked(x._id)?.score ?? 1;
+  const best = [...events].sort((a, b) => score(b) - score(a));
+  // Never something they asked for less of ("Weniger davon").
+  const top = lead ? best.find((x) => !ranked(x._id)?.less) : undefined;
+  const own = places
+    .filter((x) => ((r) => !!r?.pick && PERSONAL.includes(r.reason?.kind ?? ''))(ranked(x._id)))
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, PLACE_PICKS);
+  // Not five of the same, and one card outside their taste once we know it ("Mal was anderes").
+  return { top, picks: pickRail<E | P>([...best.filter((x) => x !== top), ...own], ranked, PICKS_MAX, explore, placeOf) };
+}

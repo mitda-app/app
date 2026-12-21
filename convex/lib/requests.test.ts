@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FOLLOW_UP_MS, followUpOpen, guestGaps, sameName } from './requests.ts';
+import { addNote, firstEvent, FOLLOW_UP_MS, followUpOpen, guestGaps, sameName } from './requests.ts';
 
 const place = (name: string, over: object = {}) => ({ _id: name, cityId: 'c', name, address: 'x', status: 'published', ...over });
 
@@ -27,6 +27,15 @@ test('a request takes more details only from its own address, while it waits, wi
   assert.equal(followUpOpen({ ...row, email: undefined }, '', 2000), false);
   assert.equal(followUpOpen(row, 'a@b.de', 1000 + FOLLOW_UP_MS), false);
   assert.equal(followUpOpen(null, 'a@b.de', 2000), false);
+});
+
+test('a later note keeps the first event and replaces an earlier note', () => {
+  assert.equal(firstEvent(''), undefined);
+  const once = addNote(firstEvent('Sommerfest'), 'Bitte nachmittags anrufen');
+  assert.equal(once, 'Erstes Event: Sommerfest\nBitte nachmittags anrufen');
+  assert.equal(addNote(once, 'Doch lieber Mail'), 'Erstes Event: Sommerfest\nDoch lieber Mail');
+  assert.equal(addNote(undefined, 'Hallo'), 'Hallo');
+  assert.equal(addNote('Alt', 'Neu'), 'Neu');
 });
 
 test('only gaps a guest sees are shown, part-filled hours as hours, each once', () => {

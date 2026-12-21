@@ -11,8 +11,9 @@ import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { action, internalAction, internalMutation, internalQuery, type MutationCtx } from './_generated/server';
+import { action, internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
+import { ask, metered } from './ai';
 import { BROWSER, htmlOf, OSM_RADIUS, PLACE_KINDS, readFailed, readOk } from './finder';
 import { copiesOf, pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { requireAdmin } from './lib/access';
@@ -27,7 +28,7 @@ import { nameMatches } from './lib/osmHours';
 import { tryHit } from './lib/rateLimit';
 import { claude } from './lib/reader';
 import { copy } from './mirror';
-import { errorParts, problemText } from './lib/sourceProblem';
+import { errorParts, isPaused, problemText } from './lib/sourceProblem';
 import { CITY_TZ, DAY, deTime, HOUR, MIN } from './lib/time';
 import { spot as spotV } from './schema';
 import { metersBetween } from '../src/utils/near';
@@ -183,7 +184,7 @@ type Photo = { url: string; author: string; authorUrl: string; storageId?: Id<'_
 type Panel = { key: string; name: string; lat: number; lng: number; category?: string; address?: string; plus?: string; website?: string; phone?: string; hours?: string[]; closed?: boolean; photos?: Photo[]; photo?: Photo };
 
 const PHOTO_PICKS = 4; // the photos a "Neuer Place" card offers to pick from
-const PHOTO_PROMPT = `You are given numbered photos that people posted of one venue (a bar, club, café, restaurant, cinema or stage) on a map service. Pick the photos that best show a guest what this place is like, for the venue's card in an app that tells people where to go tonight.
+const PHOTO_PROMPT = `You are given numbered photos of one venue (a bar, club, café, restaurant, cinema or stage), posted by people on a map service or shown on its own website. Pick the photos that best show a guest what this place is like, for the venue's card in an app that tells people where to go tonight.
 Best: the place itself, its room and atmosphere from inside, or its front, entrance or beer garden from outside; sharp, well lit, wide enough to recognise the place; the kind of place it is (a bar's counter, a club's floor, a cinema's hall, a stage).
 Never pick: a photo where a person is the subject or faces can be recognised close up; a menu, price list, flyer, poster, sign, receipt or screenshot; a logo; a single dish or drink close up (only if nothing else shows a café or restaurant); toilets, car parks or streets where the venue cannot be told; blurry, dark, tilted or heavily filtered photos.
 Answer the numbers of up to ${PHOTO_PICKS} acceptable photos, best first. When none is acceptable, answer an empty list.`;
@@ -191,22 +192,24 @@ const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'array', item
 
 /**
  * The photos to offer for a place, best first: the model's picks of the panel's photos (small copies, `=w512`). Without
- * a model (no key, an error) the first ones, in Maps' order, and the error for the admins; none from the model: none fits.
+ * a model (no key, an error) the first ones, in Maps' order, and the error for the admins (none for our own stop, `isPaused`);
+ * none from the model: none fits. `small`: the address of a small copy; a Place's own website has none, so there
+ * `maxBytes` keeps the pictures in memory few (convex/draftPage.ts).
  */
-async function bestPhotos(name: string, photos: Photo[]): Promise<{ photos: Photo[]; error?: string }> {
+export async function bestPhotos<T extends { url: string }>(ctx: ActionCtx, name: string, photos: T[], small = (url: string) => sized(url, 512, 384), maxBytes?: number): Promise<{ photos: T[]; error?: string }> {
   if (photos.length === 0) return { photos: [] };
   try {
-    const parts = await Promise.all(photos.map((p) => picture(sized(p.url, 512, 384))));
+    const parts = await Promise.all(photos.map((p) => picture(small(p.url), maxBytes)));
     const shown = photos.filter((_, i) => parts[i].length > 0);
     if (shown.length === 0) return { photos: [], error: 'Keins der Fotos ließ sich laden' };
     const input = [{ type: 'text' as const, text: `Venue: ${name}` }, ...parts.filter((x) => x.length > 0).flatMap((x, i) => [{ type: 'text' as const, text: `Photo ${i}:` }, ...x])];
-    const { best } = await claude<{ best?: unknown }>('photos', PHOTO_PROMPT, input, PHOTO_SCHEMA);
+    const { best } = await claude<{ best?: unknown }>('photos', PHOTO_PROMPT, input, PHOTO_SCHEMA, { meter: metered(ctx) });
     const picks = [...new Set(Array.isArray(best) ? best : [])].filter((i): i is number => Number.isInteger(i) && i >= 0 && i < shown.length);
     return { photos: picks.slice(0, PHOTO_PICKS).map((i) => shown[i]) };
   } catch (e) {
     console.warn(`maps: photos of "${name}" not judged`, e);
     const { code, detail } = errorParts(e);
-    return { photos: photos.slice(0, PHOTO_PICKS), error: problemText(code, detail) };
+    return { photos: photos.slice(0, PHOTO_PICKS), error: isPaused(e) ? undefined : problemText(code, detail) };
   }
 }
 
@@ -240,7 +243,7 @@ export const lookup = internalAction({
     let photos: Photo[] = [];
     if (panel?.photos?.length && nameMatches(panel.name, name)) {
       await ctx.runMutation(internal.finder.working, { sourceId, step: 'photos', name, keep: true });
-      ({ photos, error: photoError } = await bestPhotos(name, panel.photos));
+      ({ photos, error: photoError } = await bestPhotos(ctx, name, panel.photos));
     }
     // A place not ours yet: its card offers the photos, so each is copied now (a place of ours gets the best one, copied
     // when it takes it, `fillPlace`).
@@ -412,7 +415,7 @@ const SITE_SCHEMA = { type: 'object', properties: { name: { type: 'string' }, ad
 const fold = (s: string) => s.toLowerCase().replace(/\s+/g, ' ');
 
 /** The panel Maps shows for a link (a share link is followed to the place's address) or for a name in the city. */
-async function fromMaps(input: string, url: URL | null, near: { lat: number; lng: number }, city: string): Promise<Prefill> {
+async function fromMaps(ctx: ActionCtx, input: string, url: URL | null, near: { lat: number; lng: number }, city: string): Promise<Prefill> {
   let link = url && mapsLinkParts(url.href);
   if (url && !link) {
     const res = await fetch(url.href, { redirect: 'follow', signal: AbortSignal.timeout(10_000) }).catch(() => null);
@@ -429,22 +432,23 @@ async function fromMaps(input: string, url: URL | null, near: { lat: number; lng
     throw new ConvexError('maps unavailable');
   }
   if (!panel || (!link?.key && !nameMatches(panel.name, name))) throw new ConvexError('no prefill');
-  const { photos } = await bestPhotos(panel.name, panel.photos ?? []);
+  const { photos } = await bestPhotos(ctx, panel.name, panel.photos ?? []);
   const { spot } = spotOf({ ...panel, photos: undefined, photo: photos[0] }, Date.now());
   const { photos: _, readAt: __, ...rest } = spot;
   return { name: spot.name, address: spot.address, lat: spot.lat, lng: spot.lng, category: spot.category, spot: rest };
 }
 
 /** The venue's own website, read by the model; its hours, picture and events page are read once the place exists (`finder.website`). */
-async function fromSite(url: URL): Promise<Prefill> {
+async function fromSite(ctx: ActionCtx, url: URL): Promise<Prefill> {
   const got = await fetchChecked(url.href, BROWSER).catch(() => null);
   const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
   if (!got || !html) throw new ConvexError('no prefill');
   const text = pageText(html);
   let said: { name?: string; address?: string; kind?: string } = {};
   try {
-    said = await claude<typeof said>('site', SITE_PROMPT, `THIS PAGE: ${got.url}\n\nTEXT:\n${text.slice(0, 30_000)}`, SITE_SCHEMA);
+    said = await ask<typeof said>(ctx, 'site', SITE_PROMPT, `THIS PAGE: ${got.url}\n\nTEXT:\n${text.slice(0, 30_000)}`, SITE_SCHEMA);
   } catch (e) {
+    if (isPaused(e)) throw new ConvexError(errorParts(e).code); // someone waits for it: they hear why
     console.warn('maps: prefill site not read', e);
   }
   // Only what stands on the page: a name or an address the model made up is left out.
@@ -476,6 +480,6 @@ export const prefill = action({
       url = null;
     }
     const maps = !url || /(^|\.)(google\.[a-z.]+|goo\.gl)$/.test(url.hostname);
-    return maps ? fromMaps(input, url, near, city.slice(0, 60)) : fromSite(url!);
+    return maps ? fromMaps(ctx, input, url, near, city.slice(0, 60)) : fromSite(ctx, url!);
   },
 });

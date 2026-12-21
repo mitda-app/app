@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget, useBrand, type icons } from '@/constants/theme';
+import { colors, manageLayout, radius, space, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** `ok`: we have it. `missing`: nobody gave it. `guess`: a source or the model said so, nobody checked. `waiting`: a venue's change waits for review. */
@@ -59,6 +59,8 @@ export function Facts({ children }: { children: ReactNode }) {
  * why it is missing ("Quelle hatte nichts"); it follows the label. `wide`: a row of its own with up to `lines` lines
  * (a description, tags). An `ok` cell is calm; a missing one is as calm and says what a tap does in the action's colour
  * (no dashed outline: owner, 2026-12-13); a guess and a waiting one are outlined.
+ * `foot`: a line under the value, what is still to do or where it came from ("Erst live mit deinem …"). `children`: what
+ * stands in the value's place when words can't say it (pictures to pick from, a few events); `value` is then what is read out.
  * `icon`: a cell that is not a fact somebody fills in (a date, the last change, a result) leads with its own glyph
  * instead of the state's mark, and its state is not read out: the outline alone sets it off.
  */
@@ -72,6 +74,8 @@ export function Fact({
   lines = wide ? 4 : 2,
   open,
   onPress,
+  foot,
+  children,
 }: {
   label: string;
   value: string;
@@ -82,6 +86,8 @@ export function Fact({
   lines?: number;
   open?: boolean;
   onPress?: () => void;
+  foot?: string;
+  children?: ReactNode;
 }) {
   const brand = useBrand();
   const missing = state === 'missing';
@@ -113,14 +119,23 @@ export function Fact({
         {onPress ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
       </View>
       {/* A live value that changes while you look at it cross-fades. */}
-      <Swap id={value}>
-        <ThemedText variant="label" tone={missing && onPress ? 'accent' : 'label'} numberOfLines={lines}>
-          {value}
-        </ThemedText>
-      </Swap>
+      {children ?? (
+        <Swap id={value}>
+          <ThemedText variant="label" tone={missing && onPress ? 'accent' : 'label'} numberOfLines={lines}>
+            {value}
+          </ThemedText>
+        </Swap>
+      )}
+      {foot ? (
+        <Swap id={foot}>
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {foot}
+          </ThemedText>
+        </Swap>
+      ) : null}
     </>
   );
-  const spoken = [label, value, state === 'ok' || icon ? null : t(`manage.facts.state.${state}`), origin].filter(Boolean).join(', ');
+  const spoken = [label, value, state === 'ok' || icon ? null : t(`manage.facts.state.${state}`), origin, foot].filter(Boolean).join(', ');
   if (!onPress) {
     return (
       <View accessible accessibilityLabel={spoken} style={style}>
@@ -141,7 +156,7 @@ export function Diff({ rows }: { rows: { label: string; from: string; to: string
     <View style={{ gap: space.sm }}>
       {rows.map((r) => (
         <View key={r.label} accessible accessibilityLabel={`${r.label}: ${r.from} → ${r.to}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
-          <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexBasis: '25%' }}>
+          <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexBasis: '25%', maxWidth: manageLayout.diffLabel }}>
             {r.label}
           </ThemedText>
           <ThemedText variant="subhead" tone="secondaryLabel" style={{ textDecorationLine: 'line-through' }}>

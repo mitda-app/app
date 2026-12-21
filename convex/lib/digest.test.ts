@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { daysSince, digestLine, stuckFirst, thinDays } from './digest.ts';
 import { DAY } from './time.ts';
 
-const none = { requests: 0, review: 0, placeChanges: 0, awareness: 0, messages: 0, reports: 0, mail: 0 };
+const none = { requests: 0, review: 0, placeChanges: 0, awareness: 0, messages: 0, reports: 0, mail: 0, repairs: 0, guesses: 0 };
 
 test('the line names what waits, who is stuck longest and the thin days', () => {
   assert.equal(

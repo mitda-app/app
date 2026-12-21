@@ -60,20 +60,7 @@ First run, 15 pages, 291 events expected on model-read pages, default model: 223
 
 On Claude (2026-12-21, `listing` on Sonnet 5.6 at effort low, the whole page in one ask), three full runs: 233, 235 and 233 of 291 found, 1 "invented" and 1 dropped each time. Almost all of the misses are the children's shows the prompt tells the reader to leave out (Der Feuervogel 22, Das Mädchen von weither 14, Dornröschen 8, …): the fixtures were labelled with them, so they were moved to `ignore`; without them a run found 236 of 237 (missed: "Adventsflimmern" twice, less the double-counted day below). Other misses in the three runs: "Adventssonntag" (2, in two of the three runs). The "invented" one is the second day of a two-day event, labelled as one. Five Weltecho starts count as wrong: the page says "20:00 Uhr" and "Konzert 20:30", and the reader takes the concert. Haiku 5.5 on the same pages found 70 to 114, varying by run: it stops early on a long page. Sonnet and Opus 5.6 read both long pages at every effort tried (low, medium, high), so pages are not split. A long page takes up to about 4 minutes; an action may run 10.
 
-Claude: Messages API through the official SDK (`@anthropic-ai/sdk`), structured outputs (`output_config.format`; every object in a schema has `additionalProperties: false`, required fields first), adaptive thinking with `output_config.effort`, no `temperature`. Every model call goes through `claude(task, …)` in `convex/lib/reader.ts`, which routes by task (`ROUTES`):
-
-| Task | Model | Effort | Used by |
-|---|---|---|---|
-| `listing` | `claude-sonnet-5-6` | low | `readPage` (a source's page) |
-| `detail` | `claude-haiku-5-5` | medium | `finder.detail` (an event's own page) |
-| `site` | `claude-haiku-5-5` | medium | `finder.website`, `maps.fromSite` |
-| `translate` | `claude-haiku-5-5` | low | announcements, descriptions, drops |
-| `hours` | `claude-haiku-5-5` | low | `descriptions.hours` |
-| `flyer` | `claude-sonnet-5-6` | low | Instagram post pictures (`flyerText`) |
-| `photos` | `claude-sonnet-5-6` | low | best Maps photos (`bestPhotos`) |
-| `draft` | `claude-sonnet-5-6` | medium | "Entwurf schreiben" (German copy people read) |
-
-**Escalation, no router model:** an answer that is cut off (`max_tokens`), refused (`stop_reason: refusal`), not parseable, or fails the caller's own check (`ok`) is asked once more one tier up (Haiku → Sonnet → Opus `claude-opus-5-6`; one step only). The upper answer stands; a refusal or a busy model up there gives back the first usable answer. `ok` is wired where the caller already checks the answer against the page: `readPage` (more than half of the events it said fail `backed`) and `finder.detail` (a ticket link, picture, price, age or "free" it said that `extras` drops). Refusals are handled this way, not by the API's server-side fallback (beta, Sonnet only; Haiku has none). The SDK retries 429, 5xx and timeouts itself (twice, 120 s a try, 420 s for a listing); a failure becomes `ai <status>`, an answer that stays unusable `ai refusal|max_tokens|unreadable`. Rows stored before 1.88.1 may still say `gemini 429`: `lib/sourceProblem.ts` and the Quellen screen read both.
+How the model is asked, which one does what, what it costs, the daily cap and what it learns from corrections: [AI.md](AI.md). Rows stored before 1.88.1 may still say `gemini 429`: `lib/sourceProblem.ts` and the Quellen screen read both. `ai cap` and `ai off` (the day's limit, a switch) are no failed read: the source waits and says so.
 
 Pictures go as base64 image blocks (JPEG, PNG, GIF, WebP only). Claude's limits: 10 MB base64 a picture, 128 MB a request, 600 pictures a request, 8000×8000 px, and over 20 pictures in one request each must stay under a smaller size ("many-image" limit). Ours: 4 MB a picture (`MAX_IMAGE_BYTES`), at most 20 a post and 16 MB a post (`MAX_POST_BASE64`, for memory, as posts are read side by side), Maps photos at 512×384.
 
@@ -135,6 +122,8 @@ Three layers, so nothing is listed twice:
 
 A pair an admin called "nicht dasselbe" is never asked again.
 
+**The model's view** (since 1.90, `judge.run`): this code stays the shortlist; for a `maybe` the model compares both sides, events and places alike, and the card says whether it is one thing, how sure and why. It is advice: nothing is merged or linked without an admin (owner, 2026-12-21). The filled button is the answer it advises. "So bleibt es" says what a yes leaves. No event vectors: the shortlist held every pair of the fixtures it should.
+
 ## What happens to a fact (`finds.takeFact`)
 
 | Our entry | The source says | Result |
@@ -167,13 +156,27 @@ Owner, 2026-11-30: saying no to what a source found must not feel like rejecting
 |---|---|
 | "Nur dieses Event nicht" (or nothing) | The draft goes; its find stays, so this source never brings it again. |
 | "Falsch gelesen, neu lesen" | The draft and its find go, and the source is read again at once: the event comes back fresh. |
-| Anything typed ("keine Krimi-Dinner") | As the first, and the words go on the source's skip list: the model leaves out events of that kind from now on. |
+| Anything typed ("keine Krimi-Dinner") | As the first, and the words become a rule of the source ("Weglassen: …"): events of that kind are left out from now on. |
 
 ### Teaching the reader
 
-Per web source, on its page: **"Hinweise für die KI"** (`sources.notes`, free text) and under it the skip list (`sources.skip`, the newest 20; tap one to take it back). Both are put in front of the page text as the editors' own words, and both are part of the page's hash, so a change makes the next read ask the model again. Saving a source reads it at once. The skip list also holds for what code reads (iCal, JSON-LD, embedded data): a title that contains one of its entries is left out, so "Parkscheine" keeps a shop's parking tickets away.
+Per web source, in its pane: **"Was sie hier gelernt hat"**, one sentence per rule, on or off, learned or written by an admin ([AI.md](AI.md#rules-airules)). They go along with the read of this page, and a changed one has this page read again, no other. What admins corrected here goes along too, and once a week becomes new rules.
+
+A rule **"Weglassen: Parkscheine"** also holds for what code reads (iCal, JSON-LD, embedded data): a title with that word is left out (`leftOut`), so a shop's parking tickets stay away. The free notes and the skip list of before 1.90 (`sources.notes`, `sources.skip`) became such rules (`ai:moveNotes`).
 
 `npx convex run finds:clearRejected` deletes every found draft that was rejected the old way, with its finds, so the sources bring them again (one-off, run 2026-11-30).
+
+## Repair (`convex/repair.ts`, `convex/lib/repair.ts`, tested)
+
+A source whose page is gone, moved or closed to us (`http 404`, `410`, `403`) or lists nothing where it listed events (`no events`) has its site searched for the new page, the second time in a row it fails and then at most every four days (`mayRepair`). Not for Instagram, a CineStar cinema or a paused source.
+
+1. **By code:** the old page (a "not found" page still shows the menu), the start page, and `sitemap.xml` (of an index, the one with the pages). Every link of the same host or one below it is a candidate; imprint, contact, archive and the like are not, nor another source's page or one an admin turned down here. A site whose start page leads to a new address is searched there. The start page itself counts where it lists events. All fetches go through `fetchChecked`; five pages at most, the picked one included.
+2. **One ask** (`repair`) chooses among the links, or none. It says how sure it is and why, in a sentence for admins.
+3. **The proof:** the picked page is read like any source's (`readPage`, with this source's rules). Only when it lists upcoming events is it proposed: the address, how many, three of them (`sources.repair`). One date alone is always "unsicher": it may be a single event's page.
+
+Often the truth is simply that nothing is on (a season is over): then nothing is proposed and nobody hears of it. A proposal waits in the inbox ("Quelle repariert?", `repair.open`), admins get the quiet push. **Only an admin's yes changes the source:** `repair.accept` sets the address and reads it at once (`sources.repaired`: shown on the row for a week, in the pane for good), `repair.dismiss` leaves it, and that page is not proposed again. Both are remembered as decisions about `repair`. A proposal is void as soon as the source reads again or gets another address (`openRepair`). The cap or the switch: searched the next day.
+
+By hand: `npx convex run repair:find '{"sourceId":"…"}'`.
 
 ## Several dates (`convex/lib/dates.ts`, tested)
 
@@ -197,11 +200,24 @@ Owner, 2026-11-30: Instagram is no longer parked; bars and clubs announce most n
 - Not scored on the scoreboard: saved posts would be stored Instagram content. shortcut: no cancellations from an "UPDATE" caption, no line-up from the bio (no dates in it).
 - Errors: `no instagram key`, `instagram <Meta's code>` (110: no such account, or not a professional one; 10: the token lacks a permission; 190: the token is no longer valid).
 
+## The gate
+
+Owner, 2026-12-21 (mock-up `docs/design/mockups/ai-admin.html` §2). Before a found event is taken in, `finder.read` has every new one judged (`judge.gateFacts`, one ask for a read's new events, more only past 40): is the date plausible, is it one event (not a course over several dates, opening hours, a voucher or an ad), is it public, do price, age and kind fit. How it is asked and scored: [AI.md](AI.md#judgements).
+
+- **Code first** (`obvious`): an old year in the title, an end before the start, a start between 2 and 6 at night, a title about opening hours, vouchers or a closed party, prices that contradict each other. No ask is spent on these.
+- **A source that may publish on its own:** nothing in doubt → live as before. A doubt → a draft in "Funde" with the reason. "Fine, I guess" counts as a doubt.
+- **Every other source:** the same word as advice on the draft's card. The admin decides.
+- **Off, over its cap, or failing: everything is as without the gate**, code's part included, and a complete event of such a source goes live unseen. What waits is judged by the next `judge.run`.
+- A date that joins a live event ("Several dates") is not held back: its facts were checked. A draft the source changes is judged anew. A cinema's special screenings are only judged once they wait (their feed is no page).
+- The gate sees the listing, not the event's own page: that one is read afterwards (`finder.detail`).
+
+**"Kategorie".** The same ask says when two categories fit about equally ("Offene Bühne": comedy or music?). A live event with such a guess becomes a card with both as big choices; one tap sets it on every date of the event. At most 5 cards at once, the soonest first (`judge.unsorted`). One that waits for review has the question on its own card. The question is open until a person set, confirmed or edited the categories anywhere (`origins`). The listing's own schema has no field for it: that schema is at the API's limit.
+
 ## Publishing without review
 
 Off for every new source. *Quelle → "Ab jetzt automatisch veröffentlichen"* (`finds.setAuto`, audit log `admin.source.auto.on/off`) is the admin's own decision once a source has proven itself. From then on:
 
-- a **complete** new event (a place, a time, categories) goes live at once; an incomplete one still waits in review;
+- a **complete** new event (a place, a time, categories) goes live at once, unless the gate doubts it ([above](#the-gate)); an incomplete one still waits in review;
 - small corrections (title, end, price, age, ticket link) are applied;
 - **cancellations and starts that move by 30 minutes or more still ask**, because a wrong one sends real people a false notice;
 - what already waits stays in the queue. Switching it off takes effect with the next read.

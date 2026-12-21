@@ -48,7 +48,7 @@ function diffArgs(id, oldArgs, newArgs, breaking, info) {
 
 // Modules only admins call (every function starts with requireAdmin): a break there costs released builds nothing,
 // so it is listed, not refused (docs/tech/ADMIN.md).
-const ADMIN_ONLY = /^(admin|adminContent|inbox|adminSearch|digest|replies):/;
+const ADMIN_ONLY = /^(admin|adminContent|ai|inbox|adminSearch|digest|repair|replies):/;
 
 export function diffApi(baseline, current) {
   const all = [];

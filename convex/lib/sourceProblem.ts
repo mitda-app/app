@@ -9,9 +9,14 @@ export function errorParts(e: unknown): { code: string; detail?: string } {
   return { code: code.slice(0, 200), ...(detail && { detail: detail.slice(0, 300) }) };
 }
 
+/** Our own stop, not a failure (docs/tech/AI.md): the day's cap is reached, or an admin switched the model or this task off. */
+export const isPaused = (e: unknown) => ['ai cap', 'ai off'].includes(errorParts(e).code);
+
 const TEXTS: Record<string, string> = {
   unreachable: 'Die Seite ist nicht erreichbar.',
   'no key': 'Der KI-Schlüssel fehlt.',
+  'ai cap': 'Das Tageslimit der KI ist erreicht. Morgen geht es weiter.',
+  'ai off': 'Die KI ist dafür ausgeschaltet.',
   'no events': 'Die Seite zeigt keine Events mehr. Vielleicht wurde sie umgebaut.',
   'no places': 'OpenStreetMap hat keine Places geliefert.',
   'maps off': 'Der Browser für Google Maps ist nicht eingerichtet (MAPS_URL fehlt).',

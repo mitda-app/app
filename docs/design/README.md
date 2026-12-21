@@ -134,7 +134,7 @@ The admin area takes the mould of Mein Place, on a phone and at the desk (mock-u
 10. **A sheet with a field or a choice is the editor sheet** (`RouteSheet`), with one filled button that says what happens, also for a rejection. A sheet that is a list of ways on stays a `SheetHost` until it becomes a native menu (2026-12-07, decision 5): closing a route sheet and pushing a page in the same tap race each other.
 11. **"Ist drin."** after a save in the admin area too.
 
-Still open from the mock-ups: Quellen and Schalter in the list-and-pane frame, the six menu sheets as native menus, the Done page after creating a Place account (it carries the invite link), Place-Konten as summary rows, Zahlen's tiles and bars, Nachrichten in the shared frame, the toast with "Zurück" after a decision.
+Still open from the mock-ups: Schalter in the list-and-pane frame (Quellen has it since 1.90, and every list with a pane shows its title as a sentence at the desk), the six menu sheets as native menus, the Done page after creating a Place account (it carries the invite link), Place-Konten as summary rows, Zahlen's tiles and bars, Nachrichten in the shared frame, the toast with "Zurück" after a decision.
 
 ## Owner decisions (2026-12-17, guest side)
 

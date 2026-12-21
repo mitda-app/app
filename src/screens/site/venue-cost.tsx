@@ -239,13 +239,6 @@ export function VenueCost({ onJoin }: { onJoin: () => void }) {
         <Narrow />
       </View>
       <Proof onJoin={onJoin} />
-      <View {...m('reveal', 2)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.lg, rowGap: space.xs }}>
-        {/* shortcut: the names in the display font; a scanned signature (SVG) replaces them once the owner sends one. */}
-        <ThemedText variant="displaySmall">{t('site.venues.cost.sign')}</ThemedText>
-        <ThemedText tone="secondaryLabel" style={[brandBody, { flexShrink: 1 }]}>
-          {t('site.venues.cost.signLine')}
-        </ThemedText>
-      </View>
     </>
   );
 }

@@ -1,9 +1,8 @@
-// The picture for "Ihr Dienstag ist leer. Unsere Gruppen haben Zeit." (the start page's venue band, the venue page's
-// hero). An illustration, not a chart: no axis, no numbers, nothing measured. CSS-driven, so the server's HTML plays it.
+// The picture for "Ihr Dienstag ist leer. Unsere Gruppen haben Zeit." (the start page's venue band). An illustration, not a chart: no axis, no numbers, nothing measured. CSS-driven, so the server's HTML plays it.
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, brandSurface, radius, site, siteMotion as sm, sitePoster, siteShell, space } from '@/constants/theme';
+import { brandBodyBold, brandSurface, radius, siteMotion as sm, sitePoster, siteShell, space } from '@/constants/theme';
 import { weekdayName } from '@/utils/format';
 
 import { Css, m } from './motion';
@@ -13,33 +12,25 @@ const w = siteShell.week;
 const WEEK = [1, 5, 2, 2, 5, 6, 3];
 const TUESDAY = 1;
 const group = Array.from({ length: WEEK[TUESDAY] }, (_, i) => i);
-// The venue page's hero puts text and picture side by side from this width on (venues.tsx: the two flex-bases, their
-// gap, the band's padding). There the picture is on screen when the page loads, so the group arrives by the clock.
-const beside = site.wide + site.column + space.xxl + 2 * space.lg;
 
 const CSS = `
 @keyframes mitda-week-in{from{opacity:0;transform:translateY(-${w.drop}px) scale(${w.from})}}
 @supports (animation-timeline:view()){
-[data-m=week],[data-m=week-hero]{view-timeline:--mitda-week block}
+[data-m=week]{view-timeline:--mitda-week block}
 [data-m=week-dot]{animation:mitda-week-in ${sm.pop} both;animation-timeline:--mitda-week}
 ${group.map((d) => `[data-m=week-dot][data-d="${d}"]{animation-range:cover ${w.range.from + d * w.range.step}% cover ${w.range.from + d * w.range.step + w.range.span}%;animation-range:entry calc(100% + ${d * w.gap}px) entry calc(100% + ${d * w.gap + w.span}px)}`).join('')}
-}
-@media (min-width:${beside}px){
-[data-m=week-hero] [data-m=week-dot]{animation:mitda-week-in ${sm.enter}ms ${sm.pop} both}
-${group.map((d) => `[data-m=week-hero] [data-m=week-dot][data-d="${d}"]{animation-delay:${w.wait + d * w.beat}ms}`).join('')}
 }
 `;
 
 /**
  * A venue's week as seven columns with the weekend full and Tuesday empty; a group arrives in Tuesday, one after
- * another, as the picture scrolls into view. On ink. `hero`: at the top of a page, where a wide window shows it at
- * once: there the group arrives by itself after the headline. Reduce Motion (and browsers without scroll timelines):
+ * another, as the picture scrolls into view. On ink.  Reduce Motion (and browsers without scroll timelines):
  * the group is simply there.
  */
-export function EmptyTuesday({ hero }: { hero?: boolean }) {
+export function EmptyTuesday() {
   return (
     <View
-      {...m(hero ? 'week-hero' : 'week')}
+      {...m('week')}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       aria-hidden

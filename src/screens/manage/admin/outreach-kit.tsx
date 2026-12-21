@@ -1,6 +1,6 @@
 // What Akquise's list, pane and sheets share: a row's words, the Place's link, the progress line.
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import type { BadgeSpec } from '@/components/form';
@@ -38,7 +38,7 @@ export function lastLine(p: OutreachPlace, now: number) {
  * A thin line that fills: how many Places have said yes, and a step of the sheet. It runs out to its value on
  * `spring.slow` (as the plan's `Track` does) and glides to each new one. Reduce Motion: it is simply there.
  */
-export function Meter({ value, label }: { value: number; /** Read out with the value; leave out when a sentence beside it says the same. */ label?: string }) {
+export function Meter({ value, label, color, thick }: { value: number; /** Read out with the value; leave out when a sentence beside it says the same. */ label?: string; /** Default: ink. */ color?: ColorValue; thick?: boolean }) {
   const brand = useBrand();
   const fill = useSharedValue(0);
   useEffect(() => {
@@ -51,8 +51,8 @@ export function Meter({ value, label }: { value: number; /** Read out with the v
       accessibilityRole={label ? 'progressbar' : undefined}
       accessibilityLabel={label}
       accessibilityValue={label ? { min: 0, max: 100, now: Math.round(value * 100) } : undefined}
-      style={{ height: space.xs, borderRadius: radius.full, backgroundColor: colors.fill, overflow: 'hidden' }}>
-      <Animated.View style={[{ height: '100%', borderRadius: radius.full, backgroundColor: brand.selected }, run]} />
+      style={{ height: thick ? space.sm : space.xs, borderRadius: radius.full, backgroundColor: colors.fill, overflow: 'hidden' }}>
+      <Animated.View style={[{ height: '100%', borderRadius: radius.full, backgroundColor: color ?? brand.selected }, run]} />
     </View>
   );
 }

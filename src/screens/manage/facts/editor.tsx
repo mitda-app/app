@@ -72,7 +72,7 @@ function Form<C extends CardBase, A extends PatchBase, D>({ card, spec, edit, pa
   const info = card.facts[spec.fact] ?? OK;
   const live = info.state === 'missing' ? undefined : spec.value(card);
   // "Jetzt: Di – Sa 17–1 · Quelle · ungeprüft"
-  const line = [live ? e('now', { value: clip(live) }) : e('nowEmpty'), originOf(card, info), info.state === 'guess' ? t('manage.facts.state.guess') : undefined].filter(Boolean).join(' · ');
+  const line = spec.line?.(card) ?? [live ? e('now', { value: clip(live) }) : e('nowEmpty'), originOf(card, info), info.state === 'guess' ? t('manage.facts.state.guess') : undefined].filter(Boolean).join(' · ');
   const note = state.stale ? (live ? e('changed', { value: clip(live) }) : e('changedEmpty')) : info.state === 'waiting' ? e('waiting') : undefined;
   const bad = edit.bad?.(draft);
   return (

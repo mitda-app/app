@@ -1,7 +1,7 @@
 // robots.txt and sitemap.xml, served by src/app/+middleware.ts (docs/tech/SEO.md).
 
 /** The public pages that are always in the index. */
-export const STATIC_PATHS = ['/hello', '/about', '/for-places', '/get', '/legal/imprint', '/legal/privacy', '/legal/terms', '/legal/partners'];
+export const STATIC_PATHS = ['/hello', '/about', '/partners', '/for-places', '/for-organizers', '/for-brands', '/get', '/legal/imprint', '/legal/privacy', '/legal/terms', '/legal/partners'];
 
 /** Crawl everything a link can reach (link-preview bots need /v/ and /e/), except the dashboard and sign-in. */
 export const robotsTxt = (origin: string) => `User-agent: *\nDisallow: /manage/\nDisallow: /auth/\n\nSitemap: ${origin}/sitemap.xml\n`;

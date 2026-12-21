@@ -38,6 +38,8 @@ Feed cards, share cards, vote options and pushes leave it out on purpose: cards 
 
 - In the event, series and place forms the field sits right after the title, with a placeholder that asks what to expect, for whom, and what's special.
 - **"Entwurf schreiben"** (`descriptions.draft`, managers and admins, rate-limited): the model writes 2–3 sentences from the form's own facts in our voice (BRAND.md's words and address) and fills the field. Events and Places are described by the Redaktion, in the third person, never "wir"/"unser". The style is one block, `STYLE` in `convex/lib/describe.ts` (precise, every sentence a fact, no filler, mood or hype, our words), shared with the summary the finder's model writes for a found event (`SUMMARY_RULE` in `lib/reader.ts`), so the two sound alike. **"Anpassen"** (1.80) beside it opens a sheet: a note for the model (context and wishes; its facts count as given) and four one-tap changes of the text in the field, "Kürzer", "Länger", "Genauer", "Anders formulieren" (`change` and `note` on `descriptions.draft`, both optional, so older builds are untouched). Nothing is invented: only what the form says.
+- **From the Place's own website** ("the page in one go", [MANAGE.md](MANAGE.md#the-page-in-one-go)): the same prompt with the site's text (`site` in `draftInput`), checked with `copiedFrom`; nothing to say or another place's site gives no text.
+- The form sends its `placeId`: the Place's own words and corrections go along, for an account that runs it (`allowDraft`).
 - The venue's profile checklist asks for the place's description.
 - Changing the text notifies nobody (`convex/changes.ts` tracks time, place and cancellation only).
 
@@ -51,4 +53,4 @@ A waiting place description shows old and new text on the place-change card. A t
 
 ## Translation and drafts
 
-`convex/descriptions.ts`: `translate` (internal, scheduled on every change; a series is translated once and the result copied to its dates) and `draft` (20 an hour per venue account). Prompts and checks: `convex/lib/describe.ts`. No model key = no translation and no draft ("Entwurf schreiben" says so), nothing else breaks.
+`convex/descriptions.ts`: `translate` (internal, scheduled on every change; a series is translated once and the result copied to its dates) and `draft` (20 an hour per venue account). Prompts and checks: `convex/lib/describe.ts`. No model key = no translation and no draft ("Entwurf schreiben" says so), nothing else breaks. Over the day's limit or switched off ([AI.md](AI.md#cost)), a draft says which, and a translation is written the next day.

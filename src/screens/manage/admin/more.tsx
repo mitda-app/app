@@ -2,16 +2,20 @@ import { useMutation, useQuery } from 'convex/react';
 import type { Href } from 'expo-router';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { formatDate } from '@/utils/format';
 
 import { Actions, Block, Columns } from '../page';
 import { useRowAction } from './actions';
+import { a, dollars } from './ai/kit';
 import { OsmHours } from './osm-hours';
 import { useOutreach } from './outreach';
 import { AdminScreen, dots, ThumbIcon } from './panes';
@@ -32,6 +36,10 @@ export function AdminMore() {
   const replies = useQuery(api.replies.list, {});
   const house = useQuery(api.adminContent.houseOrganizer, { citySlug: slug });
   const { data: outreach } = useOutreach();
+  const ai = useKept(useQuery(api.ai.overview, { now: queryClock(now, HOUR) }));
+
+  const audience = useQuery(api.audience.latest, { citySlug: slug });
+  const seen = audience?.lines.filter((l) => !l.after);
 
   const next = drops?.filter((d) => d.status === 'scheduled' && d.publishAt > now).sort((a, b) => a.publishAt - b.publishAt)[0];
   const draft = drops?.find((d) => d.status === 'draft');
@@ -44,7 +52,7 @@ export function AdminMore() {
         : t('manage.frame.more.dropNone');
 
   const reading = sources?.filter((s) => s.active) ?? [];
-  const broken = reading.filter((s) => s.error).length;
+  const broken = reading.filter((s) => s.fails > 0).length; // the daily cap leaves a code too, but nothing is broken
   const sourceLine = !sources
     ? t('manage.frame.more.sourcesHint')
     : reading.length === 0
@@ -98,6 +106,13 @@ export function AdminMore() {
 </Block>
             <Block title={t('manage.frame.more.system')}>
 <Section>
+              <ListRow leading={<ThumbIcon icon="ai" />} title={a('title')} subtitle={!ai ? a('rowHint') : ai.on ? a('todayCost', { cost: dollars(ai.today) }) : a('switchedOff')} href={to('ai')} />
+              <ListRow
+                leading={<ThumbIcon icon="group" family="violet" />}
+                title={t('manage.audience.title')}
+                subtitle={seen ? t('manage.audience.rowFits', { count: seen.filter((l) => l.fits).length, all: seen.length }) : t('manage.audience.rowHint')}
+                href={to('audience')}
+              />
               <ListRow leading={<ThumbIcon icon="power" />} title={t('manage.flags.title')} subtitle={t('manage.flags.hubHint')} href={to('flags')} />
             </Section>
 </Block>

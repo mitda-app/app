@@ -2,6 +2,7 @@
 // field: the figure an admin looks at before letting a source publish on its own. Pure, except the two ctx helpers.
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
+import { creatorOf, noteFound } from './note.ts';
 import { MIN } from './time.ts';
 
 /** The tallies on `sources.stats`. `fields`: 'time' = corrected (the source gave it), '+age' = filled in (it left it out). */
@@ -54,17 +55,6 @@ export function tally(s: Stats | undefined, now: number, o: { outcome?: 'live' |
   return out;
 }
 
-/** The source that brought an event, and its find: the earliest find of a source (later ones only watch the event). */
-async function creatorOf(ctx: MutationCtx, eventId: Id<'events'>) {
-  const finds = await ctx.db
-    .query('finds')
-    .withIndex('by_event', (q) => q.eq('eventId', eventId))
-    .take(50);
-  const find = finds.find((f) => f.sourceId && f.fact);
-  const source = find?.sourceId ? await ctx.db.get(find.sourceId) : null;
-  return find && source ? { find, source } : null;
-}
-
 /**
  * Call after an admin saved an event (`before`: as it was). A found draft keeps what was changed on its find until it is
  * approved or discarded (`countFind`); one that went live on its own is counted at once.
@@ -79,10 +69,14 @@ export async function noteEdit(ctx: MutationCtx, before: Doc<'events'>) {
   if (c.find.counted === 'auto') await ctx.db.patch(c.source._id, { stats: tally(c.source.stats, Date.now(), { marks: edits, counted }) });
 }
 
-/** A found event's fate, counted once for the source that brought it: approved, published on its own, or discarded. */
-export async function countFind(ctx: MutationCtx, eventId: Id<'events'>, outcome: 'review' | 'auto' | 'misread' | 'discarded') {
+/**
+ * A found event's fate, counted once for the source that brought it: approved, published on its own, or discarded.
+ * `by`, `why`: the person who decided and their words, for the model's memory (lib/note.ts); nobody did for 'auto'.
+ */
+export async function countFind(ctx: MutationCtx, eventId: Id<'events'>, outcome: 'review' | 'auto' | 'misread' | 'discarded', by?: Id<'users'>, why?: string) {
   const c = await creatorOf(ctx, eventId);
   if (!c || c.find.counted) return;
+  if (by && outcome !== 'auto') await noteFound(ctx, eventId, c, outcome, by, why);
   const live = outcome === 'review' || outcome === 'auto';
   await ctx.db.patch(c.find._id, { counted: live ? outcome : 'no' });
   await ctx.db.patch(c.source._id, { stats: tally(c.source.stats, Date.now(), live ? { outcome: 'live', marks: outcome === 'review' ? c.find.edits : [] } : { outcome }) });

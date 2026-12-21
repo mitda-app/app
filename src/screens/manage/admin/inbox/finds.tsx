@@ -2,11 +2,12 @@
 // after, a possible duplicate as two tiles side by side, something gone, a new place) and a place OpenStreetMap
 // brought. An event a source found is an `event` entry of the inbox (./cards.tsx `Review`).
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Field, Section } from '@/components/form';
 import { Photo } from '@/components/media';
 import { Touchable } from '@/components/touchable';
@@ -16,17 +17,20 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatLong, formatPrice } from '@/utils/format';
+import { formatDate, formatDateTime, formatDayDate, formatLong, formatPrice } from '@/utils/format';
 
 import { PlaceTile, SpotFacts } from '../../facts/place';
-import { Actions, Stub } from '../../page';
+import { Actions, Block, Stub } from '../../page';
 import { ThumbIcon } from '../thumb';
 import { Diff, Tile } from '../../tile';
 import { useRowAction } from '../actions';
-import { dots, type Line } from '../panes';
+import { Dock, dots, PaneHead, type Line } from '../panes';
 import { useDecisions, type Ask as Row } from './decide';
-import { category, Cells, Decide, grow, host, saved, stack, useKeys, web, type Cell, type KindProps } from './kit';
+import { Blocks } from './judged';
+import { category, Cells, Decide, grow, host, KeyLine, saved, stack, useKeys, web, type Cell, type KindProps } from './kit';
+import { Verdict } from './verdict';
 
+const noKeys = () => {};
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const c = (key: string) => t(`manage.inbox.cell.${key}`);
 const PICTURE = 2; // width / height of a found place's photo
@@ -65,14 +69,14 @@ type Side = { title: string; who: string; cells: [string, Line][] };
 
 /** The two sides of a "Doppelt?": the source's fact or spot (or our newer entry), and the entry it looks like. Same cells in the same order. */
 function sides(r: Row): Side[] {
-  const event = (e: NonNullable<Row['event']>, who: string): Side => ({ title: e.title, who, cells: [[c('starts'), formatLong(e.startsAt)], [c('place'), e.placeName], [c('price'), formatPrice(e)]] });
+  const event = (e: NonNullable<Row['event']>, who: string): Side => ({ title: e.title, who, cells: [[c('starts'), formatDateTime(e.startsAt)], [c('place'), e.placeName], [c('price'), formatPrice(e)]] });
   const place = (p: NonNullable<Row['place']>, who: string): Side => ({ title: p.name, who, cells: [[c('address'), p.address], [c('kind'), p.categories.map(category).join(' · ')]] });
   const theirs = t('manage.inbox.side.source', { source: r.source?.name ?? '' });
   const [newer, older] = r.source ? [theirs, t('manage.inbox.side.ours')] : [t('manage.inbox.side.newer'), t('manage.inbox.side.older')];
   const a =
     (r.event && event(r.event, newer)) ??
     (r.place && place(r.place, newer)) ??
-    (r.fact && { title: r.fact.title, who: theirs, cells: [[c('starts'), factWhen(r.fact)], [c('place'), r.fact.venue], [c('price'), factPrice(r.fact)]] }) ??
+    (r.fact && { title: r.fact.title, who: theirs, cells: [[c('starts'), r.fact.noTime ? formatDayDate(r.fact.startsAt) : formatDateTime(r.fact.startsAt)], [c('place'), r.fact.venue], [c('price'), factPrice(r.fact)]] }) ??
     (r.spot && { title: r.spot.name, who: theirs, cells: [[c('address'), r.spot.address], [c('kind'), r.spot.category && category(r.spot.category)]] });
   const b = (r.other && event(r.other, older)) ?? (r.otherPlace && place(r.otherPlace, older));
   return [a, b].filter((x): x is Side => !!x);
@@ -96,6 +100,66 @@ function Twins({ r }: { r: Row }) {
         );
       })}
     </View>
+  );
+}
+
+/** "So bleibt es": what a yes leaves (convex/finds.ts `decide`, convex/merge.ts). Ours stays; what the source says else comes in, or is asked about next. */
+function keeps(r: Row) {
+  const source = r.source?.name;
+  if (!source) return t('manage.inbox.verdict.keep.picked');
+  if (!r.other) return t('manage.inbox.verdict.keep.place', { source });
+  if (r.fields.length === 0) return t('manage.inbox.verdict.keep.ours');
+  // What people were told about (a moved start, a cancelled night) always asks, also at a source that publishes on its own.
+  const taken = r.other.review === 'pending' || (r.source!.auto && !r.fields.some((k) => k === 'startsAt' || k === 'cancelled'));
+  return t(`manage.inbox.verdict.keep.${taken ? 'takes' : 'asks'}`, { source, fields: r.fields.map(field).join(', ') });
+}
+
+/**
+ * "Doppelt?": what the KI thinks, the two entries side by side, what a yes leaves, and the answers in the pinned bar.
+ * It never merges by itself (owner, 2026-12-21). The filled button is the answer it advises, so nobody merges two events
+ * it calls different on autopilot; A is always "the same", R always "not".
+ */
+function Duplicate({ r, title, more, reply, onKeys, wide, locked }: { r: Row; title: string; /** Under the two: the draft a no would publish, the ways to both. */ more: ReactNode; reply: (yes: boolean, keepThis?: boolean) => () => void } & Pick<KindProps<'ask'>, 'onKeys' | 'wide' | 'locked'>) {
+  const v = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.verdict.${key}`, options);
+  const same = { label: f(r.source ? 'same' : 'keepOlder'), run: reply(true) };
+  const not = { label: f('notSame'), run: reply(false) };
+  useKeys(onKeys, locked ? null : { approve: same.run, return: not.run });
+  const starts = r.event?.startsAt ?? r.fact?.startsAt;
+  const what = r.kind === 'event' ? 'event' : 'place';
+  const [main, other] = r.verdict?.same === false ? [not, same] : [same, not];
+  return (
+    <Blocks>
+      <PaneHead
+        leading={<ThumbIcon icon="same" />}
+        title={title}
+        line={starts === undefined ? v('two') : v('twoOn', { date: formatDayDate(starts) })}
+        badge={r.urgent ? { label: t('manage.inbox.urgent'), tone: 'wait' } : undefined}
+      />
+      {r.verdict ? (
+        <Block title={v('thinks')}>
+          <Verdict say={v(`${r.verdict.same ? 'same' : 'different'}.${what}`)} {...r.verdict} />
+        </Block>
+      ) : null}
+      <Block title={v('both')}>
+        <Twins r={r} />
+        {more}
+      </Block>
+      <Block title={v('stays')}>
+        <Card>
+          <Cells cells={[{ label: v('oneEntry'), value: keeps(r), wide: true }]} />
+        </Card>
+      </Block>
+      {locked ? null : (
+        <>
+          <Dock main={<Button icon={main === same ? 'check' : undefined} label={main.label} onPress={main.run} />}>
+            {/* Two entries of ours are merged: the admin says which one stays. */}
+            {r.source ? null : <Button variant="tonal" label={f('keepNewer')} onPress={reply(true, true)} />}
+            <Button variant="tonal" label={other.label} onPress={other.run} />
+          </Dock>
+          <KeyLine wide={wide} keys={[['approve', same.label], ['return', not.label]]} />
+        </>
+      )}
+    </Blocks>
   );
 }
 
@@ -142,14 +206,15 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
 }
 
 /** One question of a source: what it is about, both sides where two things are compared, and the answers. */
-export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
+export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>) {
   const router = useRouter();
   const run = useRowAction();
   // The answer has its own guard: a photo pick still in flight would otherwise drop it after the card moved on.
   const close = useRowAction();
   const { answer, pickPhoto } = useDecisions();
   const r = entry.card;
-  useKeys(onKeys, null); // every question has its own two answers; none of them is "approve"
+  // "Doppelt?" sets keys of its own (`Duplicate`); every other question has its two answers, none of them "approve".
+  useKeys(r.ask === 'duplicate' ? noKeys : onKeys, null);
   // The model's draft of a found event (its own words, docs/tech/DESCRIPTIONS.md): the admin may change it, and it goes
   // live only with the answer that makes the event ('new': yes; a source's 'duplicate': "not the same").
   const draft = r.kind === 'event' && r.fact?.description != null && (r.ask === 'new' || (r.ask === 'duplicate' && !!r.source));
@@ -179,13 +244,6 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
         <>
           {yes('add')}
           {no('skip')}
-        </>
-      ) : r.ask === 'duplicate' ? (
-        <>
-          {/* Two entries of ours are merged: the admin says which one stays. */}
-          {r.source ? yes('same') : yes('keepOlder')}
-          {r.source ? null : <Button variant="plain" icon="check" label={f('keepNewer')} style={grow} onPress={reply(true, true)} />}
-          {no('notSame')}
         </>
       ) : r.kind === 'place' ? (
         <>
@@ -219,19 +277,23 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
 
   if (r.ask === 'duplicate') {
     return (
-      <View style={stack}>
-        <View style={{ paddingHorizontal: space.xs, gap: space.xxs }}>
-          <ThemedText variant="headline" accessibilityRole="header" aria-level={3}>
-            {dots(r.urgent && t('manage.inbox.urgent'), what)}
-          </ThemedText>
-          {r.source ? null : quiet(f('ours'))}
-        </View>
-        <Twins r={r} />
-        {draftCell}
-        {links}
-        {answers}
+      <>
+        <Duplicate
+          r={r}
+          title={name}
+          more={
+            <>
+              {draftCell ? <Card>{draftCell}</Card> : null}
+              {links}
+            </>
+          }
+          reply={reply}
+          onKeys={onKeys}
+          wide={wide}
+          locked={locked}
+        />
         {draftSheet}
-      </View>
+      </>
     );
   }
   return (

@@ -5,6 +5,6 @@ import { useOrg } from '@/screens/manage/venue/shell';
 
 export default function ManageSeriesNewRoute() {
   const org = useOrg();
-  const { title, placeId } = useLocalSearchParams<{ title?: string; placeId?: string }>();
-  return <ManageSeries org={org} title={title} placeId={placeId} />;
+  const { title, placeId, placeName } = useLocalSearchParams<{ title?: string; placeId?: string; placeName?: string }>();
+  return <ManageSeries org={org} title={title} placeId={placeId} placeName={placeName} />;
 }

@@ -10,8 +10,9 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { GUIDE_MAX_ITEMS, GUIDE_MIN_LIVE } from '@convex/lib/guides';
 import { DAY } from '@convex/lib/time';
+import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, ListRow, Section, useLeaveGuard, type BadgeSpec } from '@/components/form';
+import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
 import { Photo } from '@/components/media';
 import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
@@ -19,19 +20,22 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { control, radius, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { errorCode, errorKey, errorText } from '@/utils/manage-error';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
-import { AddRow, DangerButton, NotFound, Submit as InlineSubmit } from '../page';
+import { AddRow, Block, DangerButton, NotFound, Submit as InlineSubmit } from '../page';
 import { useRowAction } from './actions';
+import { IdeaPane, IdeaRows, ThinPane } from './guide-ideas';
 import { authorPath, isStale, moved, paneOf } from './guides-model';
-import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, useWide, type PaneProps } from './panes';
-import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
+import { AdminScreen, dots, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, useWide, type PaneProps } from './panes';
+import { Candidates, keyOf, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Lists = FunctionReturnType<typeof api.guides.adminList>;
 type Author = Lists['authors'][number];
@@ -48,7 +52,6 @@ const g = (key: string, options?: Record<string, unknown>) => t(`manage.more.gui
 const errorOf = (e: unknown) => g(`error.${errorKey(errorCode(e))}`, { defaultValue: errorText(e) });
 
 const STATE_ICON = { draft: 'edit', published: 'check' } as const;
-const statusBadge = (status: Status): BadgeSpec => ({ label: g(`status.${status}`), tone: 'muted' });
 const padded = { padding: space.lg, gap: space.md } as const;
 
 /** An author's portrait at a row's leading size, the shape of `ThumbIcon` (which stands in when there is none). */
@@ -335,7 +338,10 @@ function GuidesPane({ id, swap, done }: PaneProps) {
   const { slug } = useCity();
   const lists = useQuery(api.guides.adminList, { citySlug: slug });
   const guide = useQuery(api.guides.adminGet, pane.kind === 'guide' && !isNew ? { guideId: pane.id as Id<'guides'>, now } : 'skip');
+  const thin = useQuery(api.guideIdeas.list, pane.kind === 'thin' ? { citySlug: slug, now: queryClock(now) } : 'skip');
   const back = () => done(true);
+  if (pane.kind === 'idea') return <IdeaPane id={pane.id} swap={swap} done={done} />;
+  if (pane.kind === 'thin') return <ThinPane theme={pane.id} data={thin} onBack={back} />;
   if (!lists || (pane.kind === 'guide' && !isNew && guide === undefined)) return <ListSkeleton rows={4} thumb={false} />;
   if (pane.kind === 'author') {
     const author = lists.authors.find((a) => a._id === pane.id);
@@ -352,50 +358,58 @@ function GuideRows({ guides, selected, open }: { guides: Row[]; selected?: strin
   const [now] = useState(() => Date.now());
   const { shown, rest, more } = useShown(guides);
   return (
-    <Section title={g('title')}>
-      {shown.map((row, i) => {
-        const stale = isStale(row, now);
-        return (
-          <StaggerRow key={row._id} index={i}>
-            <ItemRow
-              thumb={<ThumbIcon icon={stale ? 'warning' : STATE_ICON[row.status]} />}
-              title={row.title}
-              subtitle={dots(row.authorName, g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) }))}
-              badges={[statusBadge(row.status), stale && { label: g('staleBadge'), tone: 'default' }]}
-              trailing={<PickCount count={row.itemCount} max={GUIDE_MAX_ITEMS} label={g('entries')} spoken={g('entriesOf', { count: row.itemCount, max: GUIDE_MAX_ITEMS })} />}
-              selected={row._id === selected}
-              onPress={() => open(row._id)}
-            />
-          </StaggerRow>
-        );
-      })}
-      {/* Only while rows wait: an empty child would still get the section's hairline. */}
-      {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-    </Section>
+    <Block title={g('ours')}>
+      <Section>
+        {shown.map((row, i) => {
+          const stale = isStale(row, now);
+          return (
+            <StaggerRow key={row._id} index={i}>
+              <ListRow
+                leading={<ThumbIcon icon="list" />}
+                title={row.title}
+                subtitle={dots(row.authorName, row.status === 'draft' ? g('entryCount', { count: row.itemCount }) : g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) }))}
+                trailing={stale ? <Badge label={g('staleBadge')} family="orange" /> : row.status === 'published' ? <Badge label={g('live')} family="green" /> : <Badge label={g('draft')} />}
+                accessory={null}
+                selected={row._id === selected}
+                onPress={() => open(row._id)}
+              />
+            </StaggerRow>
+          );
+        })}
+        {/* Only while rows wait: an empty child would still get the section's hairline. */}
+        {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
+      </Section>
+    </Block>
   );
 }
 
 function List({ initial }: { initial?: string }) {
   const { selected, open, swap, done } = useSelection(initial, path);
   const { slug } = useCity();
+  const [now] = useState(() => queryClock());
   const lists = useQuery(api.guides.adminList, { citySlug: slug });
+  const ideas = useKept(useQuery(api.guideIdeas.list, { citySlug: slug, now }), slug);
   return (
     <AdminScreen
       title={g('title')}
       section="guides"
+      line={ideas?.ideas.length ? g('suggestedLine', { count: ideas.ideas.length }) : undefined}
       add={{ label: g('new'), onPress: () => open('new') }}
       detail={selected ? <GuidesPane key={selected} id={selected} swap={swap} done={done} /> : null}>
-      {!lists ? (
+      {!lists || !ideas ? (
         <ListSkeleton rows={4} />
       ) : (
         <>
+          <IdeaRows data={ideas} selected={selected} open={open} />
           {lists.guides.length === 0 ? <Message icon="calm-blob" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} /> : <GuideRows guides={lists.guides} selected={selected} open={open} />}
-          <Section title={g('authors')} footer={lists.authors.some((a) => a.house) ? undefined : g('houseLater')}>
-            {lists.authors.map((a) => (
-              <ListRow key={a._id} leading={<Portrait uri={a.image} />} title={a.name} subtitle={a.house ? g('houseRole') : a.role} selected={selected === authorPath(a._id)} onPress={() => open(authorPath(a._id))} />
-            ))}
-            <AddRow label={g('newAuthor')} onPress={() => open(authorPath('new'))} />
-          </Section>
+          <Block title={g('authors')}>
+            <Section footer={lists.authors.some((a) => a.house) ? undefined : g('houseLater')}>
+              {lists.authors.map((a) => (
+                <ListRow key={a._id} leading={<Portrait uri={a.image} />} title={a.name} subtitle={a.house ? g('houseRole') : a.role} selected={selected === authorPath(a._id)} onPress={() => open(authorPath(a._id))} />
+              ))}
+              <AddRow label={g('newAuthor')} onPress={() => open(authorPath('new'))} />
+            </Section>
+          </Block>
         </>
       )}
     </AdminScreen>
@@ -405,6 +419,6 @@ function List({ initial }: { initial?: string }) {
 /** /manage/admin/guides (+ /manage/admin/guides/<id|new|author-<id|new>>): the curated lists, their authors and both editors. */
 export function AdminGuides({ selected }: { selected?: string }) {
   const pane = selected ? paneOf(selected) : undefined;
-  const title = pane?.kind === 'author' ? g(pane.id === 'new' ? 'newAuthor' : 'editAuthor') : g(selected === 'new' ? 'new' : 'edit');
+  const title = pane?.kind === 'idea' || pane?.kind === 'thin' ? g('idea.title') : pane?.kind === 'author' ? g(pane.id === 'new' ? 'newAuthor' : 'editAuthor') : g(selected === 'new' ? 'new' : 'edit');
   return <ListOrDetail selected={selected} path={path} section="guides" title={title} pane={GuidesPane} list={<List initial={selected} />} />;
 }

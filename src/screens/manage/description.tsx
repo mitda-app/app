@@ -1,6 +1,6 @@
 // "Worum geht's?" (docs/tech/DESCRIPTIONS.md): the description field of the event, series and place forms, with
 // "Entwurf schreiben" under it. One component, so every form writes it the same way.
-import { useAction } from 'convex/react';
+import { useAction, useQuery } from 'convex/react';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -15,13 +15,15 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
-import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+
+import { useSuggestRun } from './suggest/run';
 
 /** What the draft is written from: the form's own facts, nothing else (descriptions.draft). */
 export type DraftFacts = {
   kind: 'event' | 'place';
+  placeId?: string; // whose words go along (convex/descriptions.ts)
   title: string;
   categories: string[];
   placeName?: string;
@@ -46,7 +48,8 @@ const a = (key: string, options?: Record<string, unknown>) => t(`manage.content.
  */
 export function DescriptionField({ value, onChange, facts, pending }: { value: string; onChange: (text: string) => void; facts: DraftFacts; pending?: boolean }) {
   const draft = useAction(api.descriptions.draft);
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useSuggestRun();
+  const mine = useQuery(api.manage.myOrganizers); // we call it by its name among ourselves only
   const [note, setNote] = useState<string>(); // set: the "Anpassen" sheet is open
   // What is in the field as typed, for the draft's answer: typed on while it was writing, that text is not lost unasked.
   const typed = useRef(value);
@@ -88,8 +91,8 @@ export function DescriptionField({ value, onChange, facts, pending }: { value: s
       {note !== undefined ? (
         <RouteSheet onClose={() => setNote(undefined)}>
           <Sheet title={a('adjustTitle')} status={{ text: error ?? (busy ? a('writing') : undefined), error: !!error }} actions={<Button label={a('draft')} busy={busy} onPress={() => write()} />}>
-            <Section footer={a('noteHint')}>
-              <Field label={a('note')} value={note} onChangeText={setNote} placeholder={a('notePlaceholder')} multiline maxLength={500} />
+            <Section footer={a(mine?.isAdmin ? 'noteHint' : 'noteHintVenue')}>
+              <Field label={a(mine?.isAdmin ? 'note' : 'noteVenue')} value={note} onChangeText={setNote} placeholder={a('notePlaceholder')} multiline maxLength={500} />
             </Section>
             {/* Ways to change a text that is there; an empty field only gets a draft. */}
             {value.trim() ? (

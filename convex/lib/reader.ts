@@ -5,6 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { STYLE } from './describe.ts';
 import { env } from './env.ts';
 import { backed, dataEvents, EVENT_CATEGORIES, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, readFacts, type Fact, type Read } from './extract.ts';
+import type { Memory } from './memory.ts';
 import { CITY_TZ } from './time.ts';
 
 export const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
@@ -24,8 +25,11 @@ export const SHARED_RULES = `- priceMin/priceMax in euros (door price and presal
 - ticketUrl: the address of the link where tickets for this event are bought or reserved ("Tickets", "Karten", "VVK", "Vorverkauf", a ticket shop), copied exactly. Leave it out when there is none.
 - image: the address of this event's own picture (its poster, flyer or photo), copied exactly from a ![…](address). Never a logo, an icon, a sponsor, or a picture that stands for the whole site or for another event. Leave it out when unsure.`;
 
+// What each category means, for every prompt that sorts (the gate's too, lib/judge.ts).
+export const CATEGORY_MEANINGS = `music: a concert, live music. party: a DJ or club night, a New Year's Eve party. festival: a town or street festival, a festival of several days. theater: a play, ballet, opera, puppet theatre. comedy: stand-up, Kabarett. show: a musical, an ice show, circus, magic, a live podcast or true-crime show. talk: a reading, a lecture, a panel. film: a screening, also a concert or opera shown in a cinema. museum: an exhibition, an opening, a guided tour. food: a brunch, a buffet, a tasting, a street-food night, a restaurant's special. quiz: a pub quiz. games: a board-game or card night, darts, karaoke. play: bowling, laser tag, an escape room, minigolf. sport: a match, a run, a tournament, public viewing of one. park: a hike, a walk, something outdoors that is none of the others. workshop: a one-off course or workshop. market: a flea market, a Christmas market, a fair.`;
+
 // Categories are a judgement, not a fact: always given, so a found event never waits for an admin only to be sorted.
-export const CATEGORY_RULE = `- categories: your own judgement, the one exception to "only what the text states": 1 to 3 of ${EVENT_CATEGORIES.join(', ')} that say best what this event is, from its title and what the text says about it. Always give at least one, the closest fit, and a second or third only when the event really is that too. music: a concert, live music. party: a DJ or club night, a New Year's Eve party. festival: a town or street festival, a festival of several days. theater: a play, ballet, opera, puppet theatre. comedy: stand-up, Kabarett. show: a musical, an ice show, circus, magic, a live podcast or true-crime show. talk: a reading, a lecture, a panel. film: a screening, also a concert or opera shown in a cinema. museum: an exhibition, an opening, a guided tour. food: a brunch, a buffet, a tasting, a street-food night, a restaurant's special. quiz: a pub quiz. games: a board-game or card night, darts, karaoke. play: bowling, laser tag, an escape room, minigolf. sport: a match, a run, a tournament, public viewing of one. park: a hike, a walk, something outdoors that is none of the others. workshop: a one-off course or workshop. market: a flea market, a Christmas market, a fair.`;
+export const CATEGORY_RULE = `- categories: your own judgement, the one exception to "only what the text states": 1 to 3 of ${EVENT_CATEGORIES.join(', ')} that say best what this event is, from its title and what the text says about it. Always give at least one, the closest fit, and a second or third only when the event really is that too. ${CATEGORY_MEANINGS}`;
 
 // The title's two parts (lib/subtitle.ts): code takes them only when both stand in the title and together make it up.
 export const NAME_RULE = `- name and subtitle: the parts of the title, for a title that is two things in one: the event's own name, and a second part (a label before it like "Familienkino:" or "LIVE:", or a tagline, description, tour or edition after it). name: the short name people would call it by. subtitle: the rest. Both copied character for character from the title: no word added, changed or left out, only the separator between them (":", "-", "|") and a date fall away. "Good Feeling - Die 2010er Party": name "Good Feeling", subtitle "Die 2010er Party". "Familienkino: Wildwood": name "Wildwood", subtitle "Familienkino". When the title is one name ("Rock - Pop Night", "Tatort: Chemnitz"), name is the whole title and subtitle is left out.`;
@@ -101,13 +105,35 @@ export const ROUTES = {
   flyer: { model: TIERS[1], effort: 'low', maxTokens: 8_000 }, // the text on a post's pictures
   photos: { model: TIERS[1], effort: 'low', maxTokens: 2_000 },
   draft: { model: TIERS[1], effort: 'medium', maxTokens: 4_000 }, // German copy that people read
+  gate: { model: TIERS[0], effort: 'medium', maxTokens: 24_000 }, // found events before they go live, up to 40 at once (convex/judge.ts)
+  duplicates: { model: TIERS[0], effort: 'medium', maxTokens: 8_000 }, // is a "Doppelt?" one thing (convex/judge.ts)
+  repair: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // which link of a site is its new events page (convex/repair.ts)
+  post: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // the Place's own post, story and WhatsApp text (convex/posts.ts)
+  guides: { model: TIERS[1], effort: 'low', maxTokens: 8_000 }, // which themes of our data make a list, and its words (convex/guideIdeas.ts)
+  audience: { model: TIERS[1], effort: 'low', maxTokens: 8_000 }, // what six made-up people would miss in their top five (convex/audience.ts)
+  rules: { model: TIERS[2], effort: 'medium', maxTokens: 8_000 }, // corrections into rules (convex/ai.ts `learn`): a few asks a week, all judgement
 } satisfies Record<string, { model: string; effort: Effort; maxTokens: number; timeoutMs?: number }>;
 export type Task = keyof typeof ROUTES;
 // unset: the task's own model and effort, 120 s a try (scripts/reader-check.mjs sets them to compare)
 export type Model = { model?: string; effort?: Effort; timeoutMs?: number };
 
+/** One ask as the bill has it; `up`: the one a tier up. An ask the API turned down has no tokens. */
+export type Asked = { task: Task; model: string; up: boolean; outcome: string; input: number; output: number; cacheRead: number; cacheWrite: number };
+/** The backend's part in an ask (convex/ai.ts `metered`), handed in: no Convex imports here. `may` throws `ai off` or `ai cap`. */
+export type Meter = { may: (task: Task) => Promise<void>; log: (asked: Asked) => Promise<void> };
+
+function answerOf(res: Anthropic.Message) {
+  if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return { problem: res.stop_reason };
+  const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+  try {
+    return { answer: JSON.parse(text) as unknown };
+  } catch {
+    return { problem: 'unreadable' };
+  }
+}
+
 /** One ask: the parsed answer, or why there is none. Never reads content before the stop reason. */
-async function ask(model: string, effort: Effort, maxTokens: number, system: string, input: string | Anthropic.ContentBlockParam[], schema: object, timeoutMs: number) {
+async function ask(model: string, effort: Effort, maxTokens: number, system: string, input: string | Anthropic.ContentBlockParam[], schema: object, timeoutMs: number, bill: (outcome: string, usage?: Anthropic.Usage) => Promise<void>) {
   // The SDK asks again on 429, 5xx and timeouts (twice, with backoff, minding retry-after).
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: timeoutMs, maxRetries: 2 });
   let res: Anthropic.Message;
@@ -123,33 +149,36 @@ async function ask(model: string, effort: Effort, maxTokens: number, system: str
       })
       .finalMessage();
   } catch (e) {
-    if (e instanceof Anthropic.APIError && e.status) throw new Error(`ai ${e.status}`);
+    const status = e instanceof Anthropic.APIError && e.status;
+    await bill(status ? String(status) : 'error');
+    if (status) throw new Error(`ai ${status}`);
     throw e;
   }
-  if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return { problem: res.stop_reason };
-  const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-  try {
-    return { answer: JSON.parse(text) as unknown };
-  } catch {
-    return { problem: 'unreadable' };
-  }
+  const got = answerOf(res);
+  await bill('problem' in got ? got.problem! : 'ok', res.usage); // a refused or cut off answer is paid for too
+  return got;
 }
 
 /**
  * The answer of the task's model in the shape of `schema` (every object `additionalProperties: false`), parsed.
  * `ok`: the caller's own check of the answer. Cut off, refused, unreadable, or failed by `ok`: asked once more one tier
  * up (no router model: the check decides), whose answer stands; a refusal there falls back to the first usable answer.
- * Throws `no key`, `ai <status>`, `ai refusal|max_tokens|unreadable`.
+ * `meter`: required, so no ask of the backend goes unbilled; null only outside it (scripts, tests). Convex functions ask
+ * through `ask` in convex/ai.ts, which adds the memory. Throws `no key`, `ai off|cap`, `ai <status>`, `ai refusal|max_tokens|unreadable`.
  */
-export async function claude<T = unknown>(task: Task, system: string, input: string | Anthropic.ContentBlockParam[], schema: object, { ok, ...use }: Model & { ok?: (answer: T) => boolean } = {}): Promise<T> {
+export async function claude<T = unknown>(task: Task, system: string, input: string | Anthropic.ContentBlockParam[], schema: object, { ok, meter, ...use }: Model & { meter: Meter | null; ok?: (answer: T) => boolean }): Promise<T> {
   if (!env.ANTHROPIC_API_KEY) throw new Error('no key');
+  await meter?.may(task);
   const route: { model: string; effort: Effort; maxTokens: number; timeoutMs?: number } = ROUTES[task];
   const model = use.model ?? route.model;
-  const go = (m: string) => ask(m, use.effort ?? route.effort, route.maxTokens, system, input, schema, use.timeoutMs ?? route.timeoutMs ?? 120_000);
+  const go = (m: string, up = false) =>
+    ask(m, use.effort ?? route.effort, route.maxTokens, system, input, schema, use.timeoutMs ?? route.timeoutMs ?? 120_000, async (outcome, u) =>
+      meter?.log({ task, model: m, up, outcome, input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0 }),
+    );
   const first = await go(model);
   if ('answer' in first && (!ok || ok(first.answer as T))) return first.answer as T;
   const up = TIERS.includes(model) ? TIERS[TIERS.indexOf(model) + 1] : undefined; // a model outside the tiers is not swapped
-  const next = up ? await go(up).catch((e) => ('answer' in first ? first : Promise.reject(e))) : first; // a usable answer outlives a busy upper tier
+  const next = up ? await go(up, true).catch((e) => ('answer' in first ? first : Promise.reject(e))) : first; // a usable answer outlives a busy upper tier
   for (const r of [next, first]) if ('answer' in r) return r.answer as T;
   throw new Error(`ai ${'problem' in next ? next.problem : 'unreadable'}`);
 }
@@ -160,12 +189,13 @@ export type PageRead = { facts: Fact[]; reader: 'ical' | 'jsonld' | 'llm'; dropp
 /**
  * Every event a listing page names, not yet filtered by date or skip list. `today` is the city's date (YYYY-MM-DD).
  * `last`: the hash of the last good read; when the text and the brief are the same, the model is not asked and
- * `unchanged` comes back with no facts.
+ * `unchanged` comes back with no facts. `memory`: what editors changed before (lib/memory.ts). Only its `key`, this
+ * source's own part, is in the hash: a rule for all sources must not have every page read again.
  */
 export async function readPage(
   body: string,
   url: string,
-  { notes, skip, today, last, ...use }: { notes?: string; skip?: string[]; today: string; last?: string } & Model,
+  { notes, skip, today, last, memory, meter = null, ...use }: { notes?: string; skip?: string[]; today: string; last?: string; memory?: Memory; meter?: Meter | null } & Model,
 ): Promise<PageRead> {
   if (isIcal(body)) return { facts: icalEvents(body, CITY_TZ), reader: 'ical', dropped: 0, text: '' };
   const coded = jsonLdEvents(body, CITY_TZ);
@@ -174,14 +204,15 @@ export async function readPage(
   const text = pageText(body);
   // No structured data: the model reads the page, but only when its text changed since the last good read.
   // What the admins told the model about this page (docs/tech/FINDS.md "Teaching the reader"): ours, so it is followed.
-  const brief = [
+  const own = [
     notes && `EDITORS' NOTES about this page (from us, follow them):\n${notes}`,
     skip?.length && `The editors discarded these from this page before. Leave out events of the same kind:\n- ${skip.join('\n- ')}`,
   ]
     .filter(Boolean)
     .join('\n\n');
-  const hash = await sha(READER + brief + text);
+  const hash = await sha(READER + own + (memory?.key ?? '') + text);
   if (hash === last) return { facts: [], reader: 'llm', dropped: 0, text, hash, unchanged: true };
+  const brief = [own, memory?.rules, memory?.seen].filter(Boolean).join('\n\n');
   // The model reads the page with its links and pictures; what it says is checked against the plain text.
   const markup = pageMarkup(body, url).slice(0, MAX_MARKUP);
   const events = (said: { events?: unknown }) => (Array.isArray(said.events) ? (said.events as Read[]) : []);
@@ -190,7 +221,7 @@ export async function readPage(
     const r = events(said);
     return r.filter((x) => !backed(x, text, markup)).length * 2 <= r.length;
   };
-  const reads = events(await claude('listing', PROMPT, `Today is ${today}.\n\n${brief && brief + '\n\n'}TEXT:\n${markup}`, SCHEMA, { ...use, ok }));
+  const reads = events(await claude('listing', PROMPT, `Today is ${today}.\n\n${brief && brief + '\n\n'}TEXT:\n${markup}`, SCHEMA, { ...use, meter, ok }));
   const read = readFacts(reads, text, markup, CITY_TZ, url);
   return { facts: read, reader: 'llm', dropped: reads.length - read.length, text, hash, unbacked: reads.filter((r) => !backed(r, text, markup)) };
 }

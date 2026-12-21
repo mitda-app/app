@@ -8,24 +8,27 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
+import { ask, metered, nextDay } from './ai';
 import { readCinema } from './cinema';
 import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
+import { gateFacts } from './judge';
 import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
 import { PLACE_CATEGORIES } from './lib/categories';
-import { claude, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
+import { MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
 import { saidParts, titleIs } from './lib/subtitle';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
 import { MAPS_READ_HOURS } from './lib/maps';
+import { leftOut, type Memory } from './lib/memory';
 import { tryHit } from './lib/rateLimit';
-import { errorParts, problemText } from './lib/sourceProblem';
-import { fold } from './lib/search';
+import { mayRepair } from './lib/repair';
+import { errorParts, isPaused, problemText } from './lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, localDate, wallClock } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
-import { fact as factV, hours as hoursV, spot as spotV } from './schema';
+import { fact as factV, gate as gateV, guess as guessV, hours as hoursV, spot as spotV } from './schema';
 
 const GAP_MS = 1000; // between two sources: they may share a site. The model's limits are not kept by waiting: `claude` backs off when told
 const OSM_EVERY = 23 * HOUR;
@@ -88,7 +91,7 @@ export async function htmlOf(res: Response) {
   return parts.map((p) => decoder.decode(p, { stream: true })).join('') + decoder.decode();
 }
 
-// --- Claude (`claude`, its routes and the listing's prompt are in lib/reader.ts) ---
+// --- Claude (asked through `ask`, convex/ai.ts; the routes and the listing's prompt are in lib/reader.ts) ---
 
 const DETAIL_PROMPT = `You are given one public event and, if there is one, the text of its own web page. ${PAGE_NOTE}
 Report what the text says about THIS event; the page may also show other events, ignore them. Rules:
@@ -112,14 +115,14 @@ const SPLIT_PROPS = { name: { type: 'string' }, subtitle: { type: 'string' } };
 
 const SUMMARY_SCHEMA = { ...DETAIL_SCHEMA, properties: { ...DETAIL_SCHEMA.properties, summary: { type: 'string' } } };
 
-const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
+export const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
 Report three things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
 - openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
 - kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.`;
 
 export const PLACE_KINDS: string[] = [...PLACE_CATEGORIES];
-const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } }, additionalProperties: false };
+export const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } }, additionalProperties: false };
 
 // --- OpenStreetMap: the places of the night ---
 
@@ -198,12 +201,16 @@ export const read = internalAction({
       // An Instagram account (lib/instagram.ts): its latest posts become the page. The pictures are only read when a
       // post or a caption is new, so an unchanged account costs one call to Meta and none to the model.
       const handle = instagramHandle(s.url ?? '');
+      const memory: Memory = await ctx.runQuery(internal.ai.recall, { task: 'listing', sourceId, placeId: s.placeId });
+      const meter = metered(ctx);
+      // The rules "Weglassen: …"; `s.notes` and `s.skip` are empty once `ai.moveNotes` ran, and hold until then.
+      const leave = [...(memory.skip ?? []), ...(s.skip ?? [])];
       let got: { body: string | null; url: string; seen?: string };
       if (handle) {
         const posts = await instagramPosts(handle, at);
-        const seen = await sha(`ig1:${s.notes ?? ''}|${(s.skip ?? []).join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}`);
+        const seen = await sha(`ig1:${s.notes ?? ''}|${leave.join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}${memory.key}`);
         if (seen === s.hash && !force) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
-        got = { body: postsHtml(posts, await Promise.all(posts.map((p) => flyerText(p.images)))), url: s.url ?? '', seen };
+        got = { body: postsHtml(posts, await Promise.all(posts.map((p) => flyerText(p.images, meter)))), url: s.url ?? '', seen };
       } else {
         const fetched = await page(s.url ?? '');
         got = { body: await htmlOf(fetched.res), url: fetched.url };
@@ -214,18 +221,20 @@ export const read = internalAction({
       // The page's own preview picture is the site's, not an event's: never taken for one (`detail` below).
       const siteImage = handle || isIcal(body) ? undefined : readPreview(body, got.url).image;
       const notes = handle ? [INSTAGRAM_NOTE, s.notes].filter(Boolean).join('\n') : s.notes;
-      const read = await readPage(body, got.url, { notes, skip: s.skip, today: localDate(at, CITY_TZ), last: force || handle ? undefined : s.hash });
+      const read = await readPage(body, got.url, { notes, skip: leave, today: localDate(at, CITY_TZ), last: force || handle ? undefined : s.hash, memory, meter });
       const { facts, reader, dropped, unchanged } = read;
       const hash = got.seen ?? read.hash;
       if (unchanged) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
       // What the admins discarded here by a word ("Parkscheine") also holds for what code reads: a title with that word is left out.
-      const skip = (s.skip ?? []).map(fold);
-      const wanted = uniqueFacts(facts).filter((f) => f.startsAt > at - 6 * HOUR && f.title.length >= 2 && !skip.some((x) => fold(f.title).includes(x)));
+      const wanted = uniqueFacts(facts).filter((f) => f.startsAt > at - 6 * HOUR && f.title.length >= 2 && !leftOut(f.title, leave));
       const upcoming = wanted.filter((f) => f.startsAt < at + AHEAD);
       const taken = upcoming.slice(0, MAX_FACTS);
       // Listed but not taken in (moved past the window, or past the cap): still on the page, so not "Verschwunden".
       const listed = wanted.filter((f) => !taken.includes(f)).map((f) => f.key).slice(0, 2000);
-      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, reader, hash, dropped, later: wanted.length - upcoming.length, listed, siteImage, at });
+      // Before anything goes live: is it one public event, is its date plausible, is its category sure (convex/judge.ts).
+      // A post's words are Meta's and not kept (lib/instagram.ts), so the gate, which quotes, does not see them.
+      const judged = await gateFacts(ctx, s, taken, handle ? '' : read.text || (reader === 'jsonld' ? pageText(body) : ''));
+      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, judged, reader, hash, dropped, later: wanted.length - upcoming.length, listed, siteImage, at });
     } catch (e) {
       console.warn(`finder: ${s.name} failed`, e);
       const { code, detail } = errorParts(e);
@@ -258,6 +267,7 @@ export const detail = internalAction({
     let said: ReturnType<typeof detailFacts> = {};
     let parts: ReturnType<typeof saidParts>; // the title's parts, when the title backs them (lib/subtitle.ts)
     let busy = false;
+    let paused = false; // the cap or a switch: asked again tomorrow, as this read comes only once
     let asked = false; // the model answered: a summary it left out is its own "none", not a failed read
     if (env.ANTHROPIC_API_KEY) {
       try {
@@ -269,12 +279,13 @@ export const detail = internalAction({
           const c = detailFacts(d, text, markup, base);
           return !markup || ![d.ticketUrl && !c.ticketUrl, d.image && !c.image, d.free && !c.isFree, d.ageMin != null && c.ageMin === undefined, (d.priceMin ?? d.priceMax) != null && c.priceMin === undefined && !c.isFree].some(Boolean);
         };
-        const raw = await claude<Detail>('detail', [DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema, { ok });
+        const raw = await ask<Detail>(ctx, 'detail', [DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema, { ok, eventId });
         said = detailFacts(raw, text, markup, base);
         if (split) parts = saidParts(title, raw.name, raw.subtitle);
         asked = true;
       } catch (e) {
         busy = /ai (429|5\d\d)/.test(String(e));
+        paused = isPaused(e);
         console.warn(`finder: detail of "${title}" failed`, e);
       }
     }
@@ -296,7 +307,9 @@ export const detail = internalAction({
       from: { picture: by(image !== said.image || image === own?.image), age: by(own?.ageMin !== undefined), ticketUrl: by(!!own?.ticketUrl), price: by(own?.isFree !== undefined) },
       noText: summarize && asked && !said.description ? (markup ? 'none:ai' : 'none:source') : undefined, // no page of its own: nothing to sum up
     });
-    if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { eventId, title, startsAt, url, creator, not, summarize, split, attempt: attempt + 1 });
+    const again = { eventId, title, startsAt, url, creator, not, summarize, split };
+    if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { ...again, attempt: attempt + 1 });
+    if (paused && startsAt > nextDay()) await ctx.scheduler.runAt(nextDay(), internal.finder.detail, { ...again, attempt });
   },
 });
 
@@ -369,12 +382,12 @@ export const website = internalAction({
     let said: ReturnType<typeof websiteFacts> = {};
     let kind: string | undefined;
     try {
-      const raw = await claude<{ openingHours?: string; eventsUrl?: string; kind?: string }>('site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA);
+      const raw = await ask<{ openingHours?: string; eventsUrl?: string; kind?: string }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId });
       said = websiteFacts(raw, text, markup, got.url);
       kind = PLACE_KINDS.find((k) => k === raw.kind);
       asked = true;
     } catch (e) {
-      if (/ai (429|5\d\d)/.test(String(e))) throw e;
+      if (/ai (429|5\d\d)/.test(String(e)) || isPaused(e)) throw e;
       console.warn(`finder: website of "${name}" not read by the model`, e);
     }
     // A source only for a page that really lists events: it is read every hour from then on.
@@ -403,18 +416,22 @@ export const setWebsite = internalMutation({
       ...(!p.hours && (hours || asked) && { origins: { ...p.origins, hours: hours ? 'ai' : 'none:ai' } }),
     });
     if (image && noPicture) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
-    if (!eventsUrl) return;
-    const sources = await ctx.db
-      .query('sources')
-      .withIndex('by_city', (q) => q.eq('cityId', p.cityId))
-      .take(500);
-    if (sources.some((s) => s.url === eventsUrl || s.placeId === placeId)) return;
-    // Paused never, published never: its events wait in the queue like every other source's (`auto` is the admins' switch).
-    const sourceId = await ctx.db.insert('sources', { cityId: p.cityId, kind: 'web', name: p.name.slice(0, 60), url: eventsUrl, placeId, categories: [], active: true, auto: false, fails: 0 });
-    await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId });
-    await tellAdmins(ctx, `Neue Quelle: ${p.name} zeigt Events auf seiner Seite.`, false);
+    if (eventsUrl) await addSource(ctx, p, eventsUrl);
   },
 });
+
+/** The page where a Place lists its events becomes its source and is read, unless the Place or the page has one. */
+export async function addSource(ctx: MutationCtx, p: Doc<'places'>, url: string) {
+  const sources = await ctx.db
+    .query('sources')
+    .withIndex('by_city', (q) => q.eq('cityId', p.cityId))
+    .take(500);
+  if (sources.some((s) => s.url === url || s.placeId === p._id)) return;
+  // Paused never, published never: its events wait in the queue like every other source's (`auto` is the admins' switch).
+  const sourceId = await ctx.db.insert('sources', { cityId: p.cityId, kind: 'web', name: p.name.slice(0, 60), url, placeId: p._id, categories: [], active: true, auto: false, fails: 0 });
+  await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId });
+  await tellAdmins(ctx, `Neue Quelle: ${p.name} zeigt Events auf seiner Seite.`, false);
+}
 
 export const unchanged = internalMutation({
   args: { sourceId: v.id('sources'), at: v.number() },
@@ -427,10 +444,14 @@ export const unchanged = internalMutation({
 /**
  * A read that went wrong: the source keeps the code and the error's own words for the Quellen screen, and admins hear
  * it in words at once (owner, 2026-12-18: "tell me exactly what went wrong"), when it starts and when the code changes;
- * at most one such push per source an hour.
+ * at most one such push per source an hour. Our own stop (`isPaused`) is no failure: nothing is counted, nobody is told,
+ * the source says why it waits and is read again at the next round.
  */
 export async function readFailed(ctx: MutationCtx, s: Doc<'sources'>, at: number, code: string, detail?: string) {
-  await ctx.db.patch(s._id, { checkedAt: at, fails: s.fails + 1, error: code, errorDetail: detail, work: undefined });
+  if (isPaused(code)) return void (await ctx.db.patch(s._id, { checkedAt: at, work: undefined, ...(s.fails === 0 && { error: code, errorDetail: undefined }) }));
+  const search = mayRepair(s, code, at);
+  await ctx.db.patch(s._id, { checkedAt: at, fails: s.fails + 1, error: code, errorDetail: detail, work: undefined, ...(search && { repairAt: at }) });
+  if (search) await ctx.scheduler.runAfter(0, internal.repair.find, { sourceId: s._id });
   if ((s.fails === 0 || s.error !== code) && (await tryHit(ctx, `source-fail:${s._id}`, 1, HOUR))) await tellAdmins(ctx, `Quelle „${s.name}“: ${problemText(code, detail)}`, true);
 }
 
@@ -463,8 +484,8 @@ export const working = internalMutation({
 });
 
 export const ingest = internalMutation({
-  args: { sourceId: v.id('sources'), facts: v.array(factV), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number() },
-  handler: async (ctx, { sourceId, facts, reader, hash, dropped, later, listed, siteImage, at }) => {
+  args: { sourceId: v.id('sources'), facts: v.array(factV), judged: v.optional(v.array(v.object({ key: v.string(), gate: gateV, category: v.optional(guessV) }))), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number() },
+  handler: async (ctx, { sourceId, facts, judged, reader, hash, dropped, later, listed, siteImage, at }) => {
     const s = await ctx.db.get(sourceId);
     if (!s) return;
     if (facts.length === 0 && (s.count ?? 0) > 0) {
@@ -480,8 +501,9 @@ export const ingest = internalMutation({
     // One object for the whole read: takeFact counts the detail reads it schedules on it, and collects its new events.
     const source = { ...s, siteImage, reader, fresh: [] as { table: 'events'; id: Id<'events'> }[] };
     if (siteImage !== s.siteImage) await ctx.db.patch(sourceId, { siteImage });
+    const words = new Map(judged?.map(({ key, ...word }) => [key, word]));
     for (const f of facts) {
-      const got = await takeFact(ctx, source, f, places);
+      const got = await takeFact(ctx, source, f, places, words.get(f.key));
       asked += Number(got.asked);
       urgent += Number(got.urgent);
       published += Number(got.published);
@@ -490,6 +512,7 @@ export const ingest = internalMutation({
     const gone = facts.length > 0 ? await markGone(ctx, s, at, listed) : { gone: 0, urgent: 0 };
     await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
     const n = asked + gone.gone;
+    if (asked > 0) await ctx.scheduler.runAfter(0, internal.judge.run, {}); // the pairs it asked about, and what the gate did not see
     if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);
     if (published > 0) console.log(`finder: ${s.name} published ${published} on its own`);
   },

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, originOf, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
+import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, originOf, shortUrl, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -50,6 +50,7 @@ test('keys map to inbox actions, never with a modifier', () => {
   assert.equal(keyAction({ key: 'r' }), 'return');
   assert.equal(keyAction({ key: 'e' }), 'edit');
   assert.equal(keyAction({ key: 's' }), 'seen');
+  assert.equal(keyAction({ key: '1' }), 'first');
   assert.equal(keyAction({ key: '?' }), 'help');
   assert.equal(keyAction({ key: 'a', metaKey: true }), null);
   assert.equal(keyAction({ key: 'r', ctrlKey: true }), null);
@@ -116,6 +117,9 @@ test('a swipe is the main decision only where it needs no second look', () => {
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, image: null } }), null); // gaps: the tile names them
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, dates: [{}, {}] } }), null); // several dates: the card says which go
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, dates: [{}] } }), 'approve');
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, gate: { doubt: 'course' } } }), null); // the gate doubts it: its card says why
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, gate: { doubt: null } } }), 'approve');
+  assert.equal(swipeOf({ lane: 'find', kind: 'category', card: {} }), null);
   assert.equal(swipeOf({ lane: 'look', kind: 'event', card: { ...event, image: null } }), 'seen');
   assert.equal(swipeOf({ lane: 'look', kind: 'place', card: {} }), 'seen');
   assert.equal(swipeOf({ lane: 'review', kind: 'awareness', card: {} }), 'awareness');
@@ -140,4 +144,11 @@ test('where an entry comes from: a Place, us by hand, a form, or the source that
   assert.deepEqual(ask(null), { key: 'ours' });
   assert.deepEqual(originOf({ lane: 'find', kind: 'foundPlace', card: {} }), { key: 'osm' });
   assert.equal(originOf({ lane: 'report', kind: 'report', card: {} }), null);
+});
+
+test('shortUrl: an address in a line, beside another of its site only what differs', () => {
+  assert.equal(shortUrl('https://www.haus.de/programm/'), 'haus.de/programm');
+  assert.equal(shortUrl('https://haus.de/veranstaltungen?m=1', 'http://www.haus.de/programm'), '…/veranstaltungen?m=1');
+  assert.equal(shortUrl('https://haus.de/', 'https://haus.de/alt'), '…/');
+  assert.equal(shortUrl('https://neu.de/events', 'https://haus.de/alt'), 'neu.de/events');
 });

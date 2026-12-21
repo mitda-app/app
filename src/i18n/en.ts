@@ -22,6 +22,7 @@ import { en as privacy } from './privacy';
 import { en as report } from './report';
 import { en as konto } from './konto';
 import { en as signIns } from './sign-ins';
+import { en as partners } from './partners';
 import { en as site } from './site';
 import { en as social } from './social';
 import { en as gather } from './gather';
@@ -908,6 +909,7 @@ export const en: Strings = {
   social,
   changes,
   site,
+  partners,
   report,
   privacy,
   visits,

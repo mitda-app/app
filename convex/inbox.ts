@@ -7,6 +7,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
 import { dealOut, eventOut, hideItem, pendingChanges, pendingQueue, placeChangeOut, placeLookOut, placesByCity, requestOut, seriesOut } from './admin';
 import { awarenessQueue } from './awareness';
+import { judgedOf } from './judge';
 import { openReports, reportOut } from './reports';
 import { audit, demote, requireAdmin } from './lib/access';
 import { cached } from './lib/cache';
@@ -179,7 +180,7 @@ export const list = query({
       Promise.all(
         [...groupDates(events, !!withDates).values()].map(async (group) => {
           const e = group[0];
-          const card = { ...(await eventOut(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })) };
+          const card = { ...(await eventOut(ctx, get, e)), ...(await judgedOf(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })) };
           return entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card });
         }),
       ),

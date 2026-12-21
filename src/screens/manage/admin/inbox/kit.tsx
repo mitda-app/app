@@ -23,7 +23,7 @@ import { Dock, type Line } from '../panes';
 import type { Entry, EntryOf } from './decide';
 
 /** What a key press does on the open tile (wide web). Only the keys the tile offers. */
-export type CardKeys = Partial<Record<'approve' | 'return' | 'edit' | 'seen', () => void>>;
+export type CardKeys = Partial<Record<'approve' | 'return' | 'edit' | 'seen' | 'first' | 'second', () => void>>;
 
 export type Props = {
   entry: Entry;

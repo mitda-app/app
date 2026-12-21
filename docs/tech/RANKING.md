@@ -68,6 +68,16 @@ Owner, 2026-12-17. Until 1.61 a Place's personal score only chose the label on i
 - **In "Für dich":** up to two Places next to the events, only for a reason of the viewer's own (their thing, followed, "others also liked"), never for the editorial tier alone: a Place is there every day and would be on the rail every night. On "Heute" only one that is open or opens later. One per place holds across both (an event at a bar and the bar are one). The lead stays an event. A Place on the rail is not on the Places rail again; its long-press menu has "Warum sehe ich das?" like an event's.
 - **Not built:** the server's first page of 30 is still the same for everyone, so a Place that only this viewer would love and that ranks below 30 for all comes up only in "Alle Places". A "Similar places" rail on a Place page from `places.also`.
 
+## Test audience
+
+Owner, 2026-12-21, mock-up `docs/design/mockups/ai-admin.html` §5. Mehr → "Testpublikum" (`/manage/admin/audience`, `src/screens/manage/admin/audience.tsx`): tonight's first five for six made-up people, and one sentence on what feels wrong, with the rows it means marked. Admins only; it changes nothing guests see.
+
+- **The people** (`PEOPLE` in `convex/lib/audience.ts`) are fixed, so two weeks can be compared: Lena 19, Jonas 17 in Mittweida, Aylin 26, Tim 21 (told us nothing), Deniz 27 (starts at 22:00), Greta 45. Each is a `Viewer`: age, interests, traits, a position and a clock. Lena, Jonas, Aylin and Tim are the ones of [SIMULATED_USERS.md](SIMULATED_USERS.md).
+- **The first five** is the feed itself: `frontOf` (`lib/rank.ts`: the lead and "Für dich") is the very function Entdecken renders, over the answers of `feed.list` and `feed.placePage`; after it the evening's other events and the open Places. Worked out in the page, so it is instant and costs nothing.
+- **The sentences** are one ask for all six (`audience.look`, 12 an hour), on "Neu fragen". Code drops a sentence that names rows it was not given or numbers no row has. The last run is kept (`audienceRuns`), and a sentence shows only over the very rows it is about.
+- **Vorher / Nachher:** one signal counts more or less (its exponent at 2 or 0.5, the most and the least the daily fit may give it), or what the fit learned against the first guesses, once there is a fit. "Vorher" is what guests get today. Whether a list got better is the model's word; that it stayed the same is code's.
+- **What it cannot do:** put a weight into effect (`learned` is replaced by the daily fit; the first guesses are in `rank.ts`), or hold what no `Viewer` holds: a car, the last train, a child, a budget in euros. Distance hardly moves events: their factor has three steps (1 km, 5 km), only a Place's is smooth.
+
 ## What the user sees (Entdecken)
 
 The front page (owner, 2026-11-26, replaces the "Nach Zeit / Für dich" switch and the compact rows):

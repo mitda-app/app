@@ -26,6 +26,19 @@ export function checkCoords(lat: number | undefined, lng: number | undefined) {
   }
 }
 
+/**
+ * Where an organizer's event may be: its own places, and any published place of its city (docs/tech/MANAGE.md "Events at
+ * another Place"). `had`: the place the event has already; it stays allowed when it was taken down since.
+ */
+export const canHost = (place: { _id: string; organizerId?: string; cityId: string; status: string }, organizer: { _id: string; cityId: string }, had?: string) =>
+  place.organizerId === organizer._id || (place.cityId === organizer.cityId && (place.status === 'published' || place._id === had));
+
+/**
+ * Whether a place's followers hear of an event there: only when it is by the place's own organizer or by us (`ours`),
+ * never through a third party.
+ */
+export const placeHears = (organizerId: string | undefined, placeOwner: string | undefined, ours: boolean) => ours || !organizerId || organizerId === placeOwner;
+
 export const MAX_RADIUS_M = 3000;
 const MAX_ENTRANCES = 12;
 const ENTRANCE_SLACK_M = 500; // an entrance may lie this far outside the radius (a gate down the road), never across town

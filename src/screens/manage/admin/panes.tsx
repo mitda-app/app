@@ -68,6 +68,8 @@ const HOME = {
   replies: 'more',
   log: 'more',
   sources: 'more',
+  ai: 'more',
+  audience: 'more',
   outreach: 'more',
   campaigns: 'more',
   flags: 'more',
@@ -140,8 +142,8 @@ const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: co
  * the narrow column and the pick gets the room. The frame is centred, and a column alone is no wider than a page
  * (`broad`: a page of columns or figures takes all of it).
  * `section`: the page this is, which says the tab it lives in (none: the search page).
- * A tab's first screen shows its title in the display font, as a sentence, with `line` (what is going on) under it;
- * a pushed screen keeps the bar title (docs/design/README.md, 2026-12-07 decision 2, 2026-12-15 decision 1).
+ * A tab's first screen shows its title in the display font, as a sentence, with `line` (what is going on) under it, and
+ * so does a list with its pane at the desk; a pushed screen keeps the bar title, over the `line` (docs/design/README.md, 2026-12-07 decision 2, 2026-12-15 decision 1).
  * `accessory`: the screen's own control, next to the title in the content or as the first row.
  * `add`: a list's "Neu", the one blue button: in the bar on a phone, by the title at the desk.
  */
@@ -187,6 +189,11 @@ export function AdminScreen({
   // The desk has no bar: its "Neu" sits by the title. The page's one filled button.
   const accessory = add && wide ? <Button icon="add" label={add.label} onPress={add.onPress} /> : own;
   const inContent = root || wide;
+  const status = line ? (
+    <Swap id={line}>
+      <ThemedText tone="secondaryLabel">{line}</ThemedText>
+    </Swap>
+  ) : null;
   const body = (
     <>
       {inContent ? (
@@ -195,17 +202,17 @@ export function AdminScreen({
             {/* The way back is part of the title's line, so it never pushes the page down. */}
             {wide && !root ? <IconButton icon="back" variant="plain" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : up())} /> : null}
             <View style={{ flex: 1 }}>
-              <ScreenTitle accessory={accessory}>{root ? sentence(title) : title}</ScreenTitle>
+              <ScreenTitle accessory={accessory}>{root || detail !== undefined ? sentence(title) : title}</ScreenTitle>
             </View>
           </View>
-          {line ? (
-            <Swap id={line}>
-              <ThemedText tone="secondaryLabel">{line}</ThemedText>
-            </Swap>
-          ) : null}
+          {status}
         </View>
-      ) : accessory ? (
-        <View style={{ flexDirection: 'row' }}>{accessory}</View>
+      ) : status || accessory ? (
+        // Pushed on a phone: the bar has the title, the line leads the content, the page's own control at its end.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          {status ? <View style={{ flex: 1 }}>{status}</View> : null}
+          {accessory}
+        </View>
       ) : null}
       {children}
     </>
@@ -288,7 +295,8 @@ export function Dock({ state, error, main, children }: { state?: string; error?:
   );
   // Every render hands the frame the bar as it is now (a busy button, an error), as `RouteSheet` does with its sheet.
   useLayoutEffect(() => pin?.(bar));
-  useEffect(() => () => pin?.(null), [pin]);
+  // A layout effect too: it clears before the next thing's bar is set, where a late clean-up would take that one away.
+  useLayoutEffect(() => () => pin?.(null), [pin]);
   return pin ? null : bar;
 }
 

@@ -27,15 +27,16 @@ import {
   Danger,
   detailArgs,
   detailsOf,
+  EventPlace,
   EventPresets,
   MoreDetails,
   outcomeOf,
   PickOne,
-  PlaceChips,
   ReviewNotice,
   savedText,
   SkipButton,
   useDirty,
+  useHostPlaces,
   usePlaces,
   WEEKDAYS,
   type Details,
@@ -83,8 +84,8 @@ export function ManageSeriesList({ org }: { org: string }) {
   );
 }
 
-/** Create (`id` unset; `title` / `placeId` carried over from the event form) and edit with the upcoming dates (`id`). */
-export function ManageSeries({ org, id, title, placeId }: { org: string; id?: string; title?: string; placeId?: string }) {
+/** Create (`id` unset; `title` / `placeId` / `placeName` carried over from the event form) and edit with the upcoming dates (`id`). */
+export function ManageSeries({ org, id, title, placeId, placeName }: { org: string; id?: string; title?: string; placeId?: string; placeName?: string }) {
   const router = useRouter();
   const places = usePlaces(org);
   // The device's day decides which date can still be skipped; bucketed so the query stays cached.
@@ -114,10 +115,10 @@ export function ManageSeries({ org, id, title, placeId }: { org: string; id?: st
     );
   }
   // Mounted once the data has loaded, so the fields can start from its values.
-  return <SeriesForm org={org} places={places} data={data ?? undefined} title={title} placeId={placeId} />;
+  return <SeriesForm org={org} places={places} data={data ?? undefined} title={title} placeId={placeId} placeName={placeName} />;
 }
 
-function SeriesForm({ org, places, data, title, placeId }: { org: string; places: Places; data: SeriesData | undefined; title?: string; placeId?: string }) {
+function SeriesForm({ org, places: own, data, title, placeId, placeName }: { org: string; places: Places; data: SeriesData | undefined; title?: string; placeId?: string; placeName?: string }) {
   const router = useRouter();
   const create = useMutation(api.series.create);
   const update = useMutation(api.series.update);
@@ -126,8 +127,9 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
   const [now] = useState(() => Date.now());
   const series = data?.series;
 
+  const [places, setOther] = useHostPlaces(own, data ? { id: data.series.placeId, name: data.placeName } : { id: placeId, name: placeName });
   const [d, setD] = useState<Details>(() => {
-    const base = detailsOf(series, places);
+    const base = detailsOf(series, own);
     return series ? base : { ...base, title: title ?? '', placeId: places.some((p) => p._id === placeId) ? placeId : base.placeId };
   });
   const set = (patch: Partial<Details>) => setD((prev) => ({ ...prev, ...patch }));
@@ -242,6 +244,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
         onChange={(description) => set({ description })}
         facts={{
           kind: 'event',
+          placeId: d.placeId,
           title: d.title,
           categories: d.categories,
           placeName: places.find((p) => p._id === d.placeId)?.name,
@@ -253,7 +256,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
           setting: d.setting,
         }}
       />
-      {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} /> : null}
+      <EventPlace org={org} places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} onOther={setOther} />
       <EventPresets d={d} set={set} />
 
       <Section title={t('manage.content.repeat')} footer={ruleText({ freq, weekday, nth, startTime: startTime === undefined ? '' : toHHMM(startTime) }).replace(/, $/, '')}>

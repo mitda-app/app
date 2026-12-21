@@ -3,10 +3,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkSite, newDescription, placeAges, placeChange, publishState } from './manage.ts';
+import { canHost, checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkSite, newDescription, placeAges, placeChange, placeHears, publishState } from './manage.ts';
 
 const event = { title: ' Quiz  Night ', startsAt: 1000, categories: ['quiz', 'quiz ', ''], isFree: false };
 const deal = { title: 'Pitcher', validWeekdays: [5, 1, 5], ageMin: 18, tiers: [{ minGroupSize: 4, perk: 'Pitcher' }] };
+
+test('an event may be at an own place, or at a published one of the same city', () => {
+  const me = { _id: 'o', cityId: 'c' };
+  const at = (over: object) => ({ _id: 'p', organizerId: 'x', cityId: 'c', status: 'published', ...over });
+  assert.equal(canHost(at({ organizerId: 'o', status: 'hidden' }), me), true);
+  assert.equal(canHost(at({}), me), true);
+  assert.equal(canHost(at({ organizerId: undefined }), me), true);
+  assert.equal(canHost(at({ status: 'hidden' }), me), false);
+  assert.equal(canHost(at({ status: 'hidden' }), me, 'p'), true);
+  assert.equal(canHost(at({ cityId: 'd' }), me, 'p'), false);
+});
+
+test('a third party never reaches a place’s followers', () => {
+  assert.equal(placeHears('o', 'o', false), true);
+  assert.equal(placeHears('o', 'x', false), false);
+  assert.equal(placeHears('o', undefined, false), false);
+  assert.equal(placeHears('house', 'x', true), true);
+  assert.equal(placeHears(undefined, 'x', false), true);
+});
 
 test('events: trimmed, free clears prices, limits hold', () => {
   const ok = checkEvent({ ...event, priceMin: 500, priceMax: 900, ticketUrl: 'https://example.com/t' });

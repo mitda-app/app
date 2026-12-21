@@ -20,6 +20,15 @@ export function followUpOpen(row: { status: string; email?: string; _creationTim
   return !!row && row.status === 'pending' && !!row.email && row.email === email && now - row._creationTime < FOLLOW_UP_MS;
 }
 
+const FIRST_EVENT = 'Erstes Event: ';
+/** The message of an organizer without a Place (`requests.organizer`): the event it wants to post first. */
+export const firstEvent = (title: string) => (title ? FIRST_EVENT + title : undefined);
+/** A note added later (`requests.more`) keeps that first line and replaces the rest. */
+export function addNote(old: string | undefined, note: string) {
+  const [line] = (old ?? '').split('\n');
+  return line.startsWith(FIRST_EVENT) ? `${line}\n${note}` : note;
+}
+
 /** What guests miss on a listed place (the lead flow shows it to its owner): of `placeGaps`, only what a guest sees. */
 export function guestGaps(gaps: readonly { key: string }[]) {
   const seen = { hours: 'hours', hoursDays: 'hours', picture: 'picture', description: 'description' } as Record<string, 'hours' | 'picture' | 'description'>;

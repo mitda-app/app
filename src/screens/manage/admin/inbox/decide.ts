@@ -20,19 +20,29 @@ type Served = Inbox['entries'][number];
 /** A question a source asks (`finds.queue`) and a place OpenStreetMap brought (`finds.foundPlaces`). */
 export type Ask = FunctionReturnType<typeof api.finds.queue>[number];
 export type Spotted = FunctionReturnType<typeof api.finds.foundPlaces>['places'][number];
+/** A live event whose category the KI was not sure of (`judge.unsorted`), and a broken source's new page (`repair.open`). */
+export type Unsorted = FunctionReturnType<typeof api.judge.unsorted>[number];
+export type Repair = FunctionReturnType<typeof api.repair.open>[number];
 type Composed<K extends string, C> = { key: string; lane: 'find'; kind: K; id: string; urgency: number; waitingSince: number | null; due: number | null; title: string; venue: null; claim: null; card: C };
 /**
  * The Funde lane's own entries. They are composed here from the finds queries, not merged into `inbox.list` on the
  * server (convex/finds.ts keeps its queries; the nav badge counts the digest only). Found events are `inbox.list`'s own
  * `event` entries (`isFound` in ./logic.ts).
  */
-export type FindEntry = Composed<'ask', Ask> | Composed<'foundPlace', Spotted>;
+export type FindEntry = Composed<'ask', Ask> | Composed<'foundPlace', Spotted> | Composed<'category', Unsorted> | Composed<'repair', Repair>;
 export type Entry = Served | FindEntry;
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { kind: K }>;
 
 /** The finds as entries of the stream: a question is as urgent as a waiting item with that date; found places are live already and come last. */
-export function findEntries(queue: Ask[], places: Spotted[], now: number): FindEntry[] {
+export function findEntries(queue: Ask[], places: Spotted[], unsorted: Unsorted[], repairs: Repair[], now: number): FindEntry[] {
+  const base = { lane: 'find' as const, venue: null, claim: null };
   return [
+    ...unsorted.map((u) => {
+      const due = u.event.startsAt;
+      return { ...base, key: `find:${u.guess.findId}`, kind: 'category' as const, id: u.guess.findId, urgency: urgency({ lane: 'review', waitingSince: u.askedAt, due }, now), waitingSince: u.askedAt, due, title: u.event.title, card: u };
+    }),
+    // Since when it fails is said by the card; how long the proposal waits is nothing to hurry for.
+    ...repairs.map((r) => ({ ...base, key: `find:${r.sourceId}`, kind: 'repair' as const, id: r.sourceId, urgency: urgency({ lane: 'review', waitingSince: r.failingSince }, now), waitingSince: null, due: null, title: r.name, card: r })),
     ...queue.map((r) => {
       const due = r.event?.startsAt ?? r.fact?.startsAt ?? null;
       const title = r.event?.title ?? r.place?.name ?? r.fix?.name ?? r.spot?.name ?? r.fact?.title ?? '';
@@ -60,14 +70,22 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true }));
   const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
   const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
+  const unsorted = useQuery(api.judge.unsorted, finds ? {} : 'skip');
+  const repairs = useQuery(api.repair.open, finds ? {} : 'skip');
   const claims = useQuery(api.inbox.claims, {});
-  const ready = !!inbox && (!finds || (!!queue && !!places));
+  const ready = !!inbox && (!finds || (!!queue && !!places && !!unsorted && !!repairs));
   // One list: the finds take their place by urgency among the server's entries.
   const all = useMemo<Entry[]>(
-    () => (inbox && (!finds || (queue && places)) ? [...inbox.entries.filter((e) => e.lane !== 'message'), ...findEntries((queue ?? []).slice(0, ASKS), places?.places ?? [], now)].sort((a, b) => b.urgency - a.urgency) : []),
-    [inbox, queue, places, finds, now],
+    () => {
+      if (!ready) return [];
+      const composed = queue && places && unsorted && repairs ? findEntries(queue.slice(0, ASKS), places.places, unsorted, repairs, now) : [];
+      return [...inbox!.entries.filter((e) => e.lane !== 'message'), ...composed].sort((a, b) => b.urgency - a.urgency);
+    },
+    [inbox, queue, places, unsorted, repairs, ready, now],
   );
-  return { ready, inbox, queue, places, all, claims };
+  /** What the sources and the KI ask: every one of them wants an answer. */
+  const questions = queue && unsorted && repairs ? queue.length + unsorted.length + repairs.length : undefined;
+  return { ready, inbox, queue, places, questions, all, claims };
 }
 
 /** A waiting event's dates (convex/lib/dates.ts): every date its card stands for, the entry's own first; [] for anything else. */
@@ -109,6 +127,10 @@ export const useJoined = () =>
 function drop(store: OptimisticLocalStore, gone: (e: Served) => boolean) {
   for (const { args, value } of store.getAllQueries(api.inbox.list)) if (value) store.setQuery(api.inbox.list, args, without(value, gone));
 }
+const dropRepair = (store: OptimisticLocalStore, sourceId: string) => {
+  const open = store.getQuery(api.repair.open, {});
+  if (open) store.setQuery(api.repair.open, {}, open.filter((r) => r.sourceId !== sourceId));
+};
 const dropKey = (store: OptimisticLocalStore, key: string) => drop(store, (e) => e.key === key);
 
 /** The inbox's mutations, each taking its entry out of the list while the server works on it. */
@@ -144,6 +166,8 @@ export function useDecisions() {
       const pick = q?.find((x) => x._id === findId)?.photos.find((p) => p.i === i);
       if (q && pick) s.setQuery(api.finds.queue, {}, q.map((x) => (x._id === findId ? { ...x, picture: pick.url, photos: x.photos.map((p) => ({ ...p, chosen: p.i === i })) } : x)));
     }),
+    acceptRepair: useMutation(api.repair.accept).withOptimisticUpdate((s, a) => dropRepair(s, a.sourceId)),
+    dismissRepair: useMutation(api.repair.dismiss).withOptimisticUpdate((s, a) => dropRepair(s, a.sourceId)),
     checkPlace: useMutation(api.finds.checkPlace).withOptimisticUpdate((s, { findId }) => {
       const q = s.getQuery(api.finds.foundPlaces, {});
       if (q) s.setQuery(api.finds.foundPlaces, {}, { total: q.total - 1, places: q.places.filter((x) => x.findId !== findId) });

@@ -4,6 +4,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
+import { ask, nextDay } from './ai';
 import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
 import { audit, requireAdmin } from './lib/access';
 import { cityBySlug, requireCity } from './lib/city';
@@ -11,7 +12,9 @@ import { activeDeal } from './lib/deals';
 import { DROP_TRANSLATE_PROMPT, DROP_TRANSLATE_SCHEMA, DROP_TTL_MS, checkDrop, checkDropEn, dropIn, dropInput, dropSource, eventOver, mergeDropEn, nextSlot as nextSlotAt } from './lib/drop';
 import { itemDoc, publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
-import { claude } from './lib/reader';
+import { textFixes } from './lib/memory';
+import { note } from './lib/note';
+import { isPaused } from './lib/sourceProblem';
 import { pushTooYoung } from './lib/social';
 
 const PUSH_BATCH = 500; // opted-in accounts read per mutation of the fan-out
@@ -29,6 +32,9 @@ function editorEnglish(drop: Doc<'drops'>) {
 }
 
 const itemValidator = v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() });
+
+/** The model's English of a drop as a decision (lib/note.ts): sent out as it was written, unless `fields` say otherwise. */
+const englishKept = (drop: Doc<'drops'>, user: Doc<'users'>) => ({ task: 'translate' as const, by: user._id, title: drop.title, target: drop._id });
 
 /** A drop that may still change. Published is final: going back would send the push a second time. */
 async function editableDrop(ctx: MutationCtx, dropId: Id<'drops'>) {
@@ -133,6 +139,7 @@ export const save = mutation({
       await audit(ctx, { user }, 'drop.create', { target: id, detail: fields.title });
       return id;
     }
+    if (said && merged && base?.ai) await note(ctx, { ...englishKept(drop, user), fields: textFixes(base, merged) });
     // A published drop keeps its date (it decides how long the app shows it) and is not sent again.
     await ctx.db.patch(drop._id, { ...fields, ...english, ...(drop.status === 'published' && { publishAt: drop.publishAt }) });
     if (!merged) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId: drop._id });
@@ -145,8 +152,9 @@ export const setStatus = mutation({
   args: { dropId: v.id('drops'), status: v.union(v.literal('draft'), v.literal('scheduled')) },
   handler: async (ctx, { dropId, status }) => {
     const user = await requireAdmin(ctx);
-    await editableDrop(ctx, dropId);
+    const drop = await editableDrop(ctx, dropId);
     await ctx.db.patch(dropId, { status });
+    if (status === 'scheduled' && englishOf(drop) && drop.en?.ai) await note(ctx, englishKept(drop, user));
     await audit(ctx, { user }, 'drop.status', { target: dropId, detail: status });
   },
 });
@@ -157,6 +165,7 @@ export const publishNow = mutation({
     const user = await requireAdmin(ctx);
     const drop = await editableDrop(ctx, dropId);
     await publish(ctx, { ...drop, publishAt: Date.now() });
+    if (englishOf(drop) && drop.en?.ai) await note(ctx, englishKept(drop, user));
     // shortcut: counted from one read of up to COUNT_CAP opted-in accounts, apart from the batches that send; an admin's toast only. Count in `fanOut` once more opt in.
     const [first, optedIn] = await Promise.all([ctx.db.query('cities').first(), ctx.db.query('users').withIndex('by_drop', (q) => q.eq('dropOptIn', true)).take(COUNT_CAP)]);
     const now = Date.now();
@@ -254,7 +263,7 @@ export const storeEn = internalMutation({
     if (!drop || englishOf(drop) || dropSource(drop) !== en.of) return null;
     // What an admin wrote while this was on its way stays on top; if that can't stand, the translation alone does.
     const own = drop.enOwn?.of === en.of ? drop.enOwn : undefined;
-    await ctx.db.patch(dropId, { en: (own && mergeDropEn(en, own, drop)) || en, enOwn: undefined });
+    await ctx.db.patch(dropId, { en: (own && mergeDropEn(en, own, drop)) || { ...en, ai: true }, enOwn: undefined });
     return null;
   },
 });
@@ -268,10 +277,12 @@ export const translate = internalAction({
     if (!drop) return null;
     let said: unknown;
     try {
-      said = await claude('translate', DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA);
+      said = await ask(ctx, 'translate', DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA);
     } catch (e) {
-      // No key (dev, self-hosted without the model): no translation, the German shows. Else: logged, the next save tries again.
-      if ((e as Error).message !== 'no key') console.warn('drop translate failed', dropId, (e as Error).message);
+      // No key (dev, self-hosted without the model): no translation, the German shows. The cap or a switch: tomorrow.
+      // Else: logged, the next save tries again.
+      if (isPaused(e)) await ctx.scheduler.runAt(nextDay(), internal.drop.translate, { dropId });
+      else if ((e as Error).message !== 'no key') console.warn('drop translate failed', dropId, (e as Error).message);
       return null;
     }
     const en = checkDropEn(said, drop);

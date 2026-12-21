@@ -12,6 +12,7 @@ import { activeDeal } from './lib/deals';
 import { checkAuthor, checkGuide, checkTip, GUIDE_MIN_LIVE, slugify } from './lib/guides';
 import { imageFor } from './lib/images';
 import { itemDoc, publishedItem, type ItemRef } from './lib/items';
+import { note } from './lib/note';
 import { isOverEvent } from './lib/plan';
 import { firstName } from './lib/social';
 
@@ -205,6 +206,14 @@ export const adminGet = query({
   },
 });
 
+/** A new draft; without `authorId` it is the house's. */
+export async function makeDraft(ctx: MutationCtx, user: Doc<'users'>, cityId: Id<'cities'>, fields: ReturnType<typeof checkGuide>, authorId?: Id<'authors'>) {
+  const by = authorId ?? (await houseAuthor(ctx, cityId));
+  const id = await ctx.db.insert('guides', { cityId, slug: await freeSlug(ctx, 'guides', slugify(fields.title)), authorId: by, status: 'draft', checkedAt: Date.now(), ...fields });
+  await audit(ctx, { user }, 'guide.create', { target: id, detail: fields.title });
+  return id;
+}
+
 /** Creates a draft or changes a list. Without `authorId` it is the house's. The address is made from the first title and then stays. */
 export const save = mutation({
   args: { guideId: v.optional(v.id('guides')), citySlug: v.string(), title: v.string(), intro: v.optional(v.string()), authorId: v.optional(v.id('authors')), items: v.array(itemValidator) },
@@ -218,15 +227,16 @@ export const save = mutation({
     }
     const writer = authorId ? await ctx.db.get(authorId) : null;
     if (authorId && writer?.cityId !== city._id) throw new ConvexError('unknown author');
-    const by = writer?._id ?? (await houseAuthor(ctx, city._id));
-    if (!guideId) {
-      const id = await ctx.db.insert('guides', { cityId: city._id, slug: await freeSlug(ctx, 'guides', slugify(fields.title)), authorId: by, status: 'draft', checkedAt: Date.now(), ...fields });
-      await audit(ctx, { user }, 'guide.create', { target: id, detail: fields.title });
-      return id;
-    }
+    if (!guideId) return makeDraft(ctx, user, city._id, fields, writer?._id);
     const guide = await ctx.db.get(guideId);
     if (!guide || guide.cityId !== city._id) throw new ConvexError('not found');
-    await ctx.db.patch(guideId, { ...fields, authorId: by });
+    await ctx.db.patch(guideId, { ...fields, authorId: writer?._id ?? (await houseAuthor(ctx, city._id)) });
+    // It began as a suggestion (convex/guideIdeas.ts): what a person makes of its words is a lesson too.
+    const idea = await ctx.db
+      .query('guideIdeas')
+      .withIndex('by_guide', (q) => q.eq('guideId', guideId))
+      .first();
+    if (idea) await note(ctx, { task: 'guides', by: user._id, title: idea.title, target: idea._id, fields: [{ field: 'title', was: idea.title, now: fields.title }, { field: 'intro', was: idea.intro, now: fields.intro ?? '' }] });
     await audit(ctx, { user }, 'guide.update', { target: guideId, detail: fields.title });
     return guideId;
   },

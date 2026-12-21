@@ -31,13 +31,14 @@ import {
   Danger,
   detailArgs,
   detailsOf,
+  EventPlace,
   EventPresets,
   MoreDetails,
   outcomeOf,
-  PlaceChips,
   ReviewNotice,
   savedText,
   useDirty,
+  useHostPlaces,
   usePlaces,
   type Details,
   type Places,
@@ -99,7 +100,7 @@ function Templates({ org, now }: { org: string; now: number }) {
 
 function EventForm({
   org,
-  places,
+  places: own,
   source,
   edit,
   date,
@@ -123,7 +124,8 @@ function EventForm({
   const [now] = useState(() => Date.now());
   const existing = edit ? source : undefined;
 
-  const [d, setD] = useState(() => ({ ...detailsOf(source, places), ...(!source && places.some((p) => p._id === place) && { placeId: place }) }));
+  const [places, setOther] = useHostPlaces(own, { id: source?.placeId, name: source?.placeName });
+  const [d, setD] = useState(() => ({ ...detailsOf(source, own), ...(!source && own.some((p) => p._id === place) && { placeId: place }) }));
   const set = (patch: Partial<Details>) => setD((prev) => ({ ...prev, ...patch }));
   const [image, setImage] = useState(() => imageOf(source, !edit));
   const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
@@ -259,6 +261,7 @@ function EventForm({
         onChange={(description) => set({ description })}
         facts={{
           kind: 'event',
+          placeId: d.placeId,
           title: d.title,
           categories: d.categories,
           placeName: places.find((p) => p._id === d.placeId)?.name,
@@ -271,7 +274,7 @@ function EventForm({
           setting: d.setting,
         }}
       />
-      {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(placeId) => set({ placeId })} /> : null}
+      <EventPlace org={org} places={places} value={d.placeId} onChange={(placeId) => set({ placeId })} onOther={setOther} />
       <EventPresets d={d} set={set} />
       <ImageSection org={org} image={image} set={patchImage} />
       {existing ? null : (
@@ -283,7 +286,8 @@ function EventForm({
             // Replace: the series form takes over the title and the place; anything more typed here, the leave guard asks first.
             onPress={() => {
               if (!losing) allowLeave();
-              router.replace(`/manage/${org}/series/new?title=${encodeURIComponent(d.title)}&placeId=${d.placeId ?? ''}` as Href);
+              const placeName = places.find((p) => p._id === d.placeId)?.name ?? '';
+              router.replace(`/manage/${org}/series/new?title=${encodeURIComponent(d.title)}&placeId=${d.placeId ?? ''}&placeName=${encodeURIComponent(placeName)}` as Href);
             }}
           />
         </Section>

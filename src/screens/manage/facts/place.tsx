@@ -10,7 +10,7 @@ import { PLACE_FACTS, type FactInfo, type PlaceCard, type PlaceFact } from '@con
 import type { Hours } from '@convex/lib/hours';
 import { Card } from '@/components/card';
 import { ChoiceChips, Section } from '@/components/form';
-import { hoursShort } from '@/components/hours';
+import { hoursLines, hoursShort } from '@/components/hours';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
 import { CATEGORIES, categoryWords, VENUE_KINDS } from '@/utils/categories';
@@ -30,7 +30,7 @@ import { host, PLACE_KEYS } from './model';
 /** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
 export type PlaceTileState = { card: PlaceCard | null | undefined; dirty: boolean; missing: string[] };
 
-type Args = Omit<FunctionArgs<typeof api.facts.patchPlace>, 'placeId'>;
+export type Args = Omit<FunctionArgs<typeof api.facts.patchPlace>, 'placeId'>;
 type Props<D> = ControlProps<PlaceCard, D>;
 const one = <D,>(spec: Parameters<typeof fact<PlaceCard, Args, D>>[0] & { fact: PlaceFact }) => fact<PlaceCard, Args, D>(spec);
 
@@ -135,11 +135,15 @@ const FACTS: Spec<PlaceCard, Args>[] = [
   }),
   one({
     fact: 'hours',
-    value: (c) => hoursShort(c.hours),
+    value: (c) => hoursLines(c.hoursDraft)?.join('\n') ?? hoursShort(c.hours),
+    // Read off their website and not live: the cell and the editor say so, and "Stimmt so" there puts them live.
+    foot: (c) => (c.hoursDraft ? t('manage.suggest.page.hoursWait') : undefined),
+    line: (c) => (c.hoursDraft ? t('manage.suggest.page.hoursLine', { page: c.website ? host(c.website) : t('manage.suggest.page.yourSite') }) : undefined),
     verb: 'fillIn',
     edit: {
       keys: PLACE_KEYS.hours,
       initial: (c): HoursDraft => ({ hours: c.hours, bad: false }),
+      proposed: (c): HoursDraft | undefined => (c.hoursDraft ? { hours: c.hoursDraft, bad: false } : undefined),
       Control: HoursControl,
       args: (d) => ({ hours: d.hours }),
       bad: (d) => d.bad,
@@ -155,14 +159,15 @@ const FACTS: Spec<PlaceCard, Args>[] = [
   }),
   one({
     fact: 'description',
-    value: (c) => c.description ?? undefined,
+    // Theirs waits and nothing is live yet: they see what they sent in, not an empty cell.
+    value: (c) => c.description ?? (venue(c) ? c.pendingChange?.description : undefined) ?? undefined,
     verb: 'write',
     wide: true,
     edit: {
       keys: PLACE_KEYS.description,
       initial: (c) => c.description ?? '',
       proposed: (c) => c.pendingChange?.description,
-      Control: descriptionControl<PlaceCard>((c) => ({ kind: 'place', title: c.name, categories: c.categories, setting: c.setting })),
+      Control: descriptionControl<PlaceCard>((c) => ({ kind: 'place', placeId: c._id, title: c.name, categories: c.categories, setting: c.setting })),
       args: (description) => ({ description }),
     },
   }),
@@ -223,7 +228,7 @@ const FACTS: Spec<PlaceCard, Args>[] = [
   }),
 ];
 // The contract's order, whatever the list above is sorted by.
-const SPECS = PLACE_FACTS.map((name) => FACTS.find((f) => f.fact === name)).filter((f) => !!f);
+export const SPECS = PLACE_FACTS.map((name) => FACTS.find((f) => f.fact === name)).filter((f) => !!f);
 
 /**
  * Every fact of a place as cells; a tap opens that fact's editor (`factHref('place', placeId, fact)`). Self-loading

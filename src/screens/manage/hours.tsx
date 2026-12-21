@@ -13,7 +13,6 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
-import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { toYmd } from '@/utils/manage-dates';
 
@@ -31,6 +30,7 @@ import {
   withExceptions,
 } from './hours-model';
 import { AddRow, DangerButton } from './page';
+import { useSuggestRun } from './suggest/run';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -89,7 +89,7 @@ export function useHours(initial: Hours | null) {
   const [draft, setDraft] = useState<Draft>();
   const [pasted, setPasted] = useState<string>(); // the text in the "Aus Text übernehmen" sheet
   const read = useAction(api.descriptions.hours);
-  const reading = useRun();
+  const reading = useSuggestRun();
 
   const hours = toHours(form);
   const missing = missingDays(form.week);

@@ -8,6 +8,7 @@ import type { ShareStep } from '@convex/lib/pulse';
 import { visitorPlatform } from '@/utils/app-links';
 import { track, trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
+import { hashString } from '@/utils/hash';
 import { WEB_ORIGIN } from '@/utils/origins';
 import { storyUrl } from '@/utils/site';
 
@@ -47,8 +48,29 @@ export async function shareLink(path: string, title: string, sent?: ShareStep): 
   return 'shared';
 }
 
+/** A text through the system's share sheet, with a page's link behind it (`path`). Without a share sheet (a desktop browser) it is copied. */
+export async function shareText(text: string, path?: string): Promise<'shared' | 'copied'> {
+  const url = path && publicUrl(path);
+  const message = [text, url].filter(Boolean).join('\n');
+  if (!web) {
+    await Share.share({ message }).catch(() => {});
+    return 'shared';
+  }
+  if (visitorPlatform() && navigator.share) {
+    try {
+      await navigator.share({ text, ...(url && { url }) });
+      return 'shared';
+    } catch (e) {
+      if ((e as Error | undefined)?.name === 'AbortError') return 'shared';
+    }
+  }
+  await Clipboard.setStringAsync(message);
+  haptic.success();
+  return 'copied';
+}
+
 /** What can go to an Instagram story: an event (`e`) or an open round (`r`), by id (docs/tech/SHARING.md "Story"). */
-export type StoryOf = { kind: 'e' | 'r'; id: string };
+export type StoryOf = { kind: 'e' | 'r'; id: string; /** The Place's own sentence for the sticker (`posts.used` was told it). */ own?: string };
 
 // Meta's app id, which Instagram asks every app that sends it stories for. Empty: no "In deine Story" anywhere.
 const META_APP_ID = process.env.EXPO_PUBLIC_META_APP_ID ?? '';
@@ -65,11 +87,12 @@ export function storyAvailable(): Promise<boolean> {
 // shares one.
 const STORY_FRESH = 5 * 60 * 1000;
 const stories = new Map<string, { at: number; files: Promise<[{ uri: string }, { uri: string }]>; done: boolean }>();
-function storyFiles(kind: StoryOf['kind'], id: string) {
-  const key = `${kind}-${id}`;
+const storyKey = ({ kind, id, own }: StoryOf) => `${kind}-${id}${own ? `-${hashString(own)}` : ''}`;
+function storyFiles({ kind, id, own }: StoryOf) {
+  const key = storyKey({ kind, id, own });
   const kept = stories.get(key);
   if (kept && Date.now() - kept.at < STORY_FRESH) return kept;
-  const file = (part: 'bg' | 'sticker') => File.downloadFileAsync(storyUrl(kind, id, part), new File(Paths.cache, `story-${key}-${part}.png`), { idempotent: true });
+  const file = (part: 'bg' | 'sticker') => File.downloadFileAsync(storyUrl(kind, id, part, part === 'sticker' ? own : undefined), new File(Paths.cache, `story-${key}-${part}.png`), { idempotent: true });
   const entry = { at: Date.now(), files: Promise.all([file('bg'), file('sticker')]), done: false };
   stories.set(key, entry);
   entry.files.then(
@@ -80,8 +103,8 @@ function storyFiles(kind: StoryOf['kind'], id: string) {
 }
 
 /** The story's pictures are on the device already: the hand-over is instant, no "one moment" needed. */
-export const storyReady = ({ kind, id }: StoryOf) => {
-  const kept = stories.get(`${kind}-${id}`);
+export const storyReady = (story: StoryOf) => {
+  const kept = stories.get(storyKey(story));
   return !!kept?.done && Date.now() - kept.at < STORY_FRESH;
 };
 
@@ -90,10 +113,10 @@ export const storyReady = ({ kind, id }: StoryOf) => {
  * link on the clipboard for the link sticker. `src=story` on the link is what the Numbers page counts (`storyOpen`).
  * False when it didn't work (offline, Instagram refused): the caller says so.
  */
-export async function shareStory(path: string, { kind, id }: StoryOf): Promise<boolean> {
+export async function shareStory(path: string, story: StoryOf): Promise<boolean> {
   trackUse('shareStory');
   try {
-    const [bg, sticker] = await storyFiles(kind, id).files;
+    const [bg, sticker] = await storyFiles(story).files;
     return (await StoryShare?.share(META_APP_ID, bg.uri, sticker.uri, publicUrl(`${path}?src=story`))) ?? false;
   } catch {
     return false;

@@ -1,0 +1,222 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Partner pages: mock-ups, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens from src/constants/palette.ts and theme.ts. The brand's colour on "Marken" is the visitor's own, never ours. */
+  .tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;font:600 13px system-ui}
+  .tools button{min-height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:inherit;cursor:pointer}
+  .tools button[aria-pressed=true]{background:#004AFD;color:#fff}
+  .tools i{flex-basis:100%;height:0}
+  .hint{margin:0 0 12px;font:14px/1.5 system-ui;color:var(--muted-foreground,#666)}
+  #stage{overflow:hidden;border-radius:20px;border:1px solid var(--border,#ddd)}
+  .site{--ink:#2A0A1E;--flam:#FAC7E1;--mut:rgba(42,10,30,.72);--line:rgba(42,10,30,.14);--grp:#F6F0F3;--blue:#004AFD;
+    container-type:inline-size;width:1280px;background:#FFFCFD;color:var(--ink);font:17px/1.5 "DM Sans",system-ui;margin:0 auto}
+  .site.phone{width:390px}
+  .site *{box-sizing:border-box}
+  .site h1,.site h2,.site h3,.site p,.site ol,.site dl,.site dd{margin:0;padding:0}
+  .site a{color:inherit}
+  .site button,.site input{font:inherit;color:inherit}
+  .site :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  .view{display:none}.view.on{display:block}
+  .U,.site h1,.site h2{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.5px;text-wrap:balance}
+  h1{font-size:clamp(33px,5cqw,56px);line-height:1.18}
+  h2{font-size:clamp(28px,3.6cqw,44px);line-height:1.2}
+  .lead{font-size:clamp(17px,1.75cqw,22px);line-height:1.45;max-width:600px;text-wrap:pretty}
+  .m{color:var(--mut)}
+  .band{padding:clamp(48px,7cqw,88px) 16px}
+  .in{max-width:960px;margin:0 auto;display:grid;gap:32px}
+  .soft{background:var(--grp)} .ink{background:var(--ink);color:var(--flam);--mut:rgba(255,240,248,.92);--line:rgba(250,199,225,.2)}
+  .poster{background:radial-gradient(120% 90% at 100% 100%,#EBAACD 0,#FAC7E1 60%)}
+  .hero{padding-top:16px}
+  nav{display:flex;justify-content:space-between;align-items:center;min-height:56px;font-weight:700}
+  nav img{height:26px;display:block} nav div{display:flex;gap:24px} nav a{text-decoration:none;padding:8px 0} nav a.on{box-shadow:0 2px 0 currentColor}
+  .two{display:grid;gap:48px;align-items:center}
+  .txt{display:grid;gap:16px;justify-items:start}
+  .field{display:flex;width:100%;max-width:560px;padding:4px;border-radius:99px;background:#fff;color:var(--ink);box-shadow:0 4px 16px rgba(0,0,0,.12)}
+  .field input{flex:1;min-width:0;border:0;background:none;padding:0 20px;height:52px;outline-offset:-4px;border-radius:99px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border:0;border-radius:99px;background:var(--blue);color:#fff!important;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}
+  .phone .field{flex-direction:column;border-radius:30px} .phone .field input{flex:none}
+  .fine{font-size:15px;color:var(--mut)}
+
+  /* hub: three doors */
+  .doors{display:grid;gap:12px}
+  .door{display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:28px;text-decoration:none;min-height:400px;transition:transform .25s cubic-bezier(.23,1,.32,1)}
+  .door:hover{transform:translateY(-6px)}
+  .door .art{height:150px;display:flex;align-items:flex-end;margin-bottom:12px} .door img{height:140px}
+  .door .U{font-size:27px;line-height:1.2} .door>b{margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+  .phone .door{min-height:0} .phone .door .art{height:104px;margin-bottom:8px} .phone .door img{height:100px}
+  .mini{width:190px;border-radius:18px;background:#0B4F4A;color:#fff;padding:14px;font-size:13px;display:grid;gap:8px}
+  .mini .U{font-size:16px;color:#FFD84D}
+  .pay{border-top:1px solid var(--line)}
+  .pay>div{display:grid;gap:4px 24px;padding:20px 0;border-bottom:1px solid var(--line)}
+  .pay dt,.pay b{font-weight:700} .pay dd:last-child{color:var(--mut)}
+  .no{display:grid;gap:12px;list-style:none} .no li{padding-left:1.4em;text-indent:-1.4em;font:800 clamp(19px,2.4cqw,28px)/1.3 Unbounded,system-ui}
+  .no li::before{content:"";display:inline-block;width:.8em;height:4px;border-radius:9px;background:currentColor;margin-right:.6em;vertical-align:.28em}
+
+  /* organizers */
+  .push{display:grid;gap:10px;width:100%;max-width:380px;justify-self:center}
+  .push>div{background:rgba(255,255,255,.8);border-radius:22px;padding:14px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;font-size:15px;line-height:1.35}
+  .push img{grid-row:span 2;width:40px;height:40px;border-radius:11px;background:var(--flam);padding:5px;object-fit:contain} .push span{color:var(--mut);font-size:13px} .push p{grid-column:2/4}
+  .tag{justify-self:start;font-size:13px;font-weight:700;color:var(--mut)}
+  .way{list-style:none;display:grid;counter-reset:w}
+  .way li{counter-increment:w;display:grid;gap:4px 24px;padding:22px 0 22px 56px;position:relative}
+  .way li::before{content:counter(w);position:absolute;left:0;top:20px;width:36px;height:36px;border-radius:99px;background:var(--ink);color:var(--flam);display:grid;place-items:center;font:800 14px Unbounded}
+  .way li:not(:last-child)::after{content:"";position:absolute;left:17px;top:62px;bottom:-14px;width:2px;background:var(--line)}
+  .way h3{font-size:20px}
+  .faq details{border-top:1px solid var(--line)} .faq details:last-child{border-bottom:1px solid var(--line)}
+  .faq summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:68px;font-weight:700;font-size:19px;cursor:pointer;list-style:none}
+  .faq summary::after{content:"+";font-size:28px;font-weight:400} .faq details[open] summary::after{content:"–"}
+  .faq .U{font-size:26px;line-height:1.25;margin-bottom:6px} .faq p{padding-bottom:22px;max-width:600px;color:var(--mut)}
+  .plan{display:none} .planned .plan{display:block}
+  .plan .in>div{display:grid;gap:12px} .idea{padding:24px;border-radius:28px;background:#DDD0FF;display:grid;gap:8px;justify-items:start}
+  .idea button{min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:99px;background:none;font-weight:700;cursor:pointer} .idea button.done{background:var(--ink);color:var(--flam)}
+
+  /* brands: the hero wears the visitor's colour */
+  .bh{background:var(--b);color:var(--bon);--mut:var(--bon);--line:color-mix(in srgb,var(--bon) 25%,transparent);transition:background .35s,color .35s}
+  .bh nav img{display:none} .bh nav::before{content:"mitda";font:800 24px Unbounded}
+  .sw{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .sw button,.sw input{width:44px;height:44px;border-radius:99px;border:2px solid var(--bon);padding:0;cursor:pointer;background:none} .sw input::-webkit-color-swatch{border:0;border-radius:99px} .sw input::-webkit-color-swatch-wrapper{padding:3px}
+  .screen{width:100%;max-width:350px;justify-self:center;background:#FFFCFD;color:var(--ink);border-radius:34px;padding:18px 14px 14px;display:grid;gap:12px;box-shadow:0 20px 50px -20px rgba(0,0,0,.5)}
+  .screen>.U{font-size:18px;padding:0 4px}
+  .deal{background:var(--b);color:var(--bon);border-radius:26px;padding:16px;display:grid;gap:14px;transition:background .35s,color .35s}
+  .who{display:flex;align-items:center;gap:10px;font-weight:700;overflow-wrap:anywhere} .logo{flex:none;width:44px;height:44px;border-radius:99px;background:var(--bon);color:var(--b);display:grid;place-items:center;font:800 20px Unbounded}
+  .deal .say{font-size:22px;line-height:1.2}
+  .tier{display:flex;gap:12px;align-items:center;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--bon) 12%,transparent);line-height:1.3}
+  .tier i{flex:none;width:48px;height:38px;border-radius:11px;background:var(--bon);color:var(--b);display:grid;place-items:center;font:800 15px Unbounded}
+  .foot{display:flex;justify-content:space-between;font-size:13px}
+  .rep{background:#fff;border-radius:28px;padding:24px;display:grid;gap:20px;box-shadow:0 0 0 1px var(--line)}
+  .kp{display:flex;gap:28px;flex-wrap:wrap} .kp .U{font-size:28px;line-height:1.2;display:block}
+  .bar{height:12px;border-radius:9px;background:#EDE4E9;overflow:hidden} .bar i{display:block;height:100%;width:62.4%;background:#A5467C}
+  .rep ul{list-style:none;margin:0;padding:0} .rep li{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+  .rows{display:grid;gap:28px} .rows h3{font-size:20px;margin-bottom:4px}
+  .close{text-align:center} .close .in{justify-items:center;gap:20px}
+  .gap{padding:18px 16px;text-align:center;font-size:15px;color:var(--mut);background:repeating-linear-gradient(135deg,#F6F0F3 0 10px,#EFE6EB 10px 20px)}
+  footer{padding:40px 16px;border-top:1px solid var(--line)} footer .in{gap:20px} footer .r{display:flex;flex-wrap:wrap;gap:8px 24px;font-weight:700} footer a{text-decoration:none}
+  @container (min-width:800px){
+    .two{grid-template-columns:3fr 2fr} .two.even{grid-template-columns:1fr 1fr;gap:64px}
+    .doors{grid-template-columns:repeat(3,1fr)}
+    .pay>div{grid-template-columns:1fr 1.4fr 2fr}
+    .way li{grid-template-columns:1fr 2fr} .rows{grid-template-columns:1fr 1fr;gap:36px 64px}
+    .plan .in>div{grid-template-columns:1fr 1fr}
+  }
+  @media (prefers-reduced-motion:reduce){.site *{transition:none!important}}
+</style>
+
+<div class="tools" id="tools">
+  <button data-v="hub">/partners</button><button data-v="org">/for-organizers</button><button data-v="brand">/for-brands</button><button data-v="place">/for-places, changes</button><button data-v="about">/about, money</button><i></i>
+  <button id="w" aria-pressed="false">Phone width</button><button id="p" aria-pressed="false">Show ideas that are not built</button>
+</div>
+<p class="hint" id="hint"></p>
+<div id="stage"><div class="site" id="site">
+
+<section class="view" data-v="hub">
+  <div class="band hero"><div class="in"><nav data-nav></nav>
+    <div class="txt"><h1>Womit sind Sie mitda?</h1><p class="lead">In mitda planen Gruppen aus Chemnitz und Umgebung ihren Abend. Suchen Sie sich aus, was Sie mitbringen.</p></div>
+    <div class="doors">
+      <a class="door" href="#place" data-go="place" style="background:#FFD3B8"><span class="art"><img src="../../../assets/images/illustrations/brick-shop.png" alt=""></span><span class="U">Mit einem Place.</span><span>Bar, Café, Bowlingbahn: Sie legen fest, was eine Gruppe bei Ihnen bekommt.</span><b>Zurzeit kostenlos</b></a>
+      <a class="door" href="#org" data-go="org" style="background:#DDD0FF"><span class="art"><img src="../../../assets/images/illustrations/audio-speaker.png" alt=""></span><span class="U">Mit einem Event.</span><span>Konzert, Party, Flohmarkt: Sie tragen es ein, wir sagen es weiter.</span><b>Bleibt kostenlos</b></a>
+      <a class="door" href="#brand" data-go="brand" style="background:#C6F0D6"><span class="art"><span class="mini"><b>Ihre Marke</b><span class="U">Die Runde geht auf uns.</span></span></span><span class="U">Mit einer Marke.</span><span>Sie geben Gruppen eine Runde aus, in den Places, die mitmachen.</span><b>Fester Preis pro Kampagne</b></a>
+    </div></div></div>
+  <div class="band soft"><div class="in"><h2>Wer zahlt hier was?</h2>
+    <dl class="pay">
+      <div><dt>Gäste</dt><dd><b>Nichts.</b></dd><dd>Kein Abo, auch später nicht.</dd></div>
+      <div><dt>Veranstalter</dt><dd><b>Nichts.</b></dd><dd>Events, Serien und Follower bleiben kostenlos.</dd></div>
+      <div><dt>Places</dt><dd><b>Zurzeit nichts.</b></dd><dd>Später ein fester Betrag pro Gruppe, die wirklich da war, mit Deckel und nur mit Ihrem Ja. Der Eintrag bleibt kostenlos.</dd></div>
+      <div><dt>Marken</dt><dd><b>Einen festen Preis pro Kampagne.</b></dd><dd>Er steht im Angebot, bevor etwas startet.</dd></div>
+    </dl></div></div>
+  <div class="band ink"><div class="in two even"><div class="txt"><h2>Das verkaufen wir nicht.</h2><p class="lead" style="color:var(--mut)">An niemanden, zu keinem Preis.</p></div>
+    <ul class="no" style="margin:0;padding:0"><li>Plätze in unseren Tipps und Listen</li><li>Daten unserer Gäste</li><li>Werbebanner</li></ul></div></div>
+  <div class="band"><div class="in two"><div class="txt"><h2>Etwas anderes vor?</h2><p class="lead">Hochschule, Verein, Stadt oder Presse: Schreiben Sie Felix und Leon. Wir antworten selbst.</p></div><div><a class="btn" href="mailto:hallo@mitda.de">hallo@mitda.de</a></div></div></div>
+  <div data-foot></div>
+</section>
+
+<section class="view" data-v="org">
+  <div class="band hero poster"><div class="in"><nav data-nav></nav><div class="two">
+    <div class="txt"><h1>Sie machen das Event. Wir sagen es weiter.</h1><p class="lead">Tragen Sie Ihre Events in mitda ein. Gruppen finden sie, stimmen ab und kommen zusammen. Das kostet nichts und bleibt so.</p>
+      <div class="field"><input aria-label="Name des Veranstalters" placeholder="Wie heißen Sie als Veranstalter?"><button class="btn">Weiter</button></div>
+      <p class="fine">Für Kollektive, Fachschaften, Vereine und Agenturen. Auch ohne eigenen Place.</p></div>
+    <div class="push"><span class="tag">Beispiel</span>
+      <div><img src="../../../assets/images/brand/symbol.png" alt=""><b>Kollektiv Nord</b><span>Do. 18:02</span><p>Neu: Sommerfest im Hof</p></div>
+      <div><img src="../../../assets/images/brand/symbol.png" alt=""><b>Kollektiv Nord</b><span>Mo. 12:30</span><p>3 neue Events: Vinylabend, Hofkino, Tanztee</p></div></div>
+  </div></div></div>
+  <div class="band"><div class="in"><h2>Vom Eintrag bis zur letzten Bahn.</h2>
+    <ol class="way">
+      <li><h3>Sie tragen es ein.</h3><p class="m">Zeit, Line-up, Preis, Alter, Bild. Eine Serie legen Sie einmal an, die Termine entstehen von allein.</p></li>
+      <li><h3>Ihre Follower erfahren es.</h3><p class="m">Wer Ihnen folgt, bekommt eine Mitteilung. Tragen Sie mehrere Events auf einmal ein, wird es trotzdem nur eine.</p></li>
+      <li><h3>Gruppen stimmen ab.</h3><p class="m">Eine Person schlägt Ihr Event vor, die anderen stimmen per Link ab. Ohne App, ohne Konto.</p></li>
+      <li><h3>Sie kommen hin und wieder heim.</h3><p class="m">Beim Event stehen Ihr Ticketlink und die letzte Bahn nach Hause.</p></li>
+    </ol></div></div>
+  <div class="band ink"><div class="in two even" style="align-items:start"><div class="txt"><h2>Tickets verkaufen Sie, wo Sie wollen.</h2><p class="lead" style="color:var(--mut)">Wir verlinken Ihren Shop und nehmen keine Provision.</p></div><div class="txt"><h2>Verschoben? Abgesagt?</h2><p class="lead" style="color:var(--mut)">Wer Ihr Event gemerkt oder eingeplant hat, bekommt eine Mitteilung.</p></div></div></div>
+  <div class="band plan"><div class="in"><h2>Woran wir denken.</h2><p class="lead m">Beides gibt es noch nicht. Sagen Sie uns, ob Sie es brauchen.</p><div>
+    <div class="idea"><b>Tickets direkt in mitda</b><span>Die Gruppe kauft zusammen, Sie zahlen eine Gebühr pro Ticket.</span><button data-want>Würde ich nutzen</button></div>
+    <div class="idea" style="background:#FFE9A3"><b>Mitteilung an Leute, die dazu passen</b><span>Für Abende, an denen noch Platz ist. Bezahlt und als Anzeige gekennzeichnet.</span><button data-want>Würde ich nutzen</button></div></div></div></div>
+  <div class="band soft"><div class="in faq"><h2>Was Sie noch wissen sollten</h2><div>
+    <details open><summary>Brauche ich einen eigenen Place?</summary><div class="U">Nein.</div><p>Sie wählen beim Event den Place, in dem es stattfindet. Gäste folgen Ihnen, egal wo Sie gerade veranstalten.</p></details>
+    <details><summary>Wird jedes Event geprüft?</summary><div class="U">Nur die ersten drei.</div><p>Die sehen wir uns kurz an. Danach sind Ihre Events sofort live.</p></details>
+    <details><summary>Kann ich weiter oben stehen, wenn ich zahle?</summary><div class="U">Zurzeit nicht.</div><p>Sortiert wird nach Zeit, Interessen und danach, wem jemand folgt.</p></details></div></div></div>
+  <div class="band poster close"><div class="in"><h2>Was steht als Nächstes an?</h2><p class="lead">Name und E-Mail-Adresse reichen. Den Zugang schicken wir Ihnen.</p><div class="field" style="text-align:left"><input aria-label="Name des Veranstalters" placeholder="Wie heißen Sie als Veranstalter?"><button class="btn">Weiter</button></div></div></div>
+  <div data-foot></div>
+</section>
+
+<section class="view" data-v="brand">
+  <div class="band hero bh"><div class="in"><nav data-nav></nav><div class="two">
+    <div class="txt"><h1>Diese Runde geht auf Sie.</h1><p class="lead">Sie geben Gruppen in Chemnitz etwas aus. Die Places geben es weiter, mitda zählt mit. So sieht das mit Ihrer Marke aus:</p>
+      <div class="field"><input id="bn" maxlength="24" aria-label="Name Ihrer Marke" placeholder="Wie heißt Ihre Marke?"><button class="btn">Angebot anfragen</button></div>
+      <div class="sw" id="sw" aria-label="Farbe Ihrer Marke"><button style="background:#0B4F4A" aria-label="Dunkelgrün"></button><button style="background:#C8102E" aria-label="Rot"></button><button style="background:#FFD84D" aria-label="Gelb"></button><button style="background:#12307A" aria-label="Blau"></button><input type="color" id="bc" value="#0B4F4A" aria-label="Eigene Farbe"><span class="fine">Ihre Farbe</span></div></div>
+    <div class="screen"><div class="U">Deal</div><div class="deal"><div class="who"><span class="logo" id="bl">I</span><span id="bw">Ihre Marke</span></div><div class="U say">Die Runde geht auf uns.</div>
+      <div class="tier"><i>4+</i><span><b>Eine Runde für alle</b><br>Was es ist, bestimmen Sie</span></div><div class="foot"><span>Solange der Vorrat reicht</span><span>Anzeige</span></div></div></div>
+  </div></div></div>
+  <div class="band"><div class="in two even"><div class="txt"><h2>Es zählt nur, was am Tisch ankommt.</h2><p class="lead">Eine Runde gilt erst als ausgegeben, wenn die Gruppe da ist und den Deal vor dem Personal aktiviert.</p><p class="m">Den Stand sehen Sie jederzeit über Ihren eigenen Link: Runden, Leute, Abende und die Places mit Namen. Namen von Gästen stehen nicht darin.</p></div>
+    <div class="rep"><span class="tag">Beispiel</span><div class="kp"><span><span class="U">312</span>Runden</span><span><span class="U">1.404</span>Leute</span><span><span class="U">3</span>Places</span></div><div><div class="bar"><i></i></div><div class="foot" style="margin-top:6px"><span>312 von 500 Runden</span><span>188 übrig</span></div></div><ul><li>Bar am Markt<b>141</b></li><li>Café Eck<b>98</b></li><li>Bowling Süd<b>73</b></li></ul></div></div></div>
+  <div class="band soft"><div class="in"><h2>So kommt Ihre Runde in die Stadt.</h2><ol class="way">
+    <li><h3>Sie bestimmen die Runde.</h3><p class="m">Was es gibt, ab wie vielen Leuten, an welchen Abenden und wie viele Runden insgesamt.</p></li>
+    <li><h3>Places machen mit.</h3><p class="m">Mit einem Tipp und ohne Kosten. Jeder Place bekommt einen festen Teil der Runden, mehr als bestellt wird nie versprochen.</p></li>
+    <li><h3>Die Ware kommt an.</h3><p class="m">Mit Ihrer normalen Lieferung, oder wir bringen sie hin.</p></li>
+    <li><h3>Gruppen lösen ein.</h3><p class="m">Ihre Farbe, Ihr Logo und Ihr Satz stehen auf dem Deal. Sind die Runden weg, endet er von selbst.</p></li></ol></div></div>
+  <div class="band plan"><div class="in"><h2>Lieber etwas anderes unterstützen?</h2><p class="lead m">Das gibt es noch nicht. Mit dem richtigen Partner bauen wir es.</p><div>
+    <div class="idea" style="background:#C9D8FF"><b>Der Heimweg</b><span>Für Verkehrsbetriebe und Taxis: da, wo Gruppen nachsehen, wie sie heimkommen.</span><button data-want>Darüber sprechen</button></div>
+    <div class="idea" style="background:#C6F0D6"><b>Die Erstiwoche</b><span>Für alle, die neue Studierende in Chemnitz begrüßen wollen.</span><button data-want>Darüber sprechen</button></div></div></div></div>
+  <div class="band"><div class="in faq"><h2>Was Sie noch wissen sollten</h2><div>
+    <details open><summary>Was kostet eine Kampagne?</summary><div class="U">Einen festen Preis.</div><p>Er hängt davon ab, wie viele Runden Sie ausgeben und wer liefert. Sie bekommen ihn schriftlich, bevor etwas startet. Kein Abo.</p></details>
+    <details><summary>Muss es ein Getränk sein?</summary><div class="U">Nein.</div><p>Eis, Nachos, eine Runde Billard: Es muss nur für eine Gruppe funktionieren und in den Places machbar sein.</p></details>
+    <details><summary>Und bei Alkohol?</summary><div class="U">Dann fragt mitda nach dem Alter.</div><p>Wer zu jung ist, sieht Ihre alkoholfreie Runde. Gibt es keine, bleibt der Deal für Jüngere ausgeblendet. Die Ausweiskontrolle bleibt beim Place.</p></details>
+    <details><summary>Steht dran, dass es Werbung ist?</summary><div class="U">Ja, „Anzeige“.</div><p>Gäste sehen, wer die Runde zahlt. In unsere Tipps und Listen kommt man damit nicht.</p></details></div></div></div>
+  <div class="band ink close"><div class="in"><h2>Was geben Sie aus?</h2><p class="lead" style="color:var(--mut)">Schreiben Sie uns, woran Sie denken. Felix oder Leon meldet sich mit einem Vorschlag.</p><div class="field" style="text-align:left"><input type="email" aria-label="Ihre E-Mail-Adresse" placeholder="Ihre E-Mail-Adresse"><button class="btn">Angebot anfragen</button></div></div></div>
+  <div data-foot></div>
+</section>
+
+<section class="view" data-v="place">
+  <div class="band hero ink"><div class="in"><nav data-nav></nav><div class="txt"><b style="color:var(--mut)">Für Places</b><h1><span style="color:var(--mut)">Ihr Dienstag ist leer.</span><br>Gruppen füllen ihn.</h1><p class="fine">Changed: “und Veranstalter” leaves this line, they have their own page now.</p></div></div></div>
+  <div class="gap">Unchanged: what a Place gets, what it costs</div>
+  <div class="band"><div class="in two"><div class="txt"><h2>Manchmal zahlt eine Marke die Runde.</h2><p class="lead">Läuft gerade eine Kampagne, steht sie in „Mein Place“. Sie wählen die Abende und machen mit einem Tipp mit.</p><p class="m">Die Ware und unsere Gebühr zahlt die Marke. An allen anderen Abenden gilt Ihr eigener Deal wie gewohnt.</p></div>
+    <div class="screen" style="box-shadow:0 0 0 1px var(--line)"><div class="deal"><div class="who"><span class="logo">M</span>Eine Marke</div><div class="U say">Die Runde geht auf uns.</div><div class="tier"><i>4+</i><span><b>Eine Runde für alle</b><br>Kosten für Sie: keine</span></div></div></div></div></div>
+  <div class="gap">Unchanged: how an evening goes, questions, the search for the own Place</div>
+  <div data-foot></div>
+</section>
+
+<section class="view" data-v="about">
+  <div class="gap">Unchanged: everything above</div>
+  <div class="band soft"><div class="in two even" style="align-items:start"><h2>Wie wir Geld verdienen</h2><div class="txt"><p class="lead">Nicht mit dir. Für dich ist mitda kostenlos: kein Abo, keine Testphase.</p><p class="m">Geld kommt von zwei Seiten. Marken zahlen einen festen Preis, wenn sie Gruppen eine Runde ausgeben. Das steht als Anzeige am Deal. Places zahlen später, und zwar nur, wenn wirklich eine Gruppe bei ihnen war.</p><p class="m">In unsere Tipps und Listen kann sich niemand einkaufen. Sollten wir einmal Plätze in Entdecken verkaufen, steht „Anzeige“ dran.</p><a href="#hub" data-go="hub"><b>Wer zahlt was?</b></a></div></div></div>
+  <div class="gap">Unchanged: promises, who we are, closing</div>
+  <div data-foot></div>
+</section>
+</div></div>
+
+<script>
+  const $=(s,r=document)=>[...r.querySelectorAll(s)],site=document.getElementById('site'),stage=document.getElementById('stage');
+  const HINT={hub:'New. One door for everyone who is not a guest: three ways in, who pays what, and what is not for sale.',org:'New. For people who run events. The way in is one field, then the e-mail address, as on /for-places.',brand:'New. Type a name and pick a colour: the page and the deal take them on. The button carries both into the enquiry.',place:'Only what changes on the existing page is drawn.',about:'The text today says only Places will ever pay. With brand campaigns that is no longer true.'};
+  for(const n of $('[data-nav]')){const v=n.closest('.view').dataset.v,dark=v==='place'?'-dark':'';n.innerHTML=`<img src="../../../assets/images/brand/wordmark${dark}.svg" alt="mitda"><div><a href="#hub" data-go="hub" class="${v==='about'?'':'on'}">Für Partner</a><a href="#about" data-go="about">Über uns</a></div>`}
+  for(const f of $('[data-foot]'))f.innerHTML='<footer><div class="in"><div class="r"><a href="#place" data-go="place">Für Places</a><a href="#org" data-go="org">Für Veranstalter</a><a href="#brand" data-go="brand">Für Marken</a><a href="#about" data-go="about">Über uns</a></div><span class="fine">Impressum · Datenschutz · Partnerbedingungen</span></div></footer>';
+  function fit(){const w=site.classList.contains('phone')?390:1280;site.style.zoom=Math.min(1,stage.clientWidth/w)}
+  function show(v){if(!HINT[v])v='hub';$('.view').forEach(e=>e.classList.toggle('on',e.dataset.v===v));$('#tools [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));document.getElementById('hint').textContent=HINT[v]}
+  document.addEventListener('click',e=>{const t=e.target.closest('[data-go],#tools [data-v]');if(t){e.preventDefault();show(t.dataset.go||t.dataset.v)}const w=e.target.closest('[data-want]');if(w){w.classList.add('done');w.textContent='Danke, notiert.'}});
+  const flip=(b,c)=>{b.setAttribute('aria-pressed',site.classList.toggle(c));fit()};
+  w.onclick=()=>flip(w,'phone');p.onclick=()=>flip(p,'planned');
+  // Text on the brand's colour: ink or white, whichever reads better (the app checks 4.5:1, convex/lib/campaign.ts).
+  function paint(hex){const l=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),L=.2126*l[0]+.7152*l[1]+.0722*l[2];site.style.setProperty('--b',hex);site.style.setProperty('--bon',1.05/(L+.05)>(L+.05)/.0575?'#FFFFFF':'#2A0A1E');bc.value=hex}
+  $('#sw button').forEach(b=>b.onclick=()=>paint(b.style.background.replace(/rgb\((\d+), (\d+), (\d+)\)/,(_,...m)=>'#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join(''))));
+  bc.oninput=()=>paint(bc.value);
+  bn.oninput=()=>{const n=bn.value.trim()||'Ihre Marke';bw.textContent=n;bl.textContent=n[0].toUpperCase()};
+  paint('#0B4F4A');const q=new URLSearchParams(location.search);if(q.has('phone'))flip(w,'phone');if(q.has('ideas'))flip(p,'planned');show(q.get('v')||'hub');new ResizeObserver(fit).observe(stage);fit();
+</script>

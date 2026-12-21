@@ -79,7 +79,7 @@ function KeyHelp() {
   return (
     <Appear>
       <Section title={t('manage.inbox.keys.title')}>
-        {(['next', 'approve', 'return', 'edit', 'seen', 'help'] as const).map((k) => (
+        {(['next', 'approve', 'return', 'edit', 'seen', 'first', 'help'] as const).map((k) => (
           <ListRow key={k} title={t(`manage.inbox.keys.${k}`)} />
         ))}
       </Section>
@@ -112,7 +112,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   const run = useRowAction();
   const decisions = useDecisions();
   const { city } = useCity(); // a new event goes to the admin's current region
-  const { inbox, queue, places, all, claims } = useInbox();
+  const { inbox, queue, places, questions, all, claims } = useInbox();
   // Rounded to the minute, as the nav badge asks (./panes.tsx `useWaiting`): the same `now`, one subscription.
   const digest = useDigest(queryClock(useNow(), MIN));
   // Only moves the words ("wartet seit …") and lets claims run out; a row re-renders when its words change.
@@ -138,9 +138,9 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   }, []);
 
   // The page waits for all of it, so nothing arrives above what is already showing.
-  const counts = inbox && queue && places && digest ? viewCounts(inbox.counts, inbox.entries.filter(isFound).length, queue.length, places.total) : null;
+  const counts = inbox && questions !== undefined && places && digest ? viewCounts(inbox.counts, inbox.entries.filter(isFound).length, questions, places.total) : null;
   // A question of a source blocks "alles erledigt" like any waiting item; a found place is live already and does not (as `look`).
-  const clear = !!counts && !!inbox?.clear && queue?.length === 0;
+  const clear = !!counts && !!inbox?.clear && questions === 0;
   // The inbox was seen with something in it: clearing it is the moment worth a pop, an already empty one is not.
   const [hadWork, setHadWork] = useState(false);
   if (counts && !clear && !hadWork) setHadWork(true);
@@ -166,7 +166,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
     if (at >= count) setMounted({ filter, count: Math.ceil((at + 1) / LIST_STEP) * LIST_STEP });
   };
 
-  // Wide web: J/K move, A/R/E/S act on the open tile, ? lists them. Never while a text field has focus.
+  // Wide web: J/K move, A/R/E/S and 1/2 act on the open tile, ? lists them. Never while a text field has focus.
   useEffect(() => {
     if (!wide || !web) return;
     const onKey = (ev: KeyboardEvent) => {

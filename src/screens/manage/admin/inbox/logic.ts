@@ -15,13 +15,15 @@ export const viewLane = (param: string | undefined): ViewLane | 'all' => VIEW_LA
  * `ask`: every question has its own answers. An event with gaps is approved in its tile, which names them and asks first.
  */
 export function swipeOf(e: { lane: string; kind: string; card: object }): 'check' | 'seen' | 'awareness' | 'approve' | null {
-  if (e.kind === 'ask') return null;
+  if (e.kind === 'ask' || e.kind === 'category' || e.kind === 'repair') return null;
   if (e.kind === 'foundPlace') return 'check';
   const item = e.kind === 'event' || e.kind === 'deal' || e.kind === 'series';
   if (e.lane === 'look') return item || e.kind === 'place' ? 'seen' : null;
   if (e.lane !== 'review') return null;
   if (e.kind === 'awareness') return 'awareness';
   if (e.kind === 'event' && lacks(e.card as Parameters<typeof lacks>[0]).length > 0) return null;
+  // The gate doubts it: its card says why first.
+  if (e.kind === 'event' && doubtOf(e)) return null;
   // Several dates: the card shows which go live (one may be taken out first).
   if (e.kind === 'event' && 'dates' in e.card && (e.card.dates as unknown[]).length > 1) return null;
   return item || e.kind === 'placeChange' ? 'approve' : null;
@@ -30,6 +32,9 @@ export function swipeOf(e: { lane: string; kind: string; card: object }): 'check
 // Entered by a venue or by us; anything else was read from a source (docs/tech/FINDS.md).
 const OWN_SOURCES = ['organizer', 'manual', 'sample'];
 type Laned = { lane: string; kind: string; card: object };
+
+/** What the gate has against a waiting found event (convex/lib/judge.ts `DOUBTS`), or null. */
+export const doubtOf = (e: { card: object }) => (e.card as { gate?: { doubt?: string | null } | null }).gate?.doubt ?? null;
 
 /** A waiting event a source found: nobody sent it, so it is discarded, not returned, and it sits in the Funde lane. */
 export const isFound = (e: Laned) => e.kind === 'event' && e.lane === 'review' && 'source' in e.card && !OWN_SOURCES.includes(String(e.card.source));
@@ -62,6 +67,8 @@ export function originOf(e: Laned): Origin | null {
       return { key: 'person' };
     case 'foundPlace':
       return { key: 'osm' };
+    case 'category':
+      return { key: 'found', source: String((card as { event?: { source?: string } }).event?.source ?? '') };
     case 'ask': {
       // No source: two entries of ours that look like one.
       const s = card.source as { name: string; kind?: string } | null | undefined;
@@ -107,8 +114,8 @@ export function step(keys: readonly string[], current: string | undefined, by: 1
   return keys[Math.min(keys.length - 1, Math.max(0, i + by))];
 }
 
-export type KeyAction = 'next' | 'prev' | 'approve' | 'return' | 'edit' | 'seen' | 'help';
-const KEYS: Record<string, KeyAction> = { j: 'next', k: 'prev', a: 'approve', r: 'return', e: 'edit', s: 'seen', '?': 'help' };
+export type KeyAction = 'next' | 'prev' | 'approve' | 'return' | 'edit' | 'seen' | 'first' | 'second' | 'help';
+const KEYS: Record<string, KeyAction> = { j: 'next', k: 'prev', a: 'approve', r: 'return', e: 'edit', s: 'seen', 1: 'first', 2: 'second', '?': 'help' };
 
 /** The inbox shortcut a key press stands for. Never with Ctrl, Cmd or Alt (the browser's and the OS's own). */
 export function keyAction(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): KeyAction | null {
@@ -128,6 +135,13 @@ export function waited(since: number, now: number): { key: 'now' | 'minutes' | '
   if (d < HOUR) return { key: 'minutes', count: Math.floor(d / MIN) };
   if (d < DAY) return { key: 'hours', count: Math.floor(d / HOUR) };
   return { key: 'days', count: Math.floor(d / DAY) };
+}
+
+/** An address as a line has room for it: "kulturhaus.de/programm"; beside another of the same host (`beside`) only what differs, "…/veranstaltungen". */
+export function shortUrl(url: string, beside?: string) {
+  const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+  const [host] = bare(url).split('/');
+  return beside && bare(beside).split('/')[0] === host ? `…${bare(url).slice(host.length) || '/'}` : bare(url);
 }
 
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);

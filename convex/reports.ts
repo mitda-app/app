@@ -8,6 +8,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { audit, demote, requireAdmin, requireRole } from './lib/access';
 import { claimKey, clearClaim } from './lib/inbox';
 import { normalEmail } from './lib/loginCode';
+import { noteReport } from './lib/note';
 import { hit, saltedHash, tryHit } from './lib/rateLimit';
 import { checkReport, decisionMail, NO_HOURS, OUTCOMES, REASON_MAX, venueSees } from './lib/report';
 import { reportReceiptMail } from './lib/mail';
@@ -197,6 +198,7 @@ export const resolve = mutation({
     await clearClaim(ctx, claimKey('report', id));
     await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: [report.reason, upheld && 'upheld', outcome && (report.email ? `mailed: ${outcome}` : outcome)].filter(Boolean).join('; ') });
     // The venue stored with the report: the item may be gone by now (deleted after the report).
+    if (upheld) await noteReport(ctx, report, user._id);
     if (upheld) await demote(ctx, user, report.organizerId ?? (await targetOf(ctx, report))?.organizerId, `report ${id}: ${report.reason}`);
   },
 });

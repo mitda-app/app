@@ -149,11 +149,12 @@ export function VenueMenu({ org, beside, bell }: { org: string; beside?: ReactEl
   const leave = useLeave(org);
   // Pages of another tab land over that tab's root, so there is a way back.
   const make = (title: string, icon: PageMenuItem['icon'], path: string): PageMenuItem => ({ title, icon, onPress: () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true }) });
+  // A deal needs a Place: an organizer without one is offered events only.
+  const placeless = useQuery(api.manage.places, tabs ? { organizerId: org } : 'skip')?.length === 0;
   const add = tabs
     ? [
         make(t('manage.shell.add.event'), 'calendar', 'event/new'),
-        make(t('manage.shell.add.deal'), 'deal', 'deal/new'),
-        make(t('manage.shell.tonightCta'), 'bolt', 'deal/new?preset=tonight'),
+        ...(placeless ? [] : [make(t('manage.shell.add.deal'), 'deal', 'deal/new'), make(t('manage.shell.tonightCta'), 'bolt', 'deal/new?preset=tonight')]),
         make(t('manage.shell.add.series'), 'repeat', 'series/new'),
       ]
     : undefined;

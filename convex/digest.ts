@@ -6,10 +6,12 @@ import { internalMutation, query, type QueryCtx } from './_generated/server';
 import { pendingChanges, pendingQueue } from './admin';
 import { coverageOf, venueStage } from './adminContent';
 import { awarenessQueue } from './awareness';
+import { openGuesses } from './judge';
 import { requireAdmin } from './lib/access';
 import { daysSince, digestLine, stuckFirst, THIN, thinDays, totalOf, type Lanes } from './lib/digest';
 import type { Stage } from './lib/journey';
 import { notifyUser } from './lib/notify';
+import { openRepair } from './lib/repair';
 import { tryHit } from './lib/rateLimit';
 import { DAY, localDate, wallClock } from './lib/time';
 
@@ -18,7 +20,7 @@ const N = 200; // rows read per lane: a count stops growing there
 
 /** What waits in each inbox lane (not `look`: it never blocks). Read straight from the tables, like the inbox does. */
 async function lanesOf(ctx: QueryCtx): Promise<Lanes> {
-  const [[requests, events, deals, series], placeChanges, awareness, messages, reports, mail] = await Promise.all([
+  const [[requests, events, deals, series], placeChanges, awareness, messages, reports, mail, sources, guesses] = await Promise.all([
     pendingQueue(ctx, N),
     pendingChanges(ctx, N),
     awarenessQueue(ctx),
@@ -34,6 +36,8 @@ async function lanesOf(ctx: QueryCtx): Promise<Lanes> {
       .query('inboundMail')
       .withIndex('by_status', (q) => q.eq('status', 'unmatched'))
       .take(N),
+    ctx.db.query('sources').take(500),
+    openGuesses(ctx),
   ]);
   return {
     requests: requests.length,
@@ -43,6 +47,8 @@ async function lanesOf(ctx: QueryCtx): Promise<Lanes> {
     messages: messages.length,
     reports: reports.length,
     mail: mail.length,
+    repairs: sources.filter((s) => openRepair(s)).length,
+    guesses: guesses.length,
   };
 }
 

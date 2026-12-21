@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
-import { Swap } from '@/components/motion';
+import { Fold, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
@@ -18,6 +18,8 @@ import { PlaceTile } from './facts/place';
 import { LinksSection } from './links';
 import { Block, Hero, InfoCard, NotFound, Page, PageSkeleton, ThumbIcon } from './page';
 import { VenueReports } from './reports';
+import { draftRow, PageDraft, readable } from './suggest/draft';
+import { KnowBlock } from './suggest/know';
 import { useRowAction } from './admin/actions';
 import { BLOCK_DAYS, type DealBlock } from '@convex/lib/redeem';
 
@@ -103,10 +105,15 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
   const place = useQuery(api.manage.place, { organizerId: org, placeId });
   // The tile's and the links' queries asked with the place, not once it is there: the same subscriptions (same args), so
   // they arrive together instead of one after the other.
-  useQuery(api.facts.place, { placeId });
+  const card = useQuery(api.facts.place, { placeId });
+  const page = useQuery(api.draftPage.get, { placeId });
+  const [drafting, setDrafting] = useState(false);
   useQuery(api.links.forEditor, { placeId });
   if (!place) return <PageSkeleton />;
   const live = place.status === 'published';
+  const fillable = readable(page, place.gaps);
+  // Outlined cells need a word only where something was read for them.
+  const unopened = !!card && Object.values(card.facts).some((f) => f.state === 'guess' && f.origin === 'ai');
   return (
     <>
       {/* The reason stays until the next name, address or description change is sent in. */}
@@ -119,9 +126,18 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
           hint={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedCell')}
         />
       ) : null}
-      <Block title={t('manage.shell.placeTab.profile')}>
+      <Block title={t('manage.shell.placeTab.profile')} hint={unopened ? t('manage.suggest.page.hint') : undefined}>
         <PlaceTile placeId={placeId} />
+        <Fold>
+          {fillable ? (
+            <Section>
+              <ListRow {...draftRow(page)} onPress={() => setDrafting(true)} />
+            </Section>
+          ) : null}
+        </Fold>
       </Block>
+      {drafting ? <PageDraft placeId={placeId} onClose={() => setDrafting(false)} /> : null}
+      <KnowBlock placeId={placeId} />
       <Block title={t('manage.shell.dealBlock.block')}>
         <DealBlockRow org={org} placeId={place._id} block={place.dealBlock} />
       </Block>

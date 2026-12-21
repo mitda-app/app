@@ -18,15 +18,15 @@ export type StoryCopy = {
 
 const seatsWord = (n: number) => `${n} ${n === 1 ? 'Platz' : 'Plätze'}`;
 
-/** For an event, or an open round at it. Fixed German copy, never a person's name (a story is public). */
-export function storyCopy(e: StoryEvent, round: StoryRound | null): StoryCopy {
+/** For an event, or an open round at it. Fixed German copy, never a person's name (a story is public). `say`: the event's Place put its own sentence there (convex/posts.ts). */
+export function storyCopy(e: StoryEvent, round: StoryRound | null, say?: string | null): StoryCopy {
   const kicker = [deDateTime(e.startsAt, CITY_TZ), e.place?.name].filter(Boolean).join(' · ');
   if (!round) {
     const tier = e.deal?.tiers[0];
     return {
       kicker,
       title: e.title,
-      lines: ['Kommt wer mit?'],
+      lines: [say ?? 'Kommt wer mit?'],
       hem: tier ? { lead: `${tier.minGroupSize}+`, text: perkText(tier.perk) } : null,
       seats: null,
       foot: 'mitda.de',

@@ -151,7 +151,7 @@ http.route({
   }),
 });
 
-/** Instagram story pictures (docs/tech/SHARING.md "Story"): /story?k=e|r&id=<event or round id>&p=bg|sticker */
+/** Instagram story pictures (docs/tech/SHARING.md "Story"): /story?k=e|r&id=<event or round id>&p=bg|sticker, &own=<any>: with the Place's own sentence */
 http.route({
   path: '/story',
   method: 'GET',
@@ -159,7 +159,7 @@ http.route({
     const q = new URL(req.url).searchParams;
     const arg = (k: string) => (q.get(k) ?? '').slice(0, 64);
     // Five minutes, like the share card: seats and the deal goal move as people join.
-    return png(ctx, req, 300, () => ctx.runAction(internal.card.story, { kind: arg('k'), id: arg('id'), part: arg('p') }));
+    return png(ctx, req, 300, () => ctx.runAction(internal.card.story, { kind: arg('k'), id: arg('id'), part: arg('p'), own: !!arg('own') }));
   }),
 });
 

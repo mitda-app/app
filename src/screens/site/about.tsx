@@ -126,6 +126,7 @@ export function About() {
           <View style={[column, { flexGrow: 2 }]}>
             <P lead>{t('site.about.money1')}</P>
             <P>{t('site.about.money2')}</P>
+            <SiteLink href="/partners" label={t('site.about.moneyLink')} chevron />
           </View>
         </View>
       </Band>

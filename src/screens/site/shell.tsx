@@ -53,7 +53,8 @@ export const onInk = {
   muted: brandSurface.onInkMuted,
 } as const;
 
-type Tone = 'canvas' | 'soft' | 'poster' | 'ink';
+/** `paper`: a page that brings its own fixed light ground (the partner pages): ink text and mark in light and dark. */
+type Tone = 'canvas' | 'soft' | 'poster' | 'ink' | 'paper';
 // `poster` follows the clock in Chemnitz, not light and dark (theme `sitePoster`): flamingo by day, ink at night. Its
 // text takes the phase's colours by itself (`OnSoft` value 'poster'); anything else on it uses `onPoster`.
 // Getters: Android's colours follow the scheme only when read on use (theme `liveStyle`).
@@ -71,6 +72,7 @@ const fills: Record<Tone, ViewStyle> = {
     backgroundImage: onPoster.glow,
   }) as ViewStyle,
   ink: { backgroundColor: brandSurface.ink },
+  paper: {},
 };
 const rooms = { tight: siteShell.band.tight, normal: site.band, loose: siteShell.band.loose } as const;
 
@@ -80,7 +82,8 @@ const BandTone = createContext<Tone>('canvas');
 function useOn(): { fg: ColorValue; muted: ColorValue; line: ColorValue } {
   const tone = useContext(BandTone);
   // On a tile of a fixed soft colour inside a band, text is ink in light and dark.
-  if (useContext(OnSoft) === true) return { fg: onSoft.label, muted: onSoft.secondaryLabel, line: onSoft.fill };
+  const onOwn = useContext(OnSoft) === true || tone === 'paper';
+  if (onOwn) return { fg: onSoft.label, muted: onSoft.secondaryLabel, line: onSoft.fill };
   if (tone === 'poster') return { fg: onPoster.label, muted: onPoster.secondaryLabel, line: onPoster.fill };
   if (tone === 'ink') return { fg: onInk.fg, muted: onInk.muted, line: sitePoster.night.fill };
   return { fg: colors.label, muted: colors.secondaryLabel, line: colors.separator };
@@ -94,12 +97,12 @@ const mt = (name: string, d: number, wrap: 'balance' | 'pretty') => (web ? ({ da
  * blocks turn flamingo by themselves, plain `ThemedText` needs `onInk`. `size`: less or more room above and below than
  * the default, so a page is not one beat repeated. `grow`: it takes the room a short page leaves (native, `SitePage`).
  */
-export function Band({ tone = 'canvas', size = 'normal', grow, children, style }: { tone?: Tone; size?: keyof typeof rooms; grow?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Band({ tone = 'canvas', size = 'normal', grow, ink, children, style }: { tone?: Tone; /** On the ink tone: plain `ThemedText` takes ink's colours too. */ ink?: boolean; size?: keyof typeof rooms; grow?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     // `tone` on the node: the focus ring takes the band's text colour (motion.tsx).
     <View style={[fills[tone], grow ? { flexGrow: 1 } : null]} {...(web ? { dataSet: { tone } } : null)}>
       <BandTone.Provider value={tone}>
-        <OnSoft.Provider value={tone === 'poster' ? 'poster' : false}>
+        <OnSoft.Provider value={tone === 'poster' ? 'poster' : tone === 'paper' ? true : ink ? 'ink' : false}>
           <View
             style={[
               {
@@ -126,15 +129,15 @@ export function Band({ tone = 'canvas', size = 'normal', grow, children, style }
  * tone, which runs on up under the native bar and into the pull-down. The content fills at least the screen, so a short
  * page's last band can `grow` and the footer sits at the bottom. `curtain`: on /hello, /about and /for-places (owner, 2026-12-15).
  */
-export function SitePage({ children, overlay, top = 'poster', curtain }: { children: ReactNode; overlay?: ReactNode; top?: Tone; /** The brand's pages open behind the curtain (`Curtain`): the splash, or the swap from another of them. */ curtain?: boolean }) {
+export function SitePage({ children, overlay, top = 'poster', curtain, foot }: { children: ReactNode; overlay?: ReactNode; top?: Tone; /** The foot goes on in the last section's colour. */ foot?: Foot; /** The brand's pages open behind the curtain (`Curtain`): the splash, or the swap from another of them. */ curtain?: boolean }) {
   return (
     <ThemedView style={{ flex: 1 }} {...m('site')}>
       <SiteMotion />
       {/* The sticky action floats over the end of the page: leave it room, so the footer is never under it. */}
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[web ? null : { flexGrow: 1 }, overlay ? { paddingBottom: control.lg + space.xl } : null]}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[web ? null : { flexGrow: 1 }, overlay && !foot ? { paddingBottom: control.lg + space.xl } : null]}>
         {web ? null : <View style={[fills[top], { position: 'absolute', left: 0, right: 0, bottom: '100%', height: '100%' }]} />}
         {children}
-        <SiteFooter />
+        <SiteFooter foot={foot} style={overlay && foot ? { paddingBottom: control.lg + space.xxxl } : undefined} />
       </ScrollView>
       {overlay}
       {curtain ? <Curtain /> : null}
@@ -169,7 +172,7 @@ function Home() {
             ) : null}
           </>
         ) : (
-          <HelloWordmark scheme={tone === 'ink' ? 'dark' : undefined} />
+          <HelloWordmark scheme={tone === 'ink' ? 'dark' : tone === 'paper' ? 'light' : undefined} />
         )}
       </Touchable>
     </Link>
@@ -180,26 +183,34 @@ function Home() {
  * The end of every page: the way home, the other pages, what mitda is not, the legal pages. Calm: the closing poster was
  * the last word. In the app only the fine print: the bar's back button is the way home.
  */
+/** The colour a page's foot stands on: `ink`, or `paper` with the page's own `ground`. */
+export type Foot = { tone: 'ink' | 'paper'; ground?: ColorValue };
+
+/** The foot's hairline in its band's colour. */
+const Rule = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: useOn().line }} />;
+
 /** Inside the footer's band, so the logos take its colour. */
 const FooterSocial = () => <SocialLinks color={useOn().fg} />;
 
 /** The one foot of every public page: the site's own pages (`SitePage`) and the pages from a link (`LinkFoot`, which passes its side room as `style`). */
-export function SiteFooter({ style }: { style?: StyleProp<ViewStyle> }) {
-  return (
-    <Band style={[{ gap: space.lg, paddingVertical: space.xxxl }, style]}>
+export function SiteFooter({ style, foot }: { style?: StyleProp<ViewStyle>; foot?: Foot }) {
+  const band = (
+    <Band tone={foot?.tone} ink={foot?.tone === 'ink'} style={[{ gap: space.lg, paddingVertical: space.xxxl }, style]}>
       <View role="contentinfo" style={{ gap: space.lg }}>
         {web ? (
           <>
             <View style={[row, { justifyContent: 'space-between' }]}>
               <Home />
-              <View role="navigation" style={row}>
+              <View role="navigation" style={[row, { flexShrink: 1 }]}>
                 <SiteLink href="/for-places" label={t('site.nav.venues')} />
+                <SiteLink href="/for-organizers" label={t('partners.nav.org')} />
+                <SiteLink href="/for-brands" label={t('partners.nav.brand')} />
                 <SiteLink href="/about" label={t('site.nav.about')} />
                 {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
                 <FooterSocial />
               </View>
             </View>
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
+            <Rule />
           </>
         ) : null}
         <View style={[row, { justifyContent: 'space-between', rowGap: space.sm }]}>
@@ -211,6 +222,7 @@ export function SiteFooter({ style }: { style?: StyleProp<ViewStyle> }) {
       </View>
     </Band>
   );
+  return foot ? <View style={{ backgroundColor: foot.ground }}>{band}</View> : band;
 }
 
 /**
@@ -218,9 +230,10 @@ export function SiteFooter({ style }: { style?: StyleProp<ViewStyle> }) {
  * `chevron` when it leads on: the chevron steps aside under the pointer. Without one it is a page of the site: underlined
  * under the pointer and while you are on that page.
  */
-export function SiteLink({ href, label, color, chevron }: { href: string; label: string; color?: ColorValue; chevron?: boolean }) {
+export function SiteLink({ href, label, color, chevron, under }: { href: string; label: string; color?: ColorValue; chevron?: boolean; /** Pages below this one: the link is marked there too. */ under?: readonly string[] }) {
   const on = useOn();
-  const current = usePathname() === href && !chevron;
+  const path = usePathname();
+  const current = !chevron && (path === href || !!under?.includes(path));
   const fg = color ?? on.fg;
   return (
     <Link href={href as Href} asChild>
@@ -265,24 +278,29 @@ export function SiteLink({ href, label, color, chevron }: { href: string; label:
   );
 }
 
-/** The top of every site page on the web: the wordmark (home) and the two other pages, in the colours of the band it sits in. The app has its bar. */
-export function SiteNav() {
+const PARTNER_PAGES = ['/for-places', '/for-organizers', '/for-brands'] as const;
+
+/** The top of every site page on the web: the wordmark (home) and the two other pages, in the colours of the band it sits in (`tone`: outside a band). The app has its bar. */
+export function SiteNav({ tone }: { tone?: Tone }) {
+  const band = useContext(BandTone);
   if (!web) return null;
   return (
-    <View
-      role="navigation"
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: space.md,
-      }}>
-      <Home />
-      <View style={{ flexDirection: 'row', gap: space.xl }}>
-        <SiteLink href="/for-places" label={t('site.nav.venues')} />
-        <SiteLink href="/about" label={t('site.nav.about')} />
+    <BandTone.Provider value={tone ?? band}>
+      <View
+        role="navigation"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: space.md,
+        }}>
+        <Home />
+        <View style={{ flexDirection: 'row', gap: space.xl }}>
+          <SiteLink href="/partners" under={PARTNER_PAGES} label={t('partners.nav.hub')} />
+          <SiteLink href="/about" label={t('site.nav.about')} />
+        </View>
       </View>
-    </View>
+    </BandTone.Provider>
   );
 }
 

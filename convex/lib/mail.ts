@@ -267,18 +267,19 @@ export const receivedMail = (lang: Lang): Out => ({
 });
 
 // A venue's request (convex/requests.ts, convex/admin.ts). German says Sie: the venue has no account yet (BRAND.md "Address").
+/** `venue` empty: an organizer who has not named an event yet (`requests.organizer`). */
 export const requestReceivedMail = (venue: string, site: string, lang: Lang): Out => ({
   subject: by(lang, 'Ihre Anfrage ist da', 'Your request is in'),
   mail: {
     lang,
     formal: true,
-    preheader: by(lang, `Wir melden uns zu ${venue}, meist innerhalb von zwei Werktagen.`, `We’ll get back to you about ${venue}, usually within two working days.`),
+    preheader: by(lang, `Wir melden uns${venue && ` zu ${venue}`}, meist innerhalb von zwei Werktagen.`, `We’ll get back to you${venue && ` about ${venue}`}, usually within two working days.`),
     title: by(lang, 'Danke. Ist angekommen.', 'Thanks. Got it.'),
     lines: [
       by(
         lang,
-        `Wir schauen uns ${venue} an und melden uns, meist innerhalb von zwei Werktagen. Passt alles, kommt von uns ein Link, mit dem Sie Ihr Konto anlegen und loslegen.`,
-        `We’ll look at ${venue} and get back to you, usually within two working days. If everything fits, we send a link to set up your account and get started.`,
+        `Wir schauen uns ${venue || 'Ihre Anfrage'} an und melden uns, meist innerhalb von zwei Werktagen. Passt alles, kommt von uns ein Link, mit dem Sie Ihr Konto anlegen und loslegen.`,
+        `We’ll look at ${venue || 'your request'} and get back to you, usually within two working days. If everything fits, we send a link to set up your account and get started.`,
       ),
     ],
     after: [{ text: by(lang, 'Was mitda für Places kostet und was nicht:', 'What mitda costs Places and what it doesn’t:'), link: { label: by(lang, 'Partnerbedingungen', 'Partner terms'), url: `${site}/legal/partners` } }],
@@ -286,19 +287,42 @@ export const requestReceivedMail = (venue: string, site: string, lang: Lang): Ou
   },
 });
 
-export const requestApprovedMail = (venue: string, url: string, lang: Lang): Out => ({
+/** The receipt for a brand's enquiry (convex/enquiries.ts): no account and no Place come of it, a person answers. */
+export const enquiryReceivedMail = (brand: string): Out => ({
+  subject: 'Ihre Anfrage ist da',
+  mail: {
+    lang: 'de',
+    formal: true,
+    preheader: 'Wir melden uns, meist innerhalb von zwei Werktagen.',
+    title: 'Danke. Ist angekommen.',
+    lines: [`Wir schauen uns Ihre Anfrage${brand ? ` für ${brand}` : ''} an und melden uns mit einem Vorschlag, meist innerhalb von zwei Werktagen.`],
+    after: ['Möchten Sie etwas ergänzen? Antworten Sie einfach auf diese Mail.'],
+    footer: 'Sie haben nichts angefragt? Dann antworten Sie kurz auf diese Mail, wir löschen die Anfrage.',
+  },
+});
+
+/** `noPlace`: an organizer without a Place; it gets an account for its events, no Place. */
+export const requestApprovedMail = (venue: string, url: string, lang: Lang, noPlace = false): Out => ({
   subject: by(lang, `${venue} ist bei mitda`, `${venue} is on mitda`),
   mail: {
     lang,
     formal: true,
-    preheader: by(lang, 'Legen Sie Ihr Konto an, dann gehört der Place Ihnen.', 'Set up your account and the Place is yours.'),
+    preheader: noPlace
+      ? by(lang, 'Legen Sie Ihr Konto an und stellen Sie Ihr erstes Event ein.', 'Set up your account and post your first event.')
+      : by(lang, 'Legen Sie Ihr Konto an, dann gehört der Place Ihnen.', 'Set up your account and the Place is yours.'),
     title: by(lang, 'Willkommen bei mitda.', 'Welcome to mitda.'),
     lines: [
-      by(
-        lang,
-        `Wir haben ${venue} angelegt. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und verwalten den Place ab dann selbst: Deals, Events, Öffnungszeiten.`,
-        `We set up ${venue}. With the link you create your account (an email address is enough) and manage the Place yourself from then on: deals, events, opening hours.`,
-      ),
+      noPlace
+        ? by(
+            lang,
+            `${venue} ist jetzt bei mitda dabei. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und stellen Ihre Events ab dann selbst ein, egal an welchem Place.`,
+            `${venue} is now on mitda. With the link you create your account (an email address is enough) and post your events yourself from then on, at any Place.`,
+          )
+        : by(
+            lang,
+            `Wir haben ${venue} angelegt. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und verwalten den Place ab dann selbst: Deals, Events, Öffnungszeiten.`,
+            `We set up ${venue}. With the link you create your account (an email address is enough) and manage the Place yourself from then on: deals, events, opening hours.`,
+          ),
     ],
     cta: { label: by(lang, 'Konto anlegen ›', 'Create account ›'), url },
     after: [by(lang, 'Der Link gilt 14 Tage und nur einmal. Abgelaufen? Antworten Sie auf diese Mail, wir schicken einen neuen.', 'The link is valid for 14 days and only once. Expired? Reply to this mail and we send a new one.')],

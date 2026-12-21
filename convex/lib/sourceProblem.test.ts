@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { errorParts, problemText } from './sourceProblem.ts';
+import { errorParts, isPaused, problemText } from './sourceProblem.ts';
 
 test('errorParts splits the code from its own words', () => {
   assert.deepEqual(errorParts(new Error('maps 500: Timeout waiting for panel')), { code: 'maps 500', detail: 'Timeout waiting for panel' });
@@ -19,4 +19,9 @@ test('problemText says it in words, with the detail', () => {
   assert.equal(problemText('ai 529'), 'Die KI antwortet mit Fehler 529.');
   assert.equal(problemText('ai refusal'), 'Die KI konnte die Seite nicht lesen (refusal).');
   assert.equal(problemText('Cannot read properties of undefined'), 'Fehler: Cannot read properties of undefined');
+});
+
+test('our own stop is told apart from a failure', () => {
+  assert.deepEqual([new Error('ai cap'), 'ai off', new Error('ai 429'), new Error('no key')].map(isPaused), [true, true, false, false]);
+  assert.equal(problemText('ai cap'), 'Das Tageslimit der KI ist erreicht. Morgen geht es weiter.');
 });

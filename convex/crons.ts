@@ -54,6 +54,8 @@ crons.hourly('admin digest', { minuteUTC: 2 }, internal.digest.tick, {});
 
 // Finder (FINDS.md): read every source for new, changed and vanished events; OpenStreetMap for places once a day.
 crons.hourly('read sources', { minuteUTC: 35 }, internal.finder.tick, {});
+// Found drafts and "Doppelt?" nobody judged yet: the model was off, or the pair came by hand (convex/judge.ts).
+crons.hourly('judge what waits', { minuteUTC: 5 }, internal.judge.run, {});
 crons.daily('delete past cinema showings', { hourUTC: 3, minuteUTC: 35 }, internal.cinema.cleanup, {});
 
 // Numbers (NUMBERS.md): yesterday's counts of what people made, before those rows are deleted; installs go after 90 days unseen.
@@ -65,5 +67,10 @@ crons.interval('crew widget', { minutes: 15 }, internal.crew.widgetBeat, {});
 // The ranking learns (RANKING.md "Learning"): weights, hours and exploration from the outcome rows; descriptions as vectors.
 crons.daily('fit the ranking', { hourUTC: 4, minuteUTC: 30 }, internal.learn.fit, {});
 crons.daily('embed place descriptions', { hourUTC: 4, minuteUTC: 40 }, internal.embed.sweep, {});
+
+// The model learns (AI.md "Rules"): the week's corrections become a few rules.
+crons.weekly('learn rules from corrections', { dayOfWeek: 'monday', hourUTC: 4, minuteUTC: 50 }, internal.ai.learn, {});
+// Lists put together from our data, a few at a time (GUIDES.md "Suggestions"): after the rules, so it follows the new ones.
+crons.weekly('suggest lists', { dayOfWeek: 'monday', hourUTC: 5, minuteUTC: 15 }, internal.guideIdeas.suggest, {});
 
 export default crons;

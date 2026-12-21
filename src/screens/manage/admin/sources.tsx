@@ -1,23 +1,28 @@
-// "Quellen" (docs/tech/FINDS.md): the pages, calendars and OpenStreetMap we read. The list shows each source's health
-// at a glance (what it found, when it was read and is read next, how much we approved unchanged, a problem in words),
-// then what went live without review. What the sources ask is a lane of the Eingang (./inbox/finds.tsx).
+// "Quellen" (docs/tech/FINDS.md, mock-up docs/design/mockups/ai-admin.html §3): the pages, calendars and OpenStreetMap we
+// read, as a list with its pane. The list says who needs a person and who runs; the pane shows a source's health in four
+// cells, what the KI repaired and learned here, and its settings, each edited in its own sheet and saved at once. What
+// the sources ask is the Eingang's (./inbox/finds.tsx), a proposed repair too.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { MAPS_READ_HOURS } from '@convex/lib/maps';
-import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
+import { CITY_TZ, DAY, HOUR, MIN, wallClock } from '@convex/lib/time';
+import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ChoiceChips, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
-import { pageContent } from '@/components/page';
+import { RouteSheet } from '@/components/route-sheet';
 import { Message } from '@/components/screen-state';
+import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { Working } from '@/components/working';
 import { colors, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
@@ -25,13 +30,14 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
-import { formatAgo, formatDate, formatShort, formatStamp, formatTime } from '@/utils/format';
+import { formatAgo, formatDate, formatDayMonth, formatShort, formatStamp, formatTime } from '@/utils/format';
 
-import { Actions, DangerButton, NotFound } from '../page';
-import { ThumbIcon } from './thumb';
-import { Fact, Facts, Tile } from '../tile';
+import { AddRow, Block, DangerButton, NotFound } from '../page';
+import { Diff, Fact, Facts, Tile } from '../tile';
 import { useRowAction } from './actions';
-import { AdminScreen, dots, ListSkeleton, MoreRow, StaggerRow, Submit, useShown, useWide } from './panes';
+import { a, RuleRow, RuleSheet, type Rule } from './ai/kit';
+import { shortValue } from './ai/model';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
 import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
@@ -41,17 +47,16 @@ const g = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.so
 const category = (c: string) => t(`category.${c}`, { defaultValue: c });
 const field = (k: string) => f(`field.${k}`, { defaultValue: k });
 const saved = () => t('manage.admin.saved');
-const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+/** An address as a person says it: "klangkeller.de/kalender". */
+const shown = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
 /** "vor 20 Min.": how long ago a source was last read; undefined before its first read. */
 const readAgo = (s: Source, now: number) => (s.checkedAt == null ? undefined : formatAgo(s.checkedAt, now));
 
-/** "12 Events · gelesen vor 20 Min. · iCal". */
-function readLine(s: Source, now: number) {
-  const ago = readAgo(s, now);
-  if (!ago) return s.active ? f('reading') : undefined;
-  return dots(s.count != null && f(s.kind === 'web' ? 'events' : 'places', { count: s.count }), f('read', { ago }), s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }));
-}
+const found = (s: Source) => (s.count == null ? undefined : f(s.kind === 'web' ? 'events' : 'places', { count: s.count }));
+
+/** "14 Events, vor 20 Min.": a source that runs, in its row. */
+const readLine = (s: Source, now: number) => [found(s), readAgo(s, now) ?? (s.active ? f('reading') : g('never'))].filter(Boolean).join(', ');
 
 /**
  * When a source is read next, as a time: the sources are read at minute 35 of every hour (convex/crons.ts),
@@ -67,11 +72,14 @@ function nextRead(s: Source) {
   return at - Date.now() < 20 * HOUR ? formatTime(at) : formatShort(at);
 }
 
+// The model's daily cap or switch (docs/tech/AI.md): the source only waits, nothing is broken.
+const PAUSED: Record<string, string> = { 'ai cap': 'aiCap', 'ai off': 'aiOff' };
 const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key': 'noKey', 'no events': 'noEvents', 'no places': 'noPlaces', 'no cinema': 'noCinema', 'cinema feed changed': 'cinemaFeed', 'no place': 'noPlace' };
 
 /** What went wrong with a source, in words; undefined when all is well. The backend sends codes (convex/finder.ts). */
-function problem(s: Source) {
+function cause(s: Source) {
   if (s.fails === 0) {
+    if (PAUSED[s.error ?? '']) return f(`problem.${PAUSED[s.error ?? '']}`);
     if (s.later > 0) return f('later', { count: s.later }); // not a problem, but the answer to "why so few?"
     if (s.okAt != null && s.count === 0) return f('problem.nothing');
     return s.dropped > 0 ? f('problem.dropped', { count: s.dropped }) : undefined;
@@ -82,8 +90,10 @@ function problem(s: Source) {
   const maps = ({ off: 'mapsOff', unreachable: 'mapsDown', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
   // 'ai 429'; 'gemini 429' in rows from before the move to Claude.
   const key = kind === 'http' ? http : kind === 'ai' || kind === 'gemini' ? (code === '429' ? 'limit' : 'ai') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
-  return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.errorDetail, s.fails > 1 && f('problem.since', { count: s.fails }));
+  return key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed'));
 }
+/** The same with the error's own words and for how long: the pane has the room. */
+const problem = (s: Source) => (s.fails === 0 ? cause(s) : dots(cause(s), s.errorDetail, s.fails > 1 && f('problem.since', { count: s.fails })));
 
 const WORK_STALE = 10 * MIN; // a step this old belongs to a read that died: nothing is shown
 
@@ -95,263 +105,387 @@ function workLine(s: Source) {
   return dots(line, (w.failed ?? 0) > 0 && f('work.failed', { count: w.failed }));
 }
 
-/** Something an admin has to act on: not the note that later events come when they are nearer. */
-const troubled = (s: Source) => s.active && !!problem(s) && !(s.fails === 0 && s.later > 0);
+/** Something an admin has to act on: not the note that later events come when they are nearer, or that the model rests. */
+const troubled = (s: Source) => s.active && !!problem(s) && !(s.fails === 0 && (s.later > 0 || !!PAUSED[s.error ?? '']));
+
+const share = (s: Source) => (s.stats?.live ? g('share', { share: Math.round((100 * (s.stats.live - s.stats.fixed)) / s.stats.live) }) : undefined);
 
 /**
- * How often admins had to correct what a source found (convex/lib/findStats.ts): "Seit 30.11.: 38 freigegeben, davon 33
- * unverändert", then per field what was corrected and what was filled in. What an admin looks at before "automatisch".
+ * What admins corrected and filled in at what a source found (convex/lib/findStats.ts), under its share of finds that
+ * went live unchanged: what to look at before "Automatisch live".
  */
-function statsBlock(s: NonNullable<Source['stats']>) {
+function fixedLine(s: NonNullable<Source['stats']>) {
   const st = (key: string, options?: Record<string, unknown>) => f(`stats.${key}`, options);
   const list = (filled: boolean) =>
     Object.entries(s.fields)
       .filter(([k]) => k.startsWith('+') === filled)
-      .sort(([, a], [, b]) => b - a)
+      .sort(([, x], [, y]) => y - x)
       .map(([k, n]) => `${st(`field.${k.replace('+', '')}`, { defaultValue: k })} ${n}`)
       .join(', ');
   const [fixed, filled] = [list(false), list(true)];
-  const title = st('live', { count: s.live, date: formatDate(s.since), same: s.live - s.fixed });
-  const lines = [fixed && st('fixed', { list: fixed }), filled && st('filled', { list: filled }), dots(s.misread > 0 && st('misread', { count: s.misread }), s.discarded > 0 && st('discarded', { count: s.discarded }))];
-  return { title, subtitle: lines.filter(Boolean).join('\n') || undefined };
+  const parts = dots(fixed && st('fixed', { list: fixed }), filled && st('filled', { list: filled }), s.misread > 0 && st('misread', { count: s.misread }), s.discarded > 0 && st('discarded', { count: s.discarded }));
+  return parts && dots(st('live', { count: s.live, date: formatDate(s.since), same: s.live - s.fixed }), parts);
 }
 
-/** A source as a tile: its health in four cells, a problem in words, and the way to its settings. */
-function SourceTile({ s, now, onOpen }: { s: Source; now: number; onOpen: () => void }) {
-  const issue = problem(s);
-  const work = workLine(s);
-  const warn = troubled(s);
+const NEWS = 7 * DAY; // a repair stays on the row this long; after that it is only in the pane
+const fresh = (s: Source, now: number) => !!s.repaired && now - s.repaired.at < NEWS;
+
+const Lead = ({ s, waits }: { s: Source; waits?: boolean }) =>
+  !waits && s.image ? <Thumb image={s.image} kind="place" seed={s.placeId ?? s._id} /> : <ThumbIcon icon={s.kind === 'web' ? 'language' : 'place'} />;
+
+/** A source's health in cells. Places are never approved the way events are, so theirs has no share. */
+function Health({ s, now }: { s: Source; now: number }) {
   const ago = readAgo(s, now);
   const next = nextRead(s);
-  const share = s.stats?.live ? g('share', { share: Math.round((100 * (s.stats.live - s.stats.fixed)) / s.stats.live) }) : null;
+  const same = share(s);
   return (
-    <Tile
-      leading={<ThumbIcon icon={warn ? 'warning' : s.kind !== 'web' ? 'place' : 'link'} />}
-      title={s.name}
-      subtitle={s.url ? host(s.url) : undefined}
-      kind={!s.active ? g('paused') : s.auto ? f('auto') : undefined}>
-      <Facts>
-        <Fact label={g('found')} value={s.count != null ? f(s.kind === 'web' ? 'events' : 'places', { count: s.count }) : t('manage.inbox.none')} state={s.count ? 'ok' : 'missing'} />
-        <Fact label={g('read')} value={ago ? dots(ago, s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader })) : s.active ? f('reading') : g('never')} state={ago ? 'ok' : s.active ? 'waiting' : 'missing'} />
-        <Fact label={g('next')} value={next ?? g('paused')} state={next ? 'ok' : 'missing'} />
-        {/* How much we approved as the source brought it: what to look at before "automatisch". Events only: places are never approved that way. */}
-        {s.kind === 'web' ? <Fact label={g('unchanged')} value={share ?? g('noStats')} state={share ? 'ok' : 'missing'} /> : null}
-      </Facts>
-      {work ? (
-        <Appear>
-          <Working label={work} />
-        </Appear>
-      ) : null}
-      {issue ? (
-        // A problem is an icon and words, never a colour.
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
-          <Icon name={warn ? 'warning' : 'info'} size="inline" color={colors.secondaryLabel} />
-          <ThemedText variant="subhead" tone={warn ? 'label' : 'secondaryLabel'} style={{ flex: 1 }}>
-            {issue}
-          </ThemedText>
-        </View>
-      ) : null}
-      <Actions>
-        <Button variant="tonal" icon="edit" label={g('open')} accessibilityLabel={`${g('open')}: ${s.name}`} onPress={onOpen} />
-      </Actions>
-    </Tile>
+    <Facts>
+      <Fact label={g('found')} value={found(s) ?? t('manage.inbox.none')} state={s.count ? 'ok' : 'missing'} />
+      <Fact label={g('read')} value={ago ?? (s.active ? f('reading') : g('never'))} state={ago ? 'ok' : s.active ? 'waiting' : 'missing'} />
+      <Fact label={g('next')} value={next ?? g('paused')} state={next ? 'ok' : 'missing'} />
+      {s.kind === 'web' ? <Fact label={a('source.unchanged')} value={same ?? g('noStats')} state={same ? 'ok' : 'missing'} /> : null}
+    </Facts>
   );
 }
 
-/** /manage/admin/sources: every source as a tile, the troubled ones first, then what went live without review. */
-export function AdminSources() {
+const path = (id: string) => `/manage/admin/source/${id}`;
+
+/** The list: who needs a person first, then who runs, then who rests. On a phone a source with news is a tile with its facts. */
+function List({ initial }: { initial?: string }) {
   const router = useRouter();
-  const wide = useWide();
+  const { wide, selected, open, swap, done } = useSelection(initial, path);
   const sources = useQuery(api.finds.sources, {});
   const log = useQuery(api.finds.autoLog, {});
   // shortcut: "vor 20 Min." counts from when the screen opened; tick it when admins keep this screen open for hours.
   const [now] = useState(() => Date.now());
-  const open = (id: string) => () => router.push(`/manage/admin/source/${id}` as Href);
   // The log holds up to 100 rows: the first ones are mounted.
-  const { shown, rest, more } = useShown(log ?? []);
-  // The log belongs to the page: it waits with the sources, so it does not push in under them.
-  if (!sources || !log) {
-    return (
-      <AdminScreen title={g('title')} section="sources">
-        <ListSkeleton />
-      </AdminScreen>
-    );
-  }
-  const sorted = [...sources].sort((a, b) => Number(troubled(b)) - Number(troubled(a)) || Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  const { shown: logged, rest, more } = useShown(log ?? []);
+  const rows = [...(sources ?? [])].sort((x, y) => x.name.localeCompare(y.name));
+  const needs = rows.filter((s) => s.active && (s.repair || troubled(s))).sort((x, y) => Number(!!y.repair) - Number(!!x.repair));
+  const resting = rows.filter((s) => !s.active);
+  const news = wide ? [] : rows.filter((s) => s.active && !needs.includes(s) && fresh(s, now));
+  const runs = rows.filter((s) => s.active && !needs.includes(s) && !news.includes(s));
+  const waiting = rows.filter((s) => s.repair).length;
+  const row = (s: Source, subtitle: string | undefined, badge?: ReactNode) => (
+    <ListRow
+      key={s._id}
+      leading={<Lead s={s} waits={!!s.repair || troubled(s)} />}
+      title={s.name}
+      subtitle={workLine(s) ?? subtitle}
+      trailing={badge}
+      accessory={badge ? null : 'chevron'}
+      selected={wide ? s._id === selected : undefined}
+      onPress={() => open(s._id)}
+    />
+  );
   return (
-    <AdminScreen title={g('title')} section="sources" add={sources.length > 0 ? { label: f('addSource'), onPress: open('new') } : undefined}>
-      {sources.length === 0 ? (
-        <Message icon="calm-blob" title={g('emptyTitle')} body={g('empty')} action={{ label: f('addSource'), onPress: open('new') }} />
+    <AdminScreen
+      title={g('title')}
+      section="sources"
+      line={waiting > 0 ? a('source.waiting', { count: waiting }) : undefined}
+      add={sources?.length ? { label: a('source.add'), onPress: () => open('new') } : undefined}
+      detail={selected ? <SourcePane key={selected} id={selected} swap={swap} done={done} /> : null}>
+      {/* The log belongs to the page: it waits with the sources, so it does not push in under them. */}
+      {!sources || !log ? (
+        <ListSkeleton />
+      ) : sources.length === 0 ? (
+        <Message icon="calm-blob" title={g('emptyTitle')} body={g('empty')} action={{ label: f('addSource'), onPress: () => open('new') }} />
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pageContent.gap }}>
-          {sorted.map((s, i) => (
-            <View key={s._id} style={{ flexGrow: 1, flexBasis: wide ? '45%' : '100%', maxWidth: wide ? '50%' : '100%' }}>
-              <StaggerRow index={i}>
-                <SourceTile s={s} now={now} onOpen={open(s._id)} />
-              </StaggerRow>
-            </View>
-          ))}
-        </View>
+        <>
+          {needs.length > 0 ? (
+            <Block title={a('source.needs')}>
+              <Section>{needs.map((s) => row(s, s.repair ? a('source.newPage') : cause(s), <Badge label={a(s.repair ? 'source.inInbox' : 'source.stuck')} family={s.repair ? 'yellow' : 'orange'} />))}</Section>
+            </Block>
+          ) : null}
+          {news.length + runs.length > 0 ? (
+            <Block title={a('source.runs')}>
+              {news.map((s, i) => (
+                <StaggerRow key={s._id} index={i}>
+                  <Tile leading={<Lead s={s} />} title={s.name} subtitle={s.url ? shown(s.url).split('/')[0] : undefined} kind={s.auto ? f('auto') : undefined}>
+                    <Health s={s} now={now} />
+                    {/* The row pads itself, the tile too: it takes the tile's edge, so its icon stands under the picture. */}
+                    <View style={{ marginHorizontal: -space.lg, marginBottom: -space.md }}>
+                      <ListRow leading={<ThumbIcon icon="repair" />} title={a('source.repairedOn', { date: formatDayMonth(s.repaired!.at) })} subtitle={shortValue('url', s.repaired!.now)} onPress={() => open(s._id)} />
+                    </View>
+                  </Tile>
+                </StaggerRow>
+              ))}
+              {runs.length > 0 ? <Section>{runs.map((s) => row(s, readLine(s, now), fresh(s, now) ? <Badge label={a('source.repaired')} family="green" /> : undefined))}</Section> : null}
+            </Block>
+          ) : null}
+          {resting.length > 0 ? (
+            <Block title={a('source.resting')}>
+              <Section>{resting.map((s) => row(s, readLine(s, now)))}</Section>
+            </Block>
+          ) : null}
+          {log.length > 0 ? (
+            <Block title={f('autoLog')} hint={f('autoLogHint')}>
+              <Section>
+                {logged.map((x) => (
+                  <ListRow
+                    key={x._id}
+                    title={x.event.title}
+                    subtitle={dots(x.sourceName, formatStamp(x.at), x.what === 'new' ? f('new') : f('fixed', { fields: x.what.split(',').map(field).join(', ') }))}
+                    onPress={() => router.push(`/manage/admin/event/${x.event._id}` as Href)}
+                  />
+                ))}
+                {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
+              </Section>
+            </Block>
+          ) : null}
+        </>
       )}
-      {log.length > 0 ? (
-        <Section title={f('autoLog')} footer={f('autoLogHint')}>
-          {shown.map((x) => (
-            <ListRow
-              key={x._id}
-              title={x.event.title}
-              subtitle={dots(x.sourceName, formatStamp(x.at), x.what === 'new' ? f('new') : f('fixed', { fields: x.what.split(',').map(field).join(', ') }))}
-              onPress={() => router.push(`/manage/admin/event/${x.event._id}` as Href)}
-            />
-          ))}
-          {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-        </Section>
-      ) : null}
     </AdminScreen>
   );
 }
 
-/** /manage/admin/source/<id | new>: add or edit a source. A page, not a sheet: the form is long and must scroll. */
-export function AdminSource({ id }: { id: string }) {
-  const router = useRouter();
+function SourcePane({ id, swap, done }: PaneProps) {
   const sources = useQuery(api.finds.sources, {});
+  const rules = useQuery(api.ai.sourceRules, id === 'new' ? 'skip' : { sourceId: id as Id<'sources'> });
   const { city } = useCity(); // the admin's current region (Account): where a new source reads
+  if (id === 'new') return city ? <NewSource cityId={city._id} swap={swap} /> : <ListSkeleton />;
   const source = sources?.find((s) => s._id === id);
-  const cityId = source?.cityId ?? city?._id;
-  const title = source?.name ?? f('addSource');
-  return (
-    <AdminScreen title={title} section="sources">
-      {sources && !source && id !== 'new' ? (
-        <NotFound back={g('title')} onBack={() => router.back()} />
-      ) : sources && cityId ? (
-        <SourceForm key={id} source={source} cityId={cityId} onClose={() => router.back()} />
-      ) : (
-        <ListSkeleton />
-      )}
-    </AdminScreen>
-  );
+  if (sources && !source) return <NotFound back={g('title')} onBack={() => done(true)} />;
+  if (!source || !rules) return <ListSkeleton />;
+  return <Opened s={source} rules={rules} onGone={() => done(true)} />;
 }
 
-function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'cities'>; onClose: () => void }) {
-  const save = useMutation(api.finds.saveSource);
+type Editing = 'name' | 'place' | 'categories';
+
+/** One source: how it is doing, what was repaired and learned, its settings. */
+function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => void }) {
+  const router = useRouter();
+  const save = useSave(s);
   const setAuto = useMutation(api.finds.setAuto);
   const checkNow = useMutation(api.finds.checkNow);
   const remove = useMutation(api.finds.removeSource);
-  const { busy, error, run } = useRun();
   const act = useRowAction();
-  const [kind, setKind] = useState<Source['kind']>(source?.kind ?? 'web');
-  const [name, setName] = useState(source?.name ?? '');
-  const [url, setUrl] = useState(source?.url ?? '');
-  const [categories, setCategories] = useState(source?.categories ?? []);
-  const [active, setActive] = useState(source?.active ?? true);
-  const [notes, setNotes] = useState(source?.notes ?? '');
-  const [skip, setSkip] = useState(source?.skip ?? []);
-  // shortcut: counts from when the page opened, like the list.
+  const [editing, setEditing] = useState<Editing>();
+  const [rule, setRule] = useState<{ rule?: Rule }>();
+  // shortcut: counts from when the pane opened, like the list.
   const [now] = useState(() => Date.now());
-  // The place every event of this source happens at. undefined = untouched (a new source gets the place it is named after).
-  const [place, setPlace] = useState<{ _id: Id<'places'>; name: string } | null | undefined>(source?.placeId ? { _id: source.placeId, name: source.placeName ?? '' } : undefined);
-  const dirty =
-    JSON.stringify([kind, name, url, categories, active, notes, skip]) !==
-      JSON.stringify([source?.kind ?? 'web', source?.name ?? '', source?.url ?? '', source?.categories ?? [], source?.active ?? true, source?.notes ?? '', source?.skip ?? []]) ||
-    (place !== undefined && (place?._id ?? null) !== (source?.placeId ?? null));
-  const allow = useLeaveGuard(dirty);
-  const submit = async () => {
-    const args = { sourceId: source?._id, cityId, kind, name, url: kind === 'web' ? url : undefined, placeId: place === undefined ? (source ? null : undefined) : (place?._id ?? null), categories, active, notes, skip };
-    if (await run(() => save(args), saved())) {
-      allow();
-      onClose();
-    }
-  };
-  const removeAll = async (sourceId: Id<'sources'>) => {
+  const web = s.kind === 'web';
+  const work = workLine(s);
+  const issue = problem(s);
+  const warn = troubled(s);
+  const next = nextRead(s);
+  const fixed = s.stats && fixedLine(s.stats);
+  const removeAll = async () => {
     // Each call forgets up to 2000 finds; the cap only guards against a server that never finishes.
-    for (let i = 0; i < 50 && (await remove({ sourceId })).more; i++);
-    allow();
-    onClose();
+    for (let i = 0; i < 50 && (await remove({ sourceId: s._id })).more; i++);
+    onGone();
   };
-  const next = source && nextRead(source);
-
   return (
     <>
-      {source && problem(source) ? (
+      <PaneHead leading={<Lead s={s} />} title={s.name} line={dots(s.url ? shown(s.url) : f(`kind.${s.kind}`), web && s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }))} badge={s.active ? (s.auto ? { label: f('auto'), tone: 'default' } : undefined) : { label: g('paused'), tone: 'muted' }} />
+      <View style={{ gap: space.sm }}>
+        <Health s={s} now={now} />
+        {fixed ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {fixed}
+          </ThemedText>
+        ) : null}
+        {work ? (
+          <Appear>
+            <Working label={work} />
+          </Appear>
+        ) : null}
+        {issue ? (
+          // A problem is an icon and words, never a colour.
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
+            <Icon name={warn ? 'warning' : 'info'} size="inline" color={colors.secondaryLabel} />
+            <ThemedText variant="subhead" tone={warn ? 'label' : 'secondaryLabel'} style={{ flex: 1 }}>
+              {issue}
+            </ThemedText>
+          </View>
+        ) : null}
+      </View>
+      {s.repair ? (
         <Section>
-          <ListRow icon="warning" title={problem(source)!} />
+          <ListRow leading={<ThumbIcon icon="repair" />} title={a('source.foundTitle')} subtitle={a('source.toInbox')} onPress={() => router.push('/manage/admin' as Href)} />
         </Section>
+      ) : s.repaired ? (
+        <Block title={a('source.repaired')}>
+          <Card style={{ flexDirection: 'row' }}>
+            <ThumbIcon icon="repair" />
+            <View style={{ flex: 1, gap: space.sm }}>
+              <View style={{ gap: space.xxs }}>
+                <ThemedText variant="headline">{a('source.repairedTitle')}</ThemedText>
+                <ThemedText variant="subhead" tone="secondaryLabel">
+                  {[
+                    a(s.repaired.by ? 'source.repairedBy' : 'source.repairedByNobody', { date: formatDayMonth(s.repaired.at), name: s.repaired.by ?? '' }),
+                    s.fails === 0 && (s.okAt ?? 0) > s.repaired.at && a('source.readsSince'),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                </ThemedText>
+              </View>
+              <Diff rows={[{ label: f('url'), from: shortValue('url', s.repaired.was), to: shortValue('url', s.repaired.now) }]} />
+            </View>
+          </Card>
+        </Block>
       ) : null}
-      {source ? (
-        <Section>
-          <ListRow icon="time" title={f('status')} subtitle={[readLine(source, now), next && f('next', { time: next })].filter(Boolean).join('\n') || undefined} />
-        </Section>
-      ) : null}
-      {source?.stats ? (
-        <Appear>
+      {web ? (
+        <Block title={a('source.rules')}>
           <Section>
-            <ListRow icon="chart" {...statsBlock(source.stats)} />
+            {rules.map((r) => (
+              <RuleRow key={r._id} rule={r} here onOpen={() => setRule({ rule: r })} />
+            ))}
+            <AddRow key="add" label={a('addRule')} onPress={() => setRule({})} />
           </Section>
-        </Appear>
+        </Block>
       ) : null}
+      <Block title={a('source.settings')}>
+        <Section>
+          <ListRow leading={<ThumbIcon icon="link" />} title={web ? a('source.nameUrl') : f('name')} subtitle={web && s.url ? dots(s.name, shown(s.url)) : s.name} onPress={() => setEditing('name')} />
+          {web ? <ListRow leading={<ThumbIcon icon="place" />} title={a('source.allHere')} subtitle={s.placeName ?? a('source.noPlace')} onPress={() => setEditing('place')} /> : null}
+          {web ? (
+            <ListRow leading={<ThumbIcon icon="deal" family="green" />} title={a('source.categories')} subtitle={s.categories.map(category).join(', ') || a('source.noCategories')} onPress={() => setEditing('categories')} />
+          ) : null}
+          {web ? (
+            <SwitchRow
+              leading={<ThumbIcon icon="bolt" family="orange" />}
+              label={a('source.auto')}
+              hint={a('source.autoHint')}
+              value={s.auto}
+              // Turning it on asks first; off is immediate.
+              onValueChange={(auto) =>
+                auto
+                  ? confirm({ title: f('autoSwitch'), body: f('autoHint'), action: f('autoOn'), destructive: false, onConfirm: () => void act(() => setAuto({ sourceId: s._id, auto: true }), saved()) })
+                  : void act(() => setAuto({ sourceId: s._id, auto: false }), saved())
+              }
+            />
+          ) : null}
+          <SwitchRow leading={<ThumbIcon icon="power" family="violet" />} label={a('source.active')} hint={a(web ? 'source.activeHint' : 'source.activeDaily')} value={s.active} onValueChange={(active) => void act(() => save({ active }), saved())} />
+        </Section>
+      </Block>
+      <DangerButton label={f('remove')} onPress={() => confirm({ title: f('removeAsk', { name: s.name }), body: f('removeBody'), action: f('remove'), onConfirm: () => void act(removeAll, f('removed')) })} />
+      <Dock
+        state={next ? a(/^\d/.test(next) ? 'source.again' : 'source.againOn', { time: next }) : undefined}
+        main={<Button icon="refresh" label={f('checkNow')} onPress={() => void act(() => checkNow({ sourceId: s._id }), f('reading'))} />}
+      />
+      {editing === 'name' ? <NameSheet s={s} onClose={() => setEditing(undefined)} /> : null}
+      {editing === 'place' ? <PlaceSheet s={s} onClose={() => setEditing(undefined)} /> : null}
+      {editing === 'categories' ? <CategoriesSheet s={s} onClose={() => setEditing(undefined)} /> : null}
+      {rule ? <RuleSheet ruleId={rule.rule?._id} task="listing" scope={{ sourceId: s._id, name: s.name }} onClose={() => setRule(undefined)} /> : null}
+    </>
+  );
+}
+
+/** Saves some of a source's settings; `saveSource` takes the whole source, so the rest goes along as it is. */
+function useSave(s: Source) {
+  const save = useMutation(api.finds.saveSource);
+  return (patch: Partial<Pick<Source, 'name' | 'url' | 'categories' | 'active' | 'placeId'>>) => {
+    const { name, url, categories, active, placeId } = { ...s, ...patch };
+    return save({ sourceId: s._id, cityId: s.cityId, kind: s.kind, name, url: url ?? undefined, categories, active, placeId });
+  };
+}
+
+/** One setting in its sheet, saved by its one button. */
+function SettingSheet({ title, body, dirty, save, onClose, children }: { title: string; body?: string; dirty: boolean; save: () => Promise<unknown>; onClose: () => void; children: ReactNode }) {
+  const { busy, error, run } = useRun();
+  const submit = async () => {
+    if (await run(save, saved())) onClose();
+  };
+  return (
+    <RouteSheet onClose={onClose}>
+      <Sheet title={title} body={body} status={{ text: error, error: true }} actions={<Button label={busy ? t('manage.shell.saving') : t('common.save')} busy={busy} disabled={!dirty} onPress={submit} />}>
+        <Section>{children}</Section>
+      </Sheet>
+    </RouteSheet>
+  );
+}
+
+type SettingProps = { s: Source; onClose: () => void };
+
+function NameSheet({ s, onClose }: SettingProps) {
+  const save = useSave(s);
+  const [name, setName] = useState(s.name);
+  const [url, setUrl] = useState(s.url ?? '');
+  const web = s.kind === 'web';
+  const dirty = (name.trim() !== s.name || url.trim() !== (s.url ?? '')) && !!name.trim() && (!web || !!url.trim());
+  return (
+    <SettingSheet title={web ? a('source.nameUrl') : f('name')} dirty={dirty} save={() => save({ name, url })} onClose={onClose}>
+      <Field label={f('name')} value={name} onChangeText={setName} maxLength={60} />
+      {web ? <Field label={f('url')} value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" autoCapitalize="none" maxLength={500} /> : null}
+    </SettingSheet>
+  );
+}
+
+type PickedPlace = { _id: Id<'places'>; name: string } | null;
+
+function PlaceSheet({ s, onClose }: SettingProps) {
+  const save = useSave(s);
+  const [place, setPlace] = useState<PickedPlace>(s.placeId ? { _id: s.placeId, name: s.placeName ?? '' } : null);
+  return (
+    <SettingSheet title={a('source.allHere')} body={a('source.placeNote')} dirty={(place?._id ?? null) !== s.placeId} save={() => save({ placeId: place?._id ?? null })} onClose={onClose}>
+      <PlacePicker cityId={s.cityId} value={place} onChange={setPlace} />
+    </SettingSheet>
+  );
+}
+
+const categoryOptions = CATEGORIES.map((value) => ({ value: value as string, label: category(value) }));
+
+function CategoriesSheet({ s, onClose }: SettingProps) {
+  const save = useSave(s);
+  const [picked, setPicked] = useState(s.categories);
+  return (
+    <SettingSheet title={a('source.categories')} body={a('source.categoriesNote')} dirty={[...picked].sort().join() !== [...s.categories].sort().join()} save={() => save({ categories: picked })} onClose={onClose}>
+      <ChoiceChips options={categoryOptions} value={picked} onChange={setPicked} />
+    </SettingSheet>
+  );
+}
+
+/** A new source: everything it needs in one form. What it learns and how it does is there once it was read. */
+function NewSource({ cityId, swap }: { cityId: Id<'cities'>; swap: (id: string) => void }) {
+  const save = useMutation(api.finds.saveSource);
+  const { busy, error, run } = useRun();
+  const [kind, setKind] = useState<Source['kind']>('web');
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [categories, setCategories] = useState<string[]>([]);
+  // The place every event of this source happens at. undefined = untouched: it gets the place it is named after.
+  const [place, setPlace] = useState<PickedPlace>();
+  const allow = useLeaveGuard(!!(name || url || categories.length || place));
+  const web = kind === 'web';
+  const submit = () =>
+    run(async () => {
+      const id = await save({ cityId, kind, name, url: web ? url : undefined, placeId: place === undefined ? undefined : (place?._id ?? null), categories });
+      allow();
+      swap(id);
+    }, saved());
+  return (
+    <>
+      <PaneHead leading={<ThumbIcon icon="language" />} title={f('addSource')} />
       <Section>
-        {source ? null : (
-          <ChoiceChips
-            single
-            options={(['web', 'osm', 'maps'] as const).map((value) => ({ value, label: f(`kind.${value}`) }))}
-            value={[kind]}
-            onChange={([next]) => {
-              setKind(next);
-              if (next !== 'web' && !name.trim()) setName(f(`reader.${next}`));
-            }}
-          />
-        )}
+        <ChoiceChips
+          single
+          options={(['web', 'osm', 'maps'] as const).map((value) => ({ value, label: f(`kind.${value}`) }))}
+          value={[kind]}
+          onChange={([next]) => {
+            setKind(next);
+            if (next !== 'web' && !name.trim()) setName(f(`reader.${next}`));
+          }}
+        />
         <Field label={f('name')} value={name} onChangeText={setName} maxLength={60} />
-        {kind === 'web' ? <Field label={f('url')} value={url} onChangeText={setUrl} placeholder={t('links.edit.urlPlaceholder')} keyboardType="url" autoCapitalize="none" maxLength={500} /> : null}
+        {web ? <Field label={f('url')} value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" autoCapitalize="none" maxLength={500} /> : null}
       </Section>
-      {kind === 'web' ? (
+      {web ? (
         <Section title={f('placeTitle')} footer={f('placeHint')}>
           <PlacePicker cityId={cityId} value={place ?? null} onChange={setPlace} />
         </Section>
       ) : null}
-      {kind === 'web' ? (
+      {web ? (
         <Section title={f('categories')}>
-          <ChoiceChips options={CATEGORIES.map((value) => ({ value: value as string, label: category(value) }))} value={categories} onChange={setCategories} />
+          <ChoiceChips options={categoryOptions} value={categories} onChange={setCategories} />
         </Section>
       ) : null}
-      {kind === 'web' ? (
-        <Section title={f('notesTitle')} footer={f('notesHint')}>
-          <Field label={f('notes')} value={notes} onChangeText={setNotes} multiline maxLength={500} />
-          {skip.map((x) => (
-            <ListRow key={x} title={x} subtitle={f('skipClear')} onPress={() => setSkip(skip.filter((y) => y !== x))} />
-          ))}
-        </Section>
-      ) : null}
-      <Section>
-        <SwitchRow label={f('active')} value={active} onValueChange={setActive} />
-        {source?.kind === 'web' ? (
-          <SwitchRow
-            label={f('autoSwitch')}
-            hint={f('autoHint')}
-            value={source.auto}
-            // Turning it on asks first; off is immediate.
-            onValueChange={(auto) =>
-              auto
-                ? confirm({
-                    title: f('autoSwitch'),
-                    body: f('autoHint'),
-                    action: f('autoOn'),
-                    destructive: false,
-                    onConfirm: () => act(() => setAuto({ sourceId: source._id, auto: true }), saved()),
-                  })
-                : act(() => setAuto({ sourceId: source._id, auto: false }), saved())
-            }
-          />
-        ) : null}
-      </Section>
-      <Submit label={t('common.save')} busy={busy} error={error} disabled={!name.trim() || (kind === 'web' && !url.trim())} onPress={submit}>
-        {source ? <Button variant="tonal" label={f('checkNow')} onPress={() => act(() => checkNow({ sourceId: source._id }), f('reading'))} /> : null}
-      </Submit>
-      {source ? (
-        <DangerButton
-          label={f('remove')}
-          onPress={() => confirm({ title: f('removeAsk', { name: source.name }), body: f('removeBody'), action: f('remove'), onConfirm: () => act(() => removeAll(source._id), f('removed')) })}
-        />
-      ) : null}
+      <Submit label={t('common.save')} busy={busy} error={error} disabled={!name.trim() || (web && !url.trim())} onPress={submit} />
     </>
   );
+}
+
+/** /manage/admin/sources (+ /manage/admin/source/<id|new>) */
+export function AdminSources({ selected }: { selected?: string }) {
+  return <ListOrDetail selected={selected} path={path} section="sources" title={selected === 'new' ? f('addSource') : a('source.source')} pane={SourcePane} list={<List initial={selected} />} />;
 }

@@ -8,7 +8,7 @@ import { approvedEdit } from './admin';
 import { markLongRun } from './lib/longRun';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, PARTNER_TERMS, requireRole, TRUST_AFTER } from './lib/access';
 import { BLOCK_MAX, dealBlock } from './lib/redeem';
-import { claim, formState } from './lib/awareness';
+import { claim, formState, signals } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
 import { noteEdit } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
@@ -19,10 +19,12 @@ import { announce } from './follows';
 import { eventChanged } from './changes';
 import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
-import { checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkUrl, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
+import { placesNamed } from './requests';
+import { canHost, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkUrl, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { noteOrigins } from './lib/facts';
+import { noteWritten } from './lib/note';
 import { validHours } from './lib/hours';
 import { changedFields } from './lib/inbox';
 import { trustOf } from './lib/trust';
@@ -57,6 +59,13 @@ async function findPlace(ctx: QueryCtx, access: Access, id: string) {
   const placeId = ctx.db.normalizeId('places', id);
   const place = placeId ? await ctx.db.get(placeId) : null;
   return place?.organizerId === access.organizer._id ? place : null;
+}
+
+/** The place an event may be at, own or not (lib/manage.ts `canHost`). `had`: the place it is at already. Also the series'. */
+export async function hostPlace(ctx: QueryCtx, organizer: Doc<'organizers'>, id: string, had?: Id<'places'>) {
+  const placeId = ctx.db.normalizeId('places', id);
+  const place = placeId ? await ctx.db.get(placeId) : null;
+  return need(place && canHost(place, organizer, had) ? place : null, 'bad place');
 }
 
 async function findEvent(ctx: QueryCtx, access: Access, id: string) {
@@ -179,8 +188,13 @@ export const generateImageUploadUrl = mutation({
   },
 });
 
-const placeNamesOf = async (ctx: QueryCtx, access: Access) =>
-  new Map((await placesOf(ctx, access.organizer._id)).map((p) => [p._id, p.name]));
+/** The names of the places the events are at: the organizer's own, and those of others they are guests at. */
+async function placeNamesOf(ctx: QueryCtx, own: Doc<'places'>[], events: Doc<'events'>[]) {
+  const names = new Map(own.map((p) => [p._id, p.name]));
+  const others = [...new Set(events.flatMap((e) => (e.placeId && !names.has(e.placeId) ? [e.placeId] : [])))];
+  for (const p of await Promise.all(others.map((id) => ctx.db.get(id)))) if (p) names.set(p._id, p.name);
+  return names;
+}
 
 /** The signed-in user's venues. Never throws: the account sheet uses it to decide whether to show "Mein Place". */
 export const myOrganizers = query({
@@ -217,11 +231,11 @@ export const home = query({
     const to = fromWallClock(y, m, d + 8, 0, tz);
 
     const places = await placesOf(ctx, organizer._id);
-    const placeNames = new Map(places.map((p) => [p._id, p.name]));
     const events = await ctx.db
       .query('events')
       .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizer._id).gte('startsAt', from).lt('startsAt', to))
       .take(200);
+    const placeNames = await placeNamesOf(ctx, places, events);
     const deals = await Promise.all(
       places.map(async (p) => {
         const list = await ctx.db
@@ -263,6 +277,15 @@ export const places = query({
   args: { organizerId: v.string() },
   handler: async (ctx, { organizerId }) =>
     (await placesOf(ctx, (await gate(ctx, organizerId)).organizer._id)).map((p) => ({ _id: p._id, name: p.name, status: p.status })),
+});
+
+/** "Anderer Place" in the event and series forms: published places of the organizer's city, its own left out. */
+export const searchPlaces = query({
+  args: { organizerId: v.string(), text: v.string() },
+  handler: async (ctx, { organizerId, text }) => {
+    const { organizer } = await gate(ctx, organizerId);
+    return (await placesNamed(ctx, organizer.cityId, text)).filter((p) => p.organizerId !== organizer._id).map((p) => ({ _id: p._id, name: p.name, address: p.address }));
+  },
 });
 
 /** The setup checklist on "Heute": does the first place have a picture, is any event coming up (beyond "Heute"'s 7 days too)? */
@@ -410,7 +433,8 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
   });
   if (args.image) await mirrorImages(ctx, [{ table: 'places', id: p._id }]);
   if (described && !describedLater) await translateLater(ctx, 'places', p._id);
-  await noteOrigins(ctx, p, access.asAdmin ? 'admin' : 'venue');
+  if (describedLater) await noteWritten(ctx, access.user._id, 'draft', p.name, description, { placeId: p._id }); // waits, so no fact changed yet
+  await noteOrigins(ctx, p, access.asAdmin ? 'admin' : 'venue', access.user._id);
   await audit(ctx, access, 'place.update', { organizerId: access.organizer._id, target: p._id, ...(detail && { detail }) });
   const waits = (changed || describedLater) && !access.asAdmin;
   return { pendingChange: waits, waiting: waits || !!claimed?.awarenessPending };
@@ -440,18 +464,23 @@ const eventFields = {
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
 
-/** An event's awareness signals: what its place shows, or an admin approved for this venue before, needs no new check. */
+/**
+ * An event's awareness signals: what its own place shows, or an admin approved for this venue before, needs no new
+ * check. Somebody else's place vouches for nothing, and an event that moves to one is checked anew.
+ */
 export async function eventAwareness(ctx: QueryCtx, access: Access, args: { awareness?: string[]; placeId?: string }, old?: Doc<'events'>) {
-  if (!args.awareness) return {};
   const place = args.placeId === undefined ? null : await findPlace(ctx, access, args.placeId);
-  return claim(args.awareness, [old?.awareness, place?.awareness, access.organizer.awarenessApproved], access.asAdmin);
+  const away = args.placeId !== undefined && !place && args.placeId !== old?.placeId; // moves to a place that is not its own
+  const wanted = args.awareness ?? (away && old ? signals(old.awareness, old.awarenessPending) : undefined);
+  if (!wanted) return {};
+  return claim(wanted, [away ? undefined : old?.awareness, place?.awareness, access.organizer.awarenessApproved], access.asAdmin);
 }
 
-async function eventDoc(ctx: QueryCtx, access: Access, args: Parameters<typeof checkEvent>[0] & { placeId?: string; setting: Doc<'events'>['setting'] }) {
+async function eventDoc(ctx: QueryCtx, access: Access, args: Parameters<typeof checkEvent>[0] & { placeId?: string; setting: Doc<'events'>['setting'] }, had?: Id<'places'>) {
   return {
     ...checkEvent(args),
     setting: args.setting,
-    placeId: args.placeId === undefined ? undefined : need(await findPlace(ctx, access, args.placeId), 'bad place')._id,
+    placeId: args.placeId === undefined ? undefined : (await hostPlace(ctx, access.organizer, args.placeId, had))._id,
   };
 }
 
@@ -465,7 +494,7 @@ export const events = query({
       return scope === 'upcoming' ? own.gte('startsAt', now) : own.lt('startsAt', now);
     });
     const list = await (scope === 'upcoming' ? byStart.take(100) : byStart.order('desc').take(50));
-    const placeNames = await placeNamesOf(ctx, access);
+    const placeNames = await placeNamesOf(ctx, await placesOf(ctx, access.organizer._id), list);
     // The week view shows a thumbnail and skips a series date by its `occurrence`.
     return Promise.all(
       list.map(async (e) => ({ ...eventOut(e, placeNames), image: (await imageFor(ctx, e)).image, occurrence: e.occurrence ?? null })),
@@ -502,6 +531,7 @@ export const createEvent = mutation({
     });
     await markLongRun(ctx, eventId);
     if (args.description?.trim()) await translateLater(ctx, 'events', eventId);
+    await noteWritten(ctx, access.user._id, 'draft', args.title, args.description, {});
     await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
     await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
     await announce(ctx, 'events', eventId);
@@ -523,7 +553,7 @@ export const updateEvent = mutation({
     const state = publish ? publishState(who(access), e.review, 'published') : { status: e.status, review: e.review };
     // An admin saving a waiting event ("Anpassen & freigeben") approves it.
     const approving = access.asAdmin && e.review === 'pending';
-    const doc = { ...(await eventDoc(ctx, access, args)), ...(await imageDoc(ctx, args, e)) };
+    const doc = { ...(await eventDoc(ctx, access, args, e.placeId)), ...(await imageDoc(ctx, args, e)) };
     const described = newDescription(e, doc);
     await ctx.db.patch(e._id, {
       ...doc,
@@ -539,7 +569,7 @@ export const updateEvent = mutation({
     await markLongRun(ctx, e._id);
     if (described) await translateLater(ctx, 'events', e._id);
     if (access.asAdmin) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
-    await noteOrigins(ctx, e, access.asAdmin ? 'admin' : 'venue');
+    await noteOrigins(ctx, e, access.asAdmin ? 'admin' : 'venue', access.user._id);
     await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);

@@ -16,7 +16,9 @@ import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
+import { noteWritten } from './lib/note';
 import { announceSeries } from './follows';
+import { hostPlace } from './manage';
 
 const HORIZON_DAYS = 56;
 const MAX_FUTURE = 200; // far above 8 weeks of weekly dates plus cancelled leftovers
@@ -55,12 +57,10 @@ async function needActive(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId
 }
 
 /** Checked series fields. Optional keys are always present (undefined = unset), so a patch clears them. */
-async function clean(ctx: QueryCtx, organizerId: Id<'organizers'>, a: Input) {
+async function clean(ctx: QueryCtx, organizer: Doc<'organizers'>, a: Input, had?: Id<'places'>) {
   // Same limits as single events; the dummy start only satisfies checkEvent.
   const { startsAt: _s, endsAt: _e, ...content } = checkEvent({ ...a, startsAt: 0 });
-  const placeId = a.placeId === undefined ? null : ctx.db.normalizeId('places', a.placeId);
-  const place = placeId ? await ctx.db.get(placeId) : null;
-  if (a.placeId !== undefined && place?.organizerId !== organizerId) throw new ConvexError('bad place');
+  const place = a.placeId === undefined ? null : await hostPlace(ctx, organizer, a.placeId, had);
   if (!isTime(a.startTime)) throw new ConvexError('bad time');
   const d = a.durationMin;
   if (d !== undefined && !(Number.isInteger(d) && d >= 15 && d <= 1440)) throw new ConvexError('bad duration');
@@ -251,6 +251,7 @@ export const get = query({
     const events = await upcoming(ctx, series._id, today);
     return {
       series,
+      placeName: (series.placeId && (await ctx.db.get(series.placeId))?.name) ?? null, // it may be somebody else's Place
       events: events.map((e) => ({
         _id: e._id,
         occurrence: e.occurrence!,
@@ -275,7 +276,7 @@ export const create = mutation({
     if (mine.filter((s) => s.status === 'active').length >= MAX_PER_ORGANIZER) throw new ConvexError('too many series');
     const review = needsReview(access) ? ('pending' as const) : undefined;
     const seriesId = await ctx.db.insert('eventSeries', {
-      ...(await clean(ctx, access.organizer._id, input)),
+      ...(await clean(ctx, access.organizer, input)),
       organizerId: access.organizer._id,
       cityId: access.organizer.cityId,
       skipDates: [],
@@ -284,6 +285,7 @@ export const create = mutation({
       ...(!review && marksUnseen(access) && { unseen: true as const }), // its dates inherit nothing: the series is what an admin looks at
     });
     if (input.description?.trim()) await translateLater(ctx, 'eventSeries', seriesId);
+    await noteWritten(ctx, access.user._id, 'draft', input.title, input.description, {});
     const created = await materialize(ctx, seriesId);
     await audit(ctx, access, 'series.create', { organizerId: access.organizer._id, target: seriesId });
     return { seriesId, review: review ?? null, created };
@@ -329,7 +331,7 @@ export const update = mutation({
     // approved until then (admin approval syncs them).
     const review = access.asAdmin ? undefined : old.review || needsReview(access) ? ('pending' as const) : undefined;
     const approving = access.asAdmin && old.review === 'pending';
-    const cleaned = await clean(ctx, old.organizerId, input);
+    const cleaned = await clean(ctx, access.organizer, input, old.placeId);
     const described = newDescription(old, cleaned);
     const data = {
       ...cleaned,
@@ -340,6 +342,7 @@ export const update = mutation({
     };
     await ctx.db.patch(old._id, data);
     if (described) await translateLater(ctx, 'eventSeries', old._id);
+    if (described) await noteWritten(ctx, access.user._id, 'draft', input.title, input.description, {});
     const s: Series = { ...old, ...data };
     if (!review) await syncEvents(ctx, s);
     const created = await materialize(ctx, s._id);

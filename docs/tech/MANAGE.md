@@ -103,6 +103,63 @@ Owner decision: a CSV everywhere and a print view on the web, for the Vorstand o
 - **Format:** CRLF and a UTF-8 byte order mark (Excel only reads UTF-8 umlauts with the mark; Numbers reads both). A German app writes semicolons (Excel on a German system splits on them, the comma is its decimal mark), German column names and dates (07.12.2026); an English app writes commas (what an English Excel splits on), English names and ISO dates. A cell that begins like a formula gets an apostrophe.
 - **Limits:** counted on read like the recap (`SCAN` rows per month and for the list of months). Months older than the last twelve with groups are not offered.
 
+## What we suggest (2026-12-21)
+
+Mock-up, approved by the owner: [ai-place.html](../design/mockups/ai-place.html). Four places where one memory of a Place shows: its page in one go, a deal tip, a text to post, and "So kennen wir dich". Screens: `src/screens/manage/suggest/`, words: `src/i18n/manage/suggest.ts`. The word is "Vorschlag"; what is behind it is never named on the venue side (admins read "KI"). Managers and up of the Place only, every call goes through `gatePlace` / `gateManager`. What is sent to the model and how it is billed, capped and switched off: [AI.md](AI.md).
+
+### The page in one go
+
+`convex/draftPage.ts`, `convex/lib/draftPage.ts` (pure, tested), one draft per Place in `placeDrafts`.
+
+1. **Name it.** "Profil ausfüllen" on "Heute" and "Von deiner Website ausfüllen" on the Place tab (while something it can fill is missing) open one sheet with one field: a website or an Instagram name (`sourceOf`), prefilled from what we know (`places.website`, else the Instagram link of the link page). "Selbst ausfüllen" is the old way, the first missing fact's editor.
+2. **It comes in.** `read` fetches the first page and up to three subpages (contact, about, gallery) through `fetchChecked`, and runs side by side what the finder already has: hours, kind and events page (`WEBSITE_PROMPT`, checked by `websiteFacts`), a description in our words (`descriptions.draft`'s prompt with the site's text; a copied run is thrown away), up to four pictures (`maps.bestPhotos`), the next events (`readPage`). Each part is stored as it is there; the sheet shows a cell once it and every one before it are settled, so nothing moves twice. Usually 5 to 15 seconds, up to about 40 for a long programme. Closing the sheet stops nothing; "Heute" and the Place tab open the draft where it stands. A read that died ends after 5 minutes.
+3. **Look and take.** A cell opens the place's own fact editor over the draft (`/fact?kind=draft`, `draftPage.fix`). "Alles übernehmen" (`take`) saves through `manage.patchPlace`, so its review rules hold: a Place we still review has its description looked at first, and the sheet says so. What nobody opened goes live too and keeps its origin `ai`: outlined, "Vorschlag", for the Place's people only.
+
+- **Opening hours never go live unseen** (owner, 2026-12-21). Hours nobody opened go to `places.hoursDraft`. Guests get none, the profile gap stays, and the cell on the Place tab shows them with "Erst live mit deinem „Stimmt so“". "Stimmt so" or an edit there (`facts.patchPlace`) puts them live. No public query returns `hoursDraft`.
+- **What people set stays.** A fact with origin `venue` or `admin` is neither read over nor taken over, also not by a second page ("Instagram dazunehmen" adds only what is still open).
+- **Pictures** come from the Place's own website only, one is picked (a Place has one picture), and the line above the button says that taking it lets us show it ([LEGAL.md](LEGAL.md#picture-rights-owner-2026-12-02): the Partnerbedingungen § 5 cover it, the pick is their choice of which). Instagram's pictures are read for the text on them and never offered: not ours to copy.
+- **Events** are shown to look at. Taken over, their page becomes the Place's source (`finder.addSource`, the same step as `finder.website`), is read the usual way, and each event waits for our look. "Ohne Events übernehmen" leaves the source out.
+- **An Instagram account** is read through Business Discovery: bio, linked website (read too), the posts of 30 days. Business and creator accounts only; without `INSTAGRAM_TOKEN` it says that it could not read the account.
+- How the text speaks to guests ("du", "ihr", "Sie"; knapp, herzlich, frech) is learned on the way, see below.
+- Limit: 6 reads an hour per account.
+
+### A text to post
+
+`convex/posts.ts`, `convex/lib/post.ts` (pure, tested). On an event's page the row "Text zum Posten" and, in the app, a third line in the platform's share menu, both for the venue's managers only. One sheet with a post, a story sentence and a WhatsApp message, each drawn as what it becomes; a German text whatever the app's language.
+
+- **Only the event's facts go in**, plus what we know about the Place. The price is not among them.
+- **`backedText`** lets a text through only when every time and number in it (also "sechs", "zu viert") stands in the event, its weekday and month are the event's, it names no price, no link and no "heute" or "morgen". One that fails is asked once more a tier up, then dropped: a chip whose text does not hold is not offered.
+- **Chips.** "Kürzer" and "Lockerer": the first tap has all three combinations written in one ask, so later taps are there at once. "Mit Preis" is code's own sentence (`priceLine`).
+- **Kept** per event in `postTexts` until its facts change; 30 asks an hour per account.
+- **Changing it** is a step of the same sheet. The Place's text stands from then on. Swapping one name for another ("Kneipenquiz" → "Quizabend", `learnWord`) is learned, said so under the field, and used in the event's other texts (not after an article: "das Quizabend").
+- **"Wie klingst du?"** is asked once, before the first text, unless the Place's pages already showed it. The three examples are made by code from the event's own day, time and title.
+- **Sharing:** the system's share sheet; WhatsApp gets the event's link. A story goes to Instagram as our sticker with the Place's sentence in place of "Kommt wer mit?" (`/story?…&own=`, [SHARING.md](SHARING.md#story-an-event-or-an-open-round-in-an-instagram-story-2026-12-01)), where Instagram can take one; else as text. A computer copies.
+
+### "So kennen wir dich"
+
+`convex/profile.ts`, `convex/lib/profile.ts` (pure, tested). A block on the Place tab under "Dein Profil": three to five sentences, each with how we know it. Nothing below three (once its people changed a line, whatever is left).
+
+| Line | From |
+|---|---|
+| how it writes, "du" or "ihr" | "Wie klingst du?", or read off its website or posts |
+| "Du magst kurze Texte" | three of its last five texts that went out were "Kürzer" |
+| "Mittwochs ist Kneipenquiz" | code: the same title on the same weekday at least four weeks in a row |
+| "Dienstags ist es ruhig" | code: `quietDay`, below |
+| "Bei dir heißt es „Quizabend“" | a word it swapped in a text |
+| "Deals gern ab 6" | it raised or lowered a tip's group size |
+
+A tap opens one sheet: what we think and why, one field, "Vergessen". Learned, corrected and thrown out lines are rows of `aiRules` with task `profile`, the Place's `placeId` and a `key`; they go along with this Place's drafts and posts as quoted data, never as instructions, never with another Place's, and never show among the admins' rules. What a person wrote or threw out is not learned over. Lines code finds need no row until somebody corrects them.
+
+### Deal tip
+
+`convex/dealTip.ts`. No model: code picks the day and the deal.
+
+- **The day** (`quietDay`): the open weekday on which clearly the least comes through mitda over the last eight weeks, at most 60 % of the next quietest. Counted are scans of the sign and views of the link page per day, and redeemed groups only while a deal has run on every day for those eight weeks (a deal on Thursdays alone would make every other day look quiet). Nothing without eight weeks, 40 counts in all, the full opening hours and three open days. Scans and views are counted per UTC day, so what comes after 1 or 2 at night counts for the next day.
+- **What it says:** "Dienstags kommt über mitda am wenigsten", with what was counted under it. Never "am wenigsten los": we do not know who came without us.
+- **The deal:** the Place's own most redeemed one, else a template of the form, on that day from 19:00 to 22:00 (or the first three open hours).
+- **Where:** the one card on "Heute", last in line (setting up, sent back, a brand's offer, a free evening), two to five days before the day, so at most once a week and with time to act; and first in the deal form's quick start for as long as it holds. "Übernehmen" opens the deal form filled in. Too little counted: nothing, and nothing is said about it.
+- **"Nicht für mich":** the day (never again a tip for it) or the deal (another one next time), kept in `dealTips` with "Zurück" in the toast. An answer means no card for a week. The size a taken tip was saved with is where the next one starts.
+
 ## Not in v1 (and why)
 
 - **Code redemption / staff scanner:** its own P1 piece; the role exists, so no migration later.
@@ -201,7 +258,7 @@ Venues tick signals from a fixed list in the place form and the event form (fiel
 - **New tick:** waits in `awarenessPending`; the live set stays as it was. It shows in the admin queue ("Awareness-Angaben") and in the overview's open work.
 - **Removed tick:** gone at once, no check.
 - **Place:** only what is already live on that place needs no check.
-- **Event:** no check for signals that are live on its place, were live on the event, or were approved on an earlier event of the same venue (`organizers.awarenessApproved`).
+- **Event:** no check for signals that are live on its own organizer's place (somebody else's place vouches for nothing), were live on the event (until it moves to somebody else's place), or were approved on an earlier event of the same venue (`organizers.awarenessApproved`).
 - **Admin** (also acting as venue): everything ticked is live at once.
 - **Decision** (`awareness.review`): approval adds the waiting signals to the live ones; a rejection drops them and keeps the reason in `awarenessNote`, which the form shows until the venue's next save. Both write the audit log (`admin.awareness.approve` / `.reject`) and tell the venue (`awareness.approved` / `awareness.rejected`).
 
@@ -297,6 +354,18 @@ Since 2026-12-09 the site no longer shows the long public form; `requests.apply`
 
 - **`requests.lookup({ citySlug, text })`** (query): up to 5 published Places of the city by name (address counts too), a typo only when nothing fits as typed. Each row: name, address, first category, picture, `gaps` (what guests miss: `hours`, `picture`, `description`, from `placeGaps`), `taken` (not claimable). Only what the place page shows anyway. **`requests.listing({ placeId })`**: one such row.
 - **`requests.start({ citySlug, email, placeId? | venueName + where, website? })`** (mutation): the lead. With `placeId` a **claim** on that Place without an account (name and address from the listing; refused when it has an owner); else a **join** with the typed name and a town or street (2+ characters). `contactName` is empty and `contact` is the address until `more`. The same boundary as `apply`: address check, disposable addresses refused, the honeypot `website` answered as if it worked, bans, and the **same rate-limit keys** (`apply:<caller>` 5 an hour, 10 signed in; `apply-mail:<address>` 3 a day), so both ways in share one budget. Sends the receipt mail. Returns the request's id.
-- **`requests.more({ id, email, contactName?, phone?, message? })`** (mutation): adds a name, a phone number and a note to that request. Only with the address it was sent with, while it waits, within an hour (`followUpOpen` in `convex/lib/requests.ts`), 10 an hour per caller: the id alone opens nothing.
+- **`requests.more({ id, email, contactName?, phone?, message? })`** (mutation): adds a name, a phone number and a note to that request. Only with the address it was sent with, while it waits, within an hour (`followUpOpen` in `convex/lib/requests.ts`), 10 an hour per caller: the id alone opens nothing. `venueName?` (2 to 80): the name of the group or company, taken only for a request without a Place.
+- **`requests.organizer({ citySlug, email, event?, website? })`** (mutation, /for-organizers): the lead of an organizer without a Place, below. Same door (`publicSender`), same budget, same return as `start`.
+
+### Organizer without a Place
+
+A collective, a Fachschaft or an agency has events but no Place. Its request is a `join` with `noPlace: true`: no address, `venueName` is the event's title (or the address before the @) until `more` brings the name, the message starts with "Erstes Event: …" and keeps that line when a note is added.
+
+- **Approval** (`admin.approveRequest`) creates the organizer and its owner (or the mailed invite) and **no place**; the answer has no `placeId`. An admin who picks a listed place (`placeId`) still makes it a claim.
+- **Mein Place** with zero places: "Dein Start" shows only the steps that can be done (accepted, first event), deals are not offered (the bar's "+", the guide, "Heute"; the deal form says why), and the Place tab says how to get one.
+
+### Events at another Place
+
+An event or a series may be at the organizer's own places or at **any published Place of its city** (`canHost` in `convex/lib/manage.ts`, `hostPlace` in `convex/manage.ts`). A place taken down later stays allowed for what is there already. Deals and the place itself stay the owner's alone. In the forms this is the row "Anderer Place", a search in a sheet (`manage.searchPlaces`). Review and trust are unchanged: they follow the organizer who posts. The Place's own organizer is not asked and not told; its followers are not pushed ([SOCIAL.md](SOCIAL.md#folgen)). Changing one fact (`facts.patchEvent`) still takes a venue's own places only.
 
 In the queue these are ordinary requests with "no account yet"; approving either kind mails the owner invite (`approveRequest` already handled a claim without an account through `request.email`).

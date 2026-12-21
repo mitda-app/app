@@ -169,6 +169,22 @@ export const flagRuleV = v.object({
   percent: v.number(),
 });
 
+/** A new events page for a source whose old one broke (convex/repair.ts): the address, and what is listed there as proof. */
+export const repair = v.object({
+  ...{ was: v.string(), now: v.string(), count: v.number(), reason: v.string(), sure: v.union(v.literal('sure'), v.literal('fairly'), v.literal('unsure')), at: v.number() },
+  samples: v.array(v.object({ title: v.string(), startsAt: v.number(), place: v.union(v.string(), v.null()), price: v.union(v.string(), v.null()) })),
+});
+
+// What the model judged of a find (convex/judge.ts): how sure it is and why, in a sentence, and the editors' rule it went by.
+// Without `sure`: asked, no answer.
+const sure = v.optional(v.union(v.literal('sure'), v.literal('fairly'), v.literal('unsure')));
+const verdict = { at: v.number(), sure, why: v.optional(v.string()), rule: v.optional(v.id('aiRules')) };
+/** May it go live unseen? `doubt`: what speaks against it (lib/judge.ts `DOUBTS`); none = nothing. */
+export const gate = v.object({ ...verdict, doubt: v.optional(v.string()) });
+export const twin = v.object({ ...verdict, same: v.optional(v.boolean()) });
+/** Two categories that fit about equally: a person picks. */
+export const guess = v.object({ first: v.string(), second: v.string(), why: v.string() });
+
 export default defineSchema({
   // A region: the city and the towns around it (`towns`). Everything is scoped by it (docs/tech/DATA_MODEL.md "Regions").
   cities: defineTable({
@@ -218,6 +234,7 @@ export default defineSchema({
     reviewNote: v.optional(v.string()), // why the last name/address change was rejected
     hours: v.optional(hours), // unset = unknown
     website: v.optional(v.string()), // the venue's own site, from OpenStreetMap (docs/tech/FINDS.md "Places")
+    hoursDraft: v.optional(hours), // read off the Place's own website, waiting for its people's "Stimmt so" (convex/draftPage.ts): only they see it, never guests
     websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
     websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
     mapsAt: v.optional(v.number()), // when its Google Maps panel was last read (convex/maps.ts `lookup`): again after 30 days
@@ -753,6 +770,7 @@ export default defineSchema({
     contact: v.string(),
     message: v.optional(v.string()),
     category: v.optional(v.string()), // join only: the kind of place (bar, club, …), becomes the new place's first category
+    noPlace: v.optional(v.literal(true)), // join only: an organizer without a Place (a collective, a Fachschaft); approval creates none
     lat: v.optional(v.number()), // join only: where the picked address suggestion is, so the pin starts there
     lng: v.optional(v.number()),
     nudgedAt: v.optional(v.number()), // the requester asked for an answer (at most once a day): back to the top of the queue
@@ -916,6 +934,7 @@ export default defineSchema({
         button: v.optional(v.string()),
         after: v.optional(v.object({ title: v.string(), body: v.optional(v.string()), button: v.optional(v.string()) })),
         of: v.string(),
+        ai: v.optional(v.boolean()), // as the model wrote it, nobody changed it
       }),
     ),
     startsAt: v.number(),
@@ -934,7 +953,7 @@ export default defineSchema({
     items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() })),
     // The English of title, intro and the blurbs (in the items' order), written by the model after a save or by an
     // admin (docs/tech/DESCRIPTIONS.md decision 4). `of`: the German it was made from; it shows only while that still matches.
-    en: v.optional(v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()), of: v.string() })),
+    en: v.optional(v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()), of: v.string(), ai: v.optional(v.boolean()) })), // ai: as the model wrote it
     // English fields an admin wrote before there was a translation to lay them over (`of`: for which German); merged when it arrives.
     enOwn: v.optional(v.object({ title: v.optional(v.string()), intro: v.optional(v.string()), blurbs: v.optional(v.array(v.union(v.string(), v.null()))), of: v.string() })),
     publishAt: v.number(),
@@ -970,6 +989,39 @@ export default defineSchema({
     .index('by_slug', ['slug'])
     .index('by_city_status', ['cityId', 'status'])
     .index('by_author', ['authorId']),
+  // A list put together from our data, waiting for a yes or no (convex/guideIdeas.ts, docs/tech/GUIDES.md "Suggestions").
+  // `key`: its theme; a decided row stays, so the theme is not proposed again. `items.out`: taken out by an admin.
+  guideIdeas: defineTable({
+    cityId: v.id('cities'),
+    key: v.string(),
+    title: v.string(),
+    intro: v.string(),
+    reason: v.string(),
+    items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), fact: v.optional(v.string()), from: v.union(v.literal('place'), v.literal('us'), v.literal('map'), v.literal('web')), out: v.optional(v.literal(true)) })),
+    status: v.union(v.literal('open'), v.literal('taken'), v.literal('dismissed')),
+    guideId: v.optional(v.id('guides')), // the draft it became
+  })
+    .index('by_city', ['cityId', 'status'])
+    .index('by_guide', ['guideId']),
+  // "Testpublikum" (convex/audience.ts, docs/tech/RANKING.md "Test audience"): what the model said about the six top
+  // fives, one row per region, replaced each time. `ids`: the rows a line is about; it is not shown over others.
+  audienceRuns: defineTable({
+    cityId: v.id('cities'),
+    at: v.number(), // the evening as of when
+    change: v.optional(v.object({ what: v.string(), more: v.boolean() })),
+    lines: v.array(
+      v.object({
+        who: v.string(),
+        after: v.boolean(),
+        ids: v.array(v.string()),
+        fits: v.boolean(),
+        line: v.string(),
+        marks: v.array(v.string()),
+        part: v.union(v.literal('time'), v.literal('title'), v.literal('line')),
+        verdict: v.optional(v.union(v.literal('better'), v.literal('same'), v.literal('worse'))),
+      }),
+    ),
+  }).index('by_city', ['cityId']),
 
   // Hourly forecast per city from Bright Sky / DWD (convex/weather.ts, docs/tech/WEATHER.md). Replaced whole every hour.
   weatherForecast: defineTable({
@@ -1242,7 +1294,7 @@ export default defineSchema({
     checkedAt: v.optional(v.number()),
     okAt: v.optional(v.number()), // the last read that worked
     fails: v.number(), // failed reads in a row
-    error: v.optional(v.string()), // a code the admin screen explains: 'http 403', 'unreachable', 'ai 429' (older rows: 'gemini 429'), 'no key', 'no events', …
+    error: v.optional(v.string()), // a code the admin screen explains: 'http 403', 'unreachable', 'ai 429' (older rows: 'gemini 429'), 'no key', 'no events', …; 'ai cap' and 'ai off' come without `fails`: it only waits
     errorDetail: v.optional(v.string()), // the error's own words beside the code: the Maps browser's message, the search it broke on
     // What a read is doing right now, for the Quellen tile (finder.ts `working`): 'read', Maps' 'search' (name: the word),
     // 'later' before its panels (name: their start, at: then), 'panels' between two place panels, 'panel' and 'photos' (name: the place). `at`: its last step; an old one is a read that died.
@@ -1255,6 +1307,11 @@ export default defineSchema({
     reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm' | 'maps': how the last good read went
     siteImage: v.optional(v.string()), // the page's own preview picture at the last good read: the site's, never an event's
     discountDay: v.optional(v.number()), // a cinema feed's Kinotag, 1 = Monday … 7 = Sunday (convex/cinema.ts)
+    // The site's new events page, found after its old one broke (convex/repair.ts): waits for an admin's yes, and counts only
+    // while the source still fails at `was` (lib/repair.ts `openRepair`). `repairAt`: the last search. `repaired`: the last one taken over.
+    repair: v.optional(repair),
+    repairAt: v.optional(v.number()),
+    repaired: v.optional(v.object({ was: v.string(), now: v.string(), by: v.id('users'), at: v.number() })),
     // How often admins had to correct what it found, since `since` (convex/lib/findStats.ts): live = approved or published
     // on its own, fixed = of those, corrected; fields: 'time' corrected, '+age' filled in, per event.
     stats: v.optional(
@@ -1298,13 +1355,19 @@ export default defineSchema({
     autoWhat: v.optional(v.string()), // 'new', or the fields that were corrected
     edits: v.optional(v.array(v.string())), // what admins changed of the event it brought ('time', '+age': lib/findStats.ts)
     counted: v.optional(v.union(v.literal('review'), v.literal('auto'), v.literal('no'))), // in its source's `stats`: how it went
+    // The model's word on it (convex/judge.ts): the gate, 'duplicate': one thing or two, and a category it was not sure of.
+    gate: v.optional(gate),
+    twin: v.optional(twin),
+    category: v.optional(guess), // open until a person set the event's categories (`origins`)
+    unsortedAt: v.optional(v.number()), // went live unseen with such a category: its start, for the inbox (judge.unsorted)
   })
     .index('by_source_key', ['sourceId', 'key'])
     .index('by_source_seen', ['sourceId', 'seenAt']) // finds.markGone: what a read did not list
     .index('by_ask', ['ask', 'askedAt'])
     .index('by_event', ['eventId'])
     .index('by_place', ['placeId'])
-    .index('by_auto', ['autoAt']),
+    .index('by_auto', ['autoAt'])
+    .index('by_unsorted', ['unsortedAt']),
   // Apple's public sign-in keys (one row), so the native Apple sign-in mutation can check tokens without fetching (convex/auth.ts).
   appleKeys: defineTable({ keys: v.array(v.any()), fetchedAt: v.number() }),
   // The same for Google's keys (Android's account sheet), and the nonces its ID tokens must carry: handed out by
@@ -1380,6 +1443,114 @@ export default defineSchema({
   flagSchedules: defineTable({ key: v.string(), at: v.number(), rule: flagRuleV, by: v.id('users') })
     .index('by_at', ['at'])
     .index('by_key', ['key', 'at']),
+
+  // --- The model: its bill, its memory, its rules (docs/tech/AI.md, convex/ai.ts) ---
+
+  // What the asks of one day (YYYY-MM-DD, the city's), task and model came to, spread over a few rows (`shard`) so asks
+  // side by side do not wait for each other. `cost` in micro-dollars. `up`: of `asks`, those one tier up after a failed answer.
+  aiDays: defineTable({
+    day: v.string(),
+    task: v.string(), // a key of ROUTES (convex/lib/reader.ts), a string: a task that is gone keeps its days
+    model: v.string(),
+    shard: v.number(),
+    asks: v.number(),
+    up: v.number(),
+    input: v.number(),
+    output: v.number(),
+    cacheRead: v.number(),
+    cacheWrite: v.number(),
+    cost: v.number(),
+    outcomes: v.record(v.string(), v.number()), // 'ok' | 'refusal' | 'max_tokens' | 'unreadable' | '429' … | 'error'
+  })
+    .index('by_day', ['day', 'task', 'model', 'shard'])
+    .index('by_task', ['task', 'day']),
+  // One row, or none (convex/lib/aiCost.ts DEFAULTS). `cap`: micro-dollars a day; `off`: the tasks switched off.
+  aiSettings: defineTable({ on: v.boolean(), cap: v.number(), off: v.array(v.string()) }),
+  // One decision of a person about something the machine said (convex/lib/note.ts): `fields` holds both answers side by
+  // side; the same, or none = left as it was. Gone after a year (convex/retention.ts). Nothing about guests.
+  aiCorrections: defineTable({
+    task: v.string(), // `Topic` in convex/lib/memory.ts
+    sourceId: v.optional(v.id('sources')),
+    placeId: v.optional(v.id('places')),
+    target: v.optional(v.string()), // what it was about: a later decision about the same joins this row
+    title: v.string(),
+    fields: v.array(v.object({ field: v.string(), was: v.string(), now: v.string() })),
+    changed: v.boolean(),
+    note: v.optional(v.string()), // the admin's own words ("keine Krimi-Dinner")
+    by: v.id('users'),
+    at: v.number(),
+    learned: v.optional(v.boolean()), // the weekly rules have seen it
+  })
+    .index('by_target', ['target', 'task'])
+    .index('by_task', ['task', 'at'])
+    .index('by_changed', ['task', 'changed', 'at'])
+    .index('by_source', ['sourceId', 'changed', 'at'])
+    .index('by_place', ['placeId', 'changed', 'at'])
+    .index('by_at', ['at']),
+  // One sentence the model follows, learned from corrections (`from`) or written by an admin. No source, Place or
+  // category = everywhere. `by`: who wrote or changed it; nothing learned touches it then. `deleted`: kept, so it is not learned again.
+  aiRules: defineTable({
+    task: v.string(),
+    text: v.string(),
+    on: v.boolean(),
+    sourceId: v.optional(v.id('sources')),
+    placeId: v.optional(v.id('places')),
+    category: v.optional(v.string()),
+    field: v.optional(v.string()), // what most of its corrections were about, for its icon
+    from: v.array(v.id('aiCorrections')),
+    by: v.optional(v.id('users')),
+    deleted: v.optional(v.boolean()),
+    // Task 'profile' only ("So kennen wir dich", convex/profile.ts): which thing about the Place it is ('voice:knapp',
+    // 'quiet:2', 'word:kneipenquiz>quizabend'). `deleted`: its people threw the line out, so it is neither shown nor learned again.
+    key: v.optional(v.string()),
+  })
+    .index('by_source', ['sourceId'])
+    .index('by_task', ['task'])
+    .index('by_place', ['placeId']),
+  // A Place's page being drafted from its website or Instagram (convex/draftPage.ts): one per Place, gone once taken over.
+  placeDrafts: defineTable({
+    placeId: v.id('places'),
+    by: v.id('users'),
+    source: v.object({ url: v.string(), label: v.string(), handle: v.optional(v.string()) }), // the last one named
+    at: v.number(), // when that read began; an older read's answers no longer count
+    reading: v.optional(v.string()), // the page it reads right now ("bar-ostwind.de/kontakt"); unset = done
+    error: v.optional(v.string()),
+    settled: v.array(v.string()), // facts looked for, found or not (lib/draftPage.ts DRAFT_FACTS)
+    from: v.record(v.string(), v.string()), // fact -> the page it was read from
+    opened: v.array(v.string()), // facts its people confirmed or changed
+    was: v.record(v.string(), v.string()), // the machine's value of a changed one, as text, for the memory
+    hours: v.optional(hours),
+    categories: v.optional(v.array(v.string())),
+    description: v.optional(v.string()),
+    pictures: v.optional(v.array(v.string())), // of its own website, best first
+    picture: v.optional(v.string()), // the one picked
+    events: v.optional(v.array(v.object({ title: v.string(), startsAt: v.number(), weekly: v.optional(v.literal(true)) }))), // what its programme lists next, to look at
+    eventsUrl: v.optional(v.string()), // becomes the Place's source
+    noEvents: v.optional(v.literal(true)), // left out by its people
+  }).index('by_place', ['placeId']),
+  // The texts to post for one event (convex/posts.ts). `hash`: of the event's facts and what we know about the Place;
+  // another one = written anew. `texts`: per chips ('', 'k', 'l', 'kl'). `used`: how it went out last.
+  postTexts: defineTable({
+    eventId: v.id('events'),
+    placeId: v.optional(v.id('places')),
+    hash: v.string(),
+    texts: v.record(v.string(), v.object({ post: v.string(), story: v.string(), whatsapp: v.string() })),
+    used: v.optional(v.object({ short: v.boolean(), story: v.optional(v.string()), at: v.number() })), // `story`: the sentence on the sticker
+  })
+    .index('by_event', ['eventId'])
+    .index('by_place', ['placeId']),
+  // What a Place answered to a deal tip (convex/dealTip.ts): taken, "Der Tag passt nicht", "Der Deal passt nicht". `size`:
+  // the smallest group the deal was saved with.
+  dealTips: defineTable({
+    placeId: v.id('places'),
+    weekday: v.number(), // 1 = Mon … 7 = Sun
+    deal: v.string(), // a deal's id, or the key of a template
+    answer: v.union(v.literal('taken'), v.literal('day'), v.literal('deal')),
+    size: v.optional(v.number()),
+    by: v.id('users'),
+  }).index('by_place', ['placeId']),
+  // What the model wrote into a form that is not saved yet, to compare with what is saved (convex/lib/note.ts `wrote`). Gone after a day.
+  aiWritten: defineTable({ by: v.id('users'), task: v.string(), title: v.string(), text: v.string() }).index('by_user', ['by', 'task', 'title']),
 
   // Our own update server (convex/updates.ts, docs/tech/RELEASE.md §3). The newest row per channel, platform and native
   // code is what builds get. `manifest`: the JSON they download; null = a roll-back to the bundle inside the build.
