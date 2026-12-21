@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { TICK_MS, tickSlot } from '@convex/lib/sign';
+import { MIN } from '@convex/lib/time';
 import { Card } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { Appear, Pop, Swap } from '@/components/motion';
@@ -15,7 +16,9 @@ import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { colors, control, radius, signColors, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { i18n, t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
 
 import { MoreRow, StaggerRow, useShown } from './admin/panes';
@@ -31,10 +34,9 @@ type Live = NonNullable<FunctionReturnType<typeof api.redemptions.staffLive>>;
  * whole pages ("Heute"), and nothing on them shows time between two such moments.
  */
 export function useRedemptions(org: string) {
-  // Fixed per mount so the subscription isn't recreated every render.
-  // shortcut: "today" and the 30-day window are those of the moment the screen opened; reopen after midnight.
-  const [now] = useState(() => Date.now());
-  const data = useQuery(api.redemptions.forOrganizer, { organizerId: org as Id<'organizers'>, now });
+  // "Today" and the 30-day window move on with the open page in quarter hours; the last answer stays meanwhile.
+  const now = queryClock(useNow(MIN), 15 * MIN);
+  const data = useKept(useQuery(api.redemptions.forOrganizer, { organizerId: org as Id<'organizers'>, now }), org);
   // The live codes change every slot (30 s) and the server refuses a stale slot, so the slot always moves on.
   const [slot, setSlot] = useState(() => tickSlot(Date.now()));
   useEffect(() => {
@@ -45,7 +47,7 @@ export function useRedemptions(org: string) {
   // Every slot asks again and, while no guest shows a deal, gets the same answer: the object we already have stays, so the page below is not rendered again for it.
   const [live, setLive] = useState(fresh);
   if (fresh !== live && JSON.stringify(fresh) !== JSON.stringify(live)) setLive(fresh);
-  const [clock, setClock] = useState(now);
+  const [clock, setClock] = useState(Date.now);
   // The next moment a "live" mark ends.
   const next = data?.today.reduce((min, r) => (r.showUntil > clock && r.showUntil < min ? r.showUntil : min), Infinity) ?? Infinity;
   useEffect(() => {

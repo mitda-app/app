@@ -1,0 +1,333 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Akquise: Freigabe-Link und Liste im Admin</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Runde 1, 2026-12-21. Owner: Places ansprechen (Anker persönlich, die Breite schriftlich, beides gleichzeitig), Bildfreigabe pro Place
+     festhalten. Quellenbilder bleiben in der App an; die Freigabe-Seite zeigt sie erst nach dem Ja.
+     Seite im Rahmen des Lead-Flows (/for-places/start), Admin mit den Teilen aus admin-rework-3.html. Nichts gebaut. */
+  .m{--bg:#FFFCFD;--sf:#F5EFF2;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.66);--l3:rgba(42,10,30,.38);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;--ok:#1F8F5F;--red:#C8102E;
+     font:15px/1.38 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:40px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:660px}
+  p.lead b{color:var(--foreground,CanvasText);font-weight:600}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* Admin: geteilte Teile, wie admin-rework-3.html */
+  .disp{font:800 30px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:8px 16px 0}
+  .st{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--l2);padding:7px 16px 0} .st i{width:8px;height:8px;border-radius:50%;background:var(--plum);flex:none}
+  .h{font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin:26px 16px 10px;display:flex;align-items:baseline;gap:8px} .h small{font:500 13px system-ui;color:var(--l2);letter-spacing:0;margin-left:auto}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;min-height:62px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep)}
+  .r .tx{flex:1;min-width:0;font-weight:600;font-size:15.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .r small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px;overflow:hidden;text-overflow:ellipsis}
+  .r>.ic.ch{color:var(--l3);font-size:18px} .r.sel{background:var(--fill)}
+  .t{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--ink);flex:none} .t .ic{font-size:23px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .gr{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF} .n{background:var(--fill)}
+  .pic{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} .pic2{background:linear-gradient(135deg,#9DB8FF,#004AFD)} .pic3{background:linear-gradient(135deg,#FFE9A3,#D99A00)} .pic4{background:linear-gradient(135deg,#C6F0D6,#1F8F5F)} .pic5{background:linear-gradient(135deg,#DDD0FF,#6B3FE0)}
+  .t.add{background:var(--blue);color:#fff} .r.add .tx{color:var(--blue)}
+  .stub{width:46px;text-align:center;font:800 14px Unbounded,system-ui;letter-spacing:-.03em;flex:none} .stub small{font:500 11.5px system-ui;letter-spacing:0}
+  .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.08);white-space:nowrap;flex:none}
+  .bd.live{background:#C6F0D6} .bd.wait{background:#FFE9A3} .bd.no{background:#FFD9DD;color:#7A0A1C} .bd.deal{background:var(--plum);color:#fff}
+  .pill{height:40px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .pill.q{background:var(--fill);color:var(--label)} .pill.w{width:100%;justify-content:center;height:50px;font-size:16px} .pill.rnd{width:40px;padding:0;justify-content:center}
+  .chips{display:flex;gap:6px;margin:14px 14px 0;overflow:hidden} .chip{height:34px;padding:0 13px;border-radius:99px;background:var(--sf);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .chip b{font-weight:800} .chip.on{background:var(--ink);color:#FFF0F8}
+  .cells{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 14px} .cells div{background:var(--sf);border-radius:16px;padding:9px 12px;font-size:14.5px;font-weight:600;line-height:1.25;min-height:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .cells small{display:flex;align-items:center;gap:4px;font-weight:500;font-size:12px;color:var(--l2);margin-bottom:2px} .cells small .ic{font-size:14px}
+  .cells .miss{background:#E3EAFF;color:var(--blue)} .cells .miss small{color:var(--blue)}
+  .dock{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:rgba(255,252,253,.94);backdrop-filter:blur(14px);border-top:1px solid var(--sep);display:flex;gap:8px;align-items:center} .dock .sp{flex:1}
+  .toast{position:absolute;height:50px;border-radius:99px;background:#fff;color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 16px rgba(42,10,30,.18)} .toast img{width:28px;height:28px} .toast u{margin-left:auto;color:var(--blue);text-decoration:none;padding-left:14px}
+
+  .ph{width:330px;height:680px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:96px} .scr::-webkit-scrollbar{display:none}
+  .bar{display:flex;align-items:center;gap:8px;padding:14px 14px 0;height:58px} .bar .sp{flex:1} .bar b{font-size:16px}
+  .gb{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(42,10,30,.12);display:grid;place-items:center}
+  .dim{position:absolute;inset:0;background:rgba(8,2,6,.42)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 0 18px} .sheet .grp{margin:0 12px} .sheet .pill.w{margin:14px 16px 0;width:calc(100% - 32px)}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:0 18px 6px} .shs{margin:0 18px 14px;font-size:14px;color:var(--l2)}
+  .trk{display:flex;gap:4px;margin:0 18px 12px} .trk i{width:22px;height:6px;border-radius:3px;background:var(--fill)} .trk i.on{background:var(--ink)}
+  .msg{margin:0 12px;border-radius:22px;background:var(--sf);padding:14px 16px;font-size:14.5px;line-height:1.45} .msg u{color:var(--blue);text-decoration:none;font-weight:600}
+  .qr{width:190px;height:190px;margin:4px auto 12px;border-radius:26px;background:#fff;border:1px solid var(--sep);display:grid;place-items:center} .qr .ic{font-size:150px;color:var(--ink)}
+
+  .desk{width:1040px;height:660px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label);display:grid;grid-template-columns:200px 380px 1fr;position:relative}
+  @media (min-width:1100px){.desk{zoom:1}}
+  .rail{background:var(--sf);padding:16px 10px;display:flex;flex-direction:column;gap:2px} .rail .wm{font:800 19px Unbounded,system-ui;letter-spacing:-.03em;padding:2px 10px 14px;display:flex;align-items:center;gap:8px} .rail .wm img{width:26px;height:26px}
+  .rail .se{height:38px;border-radius:99px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:14px;margin-bottom:12px}
+  .rail a{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:14px;font-weight:600;font-size:14.5px;color:var(--l2)} .rail a.on{background:var(--ink);color:#FFF0F8} .rail a u{margin-left:auto;text-decoration:none;min-width:22px;height:22px;border-radius:11px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .rail .gap{flex:1}
+  .list{border-right:1px solid var(--sep);overflow:hidden;position:relative} .list .disp{padding-top:22px}
+  .pane{position:relative;overflow:hidden} .pane .in{max-width:620px;margin:0 auto;padding-bottom:90px}
+  .phd{display:flex;align-items:center;gap:12px;padding:22px 16px 0} .phd .t{width:56px;height:56px;border-radius:16px} .phd b{font:800 21px/1.1 Unbounded,system-ui;letter-spacing:-.02em;display:block} .phd small{font-size:13.5px;color:var(--l2)} .phd .bd{margin-left:auto}
+  .pane .cells{grid-template-columns:1fr 1fr 1fr}
+
+  /* Die Seite: der Rahmen von /for-places/start (Poster, eine Karte, ein Feld, eine Spalte) */
+  .site{background:radial-gradient(130% 90% at 100% 100%,#F0B0D0 0%,#FAC7E1 60%);color:var(--ink)}
+  .site .scr{padding:0 18px 30px}
+  .nav{display:flex;align-items:center;gap:8px;height:60px;font:800 19px Unbounded,system-ui;letter-spacing:-.03em} .nav img{width:26px;height:26px}
+  .pitch{font:800 27px/1.08 Unbounded,system-ui;letter-spacing:-.02em;margin:10px 0 18px}
+  .cd{border-radius:28px;background:rgba(255,255,255,.55);box-shadow:0 6px 22px rgba(42,10,30,.1);padding:8px 8px 14px;margin-bottom:14px}
+  .cd h6{font:700 13px system-ui;color:rgba(42,10,30,.72);margin:12px 10px 8px}
+  .ln{display:flex;align-items:center;gap:12px;padding:0 6px 0 0} .ln .th{width:58px;height:58px;border-radius:20px;background:rgba(42,10,30,.08);display:grid;place-items:center;flex:none;transition:background .4s} .ln b{display:block;font-size:16px} .ln small{font-size:13.5px;color:rgba(42,10,30,.72)}
+  .ln.s{padding:6px 6px 0 0} .ln.s .th{width:46px;height:46px;border-radius:15px;margin-left:6px} .ln.s b{font-size:15px}
+  .pt{display:flex;gap:12px;padding:8px 10px;align-items:flex-start} .pt .ic{font-size:22px;margin-top:1px} .pt b{display:block;font-size:14.5px;line-height:1.3} .pt small{font-size:13px;color:rgba(42,10,30,.72)}
+  .fp{height:58px;border-radius:99px;background:#fff;padding:9px 22px 0;margin-bottom:8px;font-size:15.5px;font-weight:600;position:relative} .fp small{display:block;font-size:12px;font-weight:600;color:rgba(42,10,30,.6)} .fp.e{color:rgba(42,10,30,.62)}
+  .fp .in{position:absolute;right:6px;top:6px;height:46px;padding:0 18px;border-radius:99px;background:var(--ink);color:#FFF0F8;font-weight:700;font-size:14.5px;display:flex;align-items:center}
+  .nt{font-size:13px;line-height:1.45;color:rgba(42,10,30,.72);margin:12px 4px}
+  .go{height:58px;border-radius:99px;background:var(--ink);color:#FFF0F8;font-weight:700;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .ul{display:block;text-align:center;font-weight:700;font-size:14.5px;text-decoration:underline;margin-top:16px}
+  .out{display:flex;align-items:center;gap:4px;font-size:13.5px;font-weight:600;color:rgba(42,10,30,.72);margin-top:22px} .out .ic{font-size:17px}
+  .blob{width:86px;height:86px;object-fit:contain;display:block;margin:6px 0 -4px -6px}
+  .sdesk{width:1040px;height:600px;zoom:.68;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);position:relative;padding:0 56px}
+  @media (min-width:1100px){.sdesk{zoom:1}}
+  .sdesk .two{display:grid;grid-template-columns:440px 320px;gap:70px;align-items:start} .sdesk .pitch{font-size:38px;margin:26px 0 22px}
+
+  table.v,table.v tr,table.v td{background:none} table.v{width:100%;max-width:692px;margin:0 auto;border-collapse:collapse;font-size:13.5px;color:var(--foreground,CanvasText)} table.v td{padding:7px 10px;border-bottom:1px solid var(--border,rgba(128,128,128,.25));vertical-align:top} table.v td:first-child{font-weight:600;width:22%} table.v td:nth-child(2){width:39%}
+</style>
+
+<div class="m">
+
+<h2 class="sec">1 · Der Freigabe-Link</h2>
+<p class="lead">Jeder Place bekommt einen eigenen Link, z. B. <b>mitda.de/bilder/k7m2q</b>. Du schickst ihn per DM oder Mail oder zeigst ihn vor Ort als QR-Code. Die Seite ist gebaut wie der Zugang-Flow auf /for-places: Poster, eine Karte, ein Feld, ein Knopf. <b>Die Bilder des Place zeigt sie erst nach dem Ja.</b> Tippe in der ersten Seite auf „Ja, passt“.</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap"><b>Geöffnet</b> · oben</p>
+    <div class="ph site"><div class="scr">
+      <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+      <div class="pitch">Dürfen wir Ihre Bilder zeigen?</div>
+      <div class="cd">
+        <div class="ln"><div class="th"><span class="ic">storefront</span></div><div><b>Weltecho</b><small>Club · Annaberger Str. 24</small></div></div>
+        <h6>Ihre nächsten Events in mitda</h6>
+        <div class="ln s"><div class="th"><span class="ic">event</span></div><div><b>Kneipenquiz</b><small>Fr., 20 Uhr</small></div></div>
+        <div class="ln s"><div class="th"><span class="ic">event</span></div><div><b>Jazz im Keller</b><small>Sa., 21 Uhr</small></div></div>
+      </div>
+      <div class="cd" style="padding-top:6px">
+        <h6>Worum es geht</h6>
+        <div class="pt"><span class="ic">photo_library</span><div><b>Bilder, Videos und Texte, die Sie selbst öffentlich zeigen</b><small>Website, Social Media, Event-Seiten</small></div></div>
+        <div class="pt"><span class="ic">campaign</span><div><b>Nur als Hinweis auf Ihren Place und Ihre Events</b><small>In der App, auf mitda.de, in Social Media und Werbung für mitda</small></div></div>
+        <div class="pt"><span class="ic">undo</span><div><b>Kostet nichts und gilt, bis Sie es zurücknehmen</b><small>Dann sind Ihre Bilder in drei Werktagen raus</small></div></div>
+      </div>
+    </div></div>
+    <p class="fx">Der Place sieht zuerst <b>sich selbst</b>: Name, Adresse, die nächsten Events, wie Gäste sie finden. Statt der Bilder stehen ruhige Kacheln. Die Seite behauptet nicht, dass noch nichts zu sehen ist.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Geöffnet</b> · unten</p>
+    <div class="ph site" id="ask"><div class="scr">
+      <div class="cd" style="padding-top:6px;margin-top:18px">
+        <div class="pt"><span class="ic">undo</span><div><b>Kostet nichts und gilt, bis Sie es zurücknehmen</b><small>Dann sind Ihre Bilder in drei Werktagen raus</small></div></div>
+        <div class="pt" style="padding-top:2px"><span style="width:22px"></span><b style="text-decoration:underline;font-size:13.5px">Ganzen Text lesen</b></div>
+      </div>
+      <div class="fp"><small>Ihr Name</small>Jonas Kramer</div>
+      <div class="fp e"><small>Fotograf nennen (wenn Sie möchten)</small>Name</div>
+      <p class="nt">Mit Ihrem Ja bestätigen Sie, dass Sie uns diese Bilder überlassen dürfen, auch Fotos, die andere für Sie gemacht haben, und dass abgebildete Personen einverstanden sind.</p>
+      <div class="go" onclick="document.getElementById('yes').scrollIntoView({behavior:'smooth',block:'center'});document.getElementById('yes').classList.add('lit')" style="cursor:pointer"><span class="ic">check</span>Ja, passt</div>
+      <span class="ul">Lieber nicht</span>
+      <div class="out">Fragen? Schreiben Sie uns<span class="ic">chevron_right</span></div>
+    </div></div>
+    <p class="fx"><b>Ein Pflichtfeld:</b> der Name. Der Satz über dem Knopf ist die Zusicherung aus dem vereinbarten Text; der Rest (zuschneiden, nicht entstellen, geteilte Posts bleiben) steht unter „Ganzen Text lesen“. Wir speichern: Place, Name, Zeit, Textversion.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Nach dem Ja</b> · die Bilder blenden ein</p>
+    <style>#yes .th{background:rgba(42,10,30,.08)} #yes.lit .th.a{background:linear-gradient(135deg,#E8591C,#FFD3B8 46%,#A5467C)} #yes.lit .th.b2{background:linear-gradient(135deg,#FFE9A3,#D99A00)} #yes.lit .th.c{background:linear-gradient(135deg,#9DB8FF,#004AFD)} #yes .th .ic{transition:opacity .3s} #yes.lit .th .ic{opacity:0}</style>
+    <div class="ph site lit" id="yes" onclick="this.classList.toggle('lit')"><div class="scr">
+      <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+      <img class="blob" src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt="">
+      <div class="pitch">Danke, ist notiert.</div>
+      <div class="cd">
+        <div class="ln"><div class="th a"><span class="ic">storefront</span></div><div><b>Weltecho</b><small>Club · Annaberger Str. 24</small></div></div>
+        <h6>So sehen Gäste Sie</h6>
+        <div class="ln s"><div class="th b2"><span class="ic">event</span></div><div><b>Kneipenquiz</b><small>Fr., 20 Uhr</small></div></div>
+        <div class="ln s"><div class="th c"><span class="ic">event</span></div><div><b>Jazz im Keller</b><small>Sa., 21 Uhr</small></div></div>
+      </div>
+      <div class="cd" style="padding:14px 14px 14px 18px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b style="font-size:15.5px;display:block">Das ist Ihr Eintrag.</b><small style="font-size:13.5px;color:rgba(42,10,30,.72)">Zeiten, Bilder und Events selbst pflegen, kostenlos.</small></div><span class="ic">chevron_right</span></div>
+      <div class="fp e"><small>Kopie per E-Mail</small>Adresse<span class="in">Senden</span></div>
+      <p class="nt">Freigegeben am 21. Dezember 2026 von Jonas Kramer. Unter diesem Link können Sie die Freigabe jederzeit zurücknehmen.</p>
+    </div></div>
+    <p class="fx">Dieselbe Karte, jetzt mit Bildern (tippen schaltet um). <b>Ein Weg weiter:</b> die Karte führt in den bestehenden Zugang-Flow, der Place ist schon ausgewählt. So wird aus der Freigabe ein Partner. Wer den Link später wieder öffnet, sieht diesen Stand und die Zeile „Freigabe zurücknehmen“.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>„Lieber nicht“</b></p>
+    <div class="ph site"><div class="scr">
+      <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+      <img class="blob" src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt="">
+      <div class="pitch">Alles klar.</div>
+      <div class="cd" style="padding:6px 8px 10px">
+        <div class="pt"><span class="ic">event</span><div><b>Ihre Events bleiben drin</b><small>Mit Name, Zeit, Ort und Link zu Ihrer Seite</small></div></div>
+        <div class="pt"><span class="ic">hide_image</span><div><b>Ihre Bilder nehmen wir heraus</b><small>Innerhalb von drei Werktagen</small></div></div>
+      </div>
+      <div class="fp e"><small>Was stört Sie? (wenn Sie möchten)</small>Ein Satz reicht</div>
+      <span class="ul">Doch freigeben</span>
+      <div class="out">Fragen? Schreiben Sie uns<span class="ic">chevron_right</span></div>
+    </div></div>
+    <p class="fx"><b>Frage an dich:</b> Ein ausdrückliches Nein muss die Quellenbilder dieses Place abschalten, auch wenn sie sonst an bleiben. Sonst zeigen wir Bilder gegen den erklärten Willen. Der Grund landet im Verlauf.</p>
+  </div>
+</div>
+
+<p class="cap" style="margin-top:26px;text-align:center"><b>Am Schreibtisch</b> · dieselben Teile, „Worum es geht“ steht daneben, wie „So geht es weiter“ im Zugang-Flow</p>
+<div class="sdesk site">
+  <div class="nav" style="height:72px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+  <div class="two">
+    <div>
+      <div class="pitch">Dürfen wir Ihre Bilder zeigen?</div>
+      <div class="cd">
+        <div class="ln"><div class="th"><span class="ic">storefront</span></div><div><b>Weltecho</b><small>Club · Annaberger Str. 24</small></div></div>
+        <h6>Ihre nächsten Events in mitda</h6>
+        <div class="ln s"><div class="th"><span class="ic">event</span></div><div><b>Kneipenquiz</b><small>Fr., 20 Uhr</small></div></div>
+      </div>
+      <div class="fp"><small>Ihr Name</small>Jonas Kramer</div>
+      <p class="nt">Mit Ihrem Ja bestätigen Sie, dass Sie uns diese Bilder überlassen dürfen, auch Fotos, die andere für Sie gemacht haben, und dass abgebildete Personen einverstanden sind.</p>
+      <div class="go"><span class="ic">check</span>Ja, passt</div>
+    </div>
+    <div style="padding-top:30px">
+      <div class="cd" style="padding-top:6px">
+        <h6>Worum es geht</h6>
+        <div class="pt"><span class="ic">photo_library</span><div><b>Bilder, Videos und Texte, die Sie selbst öffentlich zeigen</b><small>Website, Social Media, Event-Seiten</small></div></div>
+        <div class="pt"><span class="ic">campaign</span><div><b>Nur als Hinweis auf Ihren Place und Ihre Events</b><small>App, mitda.de, Social Media, Werbung für mitda</small></div></div>
+        <div class="pt"><span class="ic">undo</span><div><b>Kostet nichts und gilt, bis Sie es zurücknehmen</b><small>Dann sind Ihre Bilder in drei Werktagen raus</small></div></div>
+        <div class="pt" style="padding-top:2px"><span style="width:22px"></span><b style="text-decoration:underline;font-size:13.5px">Ganzen Text lesen</b></div>
+      </div>
+      <div class="out" style="margin:14px 10px 0">Fragen? Schreiben Sie uns<span class="ic">chevron_right</span></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">2 · Im Admin: Akquise</h2>
+<p class="lead">Eine Liste aller Places ohne Konto, mit dem Stand der Ansprache. Sie liegt unter Mehr → „Was reinkommt“. <b>Liste und Fenster wie bei Drops:</b> links, wer als Nächstes dran ist (Anker zuerst, dann nach Zahl der Events), rechts der Place mit Link, Kontakt und Verlauf. Der eine blaue Knopf ist immer der nächste Schritt.</p>
+
+<div class="desk">
+  <div class="rail">
+    <div class="wm"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">mitda</div>
+    <div class="se"><span class="ic">search</span>Suchen</div>
+    <a><span class="ic">inbox</span>Eingang<u>7</u></a>
+    <a><span class="ic">calendar_month</span>Programm</a>
+    <a><span class="ic">storefront</span>Place-Konten</a>
+    <a><span class="ic">bar_chart</span>Zahlen</a>
+    <div class="gap"></div>
+    <a class="on"><span class="ic">more_horiz</span>Mehr</a>
+    <a><span class="ic">arrow_back</span>Zur Übersicht</a>
+  </div>
+  <div class="list">
+    <div class="disp" style="font-size:24px"><span class="ic" style="font-size:24px;margin-right:8px;color:var(--l2)">arrow_back</span>Akquise.</div>
+    <div class="st"><i></i>52 von 214 Places haben Ja gesagt · 9 warten</div>
+    <div class="chips"><span class="chip">Offen <b>149</b></span><span class="chip on">Angefragt <b>9</b></span><span class="chip">Ja <b>52</b></span><span class="chip">Nein <b>4</b></span></div>
+    <div class="h">Anker</div>
+    <div class="grp">
+      <div class="r sel"><div class="t pic"></div><div class="tx">Weltecho<small>Instagram · vor 3 Tagen · Link geöffnet</small></div><span class="bd wait">Wartet</span></div>
+      <div class="r"><div class="t pic2"></div><div class="tx">Atomino<small>Vor Ort · gestern</small></div><span class="bd wait">Wartet</span></div>
+    </div>
+    <div class="h">Alle anderen <small>nach Events</small></div>
+    <div class="grp">
+      <div class="r"><div class="t pic3"></div><div class="tx">Aaltra<small>Mail · vor 6 Tagen · nicht geöffnet</small></div><span class="bd no">Nachfassen</span></div>
+      <div class="r"><div class="t pic4"></div><div class="tx">Subway to Peter<small>Instagram · vor 2 Tagen</small></div><span class="bd wait">Wartet</span></div>
+      <div class="r"><div class="t pic5"></div><div class="tx">Nikola Tesla<small>Formular · heute</small></div><span class="bd wait">Wartet</span></div>
+    </div>
+  </div>
+  <div class="pane">
+    <div class="in">
+      <div class="phd"><div class="t pic"></div><div><b>Weltecho</b><small>Club · Annaberger Str. 24 · Anker</small></div><span class="bd wait">Wartet</span></div>
+      <div class="h">Was wir wissen <small>1 fehlt</small></div>
+      <div class="cells">
+        <div><small><span class="ic">event</span>Events, 30 Tage</small>6</div>
+        <div><small><span class="ic">image</span>Bilder aus Quellen</small>14</div>
+        <div><small><span class="ic">key</span>Konto</small>Keins</div>
+        <div><small><span class="ic">alternate_email</span>Instagram</small>@weltecho</div>
+        <div><small><span class="ic">mail</span>Mail</small>kontakt@weltecho.eu</div>
+        <div class="miss"><small><span class="ic">add</span>Ansprechperson</small>Eintragen</div>
+      </div>
+      <div class="h">Freigabe-Link</div>
+      <div class="grp">
+        <div class="r"><div class="t v"><span class="ic">link</span></div><div class="tx">mitda.de/bilder/k7m2q<small>Geöffnet am 19. Dez. · noch keine Antwort</small></div><span class="ic ch">content_copy</span></div>
+        <div class="r"><div class="t v"><span class="ic">qr_code_2</span></div><div class="tx">QR-Code zeigen<small>Vor Ort: scannen, auf dem eigenen Handy Ja sagen</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+      <div class="h">Verlauf</div>
+      <div class="grp">
+        <div class="r"><div class="stub">19.<small>Dez.</small></div><div class="tx">Link geöffnet</div></div>
+        <div class="r"><div class="stub">18.<small>Dez.</small></div><div class="tx">Angefragt per Instagram<small>von dir</small></div></div>
+        <div class="r add"><div class="t add"><span class="ic">add</span></div><div class="tx">Notiz dazu</div></div>
+      </div>
+    </div>
+    <div class="dock"><span class="pill q rnd"><span class="ic">more_horiz</span></span><span class="sp"></span><span class="pill"><span class="ic">send</span>Nachfassen</span></div>
+  </div>
+</div>
+<p class="fx" style="max-width:692px;margin:8px auto 0"><b>Die Liste</b> zeigt, was als Nächstes dran ist: Kanal, wie lange es her ist und ob der Link geöffnet wurde. Nach fünf Tagen ohne Antwort wird die Marke rot („Nachfassen“). <b>Das Fenster:</b> „···“ hält die seltenen Wege: „Ja von Hand eintragen“ (Antwort kam per Mail oder DM, mit Notiz, wo sie liegt), „Nein eintragen“, „Als Anker merken“. Der blaue Knopf heißt „Ansprechen“, solange nichts raus ist, danach „Nachfassen“.</p>
+
+<div class="rowx" style="margin-top:26px">
+  <div class="col"><p class="cap"><b>Am Handy</b> · der Place</p>
+    <div class="ph"><div class="scr">
+      <div class="bar"><div class="gb"><span class="ic">arrow_back</span></div><span class="sp"></span><b>Akquise</b><span class="sp"></span><div class="gb"><span class="ic">more_horiz</span></div></div>
+      <div class="phd" style="padding-top:8px"><div class="t pic3"></div><div><b>Aaltra</b><small>Bar · Hainstr. 106</small></div></div>
+      <div class="h">Was wir wissen</div>
+      <div class="cells">
+        <div><small><span class="ic">event</span>Events, 30 Tage</small>4</div>
+        <div><small><span class="ic">image</span>Bilder aus Quellen</small>9</div>
+        <div><small><span class="ic">alternate_email</span>Instagram</small>@aaltra</div>
+        <div class="miss"><small><span class="ic">add</span>Mail</small>Eintragen</div>
+      </div>
+      <div class="h">Freigabe-Link</div>
+      <div class="grp">
+        <div class="r"><div class="t v"><span class="ic">link</span></div><div class="tx">mitda.de/bilder/p4x9d<small>Noch nicht verschickt</small></div><span class="ic ch">content_copy</span></div>
+        <div class="r"><div class="t v"><span class="ic">qr_code_2</span></div><div class="tx">QR-Code zeigen</div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div>
+    <div class="dock"><span class="pill w"><span class="ic">send</span>Ansprechen</span></div></div>
+    <p class="fx">Dieselbe Seite wie das Fenster am Schreibtisch, der nächste Schritt unter dem Daumen.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Ansprechen</b> · Schritt 1: wie</p>
+    <div class="ph"><div class="scr"><div class="bar"><div class="gb"><span class="ic">arrow_back</span></div><span class="sp"></span><b>Akquise</b><span class="sp"></span><div style="width:40px"></div></div><div class="phd" style="padding-top:8px"><div class="t pic3"></div><div><b>Aaltra</b><small>Bar · Hainstr. 106</small></div></div></div>
+    <div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="trk"><i class="on"></i><i></i></div>
+      <div class="sh">Wie sprichst du sie an?</div>
+      <div class="shs">Der Text passt sich an.</div>
+      <div class="grp">
+        <div class="r"><div class="t p"><span class="ic">photo_camera</span></div><div class="tx">Instagram<small>@aaltra</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t b"><span class="ic">mail</span></div><div class="tx">Mail<small>Adresse fehlt noch</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t o"><span class="ic">edit_note</span></div><div class="tx">Kontaktformular<small>aaltra.de/kontakt</small></div><span class="ic ch">chevron_right</span></div>
+        <div class="r"><div class="t gr"><span class="ic">directions_walk</span></div><div class="tx">Vor Ort<small>Mit QR-Code</small></div><span class="ic ch">chevron_right</span></div>
+      </div>
+    </div></div>
+    <p class="fx">Ein Sheet für den ganzen Weg. Die Kanäle sind Zeilen mit dem, was wir schon haben.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Ansprechen</b> · Schritt 2: der Text</p>
+    <div class="ph"><div class="scr"><div class="bar"><div class="gb"><span class="ic">arrow_back</span></div><span class="sp"></span><b>Akquise</b><span class="sp"></span><div style="width:40px"></div></div></div>
+    <div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="trk"><i class="on"></i><i class="on"></i></div>
+      <div class="sh">Das geht an Aaltra</div>
+      <div class="shs">Per Instagram. Ändern kannst du ihn dort.</div>
+      <div class="msg">Hi! Wir bauen mitda, eine App für alles, was hier abends los ist. Eure Events stehen schon drin, und wir würden gern eure Bilder dazu zeigen. Passt das für euch? Ein Ja dauert 20 Sekunden: <u>mitda.de/bilder/p4x9d</u></div>
+      <span class="pill w"><span class="ic">content_copy</span>Kopieren und Instagram öffnen</span>
+    </div>
+    <div class="toast" style="left:14px;right:14px;top:70px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt="">Aaltra ist angefragt.<u>Zurück</u></div></div>
+    <p class="fx">Der Knopf kopiert, öffnet das Profil und merkt „angefragt per Instagram, heute“. Kein Versand durch uns, also auch keine Serienmails. Mail öffnet dein Mailprogramm mit Betreff und Text.</p>
+  </div>
+
+  <div class="col"><p class="cap"><b>Vor Ort</b> · der QR-Code</p>
+    <div class="ph"><div class="scr"><div class="bar"><div class="gb"><span class="ic">arrow_back</span></div><span class="sp"></span><b>Akquise</b><span class="sp"></span><div style="width:40px"></div></div></div>
+    <div class="dim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="sh">Weltecho scannt, du wartest.</div>
+      <div class="shs">Das Ja kommt auf ihrem Handy. Hier siehst du es sofort.</div>
+      <div class="qr"><span class="ic">qr_code_2</span></div>
+      <div class="grp"><div class="r"><div class="t gr"><span class="ic">check</span></div><div class="tx">Ja von Jonas Kramer<small>Gerade eben</small></div><span class="bd live">Ja</span></div></div>
+      <span class="pill w">Fertig</span>
+    </div></div>
+    <p class="fx">Für die Anker. Der Wirt gibt die Freigabe auf dem eigenen Gerät, mit dem eigenen Namen; die Zeile unten erscheint, sobald er getippt hat.</p>
+  </div>
+</div>
+
+<h2 class="sec">3 · Was jeder Stand mit den Bildern macht</h2>
+<table class="v">
+  <tr><td>Offen</td><td>Noch nicht angesprochen</td><td>Bilder aus Quellen mit Nennung, wie heute</td></tr>
+  <tr><td>Angefragt</td><td>Link verschickt oder gezeigt</td><td>Wie heute</td></tr>
+  <tr><td>Ja</td><td>Über den Link, oder von Hand eingetragen</td><td>Bilder gedeckt, auch für Social Media und Werbung</td></tr>
+  <tr><td>Nein</td><td>„Lieber nicht“ oder zurückgenommen</td><td>Bilder dieses Place raus; Events bleiben mit Zeit und Ort</td></tr>
+  <tr><td>Partner</td><td>Hat ein Konto</td><td>Über die Partnerbedingungen gedeckt; fällt aus der Liste</td></tr>
+</table>
+
+</div>

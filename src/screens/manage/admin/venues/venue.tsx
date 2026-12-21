@@ -11,6 +11,7 @@ import { Linking, useWindowDimensions, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Stage } from '@convex/lib/journey';
+import { HOUR } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Card, SectionHeader } from '@/components/card';
@@ -25,7 +26,10 @@ import { StoryCard, type BlobName } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, manageLayout, MaxWideWidth, space } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { countText } from '@/utils/format';
 
 import { PlaceFacts } from '../../facts/place';
@@ -253,9 +257,8 @@ function VenuePage({ v }: { v: Venue }) {
 
 /** /manage/admin/organizer/<id>: one page for a venue and its place. */
 export function VenuePane({ id, done }: PaneProps) {
-  // Fixed per mount so the subscription isn't recreated every render ("hängt seit" counts whole days).
-  const [now] = useState(() => Date.now());
-  const venue = useQuery(api.adminContent.venue, { organizerId: id, now });
+  // Rounded to the hour so the subscription is shared; it ticks, and the last answer stays up meanwhile ("hängt seit" counts whole days).
+  const venue = useKept(useQuery(api.adminContent.venue, { organizerId: id, now: queryClock(useNow(), HOUR) }), id);
   if (venue === undefined) return <PageSkeleton />;
   if (!venue) return <NotFound back={t('manage.frame.nav.organizers')} onBack={() => done(true)} />;
   // Mounted once loaded, so "Intern" starts from the stored values.

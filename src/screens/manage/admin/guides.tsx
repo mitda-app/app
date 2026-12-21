@@ -260,6 +260,8 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
       saved = await saveAuthor({ authorId: author?._id, citySlug, name: house ? stored.name : name, role: house ? undefined : role, bio, link, ...(imageId !== undefined && { imageId }) });
     }, t('manage.admin.saved'));
     if (!ok) return;
+    // The portrait is the stored one now: the form is no longer changed.
+    setImageId(undefined);
     if (!wide) allow();
     if (!author && saved && wide) swap(authorPath(saved));
     else done();

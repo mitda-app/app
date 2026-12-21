@@ -9,6 +9,7 @@ import { DAY } from './time.ts';
 const RECENT = 30 * DAY; // older posts announce nothing that is still ahead
 const MAX_POSTS = 12;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_POST_BASE64 = 16 * 1024 * 1024; // Gemini takes at most 20 MB inline per request
 
 export const isInstagram = (url: string) => /^https?:\/\/(www\.)?instagram\.com\//i.test(url.trim());
 /** The account a source's address names: instagram.com/clubatomino → clubatomino. A post's or reel's address names none. */
@@ -44,13 +45,34 @@ export async function instagramPosts(handle: string, now: number): Promise<Post[
 const FLYER_PROMPT = `You are given the pictures of one Instagram post of a venue, often event flyers. Write down every piece of text that stands on them, exactly as written, in reading order, one line per line of text. Keep dates, times, prices and names character for character. Add nothing, explain nothing, guess nothing: text you cannot read is left out. No text at all: an empty string.`;
 const FLYER_SCHEMA = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
 
+/** The body, null once it passes `max` bytes: read piece by piece, so a huge picture is never held whole. */
+async function readUpTo(res: Response, max: number) {
+  if (Number(res.headers.get('content-length') ?? 0) > max || !res.body) return null;
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  parts.reduce((at, p) => (out.set(p, at), at + p.byteLength), 0);
+  return out;
+}
+
 /** A picture as the model takes it (inline, base64); [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
 export async function picture(url: string) {
   const got = await fetchChecked(url, {});
   const type = got?.res.headers.get('content-type') ?? '';
   if (!got?.res.ok || !type.startsWith('image/')) return [];
-  const bytes = new Uint8Array(await got.res.arrayBuffer());
-  if (bytes.length > MAX_IMAGE_BYTES) return [];
+  const bytes = await readUpTo(got.res, MAX_IMAGE_BYTES).catch(() => null);
+  if (!bytes) return [];
   let raw = '';
   for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); // in pieces: one call cannot take them all
   return [{ type: 'image', data: btoa(raw), mime_type: type.split(';')[0] }];
@@ -58,7 +80,16 @@ export async function picture(url: string) {
 
 /** The text on a post's pictures, as the model reads it ('' for none). What it says is then checked like a page's text. */
 export async function flyerText(images: string[]) {
-  const parts = (await Promise.all(images.map(picture))).flat();
+  // One picture at a time, up to what one request may carry: the posts are read side by side (convex/finder.ts), so
+  // all their pictures at once would be ~120 held in memory.
+  const parts: Awaited<ReturnType<typeof picture>> = [];
+  let size = 0;
+  for (const url of images) {
+    const [part] = await picture(url);
+    if (!part) continue;
+    if ((size += part.data.length) > MAX_POST_BASE64) break;
+    parts.push(part);
+  }
   if (parts.length === 0) return '';
   const said = (await gemini(FLYER_PROMPT, [{ type: 'text', text: 'The pictures of one post:' }, ...parts], FLYER_SCHEMA)) as { text?: unknown };
   return typeof said.text === 'string' ? said.text : '';

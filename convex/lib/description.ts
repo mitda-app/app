@@ -28,15 +28,24 @@ export function checkDescription(raw: string | undefined) {
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/** Every `run` words in a row of `source`; the last answer kept, as every event of a page is checked against that page. */
+let lastRuns: { source: string; run: number; seen: Set<string> } | undefined;
+function runsOf(source: string, run: number) {
+  if (lastRuns?.source === source && lastRuns.run === run) return lastRuns.seen;
+  const src = words(source);
+  const seen = new Set<string>();
+  for (let i = 0; i + run <= src.length; i++) seen.add(src.slice(i, i + run).join(' '));
+  lastRuns = { source, run, seen };
+  return seen;
+}
+
 /**
  * True when `draft` repeats `source` word for word for `run` words or more: a model's summary of a source must be in
  * its own words (PRODUCT §8.4, only facts are taken from sources), so such a draft is thrown away.
  */
 export function copiedFrom(draft: string, source: string, run = 8) {
-  const src = words(source);
-  if (src.length < run) return false;
-  const seen = new Set<string>();
-  for (let i = 0; i + run <= src.length; i++) seen.add(src.slice(i, i + run).join(' '));
+  const seen = runsOf(source, run);
+  if (!seen.size) return false;
   const d = words(draft);
   for (let i = 0; i + run <= d.length; i++) if (seen.has(d.slice(i, i + run).join(' '))) return true;
   return false;

@@ -22,7 +22,7 @@ import { useHours } from '../hours';
 import { SegmentedRow, Thumb } from '../page';
 import { options, SETTINGS } from '../place';
 import { Tile } from '../tile';
-import { awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
+import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
 import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
 import { host, PLACE_KEYS } from './model';
@@ -145,6 +145,8 @@ const FACTS: Spec<PlaceCard, Args>[] = [
       bad: (d) => d.bad,
     },
   }),
+  // The house's own age lock, like an event's: unset = for everyone.
+  one({ fact: 'age', value: ageText, verb: 'pick', edit: ageEdit<PlaceCard>(t('manage.facts.edit.placeAgeHint')) }),
   one({
     fact: 'picture',
     value: (c) => (c.imageHidden ? t('manage.facts.value.hidden') : c.image ? t('manage.facts.value.picture') : undefined),
@@ -264,7 +266,7 @@ export function spotCard(r: Found): PlaceCard | null {
     hours: x.hours !== undefined ? x.hours : s.week ? { week: s.week } : null,
     website: x.website !== undefined ? x.website : (s.website ?? null),
     phone: x.phone !== undefined ? x.phone : (s.phone ?? null),
-    ...{ tags: [], setting: 'indoor', priceLevel: 2, description: null, bookingUrl: null, canBook: true, awareness: [], awarenessPending: [], awarenessNote: null },
+    ...{ tags: [], setting: 'indoor', priceLevel: 2, ageMin: null, ageMax: null, description: null, bookingUrl: null, canBook: true, awareness: [], awarenessPending: [], awarenessNote: null },
     ...{ image: r.picture, pendingChange: null, reviewNote: null, gaps: [], verifiedAt: 0 },
   };
   const has: Record<(typeof SPOT_FACTS)[number], boolean> = { name: true, address: !!card.address, pin: true, categories: card.categories.length > 0, hours: !!card.hours, website: !!card.website, phone: !!card.phone };

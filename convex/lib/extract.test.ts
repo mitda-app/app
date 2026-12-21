@@ -179,15 +179,33 @@ test('readFacts: backed events become facts, the rest is dropped', () => {
   ]);
 });
 
-test('uniqueFacts keeps the first of each key, soonest first', () => {
+test('uniqueFacts keeps one of each key and start, soonest first; another date of a key is its own event', () => {
   const f = (key: string, startsAt: number) => ({ key, title: key, startsAt });
   assert.deepEqual(
-    uniqueFacts([f('b', 2), f('a', 1), f('b', 3)]).map((x) => [x.key, x.startsAt]),
+    uniqueFacts([f('b', 3), f('a', 1), f('b', 2), f('a', 1)]).map((x) => [x.key, x.startsAt]),
     [
       ['a', 1],
       ['b', 2],
+      ['b|3', 3],
     ],
   );
+});
+
+test('an empty price is no price, not "free"', () => {
+  const html = `<script type="application/ld+json">{"@type":"Event","name":"Quiz","startDate":"2026-12-05T20:00","offers":{"price":""}}</script>`;
+  assert.equal(jsonLdEvents(html, TZ)[0].isFree, undefined);
+});
+
+test('reading a page stays linear on crafted input', () => {
+  const pages = ['<meta '.repeat(40000), '<a style '.repeat(40000), '<a style '.repeat(40000) + '>', ' '.repeat(100_000) + 'x', '<style'.repeat(13333), '<script type="application/json">'.repeat(10000), '<a href="/x">'.repeat(20000), '<!--'.repeat(30000), '<img '.repeat(40000)];
+  for (const html of pages) {
+    const at = performance.now();
+    pageText(html);
+    pageMarkup(html, 'https://x.example/');
+    jsonLdEvents(html, TZ);
+    dataEvents(html, TZ, 'https://x.example/');
+    assert.ok(performance.now() - at < 800, html.slice(0, 12));
+  }
 });
 
 test('readFacts: an extra the page does not say is dropped, the event stays', () => {

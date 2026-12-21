@@ -12,7 +12,7 @@ import { DAY, MIN } from '@convex/lib/time';
 import { AnnouncementCard, crewOf } from '@/components/announcement';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { BlobPicture } from '@/components/story-card';
@@ -21,8 +21,10 @@ import { Touchable } from '@/components/touchable';
 import { colors, control, iconSize, radius, space, usePoster } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { deviceValue } from '@/utils/device-value';
 import { formatShort, formatStamp } from '@/utils/format';
@@ -444,9 +446,19 @@ export function AnnounceSheet({ part }: { part?: string }) {
 }
 
 /** How many accounts the push would go to; skipped while there is none to send. */
-const useReach = (draft: Draft, unsent: boolean, now: number) => useQuery(api.announcements.reach, draft.push && unsent ? { audience: draft.audience, citySlug: draft.citySlug || undefined, now } : 'skip');
+// The clock rounded, so the count moves on without a new subscription each minute; the last count stays while it does.
+const useReach = (draft: Draft, unsent: boolean, now: number) => {
+  const on = draft.push && unsent;
+  return useKept(useQuery(api.announcements.reach, on ? { audience: draft.audience, citySlug: draft.citySlug || undefined, now: queryClock(now) } : 'skip'), on && `${draft.audience}:${draft.citySlug}`);
+};
 
 // --- The builder ---
+
+// Which editor set `builder` last: an editor that goes clears it only while it is still its own (the next one sets
+// it while rendering, before the last one's cleanup runs).
+let builderOwner = 0;
+/** What the leave guard compares: the parts of the builder a save stores. */
+const snap = (draft: Draft, targets: Builder['targets'], typed: Builder['typed']) => JSON.stringify([draft, targets, typed]);
 
 function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: Stored; /** Whose link targets to start with: the stored one, or the one copied. */ from?: Stored; initial: Draft; now: number } & Pick<PaneProps, 'swap' | 'done'>) {
   const router = useRouter();
@@ -455,20 +467,37 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
   const test = useMutation(api.announcements.test);
   const remove = useMutation(api.announcements.remove);
   // The draft lives in `builder`, so the sheets (routes of their own) work on the same one. Set once, when this mounts.
-  useState(() => builder.set({ draft: initial, targets: { main: from?.target ?? null, after: from?.afterTarget ?? null }, typed: null, moment: 'now', now, stored }));
+  const [mine] = useState(() => {
+    builder.set({ draft: initial, targets: { main: from?.target ?? null, after: from?.afterTarget ?? null }, typed: null, moment: 'now', now, stored });
+    return ++builderOwner;
+  });
+  // Gone with the editor: a sheet opened by address afterwards finds no builder and steps back.
+  useEffect(
+    () => () => {
+      if (builderOwner === mine) builder.set(null);
+    },
+    [mine],
+  );
+  const [clean, setClean] = useState(() => snap(initial, { main: from?.target ?? null, after: from?.afterTarget ?? null }, null));
   // What the server knows changes under an open builder: the model's English arrives, the push goes out.
   useEffect(() => change({ stored }), [stored]);
   const open = (part: Part) => router.push({ pathname: '/announce-sheet', params: { part } } as unknown as Href);
+  const b = useBuilder();
+  const allow = useLeaveGuard(!!b && snap(b.draft, b.targets, b.typed) !== clean);
   useEffect(() => {
     told.saved = (id) => {
       change({ typed: null });
-      if (!stored) swap(id);
+      const saved = builder.get();
+      if (saved) setClean(snap(saved.draft, saved.targets, saved.typed));
+      if (!stored) {
+        allow();
+        swap(id);
+      }
     };
     return () => {
       told.saved = undefined;
     };
-  }, [stored, swap]);
-  const b = useBuilder();
+  }, [stored, swap, allow]);
   const regions = useRegions(b?.draft ?? initial);
   const reach = useReach(b?.draft ?? initial, !stored?.pushedAt, now);
   if (!b) return null;
@@ -546,7 +575,10 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
               title: a('deleteConfirm', { name: stored.title }),
               action: a('delete'),
               onConfirm: async () => {
-                if (await run(() => remove({ id: stored._id }), a('deleted'))) done(true);
+                if (await run(() => remove({ id: stored._id }), a('deleted'))) {
+                  allow();
+                  done(true);
+                }
               },
             })
           }
@@ -591,7 +623,7 @@ function Start({ onPick }: { onPick: (seed: { draft: Draft } | { copy: Id<'annou
 }
 
 function Pane({ id, swap, done }: PaneProps) {
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const isNew = id === 'new';
   const [seed, setSeed] = useState<{ draft: Draft } | { copy: Id<'announcements'> }>();
   const copied = seed && 'copy' in seed ? seed.copy : undefined;
@@ -611,7 +643,7 @@ const GROUPS: RowState[] = ['on', 'soon', 'draft', 'over'];
 
 function List({ initial }: { initial?: string }) {
   const { wide, selected, open, swap, done } = useSelection(initial, path);
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const rows = useQuery(api.announcements.adminList, {});
   return (
     <AdminScreen title={a('title')} section="announcements" add={{ label: a('new'), onPress: () => open('new') }} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>

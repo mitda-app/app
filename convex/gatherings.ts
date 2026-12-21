@@ -48,6 +48,8 @@ const repliesOf = (ctx: QueryCtx, gatheringId: Id<'gatherings'>) =>
 /** The host: the account or the device that made it. The share token is no proof, every guest has it. */
 const hosts = (g: Gathering, { userId, guestToken }: Viewer) => (!!userId && g.hostId === userId) || (!!guestToken && g.hostGuest === guestToken);
 const isMine = (reply: Doc<'gatheringReplies'>, { userId, guestToken }: Viewer) => (!!guestToken && reply.guestToken === guestToken) || (!!userId && reply.userId === userId);
+/** Taken out by the host (`kick`): by the device, or by the account, so signing in on another device doesn't undo it. */
+const isRemoved = (g: Gathering, { userId, guestToken }: Viewer) => (!!guestToken && !!g.removed?.includes(guestToken)) || (!!userId && !!g.removed?.includes(userId));
 
 /** A place must be public; a spot's and a home's words are bounded. Returns what is stored. */
 async function whereOf(ctx: QueryCtx, cityId: Id<'cities'>, where: typeof whereV.type): Promise<Gathering['where']> {
@@ -75,7 +77,7 @@ async function view(ctx: QueryCtx, g: Gathering, viewer: Viewer) {
   const [replies, city, host] = await Promise.all([repliesOf(ctx, g._id), ctx.db.get(g.cityId), g.hostId ? ctx.db.get(g.hostId) : null]);
   const mine = hosts(g, viewer);
   const own = replies.find((r) => isMine(r, viewer));
-  const removed = !!viewer.guestToken && !!g.removed?.includes(viewer.guestToken);
+  const removed = isRemoved(g, viewer);
   const may = sees({ mine, answer: own?.answer ?? null, removed });
   const tally = replyTally(replies);
   const place = g.where.kind === 'place' ? await ctx.db.get(g.where.placeId) : null;
@@ -194,7 +196,7 @@ export const mine = query({
       Promise.all(tokens.filter(isToken).slice(0, 20).map((tok) => byToken(ctx, tok))),
     ]);
     const joined = await Promise.all(answered.map((r) => ctx.db.get(r.gatheringId)));
-    const all = [...new Map([...own, ...joined, ...local].filter((g) => g !== null).map((g) => [g._id, g])).values()].sort((a, b) => a.startsAt - b.startsAt).slice(0, 20);
+    const all = [...new Map([...own, ...joined, ...local].filter((g) => g !== null).map((g) => [g._id, g])).values()].sort((a, b) => b.startsAt - a.startsAt).slice(0, 20).reverse(); // the latest 20, so upcoming ones never drop for past ones
     return Promise.all(all.map((g) => view(ctx, g, { userId, guestToken })));
   },
 });
@@ -212,7 +214,7 @@ export const reply = mutation({
     const displayName = checkName(args.displayName);
     const userId = await authUserId(ctx);
     const g = isToken(args.token) ? await byToken(ctx, args.token) : null;
-    if (!g || !takesReplies(g, Date.now()) || g.removed?.includes(guestToken)) throw new ConvexError('invitation closed');
+    if (!g || !takesReplies(g, Date.now()) || isRemoved(g, { userId, guestToken })) throw new ConvexError('invitation closed');
     if (hosts(g, { userId, guestToken })) throw new ConvexError('host');
     const before = await repliesOf(ctx, g._id);
     const own = before.find((r) => isMine(r, { userId, guestToken }));
@@ -339,7 +341,7 @@ export const kick = mutation({
     const row = await ctx.db.get(replyId);
     if (!row || row.gatheringId !== g._id) return;
     await ctx.db.delete(row._id);
-    await ctx.db.patch(g._id, { removed: [...new Set([...(g.removed ?? []), row.guestToken])].slice(-MAX_REPLIES) });
+    await ctx.db.patch(g._id, { removed: [...new Set([...(g.removed ?? []), row.guestToken, ...(row.userId ? [row.userId] : [])])].slice(-MAX_REPLIES) });
   },
 });
 

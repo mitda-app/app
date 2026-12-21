@@ -17,6 +17,7 @@ import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { countText, weekdayName } from '@/utils/format';
 
 import { InfoCard } from '../page';
@@ -112,9 +113,8 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   const decisions = useDecisions();
   const { city } = useCity(); // a new event goes to the admin's current region
   const { inbox, queue, places, all, claims } = useInbox();
-  // By the minute, as the nav badge asks (./panes.tsx `useWaiting`): opened in the same minute, they share the subscription.
-  const [now] = useState(() => Math.floor(Date.now() / MIN) * MIN);
-  const digest = useDigest(now);
+  // Rounded to the minute, as the nav badge asks (./panes.tsx `useWaiting`): the same `now`, one subscription.
+  const digest = useDigest(queryClock(useNow(), MIN));
   // Only moves the words ("wartet seit …") and lets claims run out; a row re-renders when its words change.
   const clock = useNow();
   // The address leads (a link to `?lane=find`, back and forward); a chip sets both.

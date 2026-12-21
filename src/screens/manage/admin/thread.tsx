@@ -11,6 +11,7 @@ import { Chip } from '@/components/chip';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
@@ -90,7 +91,7 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
   const read = useMutation(api.threads.adminRead);
   const uploadUrl = useMutation(api.manage.generateImageUploadUrl);
   const run = useRowAction();
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const [attached, setAttached] = useState<{ for?: string; about?: ThreadAbout }>({ for: about?.id, about });
   // The attached item follows the caller's (another inbox card) until it is taken off or sent.
   if (attached.for !== about?.id) setAttached({ for: about?.id, about });
@@ -204,7 +205,7 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
  */
 export function ThreadPeek({ target, wait }: { target: ThreadTarget; wait?: boolean }) {
   const pages = useThreadPages<AdminPage>(api.threads.adminGet, target);
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const data = pages.first;
   if (!data) return wait ? <Skeleton height={space.xxxl * 2} /> : null;
   return (

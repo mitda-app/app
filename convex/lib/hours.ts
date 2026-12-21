@@ -57,7 +57,8 @@ const isoDate = (w: Clock, k = 0) => new Date(Date.UTC(w.y, w.m - 1, w.d + k)).t
  * says "Offen bis 2". The day is yesterday while that night still runs. A date of its own (an exception) is an answer.
  */
 export function unconfirmed(hours: Hours, w: Clock) {
-  const k = spans(hours, w, 1).some(([from, to]) => from < 0 && minuteOf(w) < to) ? -1 : 0;
+  // Yesterday's spans alone: merged with today's, a place open around the clock would run yesterday's night forever.
+  const k = spans(hours, w, 0).some(([, to]) => minuteOf(w) < to) ? -1 : 0;
   const [y, m, d] = isoDate(w, k).split('-').map(Number);
   return !!holidayOn({ y, m, d }) && !hours.exceptions?.some((e) => e.date === isoDate(w, k));
 }

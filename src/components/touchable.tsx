@@ -50,7 +50,8 @@ function webAria(role: AccessibilityRole | undefined, state: AccessibilityState 
 
 /** Web: an `<a>` to another site opens a new tab; mail and phone links open their app in place (no empty tab). */
 const anchor = (href: string) => ({ href, hrefAttrs: /^(mailto|tel):/i.test(href) ? undefined : { target: '_blank', rel: 'noopener' } }) as object;
-const open = (href: Href) => (typeof href === 'string' && external(href) ? Linking.openURL(href) : router.push(href));
+// A link the OS cannot open does nothing, rather than an unhandled rejection.
+const open = (href: Href) => (typeof href === 'string' && external(href) ? Linking.openURL(href).catch(() => {}) : router.push(href));
 
 type AnimatedPressableProps = ComponentProps<typeof AnimatedPressable>;
 /**

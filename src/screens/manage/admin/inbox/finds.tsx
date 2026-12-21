@@ -145,6 +145,8 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
 export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
   const router = useRouter();
   const run = useRowAction();
+  // The answer has its own guard: a photo pick still in flight would otherwise drop it after the card moved on.
+  const close = useRowAction();
   const { answer, pickPhoto } = useDecisions();
   const r = entry.card;
   useKeys(onKeys, null); // every question has its own two answers; none of them is "approve"
@@ -156,7 +158,7 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
   const creates = (yes: boolean) => draft && (r.ask === 'new' ? yes : !yes);
   const reply = (yes: boolean, keepThis?: boolean) => () => {
     onDecided();
-    run(() => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), saved());
+    close(() => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), saved());
   };
   const name = entry.title;
   const no = (key: string) => <Button variant="plain" label={f(key)} style={grow} onPress={reply(false)} />;

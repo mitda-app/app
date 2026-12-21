@@ -27,5 +27,10 @@ export function loadMapLibre() {
         link.onload = link.onerror = () => resolve(lib);
         document.head.append(link);
       }),
+    (e) => {
+      // A failed chunk load (a blip, a new deploy) is not kept: the next map that mounts tries again.
+      loading = undefined;
+      throw e;
+    },
   ));
 }

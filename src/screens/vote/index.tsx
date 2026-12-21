@@ -130,9 +130,11 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
   const main = ios ? 'tonal' : 'filled';
   const canFix = plan.mine && open && plan.voters > 0;
   // `text`: "Leute dazuholen" sends the deal's next goal with the link (SHARING.md "Deal progress").
-  const share = async (text = t(plan.evening ? 'ask.shareTitle' : 'vote.shareTitle')) => {
+  // No default value with a call in it: the compiler skips a component with one.
+  const shareTitle = t(plan.evening ? 'ask.shareTitle' : 'vote.shareTitle');
+  const share = async (text?: string) => {
     track('share');
-    await shareLink(`/v/${token}`, text, 'planLink');
+    await shareLink(`/v/${token}`, text ?? shareTitle, 'planLink');
   };
 
   // Narrow: one column. Wide: these two sit side by side.

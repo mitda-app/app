@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { GAP_TOTAL } from '@convex/lib/placeGaps';
-import { CITY_TZ, nightOf } from '@convex/lib/time';
+import { CITY_TZ, MIN, nightOf } from '@convex/lib/time';
 import { Announcement, useAnnouncement } from '@/components/announcement';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -19,7 +19,10 @@ import { Message } from '@/components/screen-state';
 import { StoryCard, type BlobName } from '@/components/story-card';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, usePoster } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { formatDate, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { toYmd } from '@/utils/manage-dates';
@@ -258,19 +261,20 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
 
 /** /manage/[org], the tab "Heute". Staff get the sign of the night and today's redemptions, nothing they could not use. */
 export function ManageHome({ org }: { org: string }) {
-  // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  // The clock moves on with the open page in quarter hours (tonight turns into tomorrow); `useKept` holds the last
+  // answers while the next ones come, so nothing falls back to the skeleton.
+  const now = queryClock(useNow(MIN), 15 * MIN);
   const { mine, membership, staff } = useVenue(org);
   // Staff can't read the home query (manager and up); admins who aren't members are simply not in the list.
-  const home = useQuery(api.manage.home, mine && !staff ? { organizerId: org, now } : 'skip');
+  const home = useKept(useQuery(api.manage.home, mine && !staff ? { organizerId: org, now } : 'skip'), org);
   // "Heute" only knows the next 7 days; a first event may be further out. Asked with the page, so nothing arrives late.
-  const check = useQuery(api.manage.checklist, mine && !staff ? { organizerId: org, now } : 'skip');
+  const check = useKept(useQuery(api.manage.checklist, mine && !staff ? { organizerId: org, now } : 'skip'), org);
   // "Dein Monat": with the page too, so the card is there on the first frame and nothing below it moves.
-  const recap = useQuery(api.recap.forOrganizer, mine && !staff ? { organizerId: org as Id<'organizers'>, now } : 'skip');
+  const recap = useKept(useQuery(api.recap.forOrganizer, mine && !staff ? { organizerId: org as Id<'organizers'>, now } : 'skip'), org);
   // With the page too: the sign and the numbers sit above tonight's events and must not push them down.
   const red = useRedemptions(org);
   // The scans of the printed signs (door-sign.tsx), one more number tile once there are any.
-  const scans = useQuery(api.scans.total, mine && !staff ? { organizerId: org, now } : 'skip');
+  const scans = useKept(useQuery(api.scans.total, mine && !staff ? { organizerId: org, now } : 'skip'), org);
   // An announcement to venues (docs/tech/ANNOUNCEMENTS.md), with the page too: it sits on top and must not push the rest down.
   const news = useAnnouncement('venues', !!mine && !staff);
   const { data } = red;
@@ -342,7 +346,8 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
   const only = places.length === 1 && places[0].status === 'published' ? places[0] : null;
   const card = useQuery(api.facts.place, only ? { placeId: only._id } : 'skip');
 
-  const tonight = events.filter((e) => night(e.startsAt) === night(now));
+  const today = night(now);
+  const tonight = events.filter((e) => night(e.startsAt) === today);
   const liveEvents = tonight.filter((e) => e.status === 'published' && !e.review).length;
   // Running = guests get it tonight: not past its last date, not before its first, not behind another deal of the place.
   const liveDeals = deals.filter((d) => d.status === 'active' && !d.review && !d.phase && !d.behind).length;

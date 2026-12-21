@@ -41,7 +41,8 @@ export function decodeEntities(s: string) {
 /** The <meta> tags of a page as name → content (property= or name=, attributes in any order). First one wins. */
 export function metaTags(html: string) {
   const out = new Map<string, string>();
-  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+  // Up to the last '>' only: past it no tag closes, and the pattern would rescan that rest from every '<meta'.
+  for (const [tag] of html.slice(0, html.lastIndexOf('>') + 1).matchAll(/<meta\b[^>]*>/gi)) {
     const key = /\b(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
     const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
     if (key && content && !out.has(key)) out.set(key, decodeEntities(content[1] ?? content[2]).trim());
@@ -56,7 +57,12 @@ const shorten = (s: string) => {
 
 /** '@handle' from an Instagram or TikTok address (/name/p/…, /@name/video/…), if it carries one. */
 function handleOf(url: string) {
-  const first = new URL(url).pathname.split('/').filter(Boolean)[0];
+  let first: string | undefined;
+  try {
+    first = new URL(url).pathname.split('/').filter(Boolean)[0];
+  } catch {
+    return undefined; // a page's og:url can be relative or broken
+  }
   if (platformOf(url) === 'tiktok') return first?.startsWith('@') ? first : undefined; // vm.tiktok.com/ZM… is a short code
   if (!first || ['p', 'reel', 'reels', 'tv', 'stories', 'explore'].includes(first)) return undefined;
   return '@' + first;
@@ -86,7 +92,7 @@ export function readPreview(html: string, url: string): Preview {
     const author = ogTitle?.replace(/^TikTok\s*·\s*/, '');
     return { title: description ? shorten(description) : undefined, source: handle ?? (author ? shorten(author) : 'TikTok'), image };
   }
-  const headline = ogTitle ?? /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
+  const headline = ogTitle ?? /<title[^<>]*>([^<]*)<\/title>/i.exec(html)?.[1];
   const title = headline ? shorten(decodeEntities(headline)) : undefined;
   return { title: title || undefined, source: shorten(meta.get('og:site_name') ?? hostOf(new URL(url))), image };
 }

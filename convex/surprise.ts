@@ -112,7 +112,7 @@ export const build = query({
     const candidates: Candidate[] = [
       ...[...published.values()].flatMap((p): Candidate[] => {
         const type = placeStopType(p.categories);
-        return type && fitsAge({ ageMin: placeAgeMin(p.categories) }, age) && !muted(p._id)
+        return type && fitsAge({ ageMin: p.ageMin ?? placeAgeMin(p.categories), ageMax: p.ageMax }, age) && !muted(p._id)
           ? [{ id: p._id, kind: 'place', venue: p._id, type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id), open: openOf(confirmedHours(p.hours, day)), followed: followed.has(p._id), hype: tonight ? hypeOf(p, p.tier ?? 'normal') : 0, less: down(p.categories) }]
           : [];
       }),

@@ -10,6 +10,7 @@ import { translateLater } from './descriptions';
 import { markLongRun } from './lib/longRun';
 import { isClaimable } from './lib/access';
 import { MAX_VOTE_ROWS } from './lib/plan';
+import { DAY } from './lib/time';
 
 // shortcut: saved lists and plans have no index by entry, so only the newest ones are searched (as convex/changes.ts
 // does). Older ones keep pointing at the hidden loser, which still resolves. visits, roundMates, crewOut, redemptions
@@ -34,10 +35,30 @@ async function moveInLists(ctx: MutationCtx, kind: 'event' | 'place', from: stri
   }
 }
 
+type Stop = Doc<'evenings'>['stops'][number];
+/** The stops with the loser as the winner, or null when none is the loser. */
+const movedStops = (stops: Stop[] | undefined, kind: 'event' | 'place', from: string, to: string) =>
+  stops?.some((s) => s.kind === kind && s.id === from) ? stops.map((s) => (s.kind === kind && s.id === from ? { ...s, id: to } : s)) : null;
+
+/** Evenings still ahead (`by_ends`): their stops point at the winner. Past ones are history and go with cleanup. */
+async function moveInEvenings(ctx: MutationCtx, kind: 'event' | 'place', from: string, to: string) {
+  const evenings = await ctx.db
+    .query('evenings')
+    .withIndex('by_ends', (q) => q.gt('endsAt', Date.now()))
+    .take(ROWS);
+  for (const e of evenings) {
+    const stops = movedStops(e.stops, kind, from, to);
+    if (stops) await ctx.db.patch(e._id, { stops });
+  }
+}
+
 /** Plans with the loser as an option get the winner instead; a plan that already has both keeps both. */
 async function moveInPlans(ctx: MutationCtx, kind: 'event' | 'place', from: string, to: string) {
   const plans = await ctx.db.query('plans').order('desc').take(PLAN_SCAN);
   for (const plan of plans) {
+    // A built evening's later stops are no options: they move on their own.
+    const stops = movedStops(plan.stops, kind, from, to);
+    if (stops) await ctx.db.patch(plan._id, { stops });
     const ids: string[] = kind === 'event' ? plan.eventIds : (plan.placeIds ?? []);
     if (!ids.includes(from) || ids.includes(to)) continue;
     const swap = <T extends string>(id: T | undefined) => (id === from ? (to as T) : id);
@@ -83,13 +104,14 @@ export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winne
   const [loser, winner] = [await ctx.db.get(loserId), await ctx.db.get(winnerId)];
   if (!loser || !winner || loserId === winnerId) throw new ConvexError('not found');
   for (const round of await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', loserId)).take(ROWS)) {
-    await ctx.db.patch(round._id, { eventId: winnerId, startsAt: winner.startsAt });
+    await ctx.db.patch(round._id, { eventId: winnerId, startsAt: winner.startsAt, cityId: winner.cityId });
   }
   for (const link of await ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', loserId)).take(ROWS)) {
     await ctx.db.patch(link._id, { eventId: winnerId });
   }
   await moveInLists(ctx, 'event', loserId, winnerId);
   await moveInPlans(ctx, 'event', loserId, winnerId);
+  await moveInEvenings(ctx, 'event', loserId, winnerId);
   await moveFinds(ctx, 'event', loserId, winnerId);
   await ctx.db.patch(winnerId, {
     // A description comes with its translation (descriptionAlt), so nothing needs translating again.
@@ -136,8 +158,21 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
   }
   await moveInLists(ctx, 'place', loserId, winnerId);
   await moveInPlans(ctx, 'place', loserId, winnerId);
+  await moveInEvenings(ctx, 'place', loserId, winnerId);
   await moveFinds(ctx, 'place', loserId, winnerId);
+  // Invitations still ahead (or of last night) at the loser.
+  for (const g of await ctx.db.query('gatherings').withIndex('by_starts', (q) => q.gt('startsAt', Date.now() - DAY)).take(ROWS)) {
+    if (g.where.kind === 'place' && g.where.placeId === loserId) await ctx.db.patch(g._id, { where: { kind: 'place', placeId: winnerId } });
+  }
+  // The outreach row (release answer, log) goes along, unless the winner has its own.
+  const reach = await ctx.db.query('outreach').withIndex('by_place', (q) => q.eq('placeId', loserId)).first();
+  if (reach && !(await ctx.db.query('outreach').withIndex('by_place', (q) => q.eq('placeId', winnerId)).first())) {
+    await ctx.db.patch(reach._id, { placeId: winnerId });
+  }
+  // The link page (@handle) moves whole: the handle is unique, and the logo file has one owner.
+  const page = gaps(winner, loser, ['handle', 'pageColor', 'pageLinks', 'pageLine', 'pageLead', 'pageLogoId']);
   await ctx.db.patch(winnerId, {
+    ...page,
     ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances', 'description']),
     ...(winner.description === undefined && loser.description !== undefined && { descriptionAlt: loser.descriptionAlt }),
     ...(winnerFree && !loserFree && { organizerId: loser.organizerId }), // the venue that runs it keeps running it
@@ -145,6 +180,11 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
     tags: [...new Set([...winner.tags, ...loser.tags])].slice(0, 20),
     ...(loser.status === 'published' && { status: 'published' as const }),
   });
-  await ctx.db.patch(loserId, { status: 'hidden', unseen: undefined, reviewNote: `Doppelt: ${winner.name}` });
+  await ctx.db.patch(loserId, {
+    status: 'hidden',
+    unseen: undefined,
+    reviewNote: `Doppelt: ${winner.name}`,
+    ...Object.fromEntries(Object.keys(page).map((k) => [k, undefined])),
+  });
   if (winner.description === undefined && loser.description !== undefined && !loser.descriptionAlt) await translateLater(ctx, 'places', winnerId);
 }

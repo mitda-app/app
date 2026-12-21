@@ -29,7 +29,9 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Rows of the picture `Section`. `crop` null = never framed (centred, zoom 1, fit decided per frame). */
 export function PhotoCrop({ uri, crop, onChange }: { uri: string; crop: Crop | null; onChange: (crop: Crop | null) => void }) {
-  const c = crop ?? CENTRE;
+  // A drag moves the point here and hands it to the form once, on release: not the whole form on every move.
+  const [drag, setDrag] = useState<Pick<Crop, 'x' | 'y'> | null>(null);
+  const c = { ...(crop ?? CENTRE), ...drag };
   const set = (patch: Partial<Crop>) => onChange({ ...c, ...patch });
   const [shape, setShape] = useState(4 / 3); // until the photo has loaded
   const [width, setWidth] = useState(0);
@@ -37,7 +39,11 @@ export function PhotoCrop({ uri, crop, onChange }: { uri: string; crop: Crop | n
   const w = Math.min(width, photoCrop.maxHeight * shape);
   const h = w / shape;
 
-  const move = (e: GestureResponderEvent) => w > 0 && set({ x: clamp(e.nativeEvent.locationX / w), y: clamp(e.nativeEvent.locationY / h) });
+  const move = (e: GestureResponderEvent) => w > 0 && setDrag({ x: clamp(e.nativeEvent.locationX / w), y: clamp(e.nativeEvent.locationY / h) });
+  const drop = () => {
+    if (drag) set(drag);
+    setDrag(null);
+  };
   const nudge = ({ nativeEvent: { actionName } }: AccessibilityActionEvent) => {
     const d = photoCrop.step;
     const [dx, dy] = actionName === 'left' ? [-d, 0] : actionName === 'right' ? [d, 0] : actionName === 'up' ? [0, -d] : [0, d];
@@ -63,6 +69,8 @@ export function PhotoCrop({ uri, crop, onChange }: { uri: string; crop: Crop | n
             onResponderTerminationRequest={() => false}
             onResponderGrant={(e) => (haptic.select(), move(e))}
             onResponderMove={move}
+            onResponderRelease={drop}
+            onResponderTerminate={drop}
             style={{ width: w, height: h, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.fill }}>
             <Image
               source={uri}

@@ -73,7 +73,7 @@ export type HitKind = (typeof HIT_KINDS)[number] | `l:${string}`;
 export const isHitKind = (s: string): s is HitKind => (HIT_KINDS as readonly string[]).includes(s) || (s.startsWith('l:') && LINK_ID.test(s.slice(2)));
 
 /** Names that would read as us speaking. */
-const RESERVED = new Set(['mitda', 'admin', 'support', 'hilfe', 'help', 'team', 'redaktion', 'official', 'offiziell', 'place', 'places']);
+const RESERVED = new Set(['mitda', 'admin', 'support', 'hilfe', 'help', 'team', 'redaktion', 'official', 'offiziell', 'place', 'places', 'claim']);
 const HANDLE = /^[a-z0-9](?:[a-z0-9._-]{1,28})[a-z0-9]$/;
 
 /** A handle as typed ("@Weltecho", "weltecho "): lower case without the @; throws 'bad handle'. */

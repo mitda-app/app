@@ -1,7 +1,7 @@
 // "Worum geht's?" (docs/tech/DESCRIPTIONS.md): the description field of the event, series and place forms, with
 // "Entwurf schreiben" under it. One component, so every form writes it the same way.
 import { useAction } from 'convex/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -48,11 +48,23 @@ export function DescriptionField({ value, onChange, facts, pending }: { value: s
   const draft = useAction(api.descriptions.draft);
   const { busy, error, run } = useRun();
   const [note, setNote] = useState<string>(); // set: the "Anpassen" sheet is open
-  const write = (change?: DraftChange) =>
+  // What is in the field as typed, for the draft's answer: typed on while it was writing, that text is not lost unasked.
+  const typed = useRef(value);
+  const type = (text: string) => {
+    typed.current = text;
+    onChange(text);
+  };
+  const write = (change?: DraftChange) => {
+    const from = value;
     run(
       () => draft({ ...facts, title: facts.title.trim(), current: value.trim() || undefined, change, note: note?.trim() || undefined, lang: i18n.locale === 'en' ? 'en' : 'de' }),
-      (r) => (onChange(r.text), setNote(undefined)),
+      (r) => {
+        setNote(undefined);
+        if (typed.current === from) type(r.text);
+        else confirm({ title: a('replaceTitle'), body: a('replaceBody'), action: a('replace'), destructive: false, onConfirm: () => type(r.text) });
+      },
     );
+  };
   const ready = facts.title.trim().length >= 2; // without a title there is nothing to write about
   const ask = () => (value.trim() ? confirm({ title: a('replaceTitle'), body: a('replaceBody'), action: a('replace'), destructive: false, onConfirm: () => write() }) : write());
   return (
@@ -60,7 +72,7 @@ export function DescriptionField({ value, onChange, facts, pending }: { value: s
       <Field
         label={a('label')}
         value={value}
-        onChangeText={onChange}
+        onChangeText={type}
         placeholder={a(facts.kind === 'place' ? 'placePlaceholder' : 'placeholder')}
         multiline
         maxLength={MAX_DESCRIPTION}

@@ -215,11 +215,12 @@ function build(candidates: Candidate[], o: Options): Evening | null {
     for (let t = p.at; t < p.end; t += SLOT, n++) if (p.c.dealAt(t)) ok++;
     return p.c.dealAt(p.at) && ok * 2 >= n;
   };
-  // value() runs on every comparison: cache it per placed stop (Placed objects are never mutated).
-  const values = new WeakMap<Placed, number>();
+  // value() runs on every comparison: cache it per stop and time, not per object (each try wraps a stop anew with its leg).
+  const values = new Map<string, number>();
   const value = (p: Placed) => {
-    let v = values.get(p);
-    if (v === undefined) values.set(p, (v = rawValue(p)));
+    const k = `${p.c.id}|${p.at}|${p.end}`;
+    let v = values.get(k);
+    if (v === undefined) values.set(k, (v = rawValue(p)));
     return v;
   };
   const rawValue = (p: Placed) =>
@@ -369,7 +370,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
 export const isPub = (categories: readonly string[]) => categories.some((c) => c === 'bar' || c === 'beergarden');
 
 /**
- * AGE.md for a stop: places carry no age rule of their own, so their kind stands in. A club is a stop from 18, a bar or
+ * AGE.md for a stop without an age lock of its own (`places.ageMin`, which wins): its kind stands in. A club is a stop from 18, a bar or
  * beer garden from 16 (the ages someone may be there without a guardian); a café or a restaurant for everyone.
  */
 export const placeAgeMin = (categories: readonly string[]) => (categories.includes('club') ? 18 : isPub(categories) ? 16 : undefined);

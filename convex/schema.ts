@@ -224,6 +224,9 @@ export default defineSchema({
     dealBlock: v.optional(v.object({ days: v.number(), scope: v.union(v.literal('deal'), v.literal('place')) })),
     bookingUrl: v.optional(v.string()),
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
+    // The house's own age lock, like an event's (docs/tech/AGE.md): both unset = for everyone. Set by the Place or an admin, never guessed.
+    ageMin: v.optional(v.number()),
+    ageMax: v.optional(v.number()),
     ...awarenessFields,
     unseen: v.optional(v.literal(true)), // a trusted venue's new description is live and no admin has looked yet: the inbox's `look` lane
     // The link page, mitda.de/@handle (convex/placePage.ts, docs/tech/PLACE_LINK.md). All three set by the Place.
@@ -236,6 +239,7 @@ export default defineSchema({
     // Links, sentence and logo are live at once and looked at afterwards: the inbox's `look` lane (convex/inbox.ts, kind 'page').
     pageUnseen: v.optional(v.literal(true)),
     pageNew: v.optional(v.array(v.string())), // what is new since we last looked: link ids, 'line', 'logo'
+    picturesOff: v.optional(v.literal(true)), // its people said no to the picture release, or took it back (convex/outreach.ts): no picture of its own shows, on it or its events, until it has an account
     signCode: v.optional(v.string()), // the printed sign's address, mitda.de/s/<code> (convex/scans.ts): made once, never changed, so paper keeps working after a rename
     origins,
   })
@@ -328,6 +332,9 @@ export default defineSchema({
     director: v.optional(v.string()),
     year: v.optional(v.number()),
     country: v.optional(v.string()),
+    // Its own text (the distributor's, '' when the feed has none) and that text's source, read once with `people`.
+    about: v.optional(v.string()),
+    aboutBy: v.optional(v.string()),
     week: v.optional(v.number()), // its week in the cinema: 1 = new, 0 = not started yet
     url: v.optional(v.string()), // the film's page at the cinema
     poster: v.optional(v.string()), // the feed's address
@@ -425,7 +432,8 @@ export default defineSchema({
     .index('by_code', ['code'])
     .index('by_creator', ['creatorId'])
     .index('by_creator_guest', ['creatorGuest'])
-    .index('by_ends', ['endsAt']),
+    .index('by_ends', ['endsAt'])
+    .index('by_city', ['cityId']), // recap.forOrganizer: the city's plans of the week
 
   // One row per guest and option they'd come to (several per plan); the guest can change them. guestToken never leaves the server.
   // A row without eventId and placeId = "Ich kann diesmal nicht": answered, comes to none (at most one per guest and plan, never beside picks).
@@ -461,7 +469,7 @@ export default defineSchema({
     hostId: v.optional(v.id('users')),
     hostGuest: v.optional(v.string()), // never leaves the server
     hostName: v.optional(v.string()),
-    removed: v.optional(v.array(v.string())), // guest tokens the host took out: they read no address and no names again
+    removed: v.optional(v.array(v.string())), // guest tokens (and their user ids) the host took out: they read no address and no names again
     // "In mitda zeigen": the host asked ('asked', waits in the admin inbox), we said yes ('public', Entdecken lists it) or no.
     publish: v.optional(v.union(v.literal('asked'), v.literal('public'), v.literal('declined'))),
     publishAskedAt: v.optional(v.number()),
@@ -560,10 +568,12 @@ export default defineSchema({
     meetPlaceId: v.optional(v.id('places')), // meet = 'place': where we pre-drink
     meetLead: v.optional(v.number()), // MEET_LEADS: minutes before the event's start; unset = 15
     sign: v.optional(v.string()), // SIGNS: "Wir tragen was Gelbes"
+    cityId: v.optional(v.id('cities')), // the event's city, for `around`; unset on rounds from before 1.83 (`rounds:backfillCity`)
   })
     .index('by_event', ['eventId'])
     .index('by_host', ['hostId'])
-    .index('by_start', ['startsAt']),
+    .index('by_start', ['startsAt'])
+    .index('by_city_start', ['cityId', 'startsAt']),
 
   // A request to join a round. Declined or left = row deleted.
   roundMembers: defineTable({
@@ -751,6 +761,30 @@ export default defineSchema({
     .index('by_unseen', ['unseen'])
     .index('by_organizer', ['organizerId'])
     .index('by_status', ['status']),
+
+  // Winning a Place before launch (convex/outreach.ts, docs/tech/OUTREACH.md): one row per Place we have looked at,
+  // made when an admin first opens it. `code` is its page, mitda.de/claim/<code>: never changed, paper is out there.
+  outreach: defineTable({
+    placeId: v.id('places'),
+    cityId: v.id('cities'),
+    code: v.string(),
+    anchor: v.optional(v.literal(true)), // one of the Places we visit in person first
+    askedAt: v.optional(v.number()), // the last time we approached them
+    channel: v.optional(v.union(v.literal('visit'), v.literal('post'), v.literal('reply'))),
+    openedAt: v.optional(v.number()), // the page was first opened
+    // The picture release (docs/tech/LEGAL.md "Bildfreigabe"). A later answer replaces the earlier one; the log keeps both.
+    answer: v.optional(v.union(v.literal('yes'), v.literal('no'))),
+    answeredAt: v.optional(v.number()),
+    signer: v.optional(v.string()), // who said yes, as typed
+    photographer: v.optional(v.string()), // whom to name, if they said so
+    version: v.optional(v.number()), // the text the yes was given to (lib/outreach.ts RELEASE_VERSION)
+    via: v.optional(v.union(v.literal('link'), v.literal('admin'))), // on the page, or typed in by an admin from a letter or a talk
+    contact: v.optional(v.object({ person: v.optional(v.string()), note: v.optional(v.string()) })),
+    log: v.optional(v.array(v.object({ at: v.number(), what: v.string(), by: v.optional(v.id('users')), note: v.optional(v.string()) }))),
+  })
+    .index('by_code', ['code'])
+    .index('by_place', ['placeId'])
+    .index('by_city', ['cityId']),
 
   // Who changed what. Written by every manage/admin mutation (convex/lib/access.ts `audit`).
   auditLog: defineTable({
@@ -958,6 +992,7 @@ export default defineSchema({
   })
     .index('by_status', ['status', 'resolvedAt'])
     .index('by_user', ['userId'])
+    .index('by_about', ['aboutId']) // account deletion (users.ts)
     .index('by_organizer_status', ['organizerId', 'status']),
 
   // Devices an account was used on (docs/tech/SECURITY.md). key = salted hash of the install id (convex/lib/device.ts),
@@ -1006,7 +1041,8 @@ export default defineSchema({
     detail: v.optional(v.string()),
     at: v.number(),
   })
-    .index('by_at', ['at']),
+    .index('by_at', ['at'])
+    .index('by_user', ['userId']), // account deletion (users.ts)
 
   // Fixed-window counters. key = purpose + salted IP hash (+ plan), never a raw IP.
   rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number() })
@@ -1225,6 +1261,7 @@ export default defineSchema({
     counted: v.optional(v.union(v.literal('review'), v.literal('auto'), v.literal('no'))), // in its source's `stats`: how it went
   })
     .index('by_source_key', ['sourceId', 'key'])
+    .index('by_source_seen', ['sourceId', 'seenAt']) // finds.markGone: what a read did not list
     .index('by_ask', ['ask', 'askedAt'])
     .index('by_event', ['eventId'])
     .index('by_place', ['placeId'])
@@ -1257,7 +1294,8 @@ export default defineSchema({
     .index('by_request', ['requestId'])
     .index('by_email', ['email'])
     .index('by_token', ['token'])
-    .index('by_admin_unread', ['adminUnread', 'lastAt']),
+    .index('by_admin_unread', ['adminUnread', 'lastAt'])
+    .index('by_last', ['lastAt']), // threads.adminList: newest message first
 
   messages: defineTable({
     threadId: v.id('threads'),

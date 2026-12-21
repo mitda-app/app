@@ -125,7 +125,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
     howTo: redeemable || openId ? t('deal.howTo') : null,
     // "Nur mit Reservierung" at a Place that gave a booking link or a number: the way to the table, the link first.
     // Unset (an older backend, or the Place gave neither): the rule reads as before.
-    reserve: deal.reserve ? () => void (deal.reserve?.url ? openBrowserAsync(deal.reserve.url) : Linking.openURL(`tel:${deal.reserve?.phone}`)) : null,
+    reserve: deal.reserve ? () => void (deal.reserve?.url ? openBrowserAsync(deal.reserve.url) : Linking.openURL(`tel:${deal.reserve?.phone}`)).catch(() => {}) : null,
     revealAge: () => router.push('/age?from=deal' as Href),
   };
 }

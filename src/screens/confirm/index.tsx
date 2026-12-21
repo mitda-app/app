@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { Sheet, useGoBack } from '@/components/sheet';
@@ -9,12 +9,12 @@ import { clearConfirm, pendingConfirm } from '@/utils/confirm';
 export function ConfirmSheet() {
   const close = useGoBack();
   const [ask] = useState(pendingConfirm);
+  const leave = useEffectEvent(close);
   useEffect(() => {
     // Opened by a link, or after a reload: nothing to ask.
-    if (!ask) close();
+    if (!ask) leave();
     return () => clearConfirm(ask);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ask]);
   if (!ask) return null;
   const yes = () => {
     close();

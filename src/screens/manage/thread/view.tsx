@@ -627,9 +627,11 @@ export function useDraft({ send, uploadUrl, onSent }: { send: (body: string, pho
   const submit = async (override?: string) => {
     const body = (override ?? text).trim();
     if (!body && photos.length === 0) return false;
+    // What goes: anything typed or picked while it uploads stays in the bar.
+    const sent = override === undefined ? text : '';
+    const going = override === undefined ? photos : [];
     const ok = await run(async () => {
       const ids: Id<'_storage'>[] = [];
-      const going = override === undefined ? photos : [];
       for (const [i, p] of going.entries()) {
         setProgress(i);
         ids.push(await p.upload(await uploadUrl!()));
@@ -638,8 +640,8 @@ export function useDraft({ send, uploadUrl, onSent }: { send: (body: string, pho
     });
     setProgress(undefined);
     if (ok && override === undefined) {
-      setText('');
-      setPhotos([]);
+      setText((now) => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
+      setPhotos((now) => now.filter((p) => !going.includes(p)));
     }
     if (ok) onSent?.();
     return ok;

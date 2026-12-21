@@ -1,6 +1,6 @@
 import { Host } from '@expo/ui';
 import { FilterChip, Row, Text } from '@expo/ui/jetpack-compose';
-import { onSizeChanged } from '@expo/ui/jetpack-compose/modifiers';
+import { onSizeChanged, semantics } from '@expo/ui/jetpack-compose/modifiers';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -48,7 +48,8 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
               <FilterChip
                 key={o.value}
                 selected={o.value === value}
-                modifiers={[onSizeChanged(({ width }) => measured(i, width))]}
+                // TalkBack reads the long form ("Mittwoch" for "Mi"); the chip itself says it is selected.
+                modifiers={[onSizeChanged(({ width }) => measured(i, width)), ...(o.accessibilityLabel ? [semantics({ contentDescription: o.accessibilityLabel })] : [])]}
                 onClick={() => {
                   if (o.value === value) return;
                   haptic.select();

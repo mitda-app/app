@@ -63,10 +63,12 @@ export function useHeimweg(o: { from: LatLng; after: number; at: number; title: 
 
   const turnOff = async () => {
     if (!ref) return;
+    // Stopped on the server first: forgotten before, a stop that never reached it (offline, app closed) left the push
+    // coming with nothing on the phone to stop it. A failed stop throws and keeps the switch on, to try again.
+    await stopReminder({ id: ref.id, pushToken: ref.token });
     saveRef(o.target, null);
     planHomeNudge(o.target, null);
     if (ref.activity && activeHeimweg()?.id === ref.activity) await endHeimweg().catch(() => {});
-    await stopReminder({ id: ref.id, pushToken: ref.token });
   };
 
   return {

@@ -65,11 +65,24 @@ function One({ target, r }: { target: string; r: Ref }) {
   useEffect(
     () =>
       onHeimwegPushToken((activityToken) => {
-        const mine = heimwegRefs.get()[target]?.activity;
-        if (mine && activeHeimweg()?.id === mine) attach({ id: r.id, pushToken: r.token, activityToken }).catch(() => {});
+        const ref = heimwegRefs.get()[target];
+        if (ref?.activity && activeHeimweg()?.id === ref.activity) saveRef(target, { ...ref, activityToken });
       }),
-    [target, r.id, r.token, attach],
+    [target],
   );
+
+  // The token goes to the server from the ref, and leaves the ref only once the server has it: a send lost to a blip
+  // is sent again at the next start instead of leaving the surface without updates all night.
+  const pending = r.activityToken;
+  useEffect(() => {
+    if (!pending) return;
+    attach({ id: r.id, pushToken: r.token, activityToken: pending })
+      .then(() => {
+        const ref = heimwegRefs.get()[target];
+        if (ref?.activityToken === pending) saveRef(target, { ...ref, activityToken: undefined });
+      })
+      .catch((e) => console.warn('heimweg attach', e));
+  }, [pending, r.id, r.token, target, attach]);
 
   // Start the live surface once per reminder, when the departure is near enough (also when it was set days ago). One
   // that is gone was swiped away or ended by the system: it stays gone. The server keeps a running one up to date.
@@ -81,8 +94,7 @@ function One({ target, r }: { target: string; r: Ref }) {
       const ref = heimwegRefs.get()[target];
       if (!ref?.title || ref.home === undefined || ref.activity || activeHeimweg() || !startable(state, Date.now())) return;
       const started = await startHeimweg({ title: ref.title, home: ref.home }, state, target);
-      saveRef(target, { ...ref, activity: started.id });
-      if (started.pushToken) await attach({ id: ref.id, pushToken: ref.token, activityToken: started.pushToken });
+      saveRef(target, { ...ref, activity: started.id, activityToken: started.pushToken });
     });
     // Once per reminder and departure.
     // eslint-disable-next-line react-hooks/exhaustive-deps

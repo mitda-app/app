@@ -250,6 +250,7 @@ function RootLayout() {
           <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="claim/[code]" options={{ title: t('claim.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />

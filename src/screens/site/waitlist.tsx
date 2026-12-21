@@ -2,7 +2,7 @@
 // is in the stores. Sits on a poster band (hero, closing), so it takes the poster's colours by the clock.
 import { useMutation } from 'convex/react';
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -38,8 +38,11 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
     if (await run(() => join({ email, lang: i18n.locale }))) setSent(true);
   };
 
+  // The sticky pill (join-bar.tsx) watches the node with `id`: one node through both states, so a sent form is not
+  // swapped out from under it (the pill would come back with nowhere to jump to).
+  const held = (body: ReactNode) => (id ? <View nativeID={id} style={{ width: '100%' }}>{body}</View> : body);
   if (sent)
-    return (
+    return held(
       <Appear style={{ gap: space.xs, maxWidth: site.measure, ...(center ? { alignSelf: 'center' } : null) }}>
         {/* Two friends high-five once over the lines, then idle: someone just joined. Centred also where the text is not. */}
         <View style={{ alignSelf: 'center' }}>
@@ -49,10 +52,10 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
           {t('site.wait.sentTitle')}
         </ThemedText>
         <ThemedText style={[brandBody, { color: onPoster.secondaryLabel }, align]}>{t('site.wait.sent')}</ThemedText>
-      </Appear>
+      </Appear>,
     );
-  return (
-    <View nativeID={id} style={{ gap: space.md, width: '100%', maxWidth: site.wide * 1.6, ...(center ? { alignSelf: 'center' } : null) }}>
+  return held(
+    <View style={{ gap: space.md, width: '100%', maxWidth: site.wide * 1.6, ...(center ? { alignSelf: 'center' } : null) }}>
       <Css css={CSS} />
       <StatusLine text={error} error align={center ? 'center' : 'left'} />
       {/* One pill: the field with the button inside it. A narrow window stacks them (CSS below). */}

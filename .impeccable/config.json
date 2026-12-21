@@ -357,6 +357,42 @@
         ],
         "createdAt": "2026-12-20T22:58:43.480Z",
         "reason": "Claude: the time tile (stub2) is a stacked display time over a weekday, drawn tight like the app's Stub; not running text"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/outreach.html"
+        ],
+        "createdAt": "2026-12-21T11:27:49.290Z",
+        "reason": "agent: false positive, flagged boxes are icon tiles, centred button labels and the phone frame around an absolutely placed scroller; no text sits at an edge"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/outreach.html"
+        ],
+        "createdAt": "2026-12-21T11:27:49.476Z",
+        "reason": "agent: single-line truncating row titles (nowrap), the row part shared with the earlier admin mock-ups"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/outreach-2.html"
+        ],
+        "createdAt": "2026-12-21T11:34:55.695Z",
+        "reason": "agent: false positive, flagged boxes are icon tiles, centred labels and the phone frame around an absolutely placed scroller"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/outreach-2.html"
+        ],
+        "createdAt": "2026-12-21T11:34:55.857Z",
+        "reason": "agent: single-line truncating row titles, the row part shared with the earlier admin mock-ups"
       }
     ]
   }

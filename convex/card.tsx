@@ -40,7 +40,13 @@ const PLUM = '#A5467C';
 const FLAMINGO = '#FAC7E1';
 const ground = (shape: string) => `radial-gradient(${shape} at 100% 100%, ${PLUM} 0%, #D98BB5 35%, ${FLAMINGO} 70%)`;
 const toPng = (svg: string) => {
-  const png = new Resvg(svg).render().asPng();
+  // Freed by hand, as in convex/doorSign.tsx: left to the garbage collector, the rasterizer's memory can be freed in the
+  // middle of the next render.
+  const resvg = new Resvg(svg);
+  const image = resvg.render();
+  const png = image.asPng();
+  image.free();
+  resvg.free();
   return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
 };
 

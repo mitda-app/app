@@ -11,6 +11,7 @@ import { Swap } from '@/components/motion';
 import { Thumb } from '@/components/thumb';
 import { Touchable } from '@/components/touchable';
 import { colors, control, radius, useBrand } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { DeskPick } from '@/screens/desk';
 import { addToPlan, tapOf } from '@/utils/add-to-plan';
@@ -73,7 +74,9 @@ export const CompactRow = memo(function CompactRow({
   const tier = teaserFor(item.deal, age)?.firstTier;
   // Who has been there is no company for tonight: only those who have it on their radar are "mit".
   const crew = signal?.length && !signal.how ? t('feed.rowCrew', { who: people(signal) }) : null;
-  const hours = event ? null : hoursLabel((item as FeedPlace).hours, undefined, tz, day);
+  // A moving clock, so "Offen bis 2" turns over on a row left on screen.
+  const clock = useNow();
+  const hours = event ? null : hoursLabel((item as FeedPlace).hours, clock, tz, day);
   const line = event
     ? [
         event.longUntil != null && event.runsUntil != null
@@ -87,7 +90,7 @@ export const CompactRow = memo(function CompactRow({
         // Outside the viewer's age it says why (docs/tech/AGE.md).
         fitsAge(event, age) ? crew : t('feed.ageNoFit'),
       ]
-    : [hours !== t('hours.unknown') && hours, tier?.perk ?? categoryWords(item.categories)[0], crew];
+    : [hours !== t('hours.unknown') && hours, tier?.perk ?? categoryWords(item.categories)[0], fitsAge(item, age) ? crew : t('feed.ageNoFit')];
   return (
     <ListRow
       href={event ? eventHref(event._id) : placeHref(item._id)}

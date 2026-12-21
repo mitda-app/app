@@ -8,7 +8,6 @@ import { dealLeft } from './lib/live';
 import { counted, dealCap, periodStart } from './lib/redeem';
 import { ageOf, blocked, isAdult } from './lib/social';
 import { DAY, HOUR } from './lib/time';
-import { membersOf } from './rounds';
 
 // shortcut: reads up to CAP rounds / active deals in one go; fine for one small city, add a city to the index past that.
 const CAP = 500;
@@ -33,14 +32,17 @@ export const rounds = query({
       .take(CAP);
     // Crew-only rounds look for nobody outside the crew: no label on cards.
     const candidates = open.filter((r) => r.adult === isAdult(age) && r.hostId !== me._id && !r.crewOnly);
+    // My own rounds (accepted or asked) in one read, not every round's whole member list.
+    const mine = new Set<string>((await ctx.db.query('roundMembers').withIndex('by_user', (q) => q.eq('userId', me._id)).take(CAP)).map((m) => m.roundId));
     const seats = await Promise.all(
       candidates.map(async (r) => {
-        const [host, members] = await Promise.all([
+        if (mine.has(r._id)) return 0;
+        const [host, accepted] = await Promise.all([
           ctx.db.get(r.hostId),
-          membersOf(ctx, r._id),
+          ctx.db.query('roundMembers').withIndex('by_round_status', (q) => q.eq('roundId', r._id).eq('status', 'accepted')).take(Math.max(r.spots, 0)),
         ]);
-        if (!host || blocked(me, host) || members.some((m) => m.userId === me._id)) return 0;
-        return r.spots - members.filter((m) => m.status === 'accepted').length;
+        if (!host || blocked(me, host)) return 0;
+        return r.spots - accepted.length;
       }),
     );
     candidates.forEach((r, i) => {
@@ -72,12 +74,13 @@ export const deals = query({
     const left = await Promise.all(
       shown.map(async (d) => {
         const cap = dealCap(d)!;
-        const taken = await ctx.db
-          .query('redemptions')
-          .withIndex('by_deal_day', (q) => q.eq('dealId', d._id).gte('day', periodStart(cap.period, night)))
-          .take(CAP);
         // Only activations count: a claim can still run out, an activation can't, so "at most this many left" is certain.
-        return dealLeft(cap.count, cap.count - taken.filter(counted).length);
+        // Read until the limit is reached, no further: the answer is the same past it, and no fixed cap hides it.
+        let taken = 0;
+        for await (const r of ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id).gte('day', periodStart(cap.period, night)))) {
+          if (counted(r) && ++taken >= cap.count) break;
+        }
+        return dealLeft(cap.count, cap.count - taken);
       }),
     );
     shown.forEach((d, i) => {

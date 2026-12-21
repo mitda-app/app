@@ -3,7 +3,7 @@
 // (the keys and kinds of the last deploy: builds out there still read them).
 //   node scripts/flags-check.mjs          check, exit 1 on any problem
 //   node scripts/flags-check.mjs --save   check, then write the baseline from the current registry
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -119,6 +119,12 @@ export function baselineProblems(baseline, flags, retired) {
   return errors;
 }
 
+/** Registry keys the baseline lacks: unguarded until saved, so a later removal would pass. */
+export const unsavedProblems = (baseline, flags) =>
+  Object.keys(flags)
+    .filter((key) => !Object.hasOwn(baseline, key))
+    .map((key) => `convex/flags-baseline.json: flag '${key}' is not in the baseline: run npm run flags:save and commit the baseline.`);
+
 /** The baseline the current registry saves: sorted keys with their kind. */
 export const baselineOf = (flags) => Object.fromEntries(Object.keys(flags).sort().map((k) => [k, flags[k].kind]));
 
@@ -135,15 +141,16 @@ async function main() {
   const { FLAGS, RETIRED } = await import('../convex/lib/flags.ts');
   const today = new Date().toISOString().slice(0, 10);
   const reads = sourceFiles().flatMap((file) => readsIn(readFileSync(join(root, file), 'utf8')).map((r) => ({ ...r, file })));
+  const save = process.argv.includes('--save');
   let baseline = {};
   try {
     baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
-    if (!process.argv.includes('--save')) console.log('  warn: no convex/flags-baseline.json yet: run npm run flags:save after this deploy.');
   }
   const { errors, warnings } = registryProblems(FLAGS, RETIRED, today);
   errors.push(...readProblems(FLAGS, RETIRED, reads), ...baselineProblems(baseline, FLAGS, RETIRED));
+  if (!save) errors.push(...unsavedProblems(baseline, FLAGS));
   for (const line of warnings) console.log(`  warn: ${line}`);
   for (const line of errors) console.error(`  ${line}`);
   const count = Object.keys(FLAGS).length;
@@ -151,7 +158,7 @@ async function main() {
     console.error(`flags-check: ${errors.length} problem(s) with ${count} flag(s), see above (docs/tech/FLAGS.md §9).`);
     process.exit(1);
   }
-  if (process.argv.includes('--save')) {
+  if (save) {
     writeFileSync(baselinePath, JSON.stringify(baselineOf(FLAGS), null, 2) + '\n');
     console.log(`flags-check: saved ${count} flag(s) to ${relative(process.cwd(), baselinePath)}`);
     return;
@@ -159,4 +166,5 @@ async function main() {
   console.log(`flags-check: ok, ${count} flag(s), ${reads.length} read(s)`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+// realpath: from a symlinked checkout argv[1] keeps the link while import.meta.url is resolved.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

@@ -107,9 +107,8 @@ export function EveningSheet({ filmId, now: given }: { filmId?: string; now?: nu
       haptic.error();
       const code = errorCode(e);
       setFailed(code === 'gone' ? t('kino.gone') : code === 'rate limited' ? t('plan.tooMany') : t('plan.error'));
-    } finally {
-      setMaking(false);
     }
+    setMaking(false); // not in a `finally`: the compiler skips a component with one
   };
 
   if (film === null || (film && !film.onNow)) return <Sheet title={film ? t('kino.ended', { title: film.title }) : t('kino.unknown')} />;

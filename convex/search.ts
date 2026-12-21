@@ -12,6 +12,7 @@ import { cardTime } from './lib/span';
 const SAMPLE_CAP = 1000;
 const LIMIT = 30;
 const MAX_TEXT = 80;
+const MAX_LABELS = 100; // far above the app's category count
 
 const none = { events: [], places: [] };
 const region = { citySlug: v.string(), town: townFilter, towns: townsFilter };
@@ -68,17 +69,28 @@ export const find = query({
     const organizer = new Map<string, string>(organizers.filter((o) => o.status === 'active' && !o.isHouse).map((o) => [o._id, o.name]));
     const by = (id: string | undefined) => (id ? organizer.get(id) : undefined);
 
+    // Category ids from the client: a few at most, capped so a crafted call can't make every item walk a long list.
+    const hits = (args.labelHits ?? []).slice(0, MAX_LABELS);
+    const typoHits = [...hits, ...(args.labelTypos ?? []).slice(0, MAX_LABELS)];
     const opts = <T>(doc: (item: T) => { categories: string[] }, typos: boolean) => ({
       limit: LIMIT,
       typos,
       only: (item: T) => !args.category || doc(item).categories.includes(args.category),
-      also: (item: T) => [...(args.labelHits ?? []), ...((typos && args.labelTypos) || [])].some((c) => doc(item).categories.includes(c)),
+      also: (item: T) => (typos ? typoHits : hits).some((c) => doc(item).categories.includes(c)),
     });
+    // The typo pass reads the same fields again: build them once per item.
+    const once = <T, F>(of: (item: T) => F) => {
+      const done = new Map<T, F>();
+      return (item: T) => {
+        if (!done.has(item)) done.set(item, of(item));
+        return done.get(item)!;
+      };
+    };
     // Soonest first: equals keep that order.
     const events = upcoming
       .map((event) => ({ event, place: (event.placeId && published.get(event.placeId)) || null, time: cardTime(event, args.now, Infinity, args.now) }))
       .filter(({ place }) => inTown(place, args.town, args.towns));
-    const eventFields = ({ event, place, time }: (typeof events)[number]): Fields => ({
+    const eventFields = once(({ event, place, time }: (typeof events)[number]): Fields => ({
       title: [event.title],
       names: [
         place?.name,
@@ -87,16 +99,16 @@ export const find = query({
         ...((place && dealsOf.get(place._id)) || []).filter((d) => dealValidAt(d, time.startsAt, city.timezone)).flatMap(dealWords),
       ],
       text: [place?.address, event.description, event.descriptionAlt?.text],
-    });
+    }));
     const findEvents = (typos: boolean) => ranked(text, events, eventFields, { ...opts<(typeof events)[number]>((x) => x.event, typos), once: (x) => x.event.seriesId ?? x.event.dates }); // a series or a found event's linked dates (lib/dates.ts) once
     // By the alphabet among equals ("Bar Eins" still before a bar found by its category: a name scores, a category doesn't).
     const places = allPlaces.filter((place) => inTown(place, args.town, args.towns)).sort((a, b) => a.name.localeCompare(b.name));
-    const placeFields = (place: Doc<'places'>): Fields => ({
+    const placeFields = once((place: Doc<'places'>): Fields => ({
       title: [place.name],
       // Only deals whose dates hold now: one that is over or not begun is on no card.
       names: [by(place.organizerId), ...(dealsOf.get(place._id) ?? []).filter((d) => dealPhase(d, args.now, city.timezone) === null).flatMap(dealWords)],
       text: [place.address, place.description, place.descriptionAlt?.text],
-    });
+    }));
     const findPlaces = (typos: boolean) => ranked(text, places, placeFields, opts<Doc<'places'>>((x) => x, typos));
 
     let foundEvents = findEvents(false);

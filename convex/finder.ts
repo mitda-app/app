@@ -5,11 +5,11 @@
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import type { Doc } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
 import { readCinema } from './cinema';
-import { markGone, nightAge, pendingPlaces, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
+import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
@@ -219,7 +219,10 @@ export const read = internalAction({
       const skip = (s.skip ?? []).map(fold);
       const wanted = uniqueFacts(facts).filter((f) => f.startsAt > at - 6 * HOUR && f.title.length >= 2 && !skip.some((x) => fold(f.title).includes(x)));
       const upcoming = wanted.filter((f) => f.startsAt < at + AHEAD);
-      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: upcoming.slice(0, MAX_FACTS), reader, hash, dropped, later: wanted.length - upcoming.length, siteImage, at });
+      const taken = upcoming.slice(0, MAX_FACTS);
+      // Listed but not taken in (moved past the window, or past the cap): still on the page, so not "Verschwunden".
+      const listed = wanted.filter((f) => !taken.includes(f)).map((f) => f.key).slice(0, 2000);
+      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, reader, hash, dropped, later: wanted.length - upcoming.length, listed, siteImage, at });
     } catch (e) {
       console.warn(`finder: ${s.name} failed`, e);
       const { code, detail } = errorParts(e);
@@ -449,18 +452,22 @@ export const working = internalMutation({
 });
 
 export const ingest = internalMutation({
-  args: { sourceId: v.id('sources'), facts: v.array(factV), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), siteImage: v.optional(v.string()), at: v.number() },
-  handler: async (ctx, { sourceId, facts, reader, hash, dropped, later, siteImage, at }) => {
+  args: { sourceId: v.id('sources'), facts: v.array(factV), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number() },
+  handler: async (ctx, { sourceId, facts, reader, hash, dropped, later, listed, siteImage, at }) => {
     const s = await ctx.db.get(sourceId);
     if (!s) return;
-    // A page that listed events and now lists none is broken, not empty: nothing is marked as gone.
     if (facts.length === 0 && (s.count ?? 0) > 0) {
+      // Everything it lists lies beyond the window: a good read, with the last count kept so a page that really breaks
+      // later is still told apart from an empty one.
+      if (later) return void (await readOk(ctx, s, { checkedAt: at, reader, hash, dropped: dropped || undefined, later }));
+      // A page that listed events and now lists none is broken, not empty: nothing is marked as gone.
       await readFailed(ctx, s, at, 'no events');
       return;
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
     let [asked, urgent, published] = [0, 0, 0];
-    const source = { ...s, siteImage, reader }; // one object for the whole read: takeFact counts the detail reads it schedules on it
+    // One object for the whole read: takeFact counts the detail reads it schedules on it, and collects its new events.
+    const source = { ...s, siteImage, reader, fresh: [] as { table: 'events'; id: Id<'events'> }[] };
     if (siteImage !== s.siteImage) await ctx.db.patch(sourceId, { siteImage });
     for (const f of facts) {
       const got = await takeFact(ctx, source, f, places);
@@ -468,7 +475,8 @@ export const ingest = internalMutation({
       urgent += Number(got.urgent);
       published += Number(got.published);
     }
-    const gone = facts.length > 0 ? await markGone(ctx, s, at) : { gone: 0, urgent: 0 };
+    await pictureLater(ctx, source.fresh);
+    const gone = facts.length > 0 ? await markGone(ctx, s, at, listed) : { gone: 0, urgent: 0 };
     await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
     const n = asked + gone.gone;
     if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);

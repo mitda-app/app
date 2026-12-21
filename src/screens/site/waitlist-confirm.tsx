@@ -34,7 +34,8 @@ export function WaitlistConfirm() {
 
   const leave = async () => {
     setBusy(true);
-    setResult(await confirm({ token: token!, leave: true }).finally(() => setBusy(false)));
+    // A failure reads as the first one does: never "confirmed" while the address may still be on the list.
+    setResult(await confirm({ token: token!, leave: true }).catch((): Result => 'gone').finally(() => setBusy(false)));
   };
 
   return (

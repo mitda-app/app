@@ -2,6 +2,7 @@ import { en as again } from './again';
 import { en as ask } from './ask';
 import { en as awareness } from './awareness';
 import { en as calendar } from './calendar';
+import { en as claim } from './claim';
 import { en as changes } from './changes';
 import type { Strings } from './de';
 import { en as evening } from './evening';
@@ -873,6 +874,7 @@ export const en: Strings = {
   weather,
   tonight,
   kino,
+  claim,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,
   signIns,

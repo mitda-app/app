@@ -48,9 +48,10 @@ import {
   type Hint,
 } from "./lib/visits";
 
-// shortcut: the morning job reads each source up to CAP rows in one transaction, and the plans newest first without an
-// index on the winner; fine for one small city. Past that (the job logs it), page it or index `plans` by winner.
+// shortcut: the morning job reads each source up to CAP rows in one transaction per city (plans: those whose evening is
+// tonight or later); fine for a few small cities. Past that (the job logs it), page it. Lists are paged (`collectLists`).
 const CAP = 2000;
+const LIST_PAGE = 500;
 
 type Thing = {
   eventId?: Id<"events">;
@@ -529,7 +530,7 @@ export async function visitedBy(ctx: QueryCtx, userId: Id<"users">) {
  * Reads what a night left behind and keeps it as `visits` rows, because most of it does not last: rounds go a day after
  * the event, Heimweg reminders the same morning, plans after 90 days. Safe to run again: rows are per person, thing and night.
  */
-async function collect(ctx: MutationCtx, city: Doc<"cities">, day: string) {
+async function tonightOf(ctx: QueryCtx, city: Doc<"cities">, day: string) {
   const [from, to] = nightBounds(day, city.timezone);
   const tonight = await ctx.db
     .query("events")
@@ -541,7 +542,11 @@ async function collect(ctx: MutationCtx, city: Doc<"cities">, day: string) {
         .lt("startsAt", to),
     )
     .take(CAP);
-  const events = new Map(tonight.map((e) => [e._id as string, e]));
+  return { from, to, tonight, events: new Map(tonight.map((e) => [e._id as string, e])) };
+}
+
+async function collect(ctx: MutationCtx, city: Doc<"cities">, day: string) {
+  const { from, to, tonight, events } = await tonightOf(ctx, city, day);
   const found: Seen[] = [];
   const atEvent = (userId: Id<"users">, id: string, hint: Hint) => {
     const e = events.get(id);
@@ -562,20 +567,23 @@ async function collect(ctx: MutationCtx, city: Doc<"cities">, day: string) {
     if (here.get(id)) found.push({ userId, placeId: id, day, hint });
   };
 
-  const [redemptions, plans, rounds, reminders, lists] = await Promise.all([
+  const [redemptions, plans, rounds, reminders] = await Promise.all([
     ctx.db
       .query("redemptions")
       .withIndex("by_creation_time", (q) =>
         q.gte("_creationTime", from).lt("_creationTime", to),
       )
       .take(CAP),
-    ctx.db.query("plans").order("desc").take(CAP),
+    // A plan's `endsAt` is its latest option's start, so a plan won by tonight's event or place ends tonight or later.
+    ctx.db
+      .query("plans")
+      .withIndex("by_ends", (q) => q.gte("endsAt", from))
+      .take(CAP),
     ctx.db
       .query("rounds")
       .withIndex("by_start", (q) => q.gte("startsAt", from).lt("startsAt", to))
       .take(CAP),
     ctx.db.query("homeReminders").take(CAP),
-    ctx.db.query("lists").order("desc").take(CAP),
   ]);
 
   for (const r of redemptions)
@@ -638,15 +646,10 @@ async function collect(ctx: MutationCtx, city: Doc<"cities">, day: string) {
     }
   }
 
-  // A saved place names no night, so only saved events count.
-  for (const list of lists)
-    for (const item of list.items)
-      if (item.kind === "event") atEvent(list.ownerId, item.id, "saved");
-
   for (const seen of dedupe(found, (s) => `${s.userId}|${thingKey(s)}`))
     await note(ctx, seen);
   if (
-    [tonight, redemptions, plans, rounds, reminders, lists].some(
+    [tonight, redemptions, plans, rounds, reminders].some(
       (rows) => rows.length === CAP,
     )
   )
@@ -662,14 +665,19 @@ async function ask(
   day: string,
   now: number,
 ) {
+  // shortcut: reads the night's visits of every city; give visits a city once several cities share a push hour.
   const rows = await ctx.db
     .query("visits")
     .withIndex("by_day", (q) => q.eq("day", day))
     .take(CAP);
   const here = [];
+  // Many rows are about the same event: look each thing up once.
+  const known = new Map<string, ReturnType<typeof about>>();
   for (const row of rows) {
     if (row.rating || !pushes(row.hint)) continue;
-    const at = await about(ctx, row);
+    const key = thingKey(row);
+    if (!known.has(key)) known.set(key, about(ctx, row));
+    const at = await known.get(key)!;
     if (at?.doc.cityId === city._id)
       here.push({ userId: row.userId, hint: row.hint, name: at.name });
   }
@@ -686,34 +694,108 @@ async function ask(
     await pushTo(ctx, userIds, "visit.ask", { name }, "/plans");
 }
 
-/** Hourly (convex/crons.ts); acts per city at 05:00 and 11:00 local time, so the question comes in the late morning everywhere. */
+/**
+ * Hourly (convex/crons.ts); acts per city at 05:00 and 11:00 local time, so the question comes in the late morning
+ * everywhere. Each due city runs in its own transaction (`cityMorning`).
+ */
 export const morning = internalMutation({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
     for (const city of await ctx.db.query("cities").collect()) {
-      const hour = wallClock(now, city.timezone).h;
-      if (!COLLECT_HOURS.includes(hour)) continue;
-      const day = jobNight(now, city.timezone);
-      await collect(ctx, city, day);
-      // Once per city and night, also when the job is run by hand in that hour.
-      if (
-        hour === PUSH_HOUR &&
-        (await tryHit(ctx, `asked:${city._id}:${day}`, 1, DAY))
-      )
-        await ask(ctx, city, day, now);
+      if (COLLECT_HOURS.includes(wallClock(now, city.timezone).h))
+        await ctx.scheduler.runAfter(0, internal.visits.cityMorning, {
+          cityId: city._id,
+          now,
+        });
     }
   },
 });
 
-/** Account deletion: where someone was goes with them. */
+export const cityMorning = internalMutation({
+  args: { cityId: v.id("cities"), now: v.number() },
+  handler: async (ctx, { cityId, now }) => {
+    const city = await ctx.db.get(cityId);
+    if (!city) return;
+    const hour = wallClock(now, city.timezone).h;
+    const day = jobNight(now, city.timezone);
+    await collect(ctx, city, day);
+    // Saved events: lists have no index by item, so they are walked in pages, each its own transaction.
+    await ctx.scheduler.runAfter(0, internal.visits.collectLists, {
+      cityId,
+      day,
+      ask: hour === PUSH_HOUR,
+      now,
+    });
+  },
+});
+
+/**
+ * One page of saved lists for `collect`; the last page asks (`ask`), so the push knows every saved event. A saved
+ * place names no night, so only saved events count.
+ */
+export const collectLists = internalMutation({
+  args: {
+    cityId: v.id("cities"),
+    day: v.string(),
+    ask: v.boolean(),
+    now: v.number(),
+    cursor: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const city = await ctx.db.get(args.cityId);
+    if (!city) return;
+    const { events } = await tonightOf(ctx, city, args.day);
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("lists")
+      .paginate({ cursor: args.cursor ?? null, numItems: LIST_PAGE });
+    const found: Seen[] = [];
+    for (const list of page)
+      for (const item of list.items) {
+        const e = item.kind === "event" ? events.get(item.id) : undefined;
+        if (e)
+          found.push({
+            userId: list.ownerId,
+            eventId: e._id,
+            placeId: e.placeId,
+            seriesId: e.seriesId,
+            day: args.day,
+            hint: "saved",
+          });
+      }
+    for (const seen of dedupe(found, (s) => `${s.userId}|${thingKey(s)}`))
+      await note(ctx, seen);
+    if (!isDone)
+      await ctx.scheduler.runAfter(0, internal.visits.collectLists, {
+        ...args,
+        cursor: continueCursor,
+      });
+    // Once per city and night, also when the job is run by hand in that hour.
+    else if (
+      args.ask &&
+      (await tryHit(ctx, `asked:${city._id}:${args.day}`, 1, DAY))
+    )
+      await ask(ctx, city, args.day, args.now);
+  },
+});
+
+const REMOVE_PAGE = 500;
+
+/** Account deletion: where someone was goes with them. Past one page, the rest goes in scheduled pages. */
 export async function removeUserVisits(ctx: MutationCtx, userId: Id<"users">) {
   const mine = await ctx.db
     .query("visits")
     .withIndex("by_user_day", (q) => q.eq("userId", userId))
-    .collect();
+    .take(REMOVE_PAGE);
   await Promise.all(mine.map((row) => ctx.db.delete(row._id)));
+  if (mine.length === REMOVE_PAGE)
+    await ctx.scheduler.runAfter(0, internal.visits.removeRest, { userId });
 }
+
+export const removeRest = internalMutation({
+  args: { userId: v.id("users") },
+  handler: (ctx, { userId }) => removeUserVisits(ctx, userId),
+});
 
 /** Daily (convex/crons.ts): visits go after 3 years, like redemptions (GDPR minimisation). */
 export const cleanup = internalMutation({

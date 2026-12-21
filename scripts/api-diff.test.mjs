@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { diffApi } from './api-diff.mjs';
+import { diffApi, diffRoutes } from './api-diff.mjs';
 
 const str = { type: 'string' };
 const num = { type: 'number' };
@@ -69,4 +69,13 @@ test('args going from any to an object break, from an object to any do not', () 
   const any = { 'feed:list': { type: 'query', args: { type: 'any' } } };
   assert.equal(check(any, fn({})).breaking.length, 1);
   assert.deepEqual(check(fn({ town: req(str) }), any).breaking, []);
+});
+
+test('http routes: a gone route or changed method breaks, a new one is listed', () => {
+  const base = ['GET /updates', 'POST /vote'];
+  assert.deepEqual(diffRoutes(base, base), { breaking: [], info: [] });
+  const r = diffRoutes(base, ['GET /updates', 'PUT /vote', 'GET /scan']);
+  assert.deepEqual(r.breaking, ['http POST /vote: route removed, renamed or method changed']);
+  assert.equal(r.info.length, 2);
+  assert.deepEqual(diffRoutes([], base).breaking, []); // a baseline saved before routes were tracked
 });

@@ -4,22 +4,23 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, DateTimeField, Field, ListRow, MoneyField, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, ListRow, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Appear, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EVENT_CATEGORIES } from '@/utils/categories';
 
-import { EventPresets, PickOne } from '../content/shared';
+import { ageOptions, EventPresets, PickOne } from '../content/shared';
 import { DescriptionField } from '../description';
 import { AdminScreen, ListSkeleton, Submit } from './panes';
 
@@ -28,18 +29,22 @@ type Picked = { _id: Id<'places'>; name: string };
 
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const CATEGORIES = EVENT_CATEGORIES.map((value) => ({ value: value as string, label: t(`category.${value}`) }));
-const AGES = [16, 18, 21].map((value) => ({ value, label: t('feed.age', { age: value }) }));
 
 /** Search the city's places by name; the pick is one row, tapped to clear. Also the source form's place. */
 export function PlacePicker({ cityId, value, onChange }: { cityId: Id<'cities'>; value: Picked | null; onChange: (place: Picked | null) => void }) {
   const [search, setSearch] = useState('');
-  const q = search.trim();
-  const hits = useQuery(api.adminContent.places, q.length >= 2 ? { search: q } : 'skip');
+  // Asked once the typing pauses (as `SearchField`), not per keystroke; the last hits stay while the next ones come.
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const hits = useKept(useQuery(api.adminContent.places, q.length >= 2 ? { search: q } : 'skip'), q.length >= 2);
   if (value) return <ListRow icon="place" title={value.name} subtitle={f('placeClear')} onPress={() => onChange(null)} />;
   return (
     <>
       <Field label={f('placeSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
-      {(q.length >= 2 ? (hits ?? []) : [])
+      {(q.length >= 2 && search.trim().length >= 2 ? (hits ?? []) : [])
         .filter((p) => p.cityId === cityId)
         .slice(0, 5)
         .map((p) => (
@@ -79,6 +84,14 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
   const [ageMin, setAgeMin] = useState(event?.ageMin ?? undefined);
   const [ticketUrl, setTicketUrl] = useState(event?.ticketUrl ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
+  // Changed since it opened: leaving asks first; a save or "Verwerfen" leaves on purpose.
+  const values = JSON.stringify([title, startsAt, timeSet, place?._id, categories, isFree, priceMin, priceMax, ageMin, ticketUrl, description]);
+  const [clean] = useState(values);
+  const allow = useLeaveGuard(values !== clean);
+  const leave = (savedId?: string) => {
+    allow();
+    onDone(savedId);
+  };
 
   // What still lacks, live: the line shrinks as the form fills.
   const missing = [!place && 'place', !timeSet && 'time', categories.length === 0 && 'categories', !isFree && priceMin === undefined && 'price'].filter((m): m is string => !!m);
@@ -105,7 +118,7 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
     const call = async () => {
       savedId = await save(args);
     };
-    if (await run(call, event ? f(publish ? 'filledLive' : 'filled') : f('added'))) onDone(savedId);
+    if (await run(call, event ? f(publish ? 'filledLive' : 'filled') : f('added'))) leave(savedId);
   };
 
   return (
@@ -153,7 +166,7 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
         {isFree ? null : <MoneyField label={t('manage.content.priceMax')} cents={priceMax} onChange={setPriceMax} />}
       </Section>
       <Section title={t('manage.content.ageMin')}>
-        <PickOne options={AGES} value={ageMin} onChange={setAgeMin} />
+        <PickOne options={ageOptions('min', ageMin)} value={ageMin} onChange={setAgeMin} />
       </Section>
       <Section>
         <Field label={t('manage.content.ticketUrl')} value={ticketUrl} onChangeText={setTicketUrl} placeholder="https://" keyboardType="url" autoCapitalize="none" maxLength={500} />
@@ -163,7 +176,7 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
         {event?.organizerId ? (
           <Button variant="plain" icon="edit" label={f('fullForm')} onPress={() => router.push(`/manage/${event.organizerId}/event/${event._id}` as Href)} />
         ) : null}
-        <Button variant="plain" label={t('common.discard')} onPress={() => onDone()} />
+        <Button variant="plain" label={t('common.discard')} onPress={() => leave()} />
       </Submit>
     </>
   );

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkSite, newDescription, placeChange, publishState } from './manage.ts';
+import { checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkSite, newDescription, placeAges, placeChange, publishState } from './manage.ts';
 
 const event = { title: ' Quiz  Night ', startsAt: 1000, categories: ['quiz', 'quiz ', ''], isFree: false };
 const deal = { title: 'Pitcher', validWeekdays: [5, 1, 5], ageMin: 18, tiers: [{ minGroupSize: 4, perk: 'Pitcher' }] };
@@ -20,7 +20,8 @@ test('events: trimmed, free clears prices, limits hold', () => {
     { priceMin: -1 },
     { priceMin: 5.5 },
     { priceMin: 900, priceMax: 500 },
-    { ageMin: 22 },
+    { ageMin: 100 },
+    { ageMin: 17.5 },
     { ageMax: 100 },
     { ageMax: 15.5 },
     { ageMin: 18, ageMax: 17 },
@@ -29,6 +30,14 @@ test('events: trimmed, free clears prices, limits hold', () => {
   ]) {
     assert.throws(() => checkEvent({ ...event, ...bad }), JSON.stringify(bad));
   }
+});
+
+test('a place age lock: sent ends over the stored ones, null clears, Ü30 is fine', () => {
+  assert.deepEqual(placeAges({ ageMin: 18 }, {}), {});
+  assert.deepEqual(placeAges({ ageMin: 18 }, { ageMax: 40 }), { ageMin: 18, ageMax: 40 });
+  assert.deepEqual(placeAges({ ageMin: 18, ageMax: 40 }, { ageMin: null }), { ageMin: undefined, ageMax: 40 });
+  assert.deepEqual(placeAges({}, { ageMin: 30 }), { ageMin: 30, ageMax: undefined });
+  assert.throws(() => placeAges({ ageMax: 17 }, { ageMin: 18 }));
 });
 
 test('deals: weekdays deduped, tiers sorted and checked', () => {

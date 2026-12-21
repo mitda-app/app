@@ -33,6 +33,7 @@ import { useSignals } from '@/screens/crew';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 import { arrival, smartMode } from '@/screens/surprise/legs';
 import { LegRow, spotOf, StopLabel } from '@/screens/surprise/timeline';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatTime } from '@/utils/format';
 import { forgetEvening, guestToken, rememberEvening } from '@/utils/guest';
@@ -80,7 +81,8 @@ export function EveningPage({ token }: { token: string }) {
   const [now] = useState(Date.now);
   const evening = useQuery(api.evenings.get, {
     token,
-    now,
+    // Rounded (utils/clock.ts): everyone opening the link in the same two minutes shares one cached answer.
+    now: queryClock(now),
     guestToken: device,
   });
   const setMode = useMutation(api.evenings.setMode);

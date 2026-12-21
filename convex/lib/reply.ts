@@ -1,5 +1,6 @@
 // Mail in, pure parts (docs/tech/ADMIN.md "Conversations"): the webhook signature, the reply address, the auto-reply
 // filter, quote cutting, HTML to text, saved-reply placeholders. node:test loads it: no Convex imports.
+import { replaceComments, replaceElements, upToLastTag } from './html.ts';
 
 /** Shown body and kept raw text of a message (schema `messages.body` / `raw`). */
 export const BODY_MAX = 4000;
@@ -69,7 +70,18 @@ export function isAutoReply(m: { headers: Record<string, string | undefined>; fr
   return null;
 }
 
-const ATTRIBUTION = [/^\s*Am\s.*schrieb.*:\s*$/i, /^\s*On\s.*wrote:\s*$/i];
+/**
+ * "Am <date> schrieb <who>:" or "On <date> <who> wrote:". Every client writes a date, so a digit must come before the
+ * verb: "Am Montag passt es, Lena schrieb mir:" is the reply itself. Scanned, not one backtracking regex: lines are a stranger's.
+ */
+function isAttribution(s: string) {
+  const t = s.trimEnd();
+  const start = /^\s*(Am|On)\s/i.exec(t);
+  if (!start || !t.endsWith(':')) return false;
+  const rest = t.slice(start[0].length);
+  const verb = start[1].toLowerCase() === 'am' ? rest.slice(0, -1).search(/schrieb/i) : /wrote:$/i.test(rest) ? rest.length - 6 : -1;
+  return verb >= 0 && /\d/.test(rest.slice(0, verb));
+}
 const SEPARATOR = /^\s*-{2,}\s*(Ursprüngliche Nachricht|Original Message|Weitergeleitete Nachricht|Forwarded message)\s*-{2,}/i;
 const OUTLOOK_FROM = /^\s*\*?(Von|From)\s*:\*?\s/i;
 const OUTLOOK_NEXT = /^\s*\*?(Gesendet|Sent|Datum|Date)\s*:/i;
@@ -80,7 +92,7 @@ function quoteStarts(lines: string[], i: number) {
   if (/^\s*(Am|On)\s/i.test(line)) {
     // Gmail wraps long attributions: "Am Fr., 27. Nov. 2026 um 14:03 Uhr schrieb mitda <" + "t-…@reply.mitda.de>:"
     const joined = [line, `${line} ${lines[i + 1] ?? ''}`, `${line} ${lines[i + 1] ?? ''} ${lines[i + 2] ?? ''}`];
-    if (joined.some((s) => ATTRIBUTION.some((re) => re.test(s)))) return true;
+    if (joined.some(isAttribution)) return true;
   }
   return OUTLOOK_FROM.test(line) && [1, 2].some((d) => OUTLOOK_NEXT.test(lines[i + d] ?? ''));
 }
@@ -103,19 +115,21 @@ const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>'
 
 /** Plain text of an HTML mail (for mails without a text part): tags out, common entities decoded, line breaks kept. */
 export function textOf(html: string) {
-  return html
-    .replace(/<(head|style|script|title)\b[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<blockquote\b[^>]*>/gi, '\n> ') // cutQuote stops at a quoted line
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote|table)\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
+  // Linear steps only (lib/html.ts): the HTML is a stranger's and uncapped.
+  const tagless = upToLastTag(replaceComments(replaceElements(html, /<(head|style|script|title)\b[^>]*>/gi, () => ''), ''), (s) =>
+    s
+      .replace(/<blockquote\b[^>]*>/gi, '\n> ') // cutQuote stops at a quoted line
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|tr|h[1-6]|blockquote|table)\s*>/gi, '\n')
+      .replace(/<[^>]*>/g, ''),
+  );
+  return tagless
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e: string) => {
       if (e[0] !== '#') return ENTITIES[e] ?? all;
       const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
     })
-    .replace(/[ \t]+\n/g, '\n')
+    .replace(/(?<![ \t])[ \t]+\n/g, '\n') // a run tried once, from its start
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

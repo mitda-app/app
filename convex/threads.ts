@@ -61,19 +61,23 @@ function choicesOf(raw: string[] | undefined) {
   return choices;
 }
 
-/** A message's item as a card: an event's or place's picture and an event's start. Gone or unknown: the title only. */
-async function aboutCard(ctx: QueryCtx, a: NonNullable<Doc<'messages'>['about']>) {
+/**
+ * A message's item as a card: an event's or place's picture and an event's start. Gone, unknown, or neither public nor
+ * the thread venue's own (an id typed into a message must not show another venue's draft): the title only.
+ */
+async function aboutCard(ctx: QueryCtx, thread: Doc<'threads'>, a: NonNullable<Doc<'messages'>['about']>) {
+  const shows = (doc: { status: string; organizerId?: Id<'organizers'> }) => (doc.status !== 'draft' && doc.status !== 'hidden') || (!!thread.organizerId && doc.organizerId === thread.organizerId);
   if (a.kind === 'event') {
     const id = ctx.db.normalizeId('events', a.id);
     const event = id && (await ctx.db.get(id));
-    if (!event) return a;
+    if (!event || !shows(event)) return a;
     const place = event.placeId ? await ctx.db.get(event.placeId) : null;
     return { ...a, image: (await imageFor(ctx, event, place)).image, at: event.startsAt };
   }
   if (a.kind === 'place') {
     const id = ctx.db.normalizeId('places', a.id);
     const place = id && (await ctx.db.get(id));
-    return place ? { ...a, image: (await imageFor(ctx, place)).image } : a;
+    return place && shows(place) ? { ...a, image: (await imageFor(ctx, place)).image } : a;
   }
   return a;
 }
@@ -107,7 +111,7 @@ async function page(ctx: QueryCtx, thread: Doc<'threads'> | null, before: number
   for (const m of rows)
     if (m.attachments) files.set(m._id, await Promise.all(m.attachments.map(async (a) => ({ name: a.name, type: a.type, size: a.size, url: await ctx.storage.getUrl(a.storageId) }))));
   const shown = rows.slice(0, PAGE).reverse();
-  const cards = await Promise.all(shown.map((m) => (m.about ? aboutCard(ctx, m.about) : undefined)));
+  const cards = await Promise.all(shown.map((m) => (m.about ? aboutCard(ctx, thread, m.about) : undefined)));
   const messages = shown.map((m, i) => ({
     _id: m._id,
     _creationTime: m._creationTime,
@@ -394,8 +398,10 @@ export const adminList = query({
   args: { unreadOnly: v.optional(v.boolean()), filter: v.optional(v.union(v.literal('open'), v.literal('all'), v.literal('mail'))) },
   handler: async (ctx, { unreadOnly, filter = unreadOnly === false ? 'all' : 'open' }) => {
     await requireAdmin(ctx);
-    // shortcut: the 200 newest-created (or 200 unread) threads, sorted by last message in memory; add an index on lastAt past that
-    const rows = (await (filter === 'open' ? ctx.db.query('threads').withIndex('by_admin_unread', (q) => q.gt('adminUnread', 0)) : ctx.db.query('threads').order('desc')).take(200)).filter(
+    // shortcut: the 200 threads with the newest message (or 200 unread); 'mail' filters those, so older mail threads wait
+    const rows = (
+      await (filter === 'open' ? ctx.db.query('threads').withIndex('by_admin_unread', (q) => q.gt('adminUnread', 0)) : ctx.db.query('threads').withIndex('by_last').order('desc')).take(200)
+    ).filter(
       (t) => filter !== 'mail' || (!t.organizerId && !t.requestId),
     );
     rows.sort((a, b) => b.lastAt - a.lastAt);

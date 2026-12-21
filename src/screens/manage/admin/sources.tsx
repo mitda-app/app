@@ -12,7 +12,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { MAPS_READ_HOURS } from '@convex/lib/maps';
 import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, ListRow, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
@@ -248,13 +248,22 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
   const [now] = useState(() => Date.now());
   // The place every event of this source happens at. undefined = untouched (a new source gets the place it is named after).
   const [place, setPlace] = useState<{ _id: Id<'places'>; name: string } | null | undefined>(source?.placeId ? { _id: source.placeId, name: source.placeName ?? '' } : undefined);
+  const dirty =
+    JSON.stringify([kind, name, url, categories, active, notes, skip]) !==
+      JSON.stringify([source?.kind ?? 'web', source?.name ?? '', source?.url ?? '', source?.categories ?? [], source?.active ?? true, source?.notes ?? '', source?.skip ?? []]) ||
+    (place !== undefined && (place?._id ?? null) !== (source?.placeId ?? null));
+  const allow = useLeaveGuard(dirty);
   const submit = async () => {
     const args = { sourceId: source?._id, cityId, kind, name, url: kind === 'web' ? url : undefined, placeId: place === undefined ? (source ? null : undefined) : (place?._id ?? null), categories, active, notes, skip };
-    if (await run(() => save(args), saved())) onClose();
+    if (await run(() => save(args), saved())) {
+      allow();
+      onClose();
+    }
   };
   const removeAll = async (sourceId: Id<'sources'>) => {
     // Each call forgets up to 2000 finds; the cap only guards against a server that never finishes.
     for (let i = 0; i < 50 && (await remove({ sourceId })).more; i++);
+    allow();
     onClose();
   };
   const next = source && nextRead(source);

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -16,6 +16,7 @@ import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { control, markSize, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
@@ -31,6 +32,7 @@ import { learn, useTip } from '@/utils/tips';
 
 type Where = { kind: 'place'; placeId: string; name: string } | { kind: 'spot'; label: string } | { kind: 'home'; address: string };
 type Step = 'what' | 'when' | 'where' | 'main';
+const TYPING_PAUSE = 250; // ms after the last key before the place search runs, as on Suche
 
 /** The backend's reason in the invitation's own words (`gather.error`); anything else gets the generic line. */
 export const gatherError = (e: unknown) => t(`gather.error.${errorKey(errorCode(e))}`, { defaultValue: t('gather.error.generic') });
@@ -104,7 +106,14 @@ export function GatherSheet() {
     setWhere(w.kind === 'place' ? { kind: 'place', placeId: w.placeId, name: w.name ?? '' } : w.kind === 'spot' ? { kind: 'spot', label: w.label } : { kind: 'home', address: w.address ?? '' });
   }
 
-  const found = useQuery(api.search.find, step === 'where' && where?.kind === 'place' && search.trim().length >= 2 ? { citySlug: region.slug, now: queryClock(now, HOUR), text: search } : 'skip');
+  // Asked once typing pauses, not per key; the last answer stays while the next one loads, so the rows don't blink.
+  const [asked, setAsked] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setAsked(search.trim()), TYPING_PAUSE);
+    return () => clearTimeout(id);
+  }, [search]);
+  const searching = step === 'where' && where?.kind === 'place' && asked.length >= 2;
+  const found = useKept(useQuery(api.search.find, searching ? { citySlug: region.slug, now: queryClock(now, HOUR), text: asked } : 'skip'), searching);
 
   // Once "Deine Einladung" was reached, a question that is answered again leads straight back to it.
   const [seen, setSeen] = useState(false);

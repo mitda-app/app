@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { baselineOf, baselineProblems, readProblems, readsIn, registryProblems } from './flags-check.mjs';
+import { baselineOf, baselineProblems, readProblems, readsIn, registryProblems, unsavedProblems } from './flags-check.mjs';
 
 const base = { owner: 'felix', about: 'x' };
 const kill = { ...base, kind: 'kill', default: true, expires: 'never' };
@@ -98,4 +98,12 @@ test('baseline: removed without retiring, kind changed', () => {
   assert.match(errors[1], /'gone' is gone but not in RETIRED/);
   assert.deepEqual(Object.keys(baselineOf({ b: kill, a: kill })), ['a', 'b']);
   assert.deepEqual(baselineOf({ a: kill }), { a: 'kill' });
+});
+
+test('baseline drift: a registry key the baseline lacks fails until saved', () => {
+  const flags = { saved: kill, fresh: kill };
+  const errors = unsavedProblems({ saved: 'kill' }, flags);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /'fresh' is not in the baseline: run npm run flags:save/);
+  assert.deepEqual(unsavedProblems(baselineOf(flags), flags), []);
 });

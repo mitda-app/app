@@ -44,8 +44,9 @@ const open = launched || !web;
 /** The `nativeID` of a list page's action: the sticky pill hides while it is in view. */
 const ACTION = 'list-go';
 
-type Guide = NonNullable<FunctionReturnType<typeof api.guides.get>>;
-type Lists = FunctionReturnType<typeof api.guides.list>;
+export type Guide = NonNullable<FunctionReturnType<typeof api.guides.get>>;
+export type Lists = FunctionReturnType<typeof api.guides.list>;
+export type Author = NonNullable<FunctionReturnType<typeof api.guides.author>>;
 
 // The first band holds the page while its one query is out, so the footer never jumps up and down again.
 const first = [{ paddingTop: space.lg, gap: space.xxl }, web ? ({ minHeight: '100vh' } as object) : null] as ViewStyle[];
@@ -147,10 +148,14 @@ export function ListsBand({ lists }: { lists: Lists | undefined }) {
   );
 }
 
-/** /lists on the web: the locals' lists first, each with the face, name and role, then the house's. */
-export function GuidesSite() {
+/**
+ * /lists on the web: the locals' lists first, each with the face, name and role, then the house's. `initial`: what the
+ * web server read for the first HTML (the route's `loader`), until the live query answers; null there is "not known".
+ */
+export function GuidesSite({ initial }: { initial?: Lists | null }) {
   const [now] = useState(() => queryClock());
-  const lists = useQuery(api.guides.list, { citySlug: DEFAULT_CITY, now });
+  const live = useQuery(api.guides.list, { citySlug: DEFAULT_CITY, now });
+  const lists = live ?? initial ?? undefined;
   const group = (title: string, guides: GuideCardData[]) =>
     guides.length ? (
       <View style={{ gap: space.lg }}>
@@ -232,10 +237,12 @@ function AuthorBox({ author }: { author: Guide['author'] }) {
  * tray and the plan sheet opens over the page, so a vote starts here without an account. It stands beside the entries
  * on a wide window and as the sticky pill on a phone, until the card itself is in view. Before launch: the waitlist.
  */
-export function GuideSite({ slug }: { slug: string }) {
+export function GuideSite({ slug, initial }: { slug: string; initial?: Guide | null }) {
   const router = useRouter();
   const [now] = useState(() => queryClock());
-  const guide = useQuery(api.guides.get, { slug, now });
+  const live = useQuery(api.guides.get, { slug, now });
+  // The server's copy (`initial`) stands in until the live query answers; a null from the server is "not known", not "missing".
+  const guide = live === undefined ? (initial ?? undefined) : live;
   const lineOf = useEntryLine(guide?.city.timezone);
   if (guide === null) return <Lost kind="missing" />;
 
@@ -365,9 +372,10 @@ export function GuideSite({ slug }: { slug: string }) {
  * /by/<slug> (frame 10): an author's own address. The portrait, what they do, a few words, their one link, their lists,
  * and the line that nobody pays for a place on a list. In the app it opens as a pushed page, like the other site routes.
  */
-export function AuthorSite({ slug }: { slug: string }) {
+export function AuthorSite({ slug, initial }: { slug: string; initial?: Author | null }) {
   const [now] = useState(() => queryClock());
-  const author = useQuery(api.guides.author, { slug, now });
+  const live = useQuery(api.guides.author, { slug, now });
+  const author = live === undefined ? (initial ?? undefined) : live;
   if (author === null) return <Lost kind="missing" />;
   // Only a web address becomes a link: the field is free text in the editor.
   const link = author?.link && /^https?:\/\//i.test(author.link) ? author.link : null;

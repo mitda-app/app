@@ -52,6 +52,8 @@ export async function placeView(ctx: QueryCtx, place: Doc<'places'>, now: number
     categories: place.categories,
     setting: place.setting,
     priceLevel: place.priceLevel,
+    ageMin: place.ageMin ?? null,
+    ageMax: place.ageMax ?? null,
     tags: place.tags,
     awareness: signals(place.awareness),
     verifiedAt: place.verifiedAt,

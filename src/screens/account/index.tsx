@@ -12,7 +12,7 @@ import { Block } from '@/components/card';
 import { IconButton } from '@/components/icon-button';
 import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { Appear, Swap } from '@/components/motion';
+import { Appear, Swap, useHydrated } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { TitledScreen, useTitleScroll, type TitleInset } from '@/components/screen-title';
 import { Gains, MailWay, ProviderButtons } from '@/components/sign-in';
@@ -135,9 +135,8 @@ function Guest() {
   const router = useRouter();
   const pathname = usePathname();
   const p = usePoster();
-  // Read after mount: the server's page knows no device.
-  const [token, setToken] = useState<string>();
-  useEffect(() => setToken(invitedBy()), []);
+  // Read once hydrated: the server's page knows no device.
+  const token = useHydrated() ? invitedBy() : undefined;
   // Null for a link that is gone: then the plain line stays.
   const by = useQuery(api.crew.invite, token ? { token } : 'skip')?.name;
   const mail = () => {
@@ -233,7 +232,9 @@ export function Account() {
   const name = firstName(me?.name);
 
   // The doors. Each says its state in one line; the line of a state that still loads keeps its room.
-  const you = [age === undefined ? null : t('konto.youAge', { age }), home?.name].filter(Boolean).join(' · ') || t('konto.youHint');
+  // In two steps: the compiler skips a component with a `?.` in front of an `||`.
+  const youFacts = [age === undefined ? null : t('konto.youAge', { age }), home?.name].filter(Boolean).join(' · ');
+  const you = youFacts || t('konto.youHint');
   const pushOn = push.kinds.filter((k) => push.on(k)).length;
   const pushLine = me === null ? t('konto.pushGuest') : push.loading ? ' ' : push.off ? t('konto.pushOff') : pushOn === push.kinds.length ? t('konto.pushAll') : pushOn === 0 ? t('konto.pushNone') : t('konto.pushSome', { on: pushOn, all: push.kinds.length });
   const doors = (

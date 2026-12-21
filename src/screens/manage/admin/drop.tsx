@@ -1,12 +1,12 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { DateTimeField, Field, Section, type BadgeSpec } from '@/components/form';
+import { DateTimeField, Field, Section, useLeaveGuard, type BadgeSpec } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
@@ -58,10 +58,21 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const status: Status = drop?.status ?? 'draft';
   const published = status === 'published';
   const openAt = picks.findIndex((p) => keyOf(p) === openKey);
+  // Against the stored drop (read live, so a save clears it); a published one keeps its own date (convex/drop.ts `save`).
+  const items = (list: DropPick[]) => JSON.stringify(list.map(({ kind, id, blurb }) => [kind, id, blurb]));
+  const dirty =
+    title !== (drop?.title ?? '') ||
+    intro.trim() !== (drop?.intro ?? '') ||
+    (!published && publishAt !== (drop?.publishAt ?? slot)) ||
+    items(picks) !== items(drop?.items ?? []) ||
+    enEdits !== NO_EDITS;
+  const allow = useLeaveGuard(dirty);
+  // A new drop's id once its first save went through: a retry after a refused follow-up step saves it again, not a second one.
+  const created = useRef<Id<'drops'>>(undefined);
 
   const persist = () =>
     save({
-      dropId: drop?._id,
+      dropId: drop?._id ?? created.current,
       citySlug,
       title,
       intro: intro.trim() || undefined,
@@ -73,9 +84,13 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const act = (after: ((dropId: Id<'drops'>) => Promise<unknown>) | undefined, doneText: (result: unknown) => string) =>
     run(async () => {
       const dropId = await persist();
+      created.current = dropId;
       setEnEdits(NO_EDITS); // saved: the server's English has them now
       const result = await after?.(dropId);
-      if (!drop) swap(dropId);
+      if (!drop) {
+        allow();
+        swap(dropId);
+      }
       return result;
     }, doneText);
   const move = (i: number, to: number) => {
@@ -157,7 +172,10 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
               title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
               action: t('manage.admin.deleteDrop'),
               onConfirm: async () => {
-                if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
+                if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) {
+                  allow();
+                  done(true);
+                }
               },
             })
           }
@@ -202,8 +220,8 @@ function DropPane({ id, swap, done }: PaneProps) {
   const slot = useQuery(api.drop.nextSlot, isNew ? { now, citySlug: slug } : 'skip');
   if (isNew ? slot === undefined : drop === undefined) return <ListSkeleton rows={4} thumb={false} />;
   if (!isNew && !drop) return <NotFound back={t('manage.frame.more.drop')} onBack={() => done(true)} />;
-  // Mounted once loaded, so the fields start from the stored values; the status in the key resets it after publish.
-  return <Editor key={drop ? `${drop._id}:${drop.status}` : 'new'} drop={drop ?? undefined} slot={slot ?? now} swap={swap} done={done} />;
+  // Mounted once loaded, so the fields start from the stored values; a status change (a scheduled publish) keeps what is typed.
+  return <Editor key={drop?._id ?? 'new'} drop={drop ?? undefined} slot={slot ?? now} swap={swap} done={done} />;
 }
 
 function List({ initial }: { initial?: string }) {

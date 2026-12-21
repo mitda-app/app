@@ -2,7 +2,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { dealAgeMin } from './age.ts';
 import { dealBlock, dealCap, guestLimit } from './redeem.ts';
-import { feedWindow, fromWallClock, localDate, MIN, NIGHT_CUT_H, nightOf, wallClock } from './time.ts';
+import { feedWindow, localDate, MIN, NIGHT_CUT_H, nightOf, wallClock } from './time.ts';
 
 /** When a deal runs. Dates may arrive as null (the client's copy of `publicDeal`). */
 export type DealWindow = {
@@ -86,8 +86,9 @@ function dealDay(deal: DealWindow, ms: number, tz: string) {
   // The morning after 06:00 of a window that began the night before.
   const morning = from > to && at <= to;
   if (from <= to ? at < from || at > to : at < from && !morning) return null;
-  const noon = fromWallClock(w.y, w.m, w.d - (w.h < NIGHT_CUT_H ? 1 : 0) - (morning ? 1 : 0), 12, tz);
-  return { date: localDate(noon, tz), weekday: wallClock(noon, tz).weekday };
+  // Calendar arithmetic needs no time zone: one formatToParts per call, as `dealIn` and `shadowedBy` call this per half hour.
+  const day = new Date(Date.UTC(w.y, w.m - 1, w.d - (w.h < NIGHT_CUT_H ? 1 : 0) - (morning ? 1 : 0)));
+  return { date: day.toISOString().slice(0, 10), weekday: day.getUTCDay() || 7 };
 }
 
 /** Weekday, hours and dates, all city local; the weekday and the date are the night's (`dealDay`). */

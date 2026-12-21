@@ -2,6 +2,7 @@ import { de as again } from './again';
 import { de as ask } from './ask';
 import { de as awareness } from './awareness';
 import { de as calendar } from './calendar';
+import { de as claim } from './claim';
 import { de as changes } from './changes';
 import { de as evening } from './evening';
 import { de as facts } from './facts';
@@ -953,6 +954,7 @@ export const de = {
   weather,
   tonight,
   kino,
+  claim,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,
   // Konto → "Anmeldung": ./sign-ins.ts

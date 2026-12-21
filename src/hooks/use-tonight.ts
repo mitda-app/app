@@ -1,7 +1,6 @@
 // Live signals on cards and pages (docs/tech/HYPE.md "Live signals"): what is true right now, worded by the device's
 // clock. The rules and thresholds are convex/lib/live.ts; the strings are i18n/tonight.ts.
 import { useConvexAuth, useQuery } from 'convex/react';
-import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { clock } from '@convex/lib/hours';
@@ -9,6 +8,7 @@ import { eventPhase } from '@convex/lib/live';
 import { isTonight } from '@convex/lib/plan';
 import { CITY_TZ, HOUR } from '@convex/lib/time';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { startsInMin, validNow } from '@/utils/deal-window';
@@ -27,8 +27,9 @@ export const busyLabel = (item: Busy) => (item.tonightUntil != null && item.toni
  */
 export function useLiveLabel(item: Busy & { _id: string }) {
   const { isAuthenticated } = useConvexAuth();
-  // The hour the card came on screen, not the minute: the answer stays cached and the cards share it.
-  const [hour] = useState(() => queryClock(Date.now(), HOUR));
+  // The hour, not the minute: the answer stays cached and the cards share it. Ticks every 5 minutes, so a card left on
+  // screen moves to the next hour (and "Heute was los" runs out) without a remount.
+  const hour = queryClock(useNow(5 * 60_000), HOUR);
   const rounds = useKept(useQuery(api.live.rounds, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const seats = rounds?.[item._id];
   return seats ? t('tonight.round', { count: seats }) : busyLabel(item);
@@ -61,8 +62,8 @@ export function dealState(deal: Window, left: 'none' | 'few' | 'some', now: numb
  * its own night, so on another day's card "now" would be wrong.
  */
 export function useDealState(deal: Window | null | undefined, placeId: string | undefined, startsAt?: number) {
-  // Fixed per mount, so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  // Ticks each minute for "Läuft jetzt"; the query arg is the night, so the subscription stays the same all night.
+  const now = useNow();
   const left = useQuery(api.live.deals, deal ? { night: nightKey(now) } : 'skip');
   // By the deal the card shows; a card from a backend before 1.45 has no deal id and reads by its place.
   const key = (deal && '_id' in deal && typeof deal._id === 'string' ? deal._id : placeId) ?? '';

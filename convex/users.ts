@@ -306,7 +306,12 @@ const OWN = [
   ['gatherings', 'by_host', 'hostId', { hostId: undefined, hostName: undefined, publish: undefined, publishRequest: undefined, publishReply: undefined }],
   // What they wrote for a Place stays the Place's conversation; who wrote it, from which address and the mail as sent do not.
   ['messages', 'by_user', 'userId', { userId: undefined, sender: undefined, raw: undefined }],
+  // Signals stay for the alerts (90 days) by their device; reports about them stay for moderation, without the account.
+  ['securityEvents', 'by_user', 'userId', { userId: undefined }],
+  ['reports', 'by_about', 'aboutId', { aboutId: undefined }],
 ] as const;
+// Left as dead ids that name nobody: invites they made or used (dead with their membership, team.ts `acceptInvite`),
+// others' `crewSeen` (capped list) and `crewOut.joined` (gone after two nights), like others' crewRemoved.
 // Cleared by their own modules (rounds, crew, follows, lists, reports, visits), which cap a batch: a row left means another pass.
 const THEIRS = [
   ['rounds', 'by_host', 'hostId'],

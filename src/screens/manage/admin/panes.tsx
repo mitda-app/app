@@ -26,7 +26,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { SideTab } from '@/components/web-tabs';
 import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 
 import { useWide as useWidePage } from '../page';
 import { AdminBar } from './search/bar';
@@ -66,6 +68,7 @@ const HOME = {
   replies: 'more',
   log: 'more',
   sources: 'more',
+  outreach: 'more',
   flags: 'more',
 } as const satisfies Record<string, Destination['key']>;
 export type SectionKey = keyof typeof HOME;
@@ -74,11 +77,11 @@ const ROOTS: ReadonlySet<string> = new Set(DESTINATIONS.map((d) => d.root));
 const EXIT = '/manage' as Href;
 
 /**
- * How many inbox entries wait (the digest's count; `inbox.list` is too heavy for a badge). The clock goes by the
- * minute, so the screens opened in the same minute share one subscription.
+ * How many inbox entries wait (the digest's count; `inbox.list` is too heavy for a badge). The clock ticks and is
+ * rounded to the minute, so every screen asking sends the same `now` and they share one subscription.
  */
 export function useWaiting() {
-  const [now] = useState(() => Math.floor(Date.now() / MIN) * MIN);
+  const now = queryClock(useNow(MIN), MIN);
   return useQuery(api.digest.today, { now })?.total ?? 0;
 }
 

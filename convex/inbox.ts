@@ -140,11 +140,13 @@ export const list = query({
       // message: the venue wrote last; waiting since its first message we have not read
       Promise.all(
         threads.map(async (t) => {
+          // shortcut: whole messages (mail with its raw text) for a preview, so at most 5 per thread; past 5 unread,
+          // "waiting since" is the 5th newest. Keep the preview and the first unread time on the thread to drop this read.
           const recent = await ctx.db
             .query('messages')
             .withIndex('by_thread', (q) => q.eq('threadId', t._id))
             .order('desc')
-            .take(Math.min(t.adminUnread, 50));
+            .take(Math.min(t.adminUnread, 5));
           const theirs = recent.filter((m) => m.from === 'venue');
           const request = await get(t.requestId);
           const v = await venue(t.organizerId);

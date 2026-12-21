@@ -34,6 +34,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [REVIEWS.md](REVIEWS.md) | Asking for a store review: the points per moment, when the system sheet may show, the Konto rows, replying to reviews | PRODUCT §11 |
 | [LINKS.md](LINKS.md) | Presse & Posts: articles and Instagram/TikTok posts on pages and in Entdecken, previews read without an API key | PRODUCT §3 P4, §7 |
 | [GUIDES.md](GUIDES.md) | Listen (curated lists), their authors with a public profile, and the tip line on a place or event | PRODUCT §3 P4, §7 |
+| [OUTREACH.md](OUTREACH.md) | Winning Places before launch: the Place's own page `/claim/<code>` (picture release, then the account), the admin's Akquise list, what the legal check changed | PRODUCT §8, §10, P5 |
 | [INVITATIONS.md](INVITATIONS.md) | Einladungen: what a person starts themselves and invites to by link; who reads the address and the names | PRODUCT §7 |
 | [ANNOUNCEMENTS.md](ANNOUNCEMENTS.md) | Announcements: the poster card on Entdecken and on a venue's "Heute", countdowns, who sees it, the push, the editor | PRODUCT §3 P4, §12.1 |
 | [DESCRIPTIONS.md](DESCRIPTIONS.md) | "Worum geht's?": free text on events, series and places; review, drafts by the model, translation | PRODUCT §7, §8 |

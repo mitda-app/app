@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from 'convex/react';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -52,14 +52,14 @@ export function WhySheet() {
   const add = useMutation(api.less.add);
   const remove = useMutation(api.less.remove);
   const { run, error } = useRun();
+  const leave = useEffectEvent(close);
   useEffect(() => {
     // Opened by a link, or after a reload: nothing to explain.
-    if (!ask) close();
+    if (!ask) leave();
     return () => {
       if (pending === ask) pending = undefined;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ask]);
   if (!ask) return null;
   const { item, why } = ask;
 
@@ -94,7 +94,7 @@ export function WhySheet() {
     if (!gate('less')) return;
     let interest = false;
     const saved = await run(async () => {
-      ({ interest } = await add(args));
+      interest = (await add(args)).interest;
     });
     if (!saved) return;
     close();

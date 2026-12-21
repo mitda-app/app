@@ -107,8 +107,10 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
   const [device] = useState(guestToken);
   const [typed, setName] = useState(savedName);
   const name = (firstName(me?.name) ?? typed).trim();
-  // What the person tapped, shown before the server has it. Kept after it has: the query says the same by then.
+  // What the person tapped, shown before the server has it. Let go once the server says the same: from then on its
+  // answer shows, so a vote from another device comes through too.
   const [tapped, setTapped] = useState<Answer>();
+  if (tapped && plan && tapped.out === plan.myOut && tapped.picks.length === plan.myVotes.length && tapped.picks.every((id) => plan.myVotes.includes(id))) setTapped(undefined);
   const [nameMissing, setNameMissing] = useState(false);
   // The same as `nameMissing`, readable within one tick: `Field` reports "done" twice (return key, then blur).
   const waits = useRef(false);

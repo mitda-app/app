@@ -33,7 +33,8 @@ No proof needed: any one of these is enough for the card, except `away`. `visits
 | `calendar` | Tapped "In den Kalender" for it, signed in | the device |
 | `saved` | Saved the event to a list. Weakest: **card only, no push.** A saved place names no night and never counts | `lists` |
 
-**The morning job** (`visits.morning`, hourly; acts per city by its own clock):
+**The morning job** (`visits.morning`, hourly; acts per city by its own clock, each due city in its own scheduled
+`cityMorning`; saved lists are walked in pages by `collectLists`, whose last page sends the push):
 
 - **05:00 and 11:00:** `collect` reads what the night left behind and writes one `visits` row per person and thing. Most of it does not last (rounds go a day after the event, Heimweg reminders from 06:00, plans after 90 days), so the row stands alone. 05:00 is for the reminders, 11:00 catches the rest; running twice is safe.
 - **11:00:** one push per person, about the thing we are surest of: "Wie war's gestern?" with its name, opening the Pläne tab. **Only for a sure hint** (`redeem`, `near`): a wrong guess should not wake anyone; the other cards wait in the tab. Not for anyone known to be under 16 ([AGE.md](AGE.md) rule 8); their card still shows. Guests get none (no push token).
@@ -110,5 +111,5 @@ Konto shows where the account has been: `visits.revier` reads the account's `vis
 - The morning push has its own switch since 1.45: "Der Morgen danach" in Konto → Mitteilungen (kind `morning`, on until switched off; [SYSTEM_INTEGRATION.md](../design/SYSTEM_INTEGRATION.md#push-kinds-owner-2026-12-07)). The card shows either way. The push is written in the account's language.
 - An answer can't be changed afterwards: the card is gone. `visits.answer` would take it.
 - A "super" for an event speaks for its place in the hype job, not for the next dates of its series.
-- The morning job reads each source up to 2000 rows per run and the plans without an index on the winner; fine for one city.
+- The morning job reads each source up to 2000 rows per city (plans by `endsAt` from tonight on; lists in pages of 500); `ask` still reads the night's visits of every city, fine while few cities share a push hour.
 - "Noch mal?" is asked for after the tap, so the card is briefly just its picture before the offer fades in. It reads at most 500 events of the city's next 14 days and filters in memory; fine for one city. A place's original time (the redemption, the plan's `at`) is not carried on the visit, so a place is always proposed for 20:00. When a closed day moves that proposal a week or more ahead, the share sheet's "Wann?" strip (seven days) marks no day; the time is kept and can still be changed.

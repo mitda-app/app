@@ -181,6 +181,10 @@ Nothing is generated. `convex/stock.ts` searches [Wikimedia Commons](https://com
 
 Venues set link, upload and switch in the dashboard ([MANAGE.md](MANAGE.md)). A stored file belongs to one entry: it is deleted when the entry gets another upload, loses its upload or is deleted. Series dates have no picture of their own; they inherit the place's.
 
+**Pictures off** (`places.picturesOff`, [OUTREACH.md](OUTREACH.md#backend)): the Place's people said no to the picture release or took it back. `imageFor` then skips every own picture of the Place and of its events (upload, copied link, picture from a source) and falls through to a free stock photo or the brand fallback. Cleared when the Place gets its own account.
+
+**`outreach`**: one row per Place we approach before launch: its page's code, when and how we asked, the answer to the release (who, when, which text version), our notes and a short log.
+
 ## Awareness signals
 
 A fixed list of keys, no free text (`AWARENESS` in `convex/lib/awareness.ts`, copy in `src/i18n/awareness.ts`): `awareness_team`, `awareness_concept`, `queer_friendly`, `approachable`, `free_water`, `quiet_room`. They are not `tags`: tags are not checked by an admin, these are.

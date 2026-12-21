@@ -158,6 +158,8 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
     town: await townName(ctx, place),
     categories: place.categories,
     priceLevel: place.priceLevel,
+    ageMin: place.ageMin ?? null, // the house's age lock: greyed for a viewer outside it, as an event (AGE.md)
+    ageMax: place.ageMax ?? null,
     setting: place.setting, // with `tags` and `townId`: what the viewer's learned traits are matched against (lib/taste.ts `traitsOf`)
     tags: place.tags,
     townId: place.townId ?? null,

@@ -26,7 +26,8 @@ export const PLATFORMS = {
 } as const;
 export type Platform = keyof typeof PLATFORMS;
 
-const hostOf = (url: string) => /^https?:\/\/([^/?#:]+)/i.exec(url.trim())?.[1].toLowerCase();
+// After any "user:pass@" (https://instagram.com:x@evil.example goes to evil.example); a backslash ends the host as browsers read it.
+const hostOf = (url: string) => /^https?:\/\/(?:[^/?#@\\]*@)?([^/?#:@\\]+)/i.exec(url.trim())?.[1].toLowerCase();
 
 /** Which platform an address leads to, or null. A subdomain counts ("weltecho.bandcamp.com", "open.spotify.com"). */
 export function platformOf(url: string): Platform | null {

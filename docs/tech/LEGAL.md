@@ -105,7 +105,23 @@ Owner decision 2026-12-03: before 2026-12, no venue accepted the Partnerbedingun
 
 ### Bildfreigabe (for venues that are not partners)
 
-For venues whose events we read but who have no account. Send by mail; a reply "Ja, passt" in text form is enough. Keep the reply (mailbox or a note on the place).
+For venues whose events we read but who have no account. Since 2026-12-21 the release is given on the Place's own page, `mitda.de/claim/<code>` ([OUTREACH.md](OUTREACH.md)): the text below (version 1, `RELEASE_VERSION` in `convex/lib/outreach.ts`), a summary of three points, and one sentence above the button. Stored with every yes: the Place, the name typed, an optional photographer, the time and the text's version. A yes that reaches us on paper or in a talk is typed in by an admin with a note where the proof lies. **Change a word of it, raise the version.**
+
+> **Bildfreigabe (Fassung 1)**
+> 1. Sie erlauben uns, den Betreibern von mitda (siehe Impressum), Bilder, Videos und Texte zu nutzen, die Sie für Ihren Place selbst öffentlich zeigen: auf Ihrer Website, Ihren Social-Media-Profilen und Ihren Event-Seiten.
+> 2. Wir nutzen sie nur, um auf Ihren Place und Ihre Events hinzuweisen: in der mitda-App und auf mitda.de, in Vorschaubildern geteilter Links, in Widgets und Mitteilungen, in unseren Social-Media-Kanälen, gegenüber der Presse und in Werbung für mitda, online und gedruckt.
+> 3. Wir dürfen die Inhalte zuschneiden, in der Größe ändern, Standbilder aus Videos nehmen, mit Text und Logo versehen und Texte maschinell übersetzen. Wir entstellen sie nicht.
+> 4. Das Recht ist einfach (nicht ausschließlich) und kostenlos. Es gilt, bis Sie es zurücknehmen. Das können Sie jederzeit, über Ihre Seite oder per E-Mail an uns. Wir nehmen Ihre Inhalte dann innerhalb von drei Werktagen heraus. Bereits veröffentlichte Beiträge in sozialen Medien und Gedrucktes müssen wir nicht zurückholen.
+> 5. Die Freigabe gilt auch für Inhalte, die wir bis heute schon mit Quellenangabe zeigen.
+> 6. Sie bestätigen, dass Sie für Ihren Place entscheiden dürfen, dass Sie uns diese Rechte einräumen dürfen, auch an Fotos, die andere für Sie gemacht haben, und dass abgebildete Personen einverstanden sind.
+> 7. Nennen Sie uns einen Fotografen, nennen wir ihn. Steht an der Quelle ein Name, nennen wir ihn ebenfalls.
+> 8. Hat Ihr Place einen eigenen Zugang zu mitda, gelten stattdessen die Partnerbedingungen.
+
+What changed against the first draft and why (2026-12-21): the uses are named one by one (§ 31 Abs. 5 UrhG), the signer confirms they may decide for the Place, the release covers what we already show with a credit (point 5), "Sie" as everywhere on the site. A no, or a yes taken back, switches the Place's pictures off at once (`places.picturesOff`).
+
+**How we may ask** ([OUTREACH.md](OUTREACH.md#what-the-legal-check-changed-2026-12-21)): in person, on paper, or as an answer when they wrote first. Not by unasked mail, direct message or contact form (§ 7 Abs. 2 Nr. 2 UWG).
+
+The first draft, kept for the record:
 
 > **Dürfen wir eure Bilder zeigen?**
 > Wir zeigen eure Events und euren Place in mitda, der App für Events in Chemnitz. Dafür würden wir gern Bilder, Videos und Texte nutzen, die ihr selbst öffentlich zeigt: auf eurer Website, euren Social-Media-Profilen und Event-Seiten.
@@ -116,6 +132,7 @@ For venues whose events we read but who have no account. Send by mail; a reply "
 ## Open before launch
 
 - [ ] **Pictures from sources** (owner, 2026-11-29, [FINDS.md](FINDS.md#pictures)): found events show the source's own event picture with an automatic credit. A credit is not a licence. Partners are covered by [picture rights](#picture-rights-owner-2026-12-02); venues we only read need the [Bildfreigabe](#bildfreigabe-for-venues-that-are-not-partners) before launch, or a lawyer's OK for the credit-and-takedown approach.
+- [ ] **Outreach** ([OUTREACH.md](OUTREACH.md)): ask the lawyer (1) whether the click on `mitda.de/claim/<code>` with a typed name is enough proof of the release, (2) whether the summary plus "Ganzen Text lesen" holds as inclusion of the full text (§ 305 Abs. 2 BGB), (3) whether a card by post with a QR code to a page that also invites to register is fine without consent (§ 7 Abs. 1 UWG), and whether a first message on Instagram to a business ever is, (4) what to do about pictures of identifiable people from sources (§ 22 KUG, Art. 6 DSGVO) beyond taking them down on request.
 - [ ] **Picture rights** ([below](#picture-rights-owner-2026-12-02)): have the lawyer check Partnerbedingungen § 5 (scope under § 31 Abs. 5 UrhG, § 307 BGB, the credit waiver under § 13 UrhG, passing rights to platforms) and the Bildfreigabe. Existing partners accept it through the [gate](#accepting-the-terms) (consent instead of the 30 days' notice of § 12).
 
 - [x] Address and phone in `OPERATOR` (2026-11-26).

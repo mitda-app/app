@@ -89,8 +89,9 @@ function Content({ g, device }: { g: Gathering; device: string }) {
   const share = () => void shareLink(`/g/${token}`, t('gather.shareTitle', { title: g.title }));
 
   // A guest answers with the account's first name, else the one this device knows; without either the name is asked first.
-  const name = firstName(me?.name) || savedName();
+  // Read on the tap, not in render: the compiler would cache the device's name on `me?.name` alone.
   const answer = (a: Answer) => {
+    const name = firstName(me?.name) || savedName();
     if (!name) return router.push(`/gather-name?token=${token}&answer=${a}` as Href);
     void run(() => reply({ token, guestToken: device, displayName: name, answer: a }), t(SAID[a]));
   };

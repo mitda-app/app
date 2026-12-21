@@ -1,18 +1,19 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { Href } from 'expo-router';
-import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
 
 import { Actions, Block, Columns } from '../page';
 import { useRowAction } from './actions';
 import { OsmHours } from './osm-hours';
+import { useOutreach } from './outreach';
 import { AdminScreen, dots, ThumbIcon } from './panes';
 
 const to = (page: string) => `/manage/admin/${page}` as Href;
@@ -24,12 +25,13 @@ const to = (page: string) => `/manage/admin/${page}` as Href;
  */
 export function AdminMore() {
   const { slug } = useCity();
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const drops = useQuery(api.drop.adminList, { citySlug: slug });
   const links = useQuery(api.links.adminList, { citySlug: slug });
   const sources = useQuery(api.finds.sources, {});
   const replies = useQuery(api.replies.list, {});
   const house = useQuery(api.adminContent.houseOrganizer, { citySlug: slug });
+  const { data: outreach } = useOutreach();
 
   const next = drops?.filter((d) => d.status === 'scheduled' && d.publishAt > now).sort((a, b) => a.publishAt - b.publishAt)[0];
   const draft = drops?.find((d) => d.status === 'draft');
@@ -50,6 +52,13 @@ export function AdminMore() {
       : broken > 0
         ? t('manage.frame.more.sourcesBroken', { count: broken, total: reading.length })
         : t('manage.frame.more.sourcesOk', { count: reading.length });
+
+  // Akquise: who waits for an answer, else how far we are.
+  const outreachLine = !outreach
+    ? t('manage.outreach.hint')
+    : outreach.counts.asked > 0
+      ? t('manage.outreach.moreWaiting', { count: outreach.counts.asked })
+      : t('manage.outreach.line', { yes: outreach.counts.yes + outreach.counts.account, all: outreach.places.length, account: outreach.counts.account });
 
   return (
     // What needs a look, before any tap: a drop that waits, a source that fails.
@@ -75,6 +84,7 @@ export function AdminMore() {
                 badge={broken > 0 ? { label: t('manage.frame.more.problem'), tone: 'default' } : undefined}
                 href={to('sources')}
               />
+              <ListRow leading={<ThumbIcon icon="store" />} title={t('manage.outreach.title')} subtitle={outreachLine} href={to('outreach')} />
             </Section>
 </Block>
             <Block title={t('manage.frame.more.people')}>

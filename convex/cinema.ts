@@ -9,7 +9,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, internalQuery, mutation, query, type ActionCtx } from './_generated/server';
 import { readFailed, readOk } from './finder';
-import { ADS_MIN, CINESTAR, cinestarOf, readFeed, type FeedCinema, type FeedFilm } from './lib/cinema';
+import { aboutOf, ADS_MIN, CINESTAR, cinestarOf, readFeed, type FeedCinema, type FeedFilm } from './lib/cinema';
 import { cityBySlug } from './lib/city';
 import { dealAt } from './lib/deals';
 import { confirmedHours, hoursState, openAt } from './lib/hours';
@@ -67,17 +67,19 @@ export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, 
       image: x.image,
       imageCredit: x.image ? 'CineStar' : undefined,
     }));
-  if (facts.length) await ctx.runMutation(internal.finder.ingest, { sourceId: s._id, facts, reader: 'cinestar', at });
+  // Specials further out are still listed: not "Verschwunden" (finds.markGone).
+  const listed = specials.filter((x) => x.startsAt >= at + SPECIALS_AHEAD).map((x) => x.key);
+  if (facts.length) await ctx.runMutation(internal.finder.ingest, { sourceId: s._id, facts, reader: 'cinestar', listed, at });
 
   // Runtime, first name of the cast and our copy of the poster: once per film, read from its own page in the feed.
   const known = new Map((await ctx.runQuery(internal.cinema.known, { keys: films.map((f) => f.key) })).map((k) => [k.key, k]));
   let reads = 0;
-  const extra = new Map<string, { minutes?: number; cast?: string; people?: string[]; director?: string; year?: number; country?: string; posterId?: Id<'_storage'> }>();
+  const extra = new Map<string, { minutes?: number; cast?: string; people?: string[]; director?: string; year?: number; country?: string; about?: string; aboutBy?: string; posterId?: Id<'_storage'> }>();
   for (const f of films) {
     const k = known.get(f.key);
     if (k?.read || reads >= MAX_FILM_READS) continue;
     reads++;
-    const movie = await json<{ duration?: number | string; productionYear?: number | string; productionCountry?: string; unmappedStars?: { casts?: string[]; directors?: string[] } }>(`${CINESTAR}/api/movie/${f.movie}/`).catch(() => null);
+    const movie = await json<{ duration?: number | string; productionYear?: number | string; productionCountry?: string; teaser?: unknown; claim?: unknown; unmappedStars?: { casts?: string[]; directors?: string[] } }>(`${CINESTAR}/api/movie/${f.movie}/`).catch(() => null);
     const names = (list: unknown) => (Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string' && !!c.trim()).map((c) => c.trim().slice(0, 60)) : []);
     const people = names(movie?.unmappedStars?.casts).slice(0, 5);
     const year = Number(movie?.productionYear);
@@ -86,7 +88,7 @@ export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, 
     extra.set(f.key, {
       minutes: Number.isFinite(minutes) && minutes > 0 && minutes < 600 ? minutes : undefined,
       cast: people[0],
-      ...(movie && { people, director: names(movie.unmappedStars?.directors)[0], year: year > 1880 && year < 2100 ? year : undefined, country: typeof movie.productionCountry === 'string' ? movie.productionCountry.slice(0, 60) || undefined : undefined }),
+      ...(movie && { people, director: names(movie.unmappedStars?.directors)[0], year: year > 1880 && year < 2100 ? year : undefined, country: typeof movie.productionCountry === 'string' ? movie.productionCountry.slice(0, 60) || undefined : undefined, ...aboutOf(movie.teaser, movie.claim) }),
       posterId,
     });
   }
@@ -110,8 +112,9 @@ export const known = internalQuery({
             .query('films')
             .withIndex('by_key', (q) => q.eq('key', key))
             .unique();
-          // `read`: its own page was read once (`people` is set by every read that got it, [] when none are listed).
-          return f && { key, read: f.people !== undefined, posterId: f.posterId };
+          // `read`: its own page was read once (`about` is set by every read that got it, '' when it has none; films read
+          // before `about` existed are read once more for it).
+          return f && { key, read: f.about !== undefined, posterId: f.posterId };
         }),
       )
     ).filter((x) => x !== null),
@@ -132,9 +135,15 @@ const filmV = v.object({
   director: v.optional(v.string()),
   year: v.optional(v.number()),
   country: v.optional(v.string()),
+  about: v.optional(v.string()),
+  aboutBy: v.optional(v.string()),
   posterId: v.optional(v.id('_storage')),
 });
 const showingV = v.object({ key: v.string(), film: v.string(), startsAt: v.number(), ov: v.boolean(), ticketUrl: v.optional(v.string()) });
+
+/** Every field of `next` already holds that value in `old` (arrays by content). */
+const sameFields = (next: object, old: object) =>
+  Object.entries(next).every(([k, val]) => JSON.stringify(val) === JSON.stringify((old as Record<string, unknown>)[k]));
 
 /** One read's films and showings: what the cinema no longer lists from now on is taken out (a planned one keeps its event). */
 export const store = internalMutation({
@@ -144,34 +153,32 @@ export const store = internalMutation({
     if (!s) return;
     if (!s.placeId) return void (await readFailed(ctx, s, at, 'no place'));
     const ids = new Map<string, Id<'films'>>();
-    for (const f of films) {
-      const old = await ctx.db
-        .query('films')
-        .withIndex('by_key', (q) => q.eq('key', f.key))
-        .unique();
-      const row = { ...f, seenAt: at, posterId: f.posterId ?? old?.posterId, minutes: f.minutes ?? old?.minutes, cast: f.cast ?? old?.cast, people: f.people ?? old?.people, director: f.director ?? old?.director, year: f.year ?? old?.year, country: f.country ?? old?.country };
+    const oldFilms = await Promise.all(films.map((f) => ctx.db.query('films').withIndex('by_key', (q) => q.eq('key', f.key)).unique()));
+    for (const [i, f] of films.entries()) {
+      const old = oldFilms[i];
+      const row = { ...f, seenAt: at, posterId: f.posterId ?? old?.posterId, minutes: f.minutes ?? old?.minutes, cast: f.cast ?? old?.cast, people: f.people ?? old?.people, director: f.director ?? old?.director, year: f.year ?? old?.year, country: f.country ?? old?.country, about: f.about ?? old?.about, aboutBy: f.about !== undefined ? f.aboutBy : old?.aboutBy };
       if (old) {
         // A poster copied twice (two reads at once): the newer copy is not kept.
         if (f.posterId && old.posterId && f.posterId !== old.posterId) await ctx.storage.delete(f.posterId);
-        await ctx.db.patch(old._id, { ...row, posterId: old.posterId ?? f.posterId });
+        const { seenAt, ...next } = { ...row, posterId: old.posterId ?? f.posterId };
+        // Unchanged: no write (every write re-runs the open programmes); `seenAt` only needs to be about a day fresh for cleanup.
+        if (!sameFields(next, old) || old.seenAt < at - DAY) await ctx.db.patch(old._id, { ...next, seenAt });
         ids.set(f.key, old._id);
       } else ids.set(f.key, await ctx.db.insert('films', row));
     }
     const seen = new Set<string>();
-    for (const x of showings) {
+    const oldShowings = await Promise.all(showings.map((x) => ctx.db.query('showings').withIndex('by_key', (q) => q.eq('key', x.key)).unique()));
+    for (const [i, x] of showings.entries()) {
       const filmId = ids.get(x.film);
       if (!filmId) continue;
       seen.add(x.key);
-      const old = await ctx.db
-        .query('showings')
-        .withIndex('by_key', (q) => q.eq('key', x.key))
-        .unique();
+      const old = oldShowings[i];
       const row = { cityId: s.cityId, placeId: s.placeId, sourceId, filmId, startsAt: x.startsAt, ov: x.ov, ticketUrl: x.ticketUrl };
       if (!old) {
         await ctx.db.insert('showings', { key: x.key, ...row });
         continue;
       }
-      await ctx.db.patch(old._id, row);
+      if (!sameFields(row, old)) await ctx.db.patch(old._id, row);
       // Moved: its event moves with it. shortcut: no notice to the plan's people, as a cinema rarely moves a showing; send one via convex/changes.ts when it happens.
       if (old.eventId && old.startsAt !== x.startsAt) {
         const film = await ctx.db.get(filmId);
@@ -418,6 +425,8 @@ export const film = query({
       director: f.director ?? null,
       year: f.year ?? null,
       country: f.country ?? null,
+      about: f.about || null,
+      aboutBy: f.aboutBy ?? null,
       isNew: f.week === 1,
       url: f.url ?? null,
       poster: f.posterId ? await ctx.storage.getUrl(f.posterId) : null,

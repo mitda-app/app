@@ -149,7 +149,8 @@ async function queue(ctx: MutationCtx, source: Id<'places'> | Id<'organizers'>, 
     if (row.items.some((i) => i.id === item.id)) return;
     await ctx.db.patch(row._id, { items: [...row.items, item].slice(-NEWS_MAX) });
     // The bundle's own run finds nothing left, or what came after: both are fine.
-    if (startsAt !== undefined && startsAt <= (row.at ?? now)) await ctx.scheduler.runAfter(0, internal.follows.flush, { source });
+    // A due moment in the past means its run failed and rolled back: nothing else would ever send the bundle.
+    if ((startsAt !== undefined && startsAt <= (row.at ?? now)) || (row.at ?? 0) <= now) await ctx.scheduler.runAfter(0, internal.follows.flush, { source });
     return;
   }
   const at = bundleAt(now, tz, startsAt);
@@ -247,16 +248,21 @@ export const flush = internalMutation({
     const followers = placeId
       ? await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', placeId)).take(FAN_OUT)
       : await ctx.db.query('follows').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId!)).take(FAN_OUT);
-    // An organizer's follower who follows an item's place too hears it there: their own follows say so (one read per
-    // follower through `by_user`, a few rows each), not every place's whole following.
-    const atPlaces = !!organizerId && live.some((i) => i.placeId);
+    // An organizer's follower who follows an item's place too hears it there: one point lookup per follower and place
+    // of the bundle (`by_user`), all in parallel; not their whole follow list, nor every place's whole following.
+    const itemPlaces = organizerId ? [...new Set(live.flatMap((i) => (i.placeId ? [i.placeId] : [])))] : [];
+    const people = await Promise.all(
+      followers.map(async (f) => {
+        const [user, rows] = await Promise.all([ctx.db.get(f.userId), Promise.all(itemPlaces.map((placeId) => followRow(ctx, f.userId, { placeId })))]);
+        return { user, theirs: new Set(rows.flatMap((r) => (r?.placeId ? [r.placeId] : []))) };
+      }),
+    );
     // People who hear the same items share one scheduled push.
     const groups = new Map<string, { items: News[]; userIds: Id<'users'>[] }>();
-    for (const user of await Promise.all(followers.map((f) => ctx.db.get(f.userId)))) {
+    for (const { user, theirs } of people) {
       if (!user || pushTooYoung(user, now)) continue;
       const age = ageOf(user, now);
-      const theirs = atPlaces ? await followedIds(ctx, user._id) : undefined;
-      const items = live.filter((i) => (!i.adult || (age !== undefined && isAdult(age))) && !(i.placeId && theirs?.has(i.placeId)));
+      const items = live.filter((i) => (!i.adult || (age !== undefined && isAdult(age))) && !(i.placeId && theirs.has(i.placeId)));
       if (!items.length) continue;
       const key = items.map((i) => i.id).join();
       const group = groups.get(key) ?? groups.set(key, { items, userIds: [] }).get(key)!;

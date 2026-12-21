@@ -16,6 +16,9 @@ export type PlanItem = { id: string; kind: 'event' | 'place'; title?: string; me
 
 type Answer = { title?: string; name?: string; startsAt?: number; place?: { name: string } | null; image?: string | null; noImage?: boolean; credit?: { license: string } | null; categories?: string[]; crop?: Crop | null };
 
+// Takes the tray snapshot so the compiler recomputes it when the tray changes; `planKinds()` alone it caches once.
+const placesIn = (tray: readonly string[]) => new Set(planKinds().placeIds.filter((id) => tray.includes(id)));
+
 /**
  * The tray's picks in order, for the plan bar, the plan sheet and the Pläne tab. A pick made on a card brings its own
  * look (`PlanFace`), so it is there on the first frame; one made elsewhere (an event page, a menu) is asked for, from
@@ -23,7 +26,7 @@ type Answer = { title?: string; name?: string; startsAt?: number; place?: { name
  */
 export function usePlanItems(): PlanItem[] {
   const tray = usePlanTray();
-  const isPlace = new Set(planKinds().placeIds);
+  const isPlace = placesIn(tray);
   // places.get takes a clock (for upcoming events these rows don't show); by the hour, as on Pläne, so it stays cached.
   const [now] = useState(Date.now);
   const hour = queryClock(now, HOUR);

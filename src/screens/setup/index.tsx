@@ -1,7 +1,7 @@
 import { useMutation } from 'convex/react';
 import * as Notifications from 'expo-notifications';
 import { Redirect, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import Animated, { FadeInRight, FadeInUp, FadeOutLeft, LinearTransition, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 
@@ -176,6 +176,17 @@ export function Sticker({ category, index, on, onPress, canvas }: { category: Ca
 export function useInterestPick(initial: readonly string[], onDone: (interests: Category[]) => void) {
   const [picked, setPicked] = useState(() => CATEGORIES.filter((c) => initial.includes(c)));
   const [running, setRunning] = useState(false);
+  // The cascade's timers: a step back (`stop`) or leaving ends it, so it never lands on "done" after that.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stop = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setRunning(false);
+  };
+  useEffect(() => {
+    const all = timers;
+    return () => all.current.forEach(clearTimeout);
+  }, []);
   const toggle = (c: Category) => {
     if (!running) setPicked((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c]));
   };
@@ -187,17 +198,20 @@ export function useInterestPick(initial: readonly string[], onDone: (interests: 
     let at = 0;
     for (const { c } of CATEGORIES.map((c) => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r)) {
       at += stickerFloat.cascade * (0.3 + Math.random() * 1.4); // 0.3–1.7 × the beat: some land together, some lag
-      setTimeout(() => {
+      const id = setTimeout(() => {
         haptic.select();
         setPicked((list) => [...list, c]);
       }, at);
+      timers.current.push(id);
     }
-    setTimeout(() => {
+    const id = setTimeout(() => {
+      timers.current = [];
       setRunning(false);
       onDone(CATEGORIES);
     }, at + duration.enter * 2);
+    timers.current.push(id);
   };
-  return { picked, toggle, go };
+  return { picked, toggle, go, stop };
 }
 
 /**
@@ -304,9 +318,10 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
   // Apple/Google; the interests only when neither this device (even "nothing") nor an earlier visit answered.
   const [ask] = useState(() => ({ name: !me.name, interests: guest === undefined && !interestsOf(me).length }));
   // The guest's picks become the account's, once: the question is not asked a second time.
-  useEffect(() => {
+  const adopt = useEffectEvent(() => {
     if (guest?.length && !interestsOf(me).length) update({ interests: guest, allInterests: guest.length === CATEGORIES.length }).catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once per visit
+  });
+  useEffect(() => adopt(), []); // once per visit
 
   // The Drop comes as a push, and the web has none: the question is asked in the app only (Einstellungen has the switch).
   const drop = process.env.EXPO_OS !== 'web';
@@ -326,9 +341,8 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
     } catch (e) {
       haptic.error();
       setError(nameError(e) ?? true);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false); // not in a `finally`: the compiler skips a component with one
   };
   // Every sticker picked, by the button or by hand, means "everything".
   const pick = useInterestPick(interestsOf(me), (interests) => save({ interests, allInterests: interests.length === CATEGORIES.length }, 'done'));
@@ -356,14 +370,17 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
   // One step back; coming to the ending again, its moment plays again.
   const stepBack = prev
     ? () => {
+        pick.stop();
         setAsked(false);
         setStep(prev);
       }
     : undefined;
   // Android's back is one step back too; on the first step it leaves the app (`useHeldOpen`).
+  const stopPick = useEffectEvent(() => pick.stop());
   useEffect(() => {
     if (process.env.EXPO_OS !== 'android' || !prev) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopPick();
       setAsked(false);
       setStep(prev);
       return true;

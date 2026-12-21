@@ -27,6 +27,9 @@ async function read(ask: boolean) {
     const fix =
       (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })) ??
       (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low, mayShowUserSettingsDialog: ask }));
+    const was = state.get();
+    // The same fix (the OS's cached one, on every return to the app): keep the state, so no consumer re-renders.
+    if (was.pos?.lat === fix.coords.latitude && was.pos.lng === fix.coords.longitude && !was.denied) return was.pos;
     const pos = { lat: fix.coords.latitude, lng: fix.coords.longitude };
     set({ pos, denied: false });
     return pos;

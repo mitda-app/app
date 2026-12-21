@@ -19,6 +19,7 @@ import { Touchable } from '@/components/touchable';
 import { colors, radius, space, touchTarget } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { countText, formatDay, formatDayDate, formatDayMonth, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
@@ -213,8 +214,7 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
   const reviewItem = useMutation(api.admin.reviewItem);
   // shortcut: the week is cut in the launch city's time zone until the answer names the city's own; send the city's zone with `useCity` when a second zone is listed.
   const tz = CITY_TZ;
-  // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const current = weekStart(now, tz);
   // Noon of the linked day: safely inside it in the city's zone.
   const [focus] = useState(() => {

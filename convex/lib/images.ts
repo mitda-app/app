@@ -11,6 +11,7 @@ type WithImage = {
   imageHidden?: boolean;
   imageCredit?: { creator: string; pageUrl: string };
   stockImage?: Stock & { storageId?: Id<'_storage'> };
+  picturesOff?: true;
 };
 
 // The client's picker takes these too (src/utils/pick-image.ts re-exports them). No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
@@ -65,9 +66,21 @@ export function imageType(contentType: string | null) {
 
 const storageUrl = async (ctx: QueryCtx, id: Id<'_storage'> | undefined) => (id ? await ctx.storage.getUrl(id) : null);
 
+/**
+ * Which stored files may stand for an entry's own picture, best first. `off` = its Place said no to the picture
+ * release (docs/tech/OUTREACH.md): nothing of its own shows, neither a picture from a source nor one we set for it.
+ */
+export function ownIds<T>(doc: { imageId?: T; imageCopyId?: T }, off: boolean): (T | undefined)[] {
+  return off ? [] : [doc.imageId, doc.imageCopyId];
+}
+
 /** One entry's own picture: the upload wins over the copy of the pasted link. Never the link itself (privacy, see DATA_MODEL.md#images). */
-async function own(ctx: QueryCtx, doc: WithImage) {
-  return (await storageUrl(ctx, doc.imageId)) ?? (await storageUrl(ctx, doc.imageCopyId));
+async function own(ctx: QueryCtx, doc: WithImage, off: boolean) {
+  for (const id of ownIds(doc, off)) {
+    const url = await storageUrl(ctx, id);
+    if (url) return url;
+  }
+  return null;
 }
 
 /**
@@ -75,15 +88,18 @@ async function own(ctx: QueryCtx, doc: WithImage) {
  * Otherwise `image` is the entry's picture, else the parent's (an event inherits its place's), else a stock photo
  * (the entry's, else the parent's) with its `credit`, else null (the client draws the brand fallback).
  * `crop` = how its owner framed an own picture (never a stock photo's).
+ * A Place that said no to the picture release (`picturesOff`) shows a free stock photo or the brand fallback, and so
+ * do its events.
  */
 export async function imageFor(ctx: QueryCtx, doc: WithImage, parent?: WithImage | null) {
   if (doc.imageHidden) return { image: null, noImage: true, credit: null, crop: null };
   const p = parent && !parent.imageHidden ? parent : null;
   // A picture the finder took from a source's page carries that source as its credit (an upload replaces both).
   const creditOf = (d: WithImage) => (d.imageCredit && !d.imageId ? { title: '', creator: d.imageCredit.creator, license: '', licenseUrl: d.imageCredit.pageUrl, pageUrl: d.imageCredit.pageUrl } : null);
-  const mine = await own(ctx, doc);
+  const off = (parent ?? doc).picturesOff === true;
+  const mine = await own(ctx, doc, off);
   if (mine) return { image: mine, noImage: false, credit: creditOf(doc), crop: doc.imageCrop ?? null };
-  const parents = p ? await own(ctx, p) : null;
+  const parents = p ? await own(ctx, p, off) : null;
   if (parents) return { image: parents, noImage: false, credit: creditOf(p!), crop: p!.imageCrop ?? null };
   const stock = doc.stockImage ?? p?.stockImage;
   if (!stock) return { image: null, noImage: false, credit: null, crop: null };

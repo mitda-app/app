@@ -229,9 +229,9 @@ export function Feed() {
   const dayNoon = dayOf(range, now, tz);
   const holiday = dayNoon === null ? null : holidayOn(wallClock(dayNoon, tz));
   const large = useLargeText();
-  const links = useQuery(api.links.feed, { citySlug: slug, now });
+  const links = useKept(useQuery(api.links.feed, { citySlug: slug, now }), slug);
   const span = feedWindow(range, now, tz);
-  const openOnes = useQuery(api.gatherings.open, { citySlug: slug, from: span[0], to: span[1] });
+  const openOnes = useKept(useQuery(api.gatherings.open, { citySlug: slug, from: span[0], to: span[1] }), `${slug}:${range}`);
 
   const place = placeIn(filters, slug);
   // The context line: where first, then what.

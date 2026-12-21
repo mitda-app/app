@@ -230,27 +230,32 @@ export function useShareBody(made: string | undefined): ComponentProps<typeof Sh
   const shareA = async () => {
     setNote(undefined);
     setSharing(true);
+    const title = t(plan?.evening ? 'ask.shareTitle' : 'vote.shareTitle');
     try {
-      if ((await shareLink(path, t(plan?.evening ? 'ask.shareTitle' : 'vote.shareTitle'), 'planLink')) === 'copied') setNote({ text: t('action.copied') });
+      if ((await shareLink(path, title, 'planLink')) === 'copied') setNote({ text: t('action.copied') });
     } catch {
       haptic.error();
       setNote({ text: t('share.error'), error: true });
-    } finally {
-      setSharing(false);
     }
+    setSharing(false); // not in a `finally`, and no `?:` in the try: the compiler skips a component with either
   };
+  // Busy too: a second tap while the picture is drawn would open a second share sheet.
+  const [sharingB, setSharingB] = useState(false);
   const shareB = async () => {
-    if (!plan) return;
+    if (!plan || sharingB) return;
+    setSharingB(true);
+    const copied = t(process.env.EXPO_OS === 'web' ? 'share.copiedWeb' : 'share.copied');
     try {
       const result = await shareImageAndText(token, planText(plan, publicUrl(path), age));
       if (result === 'fallback') {
         haptic.success();
-        setNote({ text: process.env.EXPO_OS === 'web' ? t('share.copiedWeb') : t('share.copied') });
+        setNote({ text: copied });
       }
     } catch {
       haptic.error();
       setNote({ text: t('share.error'), error: true });
     }
+    setSharingB(false);
   };
 
   // The rare brand moment: the plan exists.
@@ -277,7 +282,7 @@ export function useShareBody(made: string | undefined): ComponentProps<typeof Sh
           )}
           {/* The two above it come a moment after the sheet (the crew, the permission check): it slides down for them. */}
           <Animated.View layout={slide}>
-            <Button variant="plain" icon="image" label={t('share.b')} onPress={shareB} />
+            <Button variant="plain" icon="image" label={t('share.b')} busy={sharingB} onPress={shareB} />
           </Animated.View>
         </>
     ),

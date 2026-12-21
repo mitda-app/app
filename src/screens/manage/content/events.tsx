@@ -7,7 +7,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { CITY_TZ, localDate } from '@convex/lib/time';
+import { CITY_TZ, localDate, MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
@@ -21,8 +21,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { duration, ease, radius, space, touchTarget, useBrand } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { formatDay, formatDayLong, formatDayMonth, formatLong, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { startOfDay, toYmd } from '@/utils/manage-dates';
@@ -75,15 +77,17 @@ function ProgramSkeleton({ rowsOnly }: { rowsOnly?: boolean }) {
 export function ManageEvents({ org }: { org: string }) {
   const router = useRouter();
   const brand = useBrand();
-  // Fixed per mount so the subscriptions aren't recreated every render.
-  const [now] = useState(() => Date.now());
+  // The clock moves on with the open page: the queries in quarter hours (their last answers stay meanwhile), a series
+  // date's skip by the minute.
+  const clock = useNow(MIN);
+  const now = queryClock(clock, 15 * MIN);
   const today = startOfDay(now);
   const [week, setWeek] = useState(() => weekStartOf(now));
   const [day, setDay] = useState(today);
   const [filter, setFilter] = useState<Filter>();
   const { error, run } = useRun();
 
-  const upcoming = useQuery(api.manage.events, { organizerId: org, scope: 'upcoming', now });
+  const upcoming = useKept(useQuery(api.manage.events, { organizerId: org, scope: 'upcoming', now }), org);
   // Past events only when they are looked at: an earlier week, or the "Vergangene" filter. Once loaded they are kept,
   // so a trip to a later week and back doesn't blink to the skeleton or drop the week's dots.
   const needPast = filter === 'past' || week < today;
@@ -140,7 +144,7 @@ export function ManageEvents({ org }: { org: string }) {
 
   /** Series dates can be left out right here (convex/series.ts skip / unskip). */
   const skipAction = (e: Row) => {
-    if (!e.seriesId || e.startsAt <= now || e.review || (e.status !== 'cancelled' && e.status !== 'published')) return undefined;
+    if (!e.seriesId || e.startsAt <= clock || e.review || (e.status !== 'cancelled' && e.status !== 'published')) return undefined;
     const date = { organizerId: org, seriesId: e.seriesId, date: e.occurrence ?? localDate(e.startsAt, CITY_TZ) };
     return <SkipButton date={date} skipped={e.status === 'cancelled'} run={run} />;
   };

@@ -1,6 +1,6 @@
 import { useMutation } from 'convex/react';
 import { router, Stack, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -71,8 +71,8 @@ function Coin({ faces, side, toss, onLanded }: { faces: [ReactNode, ReactNode]; 
   const lift = useSharedValue(0);
   const fade = useSharedValue(1);
   const settle = useSharedValue(1);
-  useEffect(() => {
-    if (!toss) return;
+  // Thrown on a new `toss` only, with the `side` and `onLanded` of that moment.
+  const fly = useEffectEvent(() => {
     const now = Math.round(turn.get());
     const halves = coin.turns + ((now + coin.turns) % 2 === side ? 0 : 1);
     if (reduce) {
@@ -90,7 +90,9 @@ function Coin({ faces, side, toss, onLanded }: { faces: [ReactNode, ReactNode]; 
         scheduleOnRN(onLanded);
       }),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    if (toss) fly();
   }, [toss]);
   const flight = useAnimatedStyle(() => ({
     opacity: fade.get(),
@@ -169,11 +171,12 @@ export function CoinSheet() {
   const [toss, setToss] = useState(0);
   const [side, setSide] = useState<0 | 1>(0);
   const [landed, setLanded] = useState(false);
+  const leave = useEffectEvent(close);
+  const none = !pair;
   useEffect(() => {
     // Opened by a link or after a reload, or the tie is gone: nothing to toss for.
-    if (!pair) close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (none) leave();
+  }, [none]);
   if (!plan || !pair) return null;
 
   const throwIt = () => {

@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -9,7 +9,9 @@ import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 
 import { ListSkeleton } from '../../page';
 import { ThumbIcon } from '../thumb';
@@ -21,7 +23,7 @@ import { groupHits, hitBadge, KIND_ICON, type Hit } from './hits';
  * the next ones load, so typing never blinks back to the skeleton. `flat` is the order the arrow keys walk.
  */
 export function useAdminSearch(text: string) {
-  const [now] = useState(() => Date.now());
+  const now = queryClock(useNow());
   const active = text.length >= MIN_QUERY;
   const hits = useKept(useQuery(api.adminSearch.find, active ? { text, now } : 'skip'), active);
   return useMemo(() => {

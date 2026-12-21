@@ -49,6 +49,8 @@ export function useVenueNear(venue: Venue | null) {
   }, [granted, coarse]);
 
   const at = fix && { lat: fix.coords.latitude, lng: fix.coords.longitude };
+  // Apart, not inside the ternary below: the compiler skips a hook with a `??` in a ternary's test.
+  const isNear = !!fix && !!at && !!venue && nearVenue({ ...venue, radiusM: venue.radiusM ?? undefined }, at, fix.coords.accuracy ?? 0);
   const kind: Kind = !perm
     ? 'locating'
     : !granted
@@ -59,7 +61,7 @@ export function useVenueNear(venue: Venue | null) {
         ? 'coarse'
         : !at || !venue
           ? 'locating'
-          : nearVenue({ ...venue, radiusM: venue.radiusM ?? undefined }, at, fix.coords.accuracy ?? 0)
+          : isNear
             ? 'near'
             : 'far';
   return {

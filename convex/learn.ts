@@ -13,12 +13,15 @@ import { HOUR, MIN } from './lib/time';
 const shownRow = v.object({ key: v.string(), pos: v.number(), isPlace: v.boolean(), item: v.optional(v.string()), cat: v.string(), part: v.string(), x: v.record(v.string(), v.number()) });
 // Per IP in 10 minutes: a session posts a handful of calls (the rails of each day it looks at) and one per opened card.
 const CALLS = 60;
+// Calls with shown rows per IP in an hour (each up to SHOWN_MAX rows): one script can't fill the fit's window alone.
+const SHOWN_CALLS = 30;
 
 /** Checked by the route (`outcomeOf`). */
 export const shown = internalMutation({
   args: { rows: v.array(shownRow), ipHash: v.string() },
   handler: async (ctx, { rows, ipHash }) => {
     await hit(ctx, `learn:${ipHash}`, CALLS, 10 * MIN);
+    await hit(ctx, `learnShown:${ipHash}`, SHOWN_CALLS, HOUR);
     await Promise.all(rows.map((row) => ctx.db.insert('outcomes', { ...row, opened: false })));
   },
 });

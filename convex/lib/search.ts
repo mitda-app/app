@@ -39,8 +39,12 @@ const MIN_FUZZY = 4;
 /** `word` with one typo is `token` or its start ("karoke" finds "Karaoke" and "Karaokeabend"). */
 const nearToken = (word: string, token: string) => [word.length - 1, word.length, word.length + 1].some((n) => near(word, token.slice(0, n)));
 
+/** The words of a hay's two spellings, split once for all the query's words. */
+const tokenCache = new WeakMap<Spelled, readonly [string[], string[]]>();
+const tokensOf = (hay: Spelled) => tokenCache.get(hay) ?? tokenCache.set(hay, [hay[0].split(/[^a-z0-9]+/), hay[1].split(/[^a-z0-9]+/)]).get(hay)!;
+
 /** `word` is one typo away from a word of `hay`, in either spelling. */
-const nearHay = (hay: Spelled, word: Spelled) => word[0].length >= MIN_FUZZY && ([0, 1] as const).some((form) => hay[form].split(/[^a-z0-9]+/).some((token) => nearToken(word[form], token)));
+const nearHay = (hay: Spelled, word: Spelled) => word[0].length >= MIN_FUZZY && ([0, 1] as const).some((form) => tokensOf(hay)[form].some((token) => nearToken(word[form], token)));
 
 /**
  * The categories a query names by their label, so "Musik" finds music events. `labels`: per category every label to
@@ -49,7 +53,8 @@ const nearHay = (hay: Spelled, word: Spelled) => word[0].length >= MIN_FUZZY && 
  */
 export function labelHits<C extends string>(text: string, labels: readonly (readonly [C, readonly string[]])[]) {
   const words = wordsOf(text);
-  const hit = (near: boolean) => (words.length ? labels.filter(([, names]) => names.some((name) => words.every((word) => holds(hayOf([name]), word) || (near && nearHay(hayOf([name]), word))))).map(([c]) => c) : []);
+  const hays = labels.map(([c, names]) => [c, names.map((name) => hayOf([name]))] as const);
+  const hit = (near: boolean) => (words.length ? hays.filter(([, names]) => names.some((hay) => words.every((word) => holds(hay, word) || (near && nearHay(hay, word))))).map(([c]) => c) : []);
   const exact = hit(false);
   return { exact, typos: hit(true).filter((c) => !exact.includes(c)) };
 }
@@ -68,9 +73,14 @@ const TEXT = 1;
  * shortcut: typos are not looked for in the running text or in the middle of a word ("quizz" misses "Kneipenquiz"); a search index with fuzzy terms does both.
  */
 export function relevance(query: string, fields: Fields, typos = false): number | null {
+  return scored(wordsOf(query), fields, typos);
+}
+
+/** `relevance` for a query already split into words (`ranked` splits it once, not per entry). */
+function scored(words: Spelled[], fields: Fields, typos: boolean): number | null {
   const [title, names, text] = [fields.title, fields.names ?? [], fields.text ?? []].map(hayOf);
   let score = 0;
-  for (const word of wordsOf(query)) {
+  for (const word of words) {
     const fuzzy = (hay: Spelled) => typos && nearHay(hay, word);
     const points = holds(title, word) ? TITLE : holds(names, word) ? NAMES : holds(text, word) ? TEXT : fuzzy(title) ? TITLE / 2 : fuzzy(names) ? NAMES / 2 : 0;
     if (!points) return null;
@@ -92,10 +102,11 @@ export function ranked<T>(
   opts: { limit: number; typos?: boolean; also?: (item: T) => boolean; only?: (item: T) => boolean; once?: (item: T) => string | undefined },
 ) {
   const seen = new Set<string>();
+  const words = wordsOf(query);
   return items
     .filter((item) => !opts.only || opts.only(item))
     .flatMap((item) => {
-      const score = relevance(query, fieldsOf(item), opts.typos) ?? (opts.also?.(item) ? 0 : null);
+      const score = scored(words, fieldsOf(item), !!opts.typos) ?? (opts.also?.(item) ? 0 : null);
       const key = opts.once?.(item);
       if (score === null || (key !== undefined && seen.has(key))) return [];
       if (key !== undefined) seen.add(key);

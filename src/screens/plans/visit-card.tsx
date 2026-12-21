@@ -2,7 +2,7 @@
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   LayoutAnimationConfig,
@@ -44,6 +44,12 @@ import { MatesAgain } from "./mates";
 import { Night } from "./night";
 
 const thisHour = () => queryClock(Date.now(), HOUR);
+// Not `({ [key]: _, ...rest })` in place: the compiler skips a component with a computed key in a destructure.
+const without = (map: Record<string, boolean>, key: string) => {
+  const next = { ...map };
+  delete next[key];
+  return next;
+};
 // On the `Resize` around the top card: its edge glides to the next height and cuts the content there.
 const clip = {
   borderRadius: cardSurface.borderRadius,
@@ -51,7 +57,6 @@ const clip = {
   overflow: "hidden",
 } as const;
 
-const web = process.env.EXPO_OS === "web";
 const lean = (depth: number) =>
   depth ? parseFloat(cardStack.tilt[depth - 1]) : 0;
 
@@ -185,7 +190,7 @@ export function VisitCards({
   const [friends, setFriends] = useState<Record<string, boolean>>({});
   const friendsDone = (key: string) => {
     const offer = friends[key];
-    setFriends(({ [key]: _, ...rest }) => rest);
+    setFriends((map) => without(map, key));
     if (!offer) done(key);
   };
   // Said "Ja" to "Warst du dabei?": on the device until the rating is sent.
@@ -214,7 +219,7 @@ export function VisitCards({
         : t(rating === "notHeld" ? "visits.notHeldThanks" : "visits.thanks"),
     );
     if (!sent && (offer || ask)) {
-      setFriends(({ [visit.key]: _, ...rest }) => rest);
+      setFriends((map) => without(map, visit.key));
       done(visit.key);
     }
     if (!sent) return;
@@ -224,10 +229,13 @@ export function VisitCards({
     if (!offer && !ask) askReview();
   };
   // Signed in: send the tap that was waiting. After the effect, since `send` also updates the cards.
-  useEffect(() => {
-    const kept = isAuthenticated ? take() : undefined;
+  const sendKept = useEffectEvent(() => {
+    const kept = take();
     if (kept) queueMicrotask(() => send(kept.visit, kept.rating));
-  }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps -- once per sign-in
+  });
+  useEffect(() => {
+    if (isAuthenticated) sendKept();
+  }, [isAuthenticated]); // once per sign-in
   // A card has no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
   useEffect(() => {
     if (error) toast.show(error);

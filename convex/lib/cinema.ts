@@ -105,5 +105,23 @@ export function readFeed(feed: FeedFilm[], cinema: FeedCinema, tz: string) {
   return { films, showings, specials };
 }
 
+/**
+ * The film's own text from its page in the feed (`teaser`, the distributor's press text; else the one-line `claim`):
+ * plain text with its paragraphs, and the press text's closing "Quelle: …" taken out as its credit.
+ */
+export function aboutOf(teaser: unknown, claim: unknown): { about: string; aboutBy?: string } {
+  const raw = typeof teaser === 'string' && teaser.trim() ? teaser : typeof claim === 'string' ? claim : '';
+  let text = raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\r/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const by = /\n*\s*Quelle:\s*([^\n]+)$/.exec(text);
+  if (by) text = text.slice(0, by.index).trim();
+  return { about: text.slice(0, 2000), aboutBy: by?.[1].trim().slice(0, 80) || undefined };
+}
+
 /** Ads and trailers before the film, for "Ende ca.": the usual block at CineStar. shortcut: one number for every film, until the feed says more. */
 export const ADS_MIN = 20;

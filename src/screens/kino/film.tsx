@@ -11,6 +11,7 @@ import { api } from '@convex/_generated/api';
 import { HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Block } from '@/components/card';
+import { AboutText } from '@/components/about-text';
 import { DecisionLine, DetailChapter, DetailEyebrow, DetailFooter, DetailPage, DetailSkeleton, heroOf } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
 import { Swap } from '@/components/motion';
@@ -44,7 +45,7 @@ function timesText(shows: FilmPageData['showings'], cinemas: FilmPageData['cinem
 
 /**
  * `/f/<id>`. On: the poster, the title with the film's facts, "Wann" (a timetable:
- * each day with its times, to read, nothing to press; mock-up kino-3.html, screen 5), "Über den Film" (cast, director, age, year, country),
+ * each day with its times, to read, nothing to press; mock-up kino-3.html, screen 5), "Worum geht’s?" (the distributor's text, cut with "Mehr"), "Über den Film" (cast, director, age, year, country),
  * "Mehr bei CineStar" (their words on the film stay theirs, so it links), the source as small print. The bar is
  * split (owner, 2026-12-20): Tickets for the next showing, smaller and tonal, then "Wer ist mitda?", which opens the
  * evening sheet on "Wann?" (a time is chosen there, once), and Teilen as its icon.
@@ -104,6 +105,10 @@ function FilmOn({ film, now }: { film: FilmPageData; now: number }) {
         ))}
       </Section>
 
+      {/* The distributor's words, as CineStar shows them, with their source. Not translated: the feed is German only. */}
+      {film.about ? <DetailChapter title={t('kino.story')} /> : null}
+      <AboutText text={film.about ?? undefined} />
+
       {about.length ? <DetailChapter title={t('kino.about')} /> : null}
       {about.length ? (
         <Section>
@@ -122,6 +127,11 @@ function FilmOn({ film, now }: { film: FilmPageData; now: number }) {
         <ThemedText variant="caption" tone="secondaryLabel">
           {t('kino.source')}
         </ThemedText>
+        {film.aboutBy ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('kino.storyBy', { by: film.aboutBy })}
+          </ThemedText>
+        ) : null}
       </DetailFooter>
     </DetailPage>
   );

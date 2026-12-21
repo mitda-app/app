@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
 import { Chip } from '@/components/chip';
 import { Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
@@ -13,7 +14,9 @@ import { Message } from '@/components/screen-state';
 import { space } from '@/constants/theme';
 import { useCities } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { countText } from '@/utils/format';
 
 import { Actions } from '../page';
@@ -60,8 +63,8 @@ function List({ initial }: { initial?: string }) {
   const [citySlug, setCitySlug] = useState<string>();
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<Filter>();
-  // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  // Ticks, rounded to the hour ("hängt seit" counts whole days), so the subscription is shared and moves on.
+  const now = queryClock(useNow(), HOUR);
   // A new search or city keeps the tiles on screen until the new ones are in.
   const venues = useKept(useQuery(api.adminContent.venues, { citySlug, text: search || undefined, now }));
   const narrowed = !!(search || citySlug);

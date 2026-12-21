@@ -72,37 +72,44 @@ export async function readCapped(res: Response, max: number, cut = false) {
   }
 }
 
-/** Fetches one picture server-side and stores it; null if the host, a redirect, the type or the size is not allowed. */
-export async function copy(ctx: ActionCtx, url: string): Promise<Id<'_storage'> | null> {
+/** Fetches one picture server-side; null if the host, a redirect, the type or the size is not allowed. */
+async function fetchImage(url: string): Promise<Blob | null> {
   const got = await fetchChecked(url, { 'User-Agent': 'image-mirror/1.0', Accept: 'image/*' });
   if (!got) return null;
   const type = imageType(got.res.headers.get('content-type'));
   if (!got.res.ok || !type) return null;
   const parts = await readCapped(got.res, MAX_IMAGE_BYTES).catch(() => null);
-  return parts?.length ? await ctx.storage.store(new Blob(parts as BlobPart[], { type })) : null;
+  return parts?.length ? new Blob(parts as BlobPart[], { type }) : null;
+}
+
+/** Fetches one picture server-side and stores it; null if the host, a redirect, the type or the size is not allowed. */
+export async function copy(ctx: ActionCtx, url: string): Promise<Id<'_storage'> | null> {
+  const blob = await fetchImage(url);
+  return blob ? await ctx.storage.store(blob) : null;
 }
 
 async function mirror(ctx: ActionCtx, items: Item[]) {
   const todo = await ctx.runQuery(internal.mirror.todo, { items });
-  const copies = new Map<string, Id<'_storage'> | null>(); // the same stock photo is often picked for many entries
-  const used = new Set<Id<'_storage'>>();
+  // The same stock photo is often picked for many entries: fetched once, but stored once per entry, because whoever
+  // replaces an entry's picture deletes its file (one owner per file).
+  const fetched = new Map<string, Blob | null>();
   for (const t of todo) {
     for (const [kind, url] of [
       ['link', t.link],
       ['stock', t.stock],
     ] as const) {
       if (!url) continue;
-      if (!copies.has(url)) copies.set(url, await copy(ctx, url).catch(() => null));
-      const storageId = copies.get(url);
-      if (!storageId) {
+      if (!fetched.has(url)) fetched.set(url, await fetchImage(url).catch(() => null));
+      const blob = fetched.get(url);
+      if (!blob) {
         console.warn(`image copy failed: ${t.table}/${t.id} ${kind}`);
         continue;
       }
-      if (await ctx.runMutation(internal.mirror.save, { table: t.table, id: t.id, kind, url, storageId })) used.add(storageId);
+      const storageId = await ctx.storage.store(blob);
+      // A copy the entry did not take (it changed meanwhile) is not kept.
+      if (!(await ctx.runMutation(internal.mirror.save, { table: t.table, id: t.id, kind, url, storageId }))) await ctx.storage.delete(storageId);
     }
   }
-  // Copies no entry took (it changed meanwhile) are not kept.
-  for (const id of copies.values()) if (id && !used.has(id)) await ctx.storage.delete(id);
 }
 
 /** Scheduled by mirrorImages. */

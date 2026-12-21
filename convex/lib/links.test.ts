@@ -45,3 +45,16 @@ test('article: headline, site name, else <title> and host', () => {
   assert.deepEqual(readPreview('<title>Blog &amp; mehr</title>', 'https://www.blog.example/x'), { title: 'Blog & mehr', source: 'blog.example', image: undefined });
   assert.equal(readPreview(`<meta property="og:title" content="${'a'.repeat(300)}">`, 'https://x.example/').title?.length, 140);
 });
+
+test('a relative og:url does not fail the read', () => {
+  const html = `<meta property="og:url" content="/world_record_egg/"><meta property="og:title" content="Egg on Instagram">`;
+  assert.equal(readPreview(html, 'https://www.instagram.com/world_record_egg/').source, '@world_record_egg');
+});
+
+test('readPreview stays linear on crafted pages', () => {
+  for (const html of ['<meta '.repeat(40000), '<title '.repeat(40000) + '>', '<a style '.repeat(40000), ' '.repeat(100_000) + 'x']) {
+    const at = performance.now();
+    readPreview(html, 'https://x.example/');
+    assert.ok(performance.now() - at < 500, html.slice(0, 12));
+  }
+});

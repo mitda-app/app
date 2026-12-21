@@ -26,6 +26,7 @@ import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { useCity } from '@/hooks/use-city';
+import { useNow } from '@/hooks/use-now';
 import { useWayHome } from '@/hooks/use-home';
 import { useShareLink } from '@/hooks/use-share-link';
 import { colors, planCard, space, visitCard } from '@/constants/theme';
@@ -289,7 +290,9 @@ export function RailPoster({ item, signal }: { item: PosterItem; signal?: string
   const place = event ? item.placeName : item.title;
   const share = useShareLink();
   // While it is on (or about to be), the state stands alone: "Läuft gerade · Transit", not "Läuft gerade 23:00".
-  const when = item.startsAt != null ? (phaseLabel({ startsAt: item.startsAt, runsUntil: item.runsUntil }) ?? stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil })) : null;
+  // A moving clock, so "Gleich los" turns into "Läuft gerade" on a rail left on screen.
+  const clock = useNow();
+  const when = item.startsAt != null ? (phaseLabel({ startsAt: item.startsAt, runsUntil: item.runsUntil }, clock) ?? stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil })) : null;
   return (
     <RailCard
       href={event ? eventHref(item._id) : placeHref(item._id)}

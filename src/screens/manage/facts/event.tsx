@@ -17,10 +17,10 @@ import { formatDate, formatDateTime, formatPrice, formatTime, nightKey } from '@
 import { EVENT_PRESETS } from '@/utils/presets';
 
 import { PlacePicker } from '../admin/quick-event';
-import { PickOne, usePlaces } from '../content/shared';
+import { usePlaces } from '../content/shared';
 import { Stub } from '../page';
 import { Tile } from '../tile';
-import { awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
+import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
 import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
 import { EVENT_KEYS, host, programShort } from './model';
@@ -109,32 +109,6 @@ function PriceControl({ draft, set, save }: Props<Price>) {
   );
 }
 
-type Age = Pick<EventCard, 'ageMin' | 'ageMax'>;
-// The usual limits, plus whatever the event already has (the event form's lists).
-const ages = (usual: number[], has: number | null, key: string) => [...new Set([...usual, ...(has === null ? [] : [has])])].map((age) => ({ value: age, label: t(key, { age }) }));
-
-function AgeControl({ draft, set }: Props<Age>) {
-  return (
-    <>
-      <Section title={t('manage.content.ageMin')}>
-        <PickOne options={ages([16, 18, 21], draft.ageMin, 'feed.age')} value={draft.ageMin ?? undefined} onChange={(age) => set((d) => ({ ...d, ageMin: age ?? null }))} />
-      </Section>
-      <Section title={t('manage.content.ageMax')}>
-        <PickOne options={ages([15, 17, 20], draft.ageMax, 'manage.content.ageTo')} value={draft.ageMax ?? undefined} onChange={(age) => set((d) => ({ ...d, ageMax: age ?? null }))} />
-      </Section>
-    </>
-  );
-}
-
-const ageText = ({ ageMin, ageMax }: Age) =>
-  ageMin !== null && ageMax !== null
-    ? t('manage.facts.value.ageRange', { min: ageMin, max: ageMax })
-    : ageMin !== null
-      ? t('feed.age', { age: ageMin })
-      : ageMax !== null
-        ? t('manage.content.ageTo', { age: ageMax })
-        : undefined;
-
 /** Every fact of an event, in the tile's order. The programme has no editor here: its cell opens the event form. */
 const FACTS: Spec<EventCard, Args>[] = [
   one({
@@ -195,13 +169,7 @@ const FACTS: Spec<EventCard, Args>[] = [
     fact: 'age',
     value: ageText,
     verb: 'fillIn',
-    edit: {
-      keys: EVENT_KEYS.age,
-      initial: (c): Age => ({ ageMin: c.ageMin, ageMax: c.ageMax }),
-      Control: AgeControl,
-      args: (age) => age,
-      bad: (age) => age.ageMin !== null && age.ageMax !== null && age.ageMax < age.ageMin,
-    },
+    edit: ageEdit<EventCard>(),
   }),
   one({
     fact: 'ticketUrl',

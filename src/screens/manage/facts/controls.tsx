@@ -12,6 +12,7 @@ import { t } from '@/i18n';
 import { presetOf } from '@/utils/presets';
 
 import { AwarenessSection } from '../awareness';
+import { AgeSections } from '../content/shared';
 import { DescriptionField, type DraftFacts } from '../description';
 import { imageArgs, imageOf, ImageSection, type ImageState } from '../image';
 import { options } from '../place';
@@ -86,6 +87,28 @@ export const descriptionControl = <C,>(facts: (card: C) => DraftFacts) =>
   function DescriptionControl({ card, draft, set }: ControlProps<C, string>) {
     return <DescriptionField value={draft} onChange={set} facts={facts(card)} />;
   };
+
+type Aged = { ageMin: number | null; ageMax: number | null };
+/** An age lock in a cell: "ab 18", "bis 17", "16 bis 20"; undefined without one. */
+export const ageText = ({ ageMin, ageMax }: Aged) =>
+  ageMin !== null && ageMax !== null
+    ? t('manage.facts.value.ageRange', { min: ageMin, max: ageMax })
+    : ageMin !== null
+      ? t('feed.age', { age: ageMin })
+      : ageMax !== null
+        ? t('manage.content.ageTo', { age: ageMax })
+        : undefined;
+
+/** The age lock of an event or a place: both ends in one editor, saved together. `hint`: a line under it. */
+export const ageEdit = <C extends Aged>(hint?: string): Edit<C, { ageMin?: number | null; ageMax?: number | null }, Aged> => ({
+  keys: ['ageMin', 'ageMax'],
+  initial: (card) => ({ ageMin: card.ageMin, ageMax: card.ageMax }),
+  Control: function AgeControl({ draft, set }) {
+    return <AgeSections ageMin={draft.ageMin} ageMax={draft.ageMax} onMin={(age) => set((d) => ({ ...d, ageMin: age ?? null }))} onMax={(age) => set((d) => ({ ...d, ageMax: age ?? null }))} footer={hint} />;
+  },
+  args: (age) => age,
+  bad: (age) => age.ageMin !== null && age.ageMax !== null && age.ageMax < age.ageMin,
+});
 
 type Aware = { awareness: string[]; awarenessPending: string[]; awarenessNote: string | null };
 

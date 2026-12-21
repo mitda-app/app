@@ -9,14 +9,14 @@ import { changeOf, DEBOUNCE_MS, type Known } from './lib/changes';
 import { eventReminders } from './homeReminders';
 import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
-import { membersOf } from './rounds';
+import { membersOf, syncRoundStarts } from './rounds';
 import { CITY_TZ } from './lib/time';
 
-// shortcut: reads the newest 1000 plans and 2000 lists per notice (neither has a by-event index), so a burst of new plans
-// (limited per caller in `plans.create`, but not across many IPs) can push real planners out of the scan; add
-// plan_events / list_items tables when they outgrow that or such a burst shows up.
+// shortcut: reads the newest 1000 plans per notice (no by-event index), so a burst of new plans (limited per caller in
+// `plans.create`, but not across many IPs) can push real planners out of the scan; add a plan_events table when they
+// outgrow that or such a burst shows up. Lists (no by-item index either) are read whole, a page per run (`tellSaved`).
 const PLAN_SCAN = 1000;
-const LIST_SCAN = 2000;
+const LIST_PAGE = 1000;
 const ROUNDS = 200;
 
 const isPublic = (e: Doc<'events'>) => e.status === 'published' || e.status === 'cancelled';
@@ -32,6 +32,8 @@ export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
   if (!after) return;
   // The way-home reminders set for it follow at once: one of them may be due before the notice (docs/tech/TRANSIT.md).
   await eventReminders(ctx, before, after);
+  // Rounds keep a copy of the start (for their index): it moves with the event.
+  if (after.startsAt !== before.startsAt) await syncRoundStarts(ctx, after);
   if (after.changeKnown) {
     // A notice is due. Its run is already scheduled unless the event was out of sight (back in review) until now.
     if (isPublic(before)) return;
@@ -43,13 +45,9 @@ export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
   if (isPublic(after)) await ctx.scheduler.runAfter(DEBOUNCE_MS, internal.changes.flush, { eventId: after._id });
 }
 
-/**
- * Signed-in people involved in the event, each once. `planned`: planned or voted with it, or in a round there ("Pläne
- * und Runden"); `saved`: only saved it ("Places und Events").
- */
-async function audience(ctx: QueryCtx, eventId: Id<'events'>) {
-  const [lists, plans, rounds] = await Promise.all([
-    ctx.db.query('lists').order('desc').take(LIST_SCAN),
+/** Signed-in people who planned or voted with the event, or are in a round there ("Pläne und Runden"), each once. */
+async function planners(ctx: QueryCtx, eventId: Id<'events'>) {
+  const [plans, rounds] = await Promise.all([
     ctx.db.query('plans').order('desc').take(PLAN_SCAN),
     ctx.db
       .query('rounds')
@@ -69,9 +67,27 @@ async function audience(ctx: QueryCtx, eventId: Id<'events'>) {
     ...rounds.map((round) => round.hostId),
     ...members.flat().map((m) => m.userId),
   ]);
-  const saved = new Set(lists.filter((list) => list.items.some((i) => i.kind === 'event' && i.id === eventId)).map((list) => list.ownerId));
-  return { planned: [...planned], saved: [...saved].filter((id) => !planned.has(id)) };
+  return [...planned];
 }
+
+const changeKey = v.union(v.literal('event.cancelled'), v.literal('event.moved'), v.literal('event.newPlace'));
+
+/**
+ * Scheduled by `flush`, then by itself: one page of all lists; whoever saved the event and is not in `told` hears it
+ * ("Places und Events"). `told` carries the planners and everyone told so far, so nobody hears it twice.
+ */
+export const tellSaved = internalMutation({
+  args: { eventId: v.id('events'), key: changeKey, args: v.record(v.string(), v.union(v.string(), v.number())), cursor: v.union(v.string(), v.null()), told: v.array(v.id('users')) },
+  returns: v.null(),
+  handler: async (ctx, { eventId, key, args, cursor, told }) => {
+    const page = await ctx.db.query('lists').paginate({ numItems: LIST_PAGE, cursor });
+    const skip = new Set<string>(told);
+    const saved = [...new Set(page.page.filter((list) => !skip.has(list.ownerId) && list.items.some((i) => i.kind === 'event' && i.id === eventId)).map((list) => list.ownerId))];
+    await pushTo(ctx, saved, key, args, `/e/${eventId}`, { kind: 'places' });
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.changes.tellSaved, { eventId, key, args, cursor: page.continueCursor, told: [...told, ...saved] });
+    return null;
+  },
+});
 
 /** Scheduled by `eventChanged`: tell people once about the event as it is now, compared with what they last knew. */
 export const flush = internalMutation({
@@ -94,10 +110,11 @@ export const flush = internalMutation({
     const tz = (await ctx.db.get(e.cityId))?.timezone ?? CITY_TZ;
     // The text is written per recipient (lib/notify.ts): a moved event names its place only when that changed too.
     const args = { title: e.title, place: change.kind === 'event.moved' && !change.place ? undefined : place, reason: e.cancelReason, at: e.startsAt, now, tz };
-    const { planned, saved } = await audience(ctx, e._id);
+    const planned = await planners(ctx, e._id);
     // An account no push reaches (the web) gets the same as one mail.
     await pushTo(ctx, planned, change.kind, args, `/e/${e._id}`);
-    await pushTo(ctx, saved, change.kind, args, `/e/${e._id}`, { kind: 'places' });
+    const clean = Object.fromEntries(Object.entries(args).filter((a): a is [string, string | number] => a[1] !== undefined));
+    await ctx.scheduler.runAfter(0, internal.changes.tellSaved, { eventId: e._id, key: change.kind, args: clean, cursor: null, told: planned });
     return null;
   },
 });

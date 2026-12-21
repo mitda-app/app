@@ -6,7 +6,6 @@ import { createContext, useContext, useEffect, useRef, useState, type ComponentR
 // design-ok: Pressable for a decorative hover wave, not a control
 import { Pressable, ScrollView, StyleSheet, View, type ColorValue, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
-import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';

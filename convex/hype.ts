@@ -14,8 +14,11 @@ import { DAY, endOf, feedWindow, HOUR, nightOf, sameNight } from './lib/time';
 
 const EVENTS_AHEAD = 14 * DAY;
 // shortcut: one transaction reads each signal table up to CAP rows of the last five weeks; fine for one small city.
-// Past that (the job logs it), split the job per city or page it.
-const CAP = 2000;
+// Past that (the job logs it), split the job per city or page it. CAP is what keeps their sum (~11 × CAP, plus the
+// candidates) inside one transaction's 16k-document read limit: raise it only together with that split.
+const CAP = 1000;
+const OPENS_CAP = 2 * CAP;
+const TEAM_MAX = 50; // memberships read per organizer
 
 /**
  * One open of an event or place page: one counter row per item per day, published items only. The client sends it once
@@ -79,7 +82,7 @@ export const recompute = internalMutation({
 
     // A venue's own team never counts for its own entries: the teams of the organizers behind the candidates.
     const organizers = [...new Set([...known.values()].flatMap((k) => k.organizerId ?? []))];
-    const teams = await Promise.all(organizers.map((o) => ctx.db.query('memberships').withIndex('by_organizer', (q) => q.eq('organizerId', o)).take(CAP)));
+    const teams = await Promise.all(organizers.map((o) => ctx.db.query('memberships').withIndex('by_organizer', (q) => q.eq('organizerId', o)).take(TEAM_MAX)));
     const team = new Set(teams.flat().map((m) => `${m.organizerId}|${m.userId}`));
     const own = (k: Known, person: string) => !!k.organizerId && team.has(`${k.organizerId}|${person}`);
     // `person` unset = no account (a guest plan or vote): it adds weight like an open, but is nobody (lib/hype.ts `anon`).
@@ -163,7 +166,8 @@ export const recompute = internalMutation({
     }
 
     const firstDay = Math.floor(since / DAY);
-    const opens = await ctx.db.query('opens').withIndex('by_day', (q) => q.gte('day', firstDay)).take(CAP * 4);
+    // Newest first, like every other signal: past the cap the oldest days drop out, not today's.
+    const opens = await ctx.db.query('opens').withIndex('by_day', (q) => q.gte('day', firstDay)).order('desc').take(OPENS_CAP);
     for (const o of opens) {
       const k = known.get(o.item);
       if (k) (k.isEvent ? events : places).opens(o.item, o.count, o.day * DAY);
@@ -172,7 +176,7 @@ export const recompute = internalMutation({
     const stale = await ctx.db.query('opens').withIndex('by_day', (q) => q.lt('day', firstDay)).take(500);
     await Promise.all(stale.map((o) => ctx.db.delete(o._id)));
 
-    const capped = [redemptions, plans, votes, follows, lists, rounds].some((rows) => rows.length === CAP) || opens.length === CAP * 4;
+    const capped = [redemptions, plans, votes, follows, lists, rounds].some((rows) => rows.length === CAP) || opens.length === OPENS_CAP;
     if (capped) console.warn('hype: a signal table hit CAP, the scores are from a sample (see the shortcut note)');
 
     const patches: Promise<void>[] = [];

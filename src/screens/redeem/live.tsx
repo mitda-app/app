@@ -34,6 +34,7 @@ import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { redeemDeadline } from '@/live/deal-core';
 import { releaseDealLive, useDealLive } from '@/live/deal-live-sync';
+import { queryClock } from '@/utils/clock';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { noteReview } from '@/utils/store-review';
@@ -232,15 +233,12 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
     // Without a connection the call would wait unseen while the claim runs out, and arrive with a position gone stale.
     if (!online) return stop('offline');
     let spot: Location.LocationObject | undefined;
-    try {
-      // The card asked already; this covers a "no" since then (the web gets the browser's prompt).
-      const { granted, android } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error('location denied');
-      // Android's "approximate" is kilometres off: the distance check would fail without saying why.
-      if (android?.accuracy === 'coarse') throw new Error('location coarse');
-    } catch (e) {
-      return stop(e instanceof Error && e.message === 'location coarse' ? 'location coarse' : 'location denied');
-    }
+    // The card asked already; this covers a "no" since then (the web gets the browser's prompt). No `throw` in a try:
+    // the compiler skips a component with one.
+    const asked = await Location.requestForegroundPermissionsAsync().catch(() => null);
+    if (!asked?.granted) return stop('location denied');
+    // Android's "approximate" is kilometres off: the distance check would fail without saying why.
+    if (asked.android?.accuracy === 'coarse') return stop('location coarse');
     try {
       spot = await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), FIX_WAIT_MS);
     } catch (e) {
@@ -363,7 +361,9 @@ export function RedeemLive({ id }: { id: string }) {
   const [edgeAt, setEdgeAt] = useState(0);
   const at = Math.max(minute, edgeAt);
   // Not before the session is known: a signed-out answer would flash "not found".
-  const r = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: at }), id);
+  // The arg by the whole minute, so the mount's catch-up tick asks nothing new; a deadline still sends its own moment.
+  const asked = Math.max(queryClock(minute, MIN), edgeAt);
+  const r = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: asked }), id);
   // When the screen moves on. The rings and the foot read the row's `claimedUntil` / `showUntil` themselves, and the live
   // surface takes the same two fields (`dealLiveState`): one pair of numbers from the server, no second calculation.
   const edge = r ? redeemDeadline(r, r.state) : null;

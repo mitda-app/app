@@ -3,6 +3,7 @@
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
 import { checkDescription, copiedFrom } from './description.ts';
 import type { Range } from './hours.ts';
+import { elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
 import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
 import { saidParts } from './subtitle.ts';
@@ -48,7 +49,7 @@ const HIDDEN = /[­​‌⁠﻿]/g;
 const clean = (s: unknown) => (typeof s === 'string' ? s.replace(HIDDEN, '').replace(/\s+/g, ' ').trim() : '');
 const link = (s: unknown) => (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
 const cents = (euros: unknown) => {
-  const n = typeof euros === 'string' ? Number(euros.replace(',', '.')) : euros;
+  const n = typeof euros === 'string' ? (euros.trim() ? Number(euros.replace(',', '.')) : NaN) : euros; // Number('') is 0: no price is not "free"
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 10_000 ? Math.round(n * 100) : undefined;
 };
 /** "Karaoke Night|2026-12-05": the handle of an event whose source gives it none. A moved date is then a new event. */
@@ -85,14 +86,13 @@ const decode = (s: string) =>
     })
     .replace(HIDDEN, '');
 
+/** The page without scripts, styles and comments. Every step on a page is linear (lib/html.ts): pages are strangers'. */
+const unscripted = (html: string) => replaceComments(replaceElements(html, /<(script|style|noscript|svg|template)\b[^>]*>/gi, () => ' '), ' ');
+const untagged = (html: string) => upToLastTag(html, (s) => s.replace(/<[^>]+>/g, ' '));
+
 /** What a visitor reads on the page: no scripts, styles or tags, one space between words. */
 export const pageText = (html: string) =>
-  decode(
-    html
-      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<[^>]+>/g, ' '),
-  )
+  decode(untagged(unscripted(html)))
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -119,18 +119,17 @@ export function pageMarkup(html: string, base: string) {
     return u && !/\.svg(\?|$)/i.test(u) ? ` ![${clean(alt).replace(/[[\]]/g, '')}](${u}) ` : ' ';
   };
   const here = abs(base, base);
-  return decode(
-    html
-      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
+  const pictured = upToLastTag(unscripted(html), (s) =>
+    s
       .replace(/<img\b[^>]*>/gi, (tag) => img(attr(tag, 'data-src') ?? attr(tag, 'data-lazy-src') ?? attr(tag, 'src') ?? attr(tag, 'srcset')?.trim().split(/\s/)[0], attr(tag, 'alt')))
-      .replace(/<[a-z][^>]*\sstyle\s*=[^>]*>/gi, (tag) => tag + img(/url\(\s*(?:'([^']+)'|"([^"]+)"|([^)\s]+))/i.exec(decode(attr(tag, 'style') ?? ''))?.slice(1).find(Boolean)))
-      .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_, attrs: string, inner: string) => {
-        const u = abs(attr(`<a ${attrs}`, 'href'), base);
-        return u && u !== here ? ` [${inner}](${u}) ` : ` ${inner} `;
-      })
-      .replace(/<[^>]+>/g, ' '),
-  )
+      // Each tag once, then its style: one pattern for both backtracks through every tag that has none.
+      .replace(/<[a-z][^>]*>/gi, (tag) => (/\sstyle\s*=/i.test(tag) ? tag + img(/url\(\s*(?:'([^']+)'|"([^"]+)"|([^)\s]+))/i.exec(decode(attr(tag, 'style') ?? ''))?.slice(1).find(Boolean)) : tag)),
+  );
+  const linked = replaceElements(pictured, /<(a)\b[^>]*>/gi, (tag, inner) => {
+    const u = abs(attr(tag, 'href'), base);
+    return u && u !== here ? ` [${inner}](${u}) ` : ` ${inner} `;
+  });
+  return decode(untagged(linked))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -159,6 +158,9 @@ type Json = Record<string, unknown>;
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const isEvent = (node: Json) => list(node['@type']).some((t) => typeof t === 'string' && /Event$/.test(t));
 
+/** What the page's <script> blocks of a type hold (the type anywhere in the tag). */
+const scripts = (html: string, type: RegExp) => [...elements(html, /<(script)[^>]*>/gi, (tag) => type.test(tag))].map((e) => e.inner);
+
 /** Every schema.org Event in the page's JSON-LD blocks (also inside arrays and @graph). */
 export function jsonLdEvents(html: string, tz: string): Fact[] {
   const nodes: Json[] = [];
@@ -172,7 +174,7 @@ export function jsonLdEvents(html: string, tz: string): Fact[] {
     walk(node.item, depth + 1);
     if (!isEvent(node)) walk(node.subEvent, depth + 1);
   };
-  for (const [, body] of html.matchAll(/<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const body of scripts(html, /type=["']?application\/ld\+json/i)) {
     try {
       walk(JSON.parse(body));
     } catch {
@@ -235,7 +237,7 @@ export function dataEvents(html: string, tz: string, base: string): Fact[] {
     if (named(node.name ?? node.title) && when(node)) return void nodes.push(node); // not into it: its child events are its own dates
     Object.values(node).forEach((y) => walk(y, depth + 1));
   };
-  for (const [, body] of html.matchAll(/<script[^>]*type=["']?application\/json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const body of scripts(html, /type=["']?application\/json/i)) {
     try {
       walk(JSON.parse(body));
     } catch {
@@ -347,6 +349,15 @@ export function ownWords(said: unknown, text: string) {
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'];
 const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const squash = (s: string) => fold(s.replace(HIDDEN, '')).replace(/\s+/g, ' ').trim(); // fold turns "März" into "marz": MONTHS is written that way
+// Brackets are the markup's, not the page's: the model copies them into a quote ("[ Loriot Abend ]", fritz-theater).
+const bare = (s: string) => squash(s.replace(/[[\]]/g, ' '));
+/** `fn` remembering its last answer: every read of a page is checked against the same page. */
+const lastOf = <T>(fn: (s: string) => T) => {
+  let last: { s: string; v: T } | undefined;
+  return (s: string) => (last?.s === s ? last.v : (last = { s, v: fn(s) }).v);
+};
+const bareText = lastOf(bare);
+const bareMarkup = lastOf(bare);
 
 /**
  * Is what the model says on the page? Its quote and the title must be there word for word, the quote must hold the day
@@ -354,9 +365,7 @@ const squash = (s: string) => fold(s.replace(HIDDEN, '')).replace(/\s+/g, ' ').t
  * A model that invents an event, or reads the wrong day, fails here and the event is dropped.
  */
 export function backed(r: Read, text: string, markup = '') {
-  // Brackets are the markup's, not the page's: the model copies them into a quote ("[ Loriot Abend ]", fritz-theater).
-  const bare = (s: string) => squash(s.replace(/[[\]]/g, ' '));
-  const hay = bare(text);
+  const hay = bareText(text);
   const quote = bare(unlink(r.quote ?? ''));
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date ?? '');
   // A list under day headings states the day once and the hour per event: the model quotes both as one. Such a quote
@@ -366,7 +375,7 @@ export function backed(r: Read, text: string, markup = '') {
   // A long title the page shows cut off ("FLOWERS & FABINI feat. Babett Niclas & ...", weltecho.eu) stands whole in a
   // link's or picture's description: that counts for the title, and only for it.
   const title = bare(unlink(r.title ?? ''));
-  if (!date || quote.length < 5 || !quoted || !(hay.includes(title) || bare(markup).includes(title))) return false;
+  if (!date || quote.length < 5 || !quoted || !(hay.includes(title) || bareMarkup(markup).includes(title))) return false;
   const nums = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
   const [month, day] = [+date[2], +date[3]];
   if (!nums(quote).includes(day)) return false;
@@ -491,9 +500,17 @@ export function websiteFacts(said: { openingHours?: string | null; eventsUrl?: s
   return { ...(week && stated && { week }), ...(own && { eventsUrl: u }) };
 }
 
-/** One fact per key (a page that lists an event twice), soonest first. */
+/**
+ * One fact per key and start (a page that lists an event twice), soonest first. Another date under the same key (a
+ * JSON-LD event's link, the UID of an iCal series) is an event of its own: as in `readFacts`, the earliest keeps the
+ * plain key and each later one carries its start.
+ */
 export function uniqueFacts(facts: Fact[]) {
   const byKey = new Map<string, Fact>();
-  for (const f of facts) if (!byKey.has(f.key)) byKey.set(f.key, f);
-  return [...byKey.values()].sort((a, b) => a.startsAt - b.startsAt);
+  for (const f of [...facts].sort((a, b) => a.startsAt - b.startsAt)) {
+    const first = byKey.get(f.key);
+    const key = !first || first.startsAt === f.startsAt ? f.key : `${f.key}|${f.startsAt}`;
+    if (!byKey.has(key)) byKey.set(key, key === f.key ? f : { ...f, key });
+  }
+  return [...byKey.values()];
 }

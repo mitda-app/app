@@ -144,6 +144,8 @@ function EventForm({
   const [subtitle, setSubtitle] = useState(source?.subtitle ?? '');
   const dirty = useDirty(JSON.stringify([d, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
   const allowLeave = useLeaveGuard(dirty);
+  // What "Wiederholt sich" cannot take along (the series form gets the title and the place): typed, the leave guard asks first.
+  const losing = useDirty(JSON.stringify([{ ...d, title: '', placeId: undefined }, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
   const back = () => {
     allowLeave();
     router.back();
@@ -278,9 +280,9 @@ function EventForm({
             icon="repeat"
             title={t('manage.content.repeats')}
             subtitle={t('manage.content.repeatsHint')}
-            // Replace: the series form takes over what was typed here.
+            // Replace: the series form takes over the title and the place; anything more typed here, the leave guard asks first.
             onPress={() => {
-              allowLeave();
+              if (!losing) allowLeave();
               router.replace(`/manage/${org}/series/new?title=${encodeURIComponent(d.title)}&placeId=${d.placeId ?? ''}` as Href);
             }}
           />

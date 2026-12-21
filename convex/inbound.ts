@@ -80,16 +80,24 @@ export const fetch = internalAction({
       if (AUTO_HEADERS.includes(key)) headers[key] = String(Array.isArray(value) ? value.join(', ') : value).slice(0, 500);
     }
     const strings = (a: unknown) => (Array.isArray(a) ? a.filter((s): s is string => typeof s === 'string').slice(0, 50) : []);
-    const messageId = await ctx.runMutation(internal.inbound.file, {
-      id,
-      from: typeof mail.from === 'string' ? mail.from.slice(0, 320) : row.from,
-      to: [...strings(mail.to), ...strings(mail.received_for), ...row.to],
-      subject: typeof mail.subject === 'string' ? mail.subject.slice(0, 500) : row.subject,
-      text: (typeof mail.text === 'string' && mail.text.trim() ? mail.text : typeof mail.html === 'string' ? textOf(mail.html) : '').slice(0, RAW_MAX * 2),
-      html: typeof mail.html === 'string' ? mail.html.slice(0, RAW_MAX * 4) : undefined,
-      headers,
-      dmarc: typeof mail.authentication?.dmarc === 'string' ? mail.authentication.dmarc.toLowerCase() : undefined,
-    });
+    const html = typeof mail.html === 'string' ? mail.html.slice(0, RAW_MAX * 4) : undefined; // capped before any parsing
+    // A throw in `file` would leave the row 'new' for good: it lands in the `mail` lane with why instead.
+    const messageId = await ctx
+      .runMutation(internal.inbound.file, {
+        id,
+        from: typeof mail.from === 'string' ? mail.from.slice(0, 320) : row.from,
+        to: [...strings(mail.to), ...strings(mail.received_for), ...row.to],
+        subject: typeof mail.subject === 'string' ? mail.subject.slice(0, 500) : row.subject,
+        text: (typeof mail.text === 'string' && mail.text.trim() ? mail.text : html !== undefined ? textOf(html) : '').slice(0, RAW_MAX * 2),
+        html,
+        headers,
+        dmarc: typeof mail.authentication?.dmarc === 'string' ? mail.authentication.dmarc.toLowerCase() : undefined,
+      })
+      .catch(async (e: unknown) => {
+        console.error('inbound.file failed', id, e);
+        await ctx.runMutation(internal.inbound.fail, { id, reason: 'file failed' });
+        return null;
+      });
     if (messageId) await ctx.scheduler.runAfter(0, internal.inbound.attachments, { emailId: row.emailId, messageId });
   },
 });

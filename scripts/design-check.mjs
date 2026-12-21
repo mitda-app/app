@@ -288,6 +288,8 @@ export function check(rel, source) {
   const number = (node) => {
     const n = unwrap(node);
     if (n && ts.isPrefixUnaryExpression(n) && ts.isNumericLiteral(n.operand)) return -Number(n.operand.text);
+    // `wide ? 12 : 8`: a raw number in either branch counts; 0 (`bar ? 0 : insets.top`) is no value.
+    if (n && ts.isConditionalExpression(n)) return number(n.whenTrue) || number(n.whenFalse) || undefined;
     return n && ts.isNumericLiteral(n) ? Number(n.text) : undefined;
   };
   const isSpaceToken = (node) => ts.isPropertyAccessExpression(node) && node.expression.getText(sf) === 'space';

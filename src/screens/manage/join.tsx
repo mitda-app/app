@@ -17,6 +17,7 @@ import { StoryCard } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { VENUE_KINDS } from '@/utils/categories';
@@ -223,7 +224,8 @@ function JoinForm({ request, onDone, above, below }: { request?: Mine; onDone: (
  */
 export function ManageJoin() {
   const mine = useQuery(api.requests.mine);
-  const [now] = useState(() => Date.now());
+  // "Gesendet vor …" and when a nudge is allowed move on while the page is open.
+  const now = useNow();
   // 'idle', 'new' (another place, asked for), or the id of the waiting request being changed.
   const [mode, setMode] = useState('idle');
 

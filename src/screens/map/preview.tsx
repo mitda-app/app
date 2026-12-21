@@ -20,6 +20,7 @@ import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNearText } from '@/hooks/use-near';
+import { useNow } from '@/hooks/use-now';
 import { useDealState } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { dayOptions, useWhen } from '@/screens/feed/filters';
@@ -52,7 +53,9 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
   const state = useDealState(place?.deal, pin.id);
   const tier = place?.deal ? dealFor(place.deal, age)?.deal.firstTier : null;
 
-  const hours = place ? hoursLabel(place.hours, undefined, tz) : null;
+  // A moving clock (the day's `now` stays put): "Offen bis 2" turns over while the preview is open.
+  const clock = useNow();
+  const hours = place ? hoursLabel(place.hours, clock, tz) : null;
   // A preview never says "we don't know" (as the cards): unknown hours are left out.
   const meta = [hours !== t('hours.unknown') && hours, near].filter(Boolean).join(' · ');
   const events = place?.events ?? [];

@@ -15,6 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatLong, weekdayName } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
@@ -86,7 +87,9 @@ export function ManageSeriesList({ org }: { org: string }) {
 export function ManageSeries({ org, id, title, placeId }: { org: string; id?: string; title?: string; placeId?: string }) {
   const router = useRouter();
   const places = usePlaces(org);
-  const data = useQuery(api.series.get, id ? { organizerId: org, seriesId: id } : 'skip');
+  // The device's day decides which date can still be skipped; bucketed so the query stays cached.
+  const [now] = useState(() => queryClock());
+  const data = useQuery(api.series.get, id ? { organizerId: org, seriesId: id, now } : 'skip');
   if (!places || (id && !data)) {
     return (
       <PageState

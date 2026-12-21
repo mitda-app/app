@@ -11,7 +11,7 @@ import { usePathname, useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useAction, useMutation } from 'convex/react';
 import { ConvexError } from 'convex/values';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Text, TextInput, View, type ColorValue, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -221,10 +221,15 @@ export function ProviderButtons({
   const [error, setError] = useState<string>();
   const appleNative = useNativeApple(!!link);
   const googleNative = useNativeGoogle(!!link);
+  // One flow at a time: a second tap while the first sheet or browser opens would start a second sign-in.
+  const busy = useRef(false);
   const run = async (go: () => Promise<boolean>) => {
+    if (busy.current) return;
+    busy.current = true;
     onStart?.();
     setError(undefined);
     const ok = await go().catch((e: unknown) => e);
+    busy.current = false;
     if (ok !== true) {
       haptic.error();
       setError(providerError(ok));

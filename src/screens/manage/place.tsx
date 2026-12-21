@@ -3,7 +3,6 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
-import type { Doc } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
@@ -14,87 +13,19 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
-import { de } from '@/i18n/de';
 
-import { CATEGORIES as ALL_CATEGORIES, VENUE_KINDS } from '@/utils/categories';
-import { PLACE_PRESETS, presetOf } from '@/utils/presets';
-import { DescriptionField } from './description';
 import { PlaceTile } from './facts/place';
 import { LinksSection } from './links';
-import { Block, Hero, InfoCard, NotFound, Page, PageSkeleton, SegmentedRow, ThumbIcon } from './page';
+import { Block, Hero, InfoCard, NotFound, Page, PageSkeleton, ThumbIcon } from './page';
 import { VenueReports } from './reports';
 import { useRowAction } from './admin/actions';
 import { BLOCK_DAYS, type DealBlock } from '@convex/lib/redeem';
 
-// The lists of both place forms (this one and the admin's, admin/place.tsx), and the event forms' (content/shared.tsx).
-/** A place: its kind first, then what goes on there. */
-const CATEGORIES: string[] = [...VENUE_KINDS, ...ALL_CATEGORIES.filter((c) => !VENUE_KINDS.includes(c))];
 export const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
-const PRESETS = Object.keys(PLACE_PRESETS).map((value) => ({ value, label: t(`manage.shell.preset.${value}`) }));
-const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
 
 /** Known keys plus whatever the place already has, so saving never drops a label we have no copy for. */
 export const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
   [...new Set([...known, ...current])].map((value) => ({ value, label: t(scope === 'tag' ? `facts.tag.${value}.label` : `category.${value}`, { defaultValue: value }) }));
-
-type Fields = Pick<Doc<'places'>, 'categories' | 'tags' | 'setting' | 'priceLevel'> & { description?: string | null; pendingChange?: { description?: string } | null };
-
-/**
- * The fields both place forms share (this one and admin/place.tsx), from the place's values or a new place's defaults.
- * `what`: its categories and tags; `kind`: indoors or out, and how pricey; `about`: "Worum geht's?", drafted from `name`.
- * `pending`: the venue's form shows the text that waits for review (`pendingChange.description`); the admin's the live one.
- */
-export function usePlaceFields(place: Fields | undefined, name: string, pending = false) {
-  const [categories, setCategories] = useState(place?.categories ?? []);
-  const [tags, setTags] = useState(place?.tags ?? []);
-  const [setting, setSetting] = useState(place?.setting ?? 'indoor');
-  const [priceLevel, setPriceLevel] = useState(place?.priceLevel ?? 2);
-  const waiting = pending ? place?.pendingChange?.description : undefined;
-  const [initial] = useState(waiting ?? place?.description ?? '');
-  const [description, setDescription] = useState(initial);
-  return {
-    // Only when edited: sending it from a venue puts it up for review again, and an admin's applies it at once.
-    values: { categories, tags, setting, priceLevel, ...(description !== initial && { description }) },
-    description,
-    about: <DescriptionField value={description} onChange={setDescription} pending={waiting !== undefined && description === initial} facts={{ kind: 'place', title: name, categories, setting }} />,
-    what: (
-      <>
-        {/* A template sets kind, tags, setting and price level in one tap; the chips below fine-tune. */}
-        <Section title={t('manage.shell.presetTitle')}>
-          <ChoiceChips
-            single
-            options={PRESETS}
-            value={[presetOf(PLACE_PRESETS, categories)].filter((k): k is string => !!k)}
-            onChange={([key]) => {
-              const p = key && PLACE_PRESETS[key];
-              if (!p) return;
-              setCategories([...p.categories]);
-              setTags([...(p.tags ?? [])]);
-              if (p.setting) setSetting(p.setting);
-              if (p.priceLevel) setPriceLevel(p.priceLevel);
-            }}
-          />
-        </Section>
-        <Section title={t('manage.shell.categories')}>
-          <ChoiceChips options={options('category', CATEGORIES, place?.categories ?? [])} value={categories} onChange={setCategories} />
-        </Section>
-        <Section title={t('manage.shell.tags')}>
-          <ChoiceChips options={options('tag', Object.keys(de.facts.tag), place?.tags ?? [])} value={tags} onChange={setTags} />
-        </Section>
-      </>
-    ),
-    kind: (
-      <>
-        <Section title={t('manage.shell.setting')}>
-          <SegmentedRow options={SETTINGS} value={setting} onChange={setSetting} />
-        </Section>
-        <Section title={t('place.priceLevel')}>
-          <SegmentedRow options={PRICE_LEVELS} value={String(priceLevel)} onChange={(v) => setPriceLevel(Number(v))} />
-        </Section>
-      </>
-    ),
-  };
-}
 
 /**
  * The tab "Place" (/manage/[org]/place) and /manage/[org]/place/[id], which opens on that place: the place as a tile of
@@ -170,6 +101,10 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
   const router = useRouter();
   // Status, name and the reason of a rejected change. The cells load themselves (`facts.place`) and stay live.
   const place = useQuery(api.manage.place, { organizerId: org, placeId });
+  // The tile's and the links' queries asked with the place, not once it is there: the same subscriptions (same args), so
+  // they arrive together instead of one after the other.
+  useQuery(api.facts.place, { placeId });
+  useQuery(api.links.forEditor, { placeId });
   if (!place) return <PageSkeleton />;
   const live = place.status === 'published';
   return (

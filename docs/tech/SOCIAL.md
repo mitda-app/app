@@ -79,7 +79,7 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 - **A ban** takes the person out of every round and closes the rounds they host; the others hear "Die Runde fällt aus" without a name or a reason ([SECURITY.md](SECURITY.md#bans)).
 - *Melden* is about one person (the host or a member), with a reason (`ROUND_REASONS`) and an optional note. It lands in the admin report queue as kind `round` with what the round was (`context`), so it outlives the round, and in the admin log; the queue offers *Runde schließen* (`rounds.adminClose`) and *Sperren*. Taking someone out of your crew hides you from each other in rounds too.
 - **In Pläne** (`rounds.around`, 2026-11-30): the group "Offene Runden" lists up to 5 rounds of the next 7 days in the viewer's city that they could ask to join: a seat left, their age pool, not theirs already, nobody in it they removed, crew-only ones only for the crew; the crew's rounds first. Guests and people without an age get one row that says there are some (never a crew-only one), which opens the sign-in or the age question. No round that fits: no group.
-- Rounds and requests are deleted a day after the event.
+- Rounds and requests are deleted a day after the event ends (`rounds.cleanup` checks the event's own end, so a festival's later days and a postponed event keep theirs; it also re-copies a moved start into `rounds.startsAt`). A round takes at most 50 open requests.
 - **Known limit:** the age is self-declared and can be changed in the account, so the pools are a barrier, not a proof. Before launch: legal review, and consider locking the age once someone has used a round.
 
 ### Crew

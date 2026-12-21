@@ -45,7 +45,7 @@ const CSS = `
 [data-m=hero-face] img{display:block;box-sizing:border-box;max-width:none;width:${f.size}em;height:${f.size}em;padding:${f.pad}em;border-radius:50%;object-fit:contain;background:var(--brand-accent-container);box-shadow:0 0 0 ${f.ring}em ${String(colors.background)}}
 [data-m=hero-face][data-out=true]{margin-right:-${f.step}em}
 [data-m=hero-face][data-out=true] img{transform:scale(0);transition:transform ${f.leave}ms ${sm.back}}
-[data-m=hero-phones]{background-image:radial-gradient(${p.glow},var(--brand-accent-container) 0%,transparent 72%)}
+[data-m=hero-phones]{background-image:radial-gradient(${p.glow},var(--brand-accent-container) 0%,transparent 72%);-webkit-mask-image:linear-gradient(black ${p.fade}%,transparent);mask-image:linear-gradient(black ${p.fade}%,transparent)}
 @media (max-width:${p.side - 1}px){[data-hero=side]{display:none!important}}
 @keyframes hero-face-pop{from{transform:scale(0)}}
 @media (prefers-reduced-motion:no-preference){

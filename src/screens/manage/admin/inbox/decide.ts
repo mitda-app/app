@@ -9,6 +9,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { api } from '@convex/_generated/api';
 import { claimKey, urgency } from '@convex/lib/inbox';
 import { MIN } from '@convex/lib/time';
+import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
+import { queryClock } from '@/utils/clock';
 
 import { laneOf, without, type ViewLane } from './logic';
 
@@ -42,10 +45,9 @@ export function findEntries(queue: Ask[], places: Spotted[], now: number): FindE
 // Questions of the sources in the list at once; the rest move up as these are answered (a first OpenStreetMap run asks hundreds).
 export const ASKS = 50;
 
-let opened = 0;
-// One `now` for every inbox screen of the session: the list and an entry's page share one subscription instead of
-// loading the whole list twice. As stale as the list's own was (it is mounted once per session).
-const sessionNow = () => (opened ||= Date.now());
+// How far the list's clock is rounded: every inbox screen sends the same `now`, so the list and an entry's page share
+// one subscription instead of loading the whole list twice, and it still moves on (waiting times, due dates).
+const CLOCK_STEP = 10 * MIN;
 
 /**
  * The stream: the server's entries with the finds among them by urgency, and who has what open. Claims are their own
@@ -53,9 +55,9 @@ const sessionNow = () => (opened ||= Date.now());
  * by any admin) reran and resent the whole list. `finds` false: a view that cannot show them does not ask for them.
  */
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
-  const [now] = useState(sessionNow);
-  // `pages`: the link pages to look at too (this build has their card).
-  const inbox = useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true });
+  const now = queryClock(useNow(), CLOCK_STEP);
+  // `pages`: the link pages to look at too (this build has their card). The last list stays while the clock moves on.
+  const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true }));
   const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
   const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
   const claims = useQuery(api.inbox.claims, {});

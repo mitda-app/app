@@ -23,6 +23,7 @@ import { Sheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { avatar, colors, radius, selectFade, space, unfitOpacity } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatDay, formatDayDate, formatDayMonth, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
@@ -387,6 +388,8 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
  */
 function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>) {
   const run = useRowAction();
+  // The closing decision has its own guard: a removal still in flight would otherwise drop it after the card moved on.
+  const close = useRowAction();
   const { pageSeen, pageTake } = useDecisions();
   const [taking, setTaking] = useState<{ item: string; title: string }>();
   const { card } = entry;
@@ -424,7 +427,7 @@ function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>)
           label: t('manage.inbox.seen'),
           run: () => {
             onDecided();
-            run(() => pageSeen({ placeId: entry.id }), t('manage.inbox.seenDone'));
+            close(() => pageSeen({ placeId: entry.id }), t('manage.inbox.seenDone'));
           },
         }}
       />
@@ -567,7 +570,7 @@ function Gathering({ entry, onDecided, onKeys, wide, locked }: KindProps<'gather
 /** A conversation to read, in a tile: its last messages (`whole`: all of them). Writing is the thread page's. `wait`: there are messages, so their room is held while they load. */
 function Talk({ target, whole, wait }: { target: ThreadTarget; whole?: boolean; wait?: boolean }) {
   const pages = useThreadPages<ThreadPage>(api.threads.adminGet, target);
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const data = pages.first;
   if (!data) return wait ? <Skeleton height={space.xxxl * 2} /> : null;
   if (pages.messages.length === 0) return null;
@@ -677,6 +680,8 @@ function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim
 function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>) {
   const router = useRouter();
   const run = useRowAction();
+  // The closing decision has its own guard: a ban still in flight would otherwise drop it after the card moved on.
+  const close = useRowAction();
   const { resolve } = useDecisions();
   const banUser = useMutation(api.adminContent.banUser);
   const r = entry.card;
@@ -687,7 +692,7 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
   const done = (upheld?: boolean, decision?: { outcome: Outcome; reason?: string }) => {
     if (r.email && !decision) return setDeciding({ upheld });
     onDecided();
-    run(() => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }), decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
+    close(() => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }), decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
   };
   // An invitation: its page while it lasts, its host to ban (an account only), the invitation to call off.
   const g = r.gathering;

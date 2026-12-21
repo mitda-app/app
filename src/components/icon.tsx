@@ -8,6 +8,13 @@ import { colors, iconSize, icons, outlineIcons } from '@/constants/theme';
 // Material Symbols' filled style (expo-symbols' own font package); iOS keeps its default weight.
 const filled = { ios: 'unspecified', android: { name: 'MaterialSymbols_400Regular_Filled', font: MaterialSymbols_400Regular_Filled } } as const;
 
+function useAndroidFontScale() {
+  return useWindowDimensions().fontScale;
+}
+// Only Android reads the window: elsewhere every Icon would re-render on each resize (the web's window) for nothing.
+// The platform is fixed per build, so the hook order never changes.
+const useFontScale = process.env.EXPO_OS === 'android' ? useAndroidFontScale : () => 1;
+
 /**
  * SF Symbol on iOS, Material Symbol on Android/web, from the `icons` map. Decorative unless given a label.
  * @use Every glyph in the app, by its name in the theme's `icons` map: an SF Symbol on iOS, a Material Symbol on Android and web.
@@ -27,7 +34,7 @@ export function Icon({
 }) {
   // Android: the glyph is text and grows with the font scale, so its box does too (else it clips at large text, A37)
   // and the icon keeps its size beside the text it goes with.
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useFontScale();
   if (process.env.EXPO_OS === 'web') {
     // Web: the glyph itself, in the server's HTML, so an icon shows as soon as its font is in (preloaded and declared
     // in src/app/+html.tsx). SymbolView would leave it blank until the app has loaded and fetched the font again.

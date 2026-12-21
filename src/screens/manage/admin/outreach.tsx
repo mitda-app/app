@@ -1,0 +1,75 @@
+// Akquise: winning Places before launch (docs/tech/OUTREACH.md). The data of the list and of an opened Place; what
+// they look like is in outreach-list.tsx, outreach-pane.tsx and outreach-sheets.tsx, which take it as props.
+import { useMutation, useQuery } from 'convex/react';
+import { useEffect, useState } from 'react';
+
+import { api } from '@convex/_generated/api';
+import { MIN } from '@convex/lib/time';
+import { useCity } from '@/hooks/use-city';
+import { firstName, useMe } from '@/hooks/use-me';
+import { useNow } from '@/hooks/use-now';
+import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
+
+import { NotFound } from '../page';
+import { OutreachListView } from './outreach-list';
+import type { Stage } from './outreach-model';
+import { OutreachPaneView } from './outreach-pane';
+import { AdminScreen, ListOrDetail, ListSkeleton, useSelection, type PaneProps } from './panes';
+
+const path = (id: string) => `/manage/admin/outreach/${id}`;
+
+/**
+ * The city's Places and where each stands, live. The clock ticks and is rounded to the minute, so the list, an opened
+ * Place and the row under Mehr send the same `now` and share one subscription.
+ */
+export function useOutreach() {
+  const { slug } = useCity();
+  const now = queryClock(useNow(MIN), MIN);
+  return { now, data: useQuery(api.outreach.list, { citySlug: slug, now }) };
+}
+
+function Pane({ id, done }: PaneProps) {
+  const { data } = useOutreach();
+  const detail = useQuery(api.outreach.detail, { placeId: id });
+  const ensure = useMutation(api.outreach.ensure);
+  const asked = useMutation(api.outreach.asked);
+  const record = useMutation(api.outreach.record);
+  const keep = useMutation(api.outreach.keep);
+  const me = useMe();
+  // The Place's row and its code are made the first time an admin opens it; the detail then arrives with the code.
+  const missing = detail?.code === null;
+  useEffect(() => {
+    if (missing) void ensure({ placeId: id }).catch(() => {}); // a failure leaves the link out and the button off; opening it again tries again
+  }, [missing, id, ensure]);
+
+  const place = data?.places.find((p) => p.placeId === id);
+  if (!data || detail === undefined) return <ListSkeleton rows={4} />;
+  if (!place || !detail) return <NotFound back={t('manage.outreach.title')} onBack={() => done(true)} />;
+  return (
+    <OutreachPaneView
+      place={place}
+      detail={detail}
+      me={firstName(me?.name ?? undefined) ?? '…'}
+      onAsked={(channel) => asked({ placeId: id, channel })}
+      onRecord={(answer) => record({ placeId: id, ...answer })}
+      onKeep={(fields) => keep({ placeId: id, ...fields })}
+    />
+  );
+}
+
+function List({ initial }: { initial?: string }) {
+  const { wide, selected, open, swap, done } = useSelection(initial, path);
+  const { data, now } = useOutreach();
+  const [stage, setStage] = useState<Stage>();
+  return (
+    <AdminScreen title={t('manage.outreach.title')} section="outreach" detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
+      {!data ? <ListSkeleton rows={5} /> : <OutreachListView data={data} stage={stage} onStage={setStage} selected={wide ? selected : undefined} onOpen={open} now={now} />}
+    </AdminScreen>
+  );
+}
+
+/** /manage/admin/outreach (+ /manage/admin/outreach/<placeId>): who stands where, and the Place with its next step. */
+export function AdminOutreach({ selected }: { selected?: string }) {
+  return <ListOrDetail selected={selected} path={path} section="outreach" title={t('manage.outreach.title')} pane={Pane} list={<List initial={selected} />} />;
+}

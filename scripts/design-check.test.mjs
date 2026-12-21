@@ -50,6 +50,8 @@ test('raw values', () => {
   assert.deepEqual(rules(screen(`<View style={{ borderColor: 'white', boxShadow: '0 1px rgba(0,0,0,0.2)' }} />`)), ['raw-color', 'raw-color']);
   assert.deepEqual(rules(screen(`<View style={{ padding: 12, gap: space.md + 2, marginTop: -4, borderRadius: 10 }} />`)), ['raw-space', 'raw-space', 'raw-space', 'raw-radius']);
   assert.deepEqual(rules(screen(`<View style={{ padding: 0, gap: space.md, margin: space.xs * 2, borderRadius: 0 }} />`)), []);
+  assert.deepEqual(rules(screen(`<View style={{ padding: picked ? 12 : 8, gap: picked ? space.md : 4, margin: picked ? 0 : space.sm }} />`)), ['raw-space', 'raw-space']);
+  assert.deepEqual(rules(screen(`<View style={{ paddingTop: (picked ? 0 : top) + space.sm }} />`, 'const top = 1;')), []);
   assert.deepEqual(rules(screen(`<ThemedText style={{ fontSize: 13, fontWeight: '700', lineHeight: 18 }}>Hi</ThemedText>`)), ['raw-type', 'raw-type', 'raw-type']);
   assert.deepEqual(rules(screen(`<View />`, 'const a = withTiming(1, { duration: 250 }); const b = FadeIn.duration(200); const c = withSpring(1, { damping: 12 });')), ['raw-motion', 'raw-motion', 'raw-motion']);
 });

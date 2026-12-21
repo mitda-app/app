@@ -32,6 +32,19 @@ test('the quoted history of a reply is left out', () => {
   assert.deepEqual(blocksOf('<blockquote>Zitat</blockquote>'), [{ kind: 'quote', spans: [{ text: 'Zitat' }] }]);
 });
 
+test('a class or id inside another attribute does not start the history', () => {
+  assert.equal(textOfBlocks(blocksOf('<p data-class="gmail_quote" title="id=divRplyFwdMsg">Ja</p><p>noch was</p>')), 'Ja\nnoch was');
+  assert.equal(textOfBlocks(blocksOf('<p>Text after the last tag> stays <b and loose < signs')), 'Text after the last tag> stays b and loose  signs');
+});
+
+test('blocksOf stays linear on crafted input', () => {
+  for (const html of ['<style'.repeat(13333), '<!--'.repeat(30000), '<a style '.repeat(40000), '<p ' + 'class=x '.repeat(40000), ' '.repeat(100_000) + 'x']) {
+    const at = performance.now();
+    blocksOf(html);
+    assert.ok(performance.now() - at < 500, html.slice(0, 12));
+  }
+});
+
 test('entities', () => {
   assert.equal(decode('&auml;&#252;&#x00DF; &amp; &unknown;'), 'äüß & &unknown;');
 });

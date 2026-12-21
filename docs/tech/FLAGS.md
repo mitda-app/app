@@ -130,7 +130,8 @@ A flag can hold future flips: "on for everyone, Fr 18:00", "back off, So 06:00".
 - a registry entry lacks `owner`, `about` or `expires`, or a non-kill flag says `never`;
 - a flag is past its expiry (the reminder to remove it, with a grace of 14 days);
 - the code reads a key that is not in the registry, or the registry has a key the code never reads;
-- a key in the registry differs from one in the previous release (renamed or removed while builds still read it, see below).
+- a key in the registry differs from one in the previous release (renamed or removed while builds still read it, see below);
+- the registry has a key the saved baseline lacks: run `npm run flags:save` after adding a flag, before `deploy:backend`.
 
 **Removing a flag:** remove the reads and the registry entry, set the row to its final value as `everyone`, and keep the row until `installs` shows no active build below the version that stopped reading it. The check knows those versions.
 

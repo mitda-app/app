@@ -36,7 +36,15 @@ import { mirrorImages } from './mirror';
 import { spotFix } from './schema';
 import { findStockPhoto } from './stock';
 
-type Source = Doc<'sources'> & { details?: number }; // details: the detail reads scheduled in this run (`askDetail`)
+// details: the detail reads scheduled in this run (`askDetail`). fresh: set by a whole read (finder.ingest), which
+// collects its new events here and schedules one photo and one mirror job for all of them (`pictureLater`).
+type Source = Doc<'sources'> & { details?: number; fresh?: { table: 'events'; id: Id<'events'> }[] };
+
+/** The stock photo and image copy of new events: one job each per read, not per event (Convex caps jobs per mutation). */
+export async function pictureLater(ctx: MutationCtx, items: { table: 'events'; id: Id<'events'> }[]) {
+  await findStockPhoto(ctx, items);
+  await mirrorImages(ctx, items);
+}
 type Find = Doc<'finds'>;
 export type Spot = NonNullable<Find['spot']>;
 
@@ -154,8 +162,8 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
   const eventId = await ctx.db.insert('events', like ? { ...doc, ...sharedOf(like) } : { ...doc, origins });
   await markLongRun(ctx, eventId);
   if (description && !like) await translateLater(ctx, eventId);
-  await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
-  await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
+  if (source.fresh) source.fresh.push({ table: 'events', id: eventId });
+  else await pictureLater(ctx, [{ table: 'events', id: eventId }]);
   if (!like) await askDetail(ctx, source, eventId, f, !publish && said === undefined && !description);
   await announce(ctx, 'events', eventId);
   return eventId;
@@ -259,15 +267,21 @@ async function liveDate(ctx: QueryCtx, key: string) {
   return next.find((e) => e.status === 'published' && !e.review) ?? null;
 }
 
-/** After a good read: public, upcoming events the source no longer lists become "Verschwunden". Returns how many, and how many are close. */
-export async function markGone(ctx: MutationCtx, source: Source, at: number) {
+/**
+ * After a good read: public, upcoming events the source no longer lists become "Verschwunden". Returns how many, and how
+ * many are close. `listed`: keys the page still lists but the read did not take in (beyond the finder's window or cap):
+ * not gone. Only finds last seen in the past 60 days are looked at: an older one was asked about back then (finds are
+ * never deleted, so the whole source would grow past any read limit).
+ */
+export async function markGone(ctx: MutationCtx, source: Source, at: number, listed: string[] = []) {
   const mine = await ctx.db
     .query('finds')
-    .withIndex('by_source_key', (q) => q.eq('sourceId', source._id))
+    .withIndex('by_source_seen', (q) => q.eq('sourceId', source._id).gte('seenAt', at - 60 * DAY).lt('seenAt', at))
     .take(2000);
+  const keep = new Set(listed);
   let [gone, urgent] = [0, 0];
   for (const find of mine) {
-    if (find.seenAt >= at || find.ask || find.quiet) continue;
+    if (find.ask || find.quiet || (find.key !== undefined && keep.has(find.key))) continue;
     const event = find.eventId ? await ctx.db.get(find.eventId) : null;
     const place = find.placeId && !find.eventId ? await ctx.db.get(find.placeId) : null;
     // An hour of grace: pages drop what is about to start.
@@ -977,7 +991,8 @@ export const decide = mutation({
           target = other._id;
         } else {
           const places = await allPlaces(ctx, [{ _id: find.cityId }]);
-          const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (find.fact.venue ? (placeByName(find.fact.venue, places) ?? null) : null);
+          // Published places only, as when the fact came in (`takeFact`).
+          const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (find.fact.venue ? (placeByName(find.fact.venue, places.filter((p) => p.status === 'published')) ?? null) : null);
           // Not the same, so it is new: live at once only where the source may publish, else it waits in the events queue.
           const publish = source.auto && complete(source, find.fact, place);
           const eventId = await eventFromFact(ctx, source, find.fact, place, publish, description);

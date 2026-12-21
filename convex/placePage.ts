@@ -14,6 +14,7 @@ import { dayOf } from './lib/pulse';
 import { tryHit } from './lib/rateLimit';
 import { post, threadFor } from './lib/thread';
 import { DAY, MIN } from './lib/time';
+import { imageDoc } from './manage';
 import { placeView } from './places';
 
 /** The outer limit per IP, over all pages: a script does not get far. */
@@ -146,7 +147,7 @@ const wrap = <T>(run: () => T): T => {
 /**
  * Saves the page's settings; what is not sent stays. `null` clears colour, sentence and logo. Everything is live at
  * once, for every Place (owner, 2026-12-15); a new link, sentence or logo of a venue puts the page into our `look` lane.
- * Throws 'bad handle', 'handle taken', 'bad color', 'bad line', 'bad links', 'bad url', 'bad label'.
+ * Throws 'bad handle', 'handle taken', 'bad color', 'bad line', 'bad links', 'bad url', 'bad label', 'bad image'.
  */
 export const save = mutation({
   args: {
@@ -171,7 +172,8 @@ export const save = mutation({
     const pageColor = color ? wrap(() => checkColor(color)) : undefined;
     const pageLine = rawLine === undefined ? place.pageLine : wrap(() => checkLine(rawLine));
     const pageLinks = rawLinks === undefined ? ((place.pageLinks ?? []) as PageLink[]) : wrap(() => checkLinks(rawLinks));
-    const pageLogoId = logoId === undefined ? place.pageLogoId : (logoId ?? undefined);
+    // A new logo goes through the image checks: a picture, fresh, and the old one deleted (manage.ts `imageDoc`).
+    const pageLogoId = logoId === undefined ? place.pageLogoId : (await imageDoc(ctx, { imageId: logoId ?? undefined }, { imageId: place.pageLogoId })).imageId;
     const lead = rawLead === undefined ? undefined : LEADS.find((l) => l === rawLead);
     if (rawLead !== undefined && !lead) throw new ConvexError('bad lead');
     // An admin's own save is looked at already.
@@ -189,7 +191,6 @@ export const save = mutation({
       pageNew: pageNew.length ? pageNew : undefined,
       pageUnseen: pageNew.length ? true : undefined,
     });
-    if (place.pageLogoId && place.pageLogoId !== pageLogoId) await ctx.storage.delete(place.pageLogoId);
     await audit(ctx, access, 'place.page', { organizerId: access.organizer._id, target: place._id, detail: [handle && `@${handle}`, ...fresh].filter(Boolean).join(', ') });
     return { handle: handle ?? place.handle ?? null };
   },

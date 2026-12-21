@@ -72,15 +72,24 @@ function dir() {
   return folder;
 }
 
+/**
+ * Pictures found too big: not fetched again. Without it the file, unused, was swept and downloaded anew every sync.
+ * shortcut: in memory, so a cold start fetches each big one once more; keep it in `store` if that shows in data use.
+ */
+const tooBig = new Set<string>();
+
 /** The picture as a file the widget can read, or nothing (no picture, offline, too big): the card is then type only. */
 async function picture(item: { image: string | null; noImage: boolean }): Promise<string | undefined> {
-  if (!item.image || item.noImage) return undefined;
+  if (!item.image || item.noImage || tooBig.has(item.image)) return undefined;
   try {
     const folder = dir();
     if (!folder) return undefined;
     const file = new File(folder, `${hashString(item.image)}.img`);
     if (!file.exists) await File.downloadFileAsync(item.image, file);
-    return file.size <= MAX_IMAGE_BYTES ? file.uri : undefined;
+    if (file.size <= MAX_IMAGE_BYTES) return file.uri;
+    tooBig.add(item.image);
+    file.delete();
+    return undefined;
   } catch {
     return undefined;
   }

@@ -13,6 +13,8 @@ export type Ref = {
   until: number;
   /** The live surface started for it, once: one the person swiped away is never posted again. */
   activity?: string;
+  /** iOS: the activity's update token, until the server has it (<HeimwegSync /> sends it, again at the next start if that failed). */
+  activityToken?: string;
   /** What the live surface shows, kept from the moment the reminder is set (the home label never leaves the device). Unset on older builds' refs. */
   title?: string;
   home?: string;

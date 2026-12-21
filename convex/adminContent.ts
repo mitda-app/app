@@ -669,7 +669,8 @@ export const venue = query({
     const o = id ? await ctx.db.get(id) : null;
     if (!o) return null;
     const { now } = args;
-    // shortcut: 200 members, 1000 events, 50 deals per place, 200 series; older rows beyond that are not seen.
+    // shortcut: 200 members, the newest 1000 events, 50 deals per place, 200 series; older rows beyond that are not seen
+    // (the "event" date in the timeline then shows the oldest of those 1000).
     const [{ stage, places, deals, waiting }, members, events, series, thread, soon] = await Promise.all([
       venueStage(ctx, o, now),
       ctx.db
@@ -679,6 +680,7 @@ export const venue = query({
       ctx.db
         .query('events')
         .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id))
+        .order('desc')
         .take(1000),
       ctx.db
         .query('eventSeries')

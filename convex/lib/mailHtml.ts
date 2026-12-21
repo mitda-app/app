@@ -3,6 +3,8 @@
 // no styles, scripts, pictures or tracking pixels. The quoted history of a reply is left out.
 import { v } from 'convex/values';
 
+import { replaceComments, replaceElements } from './html.ts';
+
 export type Span = { text: string; b?: boolean; i?: boolean; href?: string };
 export type Block = { kind: 'p' | 'h' | 'li' | 'quote'; spans: Span[]; ordered?: number };
 
@@ -23,7 +25,11 @@ export function decode(s: string) {
   });
 }
 
-const attr = (attrs: string, name: string) => decode(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(attrs)?.slice(2).find((x) => x !== undefined) ?? '');
+/** An attribute's value, read attribute by attribute: `class=` inside another one's value ("data-x", a title) is no class. */
+function attr(attrs: string, name: string) {
+  for (const m of attrs.matchAll(/([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) if (m[1].toLowerCase() === name) return decode(m[2] ?? m[3] ?? m[4] ?? '');
+  return '';
+}
 
 /** Where the quoted history of a reply starts (Gmail, Apple Mail, Outlook, Thunderbird). */
 function startsHistory(tag: string, attrs: string) {
@@ -42,11 +48,17 @@ function safeHref(href: string) {
   return /^(https?:\/\/|mailto:)/i.test(h) && h.length <= 2000 ? h : undefined;
 }
 
+/** Tags and texts. Past the last '>' only texts: no tag closes there, and the tag pattern would rescan it from every '<'. */
+function* tokens(src: string) {
+  const end = src.lastIndexOf('>') + 1;
+  yield* src.slice(0, end).matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)/g);
+  yield* src.slice(end).matchAll(/()()()([^<]+)/g); // the same groups, text only
+}
+
 /** The blocks of a mail's HTML, without its quoted history. */
 export function blocksOf(html: string): Block[] {
-  const src = html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(head|style|script|title|template|svg)\b[\s\S]*?<\/\1\s*>/gi, '');
+  // Linear steps only (lib/html.ts): the HTML is a stranger's.
+  const src = replaceElements(replaceComments(html, ''), /<(head|style|script|title|template|svg)\b[^>]*>/gi, () => '');
   const blocks: Block[] = [];
   let spans: Span[] = [];
   let kind: Block['kind'] = 'p';
@@ -85,7 +97,7 @@ export function blocksOf(html: string): Block[] {
     else spans.push(span);
   };
 
-  for (const m of src.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)/g)) {
+  for (const m of tokens(src)) {
     if (blocks.length >= MAX_BLOCKS) break;
     const [, close, rawTag, attrs = '', text] = m;
     if (text !== undefined) {

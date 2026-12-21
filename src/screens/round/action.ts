@@ -24,24 +24,29 @@ export function useRoundAction() {
     running.current = true;
     setBusy(true);
     setError(undefined);
+    // The try only awaits: the compiler skips a hook with a `finally`, or with a `?.`, `?:` or `||` inside a try.
+    let failed: unknown;
     try {
       await action();
+    } catch (e) {
+      failed = e ?? new Error();
+    }
+    const ok = failed === undefined;
+    if (ok) {
       if (!opts?.quiet) haptic.success();
       if (opts?.done) toast.show(opts.done);
-      return true;
-    } catch (e) {
-      const code = errorCode(e);
+    } else {
+      const code = errorCode(failed);
       if (code === 'no name') router.push('/profile-name' as Href);
       else if (code === 'no age') router.push('/age?from=round' as Href);
       else {
         haptic.error();
         setError(t(`social.rounds.error.${errorKey(code) || 'generic'}`, { defaultValue: t('common.error') }));
       }
-      return false;
-    } finally {
-      running.current = false;
-      setBusy(false);
     }
+    running.current = false;
+    setBusy(false);
+    return ok;
   };
 
   return { run, busy, error };

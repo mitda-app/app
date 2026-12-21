@@ -15,7 +15,7 @@ import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
-import { isOver } from './lib/plan';
+import { isOverEvent } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { NOTE_MAX, ROUND_REASON_DEFAULT, ROUND_REASONS } from './lib/report';
 import { roundLivePayload, type RoundLiveState } from './lib/roundLive';
@@ -36,14 +36,18 @@ const blocked = (a: Doc<'users'>, b: Doc<'users'>) => !!a.crewRemoved?.includes(
 // simply the event page in old ones. Switch to `/r/<id>` once MIN_API_LEVEL leaves those builds behind.
 export const roundUrl = (round: Pick<Doc<'rounds'>, '_id' | 'eventId'>) => `/e/${round.eventId}?round=${round._id}`;
 
-/** Everyone accepted (at most the spots), then up to 50 requests: pending ones never push accepted ones out of the read. */
+/** Open requests a round takes (`join` refuses more), so `membersOf` always reads them all. */
+const PENDING_MAX = 50;
+
+const membersWith = (ctx: QueryCtx, roundId: Id<'rounds'>, status: Doc<'roundMembers'>['status'], n: number) =>
+  ctx.db
+    .query('roundMembers')
+    .withIndex('by_round_status', (q) => q.eq('roundId', roundId).eq('status', status))
+    .take(n);
+
+/** Everyone accepted (at most the spots), then the requests: pending ones never push accepted ones out of the read. */
 export async function membersOf(ctx: QueryCtx, roundId: Id<'rounds'>) {
-  const of = (status: Doc<'roundMembers'>['status'], n: number) =>
-    ctx.db
-      .query('roundMembers')
-      .withIndex('by_round_status', (q) => q.eq('roundId', roundId).eq('status', status))
-      .take(n);
-  return (await Promise.all([of('accepted', ROUND_MAX_SPOTS), of('pending', 50)])).flat();
+  return (await Promise.all([membersWith(ctx, roundId, 'accepted', ROUND_MAX_SPOTS), membersWith(ctx, roundId, 'pending', PENDING_MAX)])).flat();
 }
 
 /** One read per user per call: a round names the same people in several places. */
@@ -231,6 +235,17 @@ export const forEvent = query({
     const age = me ? ageOf(me, Date.now()) : undefined; // the server's clock: a caller's `now` must not pick the age pool
     // 'young': says they are under 14 (`MEET_MIN_AGE`). No rounds; builds that don't know the word show no round either.
     const viewer = !me ? ('guest' as const) : age === undefined ? ('noAge' as const) : tooYoung(me, Date.now()) ? ('young' as const) : ('ready' as const);
+    if (viewer !== 'ready') {
+      // Guests only learn whether there is a round to join: accepted seats only, and stop at the first open one.
+      let hasRounds = false;
+      if (viewer !== 'young')
+        for (const round of all.filter((r) => !r.crewOnly))
+          if ((await membersWith(ctx, round._id, 'accepted', round.spots)).length < round.spots) {
+            hasRounds = true;
+            break;
+          }
+      return { viewer, hasRounds, rounds: [] };
+    }
 
     const rows = await Promise.all(
       all.map(async (round) => {
@@ -240,8 +255,8 @@ export const forEvent = query({
       }),
     );
     // Crew-only rounds are no reason for a stranger to sign up.
-    const hasRounds = viewer !== 'young' && rows.some((r) => r.spotsLeft > 0 && !r.round.crewOnly);
-    if (!me || age === undefined || viewer === 'young') return { viewer, hasRounds, rounds: [] };
+    const hasRounds = rows.some((r) => r.spotsLeft > 0 && !r.round.crewOnly);
+    if (!me || age === undefined) return { viewer, hasRounds, rounds: [] };
     // An event with an age limit the viewer doesn't meet offers them no round to ask (`join` refuses it).
     const fits = !!event && fitsAge(event, age);
 
@@ -400,6 +415,7 @@ export const open = mutation({
       groupSize,
       spots,
       startsAt: event.startsAt,
+      cityId: event.cityId,
       ...(clean?.length ? { tags: clean } : {}),
       ...(crewOnly ? { crewOnly: true } : {}),
     });
@@ -469,10 +485,11 @@ export const meetPlaces = query({
     const event = await ctx.db.get(round.eventId);
     const at = event?.placeId ? await ctx.db.get(event.placeId) : null;
     if (!event || !at) return [];
-    // shortcut: scans up to 500 places of the city; index by area once a city has more.
+    // shortcut: scans up to 500 places of the event's own town (or the city itself), so a bar just over a town line is
+    // missed; index by area once a town has more.
     const all = await ctx.db
       .query('places')
-      .withIndex('by_city_status', (q) => q.eq('cityId', event.cityId).eq('status', 'published'))
+      .withIndex('by_city_status_town', (q) => q.eq('cityId', event.cityId).eq('status', 'published').eq('townId', at.townId))
       .take(500);
     return all
       .filter((p) => p._id !== at._id && isPub(p.categories))
@@ -499,6 +516,8 @@ export const join = mutation({
     if (!fitsAge(event, age)) throw new ConvexError('age');
     if (!crewSees(round, user._id, round.crewOnly ? await crewIds(ctx, user) : new Set(), false)) throw new ConvexError('unknown round');
     if (members.filter((m) => m.status === 'accepted').length >= round.spots) throw new ConvexError('full');
+    // `membersOf` reads 50 requests: more would hide from `leave`, `removeRound` and this very check.
+    if (members.filter((m) => m.status === 'pending').length >= PENDING_MAX) throw new ConvexError('full');
     // Nobody joins a round with someone they removed from their crew (or who removed them): it doesn't exist for them.
     const accepted = members.filter((m) => m.status === 'accepted').map((m) => m.userId);
     if (await clashes(ctx, user, accepted)) throw new ConvexError('unknown round');
@@ -829,9 +848,10 @@ export const mine = query({
     ];
     const out = await Promise.all(
       rows.map(async ({ round, my }) => {
-        if (!round || isOver(round.startsAt, now) || round.adult !== isAdult(age)) return null;
+        if (!round || round.adult !== isAdult(age)) return null;
         const [event, members] = await Promise.all([ctx.db.get(round.eventId), membersOf(ctx, round._id)]);
-        if (!event) return null;
+        // The event's own times, not the round's copy: a festival's second day or a postponed event still counts.
+        if (!event || isOverEvent(event, now)) return null;
         const found = event.placeId ? await ctx.db.get(event.placeId) : null;
         const place = found?.status === 'published' ? found : null;
         const accepted = members.filter((m) => m.status === 'accepted');
@@ -878,17 +898,17 @@ export const around = query({
     const age = me ? ageOf(me, Date.now()) : undefined; // the server's clock picks the pool, as in `forEvent`
     const viewer = !me ? ('guest' as const) : age === undefined ? ('noAge' as const) : tooYoung(me, Date.now()) ? ('young' as const) : ('ready' as const);
     if (!city || viewer === 'young') return { viewer, has: false, rounds: [] };
-    // shortcut: looks at the next 100 rounds of every city and filters; give rounds a city index once there are more.
+    // shortcut: the city's next 100 rounds; paginate if a city's week ever has more.
     const all = await ctx.db
       .query('rounds')
-      .withIndex('by_start', (q) => q.gt('startsAt', now).lt('startsAt', now + AROUND_AHEAD))
+      .withIndex('by_city_start', (q) => q.eq('cityId', city._id).gt('startsAt', now).lt('startsAt', now + AROUND_AHEAD))
       .take(100);
     const get = cached(ctx);
     const open = (
       await Promise.all(
         all.map(async (round) => {
           const event = await get(round.eventId);
-          if (!event || event.status !== 'published' || event.cityId !== city._id) return null;
+          if (!event || event.status !== 'published' || event.cityId !== city._id || event.startsAt <= now) return null;
           const members = await membersOf(ctx, round._id);
           const accepted = members.filter((m) => m.status === 'accepted');
           return accepted.length < round.spots ? { round, event, members, accepted } : null;
@@ -987,15 +1007,51 @@ export const dropYoung = internalMutation({
   },
 });
 
-/** Daily (convex/crons.ts): rounds are gone a day after their event (GDPR minimisation). */
+/**
+ * One-off after 1.83 (rounds gained `cityId` for `around`): sets it on the rounds from before. Safe to run again.
+ * Run: `npx convex run rounds:backfillCity`.
+ */
+export const backfillCity = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const { page, isDone, continueCursor } = await ctx.db.query('rounds').paginate({ cursor: cursor ?? null, numItems: 100 });
+    for (const round of page) {
+      const event = round.cityId ? null : await ctx.db.get(round.eventId);
+      if (event) await ctx.db.patch(round._id, { cityId: event.cityId });
+    }
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.rounds.backfillCity, { cursor: continueCursor });
+  },
+});
+
+/**
+ * Keeps `rounds.startsAt` (the copy behind `by_start`) equal to the event's start. Call it wherever an event's start
+ * changes; `cleanup` repairs the copy too, so a missed call only delays it.
+ */
+export async function syncRoundStarts(ctx: MutationCtx, event: Pick<Doc<'events'>, '_id' | 'startsAt'>) {
+  const rounds = await ctx.db
+    .query('rounds')
+    .withIndex('by_event', (q) => q.eq('eventId', event._id))
+    .take(PER_EVENT);
+  for (const r of rounds) if (r.startsAt !== event.startsAt) await ctx.db.patch(r._id, { startsAt: event.startsAt });
+}
+
+/**
+ * Daily (convex/crons.ts): rounds are gone a day after their event ends (GDPR minimisation). `startsAt` only narrows
+ * the walk: the event's own end decides, so a festival's later days and a postponed event keep their rounds.
+ */
 export const cleanup = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const old = await ctx.db
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const before = Date.now() - DAY;
+    const { page, isDone, continueCursor } = await ctx.db
       .query('rounds')
-      .withIndex('by_start', (q) => q.lt('startsAt', Date.now() - DAY))
-      .take(50);
-    for (const round of old) await removeRound(ctx, round);
-    if (old.length === 50) await ctx.scheduler.runAfter(0, internal.rounds.cleanup, {});
+      .withIndex('by_start', (q) => q.lt('startsAt', before))
+      .paginate({ cursor: cursor ?? null, numItems: 50 });
+    for (const round of page) {
+      const event = await ctx.db.get(round.eventId);
+      if (!event || endOf(event) < before) await removeRound(ctx, round);
+      else if (event.startsAt !== round.startsAt) await ctx.db.patch(round._id, { startsAt: event.startsAt });
+    }
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.rounds.cleanup, { cursor: continueCursor });
   },
 });

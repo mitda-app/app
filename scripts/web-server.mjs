@@ -6,6 +6,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
@@ -68,7 +69,7 @@ async function staticFile(url) {
   return info?.isFile() ? { file, name, size: info.size, mtimeMs: info.mtimeMs } : null;
 }
 
-http
+const server = http
   .createServer(async (req, res) => {
     // Before anything answers: files, pages and the error page all carry them (writeHead keeps headers set here).
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
@@ -105,6 +106,10 @@ http
     res.writeHead(200, { ...headers, 'Content-Length': body ? body.length : found.size, ...(encoding && { 'Content-Encoding': encoding }) });
     if (req.method === 'HEAD') return res.end();
     if (body) return res.end(body);
-    createReadStream(found.file).pipe(res);
+    // pipeline closes the file when the client goes away or the read fails; pipe() would leak it.
+    pipeline(createReadStream(found.file), res, (error) => error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE' && console.error(error));
   })
   .listen(port, () => console.log(`web on :${port}`));
+
+// As PID 1 in the container Node ignores SIGTERM by default: finish open requests, then exit, instead of being killed.
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)).closeIdleConnections());

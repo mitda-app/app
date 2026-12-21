@@ -196,7 +196,8 @@ export const resolve = mutation({
     await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined, name: undefined });
     await clearClaim(ctx, claimKey('report', id));
     await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: [report.reason, upheld && 'upheld', outcome && (report.email ? `mailed: ${outcome}` : outcome)].filter(Boolean).join('; ') });
-    if (upheld) await demote(ctx, user, (await targetOf(ctx, report))?.organizerId, `report ${id}: ${report.reason}`);
+    // The venue stored with the report: the item may be gone by now (deleted after the report).
+    if (upheld) await demote(ctx, user, report.organizerId ?? (await targetOf(ctx, report))?.organizerId, `report ${id}: ${report.reason}`);
   },
 });
 

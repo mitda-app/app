@@ -25,6 +25,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
 import { colors, radius, space, useBrand } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { setOverride, useOverrides } from '@/utils/flags';
@@ -37,7 +38,7 @@ import { ThumbIcon } from '../thumb';
 import { Fact, Facts, Tile } from '../../tile';
 import { SheetHost, useRowAction } from '../actions';
 import { AdminScreen } from '../panes';
-import { diffLine, diffRows, expiry, f, isOff, killRule, ratePercent, shortText, stateText, variantName, verdict, type CityName, type FlagRow, type Results } from './model';
+import { diffLine, diffRows, expiry, f, isOff, killRule, parse, ratePercent, shortText, stateText, variantName, verdict, type CityName, type FlagRow, type Results } from './model';
 
 type Filter = 'all' | 'kill' | 'release' | 'experiment' | 'device';
 type Open = { kind: 'menu' | 'log' | 'result'; key: string } | null;
@@ -53,13 +54,6 @@ const logHref = (key: string) => `/manage/admin/log?target=${encodeURIComponent(
 
 /** A logged change, read back. Anything unreadable is left out of the history. */
 type Logged = { before: FlagRule | null; after: FlagRule | null; via?: 'undo' | 'schedule' };
-const parse = <T,>(detail: string | null): T | null => {
-  try {
-    return detail ? (JSON.parse(detail) as T) : null;
-  } catch {
-    return null;
-  }
-};
 
 /** Runs at most once per tap: a double tap on a tile would stack the editor (a modal page) or the confirm sheet twice. */
 function useOnce() {
@@ -95,7 +89,7 @@ export function AdminFlags() {
   const forced = useOverrides();
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Open>(null);
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const names = new Map(options?.cities.map((c) => [c.slug, c.name]));
   const city: CityName = (slug) => names.get(slug) ?? slug;
 

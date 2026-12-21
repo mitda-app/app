@@ -4,6 +4,7 @@ import { internal } from './_generated/api';
 import { internalAction, internalMutation, mutation, type MutationCtx } from './_generated/server';
 import { emailValue, isBanned } from './lib/bans';
 import { isDisposable } from './lib/disposable';
+import { env } from './lib/env';
 import { checkCode, CODE_TTL_MS, newCode, normalEmail } from './lib/loginCode';
 import { loginMail, render } from './lib/mail';
 import { langOf } from './lib/notify';
@@ -52,7 +53,6 @@ export const send = internalMutation({
     const { subject, mail } = loginMail(code, link, langOf(known && (await ctx.db.get(known.userId))?.lang));
     await countMail(ctx, false);
     await ctx.scheduler.runAfter(0, internal.email.deliver, {
-      apiKey: options.apiKey,
       from,
       to,
       subject,
@@ -75,7 +75,7 @@ async function countMail(ctx: MutationCtx, standIn: boolean) {
 }
 
 const vMail = {
-  apiKey: v.string(),
+  apiKey: v.optional(v.string()), // only in jobs an older backend queued: the key is read from env, never kept in a scheduled job's args
   from: v.string(),
   to: v.array(v.string()),
   subject: v.string(),
@@ -132,10 +132,10 @@ export const redeemCode = mutation({
 export const deliver = internalAction({
   args: vMail,
   handler: async (ctx, args) => {
-    const { apiKey, attempt, maxAttempts, backoffMs, replyTo, ...mail } = args;
+    const { apiKey: queued, attempt, maxAttempts, backoffMs, replyTo, ...mail } = args;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY || queued}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...mail, ...(replyTo ? { reply_to: replyTo } : {}) }),
       signal: AbortSignal.timeout(10_000),
     }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message }));
@@ -145,6 +145,6 @@ export const deliver = internalAction({
     if (attempt + 1 >= maxAttempts || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
       throw new Error(`Resend failed (${res.status}): ${detail}`);
     }
-    await ctx.scheduler.runAfter(backoffMs * 2 ** attempt, internal.email.deliver, { ...args, attempt: attempt + 1 });
+    await ctx.scheduler.runAfter(backoffMs * 2 ** attempt, internal.email.deliver, { ...mail, replyTo, maxAttempts, backoffMs, attempt: attempt + 1 });
   },
 });

@@ -1,5 +1,5 @@
 // Warns before a Convex deploy breaks older app builds: compares the public functions (queries, mutations, actions)
-// of the local convex/ code with convex/api-baseline.json, without deploying.
+// and HTTP routes of the local convex/ code with convex/api-baseline.json, without deploying.
 //   node scripts/api-check.mjs          compare, exit 1 on breaking changes (unless MIN_API_LEVEL was raised)
 //   node scripts/api-check.mjs --save   write the baseline from the current code
 // shortcut: return validators are not compared; add them when clients start relying on `returns`.
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { diffApi } from './api-diff.mjs';
+import { diffApi, diffRoutes } from './api-diff.mjs';
 
 const root = join(import.meta.dirname, '..', 'convex');
 const sourceUrl = pathToFileURL(join(root, 'index.js')).href;
@@ -48,6 +48,7 @@ async function currentApi() {
       banner: { js: `import { createRequire as __cr } from 'node:module'; const require = __cr(${JSON.stringify(sourceUrl)});` },
     });
     const functions = {};
+    const routes = [];
     let minApiLevel;
     for (const entry of entries) {
       const name = entry.replace(/\.(ts|tsx|js)$/, '');
@@ -59,6 +60,8 @@ async function currentApi() {
         throw new Error(`cannot load convex/${entry}: ${e.message}`);
       }
       if (name === 'lib/compat') minApiLevel = mod.MIN_API_LEVEL;
+      // convex/http.ts: released builds and links out there call these paths (a prefix route ends in '/').
+      if (name === 'http' && mod.default?.isRouter) routes.push(...mod.default.getRoutes().map(([path, method]) => `${method} ${path}`));
       for (const [exp, fn] of Object.entries(mod)) {
         if (typeof fn !== 'function' || !fn.isPublic || fn.isHttp) continue;
         const type = fn.isQuery ? 'query' : fn.isMutation ? 'mutation' : 'action';
@@ -66,7 +69,8 @@ async function currentApi() {
       }
     }
     if (!Number.isInteger(minApiLevel)) throw new Error('convex/lib/compat.ts must export an integer MIN_API_LEVEL');
-    return { minApiLevel, functions };
+    if (!routes.length) throw new Error('convex/http.ts must export its httpRouter as default');
+    return { minApiLevel, functions, routes: routes.sort() };
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -89,6 +93,9 @@ if (process.argv.includes('--save')) {
 
 const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
 const { breaking, info } = diffApi(baseline.functions, current.functions);
+const routes = diffRoutes(baseline.routes ?? [], current.routes);
+breaking.push(...routes.breaking);
+info.push(...routes.info);
 for (const line of info) console.log(`  info: ${line}`);
 const allowed = current.minApiLevel > baseline.minApiLevel;
 for (const line of breaking) console.log(`  ${allowed ? 'allowed' : 'BREAKING'}: ${line}`);

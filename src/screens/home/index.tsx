@@ -93,19 +93,24 @@ function HomeStopSheet() {
   const useMyLocation = async () => {
     setError(undefined);
     setLocating(true);
+    // No `throw`, `finally` or `?:` in the try: the compiler skips a component with one.
+    const fail = (message: string) => {
+      haptic.error();
+      setError(message);
+      setLocating(false);
+    };
+    let position: Location.LocationObject;
     try {
       const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error(t('home.locationDenied'));
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const at = { lat: coords.latitude, lng: coords.longitude };
-      const spot = await here({ at, guestToken: guestToken() }).catch(() => null);
-      pick({ name: spot ? label(spot) : t('home.myLocation'), short: spot ? short(spot) : undefined, ...at });
-    } catch (e) {
-      haptic.error();
-      setError(e instanceof Error && e.message === t('home.locationDenied') ? e.message : t('home.locationFailed'));
-    } finally {
-      setLocating(false);
+      if (!granted) return fail(t('home.locationDenied'));
+      position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    } catch {
+      return fail(t('home.locationFailed'));
     }
+    const at = { lat: position.coords.latitude, lng: position.coords.longitude };
+    const spot = await here({ at, guestToken: guestToken() }).catch(() => null);
+    pick({ name: spot ? label(spot) : t('home.myLocation'), short: spot ? short(spot) : undefined, ...at });
+    setLocating(false);
   };
 
   const q = text.trim();
@@ -218,9 +223,8 @@ function Companion({ answer: card, ...props }: Parameters<typeof useHeimweg>[0] 
     } catch (e) {
       haptic.error();
       toast.show(t(errorCode(e) === 'rate limited' ? 'home.companionTooMany' : 'common.error'));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false); // not in a `finally`: the compiler skips a component with one
   };
   return <SwitchRow label={label} hint={hint} value={on} onValueChange={toggle} />;
 }
@@ -421,6 +425,8 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
       onSelect={(value) => (value === 'home' ? router.push({ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }) : choose(value as Moment))}
     />
   );
+  // Apart, not in the JSX: the compiler skips a component with a `?:` in front of an `||`.
+  const footer = [ride ? (ride.live ? t('home.live') : t('home.planned')) : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ');
 
   return (
     // It glides when a block above it comes, goes or grows; the rows an answer adds (reminder, taxi) grow it on a spring.
@@ -448,7 +454,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
           />
         </View>
       ) : null}
-      <Section tiles footer={[ride ? (ride.live ? t('home.live') : t('home.planned')) : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>
+      <Section tiles footer={footer || undefined}>
         {/* The skeleton fades into the answer, and a new answer (another moment, live times) into the old. */}
         <Swap key="answer" id={shownId}>
           {result}

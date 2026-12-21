@@ -14,6 +14,9 @@ test('platformOf: by host, subdomains count, look-alikes do not', () => {
   assert.equal(platformOf('https://notinstagram.com/x'), null);
   assert.equal(platformOf('https://instagram.com.evil.example/x'), null);
   assert.equal(platformOf('weltecho'), null);
+  assert.equal(platformOf('https://instagram.com:x@evil.example/x'), null);
+  assert.equal(platformOf('https://evil.example\\@instagram.com/x'), null);
+  assert.equal(platformOf('https://me@instagram.com/x'), 'instagram');
 });
 
 test('siteName', () => {

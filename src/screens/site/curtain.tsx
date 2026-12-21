@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { useHydrated } from '@/components/motion';
 import { WavingHand } from '@/components/waving-hand';
 import { muteHello, WavingWordmark } from '@/components/waving-wordmark';
 import { siteMotion } from '@/constants/theme';
@@ -15,7 +16,7 @@ import { siteMotion } from '@/constants/theme';
 import { m } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
-const { mark, lift, hand, hold } = siteMotion.curtain;
+const { mark, lift, hand, hold, giveUp } = siteMotion.curtain;
 
 // A page of this document has opened: the next one swaps instead of splashing.
 let opened = false;
@@ -43,22 +44,31 @@ function ontoNav(el: HTMLElement) {
 export function Curtain() {
   // The server and the document's first render: the splash (the same markup, so hydration keeps it).
   const [kind] = useState(() => (opened ? 'swap' : 'splash'));
-  const [play, setPlay] = useState(0);
+  // Still in the server's HTML and while it hydrates; it plays from the first client render.
+  const play = useHydrated() ? 1 : 0;
   // The splash leaving: its wordmark flying onto the nav's (`to`), or, tapped away mid-move, the whole of it fading.
   const [leave, setLeave] = useState<{ to?: string } | null>(null);
   const [gone, setGone] = useState(false);
   const flying = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     opened = true;
-    if (kind === 'splash') {
-      muteHello();
-      // The nav's own wordmark waits out of sight: the splash's lands in its place, and two would show double on the way.
-      if (web) document.documentElement.dataset.splash = '1';
+    if (kind === 'swap') {
+      const done = setTimeout(() => setGone(true), hold + lift);
+      return () => clearTimeout(done);
     }
-    setPlay(1);
-    if (kind !== 'swap') return;
-    const done = setTimeout(() => setGone(true), hold + lift);
-    return () => clearTimeout(done);
+    muteHello();
+    // Reduce Motion: the CSS hides the splash and its mark never lands, so the nav's own must stay in sight.
+    if (!web || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The nav's own wordmark waits out of sight: the splash's lands in its place, and two would show double on the way.
+    const root = document.documentElement;
+    root.dataset.splash = '1';
+    const show = () => delete root.dataset.splash;
+    // The CSS fades the splash after `giveUp` if the hello never plays: the nav's mark comes back with it. Leaving the page shows it too.
+    const late = setTimeout(show, giveUp);
+    return () => {
+      clearTimeout(late);
+      show();
+    };
   }, [kind]);
   useEffect(() => {
     if (!leave) return;

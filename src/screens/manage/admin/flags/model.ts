@@ -20,6 +20,15 @@ export const f = (key: string, options?: Record<string, unknown>): string => t(`
 export * from './rule';
 
 export const variantName = (v: string) => v.toUpperCase();
+
+/** A log entry's `detail`, read back: null when there is none or it is unreadable. */
+export const parse = <T,>(detail: string | null | undefined): T | null => {
+  try {
+    return detail ? (JSON.parse(detail) as T) : null;
+  } catch {
+    return null;
+  }
+};
 const valueWord = (v: FlagValue | undefined, capital = false) =>
   typeof v === 'string' ? variantName(v) : f(v ? (capital ? 'On' : 'on') : capital ? 'Off' : 'off');
 export const join = (items: string[]) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')}${f('who.and')}${items.at(-1)}`);

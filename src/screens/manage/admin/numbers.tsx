@@ -12,6 +12,7 @@ import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, manageLayout, radius, space, touchTarget } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { formatDay, formatDayMonth } from '@/utils/format';
@@ -234,10 +235,6 @@ const versus = (label: string, key: 'yesterday' | 'lastWeek' | 'lastMonth', befo
  */
 export function AdminNumbers() {
   const router = useRouter();
-  // Fixed per mount so the subscriptions aren't recreated every render.
-  const [now] = useState(() => Date.now());
-  const overview = useQuery(api.adminContent.overview, { now });
-  const stats = useQuery(api.redemptions.adminStats, { now });
   // The people numbers move with the clock ("online" is the last 15 minutes of it), so theirs ticks; the last answer
   // stays up while the next one loads.
   const [clock, setClock] = useState(() => queryClock());
@@ -246,6 +243,9 @@ export function AdminNumbers() {
     return () => clearInterval(id);
   }, []);
   const fresh = useQuery(api.pulse.adminStats, { now: clock });
+  // The same rounded clock: they move on with it, and the last answer stays up while the next one loads.
+  const overview = useKept(useQuery(api.adminContent.overview, { now: clock }));
+  const stats = useKept(useQuery(api.redemptions.adminStats, { now: clock }));
   const [pulse, setPulse] = useState(fresh);
   if (fresh && fresh !== pulse) setPulse(fresh);
   // Before the first install is counted every people number is 0: one line says so, and the charts of nothing stay away.

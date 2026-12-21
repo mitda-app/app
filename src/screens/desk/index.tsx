@@ -48,20 +48,20 @@ export function Desk({ children }: { children: ReactNode }) {
   const frame = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<ComponentRef<typeof View>>(null);
   const [first, setFirst] = useState<Pick>();
-  // The list's first entry, once it is there: the right half is never empty.
+  // The list's first entry, kept current as the list changes (a filter, a new day): the right half is never empty.
+  // A list with no entry for a moment (loading) keeps the one before, so the pane does not blank and refill.
   useEffect(() => {
     const el = list.current as unknown as HTMLElement | null;
-    if (!desk || first || !el) return;
+    if (!desk || !el) return;
     const find = () => {
       const found = pickOf(el.querySelector(LINKS)?.getAttribute('href'));
-      if (found) setFirst(found);
-      return !!found;
+      if (found) setFirst((was) => (was?.kind === found.kind && was.id === found.id ? was : found));
     };
-    if (find()) return;
-    const seen = new MutationObserver(() => find() && seen.disconnect());
+    find();
+    const seen = new MutationObserver(find);
     seen.observe(el, { childList: true, subtree: true });
     return () => seen.disconnect();
-  }, [desk, first]);
+  }, [desk]);
   const pick: Pick | undefined = e ? { kind: 'e', id: e } : p ? { kind: 'p', id: p } : first;
   const taken = !!(e || p);
 

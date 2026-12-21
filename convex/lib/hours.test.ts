@@ -95,6 +95,10 @@ test('a public holiday nobody entered hours for: the week is no answer', () => {
   assert.equal(unconfirmed(bar, at(18, 0, 30)), false);
   assert.equal(unconfirmed(bar, at(19, 0, 30)), true);
   assert.equal(unconfirmed(bar, at(19, 19)), false);
+  // Open around the clock: Tuesday's night does not run into the holiday.
+  const always: Hours = { week: Array.from({ length: 7 }, () => [{ from: 0, to: 0 }]) };
+  assert.equal(unconfirmed(always, at(18, 12)), true);
+  assert.equal(unconfirmed(always, at(17, 12)), false);
 });
 
 test('dayRanges: what is known of another day, or nothing', () => {

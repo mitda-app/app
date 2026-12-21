@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { isSemver, ships } from './version-check.mjs';
 
 test('what ships', () => {
-  for (const p of ['src/app/_layout.tsx', 'convex/feed.ts', 'app.json', 'package-lock.json']) assert.ok(ships(p), p);
+  for (const p of ['src/app/_layout.tsx', 'convex/feed.ts', 'app.json', 'package-lock.json', 'scripts/web-server.mjs', 'scripts/lib/serve.mjs']) assert.ok(ships(p), p);
   for (const p of ['docs/tech/RELEASE.md', 'scripts/api-check.mjs', 'graphify-out/graph.json', 'package.json', 'CLAUDE.md', 'app.json.bak']) assert.ok(!ships(p), p);
 });
 

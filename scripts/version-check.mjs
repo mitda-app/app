@@ -2,11 +2,13 @@
 // Fails when app.json and package.json disagree on the version, when it is not semver, or when something that ships
 // changed since the last version bump without a new one.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** Paths whose changes reach users (app, backend, web server, native config). Docs, scripts and the graph do not. */
-const SHIPS = ['src/', 'convex/', 'assets/', 'modules/', 'public/', 'android/', 'app.json', 'app.config.js', 'google-services.json', 'eas.json', 'package-lock.json', 'metro.config.js', 'Dockerfile'];
+/** Paths whose changes reach users (app, backend, web server, native config). Docs, dev scripts and the graph do not. */
+const SHIPS = ['src/', 'convex/', 'assets/', 'modules/', 'public/', 'android/', 'app.json', 'app.config.js', 'google-services.json', 'eas.json', 'package-lock.json', 'metro.config.js', 'Dockerfile',
+  // The scripts the Dockerfile runs or copies into the web image.
+  'scripts/web-server.mjs', 'scripts/lib/serve.mjs', 'scripts/well-known.mjs'];
 export const ships = (path) => SHIPS.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
 export const isSemver = (v) => /^\d+\.\d+\.\d+$/.test(v);
 
@@ -27,7 +29,8 @@ function main() {
   return `${changed.length} shipping file(s) changed since version ${app} (${bump.slice(0, 7)}), e.g. ${changed.slice(0, 3).join(', ')}.\nBump the version in app.json and package.json (semver, docs/tech/RELEASE.md §4).`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: from a symlinked checkout argv[1] keeps the link while import.meta.url is resolved.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const error = main();
   if (error) {
     console.error(`version-check: ${error}`);

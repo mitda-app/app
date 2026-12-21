@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react';
 import Constants from 'expo-constants';
 import { useRouter, type Href } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -43,7 +43,8 @@ const close = (id: string) => closed.set([...closed.get().filter((x) => x !== id
  * loading, null when there is none. One at a time (docs/tech/ANNOUNCEMENTS.md).
  */
 export function useAnnouncement(audience: Audience, enabled = true) {
-  const [now] = useState(() => queryClock(Date.now(), 5 * MIN));
+  // Ticks, so a screen left open picks up one that starts and drops one that ended; 5 minutes apart for one cached answer.
+  const now = queryClock(useNow(5 * MIN, enabled), 5 * MIN);
   const { slug } = useCity();
   const list = useQuery(api.announcements.current, enabled ? { audience, citySlug: slug, version: Constants.expoConfig?.version, now, lang: i18n.locale } : 'skip');
   const gone = useSyncExternalStore(closed.subscribe, closed.get, closed.get);
@@ -138,7 +139,8 @@ export function AnnouncementCard({
   onEdit?: (part: 'art' | 'count' | 'text' | 'link') => void;
 }) {
   const to = a.countdown?.to;
-  const slow = useNow(MIN, to !== undefined);
+  // Always by the minute, countdown or not: the texts switch at their moment and the card goes at `endsAt`.
+  const slow = useNow(MIN, at === undefined);
   const near = to !== undefined && slow < to && to - slow <= HOUR + MIN;
   const quick = useNow(1000, near);
   const now = at ?? (near ? Math.max(quick, slow) : slow);
@@ -189,7 +191,7 @@ export function Announcement({ a, still, org }: { a: Announced & { _id: string }
   const open = (link: string) => {
     const url = org ? venuePath(link, org) : link;
     if (url.startsWith('/')) router.push(url as Href);
-    else void openBrowserAsync(url);
+    else openBrowserAsync(url).catch(() => {});
   };
   return (
     <Appear>

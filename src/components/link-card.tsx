@@ -31,8 +31,9 @@ export type LinkCardData = FunctionReturnType<typeof api.links.forItem>[number] 
  * installed app, else the browser); articles open in the in-app browser, as tickets do.
  */
 export function openLink(link: { url: string; platform: string }) {
-  if (link.platform === 'web') return openBrowserAsync(link.url);
-  return Linking.openURL(link.url);
+  // A link the OS cannot open: nothing happens, rather than an unhandled rejection in the error tracker.
+  if (link.platform === 'web') return openBrowserAsync(link.url).catch(() => undefined);
+  return Linking.openURL(link.url).catch(() => undefined);
 }
 
 /** "@handle auf Instagram": whose post and where. Articles and posts without a handle: the source alone. */
@@ -107,6 +108,8 @@ export function LinkRail(target: { eventId: string } | { placeId: string }) {
   const scrollTo = useContext(DetailScroll);
   const y = useRef<number | undefined>(undefined);
   const [spot, setSpot] = useState(0);
+  // The post that came first stays first once the param is cleared, so the rail doesn't reshuffle under the light.
+  const [lead, setLead] = useState<string>();
   const found = !!focus && !!links?.some((l) => l._id === focus);
   useEffect(() => {
     if (!found) return;
@@ -114,11 +117,13 @@ export function LinkRail(target: { eventId: string } | { placeId: string }) {
     const id = setTimeout(() => {
       if (y.current !== undefined) scrollTo(y.current);
       setSpot((n) => n + 1);
+      setLead(focus);
       router.setParams({ link: undefined });
     }, duration.enter);
     return () => clearTimeout(id);
-  }, [found, scrollTo, router]);
-  const ordered = links && found ? [...links].sort((a, b) => Number(b._id === focus) - Number(a._id === focus)) : links;
+  }, [found, focus, scrollTo, router]);
+  const first = found ? focus : lead;
+  const ordered = links && first ? [...links].sort((a, b) => Number(b._id === first) - Number(a._id === first)) : links;
   return (
     // There with the page it is just there; arriving after it, it fades in and the blocks below glide (MOTION.md "No layout shift").
     <LayoutAnimationConfig skipEntering>

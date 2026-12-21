@@ -30,6 +30,7 @@ import { categoryColor, colors, unfitOpacity, useBrand } from '@/constants/theme
 import { useAge } from '@/hooks/use-age';
 import { useHomeStop } from '@/hooks/use-home';
 import { useNearText } from '@/hooks/use-near';
+import { useNow } from '@/hooks/use-now';
 import { useSeen } from '@/hooks/use-seen';
 import { useShareLink } from '@/hooks/use-share-link';
 import { busyLabel } from '@/hooks/use-tonight';
@@ -151,6 +152,10 @@ export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<Funct
   );
 }
 
+// shortcut: busyLabel reads the clock itself; the `clock` arg only makes the compiler run it again each minute
+// (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
+const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
+
 export function PlaceDetail({ id }: { id: string }) {
   const router = useRouter();
   const startGather = useGatherStart();
@@ -175,6 +180,8 @@ export function PlaceDetail({ id }: { id: string }) {
   // The transit data credit only once the way home can show a connection (a home is set).
   const { home } = useHomeStop();
   useSeen(place?._id);
+  // A moving clock, so "Offen bis 2" and "Heute was los" turn over on a page left open.
+  const clock = useNow();
   // The skeleton fades into the page, never a blink (MOTION.md §3).
   if (!place) {
     return (
@@ -192,15 +199,17 @@ export function PlaceDetail({ id }: { id: string }) {
   const tags = tagKeys(place.tags);
   const awareness = place.awareness ?? [];
   const tint = categoryColor(place.categories).soft;
+  // The house's age lock decides whether you get in: it closes the eyebrow, as on an event ("Club · Drinnen · ab 18").
+  const ages = [place.ageMin != null ? t('feed.age', { age: place.ageMin }) : null, place.ageMax != null ? t('feed.ageMax', { age: place.ageMax }) : null].filter((b): b is string => !!b);
   // Unknown hours never lead the page: then what is on next decides (events come sorted by start).
   const next = place.events[0];
   // One that is simply on has no start to name: "Läuft bis So".
   const nextRun = next && formatRun(next);
-  const lead = place.hours ? hoursLabel(place.hours) : nextRun ? `${t('plans.running')} ${nextRun}` : next ? t('place.next', { when: formatShort(next.startsAt) }) : null;
+  const lead = place.hours ? hoursLabel(place.hours, clock) : nextRun ? `${t('plans.running')} ${nextRun}` : next ? t('place.next', { when: formatShort(next.startsAt) }) : null;
   const gates = place.entrances ?? [];
   // Social proof is a sticker on the picture; a page without one keeps it in the eyebrow.
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
-  const proof = busyLabel(place) ?? (place.proof ? t(`proof.${place.proof}`) : null);
+  const proof = busyAt(place, clock) ?? (place.proof ? t(`proof.${place.proof}`) : null);
 
   const share = () => void shareLink(`/p/${place._id}`, place.name);
   // The quick actions under the title, in their fixed places: Route · Folgen · Website · Teilen, as on an event page.
@@ -263,7 +272,7 @@ export function PlaceDetail({ id }: { id: string }) {
             <PageTitle
               fit
               title={place.name}
-              eyebrow={<DetailEyebrow badge={place.noImage ? proof : null} words={[...categoryWords(place.categories), t(`setting.${place.setting}`)]} />}>
+              eyebrow={<DetailEyebrow badge={place.noImage ? proof : null} words={[...categoryWords(place.categories), t(`setting.${place.setting}`), ...ages]} />}>
               {/* The line that decides: open now (or what is on next), where (a town around the city), how far, how dear. */}
               <DecisionLine parts={[lead, place.town, near, formatPriceLevel(place.priceLevel)]} />
               {/* There with the page it is just there; arriving after it, it fades in and the title block grows on a spring. */}

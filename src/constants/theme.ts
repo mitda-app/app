@@ -430,7 +430,7 @@ export const sitePhone = {
  * word. Every `every` ms the first leaves (`leave` ms, `siteMotion.back`) and comes back as the last, the others moving up, on a spring (`turn` ms, `siteMotion.spring`). `word`: ms between two
  * words of the headline arriving. `phones`: a phone's `width`, the `gap` between two, how much lower the side ones
  * stand (`drop`), the room they get above the fold (`show`), the px of window from which the side ones show (`side`),
- * the px one rises under the pointer (`lift`, over `liftMs`), and the light under them (`glow`, in the accent container's colour).
+ * the px one rises under the pointer (`lift`, over `liftMs`), the light under them (`glow`, in the accent container's colour), and the share of that room (`fade`, %) from which they run out into the canvas, so the fold is no edge.
  */
 export const siteHero = {
   title: { fontFamily: DISPLAY_FONT, fontSize: fluid(34, 5.3, 74, 36), lineHeight: fluid(38, 5.7, 80, 42), letterSpacing: web ? -1.5 : -0.5 },
@@ -438,7 +438,7 @@ export const siteHero = {
   form: 500,
   faces: { size: 0.84, step: 0.64, pad: 0.09, ring: 0.05, gap: 0.16, every: 2400, turn: 750, leave: 280 },
   word: 90,
-  phones: { width: fluid(224, 21, 300, 260), gap: fluid(16, 3, 44, 16), drop: 72, show: fluid(320, 32, 440, 320), side: 900, lift: 14, liftMs: 500, glow: '62% 95% at 50% 100%' },
+  phones: { width: fluid(224, 21, 300, 260), gap: fluid(16, 3, 44, 16), drop: 72, show: fluid(320, 32, 440, 320), side: 900, lift: 14, liftMs: 500, glow: '62% 95% at 50% 100%', fade: 50 },
 } as const;
 
 /**

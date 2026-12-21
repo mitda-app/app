@@ -19,7 +19,7 @@ import { announce } from './follows';
 import { eventChanged } from './changes';
 import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
-import { checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkUrl, labels, newDescription, placeChange, publishState, text } from './lib/manage';
+import { checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkUrl, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { noteOrigins } from './lib/facts';
@@ -351,6 +351,8 @@ export const setDealBlock = mutation({
 type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'categories' | 'setting' | 'priceLevel' | 'tags' | 'description'>> & {
   bookingUrl?: string | null; // null removes; both are for "Reservieren" on a deal (lib/deals.ts publicDeal)
   phone?: string | null;
+  ageMin?: number | null; // the age lock; null clears that end
+  ageMax?: number | null;
   awareness?: string[];
   hours?: NonNullable<Doc<'places'>['hours']> | null;
   image?: Parameters<typeof imageDoc>[1];
@@ -397,6 +399,7 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
     // Live at once (the link only from a venue we no longer review, see above): "Reservieren" on the Place's own deals.
     ...(args.bookingUrl !== undefined && { bookingUrl: checkUrl(args.bookingUrl ?? undefined) }),
     ...(args.phone !== undefined && { phone: checkPhone(args.phone ?? undefined) }),
+    ...placeAges(p, args),
     ...claimed,
     ...(args.image && (await imageDoc(ctx, args.image, p))),
     // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.

@@ -13,7 +13,7 @@ import { countFind } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, imageFor } from './lib/images';
 import { claim } from './lib/awareness';
 import { noteOrigins } from './lib/facts';
-import { checkCoords, checkPhone, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeChange, text } from './lib/manage';
+import { checkCoords, checkPhone, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeAges, placeChange, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { validHours } from './lib/hours';
@@ -401,13 +401,17 @@ export const approveRequest = mutation({
       // lat/lng are optional here too: the admin may correct the pin while checking the claim.
       await ctx.db.patch(place._id, {
         organizerId,
+        picturesOff: undefined, // a no to the picture release was about what we chose; from here its own people choose
         ...(lat !== undefined && { lat }),
         ...(lng !== undefined && { lng }),
       });
       // Deals hang on the place (no organizerId of their own), so they move with it.
-      // shortcut: reads up to 1000 events per status in the city (newest first, so upcoming ones are never cut off) and
-      // filters by place; add a by_place index when cities get big
-      const events = await cityEvents(ctx, place.cityId, 1000, 'desc');
+      // shortcut: the newest 2000 events of the place (upcoming ones are never cut off); page past that
+      const events = await ctx.db
+        .query('events')
+        .withIndex('by_place_start', (q) => q.eq('placeId', place._id))
+        .order('desc')
+        .take(2000);
       await Promise.all(
         events
           .filter((e) => e.placeId === place._id && (!e.organizerId || e.organizerId === house))
@@ -673,22 +677,25 @@ export const organizers = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    // shortcut: the first 200 organizers; counts from one read of up to 5000 memberships and 5000 venue places instead of
-    // two queries per venue. Keep counters on the organizer past that.
-    const [rows, memberships, places] = await Promise.all([
-      ctx.db.query('organizers').order('desc').take(200),
-      ctx.db.query('memberships').take(5000),
-      ctx.db
-        .query('places')
-        .withIndex('by_organizer', (q) => q.gt('organizerId', undefined))
-        .take(5000),
-    ]);
-    const countBy = (list: { organizerId?: Id<'organizers'> }[]) => {
-      const n = new Map<string, number>();
-      for (const x of list) if (x.organizerId) n.set(x.organizerId, (n.get(x.organizerId) ?? 0) + 1);
-      return n;
-    };
-    const [members, owned] = [countBy(memberships), countBy(places)];
+    // shortcut: the newest 200 organizers, two indexed reads each (counts cap at 1000); keep counters on the organizer
+    // past that
+    const rows = await ctx.db.query('organizers').order('desc').take(200);
+    const counts = await Promise.all(
+      rows.map((o) =>
+        Promise.all([
+          ctx.db
+            .query('memberships')
+            .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+            .take(1000),
+          ctx.db
+            .query('places')
+            .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+            .take(1000),
+        ]),
+      ),
+    );
+    const members = new Map(rows.map((o, i) => [o._id, counts[i][0].length]));
+    const owned = new Map(rows.map((o, i) => [o._id, counts[i][1].length]));
     return rows.map((o) => ({
       _id: o._id,
       name: o.name,
@@ -781,7 +788,7 @@ export const updatePlace = mutation({
 export async function patchPlace(
   ctx: MutationCtx,
   user: Doc<'users'>,
-  { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, description: rawDescription, website, bookingUrl, phone, awareness, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; bookingUrl?: string | null; phone?: string | null; awareness?: string[] },
+  { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, description: rawDescription, website, bookingUrl, phone, awareness, ageMin, ageMax, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; bookingUrl?: string | null; phone?: string | null; awareness?: string[]; ageMin?: number | null; ageMax?: number | null },
 ) {
   checkCoords(lat, lng);
   if (hours && !validHours(hours)) throw new ConvexError('bad hours');
@@ -847,6 +854,7 @@ export async function patchPlace(
     // "Reservieren" on the place's deals (lib/deals.ts publicDeal); null removes.
     ...(bookingUrl !== undefined && { bookingUrl: checkUrl(bookingUrl ?? undefined) }),
     ...(phone !== undefined && { phone: checkPhone(phone ?? undefined) }),
+    ...placeAges(place, { ageMin, ageMax }),
     ...(awareness && claim(awareness, [], true)),
   };
   await ctx.db.patch(placeId, patch);

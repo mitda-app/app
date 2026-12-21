@@ -29,6 +29,7 @@ import { ThemedText } from '@/components/themed-text';
 import { categoryColor, colors, control, duration, planCard, space, timelineRow, touchTarget, type } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useInterests } from '@/hooks/use-interests';
+import { useMe } from '@/hooks/use-me';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
 import { useGate } from '@/hooks/use-nudge';
@@ -240,12 +241,11 @@ export function PlansScreen() {
   const tonight = useKept(useQuery(api.feed.list, showPicks ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), showPicks);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = useInterests().ranked;
+  // "Weniger davon" counts here too: a turned-down place, series or kind is never offered as tonight's best.
+  const less = useMe()?.less;
   const best = (tonight ?? [])
-    .map((e) => ({
-      e,
-      score: rank({ ...e, deal: !!e.deal }, { age, interests }).score,
-    }))
-    .filter((x) => x.score > 0)
+    .map((e) => ({ e, ...rank({ ...e, placeId: e.place?._id, deal: !!e.deal }, { age, interests, less }) }))
+    .filter((x) => x.score > 0 && !x.less)
     .sort((a, b) => b.score - a.score)
     .slice(0, STARTER_SHOWN)
     .map(({ e }) => e);

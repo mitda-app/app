@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/skeleton';
 import { SwipeAction } from '@/components/swipe-action';
 import { TipSpot } from '@/components/tip';
 import { useNearText } from '@/hooks/use-near';
+import { useNow } from '@/hooks/use-now';
 import { useShareLink } from '@/hooks/use-share-link';
 import { busyLabel, phaseLabel, useDealState, useLiveLabel } from '@/hooks/use-tonight';
 import { ThemedText } from '@/components/themed-text';
@@ -141,6 +142,10 @@ const mayDiffer = (item: FeedPlace, tz?: string, day?: number) => (hoursLabel(it
 
 /** What a screen reader hears for an event outside the viewer's age: the grey alone says nothing. */
 const unfitLabel = (item: FeedItem, signal?: string[]) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, crewLine(signal), t('feed.ageNoFit')].filter(Boolean).join(', ');
+/** The same for a place with an age lock of its own. */
+const unfitPlaceLabel = (item: FeedPlace, signal?: string[]) => [item.name, crewLine(signal), t('feed.ageNoFit')].filter(Boolean).join(', ');
+/** An age lock in words: "ab 18", "bis 17". */
+const ageWords = (item: { ageMin?: number | null; ageMax?: number | null }) => [item.ageMin != null ? t('feed.age', { age: item.ageMin }) : null, item.ageMax != null ? t('feed.ageMax', { age: item.ageMax }) : null];
 
 type Share = ReturnType<typeof useShareLink>;
 /** Opens the place in the maps app; the pin keeps it exact. */
@@ -299,22 +304,24 @@ function SharedBadges({ item }: { item: Pick<FeedPlace, 'solo' | 'awareness' | '
   );
 }
 
-/** Place card: same frame, no time. The + puts it in the plan tray like an event (the plan then asks "Wann?"). */
+/** Place card: same frame, no time. The + puts it in the plan tray like an event (the plan then asks "Wann?"). Outside the viewer's age it is greyed like an event, its badge saying why. */
 export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: { item: FeedPlace; age: number | undefined; signal?: string[]; reason?: string }) {
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
   const near = useNearText(item);
   const live = useLiveLabel(item);
   const dealState = useDealState(item.deal, item._id);
+  const fits = fitsAge(item, age);
   const actions = placeActions(item, inPlan, share);
   const { onLongPress, menu } = useCardMenu(actions);
   return (
     <>
       <Link href={placeHref(item._id)} asChild>
         <Link.Trigger>
-          <Touchable style={cardSurface} onLongPress={onLongPress}>
+          <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitPlaceLabel(item, signal)}>
             <CardFrame
               zoom
+              dimmed={!fits}
               kind="place"
               id={item._id}
               title={item.name}
@@ -333,8 +340,9 @@ export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: 
                 </ThemedText>
               }
               facts={
-                item.weather || item.solo || item.awareness ? (
+                item.ageMin != null || item.ageMax != null || item.weather || item.solo || item.awareness ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xxs }}>
+                    {ageWords(item).map((age) => (age ? <Badge key={age} label={age} /> : null))}
                     <SharedBadges item={item} />
                   </View>
                 ) : null
@@ -390,7 +398,7 @@ export const PickCard = memo(function PickCard({
   const askWhy = onWhy ? () => onWhy(item, why) : undefined;
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
-  const fits = !event || fitsAge(event, age);
+  const fits = fitsAge(item, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
   const live = useLiveLabel(item);
   const reason = live ?? reasonText(why) ?? proofText(item.proof);
@@ -434,7 +442,7 @@ export const PickCard = memo(function PickCard({
       tier={teaserFor(item.deal, age)?.firstTier}
       signal={signal}
       dimmed={!fits}
-      label={event && !fits ? unfitLabel(event, signal) : undefined}
+      label={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
       onOpen={onOpen && (() => onOpen(why))}
       actions={event ? eventActions(event, inPlan, share, askWhy) : placeActions(item as FeedPlace, inPlan, share, askWhy)}
     />
@@ -574,25 +582,26 @@ export const FeedRow = memo(function FeedRow({
   const event = 'startsAt' in item ? item : null;
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
-  const fits = !event || fitsAge(event, age);
+  const fits = fitsAge(item, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
   const tier = teaserFor(item.deal, age)?.firstTier;
   const facts = event
     ? [
         // Greyed never goes without its reason (docs/tech/AGE.md).
-        !fits && event.ageMin != null ? t('feed.age', { age: event.ageMin }) : null,
-        !fits && event.ageMax != null ? t('feed.ageMax', { age: event.ageMax }) : null,
+        ...(fits ? [] : ageWords(event)),
         formatPrice(event, true),
         near,
         event.isSample ? t('feed.sample') : null,
       ]
-    : [mayDiffer(item as FeedPlace, tz, day), near, item.isFree ? t('feed.free') : null];
+    : [...(fits ? [] : ageWords(item)), mayDiffer(item as FeedPlace, tz, day), near, item.isFree ? t('feed.free') : null];
   // The row's one live label leads its facts ("Heute was los · Gleich los · 5 €"); a greyed row says only why it is grey.
   const live = useLiveLabel(item);
+  // A moving clock, so "Gleich los" turns into "Läuft gerade" on a row left on screen.
+  const clock = useNow();
   const dealState = useDealState(item.deal, event ? event.place?._id : item._id, event ? event.startsAt : day);
   // A long run on a day it is open says how long it still runs, not that it is on: "läuft noch bis 11.1. · 8 €".
   const long = event?.longUntil != null;
-  const state = !event ? null : !long ? phaseLabel(event) : event.runsUntil == null ? t('feed.runsUntil', { date: formatDayMonth(event.longUntil!) }) : null;
+  const state = !event ? null : !long ? phaseLabel(event, clock) : event.runsUntil == null ? t('feed.runsUntil', { date: formatDayMonth(event.longUntil!) }) : null;
   const fact = [fits && live, state, ...facts].filter(Boolean).join(' · ');
   // Large text: the time moves into the text column and the thumbnail goes, so the words keep the width; each line may wrap once.
   const large = useLargeText();
@@ -611,7 +620,7 @@ export const FeedRow = memo(function FeedRow({
         <Touchable
           row
           onLongPress={onLongPress}
-          accessibilityLabel={event && !fits ? unfitLabel(event, signal) : undefined}
+          accessibilityLabel={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
           style={{ ...cardSurface, padding: space.md, paddingRight: space.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }, fits ? null : { opacity: unfitOpacity }]}>

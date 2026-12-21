@@ -73,7 +73,7 @@ export function About() {
     <SitePage curtain>
       <Band tone="poster" style={{ paddingTop: space.lg, gap: space.xxl }}>
         <SiteNav />
-        <CityPhoto>
+        <CityPhoto top>
           <Pitch level={1} enter={0} color={onInk.fg} style={siteShell.type.statement}>
             {t('site.about.title')}
           </Pitch>

@@ -33,16 +33,25 @@ export function UpdateGate({ children }: { children: ReactNode }) {
  * The usual way an old build breaks is a screen that throws (a changed function). That would take the root
  * ErrorBoundary and this gate with it, so a throw below waits here for the answer: once it is in, an old build gets the
  * update screen (the gate above swaps this out) and a current one passes the error on to the root ErrorBoundary.
- * While waiting it shows nothing; the answer comes over the same connection that delivered the error.
+ * While waiting it shows nothing; the answer comes over the same connection that delivered the error. An error that
+ * did not come over it (offline, a render bug) would wait for good: after `WAIT_MS` it goes on to the root anyway.
  */
-class Catch extends Component<{ compat: { min: number } | undefined; children: ReactNode }, { error?: unknown }> {
-  state: { error?: unknown } = {};
+const WAIT_MS = 3000;
+class Catch extends Component<{ compat: { min: number } | undefined; children: ReactNode }, { error?: unknown; waited?: boolean }> {
+  state: { error?: unknown; waited?: boolean } = {};
+  timer?: ReturnType<typeof setTimeout>;
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
+  componentDidCatch() {
+    if (!this.props.compat) this.timer ??= setTimeout(() => this.setState({ waited: true }), WAIT_MS);
+  }
+  componentWillUnmount() {
+    clearTimeout(this.timer);
+  }
   render() {
     if (this.state.error === undefined) return this.props.children;
-    if (this.props.compat) throw this.state.error;
+    if (this.props.compat || this.state.waited) throw this.state.error;
     return null;
   }
 }

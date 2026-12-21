@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { cinestarOf, feedTime, moodsOf, readFeed, type FeedFilm } from './cinema.ts';
+import { aboutOf, cinestarOf, feedTime, moodsOf, readFeed, type FeedFilm } from './cinema.ts';
 
 const TZ = 'Europe/Berlin';
 // A real read of CineStar Chemnitz, 2026-12-20, cut to seven films and six showings each.
@@ -40,6 +40,13 @@ test('films and special screenings are told apart', () => {
   assert.equal(duneShows.length, 6);
   assert.ok(duneShows.every((s) => s.ticketUrl?.startsWith('https://webticketing3.cinestar.de/?cinemaId=47397&movieSessionId=')));
   assert.equal(new Set(showings.map((s) => s.key)).size, showings.length);
+});
+
+test("the film's own text", () => {
+  assert.deepEqual(aboutOf('Paul herrscht.\r\n\r\nNach Herbert.\r\n\r\nQuelle: public insight / warnerbros.de', 'Kurz.'), { about: 'Paul herrscht.\n\nNach Herbert.', aboutBy: 'public insight / warnerbros.de' });
+  assert.deepEqual(aboutOf('<p>Eins</p><p>Zwei<br>drei</p>', null), { about: 'Eins\n\nZwei\ndrei', aboutBy: undefined });
+  assert.deepEqual(aboutOf(null, 'Ein Adventskalender.'), { about: 'Ein Adventskalender.', aboutBy: undefined });
+  assert.deepEqual(aboutOf(undefined, undefined), { about: '', aboutBy: undefined });
 });
 
 test('moods', () => {

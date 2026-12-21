@@ -120,6 +120,10 @@ function MoreDates({ dates, categories }: { dates: { _id: string; startsAt: numb
   );
 }
 
+// shortcut: busyLabel reads the clock itself; the `clock` arg only makes the compiler run it again each minute
+// (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
+const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
+
 function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.events.get>> }) {
   const open = useOpenDetail();
   const inPlan = useInPlan(event._id);
@@ -159,7 +163,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   const tier = deal ? firstTier(deal) : undefined;
   // Social proof is a sticker on the picture; a page without one keeps it in the eyebrow.
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
-  const proof = busyLabel(event) ?? (event.proof ? t(`proof.${event.proof}`) : null);
+  // A moving clock, so the live labels ("Heute was los", "Gleich los") turn over on a page left open.
+  const clock = useNow();
+  const proof = busyAt(event, clock) ?? (event.proof ? t(`proof.${event.proof}`) : null);
   // The age limits decide whether you can go: they close the eyebrow ("Party · Drinnen · ab 18").
   const ages = [event.ageMin != null ? t('feed.age', { age: event.ageMin }) : null, event.ageMax != null ? t('feed.ageMax', { age: event.ageMax }) : null].filter((b): b is string => !!b);
 
@@ -243,7 +249,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
             </>
           }>
           {/* The line that decides: when (the whole range over several days), and what it costs. */}
-          <DecisionLine parts={[live && phaseLabel(event), days ? `${formatShort(event.startsAt)} – ${formatShort(event.endsAt!)}` : event.endsAt && live ? `${formatShort(event.startsAt)} – ${formatTime(event.endsAt)}` : formatShort(event.startsAt), formatPrice(event, true)]} />
+          <DecisionLine parts={[live && phaseLabel(event, clock), days ? `${formatShort(event.startsAt)} – ${formatShort(event.endsAt!)}` : event.endsAt && live ? `${formatShort(event.startsAt)} – ${formatTime(event.endsAt)}` : formatShort(event.startsAt), formatPrice(event, true)]} />
           {/* There with the page it is just there; arriving after it, it fades in and the title block grows on a spring. */}
           <LayoutAnimationConfig skipEntering>
             {signals.events[event._id]?.length ? (

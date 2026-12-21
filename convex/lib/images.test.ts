@@ -3,7 +3,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cleanCrop, cleanImageUrl, fetchableUrl, imageType, MAX_ZOOM } from './images.ts';
+import { cleanCrop, cleanImageUrl, fetchableUrl, imageType, MAX_ZOOM, ownIds } from './images.ts';
+
+test('own picture: upload before the copied link; none at all after a no to the release', () => {
+  assert.deepEqual(ownIds({ imageId: 'up', imageCopyId: 'copy' }, false), ['up', 'copy']);
+  assert.deepEqual(ownIds({ imageCopyId: 'copy' }, false), [undefined, 'copy']);
+  assert.deepEqual(ownIds({ imageId: 'up', imageCopyId: 'copy' }, true), []);
+});
 
 test('image links: https only, trimmed, bounded', () => {
   assert.equal(cleanImageUrl('https://example.com/a.jpg'), 'https://example.com/a.jpg');

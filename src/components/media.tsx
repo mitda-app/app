@@ -272,7 +272,7 @@ export function ProofSticker({ label }: { label: string }) {
 }
 
 /** A link inside text: web, a real `<a>` to a new tab (react-native-web renders a `Text` with `href` so); native, the in-app browser. */
-const link = (href: string) => (process.env.EXPO_OS === 'web' ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener' } } as object) : { onPress: () => openBrowserAsync(href) });
+const link = (href: string) => (process.env.EXPO_OS === 'web' ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener' } } as object) : { onPress: () => void openBrowserAsync(href).catch(() => {}) });
 
 /**
  * Full credit of a stock photo for detail pages: the work links to its page, the licence to its text.

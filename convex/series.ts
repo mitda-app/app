@@ -85,10 +85,10 @@ async function clean(ctx: QueryCtx, organizerId: Id<'organizers'>, a: Input) {
   };
 }
 
-async function clock(ctx: QueryCtx, cityId: Id<'cities'>) {
+async function clock(ctx: QueryCtx, cityId: Id<'cities'>, at?: number) {
   const city = await ctx.db.get(cityId);
   if (!city) throw new ConvexError('no city');
-  const now = Date.now();
+  const now = at ?? Date.now();
   return { tz: city.timezone, now, today: localDate(now, city.timezone) };
 }
 
@@ -175,9 +175,14 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
  */
 async function retire(ctx: MutationCtx, events: Doc<'events'>[]) {
   if (events.length === 0) return;
-  // shortcut: scans open plans (bounded), add a plan_events table when plans grow
+  // A plan's `endsAt` is its latest option's start, so only plans ending at or after the earliest of these can hold one.
   // Locked plans count too (their page still lists the event). Bound hit = unsure = cancel instead of delete.
-  const plans = await ctx.db.query('plans').order('desc').take(PLAN_SCAN);
+  // shortcut: lists have no index by item, so only the newest PLAN_SCAN are searched; past that, cancel instead of delete.
+  const first = Math.min(...events.map((e) => e.startsAt));
+  const plans = await ctx.db
+    .query('plans')
+    .withIndex('by_ends', (q) => q.gte('endsAt', first))
+    .take(PLAN_SCAN);
   const planned = new Set<string>(plans.flatMap((p) => p.eventIds));
   // Saved to a list or with an Offene Runde: cancelled too, so those people hear about it (convex/changes.ts).
   const lists = await ctx.db.query('lists').order('desc').take(PLAN_SCAN);
@@ -232,14 +237,17 @@ export const list = query({
   },
 });
 
-/** One series with its dated events from today on (for "skip" and "only this date"). Null for unknown or foreign ids. */
+/**
+ * One series with its dated events from today on (for "skip" and "only this date"). Null for unknown or foreign ids.
+ * `now`: the client's clock, by the hour (a query's own clock does not move it on); builds without it get the server's.
+ */
 export const get = query({
-  args: { organizerId: v.string(), seriesId: v.string() },
-  handler: async (ctx, { organizerId, seriesId }) => {
+  args: { organizerId: v.string(), seriesId: v.string(), now: v.optional(v.number()) },
+  handler: async (ctx, { organizerId, seriesId, now }) => {
     const access = await gate(ctx, organizerId);
     const series = await find(ctx, access.organizer._id, seriesId);
     if (!series) return null;
-    const { today } = await clock(ctx, series.cityId);
+    const { today } = await clock(ctx, series.cityId, now);
     const events = await upcoming(ctx, series._id, today);
     return {
       series,
@@ -293,18 +301,18 @@ export const materializeOne = internalMutation({
   },
 });
 
-/** Daily (convex/crons.ts): keep every live series 8 weeks ahead. */
+/** Daily (convex/crons.ts): keep every live series 8 weeks ahead. Walks the active series in pages of MAX_ACTIVE. */
 export const materializeAll = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    // shortcut: first 500 active series per run (pending and rejected ones count too); page with a cursor beyond that
-    const active = await ctx.db
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const { page, isDone, continueCursor } = await ctx.db
       .query('eventSeries')
       .withIndex('by_status', (q) => q.eq('status', 'active'))
-      .take(MAX_ACTIVE);
-    const live = active.filter((s) => !s.review);
+      .paginate({ cursor: cursor ?? null, numItems: MAX_ACTIVE });
+    const live = page.filter((s) => !s.review);
     // One scheduled run per series: a broken series fails alone.
     for (const s of live) await ctx.scheduler.runAfter(0, internal.series.materializeOne, { seriesId: s._id });
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.series.materializeAll, { cursor: continueCursor });
     return live.length;
   },
 });

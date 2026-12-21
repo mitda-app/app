@@ -10,6 +10,7 @@ import { env } from './lib/env';
 import { imageFor } from './lib/images';
 import { DEMAND_MIN_PLANS, foundingNumber, PROOF_MIN_PARTNERS, summarize } from './lib/recap';
 import { monthsOf, type ExportRow } from './lib/recapCsv';
+import { MAX_VOTE_ROWS } from './lib/plan';
 import { activated, counted } from './lib/redeem';
 import { DAY, fromWallClock, nightOf } from './lib/time';
 
@@ -17,12 +18,19 @@ import { DAY, fromWallClock, nightOf } from './lib/time';
 const SCAN = 5000;
 const ORGS = 1000;
 const FOLLOWS = 5000;
+const VOTE_PLANS = 200; // shortcut: voters are counted over the city's newest 200 plans of the week; a rollup past that
 
 const announcedAt = () => (env.FEES_ANNOUNCED_AT ? Number(env.FEES_ANNOUNCED_AT) : null);
 
 async function founding(ctx: QueryCtx, org: { _id: Id<'organizers'>; _creationTime: number; cityId: Id<'cities'> }) {
-  const all = await ctx.db.query('organizers').withIndex('by_city', (q) => q.eq('cityId', org.cityId)).take(ORGS);
-  const number = foundingNumber(org, all, announcedAt());
+  const at = announcedAt();
+  if (at !== null && org._creationTime >= at) return null;
+  // Only the venues that came before (and this one) decide the number: later ones neither count nor re-run this.
+  const all = await ctx.db
+    .query('organizers')
+    .withIndex('by_city', (q) => q.eq('cityId', org.cityId).lte('_creationTime', org._creationTime))
+    .take(ORGS);
+  const number = foundingNumber(org, all, at);
   return number === null ? null : { number, since: org._creationTime };
 }
 
@@ -60,13 +68,17 @@ export const forOrganizer = query({
 
     let demand: { plans: number; voters: number } | null = null;
     if (month.groups === 0) {
-      const plans = (await ctx.db.query('plans').withIndex('by_creation_time', (q) => q.gt('_creationTime', now - 7 * DAY)).take(SCAN)).filter(
-        (p) => p.cityId === organizer.cityId,
-      );
+      // The city's plans of the week, newest first, and only their own votes: a vote elsewhere re-runs nothing here.
+      const plans = await ctx.db
+        .query('plans')
+        .withIndex('by_city', (q) => q.eq('cityId', organizer.cityId).gt('_creationTime', now - 7 * DAY))
+        .order('desc')
+        .take(SCAN);
       if (plans.length >= DEMAND_MIN_PLANS) {
-        const ids = new Set(plans.map((p) => p._id as string));
-        const votes = await ctx.db.query('votes').withIndex('by_creation_time', (q) => q.gt('_creationTime', now - 7 * DAY)).take(SCAN * 4);
-        demand = { plans: plans.length, voters: new Set(votes.filter((x) => ids.has(x.planId)).map((x) => x.guestToken)).size };
+        const votes = await Promise.all(
+          plans.slice(0, VOTE_PLANS).map((p) => ctx.db.query('votes').withIndex('by_plan_guest', (q) => q.eq('planId', p._id)).take(MAX_VOTE_ROWS)),
+        );
+        demand = { plans: plans.length, voters: new Set(votes.flat().map((x) => x.guestToken)).size };
       }
     }
 

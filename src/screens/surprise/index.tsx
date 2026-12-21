@@ -313,17 +313,18 @@ export function Surprise() {
       rememberPlan(made);
       haptic.success();
       // Reshuffled while it was being made: that vote is in Pläne, the table has moved on.
-      if (tableKey.current !== key) return;
-      setPlanToken(made);
-      ask(made);
+      if (tableKey.current === key) {
+        setPlanToken(made);
+        ask(made);
+      }
     } catch (e) {
       haptic.error();
       // A toast, as for a row action: the bar is pinned, the status line sits at the end of the list.
       toast.show(t(errorCode(e) === 'rate limited' ? 'plan.tooMany' : 'plan.error'));
-    } finally {
-      sending.current = false;
-      setDeciding(false);
     }
+    // After the catch, not in a `finally`: the compiler skips a component with one.
+    sending.current = false;
+    setDeciding(false);
   };
   const sendMode = (saved: string, i: number, mode: Mode) =>
     setMode({ token: saved, index: i, mode, guestToken: guestToken() }).catch((e) => {

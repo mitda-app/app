@@ -45,6 +45,12 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
   const { wide, selected, open, swap, done } = useSelection(initial, pathOf(view));
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>();
+  // A status is one view's (an event's "draft" is no place's): another view from the address (back, a link) drops it.
+  const [statusView, setStatusView] = useState(view);
+  if (statusView !== view) {
+    setStatusView(view);
+    setStatus(undefined);
+  }
   const [organizerId, setOrganizerId] = useState<Id<'organizers'>>();
   const [flags, setFlags] = useState(NO_FLAGS);
   const [asking, setAsking] = useState(false);

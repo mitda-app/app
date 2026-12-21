@@ -120,14 +120,30 @@ export function checkProgram(raw: Slot[] | undefined, event: { startsAt: number;
     .sort((a, b) => a.startsAt - b.startsAt);
 }
 
+/** An age lock (an event's, a series', a place's): whole years, "from" not above "to"; throws 'bad age'. Ü30 parties exist, so "from" has no low cap. */
+export function checkAges(ageMin: number | undefined, ageMax: number | undefined) {
+  const ok = (n: number | undefined) => n === undefined || (Number.isInteger(n) && n >= 0 && n <= 99);
+  if (!ok(ageMin) || !ok(ageMax) || (ageMin !== undefined && ageMax !== undefined && ageMax < ageMin)) throw new ConvexError('bad age');
+  return { ageMin, ageMax };
+}
+
+/**
+ * A place's age lock after a save (live at once: it only narrows who is shown the place): the sent ends over the
+ * stored ones (null clears one), checked together. Nothing sent: no fields, so the patch leaves it alone.
+ */
+export function placeAges(p: { ageMin?: number; ageMax?: number }, sent: { ageMin?: number | null; ageMax?: number | null }) {
+  if (sent.ageMin === undefined && sent.ageMax === undefined) return {};
+  const end = (x: number | null | undefined, stored: number | undefined) => (x === undefined ? stored : (x ?? undefined));
+  return checkAges(end(sent.ageMin, p.ageMin), end(sent.ageMax, p.ageMax));
+}
+
 /** Checked event fields. Optional keys are always present (undefined = unset), so a patch clears them; `description` only when sent. */
 export function checkEvent(e: EventInput) {
   if (!Number.isSafeInteger(e.startsAt)) throw new ConvexError('bad start');
   if (e.endsAt !== undefined && !(Number.isSafeInteger(e.endsAt) && e.endsAt > e.startsAt)) throw new ConvexError('bad end');
   if (!cents(e.priceMin) || !cents(e.priceMax)) throw new ConvexError('bad price');
   if (e.priceMin !== undefined && e.priceMax !== undefined && e.priceMax < e.priceMin) throw new ConvexError('bad price');
-  if (e.ageMin !== undefined && !(Number.isInteger(e.ageMin) && e.ageMin >= 0 && e.ageMin <= 21)) throw new ConvexError('bad age');
-  if (e.ageMax !== undefined && !(Number.isInteger(e.ageMax) && e.ageMax >= (e.ageMin ?? 0) && e.ageMax <= 99)) throw new ConvexError('bad age');
+  checkAges(e.ageMin, e.ageMax);
   const ticketUrl = checkUrl(e.ticketUrl);
   return {
     title: text(e.title, 2, 120, 'bad title'),

@@ -1,6 +1,6 @@
 import { useMutation } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { Stack } from 'expo-router';
+import { Stack, useIsFocused } from 'expo-router';
 import { use, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { Appear } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 
 import { parseAbout } from './thread/model';
@@ -71,19 +72,26 @@ export function ManageMessages({ org, request, about, title }: { org?: string; r
   const sendForRequest = useMutation(api.threads.sendForRequest);
   const uploadUrl = useMutation(api.manage.generateImageUploadUrl);
   const read = useMutation(api.threads.read);
-  const [now] = useState(() => Date.now());
-  const [attached, setAttached] = useState(() => (org ? parseAbout(about, title) : undefined));
+  const now = useNow();
+  // The tab stays mounted: a later "Frage dazu stellen" comes as new params, and its item replaces the one attached.
+  const asked = `${about}|${title}`;
+  const [attachedFor, setAttachedFor] = useState({ asked, about: org ? parseAbout(about, title) : undefined });
+  if (attachedFor.asked !== asked) setAttachedFor({ asked, about: org ? parseAbout(about, title) : undefined });
+  const attached = attachedFor.about;
+  const detach = () => setAttachedFor((a) => ({ ...a, about: undefined }));
   const draft = useDraft({
     send: (body, photos) => (org ? send({ organizerId: org, body, about: attached, ...(photos.length > 0 && { photos }) }) : sendForRequest({ requestId: request ?? '', body })),
     uploadUrl: org ? () => uploadUrl({ organizerId: org }) : undefined,
-    onSent: () => setAttached(undefined),
+    onSent: detach,
   });
   const data = pages.first;
   const unread = data?.thread?.unread ?? 0;
 
+  // Read only while it is on screen: a message that comes in while another tab is open stays unread.
+  const focused = useIsFocused();
   useEffect(() => {
-    if (org && unread > 0) read({ organizerId: org }).catch(() => {});
-  }, [org, unread, read]);
+    if (focused && org && unread > 0) read({ organizerId: org }).catch(() => {});
+  }, [focused, org, unread, read]);
 
   const choices = openChoices(pages.messages);
 
@@ -98,7 +106,7 @@ export function ManageMessages({ org, request, about, title }: { org?: string; r
           <DraftBar
             draft={draft}
             placeholder={t('manage.threads.venuePlaceholder')}
-            top={attached ? <Attached about={attached} onDetach={() => setAttached(undefined)} /> : undefined}
+            top={attached ? <Attached about={attached} onDetach={detach} /> : undefined}
             above={
 choices.length > 0 && !draft.busy ? <Choices choices={choices} onPick={(c) => void draft.submit(c)} /> : undefined
             }

@@ -20,6 +20,7 @@ import { Segmented } from '@/components/segmented';
 import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { colors, manageLayout, radius, space } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { countText, formatDay, formatDayMonth, formatTime } from '@/utils/format';
 
@@ -216,7 +217,7 @@ export function AdminTalk() {
   const read = useMutation(api.threads.adminRead);
   const { c } = useLocalSearchParams<{ c?: string }>();
   const [filter, setFilter] = useState<Filter>('open');
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const rows = useQuery(api.threads.adminList, { filter });
   // The count on "Offen" while another filter is showing.
   const openRows = useQuery(api.threads.adminList, filter === 'open' ? 'skip' : { filter: 'open' });
@@ -224,7 +225,12 @@ export function AdminTalk() {
   // Another filter fades through; a fast answer shows no skeleton.
   const { shown, pageStyle, skeletonStyle } = useFadeThrough(rows, filter);
 
-  const selected = wide ? (c ?? shown?.[0]?._id) : undefined;
+  // Without `?c=` the desk opens the top conversation and keeps it: a new message from another venue moves the list, and
+  // a chat keyed by whatever is on top would remount and lose the draft.
+  const [first, setFirst] = useState<{ filter: Filter; id: string }>();
+  const pinned = first?.filter === filter && rows?.some((r) => r._id === first.id) ? first.id : undefined;
+  if (wide && !c && rows?.[0] && !pinned) setFirst({ filter, id: rows[0]._id });
+  const selected = wide ? (c ?? pinned ?? shown?.[0]?._id) : undefined;
   const pick = (id: string | undefined) => router.setParams({ c: id });
   const onOpen = (row: Row) => (wide ? pick(row._id) : router.push(threadHref(targetOf(row))));
   const onDone = (row: Row) => void run(() => read({ threadId: row._id, done: true }), t('manage.talk.doneToast'));

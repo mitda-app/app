@@ -195,7 +195,8 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const row = await ownPending(ctx, args.requestId);
     const spot = spotOf(args);
-    const address = row.kind === 'join' ? text(args.address ?? row.address, 5, 200, 'bad address') : row.address;
+    // 2 like `start`'s `where` (a town is enough), or a lead could never be changed.
+    const address = row.kind === 'join' ? text(args.address ?? row.address, 2, 200, 'bad address') : row.address;
     await ctx.db.patch(row._id, {
       ...contactFields(args),
       ...(row.kind === 'join' && {

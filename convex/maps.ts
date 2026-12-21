@@ -81,31 +81,38 @@ const webOf = (raw: string | undefined) => {
 
 // --- 1. Searches ---
 
-/** One search of the chain (`step` into SEARCHES); the last one closes the read and plans the panels. */
+/**
+ * One search of the chain (`step` into SEARCHES); the last one closes the read and plans the panels. A failed search
+ * costs only its own places (`failed` counts them); the read fails only when every search did.
+ */
 export const search = internalAction({
-  args: { sourceId: v.id('sources'), at: v.number(), step: v.number(), count: v.number() },
-  handler: async (ctx, { sourceId, at, step, count }) => {
+  args: { sourceId: v.id('sources'), at: v.number(), step: v.number(), count: v.number(), failed: v.optional(v.number()) },
+  handler: async (ctx, { sourceId, at, step, count, failed = 0 }) => {
     const s = await ctx.runQuery(internal.finder.source, { sourceId });
     if (!s || !s.active) return;
     await ctx.runMutation(internal.finder.working, { sourceId, step: 'search', name: SEARCHES[step], done: step, total: SEARCHES.length });
+    let spots: Spot[] = [];
     try {
       const { items } = await browser<{ items: MapsItem[] }>('/search', { q: SEARCHES[step], lat: s.city.lat, lng: s.city.lng });
-      const spots = items.flatMap((item): Spot[] => {
+      spots = items.flatMap((item): Spot[] => {
         const { label, address, closed } = listItem(item);
         const category = mapsCategory(label);
         // Not our kind of place ("Hotel"), or outside the ground OpenStreetMap covers too.
         if (!category || metersBetween(item, s.city) > OSM_RADIUS) return [];
         return [{ key: item.key, name: item.name.slice(0, 80), lat: item.lat, lng: item.lng, category, ...(address && { address }), ...(closed && { closed }) }];
       });
-      const last = step + 1 >= SEARCHES.length;
-      await ctx.runMutation(internal.maps.ingest, { sourceId, spots, at, count: count + spots.length, last });
-      if (last) await ctx.runMutation(internal.maps.planLookups, { sourceId });
-      else await ctx.scheduler.runAfter(SEARCH_GAP_MS, internal.maps.search, { sourceId, at, step: step + 1, count: count + spots.length });
     } catch (e) {
       console.warn(`maps: "${SEARCHES[step]}" failed`, e);
-      const { code, detail } = errorParts(e);
-      await ctx.runMutation(internal.finder.failed, { sourceId, error: code, detail: [`Suche „${SEARCHES[step]}“`, detail].filter(Boolean).join(': '), at });
+      if (++failed >= SEARCHES.length) {
+        const { code, detail } = errorParts(e);
+        await ctx.runMutation(internal.finder.failed, { sourceId, error: code, detail: [`Suche „${SEARCHES[step]}“`, detail].filter(Boolean).join(': '), at });
+        return;
+      }
     }
+    const last = step + 1 >= SEARCHES.length;
+    await ctx.runMutation(internal.maps.ingest, { sourceId, spots, at, count: count + spots.length, last });
+    if (last) await ctx.runMutation(internal.maps.planLookups, { sourceId });
+    else await ctx.scheduler.runAfter(SEARCH_GAP_MS, internal.maps.search, { sourceId, at, step: step + 1, count: count + spots.length, failed });
   },
 });
 

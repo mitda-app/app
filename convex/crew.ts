@@ -17,7 +17,7 @@ import { hit, tryHit } from './lib/rateLimit';
 import { pushSend } from './lib/send';
 import { blocked, firstName, homeFrom, tooYoung } from './lib/social';
 import { isToken, newToken } from './lib/token';
-import { CITY_TZ, DAY, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
+import { CITY_TZ, DAY, HOUR, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
 import { partRounds } from './rounds';
 import { visitedBy } from './visits';
 
@@ -76,8 +76,7 @@ async function matesOf(ctx: QueryCtx, userId: Id<'users'>) {
  * Nobody who says they are under 14 has a crew or is in one, and a banned account is in nobody's: every crew feature
  * (signals, nights out, crew plans, crew rounds, crew pushes) reads the crew here.
  */
-export async function crewOf(ctx: QueryCtx, me: Doc<'users'>) {
-  const now = Date.now();
+export async function crewOf(ctx: QueryCtx, me: Doc<'users'>, now = Date.now()) {
   if (tooYoung(me, now)) return [];
   const mine = await ctx.db
     .query('plans')
@@ -94,14 +93,15 @@ export async function crewOf(ctx: QueryCtx, me: Doc<'users'>) {
 
   const ids = new Set<Id<'users'>>();
   const [votes, mates, links] = await Promise.all([Promise.all(plans.map((plan) => votesOf(ctx, plan._id))), matesOf(ctx, me._id), linksOf(ctx, me._id)]);
+  // People chosen on purpose first, so the cut below drops a plan's passing voters before them.
+  // The crew link (2026-11-30): they opened mine or I opened theirs.
+  for (const link of links) ids.add(link.mateId);
+  // "Gerne wieder?" after a round (2026-11-29): both said yes = crew, with no plan between them.
+  for (const id of mates) ids.add(id);
   plans.forEach((plan, i) => {
     if (plan.creatorId) ids.add(plan.creatorId);
     for (const vote of votes[i]) if (vote.userId) ids.add(vote.userId);
   });
-  // "Gerne wieder?" after a round (2026-11-29): both said yes = crew, with no plan between them.
-  for (const id of mates) ids.add(id);
-  // The crew link (2026-11-30): they opened mine or I opened theirs.
-  for (const link of links) ids.add(link.mateId);
   ids.delete(me._id);
   const users = await Promise.all([...ids].slice(0, CREW_MAX * 2).map((id) => ctx.db.get(id)));
   return users
@@ -342,18 +342,25 @@ const namesOf = async (ctx: QueryCtx, ids: Id<'users'>[], me: Doc<'users'>) =>
     )
   ).filter(Boolean);
 
+/** `me`'s crew, my night out on `day` and each member's (same order as `members`): read once, shared within `out`. */
+async function outsOf(ctx: QueryCtx, me: Doc<'users'>, day: string, now?: number) {
+  const [members, mine] = await Promise.all([crewOf(ctx, me, now), outRow(ctx, me._id, day)]);
+  return { members, mine, rows: await Promise.all(members.map((m) => outRow(ctx, m._id, day))) };
+}
+type Known = Awaited<ReturnType<typeof outsOf>>;
+
 /**
  * Who of `me`'s crew is out on `day`, by name. Only crew members who left `crewVisible` on. Someone who said "Bin
  * daheim" (`home`) stays only for the people who were out with them; for the rest they are simply no longer out.
  */
-async function othersOut(ctx: QueryCtx, me: Doc<'users'>, day: string) {
-  const [members, mine] = await Promise.all([crewOf(ctx, me), outRow(ctx, me._id, day)]);
+async function othersOut(ctx: QueryCtx, me: Doc<'users'>, day: string, now?: number, known?: Known) {
+  const { members, mine, rows } = known ?? (await outsOf(ctx, me, day, now));
   const others = (
     await Promise.all(
       members
-        .filter((m) => firstName(m.name) && m.crewVisible !== false)
-        .map(async (member) => {
-          const row = await outRow(ctx, member._id, day);
+        .map((member, i) => [member, rows[i]] as const)
+        .filter(([m]) => firstName(m.name) && m.crewVisible !== false)
+        .map(async ([member, row]) => {
           if (!row) return null;
           const iJoined = row.joined.includes(me._id);
           const home = await homeRow(ctx, member._id, day);
@@ -373,9 +380,9 @@ async function othersOut(ctx: QueryCtx, me: Doc<'users'>, day: string) {
  * The crew `me` is out with on `day`: who said "Bin dabei" to my night out, and whose night out I said it to. Only
  * people still in my crew. "Bin daheim" goes to them (convex/home.ts).
  */
-export async function crewWith(ctx: QueryCtx, me: Doc<'users'>, day: string) {
-  const [members, mine] = await Promise.all([crewOf(ctx, me), outRow(ctx, me._id, day)]);
-  const theirs = await Promise.all(members.map(async (m) => ((await outRow(ctx, m._id, day))?.joined.includes(me._id) ? m._id : null)));
+export async function crewWith(ctx: QueryCtx, me: Doc<'users'>, day: string, now?: number, known?: Known) {
+  const { members, mine, rows } = known ?? (await outsOf(ctx, me, day, now));
+  const theirs = members.map((m, i) => (rows[i]?.joined.includes(me._id) ? m._id : null));
   const crew = new Set<string>(members.map((m) => m._id));
   return [...new Set([...(mine?.joined ?? []).filter((id) => crew.has(id)), ...theirs.filter((id) => id !== null)])];
 }
@@ -395,9 +402,12 @@ export const out = query({
   args: { now: v.optional(v.number()) }, // the client's clock; older builds send none
   handler: async (ctx, { now }) => {
     const me = await optionalUser(ctx);
-    if (!me || tooYoung(me, Date.now())) return null;
+    if (!me || tooYoung(me, now ?? Date.now())) return null;
     const day = tonight(now);
-    const [mine, others, home, withIds, crew] = await Promise.all([outRow(ctx, me._id, day), othersOut(ctx, me, day), homeRow(ctx, me._id, day), crewWith(ctx, me, day), crewOf(ctx, me)]);
+    // The crew and every night out read once, for all three below.
+    const [known, home] = await Promise.all([outsOf(ctx, me, day, now), homeRow(ctx, me._id, day)]);
+    const { members: crew, mine } = known;
+    const [others, withIds] = await Promise.all([othersOut(ctx, me, day, now, known), crewWith(ctx, me, day, now, known)]);
     // The evening that decides when "Bin daheim" leads: mine, else the first one I joined.
     const eventId = mine?.eventId ?? others.find((o) => o.iJoined && o.event)?.event?._id;
     const event = eventId ? await ctx.db.get(eventId) : null;
@@ -424,15 +434,19 @@ export const setOut = mutation({
     const me = await requireCrew(ctx);
     const day = tonight();
     const row = await outRow(ctx, me._id, day);
-    const crew = await crewOf(ctx, me);
-    // Every change, also off and a new place: the crew's widgets show it at once (`pushWidget`). Silent, so no limit.
-    if (crew.length) await ctx.scheduler.runAfter(0, internal.crew.pushWidget, { userIds: crew.map((u) => u._id) });
-    if (!on) {
-      if (row) await ctx.db.delete(row._id);
-      return null;
-    }
+    // Nothing changed: no write, no widget push.
+    if (on ? row?.eventId === eventId && !!row : !row) return null;
     const event = eventId ? await eventLine(ctx, eventId) : null;
     if (eventId && !event) throw new ConvexError('unknown event');
+    // Each change wakes every crew member's phone (`pushWidget`): a tap every two minutes is plenty.
+    await hit(ctx, `crewSet:${me._id}`, 30, HOUR);
+    const crew = await crewOf(ctx, me);
+    // Every change, also off and a new place: the crew's widgets show it at once.
+    if (crew.length) await ctx.scheduler.runAfter(0, internal.crew.pushWidget, { userIds: crew.map((u) => u._id) });
+    if (!on) {
+      await ctx.db.delete(row!._id);
+      return null;
+    }
     if (row) {
       await ctx.db.patch(row._id, { eventId: event?._id });
       return null;
@@ -478,7 +492,7 @@ export const upcoming = query({
     if (!me) return [];
     const get = cached(ctx); // members share plans, rounds and events: each is read once
     // shortcut: reads every visible member's newest votes, plans and rounds on each run; fine for crews of ~50.
-    const members = (await crewOf(ctx, me)).filter((m) => firstName(m.name) && m.crewVisible !== false);
+    const members = (await crewOf(ctx, me, now)).filter((m) => firstName(m.name) && m.crewVisible !== false);
     const perMember = await Promise.all(
       members.map(async (member) => {
         const [made, votes, hosted, joined] = await Promise.all([
@@ -659,7 +673,9 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
 // 30 minutes behind), so while anyone is out the push repeats every 15 (`widgetBeat`).
 const WIDGET_NAMES = 6; // the widget shows four faces and three lines; APNs takes 4 KB
 const BEAT_ROWS = 500;
-const CHUNK = 50;
+// One crew read is ~650 docs: a few people per query, and nights out read a page per query, stay inside one transaction.
+const CHUNK = 5;
+const BEAT_PAGE = 10;
 
 /** Per person: their phones and who of their crew is out tonight. Builds without a handler for it ignore the push. */
 export const widgetStates = internalQuery({
@@ -677,7 +693,7 @@ export const widgetStates = internalQuery({
         const me = tokens.length ? await ctx.db.get(userId) : null;
         if (!me) return null;
         // Someone home is no longer out, also for the people who were with them.
-        const out = (await othersOut(ctx, me, day)).filter((o) => o.home === null).slice(0, WIDGET_NAMES).map((o) => ({ name: o.name, title: o.event?.title, startsAt: o.event?.startsAt }));
+        const out = (await othersOut(ctx, me, day, now)).filter((o) => o.home === null).slice(0, WIDGET_NAMES).map((o) => ({ name: o.name, title: o.event?.title, startsAt: o.event?.startsAt }));
         return { tokens: tokens.map((t) => t.token), out };
       }),
     );
@@ -685,24 +701,24 @@ export const widgetStates = internalQuery({
   },
 });
 
-/** The crew of everyone who is out tonight: the people whose widget says so. */
+/** The crew of everyone who is out tonight, one page of nights out per call: the people whose widget says so. */
 export const widgetTargets = internalQuery({
-  args: { now: v.number() },
-  handler: async (ctx, { now }) => {
+  args: { now: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { now, cursor }) => {
     // shortcut: reads each person's crew (their newest plans and votes) on every beat; keep a crew table once
     // hundreds are out on one night.
-    const rows = await ctx.db
+    const page = await ctx.db
       .query('crewOut')
       .withIndex('by_day', (q) => q.eq('day', tonight(now)))
-      .take(BEAT_ROWS);
+      .paginate({ numItems: BEAT_PAGE, cursor: cursor ?? null });
     const ids = new Set<Id<'users'>>();
     await Promise.all(
-      rows.map(async (row) => {
+      page.page.map(async (row) => {
         const user = await ctx.db.get(row.userId);
-        for (const mate of user ? await crewOf(ctx, user) : []) ids.add(mate._id);
+        for (const mate of user ? await crewOf(ctx, user, now) : []) ids.add(mate._id);
       }),
     );
-    return [...ids];
+    return { ids: [...ids], cursor: page.continueCursor, done: page.isDone };
   },
 });
 
@@ -710,15 +726,16 @@ export const widgetTargets = internalQuery({
 export const pushWidget = internalAction({
   args: { userIds: v.array(v.id('users')) },
   handler: async (ctx, { userIds }): Promise<void> => {
-    try {
-      const now = Date.now();
-      for (let i = 0; i < userIds.length; i += CHUNK) {
+    const now = Date.now();
+    for (let i = 0; i < userIds.length; i += CHUNK) {
+      // A chunk that fails leaves the others' widgets current.
+      try {
         const states = await ctx.runQuery(internal.crew.widgetStates, { userIds: userIds.slice(i, i + CHUNK), now });
         const dead = await pushSend(ctx, states.flatMap((s) => s.tokens.map((to) => ({ to, data: { type: 'crew', out: JSON.stringify(s.out) }, _contentAvailable: true, priority: 'high' }))));
         if (dead.length) await ctx.runMutation(internal.notify.dropTokens, { tokens: dead });
+      } catch (e) {
+        console.error('crew.pushWidget failed', e);
       }
-    } catch (e) {
-      console.error('crew.pushWidget failed', e);
     }
   },
 });
@@ -727,7 +744,15 @@ export const pushWidget = internalAction({
 export const widgetBeat = internalAction({
   args: {},
   handler: async (ctx): Promise<void> => {
-    const userIds = await ctx.runQuery(internal.crew.widgetTargets, { now: Date.now() });
-    if (userIds.length) await ctx.runAction(internal.crew.pushWidget, { userIds });
+    const now = Date.now();
+    const ids = new Set<Id<'users'>>();
+    let cursor: string | null = null;
+    for (let read = 0; read < BEAT_ROWS; read += BEAT_PAGE) {
+      const page: { ids: Id<'users'>[]; cursor: string; done: boolean } = await ctx.runQuery(internal.crew.widgetTargets, { now, cursor });
+      for (const id of page.ids) ids.add(id);
+      if (page.done) break;
+      cursor = page.cursor;
+    }
+    if (ids.size) await ctx.runAction(internal.crew.pushWidget, { userIds: [...ids] });
   },
 });

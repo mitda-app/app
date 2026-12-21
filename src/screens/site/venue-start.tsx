@@ -29,9 +29,10 @@ import { Band, CONTACT, SiteLink, SiteNav, SitePage } from './shell';
 import { Pill, pillWidth } from './venue-search';
 
 type Listing = FunctionReturnType<typeof api.requests.lookup>[number];
+type IconName = Parameters<typeof Icon>[0]['name'];
 const k = (key: string, vars?: object) => t(`site.venues.start.${key}`, vars);
 
-const SERVER: Record<string, string> = {
+export const SERVER: Record<string, string> = {
   'bad email': 'auth.errorEmail',
   'disposable email': 'auth.errorDisposable',
   'rate limited': 'auth.errorTooMany',
@@ -40,7 +41,7 @@ const SERVER: Record<string, string> = {
 };
 const THUMB = control.lg + space.lg;
 // One card on this page: this corner, and a picture inside it follows the corner at the card's padding.
-const CARD = { borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: onPoster.card, boxShadow: shadow.floating } as const;
+export const CARD = { borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: onPoster.card, boxShadow: shadow.floating } as const;
 const STEPS = ['find', 'ask', 'wait'] as const;
 const PAUSE = 250; // ms after the last key before the name is looked up
 
@@ -115,14 +116,14 @@ export function VenueStart() {
 }
 
 /** Where the venue is and what comes after: the flow's three steps, the same card on every step. */
-function Way({ at }: { at: number }) {
+export function Way({ at, steps = STEPS.map((key) => k(`way.${key}`)) }: { at: number; /** Another flow's own steps (/claim). */ steps?: readonly string[] }) {
   return (
     <View style={[CARD, { gap: space.md, padding: space.lg }]}>
       <ThemedText variant="subhead" accessibilityRole="header" aria-level={2} style={[brandBodyBold, { color: onPoster.secondaryLabel }]}>
         {k('way.title')}
       </ThemedText>
-      {STEPS.map((key, i) => (
-        <View key={key} {...(i === at ? ({ 'aria-current': 'step' } as object) : null)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      {steps.map((label, i) => (
+        <View key={i} {...(i === at ? ({ 'aria-current': 'step' } as object) : null)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View style={{ width: control.sm, height: control.sm, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: onPoster.fill }}>
             {i < at ? (
               <Icon name="checked" size="body" color={onPoster.label} />
@@ -132,7 +133,7 @@ function Way({ at }: { at: number }) {
               </ThemedText>
             )}
           </View>
-          <ThemedText style={[i === at ? brandBodyBold : brandBody, { flex: 1, color: i === at ? onPoster.label : onPoster.secondaryLabel }]}>{k(`way.${key}`)}</ThemedText>
+          <ThemedText style={[i === at ? brandBodyBold : brandBody, { flex: 1, color: i === at ? onPoster.label : onPoster.secondaryLabel }]}>{label}</ThemedText>
         </View>
       ))}
     </View>
@@ -140,7 +141,7 @@ function Way({ at }: { at: number }) {
 }
 
 /** One step: its question as the page's headline, then what answers it. Steps fade through each other (`Appear`). */
-function Step({ title, children }: { title: string; children: ReactNode }) {
+export function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Appear style={{ gap: space.xl }}>
       <ThemedText variant="display" accessibilityRole="header" aria-level={1} accessibilityLiveRegion="polite" style={[siteType.pitch, { color: onPoster.label }]}>
@@ -152,12 +153,12 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Note({ children }: { children: ReactNode }) {
+export function Note({ children }: { children: ReactNode }) {
   return <ThemedText style={[brandBody, { color: onPoster.secondaryLabel }]}>{children}</ThemedText>;
 }
 
 /** A quiet second action under a step ("Anderen Place suchen"). */
-function Plain({ label, onPress }: { label: string; onPress: () => void }) {
+export function Plain({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Touchable accessibilityRole="button" onPress={onPress} style={{ alignSelf: 'flex-start', minHeight: control.md, justifyContent: 'center' }}>
       <ThemedText variant="label" style={[brandBodyBold, { color: onPoster.label, textDecorationLine: 'underline' }]}>
@@ -168,21 +169,21 @@ function Plain({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 /** The Place's picture, or the store sign where it has none. */
-function Thumb({ image, alt, fresh }: { image?: string | null; alt: string; fresh?: boolean }) {
+function Thumb({ image, alt, fresh, icon }: { image?: string | null; alt: string; fresh?: boolean; icon?: IconName }) {
   return image ? (
     <SiteImg source={{ uri: image }} alt={alt} size={[THUMB, THUMB]} style={{ width: THUMB, height: THUMB, borderRadius: radius.xl }} />
   ) : (
     <View style={{ width: THUMB, height: THUMB, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: onPoster.fill }}>
-      <Icon name={fresh ? 'add' : 'store'} size="body" color={onPoster.label} />
+      <Icon name={icon ?? (fresh ? 'add' : 'store')} size="body" color={onPoster.label} />
     </View>
   );
 }
 
 /** A Place in one line: picture, name, where. The same in the list and on its card. */
-function Line({ title, sub, image, fresh, lines }: { title: string; sub: string; image?: string | null; fresh?: boolean; lines?: number }) {
+export function Line({ title, sub, image, fresh, icon, lines }: { title: string; sub: string; image?: string | null; fresh?: boolean; /** The tile's glyph while there is no picture; default the store sign. */ icon?: IconName; lines?: number }) {
   return (
     <>
-      <Thumb image={image} alt="" fresh={fresh} />
+      <Thumb image={image} alt="" fresh={fresh} icon={icon} />
       <View style={{ flex: 1, gap: space.xxs }}>
         <ThemedText numberOfLines={lines} style={[brandBodyBold, { color: onPoster.label }]}>
           {title}
@@ -211,7 +212,7 @@ function Row({ onPress, ...line }: { title: string; sub: string; image?: string 
   );
 }
 
-const GAP_ICONS = { hours: 'time', picture: 'image', description: 'edit' } as const;
+export const GAP_ICONS = { hours: 'time', picture: 'image', description: 'edit' } as const;
 
 /** The listing as guests see it, and what they miss on it: the reason to take it over, shown instead of claimed. */
 function Entry({ place }: { place: Listing }) {
@@ -362,7 +363,7 @@ function Sent({ id, email }: { id: string | null; email: string }) {
 }
 
 /** A labelled field of the flow: the pill without a button, so every field on these pages is one shape. */
-function Field({ label, error, ...input }: TextInputProps & { label: string; error?: string }) {
+export function Field({ label, error, ...input }: TextInputProps & { label: string; error?: string }) {
   return (
     <View style={{ gap: space.xs }}>
       <ThemedText variant="subhead" style={[brandBodyBold, { color: onPoster.label }]}>

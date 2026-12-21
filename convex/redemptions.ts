@@ -128,13 +128,18 @@ async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, place: Doc<'places'>
 }
 
 // A trial takes nothing out of the venue's total: its team trying the flow must not use up the guests' spots.
-const capRows = async (ctx: QueryCtx, dealId: Id<'deals'>, cap: Limit, night: string) =>
-  (
-    await ctx.db
-      .query('redemptions')
-      .withIndex('by_deal_day', (q) => q.eq('dealId', dealId).gte('day', periodStart(cap.period, night)))
-      .take(LIMIT_SCAN)
-  ).filter((r) => !r.trial);
+// null: the period holds more rows than one read takes, so the deal counts as sold out rather than oversold.
+// shortcut: a cap above LIMIT_SCAN closes early; keep a counter row per deal and period when a venue sets one that high.
+async function capRows(ctx: QueryCtx, dealId: Id<'deals'>, cap: Limit, night: string) {
+  const rows = await ctx.db
+    .query('redemptions')
+    .withIndex('by_deal_day', (q) => q.eq('dealId', dealId).gte('day', periodStart(cap.period, night)))
+    .take(LIMIT_SCAN);
+  return rows.length === LIMIT_SCAN ? null : rows.filter((r) => !r.trial);
+}
+
+/** Spots left under the cap; null without one. */
+const spotsLeft = (cap: Limit | undefined, rows: Row[] | null, now: number) => (cap ? (rows ? Math.max(0, cap.count - used(rows, now)) : 0) : null);
 
 /** Where a guest stands with a deal: the open claim or live activation, spots left, and when they may claim again. */
 function standing(rows: Awaited<ReturnType<typeof limitRows>>, now: number, night: string) {
@@ -145,7 +150,7 @@ function standing(rows: Awaited<ReturnType<typeof limitRows>>, now: number, nigh
     open: open ?? null,
     // The night the guest may claim again ('' = never, 'ever'): the later of the per-guest limit and the blocker.
     again: limitAgain === '' || rows.blocked === null ? limitAgain : limitAgain === null || rows.blocked > limitAgain ? rows.blocked : limitAgain,
-    left: rows.cap ? Math.max(0, rows.cap.count - used(rows.all, now)) : null,
+    left: spotsLeft(rows.cap, rows.all, now),
   };
 }
 
@@ -249,7 +254,8 @@ export const activate = mutation({
     // Kill switch (docs/tech/FLAGS.md): off, every build gets the error it already shows for a deal that is gone.
     if (!live(deal, place) || !(await flagOn(ctx, 'dealClaims'))) throw new ConvexError('deal unavailable');
     if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
-    // Rate-limited apart from claims: a guest can't probe positions to find the venue's edge.
+    // Rate-limited apart from claims. A 'too far' throw rolls the count back: older builds need it as a throw, and the
+    // venue's edge is no secret (`get` sends the position and radius), so probing it gains nothing.
     await hit(ctx, 'activate:' + r.userId, 20, HOUR);
     const verdict = locationVerdict(place, { lat, lng, accuracy, timestamp, mocked, platform }, now);
     const event = { userId: r.userId, deviceKey: r.deviceKey, placeId: place._id };
@@ -285,7 +291,7 @@ export const forDeal = query({
     const night = nightOf(now, city.timezone);
     if (!userId) {
       const cap = dealCap(deal);
-      return { left: cap ? Math.max(0, cap.count - used(await capRows(ctx, dealId, cap, night), now)) : null, open: null, again: null };
+      return { left: spotsLeft(cap, cap ? await capRows(ctx, dealId, cap, night) : [], now), open: null, again: null };
     }
     const s = standing(await limitRows(ctx, deal, place, userId, night), now, night);
     return { left: s.left, again: s.again, open: s.open && { _id: s.open._id, activated: activated(s.open) } };

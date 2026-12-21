@@ -65,3 +65,13 @@ export function diffApi(baseline, current) {
   for (const id of Object.keys(current)) if (!baseline[id]) info.push(`${id}: new ${current[id].type}`);
   return { breaking: all, info };
 }
+
+/** HTTP routes as 'METHOD /path': one gone (removed, renamed or method changed) breaks the callers out there. */
+export function diffRoutes(baseline, current) {
+  const now = new Set(current);
+  const before = new Set(baseline);
+  return {
+    breaking: baseline.filter((r) => !now.has(r)).map((r) => `http ${r}: route removed, renamed or method changed`),
+    info: current.filter((r) => !before.has(r)).map((r) => `http ${r}: new route`),
+  };
+}

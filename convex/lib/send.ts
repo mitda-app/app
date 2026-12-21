@@ -77,7 +77,6 @@ export async function mailTo(
 ) {
   if (!env.RESEND_API_KEY) return;
   await ctx.scheduler.runAfter(0, internal.email.out, {
-    apiKey: env.RESEND_API_KEY,
     from: env.AUTH_EMAIL_FROM,
     to: [to],
     subject,

@@ -2,7 +2,7 @@
 // device, and a browser forgets (cleared storage, another in-app browser). `/v/<token>#k=<key>` brings the rights back.
 import { useMutation } from 'convex/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -29,9 +29,8 @@ export function useClaim(token: string) {
   const toast = useToast();
   const router = useRouter();
   const fromRoute = useLocalSearchParams<{ '#'?: string }>()['#'];
-  useEffect(() => {
-    const key = /^k=([\w-]{16,64})$/.exec(fromRoute || (web ? window.location.hash.slice(1) : ''))?.[1];
-    if (!key) return;
+  // Once per key: a second run for a new `claim`, `router` or `toast` would only repeat the toast.
+  const claimKey = useEffectEvent((key: string) => {
     // Out of the router's state and out of the address bar, whichever of the two the browser shows.
     router.setParams({ '#': '' } as never);
     if (web) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
@@ -42,8 +41,10 @@ export function useClaim(token: string) {
       },
       () => toast.show(t('common.error')),
     );
-    // Once per key: a second run for a new `claim`, `router` or `toast` would only repeat the toast.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    const key = /^k=([\w-]{16,64})$/.exec(fromRoute || (web ? window.location.hash.slice(1) : ''))?.[1];
+    if (key) claimKey(key);
   }, [fromRoute, token]);
 }
 
@@ -66,9 +67,8 @@ export function ManageLink({ token }: { token: string }) {
     } catch {
       haptic.error();
       setError(t('ask.keyError'));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false); // not in a `finally`: the compiler skips a component with one
   };
   return (
     <Animated.View layout={slide}>

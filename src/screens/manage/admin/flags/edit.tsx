@@ -12,7 +12,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { ruleProblem, SURFACES, type Audience, type FlagRule } from '@convex/lib/flags';
 import { Button } from '@/components/button';
-import { ChoiceChips, DateTimeField, ListRow, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
@@ -29,7 +29,7 @@ import { Frame } from '../../facts/editor';
 import { InfoCard, PageSkeleton } from '../../page';
 import { Diff } from '../../tile';
 import { useRowAction } from '../actions';
-import { clean, diffRows, draftOf, evenWeights, f, fromPicker, join, keyTitle, same, shortText, stateText, toPicker, variantName, versionText, type CityName, type FlagRow, type Options } from './model';
+import { clean, diffRows, draftOf, evenWeights, f, fromPicker, join, keyTitle, parse, same, shortText, stateText, toPicker, variantName, versionText, type CityName, type FlagRow, type Options } from './model';
 
 /** A row of the audience that opens its list. */
 type Pick = 'account' | 'surfaces' | 'cities' | 'version';
@@ -111,12 +111,19 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
   const { busy, error, run } = useRun();
   // Undo of an older change: its "before" is the rule to review (FLAGS.md §6 "Log").
   const entry = undo ? flag.log.find((l) => l.id === undo && l.action === 'flag.set') : undefined;
-  const logged = entry?.detail ? (JSON.parse(entry.detail) as Logged) : undefined;
+  const logged = parse<Logged>(entry?.detail) ?? undefined;
   const [draft, setDraft] = useState<FlagRule>(() => draftOf(spec, logged ? logged.before : flag.rule));
   const [step, setStep] = useState<Step>(logged ? 'review' : plan ? 'schedule' : 'edit');
   const [keep, setKeep] = useState(true);
   const [at, setAt] = useState<number>();
   const [now] = useState(() => Date.now());
+  // The rule as it opened (an undo opens on the logged one): leaving with it changed asks first.
+  const [opened] = useState(() => JSON.stringify(draft));
+  const allow = useLeaveGuard(JSON.stringify(draft) !== opened);
+  const leave = () => {
+    allow();
+    back();
+  };
 
   const names = new Map(options.cities.map((c) => [c.slug, c.name]));
   const city: CityName = (slug) => names.get(slug) ?? slug;
@@ -146,7 +153,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
           } else await set({ key, rule: after, keepSchedules: keep });
         },
         () => {
-          back();
+          leave();
           return f(undoing ? 'undone' : 'saved', { key });
         },
       );
@@ -197,7 +204,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
       run(
         () => schedule({ key, at: at!, rule: after }),
         () => {
-          back();
+          leave();
           return f('planDone', { when: formatStamp(at!) });
         },
       );

@@ -125,6 +125,23 @@ test('textOf: tags out, entities decoded, line breaks kept, blockquote marked', 
   assert.equal(cutQuote(text), 'Hallo ihr,\npasst & danke!\nGrüße – Lena 😀');
 });
 
+test('a line that starts with "Am"/"On" but names no date is the reply, not an attribution', () => {
+  assert.equal(cutQuote('Am Montag passt es.\nLena schrieb mir:\nbis dann'), 'Am Montag passt es.\nLena schrieb mir:\nbis dann');
+  assert.equal(cutQuote('On second thought, Tom\nwrote:\nyes'), 'On second thought, Tom\nwrote:\nyes');
+  assert.equal(cutQuote('Ok.\n\nAm 27.11.2026 um 14:03 schrieb mitda:\n> Hallo'), 'Ok.');
+});
+
+test('textOf and cutQuote stay linear on crafted input', () => {
+  for (const html of ['<style'.repeat(13333), '<!--'.repeat(30000), '<blockquote '.repeat(40000), '<a style '.repeat(40000), ' '.repeat(100_000) + 'x', '<'.repeat(100_000)]) {
+    const at = performance.now();
+    textOf(html);
+    assert.ok(performance.now() - at < 500, html.slice(0, 12));
+  }
+  const at = performance.now();
+  cutQuote(`Am 1 ${'schrieb:'.repeat(20000)}x\nOn 1 ${'wrote: '.repeat(20000)}x`);
+  assert.ok(performance.now() - at < 500);
+});
+
 test('subject, cap, fill', () => {
   assert.equal(subjectOf('\n  Kurze Frage zu deinem Event  \nmehr'), 'mitda: Kurze Frage zu deinem Event');
   assert.equal(subjectOf('x'.repeat(80)).length, 'mitda: '.length + 60);

@@ -166,8 +166,56 @@ export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== un
 export const detailArgs = (d: Details, had?: string | null) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined, description: d.description.trim() ? d.description : had ? '' : undefined });
 
 const CATEGORIES = EVENT_CATEGORIES;
-const AGES = [16, 18, 21];
+// The usual limits: youth protection (14, 16, 18), a club's 21, the Ü30 and Ü40 party. A limit set otherwise stays a chip.
+const AGES = [14, 16, 18, 21, 30, 40];
 const MAX_AGES = [15, 17, 20];
+/** The chips of one end of an age lock. `has`: the value it has now. */
+export const ageOptions = (end: 'min' | 'max', has?: number | null) =>
+  [...new Set([...(end === 'min' ? AGES : MAX_AGES), ...(has == null ? [] : [has])])].sort((a, b) => a - b).map((age) => ({ value: age, label: t(end === 'min' ? 'feed.age' : 'manage.content.ageTo', { age }) }));
+
+/** A typed age: whole years, 0 to 99 (as the server's `checkAges`). */
+const typedAge = (text: string) => (/^\d{1,2}$/.test(text.trim()) ? Number(text.trim()) : undefined);
+
+/** One end of an age lock: the usual limits as chips, any other age typed. The chips and the field set the same value. */
+function AgeEnd({ end, value, onChange, footer }: { end: 'min' | 'max'; value?: number | null; onChange: (age: number | undefined) => void; footer?: string }) {
+  const options = ageOptions(end);
+  const usual = value != null && options.some((o) => o.value === value);
+  // shortcut: the text is seeded once (as `MoneyField`); mount the form after its data has loaded.
+  const [text, setText] = useState(value == null || usual ? '' : String(value));
+  return (
+    <Section title={t(end === 'min' ? 'manage.content.ageMin' : 'manage.content.ageMax')} footer={footer}>
+      <PickOne
+        options={options}
+        value={usual ? value : undefined}
+        onChange={(age) => {
+          setText('');
+          onChange(age);
+        }}
+      />
+      <Field
+        label={t('manage.content.ageOther')}
+        value={text}
+        onChangeText={(next) => {
+          setText(next);
+          onChange(typedAge(next));
+        }}
+        keyboardType="number-pad"
+        maxLength={2}
+        error={text.trim() && typedAge(text) === undefined ? t('manage.content.ageOtherBad') : undefined}
+      />
+    </Section>
+  );
+}
+
+/** The age lock of an event, a series or a place: "from" and "to", both optional. `footer`: a line under them. */
+export function AgeSections({ ageMin, ageMax, onMin, onMax, footer }: { ageMin?: number | null; ageMax?: number | null; onMin: (age: number | undefined) => void; onMax: (age: number | undefined) => void; footer?: string }) {
+  return (
+    <>
+      <AgeEnd end="min" value={ageMin} onChange={onMin} />
+      <AgeEnd end="max" value={ageMax} onChange={onMax} footer={footer} />
+    </>
+  );
+}
 
 const PRESETS = Object.keys(EVENT_PRESETS).map((value) => ({ value, label: t(`manage.content.eventPreset.${value}`) }));
 
@@ -195,8 +243,6 @@ export function EventPresets({ d, set }: { d: Pick<Details, 'categories'>; set: 
 /** The optional event fields behind "Mehr Angaben". */
 export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Details>) => void }) {
   const categories = options('category', CATEGORIES, d.categories);
-  const ages = [...new Set([...AGES, ...(d.ageMin === undefined ? [] : [d.ageMin])])].map((age) => ({ value: age, label: t('feed.age', { age }) }));
-  const maxAges = [...new Set([...MAX_AGES, ...(d.ageMax === undefined ? [] : [d.ageMax])])].map((age) => ({ value: age, label: t('manage.content.ageTo', { age }) }));
   return (
     <>
       <Section title={t('manage.content.categories')}>
@@ -213,12 +259,7 @@ export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Detai
       <Section>
         <SwitchRow label={t('manage.content.solo')} hint={t('manage.content.soloHint')} value={d.solo} onValueChange={(solo) => set({ solo })} />
       </Section>
-      <Section title={t('manage.content.ageMin')}>
-        <PickOne options={ages} value={d.ageMin} onChange={(ageMin) => set({ ageMin })} />
-      </Section>
-      <Section title={t('manage.content.ageMax')}>
-        <PickOne options={maxAges} value={d.ageMax} onChange={(ageMax) => set({ ageMax })} />
-      </Section>
+      <AgeSections ageMin={d.ageMin} ageMax={d.ageMax} onMin={(ageMin) => set({ ageMin })} onMax={(ageMax) => set({ ageMax })} />
       <Section>
         <Field
           label={t('manage.content.ticketUrl')}
