@@ -24,7 +24,7 @@ type Props = { /** Real events to show, in time order; may be empty or still loa
 /** An event as the drawings need it. Without `time` it is a stand-in: a category, never an invented event. */
 type Shot = { id: string; title: string; time?: string; day?: string; place?: string; startsAt?: number; image: string | null; credit?: Credit | null; categories: readonly string[] };
 
-const STAND_INS = ['music', 'quiz', 'culture', 'market'] as const;
+const STAND_INS = ['music', 'quiz', 'theater', 'market'] as const;
 
 /** The first events of the week the page may show; while there are none (or too few for a plan), categories stand in. */
 function shots(items: readonly FeedItem[], count: number): Shot[] {

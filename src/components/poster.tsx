@@ -65,17 +65,18 @@ function KeyboardRoom() {
 /**
  * The ink base of a full-screen poster (owner, 2026-12-17, mock-up `mockups/setup-rework.html`): a band at the thumb
  * that holds the screen's one action, so blue sits on ink and every poster has the same place to tap. Text in it turns
- * flamingo by itself (`OnSoft` `'ink'`). `entering`: for a base that arrives after the screen (setup's ending).
+ * flamingo by itself (`OnSoft` `'ink'`). `entering`, `exiting`: for a base that arrives after the screen and leaves before it (setup's ending).
  * @use The action of a `Poster` screen, passed as its `base`: the sign-in buttons, a setup step's button.
  * @not A pinned bar on a page or in a sheet (`Dock`, the sheet's own actions). A dark card inside content.
  * @limit Only as a `Poster`'s `base`. One filled button; a second action is `plain` in `brandSurface.flamingo`. Provider buttons in it take `scheme="dark"`.
  */
-export function PosterBase({ children, entering }: { children: ReactNode; entering?: AnimatedProps<ViewStyle>["entering"] }) {
+export function PosterBase({ children, entering, exiting }: { children: ReactNode; entering?: AnimatedProps<ViewStyle>["entering"]; exiting?: AnimatedProps<ViewStyle>["exiting"] }) {
   const insets = useSafeAreaInsets();
   const p = usePoster();
   return (
     <Animated.View
       entering={entering}
+      exiting={exiting}
       style={{ backgroundColor: p.base, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, borderCurve: "continuous", paddingTop: space.lg, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.xl }}
     >
       <View style={{ gap: space.md, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center" }}>

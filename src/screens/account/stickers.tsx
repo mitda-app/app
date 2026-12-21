@@ -4,22 +4,22 @@ import { View, type ColorValue } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
-import { categoryIcons } from '@/components/media';
+import { groupIcons } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { categoryColor, categoryColors, colors, marquee, radius, space, stickerTilt } from '@/constants/theme';
+import { categoryColors, groupFamily, colors, marquee, radius, space, stickerTilt } from '@/constants/theme';
 import { t } from '@/i18n';
-import type { Category } from '@/utils/categories';
+import { groupsOf, type Category, type Group } from '@/utils/categories';
 
 const pill = { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.full, borderWidth: 2 } as const;
 
-/** One interest as a small tilted sticker in its category's colour; the ink edge keeps it a shape on any ground. */
-function Tag({ category, index }: { category: Category; index: number }) {
+/** One interest (a group, as setup asks them) as a small tilted sticker in its colour; the ink edge keeps it a shape on any ground. */
+function Tag({ group, index }: { group: Group; index: number }) {
   return (
-    <View style={[pill, { backgroundColor: categoryColor([category]).soft, borderColor: categoryColors.on, transform: [{ rotate: stickerTilt[index % stickerTilt.length] }] }]}>
-      <Icon name={categoryIcons[category]} size="inline" color={categoryColors.on} />
+    <View style={[pill, { backgroundColor: categoryColors[groupFamily[group]].soft, borderColor: categoryColors.on, transform: [{ rotate: stickerTilt[index % stickerTilt.length] }] }]}>
+      <Icon name={groupIcons[group]} size="inline" color={categoryColors.on} />
       <ThemedText variant="label" style={{ color: categoryColors.on }}>
-        {t(`category.${category}`)}
+        {t(`group.${group}`)}
       </ThemedText>
     </View>
   );
@@ -37,7 +37,7 @@ function EditTag({ color }: { color?: ColorValue }) {
   );
 }
 
-const say = (interests: Category[]) => `${t('konto.interestsLabel')}: ${interests.map((c) => t(`category.${c}`)).join(', ')}`;
+const say = (interests: Category[]) => `${t('konto.interestsLabel')}: ${groupsOf(interests).map((g) => t(`group.${g}`)).join(', ')}`;
 
 /**
  * The person's interests in one line under their name, with the "Ändern" sticker last; the whole line opens the
@@ -53,8 +53,8 @@ export function InterestStrip({ interests, on }: { interests: Category[]; /** Th
     <View
       onLayout={copy ? undefined : (e) => setSetWidth(e.nativeEvent.layout.width)}
       style={{ flexDirection: 'row', flexWrap: reduce ? 'wrap' : 'nowrap', flexShrink: reduce ? 1 : 0, gap: space.sm, paddingRight: space.sm }}>
-      {interests.map((c, i) => (
-        <Tag key={c} category={c} index={i} />
+      {groupsOf(interests).map((c, i) => (
+        <Tag key={c} group={c} index={i} />
       ))}
       <EditTag color={on} />
     </View>
@@ -93,8 +93,8 @@ export function InterestWall({ interests, href = '/profile-interests' as Href }:
     <Touchable href={href} accessibilityRole="button" accessibilityLabel={say(interests)} style={{ gap: space.md }}>
       {interests.length ? null : <ThemedText tone="secondaryLabel">{t('account.interestsEmpty')}</ThemedText>}
       <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.xs }}>
-        {interests.map((c, i) => (
-          <Tag key={c} category={c} index={i} />
+        {groupsOf(interests).map((c, i) => (
+          <Tag key={c} group={c} index={i} />
         ))}
         <EditTag />
       </View>

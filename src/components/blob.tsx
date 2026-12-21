@@ -39,6 +39,8 @@ const REST: Record<Part, number> = { armL: 0, armR: 0, reachL: 0, reachR: 0, lea
 const PARTS = Object.keys(REST) as Part[];
 const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
 // The longest part of an act: how long it holds the stage.
+/** How long the high-five of `BlobDuo` takes once it is let go (ms). */
+export const clapLength = () => lengthOf('clapR');
 const lengthOf = (act: ActName) => Math.max(...Object.values(blob.acts[act] as Record<string, readonly Key[]>).map((keys) => keys.reduce((ms, k) => ms + k[1], 0)));
 
 const { box, rig, color } = blob;
@@ -405,20 +407,25 @@ export function LiveBlob({ still, ...props }: Omit<Parameters<typeof BlobFigure>
  * front. Reduce Motion: the two stand there, no clap and no spark.
  * @use The one moment someone joins: setup done ("Lena ist mitda."), the site's waitlist once the mail is sent.
  * @not A single friend (`LiveBlob`). The floating characters of a story card (`BlobCrew`). A success that is not about joining people (the toast, `Pop`).
+ * `hold`: the two stand still, already there, and high-five when it turns false: the answer to a press (setup's ending).
  * @limit One per screen, centred above the words that carry the moment. It plays once; it is not a button.
  */
-export function BlobDuo({ size, friends = ['blue', 'teal'], scheme }: { /** One friend's box width in points. */ size: number; friends?: readonly [BlobFriend, BlobFriend]; scheme?: 'light' | 'dark' }) {
+export function BlobDuo({ size, friends = ['blue', 'teal'], scheme, hold }: { /** One friend's box width in points. */ size: number; friends?: readonly [BlobFriend, BlobFriend]; scheme?: 'light' | 'dark'; hold?: boolean }) {
   const focused = useIsFocused();
   const reduce = useReducedMotion();
   const k = size / box.w;
   const fly = useSharedValue(0);
   const fired = useRef(false);
+  // Decided once: a duo that was ever held has no entrance.
+  const [held] = useState(hold !== undefined);
   useEffect(() => {
-    if (!focused || reduce || fired.current) return;
+    if (!focused || reduce || hold || fired.current) return;
     fired.current = true;
-    // Both fall, land and clap on the same clock as this: the spark starts when their hands meet.
-    fly.set(withDelay(blob.enter.fall.ms + lengthOf('land') + blob.clap.hit, withTiming(1, { duration: blob.spark.ms, easing: curves.out })));
-  }, [focused, reduce, fly]);
+    // Both fall, land and clap on the same clock as this: the spark starts when their hands meet. Held, they were there already.
+    fly.set(withDelay((held ? 0 : blob.enter.fall.ms + lengthOf('land')) + blob.clap.hit, withTiming(1, { duration: blob.spark.ms, easing: curves.out })));
+  }, [focused, reduce, hold, held, fly]);
+  // Held: no entrance, no idle; let go, each plays his half of the clap.
+  const pose = { running: focused && !hold, enter: held ? ('none' as const) : undefined, scheme };
   const { spark } = blob;
   const burst = useAnimatedStyle(() => {
     const p = fly.get();
@@ -427,10 +434,10 @@ export function BlobDuo({ size, friends = ['blue', 'teal'], scheme }: { /** One 
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: size + blob.duo.gap * k, height: (size * box.h) / box.w }}>
       <View style={{ position: 'absolute', left: 0, top: 0 }}>
-        <BlobFigure size={size} friend={friends[0]} act="clapR" running={focused} scheme={scheme} />
+        <BlobFigure size={size} friend={friends[0]} act={hold ? undefined : 'clapR'} {...pose} />
       </View>
       <View style={{ position: 'absolute', left: blob.duo.gap * k, top: 0 }}>
-        <BlobFigure size={size} friend={friends[1]} act="clapL" running={focused} scheme={scheme} />
+        <BlobFigure size={size} friend={friends[1]} act={hold ? undefined : 'clapL'} {...pose} />
       </View>
       <Animated.View pointerEvents="none" style={[pin(spark.x * k, spark.y * k), burst]}>
         {Array.from({ length: spark.rays }, (_, i) => (

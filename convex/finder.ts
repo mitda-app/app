@@ -1,5 +1,5 @@
 // Reads the sources (docs/tech/FINDS.md "Reading a source"): every hour each active source is fetched, its events are
-// read by code (iCal, JSON-LD) or, for pages with neither, by Gemini and checked against the page, and handed to
+// read by code (iCal, JSON-LD) or, for pages with neither, by Claude and checked against the page, and handed to
 // convex/finds.ts. Every new event's own page is then read once for what the listing left out (`detail`).
 // Internal only; a source that fails never stops the others.
 import { v } from 'convex/values';
@@ -14,7 +14,8 @@ import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
-import { gemini, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE } from './lib/reader';
+import { PLACE_CATEGORIES } from './lib/categories';
+import { claude, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
 import { saidParts, titleIs } from './lib/subtitle';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
@@ -26,7 +27,7 @@ import { CITY_TZ, DAY, HOUR, localDate, wallClock } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
 import { fact as factV, hours as hoursV, spot as spotV } from './schema';
 
-const GAP_MS = 1000; // between two sources: they may share a site. The model's limits are not kept by waiting: `gemini` backs off when told
+const GAP_MS = 1000; // between two sources: they may share a site. The model's limits are not kept by waiting: `claude` backs off when told
 const OSM_EVERY = 23 * HOUR;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const DETAIL_RETRY = 10 * 60_000; // after the model was busy (429, 5xx); three tries
@@ -87,21 +88,23 @@ export async function htmlOf(res: Response) {
   return parts.map((p) => decoder.decode(p, { stream: true })).join('') + decoder.decode();
 }
 
-// --- Gemini (`gemini` and the listing's prompt are in lib/reader.ts) ---
+// --- Claude (`claude`, its routes and the listing's prompt are in lib/reader.ts) ---
 
 const DETAIL_PROMPT = `You are given one public event and, if there is one, the text of its own web page. ${PAGE_NOTE}
 Report what the text says about THIS event; the page may also show other events, ignore them. Rules:
 - Only what the text states. Never guess. A field the text does not give is left out; a missing field is correct, an invented one is a serious error.
 ${SHARED_RULES}
-- fitAgeMin and fitAgeMax are the one exception, your own judgement: the ages of the people this event suits best, from what kind of event it is (a student party 18 to 26, an "Ü30" party 30 to 45, a techno night 18 to 30, children's theatre 4 to 10, a classical concert or a reading 30 to 75). It is not the legal minimum age. Keep the range wide rather than narrow, and leave both out when the event suits all ages alike or you cannot tell.`;
+- fitAgeMin and fitAgeMax are the one exception, your own judgement: the ages of the people this event suits best, from what kind of event it is (a student party 18 to 26, an "Ü30" party 30 to 45, a techno night 18 to 30, children's theatre 4 to 10, a classical concert or a reading 30 to 75). It is not the legal minimum age. Keep the range wide rather than narrow, and leave both out when the event suits all ages alike or you cannot tell.
+${CATEGORY_RULE}`;
 
 const DETAIL_SCHEMA = {
   type: 'object',
   properties: {
-    ...Object.fromEntries((['ticketUrl', 'image', 'free', 'priceMin', 'priceMax', 'ageMin'] as const).map((k) => [k, SCHEMA.properties.events.items.properties[k]])),
+    ...Object.fromEntries((['ticketUrl', 'image', 'free', 'priceMin', 'priceMax', 'ageMin', 'categories'] as const).map((k) => [k, SCHEMA.properties.events.items.properties[k]])),
     fitAgeMin: { type: 'integer' },
     fitAgeMax: { type: 'integer' },
   },
+  additionalProperties: false,
 };
 // `split`: the event's title was read by code (iCal, JSON-LD), so this model, asked anyway, also says its two parts.
 const SPLIT_RULE = `${NAME_RULE} The title meant is the EVENT's, as given above, not the page's.`;
@@ -113,10 +116,10 @@ const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, 
 Report three things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
 - openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
-- kind: what the venue mainly is, by what the text says about itself: bar (also a pub), club, beergarden, cafe, food (a restaurant or snack bar), film (a cinema), culture (a stage, a gallery, an arts centre), activity (something to do: climbing, bowling, an escape room, a play centre, a pool). Leave it out when the text does not make it plain.`;
+- kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.`;
 
-export const PLACE_KINDS = ['bar', 'club', 'beergarden', 'cafe', 'food', 'film', 'culture', 'activity']; // the kinds `OSM_CATEGORY` and `OSM_LEISURE` below map to
-const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } } };
+export const PLACE_KINDS: string[] = [...PLACE_CATEGORIES];
+const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } }, additionalProperties: false };
 
 // --- OpenStreetMap: the places of the night ---
 
@@ -124,11 +127,11 @@ const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'st
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 // shortcut: 7 km around the city's centre, so the towns of the region are not covered; add a query per town when they matter.
 export const OSM_RADIUS = 7000; // also Google Maps' (convex/maps.ts): both sources cover the same ground
-const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'food', fast_food: 'food', cinema: 'film', theatre: 'culture', arts_centre: 'culture' };
+const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'pub', hookah_lounge: 'shisha', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'restaurant', fast_food: 'snack', cinema: 'film', theatre: 'theater', arts_centre: 'culture' };
 
 // Things to do, under OSM's `leisure` key. shortcut: no climbing halls (a `sports_centre` with `sport=climbing`, among
 // every gym and club's hall) and no pools (`swimming_pool` is every garden's): Google Maps finds those.
-const OSM_LEISURE: Record<string, string> = Object.fromEntries(['escape_game', 'bowling_alley', 'miniature_golf', 'indoor_play', 'trampoline_park', 'water_park', 'ice_rink'].map((k) => [k, 'activity']));
+const OSM_LEISURE: Record<string, string> = { ...Object.fromEntries(['escape_game', 'bowling_alley', 'miniature_golf', 'indoor_play', 'trampoline_park'].map((k) => [k, 'play'])), water_park: 'sport', ice_rink: 'sport' };
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
@@ -256,17 +259,22 @@ export const detail = internalAction({
     let parts: ReturnType<typeof saidParts>; // the title's parts, when the title backs them (lib/subtitle.ts)
     let busy = false;
     let asked = false; // the model answered: a summary it left out is its own "none", not a failed read
-    if (env.GEMINI_API_KEY) {
+    if (env.ANTHROPIC_API_KEY) {
       try {
         const input = `EVENT: ${title}, on ${day}\n\nTEXT:\n${markup || '(this event has no page of its own)'}`;
         const sum = summarize && !!markup; // without a page there is nothing to sum up, and no extra words are paid for
         const schema = sum ? SUMMARY_SCHEMA : DETAIL_SCHEMA;
-        const raw = (await gemini([DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema)) as Detail;
+        // Something it said that the page does not back (`extras` dropped it): the next tier reads the page.
+        const ok = (d: Detail) => {
+          const c = detailFacts(d, text, markup, base);
+          return !markup || ![d.ticketUrl && !c.ticketUrl, d.image && !c.image, d.free && !c.isFree, d.ageMin != null && c.ageMin === undefined, (d.priceMin ?? d.priceMax) != null && c.priceMin === undefined && !c.isFree].some(Boolean);
+        };
+        const raw = await claude<Detail>('detail', [DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema, { ok });
         said = detailFacts(raw, text, markup, base);
         if (split) parts = saidParts(title, raw.name, raw.subtitle);
         asked = true;
       } catch (e) {
-        busy = /gemini (429|5\d\d)/.test(String(e));
+        busy = /ai (429|5\d\d)/.test(String(e));
         console.warn(`finder: detail of "${title}" failed`, e);
       }
     }
@@ -281,6 +289,7 @@ export const detail = internalAction({
       ...(own?.isFree !== undefined ? { isFree: own.isFree, priceMin: own.priceMin, priceMax: own.priceMax } : { isFree: said.isFree, priceMin: said.priceMin, priceMax: said.priceMax }),
       fitAgeMin: said.fitAgeMin,
       fitAgeMax: said.fitAgeMax,
+      categories: said.categories,
       description: summarize ? said.description : undefined,
       ...(parts && { split: { title, ...parts } }),
       // Who gave each value (lib/facts.ts): the page's own data, or the model reading the page.
@@ -302,11 +311,11 @@ export const setDetail = internalMutation({
   args: {
     ...{ eventId: v.id('events'), creator: v.string(), pageUrl: v.optional(v.string()), image: v.optional(v.string()) },
     ...{ ageMin: v.optional(v.number()), ticketUrl: v.optional(v.string()), isFree: v.optional(v.boolean()), priceMin: v.optional(v.number()), priceMax: v.optional(v.number()) },
-    ...{ fitAgeMin: v.optional(v.number()), fitAgeMax: v.optional(v.number()), description: v.optional(v.string()) },
+    ...{ fitAgeMin: v.optional(v.number()), fitAgeMax: v.optional(v.number()), description: v.optional(v.string()), categories: v.optional(v.array(v.string())) },
     ...{ from: v.optional(v.record(v.string(), v.string())), noText: v.optional(v.string()) }, // origins: who gave picture, age, ticketUrl, price; why there is no text
     split: v.optional(v.object({ title: v.string(), name: v.string(), subtitle: v.optional(v.string()) })), // the model's parts of the written `title`
   },
-  handler: async (ctx, { eventId, creator, pageUrl, image, ageMin, ticketUrl, isFree, priceMin, priceMax, fitAgeMin, fitAgeMax, description, from, noText, split }) => {
+  handler: async (ctx, { eventId, creator, pageUrl, image, ageMin, ticketUrl, isFree, priceMin, priceMax, fitAgeMin, fitAgeMax, description, categories, from, noText, split }) => {
     const e = await ctx.db.get(eventId);
     if (!e) return;
     const noPicture = !e.imageId && !e.imageUrl && !e.imageHidden; // else someone gave it one, or wants none
@@ -325,12 +334,14 @@ export const setDetail = internalMutation({
       ...(noPrice && (isFree ? { isFree: true } : priceMin !== undefined && { priceMin, priceMax: priceMax ?? priceMin })),
       ...((fitAgeMin ?? fitAgeMax) !== undefined && e.fitAgeMin === undefined && e.fitAgeMax === undefined && { fitAgeMin, fitAgeMax }),
       ...(description && e.status === 'draft' && e.review === 'pending' && !e.description && { description }),
+      ...(categories?.length && e.categories.length === 0 && { categories }), // neither the listing nor the source said any
     };
     const origins = {
       ...('imageUrl' in patch && { picture: from?.picture ?? 'source' }),
       ...('ageMin' in patch && { age: ageMin === undefined ? 'default' : (from?.age ?? 'ai') }),
       ...('ticketUrl' in patch && { ticketUrl: from?.ticketUrl ?? 'ai' }),
       ...(('isFree' in patch || 'priceMin' in patch) && { price: from?.price ?? 'ai' }),
+      ...('categories' in patch && { categories: 'ai' }),
       ...('description' in patch ? { description: 'ai' } : noText && !e.description && { description: noText }),
     };
     if (Object.keys(patch).length + Object.keys(origins).length === 0) return;
@@ -358,12 +369,12 @@ export const website = internalAction({
     let said: ReturnType<typeof websiteFacts> = {};
     let kind: string | undefined;
     try {
-      const raw = (await gemini(WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA)) as { openingHours?: string; eventsUrl?: string; kind?: string };
+      const raw = await claude<{ openingHours?: string; eventsUrl?: string; kind?: string }>('site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA);
       said = websiteFacts(raw, text, markup, got.url);
       kind = PLACE_KINDS.find((k) => k === raw.kind);
       asked = true;
     } catch (e) {
-      if (/gemini (429|5\d\d)/.test(String(e))) throw e;
+      if (/ai (429|5\d\d)/.test(String(e))) throw e;
       console.warn(`finder: website of "${name}" not read by the model`, e);
     }
     // A source only for a page that really lists events: it is read every hour from then on.

@@ -10,6 +10,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, internalQuery, mutation, query, type ActionCtx } from './_generated/server';
 import { readFailed, readOk } from './finder';
 import { aboutOf, ADS_MIN, CINESTAR, cinestarOf, readFeed, type FeedCinema, type FeedFilm } from './lib/cinema';
+import { EATS, PUBS } from './lib/categories';
 import { cityBySlug } from './lib/city';
 import { dealAt } from './lib/deals';
 import { confirmedHours, hoursState, openAt } from './lib/hours';
@@ -367,7 +368,7 @@ export const after = query({
       .withIndex('by_place', (q) => q.eq('placeId', placeId))
       .first();
     const w = wallClock(at, city.timezone);
-    const AFTER = ['bar', 'club', 'beergarden', 'cafe', 'food'];
+    const AFTER = [...PUBS, ...EATS, 'club', 'cafe'];
     const near = [...(walks?.near ?? [])].sort((a, b) => a.min - b.min).slice(0, 40);
     const open = (
       await Promise.all(

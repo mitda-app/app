@@ -30,8 +30,8 @@ const app = defineApp({
     PLAY_INTEGRITY_SERVICE_ACCOUNT: v.optional(v.string()), // service-account key JSON of the Play-linked Cloud project
     PLAY_CLOUD_PROJECT_NUMBER: v.optional(v.string()), // that Cloud project's number (not its id)
     ANDROID_PACKAGE: v.optional(v.string()), // default de.mitda.app
-    GEMINI_API_KEY: v.optional(v.string()), // Google AI Studio: reads source pages without structured data (docs/tech/FINDS.md)
-    GEMINI_MODEL: v.optional(v.string()), // default gemini-3.5-flash-lite
+    ANTHROPIC_API_KEY: v.optional(v.string()), // Claude: reads source pages without structured data, translates, drafts (docs/tech/FINDS.md)
+    GEMINI_API_KEY: v.optional(v.string()), // Google AI Studio: place vectors only (convex/embed.ts)
     MAPS_URL: v.optional(v.string()), // our Google Maps browser service, e.g. http://maps:8080 (docs/tech/FINDS.md "Google Maps")
     INSTAGRAM_TOKEN: v.optional(v.string()), // Meta app system-user token: reads venues' public posts (docs/tech/FINDS.md "Instagram")
     INSTAGRAM_USER_ID: v.optional(v.string()), // our own Instagram account's id, the one the token belongs to

@@ -20,13 +20,14 @@ test('a list entry as Maps shows it (2026-12-17)', () => {
 
 test("Google's categories as ours", () => {
   const cases: [string, string | undefined][] = [
-    ['Irish Pub', 'bar'], ['Cocktailbar', 'bar'], ['Shisha-Bar', 'bar'], ['Bar', 'bar'], ['Kneipe', 'bar'],
+    ['Irish Pub', 'pub'], ['Cocktailbar', 'bar'], ['Shisha-Bar', 'shisha'], ['Bar', 'bar'], ['Kneipe', 'pub'], ['Sportsbar', 'pub'],
     ['Diskothek', 'club'], ['Nachtclub', 'club'], ['Biergarten', 'beergarden'], ['Café', 'cafe'], ['Kino', 'film'],
-    ['Kulturzentrum', 'culture'], ['Theater', 'culture'], ['Italienisches Restaurant', 'food'], ['Döner-Imbiss', 'food'],
-    ['Kletterhalle', 'activity'], ['Klettern', 'activity'], ['Escape-Room-Zentrum', 'activity'], ['Freizeitzentrum', 'activity'], ['Freizeitpark', 'activity'],
-    ['Indoorspielplatz', 'activity'], ['Lasergamezentrum', 'activity'], ['Bowlingbahn', 'activity'], ['Minigolfplatz', 'activity'], ['Go-Kart-Bahn', 'activity'],
-    ['Billardhalle', 'activity'], ['Hallenschwimmbad', 'activity'],
-    ['Spielplatz', undefined], ['Spielhalle', undefined], ['Kegelverein', undefined], ['Bowlingklub', undefined], ['Einkaufszentrum', undefined],
+    ['Kulturzentrum', 'culture'], ['Theater', 'theater'], ['Kunstmuseum', 'museum'], ['Veranstaltungshalle', 'venue'],
+    ['Italienisches Restaurant', 'restaurant'], ['Döner-Imbiss', 'snack'], ['Burger-Restaurant', 'snack'],
+    ['Kletterhalle', 'sport'], ['Klettern', 'sport'], ['Hallenschwimmbad', 'sport'], ['Stadtpark', 'park'],
+    ['Escape-Room-Zentrum', 'play'], ['Freizeitzentrum', 'play'], ['Freizeitpark', 'play'], ['Indoorspielplatz', 'play'], ['Lasergamezentrum', 'play'],
+    ['Bowlingbahn', 'play'], ['Minigolfplatz', 'play'], ['Go-Kart-Bahn', 'play'], ['Billardhalle', 'play'],
+    ['Parkhaus', undefined], ['Spielplatz', undefined], ['Spielhalle', undefined], ['Kegelverein', undefined], ['Bowlingklub', undefined], ['Einkaufszentrum', undefined],
     ['Hotel', undefined], ['Supermarkt', undefined], ['Barbier', undefined],
   ];
   for (const [label, kind] of cases) assert.equal(mapsCategory(label), kind, label);

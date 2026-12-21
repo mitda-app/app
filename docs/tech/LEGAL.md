@@ -137,7 +137,8 @@ The first draft, kept for the record:
 
 - [x] Address and phone in `OPERATOR` (2026-11-26).
 - [ ] Mailbox hallo@mitda.de must exist and be read (it's the DSA contact point and the report address).
-- [ ] Sign the processing agreements (Art. 28 DSGVO) and the standard contractual clauses the text claims: Hetzner (AVV in the console), Resend (DPA), Expo (DPA). If one of them is DPF-certified, the text may cite the DPF instead.
+- [ ] Sign the processing agreements (Art. 28 DSGVO) and the standard contractual clauses the text claims: Hetzner (AVV in the console), Resend (DPA), Expo (DPA), Anthropic (DPA and clauses are part of its Commercial Terms, partner Anthropic Ireland, Limited; keep a copy). If one of them is DPF-certified, the text may cite the DPF instead.
+- [ ] AI (Anthropic): privacy text § 14 and § 15 (2026-12-21) name what is sent today: owners' texts and public pages, no guest data. **Change it before anything guests write is sent** (moderation of invitations, names, photos). Not named yet: Google, which gets places' public descriptions for the vectors (`convex/embed.ts`). Have the lawyer check both.
 - [ ] Server log retention ≤ 7 days (reverse proxy and every container), as the privacy text promises. The repo only caps the size (`docker-compose.yml`); the 7 days are a step on the server: [LAUNCH.md §4](../LAUNCH.md#4-production-server) "Logs at most 7 days".
 - [ ] OpenFreeMap: check its privacy terms, or self-host the tiles and drop the paragraph.
 - [x] Consent to changed Nutzungsbedingungen in the app ([above](#consent-to-changed-terms), 1.45). Ask the lawyer whether "the old version keeps applying, we may give two weeks' notice" is the right consequence of not agreeing.

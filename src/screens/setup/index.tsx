@@ -2,30 +2,30 @@ import { useMutation } from 'convex/react';
 import * as Notifications from 'expo-notifications';
 import { Redirect, type Href } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
-import Animated, { FadeInRight, FadeInUp, FadeOutLeft, LinearTransition, SlideInDown, useReducedMotion } from 'react-native-reanimated';
+import { Image } from 'expo-image';
+import { BackHandler, TextInput, View } from 'react-native';
+import Animated, { FadeInRight, FadeOutLeft, LinearTransition, SlideInDown, SlideOutDown, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { BlobDuo } from '@/components/blob';
+import { pictureFor } from '@/components/avatar-stack';
+import { BlobDuo, clapLength } from '@/components/blob';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { categoryIcons } from '@/components/media';
-import { Pop, slide, sprung, Swap } from '@/components/motion';
+import { groupIcons } from '@/components/media';
+import { Pop, sprung } from '@/components/motion';
 import { Poster, PosterBase } from '@/components/poster';
 import { useGoBack } from '@/components/sheet';
-import { BrandInput } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { blob, brandSurface, categoryColor, categoryColors, control, duration, ease, markSize, moment, radius, space, spring, stickerFloat, stickerTilt, touchTarget, useBrand, usePoster } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { blob, brandSurface, categoryColors, groupFamily, control, duration, ease, markSize, moment, nameRest, radius, shadow, space, spring, sticker, stickerFloat, stickerTilt, touchTarget, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { guestInterests } from '@/hooks/use-interests';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { pendingAsk } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
-import { CATEGORIES, type Category } from '@/utils/categories';
+import { CATEGORIES, GROUP_KEYS, categoriesOfGroups, groupsOf, type Category, type Group } from '@/utils/categories';
 import { haptic } from '@/utils/haptics';
 import { nameError } from '@/utils/names';
 import { syncPushToken } from '@/utils/push';
@@ -66,61 +66,131 @@ function Progress({ steps, step, onBack }: { steps: string[]; step: string; onBa
   );
 }
 
-/** Only for people without a name from Apple/Google. The field sits at the top; the button is on the base, which rides on the keyboard. */
+/**
+ * Only for people without a name from Apple/Google: they write it onto their own sticker (owner, 2026-12-21, mock-up
+ * `mockups/setup-rework-3.html`, A). The same paper as an interest, bigger, with their picture in the disc. Empty it
+ * lies crooked; with a name it stands straight with its edge, like a picked interest. The picture is picked from the
+ * name, so it comes once typing rests (`nameRest`), not with every letter. The button is on the base, which rides on the keyboard.
+ */
 function NameStep({ name, onChange, onSubmit }: { name: string; onChange: (name: string) => void; onSubmit: () => void }) {
   const p = usePoster();
-  const shown = firstName(name);
+  const brand = useBrand();
+  const reduce = useReducedMotion();
+  const typed = name.trim();
+  const [rested, setRested] = useState(typed);
+  useEffect(() => {
+    const id = setTimeout(() => setRested(typed), nameRest);
+    return () => clearTimeout(id);
+  }, [typed]);
+  const face = typed && rested === typed;
   return (
-    <View style={{ gap: space.md }}>
-      {/* Fills in live while typing; the question and the answer cross-fade, the letters don't. */}
-      <Swap id={shown ? 'name' : 'ask'}>
-        <ThemedText variant="poster" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ color: p.fg }}>
-          {shown ? t('setup.isIn', { name: shown }) : t('setup.nameAsk')}
+    <View style={{ gap: space.xl }}>
+      <View style={{ gap: space.sm }}>
+        <ThemedText variant="poster" accessibilityRole="header" style={{ color: p.fg }}>
+          {t('setup.nameAsk')}
         </ThemedText>
-      </Swap>
-      <ThemedText style={{ color: p.muted }}>{t('setup.nameHint')}</ThemedText>
-      <BrandInput
-        value={name}
-        onChangeText={onChange}
-        placeholder={t('setup.namePlaceholder')}
-        aria-label={t('setup.nameAsk')}
-        autoComplete="given-name"
-        textContentType="givenName"
-        autoCapitalize="words"
-        autoFocus
-        maxLength={30}
-        returnKeyType="done"
-        onSubmitEditing={onSubmit}
-      />
+        <ThemedText style={{ color: p.muted }}>{t('setup.nameHint')}</ThemedText>
+      </View>
+      <Animated.View
+        style={{
+          minHeight: sticker.tag,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.md,
+          paddingLeft: space.md,
+          paddingRight: space.xl,
+          borderRadius: radius.full,
+          backgroundColor: p.paper,
+          boxShadow: shadow.sticker,
+          // Always there, so the edge arriving moves nothing.
+          borderWidth: 2,
+          borderColor: typed ? p.onPaper : 'transparent',
+          transform: [{ rotate: typed ? '0deg' : stickerTilt[4] }],
+          transitionProperty: ['transform', 'borderColor'],
+          transitionDuration: reduce ? 0 : duration.enter,
+          transitionTimingFunction: [ease.cssPop, ease.cssOut],
+        }}>
+        <View style={{ width: sticker.tagDisc, height: sticker.tagDisc, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: categoryColors.pink.soft }}>
+          {face ? (
+            <Animated.View key={rested} entering={sprung(ZoomIn, spring.expressive)} style={{ width: '80%', height: '80%' }}>
+              <Image source={pictureFor(rested)} style={{ flex: 1 }} contentFit="contain" />
+            </Animated.View>
+          ) : (
+            <Icon name="account" color={categoryColors.on} />
+          )}
+        </View>
+        <TextInput
+          value={name}
+          onChangeText={onChange}
+          placeholder={t('setup.namePlaceholder')}
+          // Well under the text's strength: a placeholder must never read as a typed name.
+          placeholderTextColor={withAlpha(p.onPaper, 0.4)}
+          // Android draws its own teal cursor and handles otherwise; iOS takes the app's tint.
+          {...(process.env.EXPO_OS === 'android' && { cursorColor: brand.accent, selectionHandleColor: brand.accent, selectionColor: withAlpha(brand.accent, 0.25) })}
+          aria-label={t('setup.nameAsk')}
+          autoComplete="given-name"
+          textContentType="givenName"
+          autoCapitalize="words"
+          autoFocus
+          maxLength={30}
+          returnKeyType="done"
+          onSubmitEditing={onSubmit}
+          style={[type.displaySmall, { flex: 1, minWidth: 0, color: p.onPaper }]}
+        />
+      </Animated.View>
     </View>
   );
 }
 
 /**
- * One interest sticker: crooked and gently bobbing on its own beat until picked; then it pops ~6 % bigger, stands
- * straight and fills with its category colour, with a checkmark. Reduce Motion: no bobbing or pop, the colour carries the state.
- * The ink edge keeps a picked one a shape on the flamingo poster (every `soft` is ~1:1 against it).
- * `canvas`: off the poster, in Konto's interests sheet: an unpicked one is the brand's soft container with its text
- * colour (plain colours, so the change to picked still animates), and a step smaller so all of them fit a sheet.
+ * One interest sticker (owner, 2026-12-21, mock-up `mockups/setup-rework-2.html`, A): opaque paper with a lift and a
+ * colour disc that carries the group's mark, crooked and gently bobbing on its own beat. Picked, it pops ~6 % bigger,
+ * stands straight, fills with its colour, gets the ink edge, and the mark in the disc turns into a check. Reduce
+ * Motion: no bobbing or pop, the colours carry the state.
+ * `canvas`: off the poster, in Konto's interests sheet: the paper is the brand's soft container, flat, and a step
+ * smaller so all of them fit a sheet. `small`: shown, not asked (under the name at setup's end): picked, still, no press.
  */
-export function Sticker({ category, index, on, onPress, canvas }: { category: Category; index: number; on: boolean; onPress: () => void; canvas?: boolean }) {
+export function Sticker({ group, index, on, onPress, canvas, small }: { group: Group; index: number; on: boolean; onPress?: () => void; canvas?: boolean; small?: boolean }) {
   const poster = usePoster();
   const brand = useBrand();
-  const p = canvas ? { card: brand.accentContainer, fg: brand.onAccentContainer } : poster;
+  const p = canvas ? { paper: brand.accentContainer, onPaper: brand.onAccentContainer } : poster;
   const reduce = useReducedMotion();
   const tilt = stickerTilt[index % stickerTilt.length];
-  const { soft, strong } = categoryColor([category]);
-  // Unpicked: only the mark carries the colour. `strong` drowns on the ink poster, so dark takes `soft`.
-  const mark = useColorScheme() === 'dark' ? soft : strong;
-  const fg = on ? categoryColors.on : p.fg;
+  const { soft } = categoryColors[groupFamily[group]];
+  const fg = on ? categoryColors.on : p.onPaper;
+  const disc = small ? sticker.discSm : sticker.disc;
   // Same transform shape in every state, so the change animates instead of jumping.
   const pose = (y: number, rotate: string, scale: number) => ({ transform: [{ translateY: y }, { rotate }, { scale }] });
+  const face = (
+    <>
+      {/* The disc: the group's colour with its mark in ink; picked, ink with the check in the colour. */}
+      <Animated.View
+        style={{
+          width: disc,
+          height: disc,
+          borderRadius: radius.full,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: on ? categoryColors.on : soft,
+          transitionProperty: 'backgroundColor',
+          transitionDuration: duration.enter,
+          transitionTimingFunction: ease.cssOut,
+        }}>
+        <Icon name={on ? 'check' : groupIcons[group]} size="inline" color={on ? soft : categoryColors.on} />
+      </Animated.View>
+      <ThemedText variant={small ? 'label' : 'headline'} style={{ color: fg }}>
+        {t(`group.${group}`)}
+      </ThemedText>
+    </>
+  );
+  const row = { paddingLeft: small ? space.xs : space.sm, paddingRight: small ? space.md : space.lg, flexDirection: 'row', gap: small ? space.xs : space.sm, alignItems: 'center', borderRadius: radius.full } as const;
   return (
     <Animated.View
       style={[
         {
           borderRadius: radius.full,
-          backgroundColor: on ? soft : p.card,
+          backgroundColor: on ? soft : p.paper,
+          boxShadow: canvas ? undefined : shadow.sticker,
           // Always there, so picking doesn't change the size and reflow the wrap.
           borderWidth: 2,
           borderColor: on ? categoryColors.on : 'transparent',
@@ -128,41 +198,37 @@ export function Sticker({ category, index, on, onPress, canvas }: { category: Ca
           transitionDuration: reduce ? 0 : duration.enter,
           transitionTimingFunction: [ease.cssPop, ease.cssOut, ease.cssOut],
         },
-        on
-          ? pose(0, '0deg', stickerFloat.on)
-          : reduce
-            ? pose(0, tilt, stickerFloat.off)
-            : {
-                animationName: {
-                  from: pose(-stickerFloat.rise, tilt, stickerFloat.off),
-                  to: pose(stickerFloat.rise, `${parseFloat(tilt) + stickerFloat.sway}deg`, stickerFloat.off),
+        small
+          ? pose(0, tilt, 1)
+          : on
+            ? pose(0, '0deg', stickerFloat.on)
+            : reduce
+              ? pose(0, tilt, stickerFloat.off)
+              : {
+                  animationName: {
+                    from: pose(-stickerFloat.rise, tilt, stickerFloat.off),
+                    to: pose(stickerFloat.rise, `${parseFloat(tilt) + stickerFloat.sway}deg`, stickerFloat.off),
+                  },
+                  animationDuration: stickerFloat.period + index * stickerFloat.stagger,
+                  animationIterationCount: 'infinite',
+                  animationDirection: 'alternate',
+                  animationTimingFunction: 'ease-in-out',
                 },
-                animationDuration: stickerFloat.period + index * stickerFloat.stagger,
-                animationIterationCount: 'infinite',
-                animationDirection: 'alternate',
-                animationTimingFunction: 'ease-in-out',
-              },
       ]}>
-      <Touchable
-        accessibilityRole="togglebutton"
-        accessibilityState={{ checked: on }}
-        onPress={() => {
-          haptic.select();
-          onPress();
-        }}
-        style={{
-          minHeight: canvas ? control.md : control.lg,
-          paddingHorizontal: space.lg,
-          flexDirection: 'row',
-          gap: space.sm,
-          alignItems: 'center',
-          borderRadius: radius.full,
-        }}>
-        <Icon name={on ? 'check' : categoryIcons[category]} size="inline" color={on ? fg : mark} />
-        <ThemedText variant="headline" style={{ color: fg }}>
-          {t(`category.${category}`)}
-        </ThemedText>
-      </Touchable>
+      {onPress ? (
+        <Touchable
+          accessibilityRole="togglebutton"
+          accessibilityState={{ checked: on }}
+          onPress={() => {
+            haptic.select();
+            onPress();
+          }}
+          style={{ ...row, minHeight: canvas ? control.md : control.lg }}>
+          {face}
+        </Touchable>
+      ) : (
+        <View style={{ ...row, minHeight: control.sm }}>{face}</View>
+      )}
     </Animated.View>
   );
 }
@@ -174,7 +240,9 @@ export function Sticker({ category, index, on, onPress, canvas }: { category: Ca
  * "Setup"). With a pick, the same button goes on with the picks.
  */
 export function useInterestPick(initial: readonly string[], onDone: (interests: Category[]) => void) {
-  const [picked, setPicked] = useState(() => CATEGORIES.filter((c) => initial.includes(c)));
+  // The question is asked in groups (8 stickers); what is saved is every category of the picked ones.
+  // shortcut: a category added to a group later is not in a saved pick; save the groups themselves when that happens.
+  const [picked, setPicked] = useState(() => groupsOf(initial));
   const [running, setRunning] = useState(false);
   // The cascade's timers: a step back (`stop`) or leaving ends it, so it never lands on "done" after that.
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -187,16 +255,16 @@ export function useInterestPick(initial: readonly string[], onDone: (interests: 
     const all = timers;
     return () => all.current.forEach(clearTimeout);
   }, []);
-  const toggle = (c: Category) => {
+  const toggle = (c: Group) => {
     if (!running) setPicked((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c]));
   };
   const go = () => {
     if (running) return;
     haptic.tap();
-    if (picked.length) return onDone(picked);
+    if (picked.length) return onDone(picked.length === GROUP_KEYS.length ? CATEGORIES : categoriesOfGroups(picked));
     setRunning(true);
     let at = 0;
-    for (const { c } of CATEGORIES.map((c) => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r)) {
+    for (const { c } of GROUP_KEYS.map((c) => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r)) {
       at += stickerFloat.cascade * (0.3 + Math.random() * 1.4); // 0.3–1.7 × the beat: some land together, some lag
       const id = setTimeout(() => {
         haptic.select();
@@ -216,80 +284,92 @@ export function useInterestPick(initial: readonly string[], onDone: (interests: 
 
 /**
  * The interest question on a poster: setup's step, and the guest's interest poster (`screens/start`). The question is a
- * size under the poster's statements ("Bist du mitda?", "Lena ist mitda."), so the stickers fit one phone screen.
+ * size under the poster's statements ("Bist du mitda?", "Lena ist mitda."), so the stickers fit one phone screen. One
+ * line says what the answer is for. The stickers lie two to a row, the rows nudged left and right like a sticker sheet.
  */
-export function Interests({ picked, toggle }: { picked: readonly Category[]; toggle: (c: Category) => void }) {
+export function Interests({ picked, toggle }: { picked: readonly Group[]; toggle: (c: Group) => void }) {
   const p = usePoster();
+  const rows = GROUP_KEYS.reduce<Group[][]>((all, g, i) => (i % 2 ? all[all.length - 1].push(g) : all.push([g]), all), []);
   return (
     <>
-      <ThemedText variant="displayMedium" accessibilityRole="header" style={{ color: p.fg }}>
-        {t('setup.interestsTitle')}
-      </ThemedText>
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.lg, justifyContent: 'center' }}>
-          {CATEGORIES.map((c, i) => (
-            <Sticker key={c} category={c} index={i} on={picked.includes(c)} onPress={() => toggle(c)} />
-          ))}
-        </View>
+      <View style={{ gap: space.sm }}>
+        <ThemedText variant="displayMedium" accessibilityRole="header" style={{ color: p.fg }}>
+          {t('setup.interestsTitle')}
+        </ThemedText>
+        <ThemedText style={{ color: p.muted }}>{t('setup.interestsWhy')}</ThemedText>
+      </View>
+      <View style={{ flex: 1, justifyContent: 'center', gap: space.xl }}>
+        {rows.map((row, r) => (
+          // Wraps by itself where two don't fit a row (the largest text sizes).
+          <View key={row[0]} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center', transform: [{ translateX: r % 2 ? space.sm : -space.sm }] }}>
+            {row.map((c, i) => (
+              <Sticker key={c} group={c} index={r * 2 + i} on={picked.includes(c)} onPress={() => toggle(c)} />
+            ))}
+          </View>
+        ))}
       </View>
     </>
   );
 }
 
 /**
- * The last screen, and often the only one: "Lena ist mitda." stamps in, the friends high-five, three soft pulses on
- * the same beat. The moment stands alone first (`moment.alone`); then the base rises with the one question left, the
- * Wochenend-Drop, and its notification lands above, as the real thing before the OS asks, so "Allow" is an informed yes
- * (a refusal is final on iOS). `picks`: the person's own interests, which the sample names.
+ * The last screen, and often the only one (owner, 2026-12-21, mock-up `mockups/setup-rework-3.html`): the two friends
+ * stand there, "Lena ist mitda." stamps in, and the person's own stickers land under it, one after the other. Then the
+ * base slides in with the one question left (see `Steps`). The friends move only as the answer to a press: either
+ * button lets them go (`go`), they high-five, and the app opens. One place to look at a time.
  */
-function DoneStep({ name, picks, asked }: { name?: string; picks?: string; /** The Drop question is on screen. */ asked: boolean }) {
+function DoneStep({ name, mine, go }: { name?: string; /** Up to three of the person's own interest groups. */ mine: readonly Group[]; /** A button was pressed: the high-five. */ go: boolean }) {
   const p = usePoster();
-  useEffect(() => {
-    haptic.wave();
-  }, []);
   return (
-    <>
-      {asked ? (
-        // A preview of the real notification: content, not chrome.
-        <Animated.View
-          entering={sprung(FadeInUp, spring.effects).delay(duration.enter)}
-          style={{ flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: p.card }}>
-          <BrandMark kind="symbol" size={markSize.xs} />
-          <View style={{ flex: 1, gap: space.xxs }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <ThemedText variant="captionStrong" style={{ color: p.muted }}>
-                mitda
-              </ThemedText>
-              <ThemedText variant="caption" style={{ color: p.muted }}>
-                {t('setup.dropPreviewTime')}
-              </ThemedText>
-            </View>
-            <ThemedText variant="headline" style={{ color: p.fg }}>
-              {name ? t('setup.dropPreviewTitle', { name }) : t('setup.dropPreviewTitleAnon')}
-            </ThemedText>
-            <ThemedText variant="subhead" style={{ color: p.fg }}>
-              {picks ? t('setup.dropPreviewPicks', { picks }) : t('setup.dropPreviewBody')}
-            </ThemedText>
-          </View>
-        </Animated.View>
-      ) : null}
-      {/* Centred in the room that is left: it glides up as the base rises and the notification lands. */}
-      <Animated.View layout={slide} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg }}>
-        {/* Two friends high-five once, then idle; the line settles at 100 % (scaled-up text blurs). */}
-        <BlobDuo size={blob.size.duo} scheme="light" />
-        <Pop play>
-          <ThemedText variant="poster" accessibilityRole="header" style={{ color: p.fg, textAlign: 'center' }}>
-            {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg }}>
+      <BlobDuo size={blob.size.duo} scheme="light" hold={!go} />
+      {/* The line settles at 100 % (scaled-up text blurs). */}
+      <Pop play>
+        <ThemedText variant="poster" accessibilityRole="header" style={{ color: p.fg, textAlign: 'center' }}>
+          {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
+        </ThemedText>
+      </Pop>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, minHeight: control.sm }}>
+        {mine.map((g, i) => (
+          <Animated.View key={g} entering={sprung(ZoomIn, spring.expressive).delay(duration.enter * (2 + i / 2))}>
+            <Sticker small group={g} index={i} on />
+          </Animated.View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The Drop as it will arrive, above its question in the base: what the yes gets you, before the OS asks. Content, not chrome. */
+function DropSample({ name, picks }: { name?: string; picks?: string }) {
+  const p = usePoster();
+  return (
+    <View style={{ flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: p.paper }}>
+      <BrandMark kind="symbol" size={markSize.xs} />
+      <View style={{ flex: 1, gap: space.xxs }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <ThemedText variant="captionStrong" style={{ color: p.onPaperMuted }}>
+            mitda
           </ThemedText>
-        </Pop>
-      </Animated.View>
-    </>
+          <ThemedText variant="caption" style={{ color: p.onPaperMuted }}>
+            {t('setup.dropPreviewTime')}
+          </ThemedText>
+        </View>
+        <ThemedText variant="headline" style={{ color: p.onPaper }}>
+          {name ? t('setup.dropPreviewTitle', { name }) : t('setup.dropPreviewTitleAnon')}
+        </ThemedText>
+        <ThemedText variant="subhead" style={{ color: p.onPaper }}>
+          {picks ? t('setup.dropPreviewPicks', { picks }) : t('setup.dropPreviewBody')}
+        </ThemedText>
+      </View>
+    </View>
   );
 }
 
 /**
  * Setup after the first sign-in (/setup, opened by SetupGate). Later changes happen in the account tab's own forms.
- * Most people see one screen: "Lena ist mitda." with the Drop question (docs/tech/AUTH.md "Setup"). Before it, only
+ * Most people see one screen: "Lena ist mitda." with the Drop question in the base, under a sample of the Drop
+ * (docs/tech/AUTH.md "Setup"). Before it, only
  * what is still missing: the name when Apple/Google gave none (email sign-in), the interests when this device was
  * never asked as a guest (the poster behind Konto's stickers). Each step saves on its own.
  */
@@ -352,7 +432,26 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
     haptic.tap();
     save({ name }, ask.interests ? 'interests' : 'done');
   };
-  const done = (dropOptIn?: boolean) => save({ ...(dropOptIn !== undefined && { dropOptIn }), done: true });
+  // The ending's answer: the base leaves, the friends high-five, and the app opens once both the save and the clap are through.
+  const reduce = useReducedMotion();
+  const [leaving, setLeaving] = useState(false);
+  const done = async (dropOptIn?: boolean) => {
+    if (busy) return;
+    setError(false);
+    setBusy(true);
+    setLeaving(true);
+    haptic.wave();
+    try {
+      await Promise.all([update({ ...(dropOptIn !== undefined && { dropOptIn }), done: true }), new Promise((r) => setTimeout(r, reduce ? 0 : clapLength()))]);
+      back();
+    } catch {
+      // The base comes back with the error line above its buttons.
+      haptic.error();
+      setError(true);
+      setLeaving(false);
+    }
+    setBusy(false); // not in a `finally`: the compiler skips a component with one
+  };
   const yes = async () => {
     haptic.tap();
     const granted = (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;
@@ -363,10 +462,10 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
   // The ending stands alone for a moment before its question comes.
   const [asked, setAsked] = useState(false);
   useEffect(() => {
-    if (current !== 'done' || !drop) return;
+    if (current !== 'done') return;
     const id = setTimeout(() => setAsked(true), moment.alone);
     return () => clearTimeout(id);
-  }, [current, drop]);
+  }, [current]);
   // One step back; coming to the ending again, its moment plays again.
   const stepBack = prev
     ? () => {
@@ -390,7 +489,9 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
 
   // Up to three of their own picks for the sample; "everything" needs no names.
   const mine = interestsOf(me);
-  const picks = mine.length && mine.length < CATEGORIES.length ? mine.slice(0, 3).map((c) => t(`category.${c as Category}`)).join(', ') : undefined;
+  const myGroups = mine.length && mine.length < CATEGORIES.length ? groupsOf(mine).slice(0, 3) : [];
+  const picks = myGroups.length ? myGroups.map((g) => t(`group.${g}`)).join(', ') : undefined;
+  const doneName = firstName(me.name) ?? shownName;
   const status = <StatusLine text={error === true ? t('setup.error') : error || undefined} error />;
 
   return (
@@ -405,20 +506,14 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
               <Button label={pick.picked.length ? t('setup.next') : t('setup.everything')} onPress={pick.go} busy={busy} />
             )}
           </PosterBase>
-        ) : !drop ? (
-          <PosterBase>
+        ) : leaving || !asked ? undefined : !drop ? (
+          <PosterBase entering={sprung(SlideInDown)} exiting={sprung(SlideOutDown, spring.fast)}>
             {status}
-            <Button
-              label={backTo ? t('setup.backTo', { name: backTo }) : t('setup.go')}
-              busy={busy}
-              onPress={() => {
-                haptic.tap();
-                done();
-              }}
-            />
+            <Button label={backTo ? t('setup.backTo', { name: backTo }) : t('setup.go')} onPress={() => done()} />
           </PosterBase>
-        ) : asked ? (
-          <PosterBase entering={sprung(SlideInDown)}>
+        ) : (
+          <PosterBase entering={sprung(SlideInDown)} exiting={sprung(SlideOutDown, spring.fast)}>
+            <DropSample name={doneName} picks={picks} />
             <View style={{ gap: space.xxs }}>
               <ThemedText variant="headline">{t('setup.dropTitle')}</ThemedText>
               <ThemedText variant="subhead" tone="secondaryLabel">
@@ -426,18 +521,10 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
               </ThemedText>
             </View>
             {status}
-            <Button icon="bolt" label={t('setup.dropYes')} onPress={yes} busy={busy} />
-            <Button
-              variant="plain"
-              color={brandSurface.flamingo}
-              label={backTo ? t('setup.backTo', { name: backTo }) : t('setup.go')}
-              onPress={() => {
-                haptic.tap();
-                done(false);
-              }}
-            />
+            <Button icon="bolt" label={t('setup.dropYes')} onPress={yes} />
+            <Button variant="plain" color={brandSurface.flamingo} label={backTo ? t('setup.backTo', { name: backTo }) : t('setup.go')} onPress={() => done(false)} />
           </PosterBase>
-        ) : undefined
+        )
       }>
       <Progress steps={dots} step={current} onBack={stepBack} />
       <Animated.View key={current} entering={enter} exiting={exit} style={{ flex: 1, gap: space.xl }}>
@@ -446,7 +533,7 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
         ) : current === 'interests' ? (
           <Interests picked={pick.picked} toggle={pick.toggle} />
         ) : (
-          <DoneStep name={firstName(me.name) ?? shownName} picks={picks} asked={asked} />
+          <DoneStep name={doneName} mine={myGroups} go={leaving} />
         )}
       </Animated.View>
     </Poster>

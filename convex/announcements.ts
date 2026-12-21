@@ -8,7 +8,7 @@ import { audit, authUserId, requireAdmin } from './lib/access';
 import { byRank, checkAnnouncement, checkEn, fitsAccount, fitsVersion, inLang, isLive, pushCopy, sourceOf, targetOf, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, VENUE_ROOT } from './lib/announce';
 import { cityBySlug, requireCity } from './lib/city';
 import { pushTo } from './lib/notify';
-import { gemini } from './lib/reader';
+import { claude } from './lib/reader';
 import { pushTooYoung } from './lib/social';
 
 const PUSH_BATCH = 500; // accounts read per mutation of the fan-out
@@ -186,7 +186,7 @@ export const translate = internalAction({
     if (!a) return null;
     let said: unknown;
     try {
-      said = await gemini(TRANSLATE_PROMPT, sourceOf(a), TRANSLATE_SCHEMA);
+      said = await claude('translate', TRANSLATE_PROMPT, sourceOf(a), TRANSLATE_SCHEMA);
     } catch (e) {
       if ((e as Error).message !== 'no key') console.warn('announcement translate failed', id, (e as Error).message);
       return null;

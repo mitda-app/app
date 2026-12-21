@@ -1,6 +1,6 @@
 // The reader's scoreboard (docs/tech/FINDS.md): reads every saved page in convex/lib/fixtures/reader with
 // convex/lib/reader.ts and counts what it got right against the events the page really lists. A report, never a gate.
-//   npm run reader:check [-- --model <id>] [--thinking <level>] [--only <name>] [--jobs <n>] [--json]
+//   npm run reader:check [-- --model <id>] [--effort <low|medium|high>] [--only <name>] [--jobs <n>] [--json]
 // A fixture is <name>.html (or .ics) and <name>.json { url, fetchedAt, today, expected, truth? | labelled? }:
 // - truth "structured": `expected` is what the page's JSON-LD / iCal / embedded data says. Scored twice: code on the
 //   page as it is ("code"), and the model on the page with those blocks taken out ("text"). iCal: code only. A field
@@ -8,7 +8,7 @@
 // - labelled "claude": no structured data; `expected` was read off the page by hand (by Claude, not checked by a person).
 // Both sides are cut to the window the reader keeps (6 h back, 42 days ahead of fetchedAt). `ignore`: titles not scored
 // either way, where whether it is an event at all is unclear (an exhibition listed day by day); `note` says why.
-// GEMINI_API_KEY from the environment, else from the deployment (`npx convex env get`); never printed.
+// ANTHROPIC_API_KEY from the environment, else from the deployment (`npx convex env get`); never printed.
 import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,23 +16,22 @@ import { join } from 'node:path';
 const root = join(import.meta.dirname, '..');
 const dir = join(root, 'convex', 'lib', 'fixtures', 'reader');
 const arg = (name) => [process.argv.indexOf(`--${name}`)].map((i) => (i > 0 ? process.argv[i + 1] : undefined))[0];
-const [model, thinkingLevel, only, asJson] = [arg('model'), arg('thinking'), arg('only'), process.argv.includes('--json')];
+const [model, effort, only, asJson] = [arg('model'), arg('effort'), arg('only'), process.argv.includes('--json')];
 const JOBS = Number(arg('jobs') ?? 4); // reads at a time: fewer for a model with a low per-minute limit
 
-if (!process.env.GEMINI_API_KEY) {
+if (!process.env.ANTHROPIC_API_KEY) {
   try {
-    process.env.GEMINI_API_KEY = execSync('npx convex env get GEMINI_API_KEY', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    process.env.ANTHROPIC_API_KEY = execSync('npx convex env get ANTHROPIC_API_KEY', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
     // no key: the fixtures that need the model report `no key`
   }
 }
 // After the key: env.ts reads it when it loads.
-const { readPage } = await import('../convex/lib/reader.ts');
+const { readPage, ROUTES } = await import('../convex/lib/reader.ts');
 const { parseWhen, uniqueFacts } = await import('../convex/lib/extract.ts');
 const { titleAlike } = await import('../convex/lib/match.ts');
 const { fold } = await import('../convex/lib/search.ts');
 const { CITY_TZ, DAY, HOUR, localDate, wallClock } = await import('../convex/lib/time.ts');
-const { env } = await import('../convex/lib/env.ts');
 
 const FIELDS = ['time', 'end', 'price', 'age', 'link', 'ticketUrl', 'image', 'cancelled'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -109,8 +108,8 @@ async function run(name, fx, body, mode) {
   try {
     const page = mode === 'text' ? body.replace(/<script[^>]*type=["']?application\/(ld\+)?json["']?[^>]*>[\s\S]*?<\/script>/gi, '') : body;
     const start = Date.now();
-    // shortcut: 5 min instead of the deployed 90 s, so a slow model is measured rather than cut off; `s` shows the cost.
-    const r = await readPage(page, fx.url, { notes: fx.notes, skip: fx.skip, today: fx.today, model, thinkingLevel, timeoutMs: 300_000 });
+    // shortcut: 5 min instead of the deployed 120 s, so a slow model is measured rather than cut off; `s` shows the cost.
+    const r = await readPage(page, fx.url, { notes: fx.notes, skip: fx.skip, today: fx.today, model, effort, timeoutMs: 300_000 });
     const found = uniqueFacts(r.facts).filter((f) => kept(f) && f.title.length >= 2);
     // The model's own-words summaries (draft descriptions) are not scored, only counted and shown, for a person to judge.
     const summaries = found.filter((f) => f.description).map((f) => `${f.title}: ${f.description}`);
@@ -157,18 +156,19 @@ const sum = (rows) => {
   }
   return t;
 };
-const model_ = model ?? env.GEMINI_MODEL;
+const model_ = model ?? ROUTES.listing.model;
+const effort_ = effort ?? ROUTES.listing.effort;
 const totals = { all: sum(results), model: sum(results.filter((r) => r.mode !== 'code')), code: sum(results.filter((r) => r.mode === 'code')) };
 
 if (asJson) {
-  console.log(JSON.stringify({ model: model_, thinkingLevel: thinkingLevel ?? 'minimal', totals, results }, null, 2));
+  console.log(JSON.stringify({ model: model_, effort: effort_, totals, results }, null, 2));
 } else {
   const cell = (c) => `${c.right}/${c.wrong}/${c.missing}/${c.extra}`.padEnd(10);
   const line = (label, r) =>
     r.error
       ? `${label.padEnd(34)} error: ${r.error}`
       : `${label.padEnd(34)} ${String(r.expected).padStart(4)} ${String(r.found).padStart(5)} ${String(typeof r.missed === 'number' ? r.missed : r.missed.length).padStart(6)} ${String(typeof r.invented === 'number' ? r.invented : r.invented.length).padStart(8)} ${String(r.dropped).padStart(7)} ${String(r.s).padStart(4)}  ${FIELDS.map((f) => cell(r.fields[f])).join('')}`;
-  console.log(`reader:check  model ${model_}  thinking ${thinkingLevel ?? 'minimal'}`);
+  console.log(`reader:check  model ${model_}  effort ${effort_}`);
   console.log(`fields: right/wrong/missing/extra (extra = said where the page says nothing)`);
   console.log(`${'fixture (mode)'.padEnd(34)} ${'exp'.padStart(4)} ${'found'.padStart(5)} ${'missed'.padStart(6)} ${'invented'.padStart(8)} ${'dropped'.padStart(7)} ${'s'.padStart(4)}  ${FIELDS.map((f) => f.padEnd(10)).join('')}`);
   for (const r of results) console.log(line(`${r.name} (${r.mode})`, r));

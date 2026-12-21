@@ -8,7 +8,7 @@ import { isOver, saneAt } from './plan.ts';
 import { DAY } from './time.ts';
 
 /** The event categories a person can pick: ours, without the kinds of place (bar, club, beer garden, café). */
-export const GATHER_CATEGORIES = ['party', 'games', 'food', 'sport', 'music', 'film', 'activity', 'quiz', 'culture', 'market', 'comedy'] as const;
+export const GATHER_CATEGORIES = ['party', 'games', 'food', 'sport', 'music', 'film', 'play', 'park', 'quiz', 'museum', 'market', 'comedy'] as const;
 export type GatherCategory = (typeof GATHER_CATEGORIES)[number];
 
 export const ANSWERS = ['yes', 'maybe', 'no'] as const;

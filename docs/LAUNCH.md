@@ -100,6 +100,7 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - Hetzner: AVV in the console.
   - Resend: DPA.
   - Expo: DPA (push).
+  - Anthropic: part of its Commercial Terms (AI, § 14).
   - Apple and Google: covered by their developer agreements. Check that the privacy text names APNs and FCM; § 10 currently names Expo, Apple and Google.
 - [ ] Server logs kept for at most 7 days (reverse proxy and every container), as the privacy text promises (§4 "Logs at most 7 days": the repo caps the size, the 7 days are set on the server).
 - [ ] OpenFreeMap: check its privacy terms, or self-host the tiles.
@@ -129,7 +130,8 @@ Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use 
   | `IP_HASH_SALT` | **New** random value (not the dev one) |
   | `TRANSIT_URL` | `http://motis:8080` |
   | `MAPS_URL` | `http://maps:8080` (the Google Maps browser, `maps/Dockerfile`; docs/tech/FINDS.md "Google Maps") |
-  | `GEMINI_API_KEY` | A Google AI Studio key. The finder reads source pages without structured data with it ([FINDS.md](tech/FINDS.md)). Optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite` |
+  | `ANTHROPIC_API_KEY` | A Claude API key. The finder reads source pages without structured data with it, and it translates, drafts and reads flyers ([FINDS.md](tech/FINDS.md)) |
+  | `GEMINI_API_KEY` | A Google AI Studio key, for place vectors only ("Ähnliche Places", [RANKING.md](tech/RANKING.md)) |
   | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`, `APNS_BUNDLE_ID=de.mitda.app` | From §2 |
   | `APNS_PRODUCTION` | `1` (store and TestFlight builds use production APNs) |
 

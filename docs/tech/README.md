@@ -30,6 +30,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [ERRORS.md](ERRORS.md) | Crash and error reports to our self-hosted GlitchTip: setup, what a report may hold, source maps | — |
 | [SIMULATED_USERS.md](SIMULATED_USERS.md) | AI personas (Sonnet agents) driving the web app as guests, and the load test against a local backend | §5 |
 | [HYPE.md](HYPE.md) | Social proof: which entries are "Beliebt" / "Gerade angesagt", the signals, open tracking, admin override | PRODUCT §4 |
+| [CATEGORIES.md](CATEGORIES.md) | The 27 categories and the 8 groups: one list, where each is used, age rules, moving the old data | PRODUCT §3 |
 | [RANKING.md](RANKING.md) | What gets to whom: editorial tier, interests, age fit; picks rail, compact rows, "Für dich" | PRODUCT §3 P4, §7 |
 | [NUMBERS.md](NUMBERS.md) | How many use mitda, who is online, who comes back, what people make and use: one row per install, day counters, the admin page | PRODUCT §11 |
 | [REVIEWS.md](REVIEWS.md) | Asking for a store review: the points per moment, when the system sheet may show, the Konto rows, replying to reviews | PRODUCT §11 |

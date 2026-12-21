@@ -7,7 +7,7 @@ import type { Id } from './_generated/dataModel';
 import { action, internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser, roleCovers } from './lib/access';
 import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, HOURS_PROMPT, HOURS_SCHEMA, hoursFromText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
-import { gemini } from './lib/reader';
+import { claude } from './lib/reader';
 import { hit } from './lib/rateLimit';
 import { HOUR } from './lib/time';
 import { setting } from './schema';
@@ -56,7 +56,7 @@ export const translate = internalAction({
     if (!original) return;
     let said: unknown;
     try {
-      said = await gemini(TRANSLATE_PROMPT, original, TRANSLATE_SCHEMA);
+      said = await claude('translate', TRANSLATE_PROMPT, original, TRANSLATE_SCHEMA);
     } catch (e) {
       // No key (dev, self-hosted without the model): no translation, the original shows. Else: logged, the next save tries again.
       if ((e as Error).message !== 'no key') console.warn('translate failed', t, id, (e as Error).message);
@@ -106,7 +106,7 @@ export const draft = action({
   handler: async (ctx, args): Promise<{ text: string }> => {
     await ctx.runMutation(internal.descriptions.allowDraft, {});
     try {
-      const text = draftText(await gemini(DRAFT_PROMPT, draftInput(args), DRAFT_SCHEMA));
+      const text = draftText(await claude('draft', DRAFT_PROMPT, draftInput(args), DRAFT_SCHEMA));
       if (text) return { text };
     } catch (e) {
       if ((e as Error).message !== 'no key') console.warn('draft failed', (e as Error).message);
@@ -123,7 +123,7 @@ export const hours = action({
     if (input.length < 4) throw new ConvexError('no hours');
     await ctx.runMutation(internal.descriptions.allowDraft, {});
     try {
-      const week = hoursFromText(await gemini(HOURS_PROMPT, input, HOURS_SCHEMA));
+      const week = hoursFromText(await claude('hours', HOURS_PROMPT, input, HOURS_SCHEMA));
       if (week) return { week };
     } catch (e) {
       if ((e as Error).message !== 'no key') console.warn('hours failed', (e as Error).message);

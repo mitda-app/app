@@ -8,6 +8,7 @@ import { followedIds } from './follows';
 import { hasSignal } from './lib/awareness';
 import { byPlace, dealAt, dealTeaser, pickDeal, standingDeal } from './lib/deals';
 import { cached } from './lib/cache';
+import { PUBS } from './lib/categories';
 import { cityBySlug } from './lib/city';
 import { foldDates } from './lib/dates';
 import { dealIn, inCategories, inPrice, onePerPlace, placeInPrice } from './lib/feed';
@@ -178,7 +179,7 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
 }
 
 /** Categories that are about drinking: an event of these without a place is not what "Alkoholfrei" asks for. */
-const DRINKS = ['bar', 'club', 'beergarden', 'party'];
+const DRINKS = [...PUBS, 'club', 'party'];
 
 /** The filters of 1.45, all optional: builds before it send the single `category` and `free`, which keep working. */
 const newFilters = {

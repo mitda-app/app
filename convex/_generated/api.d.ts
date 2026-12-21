@@ -70,6 +70,7 @@ import type * as lib_bans from "../lib/bans.js";
 import type * as lib_cache from "../lib/cache.js";
 import type * as lib_campaign from "../lib/campaign.js";
 import type * as lib_card from "../lib/card.js";
+import type * as lib_categories from "../lib/categories.js";
 import type * as lib_changes from "../lib/changes.js";
 import type * as lib_cinema from "../lib/cinema.js";
 import type * as lib_city from "../lib/city.js";
@@ -281,6 +282,7 @@ declare const fullApi: ApiFromModules<{
   "lib/cache": typeof lib_cache;
   "lib/campaign": typeof lib_campaign;
   "lib/card": typeof lib_card;
+  "lib/categories": typeof lib_categories;
   "lib/changes": typeof lib_changes;
   "lib/cinema": typeof lib_cinema;
   "lib/city": typeof lib_city;

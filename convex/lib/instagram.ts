@@ -1,15 +1,21 @@
 // Instagram as a source (docs/tech/FINDS.md "Instagram"): a venue's latest posts, read through Meta's official API
 // (Business Discovery) and turned into a small page, so the same reader and the same check as for a website apply.
 // Meta's terms: we keep the facts and the link to the post; captions and pictures are read and never stored.
+import type Anthropic from '@anthropic-ai/sdk';
+
 import { env } from './env.ts';
 import { fetchChecked } from './fetchChecked.ts';
-import { gemini } from './reader.ts';
+import { claude } from './reader.ts';
 import { DAY } from './time.ts';
 
 const RECENT = 30 * DAY; // older posts announce nothing that is still ahead
 const MAX_POSTS = 12;
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const MAX_POST_BASE64 = 16 * 1024 * 1024; // Gemini takes at most 20 MB inline per request
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 5.3 MB as base64: Claude takes up to 10 MB a picture
+// Claude takes 128 MB a request; this is for memory, as the posts are read side by side (convex/finder.ts).
+const MAX_POST_BASE64 = 16 * 1024 * 1024;
+// Over 20 pictures in one request, each must stay under a smaller size (Claude's "many-image" limit): never ask with more.
+const MAX_POST_IMAGES = 20;
+const TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']; // what Claude reads
 
 export const isInstagram = (url: string) => /^https?:\/\/(www\.)?instagram\.com\//i.test(url.trim());
 /** The account a source's address names: instagram.com/clubatomino → clubatomino. A post's or reel's address names none. */
@@ -43,7 +49,7 @@ export async function instagramPosts(handle: string, now: number): Promise<Post[
 }
 
 const FLYER_PROMPT = `You are given the pictures of one Instagram post of a venue, often event flyers. Write down every piece of text that stands on them, exactly as written, in reading order, one line per line of text. Keep dates, times, prices and names character for character. Add nothing, explain nothing, guess nothing: text you cannot read is left out. No text at all: an empty string.`;
-const FLYER_SCHEMA = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
+const FLYER_SCHEMA = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false };
 
 /** The body, null once it passes `max` bytes: read piece by piece, so a huge picture is never held whole. */
 async function readUpTo(res: Response, max: number) {
@@ -67,31 +73,31 @@ async function readUpTo(res: Response, max: number) {
 }
 
 /** A picture as the model takes it (inline, base64); [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
-export async function picture(url: string) {
+export async function picture(url: string): Promise<Anthropic.ImageBlockParam[]> {
   const got = await fetchChecked(url, {});
-  const type = got?.res.headers.get('content-type') ?? '';
-  if (!got?.res.ok || !type.startsWith('image/')) return [];
+  const type = (got?.res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!got?.res.ok || !TYPES.includes(type)) return [];
   const bytes = await readUpTo(got.res, MAX_IMAGE_BYTES).catch(() => null);
   if (!bytes) return [];
   let raw = '';
   for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); // in pieces: one call cannot take them all
-  return [{ type: 'image', data: btoa(raw), mime_type: type.split(';')[0] }];
+  return [{ type: 'image', source: { type: 'base64', media_type: type as Anthropic.Base64ImageSource['media_type'], data: btoa(raw) } }];
 }
 
 /** The text on a post's pictures, as the model reads it ('' for none). What it says is then checked like a page's text. */
 export async function flyerText(images: string[]) {
   // One picture at a time, up to what one request may carry: the posts are read side by side (convex/finder.ts), so
   // all their pictures at once would be ~120 held in memory.
-  const parts: Awaited<ReturnType<typeof picture>> = [];
+  const parts: Anthropic.ImageBlockParam[] = [];
   let size = 0;
-  for (const url of images) {
+  for (const url of images.slice(0, MAX_POST_IMAGES)) {
     const [part] = await picture(url);
-    if (!part) continue;
-    if ((size += part.data.length) > MAX_POST_BASE64) break;
+    if (part?.source.type !== 'base64') continue;
+    if ((size += part.source.data.length) > MAX_POST_BASE64) break;
     parts.push(part);
   }
   if (parts.length === 0) return '';
-  const said = (await gemini(FLYER_PROMPT, [{ type: 'text', text: 'The pictures of one post:' }, ...parts], FLYER_SCHEMA)) as { text?: unknown };
+  const said = await claude<{ text?: unknown }>('flyer', FLYER_PROMPT, [{ type: 'text', text: 'The pictures of one post:' }, ...parts], FLYER_SCHEMA);
   return typeof said.text === 'string' ? said.text : '';
 }
 

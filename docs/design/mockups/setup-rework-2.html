@@ -1,0 +1,409 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Setup posters, round 2: everything on the poster is a sticker</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 2, 2026-12-21. Owner: much prettier, more intuitive, better converting; design first; psychology of design and behaviour. */
+  body{margin:0;padding:8px 0 60px;font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:var(--foreground,CanvasText)}
+  *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:48px 0 4px} h2.sec:first-of-type{margin-top:8px}
+  p.lead{margin:0 0 14px;font-size:13.5px;line-height:1.5;opacity:.78;max-width:720px}
+  .rowx{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:340px;flex:none} .cap{font:600 13px system-ui;margin:0 0 8px;opacity:.7} .cap b{opacity:1;font-weight:700}
+  .fx{margin:10px 2px 0;font-size:12.5px;line-height:1.5;opacity:.82} .fx b{font-weight:700} .fx li{margin:0 0 5px} .fx ul{margin:0;padding-left:16px}
+  .re{margin-top:10px;height:34px;padding:0 14px;border-radius:99px;border:1px solid currentColor;background:none;color:inherit;font:600 13px system-ui;cursor:pointer;opacity:.8}
+  table.why{border-collapse:collapse;font-size:13px;line-height:1.45;max-width:760px} table.why td{padding:7px 12px 7px 0;vertical-align:top;border-top:1px solid rgba(128,128,128,.3)} table.why td:first-child{font-weight:700;white-space:nowrap}
+
+  /* the phone: the flamingo poster and the ink base, as built in 1.67.0 */
+  .ph{--fg:#2A0A1E;--mut:rgba(42,10,30,.72);--card:rgba(255,255,255,.55);--base:#2A0A1E;--on:#FFF0F8;--on2:rgba(255,240,248,.7);
+      --paper:#FFFAFC;--ptx:#2A0A1E;--lift:0 1px 0 rgba(42,10,30,.1),0 8px 18px rgba(140,50,100,.22);
+      width:340px;height:720px;border-radius:40px;overflow:hidden;position:relative;display:flex;flex-direction:column;color:var(--fg);
+      background:#FAC7E1 radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%);border:1px solid rgba(128,128,128,.35)}
+  .ph.dk{--fg:#FAC7E1;--mut:rgba(255,240,248,.92);--card:rgba(255,255,255,.1);--base:#140810;--paper:#40243A;--ptx:#FFF0F8;--lift:0 8px 18px rgba(0,0,0,.3);
+      background:#2A0A1E radial-gradient(120% 90% at 100% 60%,#A5467C 0%,#5A1D42 40%,#2A0A1E 75%)}
+  .ph.now{background:#FAC7E1;height:auto} .ph.now img{width:100%;display:block}
+  .po{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 20px 0;position:relative}
+  .top{display:flex;align-items:center;justify-content:space-between;height:44px;flex:none}
+  .top img{height:22px} .x{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none}
+  .dots{display:flex;gap:6px;align-items:center;height:44px;flex:none} .dots i{height:8px;width:8px;border-radius:9px;background:var(--fg)} .dots i.at{width:26px} .dots i.no{background:var(--card)}
+  h1{font:800 37px/1.1 Unbounded,system-ui;letter-spacing:-.03em;margin:14px 0 0}
+  h3.q{font:800 25px/1.18 Unbounded,system-ui;letter-spacing:-.02em;margin:8px 0 0}
+  .sub{margin:8px 0 0;color:var(--mut);font-size:15.5px;line-height:1.4}
+  .grow{flex:1}
+  .base{background:var(--base);color:var(--on);border-radius:30px 30px 0 0;padding:18px 22px 22px;display:grid;gap:9px;flex:none;position:relative;z-index:2}
+  .b{height:52px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;padding:0 18px;cursor:default}
+  .b.f{background:#3A67FF;color:#fff;cursor:pointer} .b.q{height:38px;color:#FAC7E1;cursor:pointer}
+  .b.ap{background:#fff;color:#000} .b.go{background:#131314;color:#E3E3E3;border:1px solid #8E918F}
+  .b.ap span,.b.go span{flex:1;text-align:center;margin-right:19px} .b .mk{width:19px;height:19px;object-fit:contain} .b.ap .mk{filter:brightness(0)}
+  .mail{text-align:center;font-size:14px;color:var(--on2);padding:5px 0 0} .mail u{color:#FAC7E1;font-weight:600;text-underline-offset:3px}
+  .legal{text-align:center;font-size:11px;line-height:1.4;color:rgba(255,240,248,.72)} .legal u{text-underline-offset:2px}
+
+  /* THE STICKER: opaque paper, a colour disc with the mark, a soft lift. Picked: it fills with its colour, stands straight, gets the ink edge and a check. */
+  .st{height:54px;padding:0 15px 0 8px;border-radius:99px;background:var(--paper);color:var(--ptx);border:2px solid transparent;display:flex;align-items:center;gap:8px;font-weight:650;font-size:15px;white-space:nowrap;cursor:pointer;user-select:none;box-shadow:var(--lift);
+      transform:rotate(var(--r)) scale(.96);transition:transform .34s cubic-bezier(.34,1.56,.64,1),background .2s,border-color .2s,color .2s;animation:bob calc(3.2s + var(--i)*.23s) ease-in-out infinite alternate}
+  .st .d{width:38px;height:38px;border-radius:50%;background:var(--s);color:var(--c);display:grid;place-items:center;transition:background .2s,color .2s} .st .d .ic{font-size:21px}
+  .st.on{background:var(--s);border-color:#2A0A1E;color:#2A0A1E;transform:rotate(0) scale(1.03);animation:none} .st.on .d{background:#2A0A1E;color:var(--s)}
+  .st.sm{height:34px;padding:0 12px 0 5px;font-size:13.5px;gap:6px;cursor:default;animation:none} .st.sm .d{width:24px;height:24px} .st.sm .d .ic{font-size:14px}
+  @keyframes bob{from{translate:0 -2px}to{translate:0 2px}}
+  .cloud{display:flex;flex-wrap:wrap;gap:16px 10px;justify-content:center;margin:auto 0;padding:8px 0}
+  .cloud.rows{display:grid;gap:24px;justify-content:stretch} .cloud.rows>div{display:flex;gap:10px;justify-content:center} .cloud.rows>div:nth-child(odd){translate:-7px 0} .cloud.rows>div:nth-child(even){translate:9px 0}
+
+  /* option B: straight tiles, two per row */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:auto 0;padding:8px 0}
+  .tl{height:78px;border-radius:22px;background:var(--paper);color:var(--ptx);border:2px solid transparent;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;font-weight:650;font-size:15px;cursor:pointer;user-select:none;position:relative;box-shadow:var(--lift);transition:transform .3s cubic-bezier(.34,1.56,.64,1),background .2s,border-color .2s,color .2s}
+  .tl>.ic{font-size:26px;color:var(--c)} .tl::after{content:'check';font-family:'Material Symbols Rounded';font-size:15px;position:absolute;top:9px;right:9px;width:24px;height:24px;border-radius:50%;background:#2A0A1E;color:var(--s);display:grid;place-items:center;transform:scale(0);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+  .tl.on{background:var(--s);border-color:#2A0A1E;color:#2A0A1E;transform:scale(1.02)} .tl.on>.ic{color:#2A0A1E} .tl.on::after{transform:scale(1)}
+
+  /* sign-in A: the three reasons as things from the app, stuck on the poster */
+  .things{display:grid;gap:10px;margin-top:20px}
+  .th{background:var(--paper);color:var(--ptx);border-radius:20px;padding:10px 14px 10px 10px;display:flex;align-items:center;gap:11px;box-shadow:var(--lift);width:258px;transform:rotate(var(--r));font-size:15px;font-weight:650;line-height:1.25}
+  .th small{display:block;font-weight:400;font-size:13px;opacity:.7;margin-top:1px}
+  .th .d{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex:none} .th .d .ic{font-size:22px}
+  .th .av{display:flex;flex:none} .th .av img{width:30px;height:30px;border-radius:50%;background:#FAC7E1;margin-left:-9px;border:2px solid var(--paper)} .th .av img:first-child{margin-left:0}
+  .th.hem{border-radius:20px 20px 0 0;padding-bottom:16px;-webkit-mask:radial-gradient(circle 6px at 6px 100%,#0000 96%,#000) -6px 0/12px 100%;mask:radial-gradient(circle 6px at 6px 100%,#0000 96%,#000) -6px 0/12px 100%;box-shadow:none}
+  .hemw{filter:drop-shadow(0 8px 10px rgba(140,50,100,.22));transform:rotate(var(--r));width:258px} .hemw .th{transform:none}
+  .peek{position:absolute;right:16px;bottom:-30px;height:120px;z-index:1}
+  .mine{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px} .mine span.t{font-size:14px;color:var(--mut);width:100%;margin-top:2px}
+  /* sign-in B: today's order, the friends as the picture */
+  .gains{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:11px} .gains li{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--mut)} .gains .ic{color:var(--fg)}
+  .friends{display:flex;justify-content:center;align-items:flex-end;margin-bottom:-12px;flex:none} .friends img{height:118px;margin:0 -14px} .friends img:nth-child(2){height:150px;z-index:1}
+
+  /* name: the poster line is the field */
+  .ask{font-weight:700;font-size:15px;color:var(--mut);margin:10px 0 0}
+  .line1{position:relative;margin-top:6px} .line1 input{all:unset;width:100%;font:800 37px/1.2 Unbounded,system-ui;letter-spacing:-.03em;color:var(--fg);caret-color:#004AFD;border-bottom:4px solid rgba(42,10,30,.22);padding-bottom:2px;transition:border-color .2s}
+  .line1 input::placeholder{color:rgba(42,10,30,.3)} .line1 input:not(:placeholder-shown){border-color:transparent}
+  .line2{font:800 37px/1.1 Unbounded,system-ui;letter-spacing:-.03em;margin:4px 0 0}
+  .you{display:flex;align-items:center;gap:11px;margin-top:20px;font-size:14.5px;line-height:1.35;color:var(--mut)}
+  .you .a{width:44px;height:44px;border-radius:50%;background:var(--card);flex:none;position:relative;overflow:hidden} .you .a img{width:100%;height:100%;transform:scale(0);transition:transform .35s cubic-bezier(.34,1.56,.64,1)} .you .a img.in{transform:scale(1)}
+  .kb{height:250px;background:#D5D8DF;flex:none;display:grid;place-items:center;color:#3c4047;font-size:13px}
+
+  /* the ending */
+  .hero{margin:auto 0;display:grid;justify-items:center;text-align:center} .hero>img{height:132px} .hero h1{margin-top:8px;font-size:33px}
+  .hero .row{display:flex;gap:6px;justify-content:center;margin-top:14px;min-height:38px} .hero .row .st{transform:scale(0) rotate(var(--r))}
+  .push{position:absolute;left:10px;right:10px;top:10px;z-index:3;display:flex;gap:10px;padding:12px;border-radius:22px;background:rgba(255,255,255,.9);color:#2A0A1E;box-shadow:0 6px 18px rgba(0,0,0,.16)}
+  .ph.dk .push{box-shadow:none;background:rgba(60,34,52,.96);color:#FFF0F8}
+  .push img{width:36px;height:36px;border-radius:9px;background:#FAC7E1;padding:6px;flex:none} .push .tx{flex:1;font-size:13.5px;line-height:1.3} .push .tx b{display:block;font-size:14.5px} .push .tx em{float:right;font-style:normal;font-size:12px;opacity:.6}
+  .q2 b{display:block;font-size:17px;font-weight:700;color:var(--on)} .q2{font-size:13.5px;line-height:1.4;color:var(--on2);margin-bottom:4px}
+  .end .base{margin-bottom:-270px;transition:margin-bottom .7s cubic-bezier(.2,.9,.25,1)} .end .push{transform:translateY(-140%);transition:transform .6s cubic-bezier(.3,1.3,.5,1)}
+  .end .hero>img{transform:scale(.6);opacity:0} .end .hero h1{transform:scale(.9);opacity:0}
+  .end.play .hero>img{transform:none;opacity:1;transition:transform .5s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+  .end.play .hero h1{transform:none;opacity:1;transition:transform .45s cubic-bezier(.34,1.56,.64,1) .25s,opacity .2s .25s}
+  .end.play .hero .row .st{transform:scale(1) rotate(var(--r));transition:transform .4s cubic-bezier(.34,1.56,.64,1) calc(.75s + var(--i)*.13s)}
+  .end.play .base{margin-bottom:0;transition-delay:1.7s} .end.play .push{transform:none;transition-delay:2.3s}
+  .end.play.bye .base{margin-bottom:-270px;transition-delay:0s} .end.play.bye .push{transform:translateY(-140%);transition-delay:0s}
+  .end.still .base,.end.still .push,.end.still .hero *{transition:none!important}
+
+  /* the desk */
+  .desk{--fg:#2A0A1E;--mut:rgba(42,10,30,.72);--card:rgba(255,255,255,.55);--base:#2A0A1E;--on:#FFF0F8;--paper:#FFFAFC;--ptx:#2A0A1E;--lift:0 1px 0 rgba(42,10,30,.1),0 8px 18px rgba(140,50,100,.22);
+        width:740px;max-width:100%;height:440px;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;color:#2A0A1E;border:1px solid rgba(128,128,128,.35);
+        background:#FAC7E1 radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%)}
+  .desk .po{padding:14px 24px 0} .desk .mid{width:400px;margin:0 auto;display:flex;flex-direction:column;flex:1;text-align:center} .desk .sub{margin-top:6px}
+  .desk .base{border-radius:26px 26px 0 0;padding:14px 20px 16px} .desk .base>div{width:320px;margin:0 auto} .desk .b{height:46px}
+</style>
+
+<h2 class="sec">What is wrong today</h2>
+<p class="lead">I looked at the screens as they run now (pictures below). The order and the ink base from round 1 work. What does not: <b>the things you are meant to look at and press are the palest things on the screen.</b> The interest stickers are see-through pink on pink, the friends are small and washed out, the three reasons are grey lines. Half of each poster is empty gradient. Nothing looks like it wants to be touched, and nothing answers back beyond a colour change.</p>
+<div class="rowx">
+  <div class="col" style="width:220px"><p class="cap">Now · Anmelden</p><div class="ph now" style="width:220px;border-radius:26px"><img src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/setup-now-2-welcome.png" alt="The sign-in poster today"></div></div>
+  <div class="col" style="width:220px"><p class="cap">Now · Worauf hast du Bock?</p><div class="ph now" style="width:220px;border-radius:26px"><img src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/setup-now-2-start.png" alt="The interests poster today"></div></div>
+</div>
+
+<h2 class="sec">One idea: everything on the poster is a sticker</h2>
+<p class="lead">A sticker is opaque paper with a soft lift, a colour disc with its mark, slightly crooked. It is the brightest thing on the poster, so the eye lands on it first and the thumb knows it can be pressed. The same sticker carries the whole way: you pick them, they come back under your name on the last screen, the Drop names them, and they are the ones already on Konto's stage. The friends appear twice, each time doing something: one waves at the door, two high-five at the end. The flow, the ink base, the provider buttons and every label you approved stay as they are. Everything in the phones is German as it would ship. The stickers, the name field and the ending work: tap, type, replay.</p>
+
+<h2 class="sec">1 · Worauf hast du Bock?</h2>
+<p class="lead">The screen with the most to gain. Two ways to draw the same eight picks; the button underneath is unchanged ("Mich holt alles raus", then "Weiter").</p>
+<div class="rowx">
+  <div class="col"><p class="cap"><b>A · Sticker</b> (my pick)</p>
+    <div class="ph">
+      <div class="po">
+        <div class="dots"><i></i><i class="at"></i><i class="no"></i></div>
+        <h3 class="q">Worauf hast du Bock?</h3>
+        <p class="sub">Tipp an, was dich rauszieht. Danach sortiert sich dein Entdecken.</p>
+        <div class="cloud" data-cloud="go1"></div>
+      </div>
+      <div class="base"><div class="b f" id="go1">Mich holt alles raus</div></div>
+    </div>
+    <div class="fx"><ul>
+      <li><b>They look pressable now.</b> White paper on pink, a colour disc, a shadow: the picks are the strongest contrast on the screen instead of the weakest.</li>
+      <li><b>A pick is unmistakable:</b> the sticker fills with its colour, stands up straight, gets the ink edge, and its mark turns into a check. Four signals instead of one.</li>
+      <li><b>One new line says why.</b> People answer a question more readily when it comes with a reason, and the reason here is true the second they leave the screen.</li>
+      <li>Same sticker as Konto's stage, so what you pick here is what you see there.</li>
+    </ul></div>
+  </div>
+  <div class="col"><p class="cap"><b>B · Kacheln</b></p>
+    <div class="ph">
+      <div class="po">
+        <div class="dots"><i></i><i class="at"></i><i class="no"></i></div>
+        <h3 class="q">Worauf hast du Bock?</h3>
+        <p class="sub">Tipp an, was dich rauszieht. Danach sortiert sich dein Entdecken.</p>
+        <div class="grid" data-grid="go2"></div>
+      </div>
+      <div class="base"><div class="b f" id="go2">Mich holt alles raus</div></div>
+    </div>
+    <div class="fx"><ul>
+      <li>The picker people know from music and video apps: a straight grid, bigger targets, fills the whole poster.</li>
+      <li>Calmer and more familiar, but less ours: nothing else in the app is a grid of tiles like this, and it will not come back on the last screen or in Konto the way a sticker does.</li>
+    </ul></div>
+  </div>
+  <div class="col"><p class="cap"><b>A</b> · dark</p>
+    <div class="ph dk">
+      <div class="po">
+        <div class="dots"><i></i><i class="at"></i><i class="no"></i></div>
+        <h3 class="q">Worauf hast du Bock?</h3>
+        <p class="sub">Tipp an, was dich rauszieht. Danach sortiert sich dein Entdecken.</p>
+        <div class="cloud" data-cloud="go3" data-on="live,cinema,night"></div>
+      </div>
+      <div class="base"><div class="b f" id="go3">Weiter</div></div>
+    </div>
+    <div class="fx"><ul><li>On the ink poster the paper is a lifted plum; the disc and the picked state keep their colours.</li></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">2 · Anmelden</h2>
+<p class="lead">The buttons, their order, the mail sentence and the legal note are untouched. The question is what stands above them.</p>
+<div class="rowx">
+  <div class="col"><p class="cap"><b>A · Drei Dinge</b> (my pick)</p>
+    <div class="ph">
+      <div class="po">
+        <div class="top"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt="mitda"><span class="x"><span class="ic">close</span></span></div>
+        <h1>Bist du mitda?</h1>
+        <p class="sub">Mit Konto geht mehr. Kostenlos.</p>
+        <div class="things">
+          <div class="th" style="--r:-2deg">
+            <span class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt=""></span>
+            <span>Pläne behalten<small>und sehen, wer abstimmt</small></span>
+          </div>
+          <div class="th" style="--r:1.5deg;margin-left:30px">
+            <span class="d" style="background:#C9D8FF;color:#004AFD"><span class="ic">notifications</span></span>
+            <span>Bescheid kriegen<small>wenn sich was ändert</small></span>
+          </div>
+          <div class="hemw" style="--r:-1deg;margin-left:8px"><div class="th hem">
+            <span class="d" style="background:#FFE9A3;color:#B07A00"><span class="ic">sell</span></span>
+            <span>Gruppen-Deals einlösen<small>für dich und deine Leute</small></span>
+          </div></div>
+        </div>
+        <img class="peek" src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/hello.webp" alt="">
+      </div>
+      <div class="base">
+        <div class="b ap"><img class="mk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/apple@3x.png" alt=""><span>Mit Apple anmelden</span></div>
+        <div class="b go"><img class="mk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/google-g-colour.svg" alt=""><span>Mit Google anmelden</span></div>
+        <div class="mail">oder <u>mit E-Mail</u>, ohne Passwort</div>
+        <div class="legal">Mit der Anmeldung akzeptierst du die <u>Nutzungsbedingungen</u>. Wie wir mit deinen Daten umgehen, steht im <u>Datenschutz</u>.</div>
+      </div>
+    </div>
+    <div class="fx"><ul>
+      <li><b>The same three reasons, as the things themselves:</b> the plan with your people's faces, the bell, the deal with its hem. A picture of the thing is remembered better than a sentence about it.</li>
+      <li><b>One friend looks over the base and waves</b>, once, then stands still. It is the only one on this screen, and it points at the buttons.</li>
+      <li>Read top to bottom: question, three reasons, buttons. Nothing left empty, nothing beside anything else.</li>
+    </ul></div>
+  </div>
+  <div class="col"><p class="cap"><b>A</b> · someone who picked stickers as a guest</p>
+    <div class="ph">
+      <div class="po">
+        <div class="top"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt="mitda"><span class="x"><span class="ic">close</span></span></div>
+        <h1>Bist du mitda?</h1>
+        <div class="mine" data-mini="live,cinema,night"><span class="t">Deine Auswahl kommt mit. Kostenlos.</span></div>
+        <div class="things" style="margin-top:16px">
+          <div class="th" style="--r:-2deg">
+            <span class="av"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt=""></span>
+            <span>Pläne behalten<small>und sehen, wer abstimmt</small></span>
+          </div>
+          <div class="th" style="--r:1.5deg;margin-left:30px">
+            <span class="d" style="background:#C9D8FF;color:#004AFD"><span class="ic">notifications</span></span>
+            <span>Bescheid kriegen<small>wenn sich was ändert</small></span>
+          </div>
+          <div class="hemw" style="--r:-1deg;margin-left:8px"><div class="th hem">
+            <span class="d" style="background:#FFE9A3;color:#B07A00"><span class="ic">sell</span></span>
+            <span>Gruppen-Deals einlösen<small>für dich und deine Leute</small></span>
+          </div></div>
+        </div>
+      </div>
+      <div class="base">
+        <div class="b ap"><img class="mk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/apple@3x.png" alt=""><span>Mit Apple anmelden</span></div>
+        <div class="b go"><img class="mk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/google-g-colour.svg" alt=""><span>Mit Google anmelden</span></div>
+        <div class="mail">oder <u>mit E-Mail</u>, ohne Passwort</div>
+        <div class="legal">Mit der Anmeldung akzeptierst du die <u>Nutzungsbedingungen</u>. Wie wir mit deinen Daten umgehen, steht im <u>Datenschutz</u>.</div>
+      </div>
+    </div>
+    <div class="fx"><ul>
+      <li><b>What they already made is on the screen.</b> People value what they have put work into; here it is shown as theirs and as coming along, not as something they could lose (you turned the loss argument down on 2026-12-11).</li>
+      <li>Optional. Without it this person sees the screen on the left.</li>
+    </ul></div>
+  </div>
+  <div class="col"><p class="cap"><b>B · Freunde vorn</b></p>
+    <div class="ph">
+      <div class="po">
+        <div class="top"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt="mitda"><span class="x"><span class="ic">close</span></span></div>
+        <h1>Bist du mitda?</h1>
+        <p class="sub">Mit Konto geht mehr. Kostenlos.</p>
+        <ul class="gains">
+          <li><span class="ic">calendar_month</span>Pläne und Abstimmungen behalten</li>
+          <li><span class="ic">notifications</span>Bescheid kriegen, wenn sich was ändert</li>
+          <li><span class="ic">sell</span>Gruppen-Deals einlösen</li>
+        </ul>
+        <div class="grow"></div>
+        <div class="friends">
+          <img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/smiling-blob.png" alt="">
+          <img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt="">
+          <img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt="">
+        </div>
+      </div>
+      <div class="base">
+        <div class="b ap"><img class="mk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/apple@3x.png" alt=""><span>Mit Apple anmelden</span></div>
+        <div class="b go"><img class="mk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/google-g-colour.svg" alt=""><span>Mit Google anmelden</span></div>
+        <div class="mail">oder <u>mit E-Mail</u>, ohne Passwort</div>
+        <div class="legal">Mit der Anmeldung akzeptierst du die <u>Nutzungsbedingungen</u>. Wie wir mit deinen Daten umgehen, steht im <u>Datenschutz</u>.</div>
+      </div>
+    </div>
+    <div class="fx"><ul>
+      <li>Today's screen with the friends at nearly twice the size, standing on the base, so the middle is no longer empty. The reasons stay light lines, as on Konto's stage.</li>
+      <li>The small change. It fixes the emptiness, not the paleness of the reasons.</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2 class="sec">3 · Wie heißt du? <span style="font:400 13px system-ui;opacity:.7">(mail sign-in only)</span></h2>
+<div class="rowx">
+  <div class="col"><p class="cap"><b>New</b> · type a name</p>
+    <div class="ph">
+      <div class="po">
+        <div class="dots"><i></i><i class="at"></i><i class="no"></i><i class="no"></i></div>
+        <p class="ask">Wie heißt du?</p>
+        <div class="line1"><input id="nm" placeholder="Vorname" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Wie heißt du?"></div>
+        <div class="line2">ist mitda.</div>
+        <div class="you"><span class="a" id="bushes"><span class="ic" style="position:absolute;inset:0;display:grid;place-items:center;font-size:24px;color:var(--mut)">person</span><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt="" style="position:absolute;width:44px;height:44px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt="" style="position:absolute;width:44px;height:44px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt="" style="position:absolute;width:44px;height:44px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png" alt="" style="position:absolute;width:44px;height:44px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-grass600.png" alt="" style="position:absolute;width:44px;height:44px"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow600.png" alt="" style="position:absolute;width:44px;height:44px"></span><span>So sehen dich deine Leute, wenn ihr abstimmt.</span></div>
+        <div class="grow"></div>
+      </div>
+      <div class="base" style="padding-bottom:14px"><div class="b f" id="nmgo" style="opacity:.45">Weiter</div></div>
+      <div class="kb">Tastatur</div>
+    </div>
+    <div class="fx"><ul>
+      <li><b>The poster line is the field.</b> Today there is a headline that repeats what you type and a grey field under it. Here you write straight into "… ist mitda.", a sentence with a gap that asks to be filled.</li>
+      <li><b>Your picture arrives when you stop typing</b>, not with every letter (that was my reason not to build it last time). It shows what the name is for.</li>
+      <li>The button wakes up with the first letter.</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2 class="sec">4 · Lena ist mitda.</h2>
+<div class="rowx">
+  <div class="col"><p class="cap"><b>New</b> · light · press "Ja, schick mir den Drop"</p>
+    <div class="ph end" id="end">
+      <div class="push"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt=""><div class="tx"><em>Do., 17:00</em><b>Lena, dein Wochenende ist da.</b>Musik, Kino, Feiern: 5 Tipps, 2 mit Deal.</div></div>
+      <div class="po">
+        <div class="dots"><span class="x" style="margin-right:8px"><span class="ic">arrow_back</span></span><i></i><i></i><i class="at"></i></div>
+        <div class="hero"><img src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/duo_blue_pink.webp" alt=""><h1 id="endh">Lena ist mitda.</h1><div class="row" data-mini="live,cinema,night" data-on="1"></div></div>
+      </div>
+      <div class="base">
+        <div class="q2"><b>Eins noch: der Wochenend-Drop.</b>Donnerstags um 17 Uhr, 5 Tipps für dein Wochenende. Dazu Bescheid zu deinen Plänen und Places. Alles einzeln abschaltbar.</div>
+        <div class="b f" onclick="bye()"><span class="ic">bolt</span>Ja, schick mir den Drop</div>
+        <div class="b q">Los geht’s</div>
+      </div>
+    </div>
+    <button class="re" onclick="replay()">Noch mal abspielen</button>
+    <div class="fx"><ul>
+      <li><b>Their stickers land under their name</b>, one after the other, right after the high-five. The celebration is about them, not about us.</li>
+      <li><b>The Drop then names the same three.</b> Saying yes to it is staying consistent with what they just picked.</li>
+      <li><b>A last beat after the yes: "Bis Donnerstag, Lena."</b> About a second, then the app. Today the flow ends on the system's permission box; what people remember of an experience is its high point and its end, so the end should be ours. Only after a yes; "Los geht's" and "Zurück zu Kneipenquiz" leave at once.</li>
+      <li>The two beats, the wording and the two buttons are as built.</li>
+    </ul></div>
+  </div>
+  <div class="col"><p class="cap"><b>New</b> · dark, as it stands after the motion</p>
+    <div class="ph dk end play still">
+      <div class="push"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt=""><div class="tx"><em>Do., 17:00</em><b>Lena, dein Wochenende ist da.</b>Musik, Kino, Feiern: 5 Tipps, 2 mit Deal.</div></div>
+      <div class="po">
+        <div class="dots"><span class="x" style="margin-right:8px"><span class="ic">arrow_back</span></span><i></i><i></i><i class="at"></i></div>
+        <div class="hero"><img src="C:/Users/Felix/Coding Projects/chems/docs/design/mockups/blob/duo_blue_pink.webp" alt=""><h1>Lena ist mitda.</h1><div class="row" data-mini="live,cinema,night" data-on="1"></div></div>
+      </div>
+      <div class="base">
+        <div class="q2"><b>Eins noch: der Wochenend-Drop.</b>Donnerstags um 17 Uhr, 5 Tipps für dein Wochenende. Dazu Bescheid zu deinen Plänen und Places. Alles einzeln abschaltbar.</div>
+        <div class="b f"><span class="ic">bolt</span>Ja, schick mir den Drop</div>
+        <div class="b q">Los geht’s</div>
+      </div>
+    </div>
+    <div class="fx"><ul><li>Someone who took "Mich holt alles raus" gets no sticker row and the Drop's general line, as today.</li></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">At the desk</h2>
+<p class="lead">One centred column, the base a band across the page, as built. The stickers get more room per row.</p>
+<div class="desk">
+  <div class="po"><div class="mid">
+    <h3 class="q" style="margin-top:14px">Worauf hast du Bock?</h3>
+    <p class="sub">Tipp an, was dich rauszieht. Danach sortiert sich dein Entdecken.</p>
+    <div class="cloud" data-cloud="go4" data-on="eat,stage"></div>
+  </div></div>
+  <div class="base"><div><div class="b f" id="go4">Weiter</div></div></div>
+</div>
+
+<h2 class="sec">Which principle does what</h2>
+<table class="why">
+  <tr><td>Contrast decides where the eye goes</td><td>The pressable things are now the brightest on the poster (paper on pink), the action is the only blue, on ink. Before, both the picks and the reasons were the palest.</td></tr>
+  <tr><td>Looks pressable</td><td>Lift, disc and tilt say "sticker, peel me"; a flat see-through pill said "label".</td></tr>
+  <tr><td>A reason with the ask</td><td>"Danach sortiert sich dein Entdecken." under the interest question; "So sehen dich deine Leute" under the name.</td></tr>
+  <tr><td>Picture over sentence</td><td>The three reasons to sign in are shown as the plan, the bell and the deal.</td></tr>
+  <tr><td>What I made is mine</td><td>Their own stickers return on sign-in, under their name at the end, in the Drop, and on Konto.</td></tr>
+  <tr><td>Staying consistent</td><td>The Drop is asked in the words of their own picks, straight after they made them.</td></tr>
+  <tr><td>The easy answer first</td><td>"Mich holt alles raus" stays the first button; yes to the Drop stays the filled one. Neither refusal is made to feel bad.</td></tr>
+  <tr><td>Progress already made</td><td>The dots still count what is behind them (the picks, the account), so nobody starts at zero.</td></tr>
+  <tr><td>High point and end</td><td>High-five and stickers are the peak; "Bis Donnerstag, Lena." is the end, instead of a system box.</td></tr>
+  <tr><td>One thing at a time</td><td>Every screen is one column with one question and one filled button. That part of round 1 is untouched.</td></tr>
+</table>
+
+<script>
+  // The eight interest groups with their icon and colour family (src/utils/categories.ts, theme `groupFamily`).
+  const G = {
+    eat: ['Essen', 'restaurant', '#FFD3B8', '#E8591C'], bars: ['Bars & Kneipen', 'local_bar', '#FFE9A3', '#B07A00'], night: ['Feiern', 'celebration', '#FAC7E1', '#A5467C'],
+    live: ['Musik', 'music_note', '#C9D8FF', '#004AFD'], stage: ['Bühne', 'theater_comedy', '#DDD0FF', '#6B3FE0'], cinema: ['Kino', 'movie', '#C9D8FF', '#004AFD'],
+    art: ['Kunst', 'museum', '#C6F0D6', '#1F8F5F'], todo: ['Aktivitäten', 'attractions', '#C6F0D6', '#1F8F5F'],
+  };
+  const tilt = [-3, 2, -1.5, 3, -2, 1.5];
+  const sticker = (k, i, small) => {
+    const [name, icon, soft, strong] = G[k];
+    const el = document.createElement('div');
+    el.className = 'st' + (small ? ' sm' : ''); el.style.cssText = `--r:${tilt[i % 6]}deg;--s:${soft};--c:${strong};--i:${i}`;
+    el.innerHTML = `<span class="d"><span class="ic">${icon}</span></span>${name}`;
+    el.set = (on) => { el.classList.toggle('on', on); el.querySelector('.ic').textContent = on ? 'check' : icon; };
+    return el;
+  };
+  // One button: "Mich holt alles raus" picks them all on an uneven beat; a pick turns it into "Weiter".
+  const wire = (box, items) => {
+    const go = document.getElementById(box.dataset.cloud || box.dataset.grid);
+    const label = () => { go.textContent = box.querySelector('.on') ? 'Weiter' : 'Mich holt alles raus'; };
+    items.forEach((el) => (el.onclick = () => { el.set(!el.classList.contains('on')); label(); }));
+    go.onclick = () => { if (box.querySelector('.on')) return; let at = 0; [...items].sort(() => Math.random() - .5).forEach((el) => { at += 60 + Math.random() * 150; setTimeout(() => { el.set(true); label(); }, at); }); };
+    (box.dataset.on || '').split(',').filter(Boolean).forEach((k) => items[Object.keys(G).indexOf(k)].set(true));
+  };
+  document.querySelectorAll('[data-cloud]').forEach((box) => {
+    const phone = box.closest('.ph'); if (phone) box.classList.add('rows');
+    let row; const items = Object.keys(G).map((k, i) => { if (phone && i % 2 === 0) row = box.appendChild(document.createElement('div')); return (phone ? row : box).appendChild(sticker(k, i)); });
+    wire(box, items);
+  });
+  document.querySelectorAll('[data-grid]').forEach((box) => {
+    const items = Object.keys(G).map((k) => {
+      const [name, icon, soft, strong] = G[k];
+      const el = document.createElement('div'); el.className = 'tl'; el.style.cssText = `--s:${soft};--c:${strong}`;
+      el.innerHTML = `<span class="ic">${icon}</span>${name}`; el.set = (on) => el.classList.toggle('on', on);
+      return box.appendChild(el);
+    });
+    wire(box, items);
+  });
+  document.querySelectorAll('[data-mini]').forEach((box) => box.dataset.mini.split(',').forEach((k, i) => { const el = sticker(k, i, true); el.set(true); box.insertBefore(el, box.firstChild ? box.querySelector('.t') : null); }));
+
+  // The name: the picture is picked from the name and arrives once typing rests.
+  const nm = document.getElementById('nm'), faces = [...document.querySelectorAll('#bushes img')], nmgo = document.getElementById('nmgo');
+  let rest;
+  nm.oninput = () => {
+    const v = nm.value.trim(); nmgo.style.opacity = v ? 1 : .45; faces.forEach((f) => f.classList.remove('in')); clearTimeout(rest);
+    if (v) rest = setTimeout(() => faces[[...v].reduce((a, c) => a + c.charCodeAt(0), 0) % 6].classList.add('in'), 550);
+  };
+
+  // The ending: the moment, the stickers, the base with the question, the Drop; after the yes, the last beat.
+  const end = document.getElementById('end'), endh = document.getElementById('endh');
+  function replay() { end.classList.remove('play', 'bye'); endh.textContent = 'Lena ist mitda.'; void end.offsetWidth; end.classList.add('play'); }
+  function bye() { end.classList.add('bye'); endh.style.transition = 'none'; endh.style.transform = 'scale(.9)'; endh.textContent = 'Bis Donnerstag, Lena.'; requestAnimationFrame(() => requestAnimationFrame(() => { endh.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)'; endh.style.transform = 'none'; })); }
+  replay();
+</script>

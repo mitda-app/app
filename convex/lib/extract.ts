@@ -1,6 +1,7 @@
 // Reading events out of a source's page (docs/tech/FINDS.md "Reading a source"). Pure, so node:test loads it.
 // Structured data first (iCal, schema.org JSON-LD); an LLM only reads pages that have neither, and every fact it
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
+import { EVENT_CATEGORIES as EVENT_KEYS } from './categories.ts';
 import { checkDescription, copiedFrom } from './description.ts';
 import type { Range } from './hours.ts';
 import { elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
@@ -34,13 +35,13 @@ export type Fact = {
 };
 
 /** What an event can be. The place kinds (bar, club, …) are for places. */
-export const EVENT_CATEGORIES = ['quiz', 'music', 'party', 'culture', 'comedy', 'film', 'sport', 'games', 'activity', 'market', 'food'];
+export const EVENT_CATEGORIES: readonly string[] = EVENT_KEYS;
 const SETTINGS = ['indoor', 'outdoor', 'mixed'] as const;
 const picture = (s: unknown) => (/^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
 // schema.org's own event types say what it is; plain `Event` says nothing.
 const TYPE_CATEGORY: Record<string, string> = {
-  ...{ MusicEvent: 'music', Festival: 'music', DanceEvent: 'party', SportsEvent: 'sport' },
-  ...{ TheaterEvent: 'culture', ScreeningEvent: 'film', ExhibitionEvent: 'culture', VisualArtsEvent: 'culture', LiteraryEvent: 'culture', ComedyEvent: 'comedy', FoodEvent: 'food' },
+  ...{ MusicEvent: 'music', Festival: 'festival', DanceEvent: 'party', SportsEvent: 'sport', EducationEvent: 'workshop' },
+  ...{ TheaterEvent: 'theater', ScreeningEvent: 'film', ExhibitionEvent: 'museum', VisualArtsEvent: 'museum', LiteraryEvent: 'talk', ComedyEvent: 'comedy', FoodEvent: 'food' },
 };
 
 // Characters nobody sees: soft hyphens and zero-width marks a page puts inside words ("Dou­ble"). The model drops
@@ -329,7 +330,7 @@ export type Read = {
   priceMax?: number | null;
   ageMin?: number | null;
   cancelled?: boolean | null;
-  categories?: string[] | null; // of EVENT_CATEGORIES, only when the page makes it plain
+  categories?: string[] | null; // of EVENT_CATEGORIES, the model's judgement (`ours`)
   setting?: string | null; // 'outdoor' only when the page says open air
   quote: string; // the page's own words that state the day (and the time)
   summary?: string | null; // the model's own words about the event: becomes `description` only through `ownWords`
@@ -424,7 +425,7 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
     if (!start || title.length < 2) return [];
     let end = r.time && r.endTime ? parseWhen(`${r.date}T${r.endTime}`, tz)?.at : undefined;
     if (end !== undefined && end <= start.at) end += DAY; // "22:00–05:00" ends the next morning
-    const categories = [...new Set((r.categories ?? []).filter((c) => EVENT_CATEGORIES.includes(c)))].slice(0, 3);
+    const categories = ours(r.categories);
     const setting = SETTINGS.find((s) => s === r.setting);
     // The model often leaves the addresses out after the first few events of a long list. Code finds what it can:
     // the link whose text is the title, and the picture described as the title or sitting inside that link.
@@ -464,19 +465,23 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
   return facts.map((f) => (f.startsAt === first.get(f.key) ? f : { ...f, key: `${f.key}|${f.startsAt}` }));
 }
 
+/** The model's categories that are ours, at most 3. */
+const ours = (list: string[] | null | undefined) => [...new Set((list ?? []).filter((c) => EVENT_CATEGORIES.includes(c)))].slice(0, 3);
+
 /** What the model reports about one event from the event's own page (convex/finder.ts `detail`). */
-export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin' | 'summary' | 'name' | 'subtitle'> & {
+export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin' | 'summary' | 'name' | 'subtitle' | 'categories'> & {
   fitAgeMin?: number | null; // the ages it suits best: the model's judgement, not a fact (docs/tech/RANKING.md)
   fitAgeMax?: number | null;
 };
 
 /** The model's details the event's page backs (`extras`), and its "suits best" ages when they make a range. */
-export function detailFacts(d: Detail, text: string, markup: string, base: string): Pick<Fact, 'ticketUrl' | 'image' | 'isFree' | 'priceMin' | 'priceMax' | 'ageMin' | 'description'> & { fitAgeMin?: number; fitAgeMax?: number } {
+export function detailFacts(d: Detail, text: string, markup: string, base: string): Pick<Fact, 'ticketUrl' | 'image' | 'isFree' | 'priceMin' | 'priceMax' | 'ageMin' | 'description' | 'categories'> & { fitAgeMin?: number; fitAgeMax?: number } {
   const age = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99 ? n : undefined);
   const [from, to] = [age(d.fitAgeMin), age(d.fitAgeMax)];
   const fit = (from !== undefined || to !== undefined) && (from === undefined || to === undefined || from <= to);
   const description = text ? ownWords(d.summary, text) : undefined; // without a page of its own there is nothing to sum up
-  return { ...extras(d, text, marks(markup), base), ...(fit && { fitAgeMin: from, fitAgeMax: to }), ...(description && { description }) };
+  const categories = ours(d.categories); // a judgement like the ages: also without a page, from the title
+  return { ...extras(d, text, marks(markup), base), ...(fit && { fitAgeMin: from, fitAgeMax: to }), ...(description && { description }), ...(categories.length > 0 && { categories }) };
 }
 
 // --- A venue's own website (convex/finder.ts `website`) ---

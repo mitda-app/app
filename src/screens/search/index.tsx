@@ -33,7 +33,7 @@ import { useDesk } from '@/screens/desk';
 import { CompactRow } from '@/screens/feed/compact-row';
 import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
 import { kmIn, originOf, placeLabel, townIn, townsWithin, useFilters, useWhen } from '@/screens/feed/filters';
-import { CATEGORIES, type Category } from '@/utils/categories';
+import { CATEGORIES, GROUP_KEYS, GROUPS, type Category, type Group } from '@/utils/categories';
 import { formatDayLong, nightKey } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 
@@ -126,7 +126,10 @@ export function Search() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [typed, setTyped] = useState(() => (os === 'web' && typeof q === 'string' ? q : ''));
   const [text, setText] = useState(typed.trim());
+  // A group's chip searches the whole group; the row under it narrows to one of its categories.
+  const [group, setGroup] = useState<Group>();
   const [category, setCategory] = useState<Category>();
+  const categories = category ? [category] : group ? [...GROUPS[group]] : undefined;
   useEffect(() => {
     const id = setTimeout(() => setText(typed.trim()), TYPING_PAUSE);
     return () => clearTimeout(id);
@@ -135,7 +138,7 @@ export function Search() {
     if (os === 'web') router.setParams({ q: text || undefined });
   }, [text, router]);
 
-  const active = text.length >= MIN_QUERY || category !== undefined;
+  const active = text.length >= MIN_QUERY || categories !== undefined;
   // "Musik" finds music events: the labels are translated here, so the server gets the categories they name (in the
   // app's language and in German, the language of the entries), and apart those a typo away ("cafee").
   const labels = labelHits(text.length >= MIN_QUERY ? text : '', CATEGORIES.map((c) => [c, [t(`category.${c}`), de.category[c]]] as const));
@@ -146,7 +149,7 @@ export function Search() {
   const km = kmIn(filters, slug);
   const scope = { citySlug: slug, town: townIn(filters, slug), towns: km !== undefined && city ? townsWithin(city, originOf(city, from), km) : undefined };
   const narrowedTo = placeLabel(filters, { slug, city });
-  const found = useQuery(api.search.find, active ? { ...scope, now, text, category, labelHits: labels.exact, labelTypos: labels.typos } : 'skip');
+  const found = useQuery(api.search.find, active ? { ...scope, now, text, categories, labelHits: labels.exact, labelTypos: labels.typos } : 'skip');
   // A search was run, not just the tab opened (`trackUse`: once per session).
   useEffect(() => {
     if (active) trackUse('search', slug);
@@ -253,8 +256,17 @@ export function Search() {
                     paddingHorizontal: space.lg,
                     alignItems: 'center',
                   }}>
-                  {CATEGORIES.map((c) => (
-                    <Chip key={c} category={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
+                  {GROUP_KEYS.map((g) => (
+                    <Chip
+                      key={g}
+                      category={GROUPS[g][0]}
+                      label={t(`group.${g}`)}
+                      selected={group === g}
+                      onPress={() => {
+                        setGroup(group === g ? undefined : g);
+                        setCategory(undefined);
+                      }}
+                    />
                   ))}
                 </Animated.ScrollView>
               </EdgeMask>
@@ -262,6 +274,15 @@ export function Search() {
               <ScrollHint side="right" show={chips.more.right} />
             </View>
           </StaggerIn>
+          {group && GROUPS[group].length > 1 ? (
+            <Appear key={group}>
+              <View accessibilityLabel={t(`group.${group}`)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {GROUPS[group].map((c) => (
+                  <Chip key={c} category={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
+                ))}
+              </View>
+            </Appear>
+          ) : null}
         </View>
       }
       ListEmptyComponent={

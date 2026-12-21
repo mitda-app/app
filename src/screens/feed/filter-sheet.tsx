@@ -21,7 +21,9 @@ import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
-import { FACT_FLAGS, KINDS, SOCIAL_FLAGS, categoriesOf, filterLabels, priceLabel, pricesOf, resetFilters, setKind, toggleCategory, toggleFlag, togglePrice, type Flag } from './filters';
+import { GROUPS } from '@/utils/categories';
+
+import { FACT_FLAGS, KINDS, SOCIAL_FLAGS, groupCategories, groupsOf, filterLabels, priceLabel, pricesOf, resetFilters, setKind, toggleCategory, toggleFlag, toggleGroup, togglePrice, type Flag } from './filters';
 import { useFeed } from './use-feed';
 
 const os = process.env.EXPO_OS;
@@ -94,13 +96,27 @@ export function FilterSheet() {
         {/* No "Alles" chip: nothing picked is everything. */}
         <Group title={t('filter.category')}>
           <View style={chips}>
-            {categoriesOf(kind).map((c) => (
-              <Appear key={c}>
-                <Chip category={c} label={t(`category.${c}`)} selected={filters.categories.includes(c)} onPress={() => toggleCategory(c)} />
+            {groupsOf(kind).map((g) => (
+              <Appear key={g}>
+                <Chip category={GROUPS[g][0]} label={t(`group.${g}`)} selected={filters.groups.includes(g)} onPress={() => toggleGroup(g)} />
               </Appear>
             ))}
           </View>
         </Group>
+        {/* A picked group opens its own row to narrow it; none picked in it is the whole group. A group of one has none. */}
+        {filters.groups
+          .filter((g) => groupCategories(g, kind).length > 1)
+          .map((g) => (
+            <Appear key={g}>
+              <Group title={t(`group.${g}`)}>
+                <View style={chips}>
+                  {groupCategories(g, kind).map((c) => (
+                    <Chip key={c} category={c} label={t(`category.${c}`)} selected={filters.categories.includes(c)} onPress={() => toggleCategory(c)} />
+                  ))}
+                </View>
+              </Group>
+            </Appear>
+          ))}
         <Group
           title={t('filter.price')}
           aside={

@@ -5,6 +5,7 @@
 // the best route wins (stops minus leg minutes minus sameness), one evening.
 import { metersBetween, walkMinutes as walkMin } from '../../src/utils/near.ts';
 import { dealAgeMin, fitsAge } from './age.ts';
+import { EATS, PUBS } from './categories.ts';
 import { EVENT_MS, MIN } from './time.ts';
 import type { Mode } from './transit.ts';
 import type { Setting } from './weather.ts';
@@ -95,10 +96,10 @@ const STAY: Record<'bar' | 'club' | 'food', { min: number; def: number; max: num
 };
 
 const VIBES: Record<Vibe, string[]> = {
-  chill: ['cafe', 'food', 'bar', 'beergarden', 'quiz', 'games', 'culture', 'film', 'market'],
-  party: ['party', 'club', 'bar', 'music'],
-  kultur: ['culture', 'comedy', 'film', 'music', 'cafe', 'food', 'bar'],
-  aktiv: ['sport', 'activity', 'games', 'beergarden', 'bar'],
+  chill: ['cafe', 'restaurant', 'snack', 'food', 'bar', 'pub', 'shisha', 'beergarden', 'quiz', 'games', 'talk', 'museum', 'film', 'market'],
+  party: ['party', 'festival', 'club', 'bar', 'pub', 'music'],
+  kultur: ['theater', 'show', 'talk', 'museum', 'culture', 'comedy', 'film', 'music', 'cafe', 'restaurant', 'bar'],
+  aktiv: ['sport', 'play', 'park', 'workshop', 'games', 'beergarden', 'bar', 'pub'],
 };
 
 // Dinner only ever opens an evening.
@@ -204,7 +205,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   const windowOf = (c: Candidate): [number, number] => {
     const has = (cat: string) => c.categories.includes(cat);
     const [from, until] =
-      c.type === 'club' ? [CLUB_FROM, Infinity] : c.type === 'food' ? [FOOD_FROM, FOOD_UNTIL] : has('bar') ? [BAR_FROM, Infinity]
+      c.type === 'club' ? [CLUB_FROM, Infinity] : c.type === 'food' ? [FOOD_FROM, FOOD_UNTIL] : has('bar') || has('pub') || has('shisha') ? [BAR_FROM, Infinity]
       : has('beergarden') ? [BAR_FROM, BEERGARDEN_UNTIL] : has('cafe') ? [0, CAFE_UNTIL] : [BAR_FROM, Infinity];
     return [o.midnight + from * MIN, Math.min(o.midnight + until * MIN, o.windowEnd)];
   };
@@ -367,13 +368,13 @@ function build(candidates: Candidate[], o: Options): Evening | null {
 }
 
 /** A bar or the like: a stop of a Kneipentour, a place to pre-drink. A café is neither. */
-export const isPub = (categories: readonly string[]) => categories.some((c) => c === 'bar' || c === 'beergarden');
+export const isPub = (categories: readonly string[]) => categories.some((c) => PUBS.includes(c));
 
 /**
  * AGE.md for a stop without an age lock of its own (`places.ageMin`, which wins): its kind stands in. A club is a stop from 18, a bar or
  * beer garden from 16 (the ages someone may be there without a guardian); a café or a restaurant for everyone.
  */
-export const placeAgeMin = (categories: readonly string[]) => (categories.includes('club') ? 18 : isPub(categories) ? 16 : undefined);
+export const placeAgeMin = (categories: readonly string[]) => (categories.includes('club') || categories.includes('shisha') ? 18 : isPub(categories) ? 16 : undefined);
 
 /**
  * Does this deal count for a group of `groupSize` whose planner is `age` (AGE.md rule 3)? Old enough or unknown: any
@@ -392,8 +393,8 @@ export function dealCounts(
 /** Stop type of a place by category; null = not an evening stop. */
 export function placeStopType(categories: string[]): StopType | null {
   if (categories.includes('club')) return 'club';
-  if (categories.some((c) => c === 'bar' || c === 'beergarden' || c === 'cafe')) return 'bar';
-  return categories.includes('food') ? 'food' : null;
+  if (isPub(categories) || categories.includes('cafe')) return 'bar';
+  return categories.some((c) => EATS.includes(c)) ? 'food' : null;
 }
 
 /** Budget level of an event: free/≤ 10 € = 1, ≤ 25 € = 2, more = 3 (euro cents in, unknown price = 2). */

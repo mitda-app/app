@@ -10,14 +10,22 @@ export const mapsPlaceUrl = (key: string) => `https://www.google.com/maps/place/
 const KINDS: [RegExp, string][] = [
   [/biergarten/i, 'beergarden'],
   [/diskothek|nachtclub|tanzlokal|club\b/i, 'club'],
-  [/bar\b|pub\b|kneipe|lounge|brauhaus|weinstube/i, 'bar'],
+  [/shisha|hookah/i, 'shisha'],
+  [/pub\b|kneipe|brauhaus|sportsbar/i, 'pub'],
+  [/bar\b|lounge|weinstube/i, 'bar'],
   [/café|cafe|kaffee|konditorei|teestube/i, 'cafe'],
   [/kino/i, 'film'],
-  [/theater|kulturzentrum|veranstaltungs|konzert|galerie|museum|kabarett|varieté|oper\b|bühne/i, 'culture'],
-  [/restaurant|imbiss|pizzeria|döner|burger|grill|bistro|küche|steakhaus|sushi|gaststätte|gasthaus|gasthof|wirtshaus/i, 'food'],
+  [/theater|kabarett|varieté|oper\b/i, 'theater'],
+  [/galerie|museum/i, 'museum'],
+  [/kulturzentrum/i, 'culture'],
+  [/veranstaltungs|konzert|bühne/i, 'venue'],
+  [/imbiss|döner|burger|schnellrestaurant|fast.?food|takeaway|lieferdienst/i, 'snack'],
+  [/restaurant|pizzeria|grill|bistro|küche|steakhaus|sushi|gaststätte|gasthaus|gasthof|wirtshaus/i, 'restaurant'],
   // Things to do (owner, 2026-12-21; labels seen that day). Not: "Spielplatz" (outdoors, for children), "Spielhalle"
   // (gambling), a "Kegelverein" or "Bowlingklub" (a club's own lanes).
-  [/kletter|boulder|escape|freizeitzentrum|freizeitpark|indoorspielplatz|lasergame|lasertag|bowlingbahn|kegelbahn|minigolf|go-?kart|kartbahn|billardhalle|trampolin|schwimmbad|hallenbad|freibad|eisbahn|eislauf|hochseilgarten|kletterwald|paintball/i, 'activity'],
+  [/kletter|boulder|schwimmbad|hallenbad|freibad|eisbahn|eislauf|hochseilgarten/i, 'sport'],
+  [/escape|freizeitzentrum|freizeitpark|indoorspielplatz|lasergame|lasertag|bowlingbahn|kegelbahn|minigolf|go-?kart|kartbahn|billardhalle|trampolin|paintball/i, 'play'],
+  [/^park$|stadtpark|parkanlage|botanischer garten/i, 'park'],
 ];
 
 export const mapsCategory = (label: string | undefined) => (label ? KINDS.find(([re]) => re.test(label))?.[1] : undefined);

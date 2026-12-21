@@ -6,7 +6,7 @@ import { CITY_TZ as TZ, EVENING_H, NIGHT_CUT_H, nightDay, nightOffset, wallClock
 import { metersApart, metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
 import { t } from '@/i18n';
-import { CATEGORIES, EVENT_CATEGORIES, VENUE_KINDS, type Category } from '@/utils/categories';
+import { CATEGORIES, EVENT_CATEGORIES, GROUP_KEYS, GROUPS, VENUE_KINDS, type Category, type Group } from '@/utils/categories';
 import { formatDay } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 import { queryClock } from '@/utils/clock';
@@ -102,16 +102,26 @@ export const categoriesOf = (kind: KindFilter) => (kind === 'places' ? VENUE_KIN
 export const priceLabel = (price: Price) =>
   price === 'free' ? t('filter.free') : price.startsWith('max') ? t('filter.priceMax', { euro: Number(price.slice(3)) }) : '€'.repeat(Number(price.slice(5)));
 
+/** A group's categories of a kind ("Bars & Kneipen" has none for events), and the groups a kind has at all. */
+export const groupCategories = (group: Group, kind: KindFilter): Category[] => GROUPS[group].filter((c) => categoriesOf(kind).includes(c));
+export const groupsOf = (kind: KindFilter) => GROUP_KEYS.filter((g) => groupCategories(g, kind).length > 0);
 /**
- * What the feed is narrowed to. `categories`: any of them, none = all. `flags` holds only the ones that are on, so
- * equal filters are equal query arguments.
+ * What the feed is narrowed to. `groups`: the picked groups, none = all. `categories`: the picks inside them; a group
+ * with none of its own counts whole. `flags` holds only the ones that are on, so equal filters are equal query arguments.
  */
-export type Filters = { kind: KindFilter; categories: Category[]; price?: Price; flags: Partial<Record<Flag, true>>; town?: Place };
+export type Filters = { kind: KindFilter; groups: Group[]; categories: Category[]; price?: Price; flags: Partial<Record<Flag, true>>; town?: Place };
+/** The categories asked for: of each picked group its own picks, else all of it. */
+export const wantedCategories = ({ kind, groups, categories }: Pick<Filters, 'kind' | 'groups' | 'categories'>) =>
+  groups.flatMap((g) => {
+    const all = groupCategories(g, kind);
+    const own = all.filter((c) => categories.includes(c));
+    return own.length ? own : all;
+  });
 /** Where (its own button, `PlaceSheet`): one town of a region (null = its city), or every town within `km` of the viewer. */
 export type Place = { slug: string; id: Id<'towns'> | null } | { slug: string; km: number };
 /** The distance steps the place sheet offers. */
 export const STEPS_KM = [10, 25];
-const NO_FILTERS: Filters = { kind: 'all', categories: [], flags: {} };
+const NO_FILTERS: Filters = { kind: 'all', groups: [], categories: [], flags: {} };
 let filters = NO_FILTERS;
 const getFilters = () => filters;
 const setFilters = (next: Filters) => {
@@ -122,8 +132,11 @@ const setFilters = (next: Filters) => {
 export const useFilters = () => useSyncExternalStore(subscribe, getFilters, getFilters);
 /** Another kind keeps only the picks it has: its categories, and the price when its steps stay the same. */
 export const setKind = (kind: KindFilter) =>
-  setFilters({ ...filters, kind, categories: filters.categories.filter((c) => categoriesOf(kind).includes(c)), price: filters.price && pricesOf(kind).includes(filters.price) ? filters.price : undefined });
-/** Several can be picked; picking one again takes it out. */
+  setFilters({ ...filters, kind, groups: filters.groups.filter((g) => groupsOf(kind).includes(g)), categories: filters.categories.filter((c) => categoriesOf(kind).includes(c)), price: filters.price && pricesOf(kind).includes(filters.price) ? filters.price : undefined });
+/** Several can be picked; picking one again takes it out, with its own picks. */
+export const toggleGroup = (group: Group) =>
+  setFilters(filters.groups.includes(group) ? { ...filters, groups: filters.groups.filter((g) => g !== group), categories: filters.categories.filter((c) => !(GROUPS[group] as readonly string[]).includes(c)) } : { ...filters, groups: [...filters.groups, group] });
+/** Inside a picked group: several, picking one again takes it out. */
 export const toggleCategory = (category: Category) =>
   setFilters({ ...filters, categories: filters.categories.includes(category) ? filters.categories.filter((c) => c !== category) : [...filters.categories, category] });
 /** One at a time; picking the chosen step again clears it. */
@@ -138,7 +151,8 @@ export function toggleFlag(flag: Flag) {
   setFilters({ ...filters, flags: on ? rest : { ...rest, [flag]: true } });
 }
 /** The filters as the feed queries take them. `priceLevel` is the places' alone (`feed.placePage`). */
-export const filterArgs = ({ categories, price, flags }: Filters) => ({
+export const filterArgs = (f: Filters) => filterArgsOf(f, wantedCategories(f));
+const filterArgsOf = ({ price, flags }: Filters, categories: Category[]) => ({
   ...flags,
   categories: categories.length ? categories : undefined,
   free: price === 'free' ? true : undefined,
@@ -191,7 +205,10 @@ export function placeLabel(f: Filters, { slug, city }: { slug: string; city?: Re
 /** The filter page's picks in words, in its order: "Events", "Bar", "bis 10 €", "Drinnen"; the day bar's disc counts them. Empty when nothing is filtered. The place: `placeLabel`. */
 export const filterLabels = (f: Filters): string[] => [
   ...(f.kind === 'all' ? [] : [t(`filter.${f.kind}`)]),
-  ...f.categories.map((c) => t(`category.${c}`)),
+  ...f.groups.flatMap((g) => {
+    const own = groupCategories(g, f.kind).filter((c) => f.categories.includes(c));
+    return own.length ? own.map((c) => t(`category.${c}`)) : [t(`group.${g}`)];
+  }),
   ...(f.price ? [priceLabel(f.price)] : []),
   ...FLAGS.filter((x) => f.flags[x]).map((x) => t(`filter.${x}`)),
 ];

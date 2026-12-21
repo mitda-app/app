@@ -11,7 +11,7 @@ import { activeDeal } from './lib/deals';
 import { DROP_TRANSLATE_PROMPT, DROP_TRANSLATE_SCHEMA, DROP_TTL_MS, checkDrop, checkDropEn, dropIn, dropInput, dropSource, eventOver, mergeDropEn, nextSlot as nextSlotAt } from './lib/drop';
 import { itemDoc, publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
-import { gemini } from './lib/reader';
+import { claude } from './lib/reader';
 import { pushTooYoung } from './lib/social';
 
 const PUSH_BATCH = 500; // opted-in accounts read per mutation of the fan-out
@@ -268,7 +268,7 @@ export const translate = internalAction({
     if (!drop) return null;
     let said: unknown;
     try {
-      said = await gemini(DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA);
+      said = await claude('translate', DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA);
     } catch (e) {
       // No key (dev, self-hosted without the model): no translation, the German shows. Else: logged, the next save tries again.
       if ((e as Error).message !== 'no key') console.warn('drop translate failed', dropId, (e as Error).message);

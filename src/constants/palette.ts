@@ -124,9 +124,11 @@ export const brandSurface = {
  * Full-screen brand poster: sign-in and setup only (BRAND.md "Full-screen brand moments"). No chrome, seen once.
  * Light = the flamingo poster; dark = ink with a plum glow, flamingo text. `base`: the band under it that holds the
  * action (`PosterBase`): ink under flamingo, a step darker under the ink poster; `brandSurface.onInk` text on both.
+ * `paper`: what lies on the poster to be read or pressed (a sticker, a reason to sign in, the Drop's sample): opaque and
+ * the brightest thing there (owner, 2026-12-21, mock-up `mockups/setup-rework-2.html`); `onPaper` text, `onPaperMuted` its second line.
  */
 export const posterPalette = {
-  light: { bg: '#FAC7E1', gradient: brandSurface.gradient, fg: '#2A0A1E', muted: 'rgba(42, 10, 30, 0.72)', card: 'rgba(255, 255, 255, 0.55)', on: '#2A0A1E', onFg: '#FAC7E1', base: '#2A0A1E' },
+  light: { bg: '#FAC7E1', gradient: brandSurface.gradient, fg: '#2A0A1E', muted: 'rgba(42, 10, 30, 0.72)', card: 'rgba(255, 255, 255, 0.55)', on: '#2A0A1E', onFg: '#FAC7E1', base: '#2A0A1E', paper: '#FFFAFC', onPaper: '#2A0A1E', onPaperMuted: 'rgba(42, 10, 30, 0.72)' },
   dark: {
     bg: '#2A0A1E',
     gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #5A1D42 40%, #2A0A1E 75%)',
@@ -136,6 +138,9 @@ export const posterPalette = {
     on: '#FAC7E1',
     onFg: '#2A0A1E',
     base: '#140810',
+    paper: '#40243A',
+    onPaper: '#FFF0F8',
+    onPaperMuted: 'rgba(255, 240, 248, 0.8)',
   },
 } as const;
 
@@ -184,6 +189,7 @@ export const pairings = {
   recap: { surfaces: ['brandSurface.recap', 'brandSurface.recapFoot'], text: ['brandSurface.onRecap', 'brandSurface.onRecapMuted'] },
   poster: { surfaces: ['poster.bg'], text: ['poster.fg', 'poster.muted'], bare: true },
   posterChip: { surfaces: ['poster.on'], text: ['poster.onFg'] },
+  posterPaper: { surfaces: ['poster.paper'], text: ['poster.onPaper', 'poster.onPaperMuted'] },
   // The public site's poster: CSS variables that follow the clock, so not measured here (theme.ts `sitePoster`).
   sitePoster: { surfaces: ['onPoster.bg'], text: ['onPoster.label', 'onPoster.secondaryLabel'], unmeasured: true },
   // A shape or a map pin. Never text on it.

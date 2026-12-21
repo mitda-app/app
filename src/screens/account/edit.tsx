@@ -21,7 +21,7 @@ import { revierSummary, useRevier } from '@/screens/account/revier';
 import { signInSummary } from '@/screens/account/sign-ins';
 import { Sticker } from '@/screens/setup';
 import { CONTACT } from '@/screens/site/shell';
-import { CATEGORIES, type Category } from '@/utils/categories';
+import { CATEGORIES, GROUP_KEYS, categoriesOfGroups, groupsOf, type Group } from '@/utils/categories';
 import { guestToken } from '@/utils/guest';
 import { errorCode } from '@/utils/manage-error';
 import { nameRefused } from '@/utils/names';
@@ -105,10 +105,12 @@ export function EditName() {
 export function EditInterests() {
   const me = useMe();
   const { save, busy, error } = useSave();
-  const [picked, setPicked] = useState<Category[]>();
-  const interests = picked ?? (me ? interestsOf(me) : []);
-  const toggle = (c: Category) => setPicked(interests.includes(c) ? interests.filter((x) => x !== c) : [...interests, c]);
-  const all = interests.length === CATEGORIES.length;
+  // Asked in groups, like setup; saved as every category of the picked ones.
+  const [picked, setPicked] = useState<Group[]>();
+  const groups = picked ?? groupsOf(me ? interestsOf(me) : []);
+  const toggle = (g: Group) => setPicked(groups.includes(g) ? groups.filter((x) => x !== g) : [...groups, g]);
+  const all = groups.length === GROUP_KEYS.length;
+  const interests = categoriesOfGroups(groups);
   // What was picked before, as the toast's way back.
   const was = me ? interestsOf(me) : undefined;
   const before = was ? (was.length === CATEGORIES.length ? { interests: [], allInterests: true } : { interests: was, allInterests: false }) : undefined;
@@ -121,8 +123,8 @@ export function EditInterests() {
       // Gone once everything is picked: there is nothing left for it to do.
       more={all ? null : <Button variant="plain" label={t('konto.interestsAll')} disabled={busy} onPress={() => save({ interests: [], allInterests: true }, t('konto.saved.interests'), before)} />}>
       <View accessibilityRole="list" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {CATEGORIES.map((c, i) => (
-          <Sticker key={c} canvas category={c} index={i} on={interests.includes(c)} onPress={() => toggle(c)} />
+        {GROUP_KEYS.map((g, i) => (
+          <Sticker key={g} canvas group={g} index={i} on={groups.includes(g)} onPress={() => toggle(g)} />
         ))}
       </View>
     </EditSheet>

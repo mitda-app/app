@@ -12,6 +12,7 @@ import { cubicBezier, Easing, useReducedMotion } from 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
+import { groupOf, type Group } from '@convex/lib/categories';
 import { brandArt, brandPalette, brandSurface, canvas, categoryColors, lightColors, onSoft, posterPalette, signColors } from './palette';
 
 export { brandArt, brandSurface, categoryColors, lightColors, onSoft, signColors };
@@ -189,27 +190,12 @@ export const brandBody = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BO
 export const brandBodyBold = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT_BOLD } as const) : undefined;
 
 export type CategoryFamily = Exclude<keyof typeof categoryColors, 'on'>;
-const categoryFamily: Record<string, CategoryFamily> = {
-  party: 'pink',
-  club: 'pink',
-  music: 'blue',
-  culture: 'violet',
-  comedy: 'violet',
-  film: 'violet',
-  quiz: 'yellow',
-  games: 'yellow',
-  activity: 'yellow',
-  sport: 'green',
-  market: 'green',
-  beergarden: 'green',
-  bar: 'orange',
-  cafe: 'orange',
-  food: 'orange',
-};
+/** A group's colour family: every category of it wears it, so a group's chip and its categories read as one. */
+export const groupFamily: Record<Group, CategoryFamily> = { eat: 'orange', bars: 'yellow', night: 'pink', live: 'blue', stage: 'violet', cinema: 'blue', art: 'green', todo: 'green' };
 /** The colours of the first known category; pink (the brand colour) when there is none. */
 export function categoryColor(categories: readonly string[]) {
-  const known = categories.find((k) => k in categoryFamily);
-  return categoryColors[known ? categoryFamily[known] : 'pink'];
+  const group = categories.map(groupOf).find((g) => g !== undefined);
+  return categoryColors[group ? groupFamily[group] : 'pink'];
 }
 
 /**
@@ -294,6 +280,10 @@ export const stickerTilt = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg', '1.5deg
 export const cardStack = { tilt: ['-3deg', '2deg'] } as const;
 /** …and bob gently, each on its own beat (`period` + index × `stagger`). `cascade`: average gap between stickers when all get picked at once.
  * `off`/`on`: a picked sticker grows ~6 %. Both stay below 1 so the text is only ever scaled down (scaling up blurs it). */
+/** A sticker's colour disc with its mark (`md`: an interest, `sm`: the small ones under the name at setup's end), and the name sticker of setup: its height and its picture. */
+export const sticker = { disc: 36, discSm: 24, tag: 80, tagDisc: 56 } as const;
+/** How long typing must rest before the name sticker shows the picture picked from the name (ms). */
+export const nameRest = 550;
 export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, cascade: 70, off: 0.93, on: 0.99 } as const;
 
 // Web: a word wider than the line hyphenates in the page's language (`<html lang>`) instead of breaking anywhere
@@ -1239,17 +1229,29 @@ export const icons = {
   catQuiz: icon('questionmark.bubble.fill', 'quiz'),
   catMusic: icon('music.note', 'music_note'),
   catParty: icon('party.popper.fill', 'celebration'),
-  catCulture: icon('theatermasks.fill', 'theater_comedy'),
+  catTheater: icon('theatermasks.fill', 'theater_comedy'),
+  catCulture: icon('person.3.fill', 'diversity_3'),
+  catShow: icon('sparkles', 'auto_awesome'),
+  catTalk: icon('book.fill', 'menu_book'),
+  catMuseum: icon('building.columns.fill', 'museum'),
+  catFestival: icon('flag.2.crossed.fill', 'festival'),
+  catVenue: icon('building.2.fill', 'stadium'),
   catComedy: icon('face.smiling.inverse', 'sentiment_very_satisfied'),
   catFilm: icon('film.fill', 'movie'),
   catSport: icon('figure.run', 'sports_soccer'),
   catGames: icon('gamecontroller.fill', 'sports_esports'),
-  catActivity: icon('sparkles', 'local_activity'),
+  catPlay: icon('figure.bowling', 'attractions'),
+  catPark: icon('tree.fill', 'park'),
+  catWorkshop: icon('graduationcap.fill', 'school'),
   catMarket: icon('basket.fill', 'shopping_basket'),
-  catFood: icon('fork.knife', 'restaurant'),
+  catRestaurant: icon('fork.knife', 'restaurant'),
+  catSnack: icon('takeoutbag.and.cup.and.straw.fill', 'fastfood'),
+  catFood: icon('fork.knife.circle.fill', 'brunch_dining'),
+  catPub: icon('mug.fill', 'sports_bar'),
+  catShisha: icon('smoke.fill', 'vaping_rooms'),
   catBar: icon('wineglass.fill', 'local_bar'),
   catClub: icon('music.mic', 'nightlife'),
-  catBeergarden: icon('mug.fill', 'sports_bar'),
+  catBeergarden: icon('umbrella.fill', 'deck'),
   catCafe: icon('cup.and.saucer.fill', 'local_cafe'),
   // The sky of Entdecken's weather line (convex/lib/weather.ts `Sky`).
   skyClear: icon('sun.max.fill', 'sunny'),

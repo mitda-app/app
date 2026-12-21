@@ -80,7 +80,8 @@ function problem(s: Source) {
   const http = code === '401' || code === '403' ? 'blocked' : code === '404' || code === '410' ? 'missing' : 'http';
   // Google Maps (convex/maps.ts): 'maps off' (no service set up), 'maps unreachable' (set up, not answering), 'maps blocked' (Google's bot check), 'maps none', 'maps 500'.
   const maps = ({ off: 'mapsOff', unreachable: 'mapsDown', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
-  const key = kind === 'http' ? http : kind === 'gemini' ? (code === '429' ? 'limit' : 'gemini') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
+  // 'ai 429'; 'gemini 429' in rows from before the move to Claude.
+  const key = kind === 'http' ? http : kind === 'ai' || kind === 'gemini' ? (code === '429' ? 'limit' : 'ai') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
   return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.errorDetail, s.fails > 1 && f('problem.since', { count: s.fails }));
 }
 

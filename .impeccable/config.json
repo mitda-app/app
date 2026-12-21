@@ -402,6 +402,42 @@
         ],
         "createdAt": "2026-12-21T13:09:04.153Z",
         "reason": "agent: false positive, the subject input has no border or fill of its own; its row insets it 16px and centres it in 48px (seen in the rendered mock-up)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/setup-rework-2.html"
+        ],
+        "createdAt": "2026-12-21T18:32:10.142Z",
+        "reason": "agent: every hit is an icon-font glyph centred in a round disc or close button (lines 171, 180, 206, 215, 239), not text against an edge; checked in the rendered mock-up"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/setup-rework-3.html"
+        ],
+        "createdAt": "2026-12-21T18:52:18.397Z",
+        "reason": "agent: every listed hit is an icon-font glyph centred in a round disc or close button (lines 147, 156, 185, 205), not text against an edge; checked in the rendered mock-up"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/ai-place.html"
+        ],
+        "createdAt": "2026-12-21T20:15:56.281Z",
+        "reason": "Claude: false positive, the flagged boxes are centred-icon tiles and buttons (.t, .sq) and drawn phone/desk frames (.ph, .desk) whose content brings its own margins"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/ai-place.html"
+        ],
+        "createdAt": "2026-12-21T20:15:56.478Z",
+        "reason": "Claude: the dot marks the page being read at that moment, goes still when done and under Reduce Motion"
       }
     ]
   }

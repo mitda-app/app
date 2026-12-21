@@ -2,7 +2,7 @@
 import { isAllAges } from '../../../convex/lib/age.ts';
 
 /** The stickers, in this order. Never bars, clubs or beer gardens: the start page is public to every age (SITE.md). */
-export const PICKS = ['music', 'quiz', 'party', 'culture', 'market', 'sport', 'games', 'cafe', 'activity'] as const;
+export const PICKS = ['music', 'quiz', 'party', 'theater', 'market', 'sport', 'games', 'cafe', 'play'] as const;
 export type Pick = (typeof PICKS)[number] | 'all';
 
 /** The most cards a sticker puts on the shelf. */

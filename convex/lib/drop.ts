@@ -45,6 +45,7 @@ export const DROP_TRANSLATE_SCHEMA = {
   type: 'object',
   properties: { title: { type: 'string' }, intro: { type: 'string' }, blurbs: { type: 'array', items: { type: 'string' } } },
   required: ['title', 'intro', 'blurbs'],
+  additionalProperties: false,
 };
 
 type DropTexts = { title: string; intro?: string; items: readonly { blurb: string }[] };

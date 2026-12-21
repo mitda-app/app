@@ -162,14 +162,14 @@ test('a tour keeps its start even with unknown hours', () => {
 });
 
 test('dinner opens the evening, never later: food → event → bar', () => {
-  const top = build([place('f1', 'food', 0), event('e1', 150, 1), place('b1', 'bar', 2)]); // event 20:30
+  const top = build([place('f1', 'restaurant', 0), event('e1', 150, 1), place('b1', 'bar', 2)]); // event 20:30
   assert.deepEqual(top.stops.map((s) => s.id), ['f1', 'e1', 'b1']);
   assert.ok(top.stops[0].at >= at(17, 30));
-  assert.equal(placeStopType(['bar', 'food']), 'bar');
+  assert.equal(placeStopType(['bar', 'restaurant']), 'bar');
 });
 
 test('no dinner after the kitchens close', () => {
-  const top = build([place('f1', 'food', 0), place('b1', 'bar', 1), place('c1', 'club', 2)], { now: at(22) });
+  const top = build([place('f1', 'restaurant', 0), place('b1', 'bar', 1), place('c1', 'club', 2)], { now: at(22) });
   assert.ok(top.stops.every((s) => s.id !== 'f1'), JSON.stringify(top.stops));
 });
 
@@ -211,9 +211,9 @@ test('"Weniger davon": a turned-down category is a stop only when the evening ne
 test('a place stands in for its age rule: club from 18, bar and beer garden from 16', () => {
   assert.equal(placeAgeMin(['club', 'bar']), 18);
   assert.equal(placeAgeMin(['bar']), 16);
-  assert.equal(placeAgeMin(['beergarden', 'food']), 16);
+  assert.equal(placeAgeMin(['beergarden', 'restaurant']), 16);
   assert.equal(placeAgeMin(['cafe']), undefined);
-  assert.equal(placeAgeMin(['food']), undefined);
+  assert.equal(placeAgeMin(['restaurant']), undefined);
 });
 
 test('a deal counts by the age of the planner:the alcohol-free variant when too young, none without one', () => {

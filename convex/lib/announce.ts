@@ -168,8 +168,9 @@ export const TRANSLATE_PROMPT = `You translate a short announcement card of a lo
 const TEXT_PROPS = { title: { type: 'string' }, body: { type: 'string' }, button: { type: 'string' } };
 export const TRANSLATE_SCHEMA = {
   type: 'object',
-  properties: { ...TEXT_PROPS, after: { type: 'object', properties: TEXT_PROPS, required: ['title', 'body', 'button'] } },
+  properties: { ...TEXT_PROPS, after: { type: 'object', properties: TEXT_PROPS, required: ['title', 'body', 'button'], additionalProperties: false } },
   required: ['title', 'body', 'button', 'after'],
+  additionalProperties: false,
 };
 
 const parts = (t: Texts | undefined) => ({ title: t?.title ?? '', body: t?.body ?? '', button: t?.button ?? '' });

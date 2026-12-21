@@ -54,7 +54,7 @@ export const copiesOf = (spot: Spot | undefined) => [...new Set([spot?.image, ..
 const URGENT_MS = 2 * DAY; // a question about an event this close is pushed at once
 const QUEUE = 100;
 const WEBSITE_GAP_MS = 5000; // between two reads of venues' websites: nobody waits for these, so the model is asked gently
-const DETAIL_GAP_MS = 1000; // between two detail reads: gentle on the site. The model's limits are `finder.gemini`'s business
+const DETAIL_GAP_MS = 1000; // between two detail reads: gentle on the site. The model's limits are `claude`'s business (lib/reader.ts)
 
 /**
  * Everything of a fact that can change what we show: two facts with the same signature say the same. `name` and
@@ -119,8 +119,8 @@ async function askDetail(ctx: MutationCtx, source: Source, eventId: Id<'events'>
   });
 }
 
-/** The house rule: what a source finds at a bar or a club is from 16, unless a page states another age. */
-export const nightAge = (place: { categories: string[] } | null) => (place?.categories.some((c) => c === 'bar' || c === 'club') ? 16 : undefined);
+/** The house rule: what a source finds at a bar, a pub or a club is from 16 (a shisha lounge: 18), unless a page states another age. */
+export const nightAge = (place: { categories: string[] } | null) => (place?.categories.includes('shisha') ? 18 : place?.categories.some((c) => c === 'bar' || c === 'pub' || c === 'club') ? 16 : undefined);
 
 /** Schedules the description's translation (convex/descriptions.ts), after every change of it. */
 export const translateLater = (ctx: MutationCtx, id: Id<'events'>) => ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: 'events', id });
@@ -298,7 +298,7 @@ export async function markGone(ctx: MutationCtx, source: Source, at: number, lis
 // The places of the night are taken in unasked (owner, 2026-11-30): OSM's bar and pub, nightclub, biergarten. A café, a
 // restaurant or a stage is asked about, and so is every place that looks like one we have. Google Maps always asks: its
 // category is the one the search asked for, so a restaurant with a beer garden comes as a "Biergarten".
-const NIGHT_PLACES = ['bar', 'club', 'beergarden'];
+const NIGHT_PLACES = ['bar', 'pub', 'club', 'beergarden'];
 
 /** Which of the two place sources a spot comes from: what its hours are credited to, and which rules hold. */
 export type SpotKind = 'osm' | 'maps';
@@ -1119,7 +1119,7 @@ export const sources = query({
         checkedAt: s.checkedAt ?? null,
         okAt: s.okAt ?? null,
         fails: s.fails,
-        error: s.error ?? null, // a code: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', 'no places', 'overpass 504'
+        error: s.error ?? null, // a code: 'http 403', 'unreachable', 'ai 429', 'no key', 'no events', 'no places', 'overpass 504'
         errorDetail: s.errorDetail ?? null, // the error's own words: the Maps browser's message, the search it broke on
         work: s.work ?? null, // what a read does right now (schema `sources.work`)
         notes: s.notes ?? '',

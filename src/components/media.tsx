@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { Pop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { brandArt, brandArtFor, colors, duration, type icons, type iconSize, photoBackdrop, radius, shadow, space, stickerTilt } from '@/constants/theme';
+import type { Group } from '@convex/lib/categories';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 import { hashString } from '@/utils/hash';
@@ -18,22 +19,36 @@ export type Credit = { title: string; creator: string; license: string; licenseU
 
 // First known category wins; anything else gets the kind's default mark.
 export const categoryIcons: Record<keyof Strings['category'], keyof typeof icons> = {
-  quiz: 'catQuiz',
-  music: 'catMusic',
-  party: 'catParty',
-  culture: 'catCulture',
-  comedy: 'catComedy',
-  film: 'catFilm',
-  sport: 'catSport',
-  games: 'catGames',
-  activity: 'catActivity',
-  market: 'catMarket',
+  restaurant: 'catRestaurant',
+  snack: 'catSnack',
+  cafe: 'catCafe',
   food: 'catFood',
   bar: 'catBar',
-  club: 'catClub',
+  pub: 'catPub',
+  shisha: 'catShisha',
   beergarden: 'catBeergarden',
-  cafe: 'catCafe',
+  club: 'catClub',
+  party: 'catParty',
+  festival: 'catFestival',
+  music: 'catMusic',
+  venue: 'catVenue',
+  theater: 'catTheater',
+  comedy: 'catComedy',
+  show: 'catShow',
+  talk: 'catTalk',
+  film: 'catFilm',
+  museum: 'catMuseum',
+  culture: 'catCulture',
+  play: 'catPlay',
+  sport: 'catSport',
+  park: 'catPark',
+  quiz: 'catQuiz',
+  games: 'catGames',
+  workshop: 'catWorkshop',
+  market: 'catMarket',
 };
+/** A group's mark: the one of the category that names it best. */
+export const groupIcons: Record<Group, keyof typeof icons> = { eat: 'catRestaurant', bars: 'catBar', night: 'catParty', live: 'catMusic', stage: 'catTheater', cinema: 'catFilm', art: 'catMuseum', todo: 'catPlay' };
 
 /**
  * The picture of a card or page: the entry's photo, or brand art (two circles and the category mark in the

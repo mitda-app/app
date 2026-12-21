@@ -54,6 +54,9 @@
   --poster-on: #2a0a1e;
   --poster-on-fg: #fac7e1;
   --poster-base: #2a0a1e;
+  --poster-paper: #fffafc;
+  --poster-on-paper: #2a0a1e;
+  --poster-on-paper-muted: rgba(42, 10, 30, 0.72);
   --apple-bg: #000000;
   --apple-fg: #ffffff;
   --apple-border: #000000;
@@ -78,6 +81,9 @@
     --poster-on: #fac7e1;
     --poster-on-fg: #2a0a1e;
     --poster-base: #140810;
+    --poster-paper: #40243a;
+    --poster-on-paper: #fff0f8;
+    --poster-on-paper-muted: rgba(255, 240, 248, 0.8);
     --apple-bg: #ffffff;
     --apple-fg: #000000;
     --apple-border: #ffffff;

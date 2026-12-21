@@ -272,6 +272,7 @@ test('detailFacts: checked like a listing, plus the ages it suits', () => {
   });
   assert.deepEqual(d({ ageMin: 16, fitAgeMin: 40, fitAgeMax: 20 }), {}); // no 16 on the page; a range upside down
   assert.deepEqual(detailFacts({ fitAgeMin: 30, ageMin: 18 }, '', '', ''), { fitAgeMin: 30, fitAgeMax: undefined }); // no page: the judgement only
+  assert.deepEqual(detailFacts({ categories: ['party', 'rave', 'music', 'quiz', 'culture'] }, '', '', '').categories, ['party', 'music', 'quiz']); // ours, at most 3, also without a page
 });
 
 test('readFacts: what the model leaves out, code finds by the title', () => {

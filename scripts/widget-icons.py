@@ -10,8 +10,9 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent.parent
 # The deal, a line's and a label's icons, the empty cards' signs, then every category mark (`categoryIcons`).
 NAMES = """sell place groups group how_to_vote bookmark_added event waving_hand
-quiz music_note celebration theater_comedy sentiment_very_satisfied movie sports_soccer sports_esports local_activity
-shopping_basket restaurant local_bar nightlife sports_bar local_cafe""".split()
+quiz music_note celebration theater_comedy sentiment_very_satisfied movie sports_soccer sports_esports
+shopping_basket restaurant local_bar nightlife sports_bar local_cafe fastfood brunch_dining vaping_rooms deck festival stadium
+auto_awesome menu_book museum diversity_3 attractions park school""".split()
 
 font = TTFont(ROOT / "node_modules/@expo-google-fonts/material-symbols/400Regular_Filled/MaterialSymbols_400Regular_Filled.ttf")
 glyphs = font.getGlyphSet()

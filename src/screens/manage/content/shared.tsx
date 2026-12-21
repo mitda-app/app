@@ -165,7 +165,7 @@ export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== un
 /** `had`: the item had a description, so an emptied field is sent as '' (clears it); otherwise an empty one is left out. */
 export const detailArgs = (d: Details, had?: string | null) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined, description: d.description.trim() ? d.description : had ? '' : undefined });
 
-const CATEGORIES = EVENT_CATEGORIES;
+const CATEGORIES = [...EVENT_CATEGORIES];
 // The usual limits: youth protection (14, 16, 18), a club's 21, the Ü30 and Ü40 party. A limit set otherwise stays a chip.
 const AGES = [14, 16, 18, 21, 30, 40];
 const MAX_AGES = [15, 17, 20];

@@ -1,5 +1,5 @@
 import { useQueries } from 'convex/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -25,16 +25,23 @@ const placesIn = (tray: readonly string[]) => new Set(planKinds().placeIds.filte
  * the detail pages' own queries, usually cached, and shows once its answer is there.
  */
 export function usePlanItems(): PlanItem[] {
+  // Not compiled: the compiler swaps `useMemo` for its own cache, which did not keep `queries` the same object (see below).
+  'use no memo';
   const tray = usePlanTray();
   const isPlace = placesIn(tray);
   // places.get takes a clock (for upcoming events these rows don't show); by the hour, as on Pläne, so it stays cached.
   const [now] = useState(Date.now);
   const hour = queryClock(now, HOUR);
-  const answers = useQueries(
-    Object.fromEntries(
-      tray.filter((id) => !planFace(id)).map((id) => [id, isPlace.has(id) ? { query: api.places.get, args: { id, now: hour } } : { query: api.events.get, args: { id } }]),
-    ) as Parameters<typeof useQueries>[0],
+  // Memoized by hand: `useQueries` sets state during render whenever this object is a new one, so an unmemoized one
+  // loops ("Too many re-renders"). `isPlace` follows from the tray.
+  const queries = useMemo(
+    () =>
+      Object.fromEntries(
+        tray.filter((id) => !planFace(id)).map((id) => [id, isPlace.has(id) ? { query: api.places.get, args: { id, now: hour } } : { query: api.events.get, args: { id } }]),
+      ) as Parameters<typeof useQueries>[0],
+    [tray, hour], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const answers = useQueries(queries);
   return tray.flatMap((id): PlanItem[] => {
     const kind = isPlace.has(id) ? ('place' as const) : ('event' as const);
     const face = planFace(id);

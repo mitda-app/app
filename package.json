@@ -1,8 +1,9 @@
 {
   "name": "mitda",
-  "version": "1.87.0",
+  "version": "1.89.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@convex-dev/auth": "^2.1.0",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/unbounded": "^0.4.1",

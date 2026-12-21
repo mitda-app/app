@@ -31,6 +31,7 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly ANDROID_PACKAGE: string | undefined;
+  readonly ANTHROPIC_API_KEY: string | undefined;
   readonly APNS_BUNDLE_ID: string | undefined;
   readonly APNS_KEY_ID: string | undefined;
   readonly APNS_KEY_P8: string | undefined;
@@ -48,7 +49,6 @@ type Env = {
   readonly FCM_SERVICE_ACCOUNT: string | undefined;
   readonly FEES_ANNOUNCED_AT: string | undefined;
   readonly GEMINI_API_KEY: string | undefined;
-  readonly GEMINI_MODEL: string | undefined;
   readonly INSTAGRAM_TOKEN: string | undefined;
   readonly INSTAGRAM_USER_ID: string | undefined;
   readonly IP_HASH_SALT: string;

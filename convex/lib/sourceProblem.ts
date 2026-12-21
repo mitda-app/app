@@ -31,10 +31,12 @@ export function problemText(code: string, detail?: string) {
     TEXTS[code] ??
     (kind === 'http'
       ? `Die Seite antwortet mit Fehler ${n}.`
-      : kind === 'gemini'
+      : kind === 'ai' || kind === 'gemini' // 'gemini 429': rows from before the move to Claude
         ? n === '429'
           ? 'Die KI ist ausgelastet (429).'
-          : `Die KI antwortet mit Fehler ${n}.`
+          : /^\d+$/.test(n)
+            ? `Die KI antwortet mit Fehler ${n}.`
+            : `Die KI konnte die Seite nicht lesen (${n}).` // 'ai refusal', 'ai max_tokens', 'ai unreadable'
         : kind === 'overpass'
           ? `OpenStreetMap antwortet mit Fehler ${n}.`
           : kind === 'maps'

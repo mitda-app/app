@@ -44,12 +44,14 @@ export const find = query({
     now: v.number(),
     text: v.string(),
     category: v.optional(v.string()),
+    categories: v.optional(v.array(v.string())), // any of them: a group's, or the one picked inside it
     labelHits: v.optional(v.array(v.string())),
     labelTypos: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const text = args.text.trim().slice(0, MAX_TEXT);
-    if (text.length < MIN_QUERY && !args.category) return none;
+    const wanted = args.categories?.slice(0, MAX_LABELS) ?? (args.category ? [args.category] : undefined);
+    if (text.length < MIN_QUERY && !wanted) return none;
     const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return none;
 
@@ -75,7 +77,7 @@ export const find = query({
     const opts = <T>(doc: (item: T) => { categories: string[] }, typos: boolean) => ({
       limit: LIMIT,
       typos,
-      only: (item: T) => !args.category || doc(item).categories.includes(args.category),
+      only: (item: T) => !wanted || doc(item).categories.some((c) => wanted.includes(c)),
       also: (item: T) => (typos ? typoHits : hits).some((c) => doc(item).categories.includes(c)),
     });
     // The typo pass reads the same fields again: build them once per item.

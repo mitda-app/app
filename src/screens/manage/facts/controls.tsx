@@ -9,6 +9,7 @@ import type { Side } from '@convex/lib/facts';
 import { ChoiceChips, Field, Section, SwitchRow } from '@/components/form';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
+import { GROUP_KEYS, groupOf } from '@/utils/categories';
 import { presetOf } from '@/utils/presets';
 
 import { AwarenessSection } from '../awareness';
@@ -47,9 +48,14 @@ export const categoriesControl = (known: readonly string[], presets: Record<stri
             onChange={([key]) => key && set([...presets[key].categories])}
           />
         </Section>
-        <Section>
-          <ChoiceChips options={options('category', [...known], card.categories)} value={draft} onChange={set} />
-        </Section>
+        {/* Under the groups' names, so many chips read as a few short lines. Last: what it has that is no longer offered. */}
+        {[...GROUP_KEYS.map((g) => [t(`group.${g}`), known.filter((c) => groupOf(c) === g)] as const), [undefined, card.categories.filter((c) => !known.includes(c))] as const].map(([title, own]) =>
+          own.length ? (
+            <Section key={title ?? ''} title={title}>
+              <ChoiceChips options={options('category', own, [])} value={draft.filter((c) => own.includes(c))} onChange={(next) => set([...draft.filter((c) => !own.includes(c)), ...next])} />
+            </Section>
+          ) : null,
+        )}
       </>
     );
   };

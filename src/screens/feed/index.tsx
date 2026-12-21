@@ -238,7 +238,7 @@ export function Feed() {
   const where = placeLabel(filters, region);
   const labels = [...(where ? [where] : []), ...filterLabels(filters)];
   const filtered = labels.length > 0;
-  const filterKey = [range, kind, filters.categories.join('+'), filters.price, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
+  const filterKey = [range, kind, filters.groups.join('+'), filters.categories.join('+'), filters.price, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
   // The same query the rail reads (one subscription): its row only on a day with films, so no empty gap.
   const kinoFilms = useNextProgramme(range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : null).data?.films.length ?? 0;

@@ -11,23 +11,23 @@ type Setting = 'indoor' | 'outdoor' | 'mixed';
  */
 export const EVENT_PRESETS: Record<string, { categories: Category[]; ageMin?: number; setting?: Setting; isFree?: boolean }> = {
   party: { categories: ['party', 'music'], ageMin: 18 },
-  concert: { categories: ['music', 'culture'] },
-  quiz: { categories: ['quiz', 'games'] },
-  comedy: { categories: ['comedy', 'culture'] },
-  film: { categories: ['film', 'culture'] },
+  concert: { categories: ['music'] },
+  quiz: { categories: ['quiz'] },
+  comedy: { categories: ['comedy'] },
+  film: { categories: ['film'] },
   sport: { categories: ['sport'] },
-  games: { categories: ['games', 'activity'] },
-  market: { categories: ['market', 'food'], setting: 'outdoor', isFree: true },
+  games: { categories: ['games'] },
+  market: { categories: ['market'], setting: 'outdoor', isFree: true },
 };
 
 /** The same for both place forms: kind, tags, setting and price level. Labels: `manage.shell.preset.<key>`. */
 export const PLACE_PRESETS: Record<string, { categories: Category[]; tags?: Tag[]; setting?: Setting; priceLevel?: number }> = {
   bar: { categories: ['bar'], priceLevel: 2 },
-  studentBar: { categories: ['bar'], tags: ['student', 'solo'], priceLevel: 1 },
-  club: { categories: ['club', 'party', 'music'], priceLevel: 2 },
-  beergarden: { categories: ['beergarden', 'bar'], setting: 'outdoor', priceLevel: 2 },
+  studentBar: { categories: ['pub'], tags: ['student', 'solo'], priceLevel: 1 },
+  club: { categories: ['club'], priceLevel: 2 },
+  beergarden: { categories: ['beergarden'], setting: 'outdoor', priceLevel: 2 },
   cafe: { categories: ['cafe'], tags: ['alcohol_free_friendly'], priceLevel: 1 },
-  culture: { categories: ['culture', 'music'], setting: 'mixed' },
+  culture: { categories: ['culture'], setting: 'mixed' },
 };
 
 /** The template the chosen categories are, if any: the one chip shown as picked. */

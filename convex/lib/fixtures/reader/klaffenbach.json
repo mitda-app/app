@@ -52,8 +52,9 @@
       "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/schlossgefluester-1"
     }
   ],
-  "note": "The exhibition \"7 RÄUME - 10 KÖPFE\" (21 Nov to 31 Jan) is not scored (`ignore`). Each card is one link, its \"Tickets\" word included: no separate ticket links.",
+  "note": "The exhibition \"7 RÄUME - 10 KÖPFE\" (21 Nov to 31 Jan) is not scored (`ignore`). Each card is one link, its \"Tickets\" word included: no separate ticket links. Children's shows are not scored either: we do not list them (the prompt's rule, confirmed by the owner 2026-12-21).",
   "ignore": [
-    "7 RÄUME - 10 KÖPFE"
+    "7 RÄUME - 10 KÖPFE",
+    "Puppentheater ABGESAGT - \"Frau Holle\""
   ]
 }

@@ -23,9 +23,9 @@ export const env = {
   PLAY_INTEGRITY_SERVICE_ACCOUNT: read('PLAY_INTEGRITY_SERVICE_ACCOUNT'), // service-account key JSON
   PLAY_CLOUD_PROJECT_NUMBER: read('PLAY_CLOUD_PROJECT_NUMBER'),
   ANDROID_PACKAGE: read('ANDROID_PACKAGE') || 'de.mitda.app',
-  // Finder (docs/tech/FINDS.md): Gemini reads source pages that have no structured data; empty = those sources fail.
-  GEMINI_API_KEY: read('GEMINI_API_KEY'), // Google AI Studio
-  GEMINI_MODEL: read('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
+  // Finder (docs/tech/FINDS.md): Claude reads source pages that have no structured data; empty = those sources fail.
+  ANTHROPIC_API_KEY: read('ANTHROPIC_API_KEY'),
+  GEMINI_API_KEY: read('GEMINI_API_KEY'), // Google AI Studio: place vectors only (convex/embed.ts)
   MAPS_URL: read('MAPS_URL'), // our Google Maps browser service (scripts/maps-browser.mjs), internal network; empty = Maps sources fail with 'maps off'
   // Instagram sources (docs/tech/FINDS.md "Instagram"): a system-user token of our Meta app and our own account's id; empty = those sources fail.
   INSTAGRAM_TOKEN: read('INSTAGRAM_TOKEN'),
