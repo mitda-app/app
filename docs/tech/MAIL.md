@@ -14,7 +14,7 @@
 | A round: someone asks to join, the host's yes or no | `convex/rounds.ts` `join`, `answer` → `notify.pushToUsers` | "Jemand will mit." / "Du bist dabei." / "Diesmal nicht." |
 | Receipt for a mail to our contact address | `convex/inbound.ts` | "Angekommen." |
 | A venue's request: receipt, welcome with the account link, "not this time" | `convex/requests.ts` `apply`, `convex/admin.ts` | "Danke. Ist angekommen." / "Willkommen bei mitda." / "Diesmal leider nicht." |
-| Our message in a conversation | `convex/threads.ts` `fanOut` | "Neue Nachricht von mitda." / "Antwort von mitda." |
+| Our message in a conversation | `convex/threads.ts` `fanOut` | "Neue Nachricht von mitda." / "Antwort von mitda." / "Nachricht von mitda." (we wrote first) |
 | Report receipt (DSA Art. 16(4)) | `convex/reports.ts` `send` | "Danke. Ist angekommen." |
 | Report decision (DSA Art. 16(5)): what we decided, the reason if given, how to object | `convex/reports.ts` `resolve` (text: `decisionMail` in `convex/lib/report.ts`) | "Entschieden." |
 | Waitlist opt-in | `convex/waitlist.ts` `join` | "Ein Klick noch." |
@@ -40,6 +40,15 @@ Wordmark and a short headline with a full stop on the flamingo poster → one li
 ## The plain letter
 
 Our answers in a conversation can go out without the poster: "Als schlichte Mail" in the desk's writing bar (`threads.adminSend` `plain`, kept on the message). System font, the text with its links spelled out and clickable, "Viele Grüße / <first name> von mitda", then a thin footer: mitda · site · hallo@mitda.de and Impressum · Datenschutz · Nutzungsbedingungen. Someone who mailed our contact address gets this by default, and so does a first mail from "Neue Mail" (`threads.adminStart`, docs/tech/ADMIN.md). Code: `plainOf` in `convex/lib/mail.ts`.
+
+## Formatting (2026-12-21)
+
+What we write can carry formatting, typed as marks or set with the composer's buttons (`convex/lib/marks.ts`): `**bold**`, `*italic*`, `[text](address)`, lines starting `- ` or `1. ` (a list), `# ` (a heading), `> ` (a quote). Marks do not nest.
+
+- **Stored once, drawn three times.** `adminPost` (`convex/threads.ts`) reads the marks into the blocks a received mail already has (`messages.rich`, `lib/mailHtml.ts`) and keeps the body without them (`textOf`: a link is its words with the address after them). The conversation draws the blocks (`RichMail`, in our bubble too), the mail's HTML draws them (`richHtml` in `lib/mail.ts`, in the plain letter and the poster mail), and the mail's text part, pushes and builds that only know `body` read clean words. Text without marks is stored as before.
+- **Every writer of ours gets it**: "Neue Mail", the answer bar of a conversation (typed marks; it has no buttons yet), Akquise's mail.
+- **The composer** (`src/screens/manage/admin/mail-editor.tsx`, mock-up `docs/design/mockups/mail-composer.html`): `MailBody` is the row of marks over a text that grows with every line (`Field` `bare`; on the web Ctrl/⌘+B and +I work too), `MailPreview` shows the mail as it arrives, with the words `conversationMail` sends. The preview is drawn with the app's parts, not the mail's HTML.
+- **A first mail says so**: the poster mail to an address we wrote to first is headed "Nachricht von mitda." and its footer no longer claims they wrote to us (`conversationMail` `first`).
 
 ## The logo
 

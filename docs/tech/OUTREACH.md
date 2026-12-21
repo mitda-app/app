@@ -19,7 +19,7 @@ The owner asked for a check before building and said to replace what does not ho
 
 | Found | Why | Now |
 |---|---|---|
-| The written wave went out as Instagram messages, mails and contact forms | Unasked electronic messages to a business are advertising without consent (§ 7 Abs. 2 Nr. 2 UWG). Courts read "advertising" widely: a request that serves our own product counts, and our page ends in "register". Direct messages and contact forms count as electronic mail. | Three ways only (`CHANNELS` in `convex/lib/outreach.ts`): **visit** (QR code), **post** (a card by post or into the letterbox; paper needs no consent), **reply** (they wrote to us first). The tool sends nothing itself. |
+| The written wave went out as Instagram messages, mails and contact forms | Unasked electronic messages to a business are advertising without consent (§ 7 Abs. 2 Nr. 2 UWG). Courts read "advertising" widely: a request that serves our own product counts, and our page ends in "register". Direct messages and contact forms count as electronic mail. | Three ways at first (`CHANNELS` in `convex/lib/outreach.ts`): **visit** (QR code), **post** (a card by post or into the letterbox; paper needs no consent), **reply** (they wrote to us first). Mail came back the same day on the owner's word, see "Mail from Akquise" below. |
 | The follow-up text said "bisher mit dem Bild von eurer Website" | A written admission that we show a picture without a licence | Gone. The second try is another card or a visit, with a new event as the reason. |
 | The page asked "may we" while the app already shows pictures | A yes given under a wrong impression is weak, and it would not cover what was shown before | The release says so and covers it: "Die Freigabe gilt auch für Bilder, die wir bisher mit Quellenangabe zeigen." In the note above the button and in the full text. |
 | Nobody confirmed they may decide for the Place | A yes from someone without authority binds nobody | The note above the button and the full text have it: "dass Sie für {Place} entscheiden dürfen". |
@@ -31,6 +31,14 @@ The owner asked for a check before building and said to replace what does not ho
 | A wording change would leave old yeses unclear | Which text did they agree to? | `RELEASE_VERSION`: stored with every yes; a page showing an older text is refused. |
 
 **Still a risk, and the owner's call:** pictures from sources show before any yes. A credit is not a licence; the page, the release and the instant switch-off on a no lower the risk, they do not remove it. Only a lawyer's OK or switching them off does.
+
+## Mail from Akquise (owner, 2026-12-21, after the check above)
+
+The owner asked for a mail option in the sheet, knowing the line it used to show ("Mails und Direktnachrichten ohne Anlass sind nicht erlaubt"). So there is a fourth way, **mail** (`CHANNELS`), and the risk is his call per Place: a mail is safe where they wrote first or agreed, and can draw a warning letter as advertising where it comes unasked (§ 7 Abs. 2 Nr. 2 UWG). The sheet says this under the ways and under the mail. Direct messages and contact forms stay out.
+
+- **The sheet's step 2 for mail:** address, subject and the suggested text (the card's words with the page's full address), all to rewrite, with the marks' buttons and the preview ([MAIL.md](MAIL.md#formatting-2026-12-21)). "Senden" sends it and marks the Place as asked (`outreach.mail`, which runs `threads.ts` `startMail`: the same as "Neue Mail", same limits).
+- **The link:** the Place's case keeps the address (`outreach.email`, also typed in the cell "Mail-Adresse"). The conversation with that address is the Place's mail: the pane shows its last message under "Mail" (with "Neu" while unanswered) and opens it; the conversation shows "Akquise: {Place}" and leads back. An existing mail conversation is linked by entering its address in the cell.
+- An answer by mail changes no stage: a yes to the pictures is still given on the page or entered by hand.
 
 ## The page: `mitda.de/claim/<code>`
 
@@ -65,7 +73,7 @@ Mehr → "Was reinkommt" → Akquise (`/manage/admin/outreach`). List and pane l
 
 - **List:** title, "{yes} von {all} haben Ja gesagt · {account} mit Konto", a progress bar, chips with counts (Offen, Angefragt, Ja, Konto, Nein). No chip picked: "Heute dran", the five from `todayPicks` (a yes without an account, then who is due after five silent days, then untouched Places: anchors, then by events). A row: picture, name, what happened last, one badge.
 - **Pane:** head (name, kind, address, stage), "Wo es steht" as cells, the link (copy) and the QR code, our notes, the log. One blue button, named by the stage: "Ansprechen", "Nachfassen", "Zum Konto einladen". "···": "Ja eintragen" and "Nein eintragen" (an answer that came by letter or in a talk, with a note where the proof lies), "Als Anker merken".
-- **The one sheet:** step 1 the way (three picture rows), step 2 what to say or write, with the page's address. "visit" shows the QR code and the answer arrives live under it; "post" shows the card's text to copy; "reply" the answer to copy. Finishing step 2 marks the Place as asked.
+- **The one sheet:** step 1 the way (four picture rows), step 2 what to say or write, with the page's address. "visit" shows the QR code and the answer arrives live under it; "post" shows the card's text to copy; "reply" the answer to copy; "mail" is written and sent in the sheet (above). Finishing step 2 marks the Place as asked.
 
 The texts name a real coming event of the Place when there is one. They ask for nothing but a look.
 
@@ -82,8 +90,9 @@ The texts name a real coming event of the Place when there is one. They ask for 
 | `list({ citySlug, now })` | admin | every published Place with its stage, `today`, `counts` |
 | `detail({ placeId })` | admin | code, release details, notes, log |
 | `asked({ placeId, channel })` | admin | we approached them |
+| `mail({ placeId, email, subject, body, plain? })` | admin | sends the mail, keeps the address, marks the Place as asked |
 | `record({ placeId, yes, signer?, note })` | admin | an answer from outside the page |
-| `keep({ placeId, person?, note?, anchor? })` | admin | our notes |
+| `keep({ placeId, person?, note?, anchor?, email? })` | admin | our notes and the address its mails come from |
 
 **Pictures off:** a no (or a yes taken back) sets `places.picturesOff`. `imageFor` (`convex/lib/images.ts`) then shows nothing of the Place's own, on the Place and on its events: neither a picture from a source nor one we set, only a free stock photo or the brand fallback. Approving the Place's claim clears the flag (`admin.approveRequest`): from then on its own people choose.
 

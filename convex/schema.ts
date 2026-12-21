@@ -770,7 +770,8 @@ export default defineSchema({
     code: v.string(),
     anchor: v.optional(v.literal(true)), // one of the Places we visit in person first
     askedAt: v.optional(v.number()), // the last time we approached them
-    channel: v.optional(v.union(v.literal('visit'), v.literal('post'), v.literal('reply'))),
+    channel: v.optional(v.union(v.literal('visit'), v.literal('post'), v.literal('reply'), v.literal('mail'))),
+    email: v.optional(v.string()), // the address we write to (lower case): its conversation is the Place's mail (threads `by_email`)
     openedAt: v.optional(v.number()), // the page was first opened
     // The picture release (docs/tech/LEGAL.md "Bildfreigabe"). A later answer replaces the earlier one; the log keeps both.
     answer: v.optional(v.union(v.literal('yes'), v.literal('no'))),
@@ -784,6 +785,7 @@ export default defineSchema({
   })
     .index('by_code', ['code'])
     .index('by_place', ['placeId'])
+    .index('by_email', ['email'])
     .index('by_city', ['cityId']),
 
   // Who changed what. Written by every manage/admin mutation (convex/lib/access.ts `audit`).

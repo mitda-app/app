@@ -18,6 +18,7 @@ import { DAY, HOUR } from './lib/time';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageFor } from './lib/images';
 import { claimKey, clearClaim } from './lib/inbox';
 import { isEmail, normalEmail } from './lib/loginCode';
+import { blocksOf, formatted, textOf } from './lib/marks';
 
 const PAGE = 50; // messages per read, newest; `before` pages further back
 const SENDS_PER_HOUR = 30; // per venue (or request): one account must not flood the inbox
@@ -224,7 +225,11 @@ export const sendForRequest = mutation({
 
 type Ours = { body: string; about?: About; attachments?: Doc<'messages'>['attachments']; choices?: string[]; plain?: boolean; subject?: string };
 
-async function adminPost(ctx: MutationCtx, user: Doc<'users'>, thread: Doc<'threads'>, m: Ours) {
+async function adminPost(ctx: MutationCtx, user: Doc<'users'>, thread: Doc<'threads'>, typed: Ours) {
+  // What we type may carry marks (lib/marks.ts). The message keeps the formatting as blocks and its body without the
+  // marks, so a build that draws only the body, a notice and the mail's text part read clean words.
+  const blocks = blocksOf(typed.body);
+  const m = formatted(blocks) ? { ...typed, body: textOf(blocks), rich: blocks } : typed;
   const id = await post(ctx, thread, { from: 'admin', userId: user._id, ...m });
   await ctx.db.patch(thread._id, { adminUnread: 0 }); // answering reads it
   await audit(ctx, { user, asAdmin: true }, 'admin.message.send', { organizerId: thread.organizerId, target: thread._id, detail: summary(m) });
@@ -282,6 +287,13 @@ async function recipients(ctx: QueryCtx, of: Of) {
 const nameOf = async (ctx: QueryCtx, of: Of) =>
   'email' in of ? of.email : 'organizerId' in of ? (await ctx.db.get(of.organizerId))?.name : (await ctx.db.get(of.requestId))?.venueName;
 
+/** The Place whose case in Akquise holds this address (convex/outreach.ts `mail`, `keep`), for the link from its mails. */
+async function outreachOf(ctx: QueryCtx, email: string | undefined) {
+  const row = email ? await ctx.db.query('outreach').withIndex('by_email', (q) => q.eq('email', email)).first() : null;
+  const place = row && (await ctx.db.get(row.placeId));
+  return place ? { placeId: place._id, name: place.name } : undefined;
+}
+
 /**
  * A conversation for the admin area: by venue, request or thread id (exactly one). `reach` says how our messages
  * arrive: 'mail' if anyone it goes to has an address ("erreicht per Mail"), else 'app' ("nur in der App").
@@ -292,7 +304,7 @@ export const adminGet = query({
     await requireAdmin(ctx);
     // A card can still be open on a conversation that was just moved onto a venue (and merged away): empty, not an error.
     const found = await resolve(ctx, args).catch((e) => (args.threadId ? null : Promise.reject(e)));
-    if (!found) return { ...(await page(ctx, null, undefined, true)), organizerId: undefined, requestId: undefined, email: undefined, name: '', venue: null, members: [], reach: 'app' as const, replyByMail: !!env.REPLY_DOMAIN };
+    if (!found) return { ...(await page(ctx, null, undefined, true)), organizerId: undefined, requestId: undefined, email: undefined, outreach: undefined, name: '', venue: null, members: [], reach: 'app' as const, replyByMail: !!env.REPLY_DOMAIN };
     const { thread, of } = found;
     const people = await recipients(ctx, of);
     return {
@@ -300,6 +312,7 @@ export const adminGet = query({
       organizerId: 'organizerId' in of ? of.organizerId : undefined,
       requestId: 'requestId' in of ? of.requestId : undefined,
       email: 'email' in of ? of.email : undefined, // a mail contact: our answer goes out by mail only
+      outreach: await outreachOf(ctx, thread?.email), // the Place in Akquise this address belongs to
       name: (await nameOf(ctx, of)) ?? '',
       venue: 'organizerId' in of ? await venueImage(ctx, of.organizerId) : null,
       members: people.map((p) => ({ userId: p.userId, name: p.name, role: p.role, mail: !!p.email })),
@@ -349,21 +362,23 @@ export const adminSend = mutation({
  */
 export const adminStart = mutation({
   args: { email: v.string(), subject: v.string(), body: v.string(), plain: v.optional(v.boolean()) },
-  handler: async (ctx, args): Promise<Id<'threads'>> => {
-    const user = await requireAdmin(ctx);
-    const email = normalEmail(args.email);
-    // Our own addresses would answer themselves.
-    if (!isEmail(email) || (env.REPLY_DOMAIN && email.endsWith(`@${env.REPLY_DOMAIN}`)) || env.AUTH_EMAIL_FROM.toLowerCase().includes(email)) throw new ConvexError('bad email');
-    const subject = args.subject.replace(/\s+/g, ' ').trim();
-    if (!subject || subject.length > SUBJECT_MAX) throw new ConvexError('bad subject');
-    const body = bodyOf(args.body);
-    await hit(ctx, `start:${user._id}`, SENDS_PER_HOUR, HOUR);
-    const thread = await threadFor(ctx, { email });
-    await clearClaim(ctx, claimKey('message', thread._id));
-    await adminPost(ctx, user, thread, { body, subject, ...(args.plain && { plain: true }) });
-    return thread._id;
-  },
+  handler: async (ctx, args): Promise<Id<'threads'>> => (await startMail(ctx, await requireAdmin(ctx), args)).threadId,
 });
+
+/** `adminStart`'s work, also for Akquise's mail to a Place (convex/outreach.ts `mail`). Returns the address as kept. */
+export async function startMail(ctx: MutationCtx, user: Doc<'users'>, args: { email: string; subject: string; body: string; plain?: boolean }) {
+  const email = normalEmail(args.email);
+  // Our own addresses would answer themselves.
+  if (!isEmail(email) || (env.REPLY_DOMAIN && email.endsWith(`@${env.REPLY_DOMAIN}`)) || env.AUTH_EMAIL_FROM.toLowerCase().includes(email)) throw new ConvexError('bad email');
+  const subject = args.subject.replace(/\s+/g, ' ').trim();
+  if (!subject || subject.length > SUBJECT_MAX) throw new ConvexError('bad subject');
+  const body = bodyOf(args.body);
+  await hit(ctx, `start:${user._id}`, SENDS_PER_HOUR, HOUR);
+  const thread = await threadFor(ctx, { email });
+  await clearClaim(ctx, claimKey('message', thread._id));
+  await adminPost(ctx, user, thread, { body, subject, ...(args.plain && { plain: true }) });
+  return { threadId: thread._id, email };
+}
 
 export const adminRead = mutation({
   // `done`: "Ohne Antwort erledigt" in the inbox. A conversation without a venue page (a mail contact, a requester) is
@@ -481,7 +496,7 @@ export const fanOut = internalMutation({
     // The frame in each recipient's language (the message itself is as we wrote it); an address without an account reads German.
     const mailIn = (lang: Lang) =>
       conversationMail(
-        { body: m.body ?? '', summary: summary(m), photos: m.attachments?.length ?? 0, about: m.about?.title, url: `${env.SITE_URL}${path}`, replyByMail: !!replyTo, contact: 'email' in of, venue: 'organizerId' in of, plain: !!m.plain, writer: writer || undefined },
+        { body: m.body ?? '', summary: summary(m), photos: m.attachments?.length ?? 0, about: m.about?.title, url: `${env.SITE_URL}${path}`, replyByMail: !!replyTo, contact: 'email' in of, venue: 'organizerId' in of, plain: !!m.plain, writer: writer || undefined, rich: m.rich, first: !!m.subject },
         lang,
       );
     const people = await recipients(ctx, of);

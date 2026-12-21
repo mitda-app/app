@@ -3,6 +3,7 @@
 // footer. Pure (node:test loads it). Fonts are a bonus: Apple Mail loads them, Gmail and Outlook fall back to Arial
 // Black / Helvetica. The wordmark is a PNG from the site: Gmail and Outlook drop SVG; blocked images show "mitda" as text.
 import { env } from './env.ts';
+import type { Block } from './mailHtml.ts';
 import type { Lang } from './notify.ts';
 import { SOCIALS } from './profiles.ts';
 
@@ -15,6 +16,8 @@ export type Mail = {
   /** Short, ends in a full stop: "Fast mitda.", "Steht fest.". */
   title: string;
   lines: string[];
+  /** The first line with its formatting (lib/marks.ts): drawn in its place in the HTML; the text part keeps the line. */
+  rich?: Block[];
   cta?: { label: string; url: string };
   /** A login code, set big and spaced so it reads at a glance and copies cleanly. */
   code?: string;
@@ -61,6 +64,27 @@ const a = (label: string, url: string, color: string = C.blue) =>
 const linkify = (escaped: string) => escaped.replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:${C.blue}">${u}</a>`);
 
 /**
+ * A formatted message (lib/marks.ts) as the mail's paragraphs. `para` draws one; `tight`: the next line belongs to the
+ * same list. A list is lines with a bullet or a number, not <ul>: every mail program indents that differently.
+ */
+const richHtml = (blocks: Block[], para: (inner: string, tight?: boolean) => string) =>
+  blocks
+    .map((b, i) => {
+      const words = b.spans
+        .map((s) => {
+          const t = esc(s.text).replace(/\n/g, '<br>');
+          const linked = s.href ? `<a href="${esc(safeUrl(s.href))}" style="color:${C.blue}">${t}</a>` : linkify(t);
+          return s.b ? `<b>${linked}</b>` : s.i ? `<i>${linked}</i>` : linked;
+        })
+        .join('');
+      if (b.kind === 'h') return para(`<b style="font-size:1.15em">${words}</b>`);
+      if (b.kind === 'quote') return para(`<span style="display:block;border-left:3px solid ${C.line};padding-left:12px;color:${C.muted}">${words}</span>`);
+      if (b.kind === 'li') return para(`${b.ordered ? `${b.ordered}.` : '•'}&nbsp; ${words}`, blocks[i + 1]?.kind === 'li');
+      return para(words);
+    })
+    .join('');
+
+/**
  * The plain letter: what a person would write from their own mail program. System font, left-aligned, no poster, no
  * button, no preheader; the text, the signature, then a thin footer with the address and the legal links.
  */
@@ -74,7 +98,7 @@ function plainOf(m: Mail, site: string): { html: string; text: string } {
   const legal = LEGAL.map(([label, path]) => a(label, `${site}${path}`, C.muted)).join(' &nbsp;·&nbsp; ');
   const html = `<!DOCTYPE html><html lang="${m.lang ?? 'de'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.title)}</title></head>
 <body style="margin:0;padding:0;background:#FFFFFF"><div style="max-width:600px;padding:20px 16px">
-${[...m.lines, ...cta].map((l) => p(inline(l))).join('')}${after.map((l) => p(inline(l), 14, C.muted)).join('')}${m.signature ? p(inline(m.signature), 15, C.ink, 28) : ''}
+${m.rich ? richHtml(m.rich, (inner, tight) => p(inner, 15, C.ink, tight ? 4 : 14)) : ''}${[...m.lines, ...cta].slice(m.rich ? 1 : 0).map((l) => p(inline(l))).join('')}${after.map((l) => p(inline(l), 14, C.muted)).join('')}${m.signature ? p(inline(m.signature), 15, C.ink, 28) : ''}
 <div style="border-top:1px solid ${C.line};padding-top:12px">
 ${p(`mitda · ${a(host, site, C.muted)} · ${a(CONTACT, `mailto:${CONTACT}`, C.muted)}`, 12, C.muted, 6)}
 ${p(legal, 12, C.muted, 0)}
@@ -112,7 +136,7 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
 <tr><td bgcolor="${C.flamingo}" style="padding:28px 28px 32px;background:${C.flamingo};background-image:radial-gradient(circle at 100% 100%,${C.plum} 0%,${C.flamingo} 70%)">
 <a href="${esc(safeUrl(site))}" style="text-decoration:none"><img src="${esc(site)}/mail/wordmark.png" width="88" height="24" alt="mitda" style="display:block;border:0;margin:0 0 36px;font:800 20px/24px ${DISPLAY};color:${C.ink}"></a>
 <h1 style="margin:0;font:800 30px/1.15 ${DISPLAY};color:${C.ink}">${esc(m.title)}</h1></td></tr>
-<tr><td style="padding:28px 28px 12px">${m.lines.map((l) => p(esc(l).replace(/\n/g, '<br>'))).join('')}${button}${code}${(m.after ?? []).map(fine).join('')}</td></tr>
+<tr><td style="padding:28px 28px 12px">${m.rich ? richHtml(m.rich, (inner, tight) => p(inner, 16, C.ink, tight ? 4 : 16)) : ''}${m.lines.slice(m.rich ? 1 : 0).map((l) => p(esc(l).replace(/\n/g, '<br>'))).join('')}${button}${code}${(m.after ?? []).map(fine).join('')}</td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
 <p style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">${claim}</p>
@@ -299,10 +323,11 @@ export const requestRejectedMail = (venue: string, reason: string | undefined, l
 
 /**
  * Our message in a conversation (convex/threads.ts): to a venue's team or a requester with the way into Mein Place, to
- * a mail contact (`contact`) as an answer. The message itself is as we wrote it. `writer`: who signs a plain letter.
+ * a mail contact (`contact`) as an answer, or as our first word (`first`: "Neue Mail", Akquise). The message itself is
+ * as we wrote it, `rich` with its formatting. `writer`: who signs a plain letter.
  */
 export function conversationMail(
-  o: { body: string; summary: string; photos: number; about?: string; url?: string; replyByMail: boolean; contact: boolean; venue: boolean; plain: boolean; writer?: string },
+  o: { body: string; summary: string; photos: number; about?: string; url?: string; replyByMail: boolean; contact: boolean; venue: boolean; plain: boolean; writer?: string; rich?: Block[]; first?: boolean },
   lang: Lang,
 ): Mail {
   const photoLine = o.photos
@@ -312,10 +337,13 @@ export function conversationMail(
     ? {
         lang,
         preheader: o.summary,
-        title: by(lang, 'Antwort von mitda.', 'An answer from mitda.'),
+        title: o.first ? by(lang, 'Nachricht von mitda.', 'A message from mitda.') : by(lang, 'Antwort von mitda.', 'An answer from mitda.'),
         lines: [o.body || o.summary],
         after: [by(lang, 'Antworte einfach auf diese Mail.', 'Just reply to this mail.')],
-        footer: by(lang, 'Du bekommst diese Mail, weil du uns geschrieben hast.', 'You get this mail because you wrote to us.'),
+        // We wrote first: "because you wrote to us" would not be true.
+        footer: o.first
+          ? by(lang, 'Du bekommst diese Mail, weil wir dir persönlich schreiben wollten.', 'You get this mail because we wanted to write to you personally.')
+          : by(lang, 'Du bekommst diese Mail, weil du uns geschrieben hast.', 'You get this mail because you wrote to us.'),
       }
     : {
         lang,
@@ -328,6 +356,7 @@ export function conversationMail(
           ? by(lang, 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.', 'You get this mail because you manage a Place on mitda.')
           : by(lang, 'Du bekommst diese Mail, weil du bei mitda einen Place angefragt hast.', 'You get this mail because you requested a Place on mitda.'),
       };
+  if (o.rich && o.body) mail.rich = o.rich;
   if (!o.plain) return mail;
   // A plain letter: the same words without the poster, signed by the one of us who wrote. A contact needs no "answer to this mail" line: it is one.
   const signature = o.writer ? by(lang, `Viele Grüße\n${o.writer} von mitda`, `Best regards\n${o.writer} from mitda`) : by(lang, 'Viele Grüße\ndein mitda-Team', 'Best regards\nyour mitda team');

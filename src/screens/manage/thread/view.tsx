@@ -279,8 +279,11 @@ function PlainMail({ text }: { text: string }) {
   );
 }
 
-/** A formatted mail, as its sender set it: headings, paragraphs, lists, quotes; bold, italic and links. */
-function RichMail({ blocks }: { blocks: Rich }) {
+/**
+ * A formatted mail, as its sender set it: headings, paragraphs, lists, quotes; bold, italic and links. Also what we
+ * wrote with marks (convex/lib/marks.ts): in our bubble, and in the composer's preview.
+ */
+export function RichMail({ blocks }: { blocks: Rich }) {
   return (
     <View style={{ gap: space.sm }}>
       {blocks.map((b, i) => {
@@ -434,9 +437,13 @@ function Run({ run, viewer, name, now, org, wide, last, seen }: { run: Msg[]; vi
                   ]}>
                   {/* Content, not chrome: our words always on the brand's flamingo with ink text, theirs on the plain surface. */}
                   <OnSoft.Provider value={us}>
-                    <ThemedText selectable>
-                      <Linked text={m.body} />
-                    </ThemedText>
+                    {m.rich?.length ? (
+                      <RichMail blocks={m.rich} />
+                    ) : (
+                      <ThemedText selectable>
+                        <Linked text={m.body} />
+                      </ThemedText>
+                    )}
                   </OnSoft.Provider>
                 </View>
               ) : null}

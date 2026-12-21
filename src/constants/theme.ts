@@ -1227,6 +1227,12 @@ export const icons = {
   haptics: icon('iphone.radiowaves.left.and.right', 'vibration'),
   language: icon('globe', 'language'),
   list: icon('list.bullet', 'list'),
+  // The marks of the mail composer's toolbar (src/screens/manage/admin/mail-editor.tsx).
+  bold: icon('bold', 'format_bold'),
+  italic: icon('italic', 'format_italic'),
+  listNumbered: icon('list.number', 'format_list_numbered'),
+  heading: icon('textformat.size', 'title'),
+  quote: icon('text.quote', 'format_quote'),
   /** "Heute": something of yours is on today (iOS: pulses, MOTION.md "Symbol effects"). */
   live: icon('dot.radiowaves.left.and.right', 'sensors'),
   // Category marks on brand art (src/components/media.tsx).

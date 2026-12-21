@@ -31,6 +31,7 @@ test('the button is named by the stage, and gone once it is settled', () => {
 test('the text: by way the first time, one for a second try, one for the invitation', () => {
   assert.equal(textKey('open', 'visit', true), 'visit.event');
   assert.equal(textKey('open', 'post', false), 'post.none');
+  assert.equal(textKey('open', 'mail', true), 'post.event'); // a mail starts from the card's words
   assert.equal(textKey('open', 'reply', true), 'reply.event');
   assert.equal(textKey('asked', 'post', true), 'again.event');
   assert.equal(textKey('asked', 'visit', false), 'again.none');

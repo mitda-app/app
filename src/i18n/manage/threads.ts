@@ -54,6 +54,7 @@ export const de = {
   // A mail contact's conversation, filed under a venue
   moveHint: 'Gehört zu einem Place? Dann leg das Gespräch dort ab.',
   move: 'Verschieben',
+  outreach: 'Akquise: %{name}', // a mail contact whose address belongs to a Place's case
   moveTitle: 'Zu %{name} verschieben?',
   moveBody: 'Alle Nachrichten ziehen ins Gespräch des Places um, und sein Team kann sie lesen. Mails von %{email} landen künftig dort.',
   moved: 'Gespräch liegt jetzt bei %{name}.',
@@ -156,6 +157,7 @@ export const en: typeof de = {
   file: 'Open attachment %{name}',
   moveHint: 'Belongs to a place? Then file the conversation there.',
   move: 'Move',
+  outreach: 'Outreach: %{name}',
   moveTitle: 'Move to %{name}?',
   moveBody: 'All messages move into the place’s conversation, and its team can read them. Mail from %{email} will arrive there from now on.',
   moved: 'The conversation is now with %{name}',

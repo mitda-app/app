@@ -170,6 +170,8 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
         ) : (
           <View style={{ gap: space.lg }}>
             {movable ? <MoveTo data={data} onMoved={onDone} /> : null}
+            {/* This address belongs to a Place we are winning: the way to its case in Akquise. */}
+            {data.outreach ? <Button variant="tonal" icon="store" label={t('manage.threads.outreach', { name: data.outreach.name })} href={`/manage/admin/outreach/${data.outreach.placeId}` as Href} style={{ alignSelf: 'center' }} /> : null}
             {pages.more ? null : (
               <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center', paddingHorizontal: space.lg }}>
                 {data.replyByMail ? reachOf(data) : `${reachOf(data)} ${t('manage.threads.appOnly')}`}

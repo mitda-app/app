@@ -79,3 +79,22 @@ test('guessLang: German unless English clearly leads', () => {
   assert.equal(guessLang(''), 'de');
   assert.equal(guessLang('Hallo, ich habe eine Frage zu The Pub und dem Quiz for you.'), 'de');
 });
+
+test('render rich: the formatting in the html, the plain line in the text, in both looks', () => {
+  const rich = [
+    { kind: 'p' as const, spans: [{ text: 'Hi ' }, { text: '<du>', b: true }] },
+    { kind: 'li' as const, spans: [{ text: 'eins', href: 'javascript:x' }] },
+  ];
+  for (const plain of [true, false]) {
+    const { html, text } = render({ preheader: 'p', title: 't', lines: ['Hi <du>\n\n- eins', 'zweite'], rich, footer: 'f', plain }, 'https://mitda.de');
+    assert.ok(html.includes('Hi <b>&lt;du&gt;</b>') && html.includes('•&nbsp; <a href="#"') && html.includes('zweite'));
+    assert.ok(!html.includes('- eins') && text.includes('Hi <du>\n\n- eins'));
+  }
+});
+
+test('conversationMail: a first mail does not say "you wrote to us"', () => {
+  const o = { body: 'Hallo', summary: 'Hallo', photos: 0, replyByMail: true, contact: true, venue: false, plain: false };
+  assert.ok(conversationMail(o, 'de').footer.includes('weil du uns geschrieben hast'));
+  const first = conversationMail({ ...o, first: true }, 'de');
+  assert.ok(first.title === 'Nachricht von mitda.' && !first.footer.includes('geschrieben hast'));
+});

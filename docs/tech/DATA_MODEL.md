@@ -183,7 +183,7 @@ Venues set link, upload and switch in the dashboard ([MANAGE.md](MANAGE.md)). A 
 
 **Pictures off** (`places.picturesOff`, [OUTREACH.md](OUTREACH.md#backend)): the Place's people said no to the picture release or took it back. `imageFor` then skips every own picture of the Place and of its events (upload, copied link, picture from a source) and falls through to a free stock photo or the brand fallback. Cleared when the Place gets its own account.
 
-**`outreach`**: one row per Place we approach before launch: its page's code, when and how we asked, the answer to the release (who, when, which text version), our notes and a short log.
+**`outreach`**: one row per Place we approach before launch: its page's code, when and how we asked, the answer to the release (who, when, which text version), our notes and a short log. `email` (index `by_email`): the address we write to; the `threads` row with the same `email` is the Place's mail.
 
 ## Awareness signals
 

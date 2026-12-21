@@ -36,6 +36,7 @@ function Pane({ id, done }: PaneProps) {
   const asked = useMutation(api.outreach.asked);
   const record = useMutation(api.outreach.record);
   const keep = useMutation(api.outreach.keep);
+  const mail = useMutation(api.outreach.mail);
   const me = useMe();
   // The Place's row and its code are made the first time an admin opens it; the detail then arrives with the code.
   const missing = detail?.code === null;
@@ -52,6 +53,7 @@ function Pane({ id, done }: PaneProps) {
       detail={detail}
       me={firstName(me?.name ?? undefined) ?? '…'}
       onAsked={(channel) => asked({ placeId: id, channel })}
+      onMail={(draft) => mail({ placeId: id, ...draft })}
       onRecord={(answer) => record({ placeId: id, ...answer })}
       onKeep={(fields) => keep({ placeId: id, ...fields })}
     />

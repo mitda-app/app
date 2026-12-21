@@ -197,6 +197,13 @@ Gate for city #2 (initial guess, revise with data): consistent weekly growth for
 
 Owner noted these for later (2026-12-02); none is decided or built. Never: a user subscription, banner ads, selling personal data.
 
+**Decided 2026-12-21** (the venue paid twice: the goodie and our fee). Mock-ups: `docs/design/mockups/brand-deals.html`. Nothing built yet.
+
+- **Brand-funded deals ("Kampagne"), next to the venue's own deals.** A brewery or drinks brand pays for the round. We set up one campaign per brand (what the round is, how many, from when to when); a venue joins with one tap in Mein Place. The brand supplies the stock through its normal delivery and pays us per group that activated the deal in front of staff. No money passes through us to venues, and the venue pays no fee on a campaign deal. Guests see who pays for the round. Alcohol brands only to a known age of 18+ (item 6).
+- **A venue's own deals: the venue picks how it pays.** Per activated group with a monthly cap (item 1, as the agreement says), or a fixed monthly price with unlimited deals. Amounts stay unnamed in public (§12.1 point 7).
+- **Deals that cost the venue nothing** (a reserved table, no queue, free entry before a set time, cloakroom) as templates in the deal editor.
+- Still open: charging only for a crew's first visit; whether a campaign deal needs the "Anzeige" label (legal check); what happens when a campaign's rounds run out.
+
 ### 12.1 From free to paid, without losing venues (owner, 2026-12-02)
 
 Venues use mitda free now; fees come later, in Chemnitz itself. The aim is that no venue is surprised and every venue has reasons to stay. **Built (v1, 2026-12-02):** the monthly recap and "Was kostet mitda?" in Mein Place ([tech/MANAGE.md](tech/MANAGE.md)), the "Was es kostet" section on /for-places ([tech/SITE.md](tech/SITE.md)), founding-partner numbers by acceptance order, ended by `FEES_ANNOUNCED_AT`. Not built: billing, the opt-in at the switch, the recap's story card ("Teilen"), the founders' real signature and photos.

@@ -1,6 +1,7 @@
 // An opened Place in Akquise (docs/tech/OUTREACH.md "The admin: Akquise", mock-up outreach-2 section 3): where it
-// stands as cells, its link and QR code, our note and the log, and the one next step in the pinned bar. A view: the
+// stands as cells, its link and QR code, its mail, our note and the log, and the one next step in the pinned bar. A view: the
 // data and what a tap does come in as props (outreach.tsx holds the queries and mutations).
+import type { Href } from 'expo-router';
 import { useState } from 'react';
 
 import { Button } from '@/components/button';
@@ -19,8 +20,9 @@ import { Fact, Facts } from '../tile';
 import { TextSheet, useRowAction } from './actions';
 import { claimPath, shownLink, stageBadge } from './outreach-kit';
 import { actionOf, type OutreachDetail, type OutreachPlace, type Way } from './outreach-model';
-import { ApproachSheet, QrSheet, RecordSheet } from './outreach-sheets';
-import { Dock, dots, PaneHead, ThumbIcon } from './panes';
+import { ApproachSheet, QrSheet, RecordSheet, type OutreachMail } from './outreach-sheets';
+import { Dock, dots, PaneHead, ThumbIcon, useWide } from './panes';
+import { threadHref } from './thread';
 
 const o = (key: string, options?: Record<string, unknown>) => t(`manage.outreach.${key}`, options);
 // The stub of a log row wears what happened: an answer its colour, everything else ours.
@@ -33,17 +35,20 @@ export type OutreachPaneProps = {
   me: string;
   /** We approached the Place this way. */
   onAsked: (way: Way) => Promise<unknown>;
+  /** The mail written in the sheet: sent, kept as the Place's conversation, and the Place counts as asked. */
+  onMail: (mail: OutreachMail) => Promise<unknown>;
   /** An answer that came outside the page. */
   onRecord: (answer: { yes: boolean; signer?: string; note: string }) => Promise<unknown>;
   /** Our notes and the anchor mark; only the fields given change. */
-  onKeep: (fields: { person?: string; note?: string; anchor?: boolean }) => Promise<unknown>;
+  onKeep: (fields: { person?: string; note?: string; anchor?: boolean; email?: string }) => Promise<unknown>;
 };
 
 /** The pane (desk) and the pushed page (phone) of one Place. */
-export function OutreachPaneView({ place, detail, me, onAsked, onRecord, onKeep }: OutreachPaneProps) {
+export function OutreachPaneView({ place, detail, me, onAsked, onMail, onRecord, onKeep }: OutreachPaneProps) {
   const toast = useToast();
   const act = useRowAction();
-  const [sheet, setSheet] = useState<'approach' | 'qr' | 'yes' | 'no' | 'person' | 'note'>();
+  const wide = useWide();
+  const [sheet, setSheet] = useState<'approach' | 'qr' | 'yes' | 'no' | 'person' | 'note' | 'email'>();
   const close = () => setSheet(undefined);
   const { code } = detail;
   const action = actionOf(place.stage);
@@ -82,6 +87,7 @@ export function OutreachPaneView({ place, detail, me, onAsked, onRecord, onKeep 
           )}
           <Fact label={o('cell.events')} value={String(place.events)} icon="calendar" />
           <Fact label={o('cell.person')} value={detail.person ?? o('cell.enter')} state={detail.person ? 'ok' : 'missing'} onPress={() => setSheet('person')} />
+          <Fact label={o('cell.mail')} value={detail.email ?? o('cell.enter')} state={detail.email ? 'ok' : 'missing'} onPress={() => setSheet('email')} />
         </Facts>
         {detail.picturesOff ? (
           <Appear>
@@ -105,6 +111,22 @@ export function OutreachPaneView({ place, detail, me, onAsked, onRecord, onKeep 
               onPress={async () => toast.show(t((await copyLink(claimPath(code))) ? 'action.copied' : 'action.copyFailed'))}
             />
             <ListRow leading={<ThumbIcon icon="qr" />} title={o('qr')} subtitle={o('qrHint')} onPress={() => setSheet('qr')} />
+          </Section>
+        </Block>
+      ) : null}
+
+      {/* The conversation with the address we write to: our mails and their answers, read and answered in Nachrichten. */}
+      {detail.mail ? (
+        <Block title={o('mail.title')}>
+          <Section>
+            <ListRow
+              leading={<ThumbIcon icon="mail" family="blue" />}
+              title={detail.mail.text}
+              titleLines={2}
+              subtitle={dots(o(detail.mail.fromThem ? 'mail.theirs' : 'mail.ours'), formatStamp(detail.mail.at))}
+              badge={detail.mail.unread > 0 ? { label: o('mail.fresh'), tone: 'alert' } : undefined}
+              href={wide ? (`/manage/admin/talk?c=${detail.mail.threadId}` as Href) : threadHref({ threadId: detail.mail.threadId })}
+            />
           </Section>
         </Block>
       ) : null}
@@ -140,10 +162,11 @@ export function OutreachPaneView({ place, detail, me, onAsked, onRecord, onKeep 
         />
       </Dock>
 
-      {sheet === 'approach' && code ? <ApproachSheet place={place} code={code} me={me} onAsked={onAsked} onClose={close} /> : null}
+      {sheet === 'approach' && code ? <ApproachSheet place={place} code={code} me={me} email={detail.email} onAsked={onAsked} onMail={onMail} onClose={close} /> : null}
       {sheet === 'qr' && code ? <QrSheet place={place} code={code} onClose={close} /> : null}
       {sheet === 'yes' || sheet === 'no' ? <RecordSheet key={sheet} yes={sheet === 'yes'} name={place.name} onRecord={(answer) => onRecord({ yes: sheet === 'yes', ...answer })} onClose={close} /> : null}
       {sheet === 'person' ? <TextSheet field={{ label: o('cell.person'), hint: o('personHint'), maxLength: 80 }} stored={detail.person ?? ''} save={(person) => onKeep({ person: person.trim() })} onClose={close} /> : null}
+      {sheet === 'email' ? <TextSheet field={{ label: o('cell.mail'), hint: o('mail.hint'), maxLength: 254 }} stored={detail.email ?? ''} save={(email) => onKeep({ email: email.trim() })} onClose={close} /> : null}
       {sheet === 'note' ? <TextSheet field={{ label: o(detail.note ? 'noteEdit' : 'noteAdd'), hint: o('noteHint'), multiline: true, maxLength: 500 }} stored={detail.note ?? ''} save={(note) => onKeep({ note: note.trim() })} onClose={close} /> : null}
     </>
   );

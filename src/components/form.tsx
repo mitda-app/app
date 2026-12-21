@@ -5,7 +5,7 @@
 import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Stack, usePreventRemove, type Href } from 'expo-router';
-import { Children, createContext, isValidElement, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -224,7 +224,7 @@ function Outline({ label, floated, focused, error, children }: { label: string; 
  * Labelled text input.
  * @use Typed text with its label above it, one line or `multiline`: a name, an email, a title, a description. In a `Section`, a `Sheet` or a pinned bar.
  * @not A price (`MoneyField`). A date or time (`DateTimeField`). One of a few options (`ChoiceChips`). The search tab's field (`SearchField`). A bare `TextInput` in a screen: extend this instead.
- * @limit `error` and `hint` are about this field and show under it. An error of the whole form goes in a `StatusLine` above the action. `hideLabel` only where a title right above already names the field (the place sheet's search); `icon` and `hideLabel` are iOS and web: Android keeps its outlined field.
+ * @limit `error` and `hint` are about this field and show under it. An error of the whole form goes in a `StatusLine` above the action. `hideLabel` only where a title right above already names the field (the place sheet's search); `icon`, `hideLabel` and `bare` are iOS and web: Android keeps its outlined field. `bare` only for a letter (a mail's head and text). A `multiline` field is as tall as its text, never a box that scrolls inside itself.
  */
 export function Field({
   label,
@@ -243,6 +243,10 @@ export function Field({
   flush,
   hideLabel,
   icon,
+  bare,
+  rows,
+  inputProps,
+  inputRef,
 }: {
   label: string;
   value: string;
@@ -265,14 +269,36 @@ export function Field({
   hideLabel?: boolean;
   /** iOS and web: a glyph at the start of the field (a magnifier on a search field). */
   icon?: keyof typeof icons;
+  /** iOS and web: a line of a letter, no box of its own: the label leads on the same line ("An", "Betreff"), the text stands on the section. */
+  bare?: boolean;
+  /** `multiline`: the lines it shows while empty (default 2); it grows with the text from there. */
+  rows?: number;
+  /** What an editor needs from the input itself: the selection and key presses (the mail composer's marks). */
+  inputProps?: Pick<TextInputProps, 'selection' | 'onSelectionChange' | 'onKeyPress'>;
+  /** The input, to put the cursor back into it after a press beside it (the composer's toolbar). */
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
 }) {
   const brand = useBrand();
   // Android draws the M3 outlined text field: the label rests inside and floats into the outline (`Outline`).
   const outlined = os === 'android';
   const [focused, setFocused] = useState(false);
   const floated = focused || value !== '';
+  const minHeight = multiline ? Math.max(touchTarget * 2, (rows ?? 0) * type.body.lineHeight) : touchTarget;
+  // Web: a textarea keeps the height it was given and scrolls inside itself; set to its text's height after every
+  // change, it grows and shrinks with it as the native inputs do by themselves.
+  // shortcut: measured on a change of the text, not of the width; a resized window fits on the next key.
+  const own = useRef<ComponentRef<typeof TextInput>>(null);
+  const ref = inputRef ?? own;
+  useLayoutEffect(() => {
+    const el = os === 'web' && multiline ? (ref.current as unknown as HTMLTextAreaElement | null) : null;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value, multiline, ref]);
   const input = (
     <TextInput
+      ref={ref}
+      {...inputProps}
       value={value}
       onChangeText={onChangeText}
       onFocus={outlined ? () => setFocused(true) : undefined}
@@ -302,7 +328,7 @@ export function Field({
         type.body,
         outlined
           ? {
-              minHeight: multiline ? touchTarget * 2 : touchTarget,
+              minHeight,
               padding: space.lg,
               textAlignVertical: multiline ? 'top' : 'center',
               // No EditText underline: `Outline` draws the field.
@@ -310,7 +336,7 @@ export function Field({
               color: colors.label,
             }
           : {
-              minHeight: multiline ? touchTarget * 2 : touchTarget,
+              minHeight,
               paddingHorizontal: space.md,
               paddingVertical: space.sm,
               textAlignVertical: multiline ? 'top' : 'center',
@@ -321,6 +347,8 @@ export function Field({
             },
         // The glyph's row draws the fill and the corners.
         !outlined && icon ? { flex: 1, paddingLeft: 0, backgroundColor: 'transparent' } : null,
+        // A letter's line: the section is the surface.
+        !outlined && bare ? { flex: 1, paddingHorizontal: 0, backgroundColor: 'transparent' } : null,
       ]}
     />
   );
@@ -345,7 +373,16 @@ export function Field({
   ) : (
     input
   );
-  const field = (
+  const field = bare ? (
+    <View style={{ flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', gap: space.md }}>
+      {hideLabel ? null : (
+        <ThemedText variant="subhead" tone="secondaryLabel" style={{ minWidth: control.lg }}>
+          {label}
+        </ThemedText>
+      )}
+      {input}
+    </View>
+  ) : (
     <>
       {hideLabel ? null : (
         <ThemedText variant="subhead" tone="secondaryLabel">

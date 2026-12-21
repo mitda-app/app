@@ -1,5 +1,5 @@
-// Akquise's sheets (docs/tech/OUTREACH.md "The admin: Akquise"): the one sheet to approach a Place, the QR code alone,
-// and an answer that came outside the page. Views: the data and what a tap does come in as props.
+// Akquise's sheets (docs/tech/OUTREACH.md "The admin: Akquise"): the one sheet to approach a Place (with the mail
+// written in it), the QR code alone, and an answer that came outside the page. Views: the data and what a tap does come in as props.
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 
@@ -9,6 +9,7 @@ import { Field, ListRow, Section } from '@/components/form';
 import { Appear, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { RouteSheet } from '@/components/route-sheet';
+import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
@@ -17,17 +18,21 @@ import { t } from '@/i18n';
 import { formatDayLong } from '@/utils/format';
 import { publicUrl } from '@/utils/share';
 
+import { LookSwitch, MailBody, MailPreview } from './mail-editor';
 import { claimPath, shownLink, Steps } from './outreach-kit';
 import { noteOk, signerOk, textKey, WAYS, type OutreachPlace, type Way } from './outreach-model';
 import { ThumbIcon } from './panes';
 
 const o = (key: string, options?: Record<string, unknown>) => t(`manage.outreach.${key}`, options);
-const WAY_ICON = { visit: 'walk', post: 'mail', reply: 'replies' } as const;
+const WAY_ICON = { visit: 'walk', post: 'print', reply: 'replies', mail: 'mail' } as const;
 
-/** What we say or write to this Place on this way, by where it stands. `me`: the admin's first name. */
+/** A mail to the Place as the sheet sends it (convex/outreach.ts `mail`). */
+export type OutreachMail = { email: string; subject: string; body: string; plain: boolean };
+
+/** What we say or write to this Place on this way, by where it stands. `me`: the admin's first name. A mail carries the whole address, so it is a link there. */
 export function outreachText(place: OutreachPlace, way: Way, code: string, me: string) {
   const next = place.nextEvent;
-  return o(`text.${textKey(place.stage, way, !!next)}`, { me, place: place.name, event: next?.title, day: next ? formatDayLong(next.startsAt) : undefined, link: shownLink(code) });
+  return o(`text.${textKey(place.stage, way, !!next)}`, { me, place: place.name, event: next?.title, day: next ? formatDayLong(next.startsAt) : undefined, link: way === 'mail' ? publicUrl(claimPath(code)) : shownLink(code) });
 }
 
 /** The Place's page as a QR code, and its answer under it as soon as it is given (the list is live). */
@@ -65,39 +70,98 @@ function Words({ title, text }: { title?: string; text: string }) {
 }
 
 /**
- * The one sheet behind "Ansprechen", "Nachfassen" and "Zum Konto einladen". Step 1: the way, three rows (nothing
- * unasked and electronic: § 7 UWG). Step 2: what to say with the QR code, or the text to copy. Finishing step 2 marks
- * the Place as asked (`onAsked`) and closes; nothing is sent from here.
+ * The one sheet behind "Ansprechen", "Nachfassen" and "Zum Konto einladen". Step 1: the way, four rows. Step 2: what
+ * to say with the QR code, the text to copy, or the mail: address, subject and the suggested text, all to rewrite,
+ * with its preview behind "Vorschau". Finishing step 2 marks the Place as asked (`onAsked`, or `onMail`, which also
+ * sends) and closes. `email`: the address the Place's case already holds.
  */
-export function ApproachSheet({ place, code, me, onAsked, onClose }: { place: OutreachPlace; code: string; me: string; onAsked: (way: Way) => Promise<unknown>; onClose: () => void }) {
+export function ApproachSheet({
+  place,
+  code,
+  me,
+  email,
+  onAsked,
+  onMail,
+  onClose,
+}: {
+  place: OutreachPlace;
+  code: string;
+  me: string;
+  email: string | null;
+  onAsked: (way: Way) => Promise<unknown>;
+  onMail: (mail: OutreachMail) => Promise<unknown>;
+  onClose: () => void;
+}) {
   const [way, setWay] = useState<Way>();
+  // The mail being written: seeded with the suggestion when the way is picked, the person's own from then on.
+  const [mail, setMail] = useState<OutreachMail>({ email: email ?? '', subject: '', body: '', plain: true });
+  const [tab, setTab] = useState<'write' | 'see'>('write');
   const { busy, error, run } = useRun();
   const text = way ? outreachText(place, way, code, me) : '';
+  const pick = (w: Way) => {
+    if (w === 'mail' && !mail.body) setMail({ ...mail, subject: o('sheet.mailSubject', { name: place.name }), body: outreachText(place, 'mail', code, me) });
+    setWay(w);
+  };
   const finish = async () => {
     if (!way) return;
-    const done = await run(async () => {
-      if (way !== 'visit') await Clipboard.setStringAsync(text);
-      await onAsked(way);
-    }, o('sheet.asked', { name: place.name }));
+    const done = await run(
+      async () => {
+        if (way === 'mail') return void (await onMail(mail));
+        if (way !== 'visit') await Clipboard.setStringAsync(text);
+        await onAsked(way);
+      },
+      o(way === 'mail' ? 'sheet.mailSent' : 'sheet.asked', { name: place.name }),
+    );
     if (done) onClose();
   };
+  const action =
+    way === 'mail' ? (
+      <Button icon="send" label={o(busy ? 'sheet.mailSending' : 'sheet.mailSend')} busy={busy} disabled={!mail.email.trim() || !mail.subject.trim() || !mail.body.trim()} onPress={finish} />
+    ) : way ? (
+      <Button icon={way === 'visit' ? undefined : 'copy'} label={o(way === 'visit' ? 'sheet.done' : 'sheet.copy')} busy={busy} onPress={finish} />
+    ) : undefined;
   return (
     <RouteSheet onClose={onClose}>
       <Sheet
-        title={!way ? o('sheet.how') : way === 'visit' ? o('sheet.visitTitle', { name: place.name }) : way === 'post' ? o('sheet.postTitle') : o('sheet.replyTitle', { name: place.name })}
+        title={!way ? o('sheet.how') : way === 'visit' ? o('sheet.visitTitle', { name: place.name }) : way === 'post' ? o('sheet.postTitle') : o(`sheet.${way}Title`, { name: place.name })}
         body={!way ? o('sheet.howBody') : o(`sheet.${way}Body`)}
         onBack={way ? () => setWay(undefined) : undefined}
         status={way ? { text: error, error: true } : undefined}
-        actions={way ? <Button icon={way === 'visit' ? undefined : 'copy'} label={o(way === 'visit' ? 'sheet.done' : 'sheet.copy')} busy={busy} onPress={finish} /> : undefined}
-        footnote={way ? undefined : o('sheet.law')}>
+        actions={action}
+        footnote={!way || way === 'mail' ? o('sheet.law') : undefined}>
         <Steps step={way ? 1 : 0} />
         <Swap id={way ?? 'how'} style={{ gap: space.md }}>
           {!way ? (
             <Section>
               {WAYS.map((w) => (
-                <ListRow key={w} leading={<ThumbIcon icon={WAY_ICON[w]} />} title={o(`way.${w}`)} subtitle={o(`wayHint.${w}`)} onPress={() => setWay(w)} />
+                <ListRow key={w} leading={<ThumbIcon icon={WAY_ICON[w]} />} title={o(`way.${w}`)} subtitle={o(`wayHint.${w}`)} onPress={() => pick(w)} />
               ))}
             </Section>
+          ) : way === 'mail' ? (
+            <>
+              <Segmented
+                options={[
+                  { value: 'write', label: t('manage.talk.mail.write') },
+                  { value: 'see', label: t('manage.talk.mail.see') },
+                ]}
+                value={tab}
+                onChange={setTab}
+              />
+              <Swap id={tab} style={{ gap: space.md }}>
+                {tab === 'write' ? (
+                  <Section>
+                    <Field bare label={t('manage.talk.newMail.to')} value={mail.email} onChangeText={(email) => setMail({ ...mail, email })} placeholder={t('manage.talk.newMail.toPlaceholder')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />
+                    <Field bare label={t('manage.talk.newMail.subject')} value={mail.subject} onChangeText={(subject) => setMail({ ...mail, subject })} autoCapitalize="sentences" maxLength={200} />
+                    <MailBody value={mail.body} onChange={(body) => setMail({ ...mail, body })} label={t('manage.talk.newMail.body')} rows={6} />
+                  </Section>
+                ) : (
+                  <>
+                    <LookSwitch plain={mail.plain} onChange={(plain) => setMail({ ...mail, plain })} />
+                    <MailPreview subject={mail.subject} body={mail.body} plain={mail.plain} me={me} />
+                  </>
+                )}
+              </Swap>
+            </>
           ) : way === 'visit' ? (
             <>
               <Words title={o('sheet.say')} text={text} />

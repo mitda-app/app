@@ -9,11 +9,12 @@
 export const RELEASE_VERSION = 1;
 
 /**
- * How we may approach a Place we have no contact with. Unasked mail and direct messages to a business are advertising
- * without consent (§ 7 Abs. 2 Nr. 2 UWG), so the written way is paper: 'visit' = in person with the QR code, 'post' =
- * a card by post or into the letterbox, 'reply' = they wrote to us first, we answer where they wrote.
+ * How we approach a Place. 'visit' = in person with the QR code, 'post' = a card by post or into the letterbox,
+ * 'reply' = they wrote to us first, we answer where they wrote, 'mail' = a mail from the sheet, kept as the Place's
+ * conversation (owner, 2026-12-21). Unasked mail to a business is advertising without consent (§ 7 Abs. 2 Nr. 2 UWG):
+ * 'mail' is safe where they wrote first or agreed, and the owner's risk otherwise; the sheet says so.
  */
-export const CHANNELS = ['visit', 'post', 'reply'] as const;
+export const CHANNELS = ['visit', 'post', 'reply', 'mail'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export type Stage = 'open' | 'asked' | 'yes' | 'account' | 'no';

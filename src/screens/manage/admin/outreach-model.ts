@@ -8,11 +8,11 @@ export type OutreachList = FunctionReturnType<typeof api.outreach.list>;
 export type OutreachPlace = OutreachList['places'][number];
 export type OutreachDetail = NonNullable<FunctionReturnType<typeof api.outreach.detail>>;
 export type Stage = OutreachPlace['stage'];
-/** The three ways we may approach a Place (`CHANNELS` in convex/lib/outreach.ts): nothing unasked and electronic. */
-export type Way = 'visit' | 'post' | 'reply';
+/** The ways we approach a Place (`CHANNELS` in convex/lib/outreach.ts). 'mail' is written and sent from the sheet. */
+export type Way = 'visit' | 'post' | 'reply' | 'mail';
 
 export const STAGES = ['open', 'asked', 'yes', 'account', 'no'] as const satisfies readonly Stage[];
-export const WAYS = ['visit', 'post', 'reply'] as const satisfies readonly Way[];
+export const WAYS = ['visit', 'post', 'reply', 'mail'] as const satisfies readonly Way[];
 
 /** The rows of the list. No stage picked: "Heute dran", in the server's order. A stage: anchors first, then by events. */
 export function rowsOf<P extends { placeId: string; stage: Stage; anchor: boolean; events: number }>(places: readonly P[], today: readonly string[], stage?: Stage): P[] {
@@ -34,12 +34,12 @@ export const actionOf = (stage: Stage) => (stage === 'open' ? 'approach' : stage
 
 /**
  * Which text the sheet shows (key under `manage.outreach.text`): a yes gets the invitation to the account, a second
- * try its own short text, both whatever the way; the first time each way has its words. With a coming event the text
- * names it.
+ * try its own short text, both whatever the way; the first time each way has its words (a mail starts from the
+ * card's). With a coming event the text names it.
  */
 export function textKey(stage: Stage, way: Way, hasEvent: boolean) {
   if (stage === 'yes') return 'invite';
-  return `${stage === 'asked' ? 'again' : way}.${hasEvent ? 'event' : 'none'}`;
+  return `${stage === 'asked' ? 'again' : way === 'mail' ? 'post' : way}.${hasEvent ? 'event' : 'none'}`;
 }
 
 /** `record`'s rules (convex/outreach.ts), checked before the call so the sheet says it in its own words. */

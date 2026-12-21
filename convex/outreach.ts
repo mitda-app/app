@@ -9,12 +9,15 @@ import { allPlaces } from './admin';
 import { audit, claimable, requireAdmin } from './lib/access';
 import { requireCity } from './lib/city';
 import { imageFor } from './lib/images';
+import { isEmail, normalEmail } from './lib/loginCode';
 import { text } from './lib/manage';
 import { CHANNELS, isDue, logged, newCode, parseCode, RELEASE_VERSION, stageOf, todayPicks } from './lib/outreach';
 import { placeGaps } from './lib/placeGaps';
 import { caller, hit, tryHit } from './lib/rateLimit';
+import { cap } from './lib/reply';
 import { guestGaps } from './lib/requests';
 import { DAY, HOUR, MIN } from './lib/time';
+import { startMail } from './threads';
 
 const channel = v.union(...CHANNELS.map((c) => v.literal(c)));
 
@@ -195,7 +198,10 @@ export const list = query({
   },
 });
 
-/** One Place for the pane: its page's code (null until `ensure` ran), the release as given, our notes and the log. */
+/**
+ * One Place for the pane: its page's code (null until `ensure` ran), the release as given, our notes and the log.
+ * `mail`: the conversation with the address we write to (`email`), where its answers come in; null until one exists.
+ */
 export const detail = query({
   args: { placeId: v.string() },
   handler: async (ctx, args) => {
@@ -204,8 +210,13 @@ export const detail = query({
     const place = id ? await ctx.db.get(id) : null;
     if (!place) return null;
     const row = await rowOf(ctx, place._id);
+    const address = row?.email;
+    const thread = address ? await ctx.db.query('threads').withIndex('by_email', (q) => q.eq('email', address)).first() : null;
+    const last = thread && (await ctx.db.query('messages').withIndex('by_thread', (q) => q.eq('threadId', thread._id)).order('desc').first());
     return {
       code: row?.code ?? null,
+      email: address ?? null,
+      mail: thread && last ? { threadId: thread._id, at: thread.lastAt, fromThem: thread.lastFrom === 'venue', unread: thread.adminUnread, text: last.subject ?? cap(last.body.split('\n')[0], 140) } : null,
       website: place.website ?? null,
       picturesOff: place.picturesOff === true,
       photographer: row?.photographer ?? null,
@@ -231,6 +242,23 @@ export const asked = mutation({
 });
 
 /**
+ * A mail to the Place, written in the sheet: it goes out as "Neue Mail" does (threads.ts `startMail`: the address gets
+ * its conversation, the answers come back there), the Place keeps the address and counts as asked.
+ */
+export const mail = mutation({
+  args: { placeId: v.string(), email: v.string(), subject: v.string(), body: v.string(), plain: v.optional(v.boolean()) },
+  handler: async (ctx, args): Promise<Id<'threads'>> => {
+    const { user, row } = await adminRow(ctx, args.placeId);
+    if (!row) throw new ConvexError('no row');
+    const { threadId, email } = await startMail(ctx, user, args);
+    const at = Date.now();
+    await ctx.db.patch(row._id, { askedAt: at, channel: 'mail', email, log: logged(row.log, { at, what: 'asked.mail', by: user._id, note: email }) });
+    await audit(ctx, { user }, 'admin.outreach.asked', { target: row.placeId, detail: 'mail' });
+    return threadId;
+  },
+});
+
+/**
  * An answer that reached us outside the page (a letter, a talk): typed in with a note saying where the proof lies.
  * A yes needs who gave it; it counts for the current text only if that text was what they answered.
  */
@@ -250,15 +278,18 @@ export const record = mutation({
   },
 });
 
-/** Our own notes on the Place: whom to ask for, anything to remember, and whether it is an anchor. */
+/** Our own notes on the Place: whom to ask for, the address its mails come from (''= none), anything to remember, and whether it is an anchor. */
 export const keep = mutation({
-  args: { placeId: v.string(), person: v.optional(v.string()), note: v.optional(v.string()), anchor: v.optional(v.boolean()) },
+  args: { placeId: v.string(), person: v.optional(v.string()), note: v.optional(v.string()), anchor: v.optional(v.boolean()), email: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const { user, row } = await adminRow(ctx, args.placeId);
     if (!row) throw new ConvexError('no row');
     const person = args.person === undefined ? row.contact?.person : text(args.person, 0, 80, 'bad name') || undefined;
     const note = args.note === undefined ? row.contact?.note : text(args.note, 0, 500, 'bad note') || undefined;
+    const email = args.email === undefined ? row.email : args.email.trim() ? normalEmail(args.email) : undefined;
+    if (email && !isEmail(email)) throw new ConvexError('bad email');
     await ctx.db.patch(row._id, {
+      email,
       contact: person || note ? { ...(person && { person }), ...(note && { note }) } : undefined,
       ...(args.anchor !== undefined && { anchor: args.anchor ? true : undefined }),
     });
