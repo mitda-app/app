@@ -12,6 +12,8 @@ export const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.lite
 export const tier = v.optional(v.union(v.literal('highlight'), v.literal('normal'), v.literal('listed')));
 // Venue dashboard (docs/tech/MANAGE.md). 'pending' = waits for admin review, 'rejected' = admin said no.
 const review = v.optional(v.union(v.literal('pending'), v.literal('rejected')));
+// A brand's look on a deal it pays for (docs/tech/CAMPAIGNS.md): its colours are data, checked for contrast when saved (lib/campaign.ts).
+export const brandLook = v.object({ name: v.string(), color: v.string(), onColor: v.string(), accent: v.string(), logoUrl: v.optional(v.string()), line: v.optional(v.string()) });
 // Optional picture of a place or event (docs/tech/DATA_MODEL.md#images). imageId (upload) wins over imageUrl (pasted link).
 // imageHidden = show no picture at all, not even the place's or the brand fallback.
 // Clients only ever get storage URLs: links and stock photos are copied into storage by convex/mirror.ts (privacy).
@@ -370,7 +372,7 @@ export default defineSchema({
     maxRedemptionsPerDay: v.optional(v.number()), // shortcut: old rows only, read via dealCap; saving moves it to `cap`
     // Limits (docs/tech/MANAGE.md "Redemption"): `perGuest` unset = once per night; `cap` unset = no total limit.
     perGuest: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })),
-    cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
+    cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })), // 'ever': a campaign's rounds at this place
     // Fixed terms staff can point at, plus the venue's own fine print.
     rules: v.optional(v.array(v.union(v.literal('perTable'), v.literal('notCombinable'), v.literal('reservation'), v.literal('dineIn')))),
     finePrint: v.optional(v.string()),
@@ -395,11 +397,46 @@ export default defineSchema({
     reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
     announcedAt: v.optional(v.number()), // followers of the place were told once (convex/follows.ts)
     unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
+    // A round a brand pays for (docs/tech/CAMPAIGNS.md): made by joining a campaign, its terms are the campaign's and
+    // the venue can't edit them. `brand` is the campaign's look, copied so a card needs no second read.
+    campaignId: v.optional(v.id('campaigns')),
+    brand: v.optional(brandLook),
+    stockAt: v.optional(v.number()), // the goods are at the venue (an admin ticked it)
   })
+    .index('by_campaign', ['campaignId'])
     .index('by_unseen', ['unseen'])
     .index('by_place_status', ['placeId', 'status'])
     .index('by_status', ['status'])
     .index('by_review', ['review']),
+
+  // A brand pays for a round at the venues that join (docs/tech/CAMPAIGNS.md). One per brand and run; joining copies
+  // it into a deal at the venue (`deals.campaignId`). Set up by admins only: without one, nothing changes for anyone.
+  campaigns: defineTable({
+    brand: v.string(),
+    line: v.optional(v.string()), // the brand's own sentence on the deal ("Die Runde geht auf uns.")
+    color: v.string(), // '#RRGGBB': the deal's surface, `onColor` its text, `accent` the group-size mark
+    onColor: v.string(),
+    accent: v.string(),
+    logoId: v.optional(v.id('_storage')),
+    logoUrl: v.optional(v.string()),
+    title: v.string(), // the deal's name
+    minGroupSize: v.number(), // one tier: a round is a round
+    perk: v.string(),
+    perkAlcoholFree: v.optional(v.string()),
+    ageMin: v.optional(v.number()), // 16 | 18, as on a deal
+    validWeekdays: v.array(v.number()), // the nights a venue may pick from
+    validFromTime: v.optional(v.string()),
+    validToTime: v.optional(v.string()),
+    validFromDate: v.number(),
+    validToDate: v.number(),
+    rounds: v.number(), // all venues together
+    perPlace: v.number(), // a venue's share: its deal's cap, for good
+    delivery: v.union(v.literal('brand'), v.literal('us')), // who brings the goods to the venue
+    status: v.union(v.literal('draft'), v.literal('open'), v.literal('closed')), // 'open': venues can join
+    reportToken: v.string(), // the brand's private link to its numbers
+  })
+    .index('by_status', ['status'])
+    .index('by_token', ['reportToken']),
 
   // Group vote (docs/tech/SHARING.md). Options inline: 2–5 events, no plan_option table needed yet.
   // Deleted with their votes 90 days after their evening (`endsAt`; convex/plans.ts cleanup, GDPR minimisation).

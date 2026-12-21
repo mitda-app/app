@@ -197,12 +197,13 @@ Gate for city #2 (initial guess, revise with data): consistent weekly growth for
 
 Owner noted these for later (2026-12-02); none is decided or built. Never: a user subscription, banner ads, selling personal data.
 
-**Decided 2026-12-21** (the venue paid twice: the goodie and our fee). Mock-ups: `docs/design/mockups/brand-deals.html`. Nothing built yet.
+**Decided 2026-12-21** (the venue paid twice: the goodie and our fee). Mock-ups: `docs/design/mockups/brand-deals.html`. Brand-funded deals are built (1.86.0, [tech/CAMPAIGNS.md](tech/CAMPAIGNS.md)), not yet seen on a device or deployed; the other two points are not built. Everything stays free until we set it otherwise in the admin area: a campaign exists only once an admin creates one, and fees need billing first.
 
-- **Brand-funded deals ("Kampagne"), next to the venue's own deals.** A brewery or drinks brand pays for the round. We set up one campaign per brand (what the round is, how many, from when to when); a venue joins with one tap in Mein Place. The brand supplies the stock through its normal delivery and pays us per group that activated the deal in front of staff. No money passes through us to venues, and the venue pays no fee on a campaign deal. Guests see who pays for the round. Alcohol brands only to a known age of 18+ (item 6).
+- **Brand-funded deals ("Kampagne"), next to the venue's own deals.** A brewery or drinks brand pays for the round. We set up one campaign per brand (what the round is, how many, from when to when); a venue joins with one tap in Mein Place. The stock reaches the venue one of two ways, set per campaign: with the brand's normal delivery, or we bring it ourselves (owner, 2026-12-21). The brand pays us a fixed price per campaign with a budget of rounds; its report shows what it got, with the venues' names. No money passes through us to venues, and the venue pays no fee on a campaign deal. Guests see the deal as the brand's own poster: its colour, logo, product picture and sentence around our tier list, and its colour on the feed card's hem (a plain "geht auf …" line looked cheap). Alcohol brands only to a known age of 18+ (item 6).
 - **A venue's own deals: the venue picks how it pays.** Per activated group with a monthly cap (item 1, as the agreement says), or a fixed monthly price with unlimited deals. Amounts stay unnamed in public (§12.1 point 7).
 - **Deals that cost the venue nothing** (a reserved table, no queue, free entry before a set time, cloakroom) as templates in the deal editor.
-- Still open: charging only for a crew's first visit; whether a campaign deal needs the "Anzeige" label (legal check); what happens when a campaign's rounds run out.
+- When a venue's rounds are gone, its campaign deal ends. A venue may run a campaign round and its own deal; the brand's look also shows on the claim sheet, never on the screen staff check.
+- Still open: charging only for a crew's first visit; whether a campaign deal needs the "Anzeige" label (legal check); tax and liability when we deliver alcohol ourselves.
 
 ### 12.1 From free to paid, without losing venues (owner, 2026-12-02)
 

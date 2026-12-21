@@ -85,6 +85,8 @@ export function AdminMore() {
                 href={to('sources')}
               />
               <ListRow leading={<ThumbIcon icon="store" />} title={t('manage.outreach.title')} subtitle={outreachLine} href={to('outreach')} />
+              {/* No count here: the row must not ask a backend that is older than this build. */}
+              <ListRow leading={<ThumbIcon icon="deal" />} title={t('campaign.admin.title')} subtitle={t('campaign.admin.hubHint')} href={to('campaigns')} />
             </Section>
 </Block>
             <Block title={t('manage.frame.more.people')}>

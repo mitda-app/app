@@ -10,6 +10,7 @@ import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { dealLeft } from '@convex/lib/live';
 import { Button } from '@/components/button';
+import { CampaignLogo, type CampaignLook } from '@/components/campaign';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
@@ -27,7 +28,7 @@ import { dealTerms, setOffer } from '@/screens/redeem/offer';
 import { queryClock } from '@/utils/clock';
 import { startsInMin, validNow } from '@/utils/deal-window';
 import { useFlag } from '@/utils/flags';
-import { formatCents, formatDayDate, formatWeekdays } from '@/utils/format';
+import { formatCents, formatDayDate, formatDayMonth, formatWeekdays } from '@/utils/format';
 import { learn } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
 
@@ -70,7 +71,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
   };
   const toSheet = () => {
     learn('deal');
-    setOffer({ dealId: deal._id, title: shown.deal.title, tiers, terms, finePrint: deal.finePrint });
+    setOffer({ dealId: deal._id, title: shown.deal.title, tiers, terms, finePrint: deal.finePrint, brand: deal.brand });
     // The page goes along: opened again without the deal (a reload), the sheet leads back to it.
     router.push({ pathname: '/redeem', params: { at: pathname } });
   };
@@ -105,7 +106,8 @@ export function useDealClaim(deal: Deal | null | undefined) {
         : left === 0
           ? t('deal.soldOut')
           : left != null
-            ? t(`deal.left.${deal.cap?.period ?? 'day'}`, { count: left })
+            ? // A campaign's rounds are counted for good, not per day ("Noch 12 Runden").
+              t(`deal.left.${deal.rounds != null ? 'ever' : (deal.cap?.period ?? 'day')}`, { count: left })
             : null;
   return {
     deal,
@@ -141,44 +143,115 @@ export type DealClaim = NonNullable<ReturnType<typeof useDealClaim>>;
  */
 export function DealBox({ claim }: { claim: DealClaim }) {
   const note = [claim.terms.join(' · '), claim.ageMin != null ? t('deal.ageMin', { age: claim.ageMin }) : null].filter(Boolean).join(' · ');
+  const look = claim.deal.brand;
+  const id = claim.locked ? 'locked' : claim.alcoholFree ? 'free' : 'full';
+  const show = <Button variant="tonal" icon="deal" label={t('deal.show')} onPress={claim.revealAge} style={{ alignSelf: 'flex-start' }} />;
+  const rest = (
+    <>
+      {claim.status ? (
+        <Appear>
+          {/* "Noch 3 heute frei", "Deal verfügbar in 1 h 20 min": the clock and the count change it in place. */}
+          <Swap id={claim.status}>
+            <ThemedText variant="label" tone="dealText">
+              {claim.status}
+            </ThemedText>
+          </Swap>
+        </Appear>
+      ) : null}
+      <View style={{ gap: space.xs }}>
+        {note ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {note}
+          </ThemedText>
+        ) : null}
+        {[claim.deal.finePrint, claim.alcoholFree ? t('deal.alcoholFree') : null, claim.howTo].map((line) =>
+          line ? (
+            <ThemedText key={line} variant="caption" tone="secondaryLabel">
+              {line}
+            </ThemedText>
+          ) : null,
+        )}
+      </View>
+      {claim.reserve ? <Button variant="tonal" icon="calendar" label={t('redeem.reserve')} accessibilityRole="link" onPress={claim.reserve} style={{ alignSelf: 'flex-start' }} /> : null}
+    </>
+  );
+  // A brand pays for the round (docs/tech/CAMPAIGNS.md): the deal is the brand's poster, with our tier list inside it.
+  if (look)
+    return (
+      <Animated.View layout={slide} style={{ gap: space.md }}>
+        <BrandPoster look={look} validity={claim.validity} until={claim.deal.validToDate} tip={claim.open}>
+          {/* The age answer opens the tiers inside the poster (or the alcohol-free ones). */}
+          {claim.locked ? null : (
+            <Appear>
+              <Swap id={id}>
+                <DealTiers tiers={claim.tiers} look={look} />
+              </Swap>
+            </Appear>
+          )}
+        </BrandPoster>
+        {claim.description ? <ThemedText>{claim.description}</ThemedText> : null}
+        <Swap id={id} style={{ gap: space.md }}>
+          {claim.locked ? show : rest}
+        </Swap>
+      </Animated.View>
+    );
   return (
     <DealSection heading={claim.heading} title={claim.title} validity={claim.validity} description={claim.description} tip={claim.open}>
       {/* Answering the age question cross-fades the button into the tiers (or the alcohol-free ones). */}
-      <Swap id={claim.locked ? 'locked' : claim.alcoholFree ? 'free' : 'full'} style={{ gap: space.md }}>
+      <Swap id={id} style={{ gap: space.md }}>
         {claim.locked ? (
-          <Button variant="tonal" icon="deal" label={t('deal.show')} onPress={claim.revealAge} style={{ alignSelf: 'flex-start' }} />
+          show
         ) : (
           <>
             <DealTiers tiers={claim.tiers} />
-            {claim.status ? (
-              <Appear>
-                {/* "Noch 3 heute frei", "Deal verfügbar in 1 h 20 min": the clock and the count change it in place. */}
-                <Swap id={claim.status}>
-                  <ThemedText variant="label" tone="dealText">
-                    {claim.status}
-                  </ThemedText>
-                </Swap>
-              </Appear>
-            ) : null}
-            <View style={{ gap: space.xs }}>
-              {note ? (
-                <ThemedText variant="subhead" tone="secondaryLabel">
-                  {note}
-                </ThemedText>
-              ) : null}
-              {[claim.deal.finePrint, claim.alcoholFree ? t('deal.alcoholFree') : null, claim.howTo].map((line) =>
-                line ? (
-                  <ThemedText key={line} variant="caption" tone="secondaryLabel">
-                    {line}
-                  </ThemedText>
-                ) : null,
-              )}
-            </View>
-            {claim.reserve ? <Button variant="tonal" icon="calendar" label={t('redeem.reserve')} accessibilityRole="link" onPress={claim.reserve} style={{ alignSelf: 'flex-start' }} /> : null}
+            {rest}
           </>
         )}
       </Swap>
     </DealSection>
+  );
+}
+
+/**
+ * The deal of a brand's campaign as the brand's own poster (owner, 2026-12-21: "fully branded and visible", no product
+ * picture): one block in the brand's colour with its logo and name, its sentence large, when the deal is valid, the
+ * tiers (children), then a quiet foot: until when, and "Anzeige" (kept until the legal check says whether it is needed).
+ * The colours are the brand's own data, checked for contrast when the campaign is saved.
+ */
+function BrandPoster({ look, validity, until, tip, children }: { look: CampaignLook; validity: string; until?: number | null; tip: boolean; children: ReactNode }) {
+  const on = { color: look.onColor };
+  return (
+    <View style={[cardSurface, { gap: space.md, padding: space.lg, backgroundColor: look.color }]}>
+      {/* "How do group deals work?" points at the brand's line the first time a deal is open to this viewer. */}
+      <TipSpot tip="deal" symbol="tag.fill" when={tip} style={{ alignSelf: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <CampaignLogo look={look} size="lg" />
+          <ThemedText variant="headline" style={[on, { flexShrink: 1 }]}>
+            {look.name}
+          </ThemedText>
+        </View>
+      </TipSpot>
+      <View style={{ gap: space.xs }}>
+        {/* Web: an <h2> under the page's title. */}
+        <ThemedText variant="displaySmall" accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={on}>
+          {look.line || t('campaign.guest.line', { brand: look.name })}
+        </ThemedText>
+        <ThemedText variant="subhead" style={on}>
+          {validity}
+        </ThemedText>
+      </View>
+      {children}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+        <ThemedText variant="caption" style={[on, { flexShrink: 1 }]}>
+          {until ? t('campaign.guest.until', { date: formatDayMonth(until) }) : t('campaign.guest.stock')}
+        </ThemedText>
+        <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.sm, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, borderColor: look.onColor }}>
+          <ThemedText variant="captionStrong" style={on}>
+            {t('campaign.guest.ad')}
+          </ThemedText>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -251,11 +324,12 @@ export function DealSection({
 
 /**
  * The plum group-size mark, "4+": the one sign of a group deal, on its cards, its tier rows and in the claim sheet.
- * `onDeal`: on a plum surface (the tier that is yours), where it turns flamingo with ink.
+ * `onDeal`: on a plum surface (the tier that is yours), where it turns flamingo with ink. `look`: a brand's deal, where
+ * it takes the brand's accent with the brand's colour on it, on the card and on the brand's colour alike.
  * @use The group size of a deal tier at the head of a row (`DealTiers`, `DealLine`).
  * @not The hem of a card (`DealHem`, which sets the size as text on its own plum). A count of people anywhere else (`ThemedText`, `RollingNumber`). A tag (`Badge`).
  */
-export function DealMark({ minGroupSize, onDeal }: { minGroupSize: number; onDeal?: boolean }) {
+export function DealMark({ minGroupSize, onDeal, look }: { minGroupSize: number; onDeal?: boolean; look?: CampaignLook | null }) {
   const brand = useBrand();
   return (
     <View
@@ -267,9 +341,9 @@ export function DealMark({ minGroupSize, onDeal }: { minGroupSize: number; onDea
         borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: onDeal ? brandSurface.flamingo : brand.deal,
+        backgroundColor: look ? look.accent : onDeal ? brandSurface.flamingo : brand.deal,
       }}>
-      <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ color: onDeal ? brandSurface.ink : brand.onDeal, fontVariant: ['tabular-nums'] }}>
+      <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ color: look ? look.color : onDeal ? brandSurface.ink : brand.onDeal, fontVariant: ['tabular-nums'] }}>
         {t('deal.tierShort', { count: minGroupSize })}
       </ThemedText>
     </View>
@@ -281,31 +355,32 @@ export function DealMark({ minGroupSize, onDeal }: { minGroupSize: number; onDea
  * regular one small and struck under it. In the claim sheet they are the picker (owner, 2026-12-01): `picked` is the
  * tier the group gets (it turns plum), the tiers above `reach` are dimmed, and tapping one sets the group to its size.
  * `cheer`: a new number above 0 plays "Ganze Bande" on the picked row (a light sweeps it, its mark dips and settles).
+ * `look`: a brand's deal: the marks and the picked row take the brand's colours instead of plum.
  * @use The tiers of a deal: on a page (`DealBox`, `DealPreview`), in the claim sheet (with `picked`, `reach`, `onPick`, `cheer`) and, the first tier alone, in the map's preview.
  * @not Other rows (`Section` + `ListRow`). A deal's first tier on a card (`DealHem`, `DealLine`).
  * @limit `onPick` fires no haptic: the caller gives the tap its one selection haptic, as the stepper beside it does, and plays `haptic.crowd` with `cheer`.
  */
-export function DealTiers({ tiers, picked, reach, onPick, cheer = 0 }: { tiers: Tier[]; picked?: number | null; reach?: number; onPick?: (size: number) => void; cheer?: number }) {
+export function DealTiers({ tiers, picked, reach, onPick, cheer = 0, look }: { tiers: Tier[]; picked?: number | null; reach?: number; onPick?: (size: number) => void; cheer?: number; look?: CampaignLook | null }) {
   return (
     <View style={cardSurface}>
       {tiers.map((tier, i) => (
         // By position: a form being edited can briefly hold two tiers of one size.
         <View key={i}>
           {i ? <View style={{ height: StyleSheet.hairlineWidth, marginLeft: space.lg, backgroundColor: colors.separator }} /> : null}
-          <TierRow tier={tier} picked={picked === tier.minGroupSize} out={reach != null && tier.minGroupSize > reach} onPick={onPick} cheer={picked === tier.minGroupSize ? cheer : 0} />
+          <TierRow tier={tier} picked={picked === tier.minGroupSize} out={reach != null && tier.minGroupSize > reach} onPick={onPick} cheer={picked === tier.minGroupSize ? cheer : 0} look={look} />
         </View>
       ))}
     </View>
   );
 }
 
-function TierRow({ tier, picked, out, onPick, cheer }: { tier: Tier; picked: boolean; out: boolean; onPick?: (size: number) => void; cheer: number }) {
+function TierRow({ tier, picked, out, onPick, cheer, look }: { tier: Tier; picked: boolean; out: boolean; onPick?: (size: number) => void; cheer: number; look?: CampaignLook | null }) {
   // The tiers the group isn't big enough for step back; the colours of the picked one fade over the row (opacity, not colour).
   const dim = useAnimatedStyle(() => ({ opacity: withSpring(out ? unfitOpacity : 1, spring.effects) }));
   const label = [t('deal.tier', { count: tier.minGroupSize }), perkText(tier.perk), tier.condition, tier.price == null ? null : formatCents(tier.price)].filter(Boolean).join(', ');
   const body = (
     <>
-      <TierContent tier={tier} />
+      <TierContent tier={tier} look={look} />
       {/* The picked tier (claim sheet, claimed screen) is the same row again in plum, laid over it, so its colours fade instead of jumping. */}
       {onPick || picked ? (
         <Animated.View
@@ -314,7 +389,7 @@ function TierRow({ tier, picked, out, onPick, cheer }: { tier: Tier; picked: boo
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
           {...(web ? ({ 'aria-hidden': true } as object) : null)}>
-          <TierContent tier={tier} onDeal cheer={cheer} />
+          <TierContent tier={tier} onDeal cheer={cheer} look={look} />
           <Glint play={cheer} />
         </Animated.View>
       ) : null}
@@ -371,20 +446,20 @@ function Glint({ play }: { play: number }) {
   );
 }
 
-function TierContent({ tier, onDeal, cheer = 0 }: { tier: Tier; onDeal?: boolean; cheer?: number }) {
+function TierContent({ tier, onDeal, cheer = 0, look }: { tier: Tier; onDeal?: boolean; cheer?: number; look?: CampaignLook | null }) {
   const brand = useBrand();
-  // On the plum row the text is white; on the card it takes the canvas labels.
-  const on = onDeal ? { color: brand.onDeal } : undefined;
-  const quiet = onDeal ? { color: brandSurface.onDealMuted } : undefined;
+  // On the plum row the text is white (a brand's row: the brand's own pair); on the card it takes the canvas labels.
+  const on = onDeal ? { color: look ? look.onColor : brand.onDeal } : undefined;
+  const quiet = onDeal ? { color: look ? look.onColor : brandSurface.onDealMuted } : undefined;
   return (
     <View
       style={[
         { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: control.md },
-        onDeal && { backgroundColor: brand.deal },
+        onDeal && { backgroundColor: look ? look.color : brand.deal },
       ]}>
       {/* "Ganze Bande": the mark dips and settles as the light passes (a new key plays the pop again). */}
       <Pop key={cheer} play={cheer > 0}>
-        <DealMark minGroupSize={tier.minGroupSize} onDeal={onDeal} />
+        <DealMark minGroupSize={tier.minGroupSize} onDeal={onDeal} look={look} />
       </Pop>
       <View style={{ flex: 1, gap: space.xxs }}>
         <ThemedText variant="headline" style={on}>

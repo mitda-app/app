@@ -267,6 +267,11 @@ export const activate = mutation({
     const flag = verdict.kind === 'weak' ? verdict.rule : undefined;
     if (flag) await logSecurity(ctx, { ...event, kind: flag === 'web' ? 'location.web' : 'location.weak', detail: flag });
     await ctx.db.patch(r._id, { activatedAt: now, showUntil: now + SHOW_MS, ...(flag && { locationFlag: flag }) });
+    // The venue's last round of a campaign: its deal ends here (docs/tech/CAMPAIGNS.md), so the place shows its own deal again.
+    if (deal.campaignId && deal.cap && !r.trial) {
+      const rows = await capRows(ctx, deal._id, deal.cap, nightOf(now, city.timezone));
+      if (rows && rows.filter(activated).length >= deal.cap.count) await ctx.db.patch(deal._id, { status: 'paused' });
+    }
   },
 });
 

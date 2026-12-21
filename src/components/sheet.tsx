@@ -87,6 +87,7 @@ export function Sheet({
   onBack,
   art,
   titleLines,
+  grows,
 }: {
   kind?: 'ask' | 'moment';
   /** `moment` only: the hand, the logo, a sticker. */
@@ -110,6 +111,11 @@ export function Sheet({
   art?: ReactNode;
   /** Cut the title to this many lines once it has stepped down (a name that may be long). */
   titleLines?: number;
+  /**
+   * The sheet holds a text that grows while it is written (a mail): iOS takes the screen's height and its scroller
+   * from the start. Turning tall mid-word mounts the content again, and the field loses its keyboard.
+   */
+  grows?: boolean;
 }) {
   const back = useGoBack();
   const close = onClose ?? back;
@@ -122,7 +128,8 @@ export function Sheet({
   // Unframed (iOS, a BottomSheet): taller than the screen can show. Stays until the content fits again by a margin (`fitsAgain`), so the sheet doesn't flip back and
   // forth around the limit; the content mounts again once when it turns (it moves into the scroller).
   const room = height - insets.top - sheetFrame.gap;
-  const [tall, setTall] = useState(false);
+  const [turned, setTall] = useState(false);
+  const tall = turned || !!grows;
   // Tall, and the content has become shorter than the scroller by a clear margin (a step with less on it, suggestions
   // gone): the sheet fits its content again, so no empty room stands between content and actions (owner, 2026-12-15).
   // The margin keeps it from flipping back and forth around the limit.

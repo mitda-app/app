@@ -1,4 +1,5 @@
 import type { Id } from '@convex/_generated/dataModel';
+import type { CampaignLook } from '@/components/campaign';
 import { t } from '@/i18n';
 import { errorCode, errorKey } from '@/utils/manage-error';
 
@@ -9,6 +10,8 @@ export type Offer = {
   tiers: { minGroupSize: number; perk: string; condition: string | null }[];
   terms: string[];
   finePrint: string | null;
+  /** A brand pays for the round: its look, for the top of the sheet and the picked tier. */
+  brand?: CampaignLook | null;
 };
 
 /** The deal's rules, the per-guest limit and the place's blocker as short labels ("1× pro Tisch", "1× pro Woche"): ticket, claim sheet, live screen. */

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@convex/_generated/api';
 import { MAX_GROUP, pickTier } from '@convex/lib/redeem';
 import { Button } from '@/components/button';
+import { CampaignLogo } from '@/components/campaign';
 import { DealTiers } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { Sheet } from '@/components/sheet';
@@ -99,12 +100,14 @@ export function RedeemSheet() {
     <Sheet
       // Fixed words: the plum row says what the group gets, and only colours change on a pick.
       title={t('redeem.title')}
-      body={offer.title}
+      // A brand's round: its logo beside the question, and who pays after the deal's name.
+      art={offer.brand ? <CampaignLogo look={offer.brand} size="lg" /> : undefined}
+      body={offer.brand ? `${offer.title} · ${t('campaign.guest.by', { brand: offer.brand.name })}` : offer.title}
       // A group below the first tier: why the button is off, on the line the sheet keeps free anyway.
       status={error ? { text: error, error: true } : { text: tier ? undefined : t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 }) }}
       actions={<Button label={t('redeem.action')} icon="deal" disabled={!tier} busy={busy} onPress={go} />}
       footnote={[t('redeem.hold'), offer.terms.join(' · '), offer.finePrint].filter(Boolean).join('\n')}>
-      <DealTiers tiers={offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} cheer={cheer} />
+      <DealTiers tiers={offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} cheer={cheer} look={offer.brand} />
       <Section>
         <ListRow
           title={t('redeem.group')}

@@ -50,11 +50,17 @@ export function AdminNewMail() {
   };
 
   const letter = (
-    <Section footer={t('manage.talk.newMail.footer')}>
-      <Field bare label={t('manage.talk.newMail.to')} value={email} onChangeText={setEmail} placeholder={t('manage.talk.newMail.toPlaceholder')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />
-      <Field bare label={t('manage.talk.newMail.subject')} value={subject} onChangeText={setSubject} placeholder={t('manage.talk.newMail.subjectPlaceholder')} autoCapitalize="sentences" maxLength={200} />
-      <MailBody value={body} onChange={setBody} label={t('manage.talk.newMail.body')} placeholder={t('manage.talk.newMail.bodyPlaceholder')} />
-    </Section>
+    <MailBody
+      value={body}
+      onChange={setBody}
+      label={t('manage.talk.newMail.body')}
+      placeholder={t('manage.talk.newMail.bodyPlaceholder')}
+      footer={t('manage.talk.newMail.footer')}
+      head={[
+        <Field key="to" bare label={t('manage.talk.newMail.to')} value={email} onChangeText={setEmail} placeholder={t('manage.talk.newMail.toPlaceholder')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />,
+        <Field key="subject" bare label={t('manage.talk.newMail.subject')} value={subject} onChangeText={setSubject} placeholder={t('manage.talk.newMail.subjectPlaceholder')} autoCapitalize="sentences" maxLength={200} />,
+      ]}
+    />
   );
   const preview = (
     <View style={{ gap: space.md }}>

@@ -2,6 +2,7 @@ import { en as again } from './again';
 import { en as ask } from './ask';
 import { en as awareness } from './awareness';
 import { en as calendar } from './calendar';
+import { en as campaign } from './campaign';
 import { en as claim } from './claim';
 import { en as changes } from './changes';
 import type { Strings } from './de';
@@ -321,7 +322,7 @@ export const en: Strings = {
     alcoholFree: 'Alcohol-free for you.',
     howTo: 'Claim it anywhere. Activate it on site, in front of the staff.',
     claim: 'Claim deal',
-    left: { day: '%{count} left today', week: '%{count} left this week', month: '%{count} left this month' },
+    left: { day: '%{count} left today', week: '%{count} left this week', month: '%{count} left this month', ever: '%{count} rounds left' },
     soldOut: 'All gone for now',
     paused: 'Claiming is paused right now',
     open: 'Go to your deal',
@@ -874,6 +875,7 @@ export const en: Strings = {
   weather,
   tonight,
   kino,
+  campaign,
   claim,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,

@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Brand-funded deals: mock-ups, round 1</title>
+<title>Brand-funded deals: mock-ups, round 2</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&display=swap" rel="stylesheet">
 <style>
@@ -21,8 +21,20 @@
   .sb{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 14px system-ui}
   .sb i{font-style:normal;letter-spacing:2px;font-size:11px}
   .scroll{flex:1;overflow:hidden}
-  .logo{width:28px;height:28px;flex:none;border-radius:99px;background:var(--ink);color:var(--flam);display:grid;place-items:center;font:800 13px Unbounded,system-ui}
-  .m.dark .logo{background:var(--flam);color:var(--ink)}
+  /* the brand's own look: its colours, logo and product picture come with the campaign, never from our theme */
+  .m{--b:#0F3D2E;--b2:#1B5440;--bon:#F6EBCB;--bacc:#E8AE2D}
+  .logo{width:28px;height:28px;flex:none;border-radius:99px;background:var(--bon);color:var(--b);box-shadow:inset 0 0 0 2px var(--bacc);display:grid;place-items:center;font:700 15px Georgia,serif}
+  .logo.big{width:44px;height:44px;font-size:24px}
+  .wm{font:700 15px Georgia,serif;letter-spacing:.16em;text-transform:uppercase} .wm small{display:block;font:400 11px Georgia,serif;letter-spacing:.04em;text-transform:none;opacity:.8;margin-top:2px}
+  .brand{margin:0 16px;border-radius:26px;background:radial-gradient(120% 90% at 100% 0,var(--b2),var(--b) 60%);color:var(--bon);padding:16px;position:relative;box-shadow:0 14px 28px -18px var(--b)}
+  .brand .top{display:flex;align-items:center;gap:10px}
+  .brand .say{font-size:23px;margin:16px 0 14px}
+  .brand .tiers{margin:0;background:rgba(246,235,203,.1)} .brand .tier + .tier{border-color:rgba(246,235,203,.16)}
+  .brand .num{background:var(--bacc);color:var(--b)} .brand .what span{color:inherit;opacity:.78}
+  .brand .foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px;white-space:nowrap;opacity:.86}
+  .brand .ad{color:inherit;border-color:rgba(246,235,203,.4)}
+  .hem.br{background:var(--b);color:var(--bon)} .hem.br .U{color:var(--bacc)}
+  .m:not(.us) .us,.m.us .norm{display:none}
 
   /* feed card with the hem */
   .feed{padding:4px 16px;display:flex;flex-direction:column;gap:14px}
@@ -36,7 +48,7 @@
   .hem span{flex:1;font-weight:600} .hem .U{font-size:17px;flex:none} .hem small{display:block;font:600 12px system-ui;opacity:.9}
 
   /* place page */
-  .hero{height:120px;background:repeating-linear-gradient(90deg,#4b3540 0 22px,#433039 22px 44px)}
+  .hero{height:84px;background:repeating-linear-gradient(90deg,#4b3540 0 22px,#433039 22px 44px)}
   .tblock{background:var(--cat);color:#2A0A1E;padding:14px 16px 16px;border-radius:0 0 26px 26px}
   .tblock small{font-weight:600;font-size:13px;opacity:.75} .tblock .U{font-size:26px;margin:4px 0 0}
   .sec{display:flex;align-items:baseline;justify-content:space-between;margin:20px 16px 10px}
@@ -57,7 +69,6 @@
   .offer{background:var(--ink);color:#FFF0F8;border-radius:24px;padding:18px 16px 16px;display:flex;flex-direction:column;gap:10px}
   .offer .U{font-size:21px;color:var(--flam)} .offer p{margin:0;font-size:14px;opacity:.86}
   .offer .row{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}
-  .offer .logo{background:var(--flam);color:var(--ink)}
   .offer button{min-height:48px;border-radius:99px;background:var(--flam);color:var(--ink);font-weight:700}
   .stat{background:var(--grp);border-radius:18px;padding:14px;display:flex;justify-content:space-between;align-items:center}
   .stat b{display:block} .stat span{font-size:13px;color:var(--l2)} .stat .U{font-size:22px}
@@ -99,18 +110,18 @@
 </style>
 
 <div class="m" id="m">
-  <div class="bar"><button onclick="m.classList.toggle('dark')">Dark / light</button></div>
+  <div class="bar"><button onclick="m.classList.toggle('dark')">Dark / light</button><button onclick="m.classList.toggle('us')">Delivery: the brand / we bring it</button></div>
   <div class="grid">
 
     <h3 class="s">1 · What guests see</h3>
-    <p class="s">A campaign deal is an ordinary deal: same hem, same tier list, same claim and activation. The only new thing is one line that says who pays for the round, on the hem and under the tiers. Whether it also needs the word "Anzeige" is a legal question; the mock-up shows it so you can judge how it looks.</p>
+    <p class="s">A campaign deal is an ordinary deal: same hem, same tier list, same claim and activation. Round 2: the deal is the brand's own poster. Its colour, logo and its own sentence fill the deal section (round 3: no product picture, it was too much), and the hem on the feed card takes the brand's colour and logo. The tier list inside is still ours, so claiming works as always. The brand's look comes with the campaign; we check its colours for contrast when we set it up. "Anzeige" is shown until the legal check says whether it is needed.</p>
     <div class="ph">
       <div class="sb"><span>21:14</span><i>●●●</i></div>
       <div class="feed">
         <div class="U ft">Heute Abend.</div>
         <div class="card"><div class="photo"><span class="pill">Ort</span></div>
           <div class="cb"><b>Kneipe am Brühl</b><span>Bar · 6 Min zu Fuß</span></div>
-          <div class="hem"><div class="U">4+</div><span>Eine Runde Helles<small>geht auf Hopfenhof</small></span></div></div>
+          <div class="hem br"><div class="U">4+</div><span>Eine Runde Helles<small>geht auf Hopfenhof</small></span><div class="logo">H</div></div></div>
         <div class="card"><div class="photo p2"><span class="pill">Event</span></div>
           <div class="cb"><b>Kneipenquiz</b><span>20:00 · Studentenclub</span></div></div>
       </div>
@@ -120,17 +131,21 @@
         <div class="hero"></div>
         <div class="tblock"><small>Bar · heute bis 01:00</small><div class="U">Kneipe am Brühl</div></div>
         <div class="sec"><div class="U">Deal</div><span>Mo–Do · 18–22 Uhr</span></div>
-        <div class="tiers">
-          <div class="tier"><div class="num U">4+</div><div class="what"><b>Eine Runde Helles</b><span>oder Fassbrause, ohne Alkohol</span></div></div>
-          <div class="tier"><div class="num U">8+</div><div class="what"><b>Zwei Runden Helles</b><span>oder Fassbrause, ohne Alkohol</span></div></div>
+        <div class="brand">
+          <div class="top"><div class="logo big">H</div><div class="wm">Hopfenhof<small>Brauerei seit 1887</small></div></div>
+          <div class="U say">Die Runde geht auf uns.</div>
+          <div class="tiers">
+            <div class="tier"><div class="num U">4+</div><div class="what"><b>Eine Runde Helles</b><span>oder Fassbrause, ohne Alkohol</span></div></div>
+            <div class="tier"><div class="num U">8+</div><div class="what"><b>Zwei Runden Helles</b><span>oder Fassbrause, ohne Alkohol</span></div></div>
+          </div>
+          <div class="foot"><span>Bis 31.1. · solange der Vorrat reicht</span><span class="ad">Anzeige</span></div>
         </div>
-        <div class="by"><div class="logo">H</div><div><b>Die Runde geht auf Hopfenhof</b>Solange der Vorrat reicht, bis 31. Januar</div><span class="ad">Anzeige</span></div>
       </div>
       <div class="actbar"><button class="cta">Deal sichern</button></div>
     </div>
 
     <h3 class="s">2 · The venue joins (press through the sheet)</h3>
-    <p class="s">Mein Place shows the campaign as one card on "Heute". Joining is one sheet with three steps: what it is, which nights, a last look. The round, the group size, the end date and the number of rounds come from the campaign and cannot be changed; the venue only picks its nights. Joining creates a normal deal, so pausing, the staff check and the monthly recap work as they do today.</p>
+    <p class="s">Mein Place shows the campaign as one card on "Heute". Joining is one sheet with three steps: what it is, which nights, a last look. The round, the group size, the end date and the number of rounds come from the campaign and cannot be changed; the venue only picks its nights. The stock comes one of two ways, set per campaign (switch it with the button on top): with the brand's normal delivery, or we bring it ourselves and settle the handover in the venue's chat with us. Joining creates a normal deal, so pausing, the staff check and the monthly recap work as they do today.</p>
     <div class="ph">
       <div class="sb"><span>16:02</span><i>●●●</i></div>
       <div class="mp">
@@ -138,7 +153,7 @@
         <div class="offer">
           <div class="row"><div class="logo">H</div>Hopfenhof × mitda</div>
           <div class="U">Eine Runde, die dich nichts kostet.</div>
-          <p>Hopfenhof zahlt Gruppen ab 4 eine Runde Helles. Die Ware kommt mit deiner Lieferung.</p>
+          <p>Hopfenhof zahlt Gruppen ab 4 eine Runde Helles. <span class="norm">Die Ware kommt mit deiner Lieferung.</span><span class="us">Die Ware bringen wir dir vorbei.</span></p>
           <button>Ansehen</button>
         </div>
         <div class="stat"><div><b>Diese Woche</b><span>Gruppen über mitda</span></div><div class="U tab">11</div></div>
@@ -154,7 +169,7 @@
           <div class="U">Eine Runde, die dich nichts kostet.</div>
           <div class="rows">
             <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h11v3h2a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2v2a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4Zm11 6v3h2v-3h-2Z"/></svg></div><div class="what"><b>Hopfenhof zahlt die Runde</b><span>Ab 4 Leuten: Helles oder Fassbrause</span></div></div>
-            <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><path d="M2 6h12v9H2V6Zm13 3h4l3 4v2h-7V9ZM6 19a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm12 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/></svg></div><div class="what"><b>Die Ware kommt mit deiner Lieferung</b><span>Für 60 Runden, vor dem Start</span></div></div>
+            <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><path d="M2 6h12v9H2V6Zm13 3h4l3 4v2h-7V9ZM6 19a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm12 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/></svg></div><div class="what"><b class="norm">Die Ware kommt mit deiner Lieferung</b><b class="us">Wir bringen dir die Ware</b><span>Für 60 Runden, vor dem Start</span></div></div>
             <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.6-4-4 1.6-1.6 2.4 2.4 5-5 1.6 1.6-6.6 6.6Z"/></svg></div><div class="what"><b>Keine Gebühr für dich</b><span>Bei dieser Runde zahlst du nichts an mitda</span></div></div>
           </div>
           <button class="cta" data-next>Weiter</button>
@@ -172,12 +187,13 @@
             <div class="row"><div class="what"><b>Abende</b></div><span class="v" id="sum">Mo, Di, Mi · 18–22 Uhr</span></div>
             <div class="row"><div class="what"><b>Läuft bis</b></div><span class="v">31. Januar</span></div>
             <div class="row"><div class="what"><b>Runden bei dir</b></div><span class="v tab">60</span></div>
+            <div class="row"><div class="what"><b>Ware</b></div><span class="v"><span class="norm">mit deiner Lieferung</span><span class="us">bringen wir vorbei</span></span></div>
           </div>
           <button class="cta" data-next>Mitmachen</button>
         </div>
         <div class="step">
           <div class="U">Du bist dabei.</div>
-          <p>Die Runde läuft ab Montag. Du findest sie bei deinen Deals und kannst sie dort jederzeit pausieren.</p>
+          <p>Die Runde läuft ab Montag. Du findest sie bei deinen Deals und kannst sie dort jederzeit pausieren.<span class="us"> Wegen der Übergabe schreiben wir dir.</span></p>
           <button class="cta" data-next>Fertig</button>
         </div>
       </div>
@@ -199,7 +215,7 @@
     <div class="ph note"><div>
       <b>Questions this round</b>
       <ul>
-        <li>Is the brand line on the hem right, or only on the page?</li>
+        <li>Is the brand poster strong enough now, and is the brand colour on the feed hem right?</li>
         <li>When a venue's 60 rounds are gone: the deal ends, or its own deal takes over?</li>
         <li>May a venue run a campaign round and its own deal on the same night?</li>
         <li>Does the brand see venue names in its report?</li>
@@ -226,16 +242,25 @@
           <div class="row"><div class="what"><b>Abende</b></div><span class="v">Mo–Do · 18–22 Uhr</span></div>
           <div class="row"><div class="what"><b>Runden gesamt</b></div><span class="v tab">500</span></div>
           <div class="row"><div class="what"><b>Runden pro Place</b></div><span class="v tab">60</span></div>
+          <div class="row"><div class="what"><b>Lieferung</b></div><span class="v"><span class="norm">Die Marke liefert</span><span class="us">Wir bringen sie</span></span></div>
         </div>
       </div>
     </div>
-    <div class="ph note"><div>
-      <b>How it sits in the data</b>
-      <ul>
-        <li>A campaign is one new record: brand, round, frame, budget.</li>
-        <li>Joining copies it into a normal deal at the venue, marked with the campaign.</li>
-        <li>Claiming, the staff check, age rules and limits stay exactly as they are.</li>
-      </ul></div>
+    <div class="ph">
+      <div class="sb"><span>10:31</span><i>●●●</i></div>
+      <div class="form">
+        <div class="U">Dabei</div>
+        <small><span class="norm">Die Marke liefert: diese Liste geht an Hopfenhof</span><span class="us">Wir bringen die Ware: abhaken, wenn sie da ist</span></small>
+        <div class="rows">
+          <div class="row"><div class="what"><b>Kneipe am Brühl</b><span>60 Runden · Mo, Di, Mi</span></div><span class="v"><span class="norm">gemeldet</span><span class="us">gebracht</span></span></div>
+          <div class="row"><div class="what"><b>Studentenclub</b><span>60 Runden · Mo–Do</span></div><span class="v"><span class="norm">gemeldet</span><span class="us">gebracht</span></span></div>
+          <div class="row"><div class="what"><b>Bar Nordlicht</b><span>60 Runden · Mi, Do</span></div><span class="v"><span class="norm">neu</span><span class="us">offen</span></span></div>
+        </div>
+        <small>So liegt es in den Daten</small>
+        <div class="rows">
+          <div class="row"><div class="what"><span>Eine Kampagne ist ein neuer Eintrag. Mitmachen legt daraus einen normalen Deal beim Place an: Sichern, Vorzeigen, Alter und Grenzen bleiben, wie sie sind.</span></div></div>
+        </div>
+      </div>
     </div>
 
     <div class="rep">

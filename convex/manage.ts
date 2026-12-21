@@ -123,6 +123,7 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
     resumeAt: d.resumeAt ?? null, // "Pause bis morgen": it switches itself back on then
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
+    campaignId: d.campaignId ?? null, // a brand's round (convex/campaigns.ts): the venue pauses or removes it, the terms are not its own
   };
 }
 
@@ -592,7 +593,9 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
-  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen').fields,
+  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'campaignId', 'brand', 'stockAt').fields,
+  // A venue's own limit: 'ever' is a campaign's (convex/campaigns.ts).
+  cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
   placeId: v.string(),
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
@@ -631,6 +634,7 @@ export const updateDeal = mutation({
   handler: async (ctx, args) => {
     const access = await gate(ctx, args.organizerId);
     const d = need(await findDeal(ctx, access, args.dealId));
+    if (d.campaignId) throw new ConvexError('campaign deal'); // its terms are the campaign's (convex/campaigns.ts)
     const publish = d.status === 'draft' ? !(args.draft && !d.review) : needsReview(access); // same rule as updateEvent
     const state = publish ? publishState(who(access), d.review, 'active') : { status: d.status, review: d.review };
     const approving = access.asAdmin && d.review === 'pending'; // "Anpassen & freigeben", as in updateEvent

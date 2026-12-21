@@ -69,6 +69,7 @@ const HOME = {
   log: 'more',
   sources: 'more',
   outreach: 'more',
+  campaigns: 'more',
   flags: 'more',
 } as const satisfies Record<string, Destination['key']>;
 export type SectionKey = keyof typeof HOME;

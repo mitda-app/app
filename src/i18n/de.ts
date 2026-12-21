@@ -2,6 +2,7 @@ import { de as again } from './again';
 import { de as ask } from './ask';
 import { de as awareness } from './awareness';
 import { de as calendar } from './calendar';
+import { de as campaign } from './campaign';
 import { de as claim } from './claim';
 import { de as changes } from './changes';
 import { de as evening } from './evening';
@@ -347,7 +348,7 @@ export const de = {
     alcoholFree: 'Für dich ohne Promille.',
     howTo: 'Sichern geht überall. Aktiviert wird vor Ort, vor dem Personal.',
     claim: 'Deal sichern',
-    left: { day: 'Heute noch %{count} frei', week: 'Diese Woche noch %{count} frei', month: 'Diesen Monat noch %{count} frei' },
+    left: { day: 'Heute noch %{count} frei', week: 'Diese Woche noch %{count} frei', month: 'Diesen Monat noch %{count} frei', ever: 'Noch %{count} Runden' },
     soldOut: 'Gerade alle weg',
     paused: 'Einlösen ist gerade pausiert',
     open: 'Weiter zum Deal',
@@ -954,6 +955,7 @@ export const de = {
   weather,
   tonight,
   kino,
+  campaign,
   claim,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,

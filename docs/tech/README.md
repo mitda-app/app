@@ -16,6 +16,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [SEO.md](SEO.md) | Search index rules, link previews and branded preview pictures, structured data, sitemap and robots.txt | PRODUCT §13 |
 | [CONVERSION.md](CONVERSION.md) | After the vote: account, then app; store links, `/get`, link preview, funnel counts | PRODUCT §3 P2 |
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
+| [CAMPAIGNS.md](CAMPAIGNS.md) | Brand-funded deals: a brand pays for a round, venues join, the brand's poster and report | PRODUCT §12 |
 | [AGE.md](AGE.md) | One self-declared age for alcohol deals and age-limited events; alcohol-free variants | PRODUCT §5, §10.4 |
 | [WEATHER.md](WEATHER.md) | Weather-aware ranking, automated | PRODUCT §7 |
 | [LEGAL.md](LEGAL.md) | Impressum, privacy, terms, partner terms: decisions and open to-dos | PRODUCT §10.4 |

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { cardSurface } from '@/components/card';
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
+import type { CampaignLook } from '@/components/campaign';
 import { DealHem, useLargeText } from '@/components/card-frame';
 import { CrewSignal } from '@/components/crew-signal';
 import { Media, type Credit, type Kind } from '@/components/media';
@@ -36,6 +37,7 @@ export function RailCard({
   quote,
   reason,
   tier,
+  brand,
   signal,
   dimmed,
   label,
@@ -57,6 +59,8 @@ export function RailCard({
   quote?: string;
   reason?: ReactNode;
   tier?: { minGroupSize: number; perk: string } | null;
+  /** A brand pays for the deal's round: the hem takes its look. */
+  brand?: CampaignLook | null;
   signal?: string[];
   dimmed?: boolean;
   /** What a screen reader hears instead of the card's text (the greyed card says why). */
@@ -99,7 +103,7 @@ export function RailCard({
             </View>
             {tier ? (
               <View style={dim}>
-                <DealHem compact tier={tier} />
+                <DealHem compact tier={tier} brand={brand} />
               </View>
             ) : null}
           </Touchable>

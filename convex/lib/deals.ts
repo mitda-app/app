@@ -147,7 +147,13 @@ export function publicDeal(deal: Doc<'deals'>, place?: Pick<Doc<'places'>, 'book
     finePrint: deal.finePrint ?? null,
     perGuest: guestLimit(deal),
     block: block && block.days > 0 ? block : null, // the blocker, for the terms ("danach 14 Tage gesperrt")
-    cap: dealCap(deal) ?? null, // the box says "3 heute frei" in the cap's period
+    // The box says "3 heute frei" in the cap's period. A campaign's rounds ('ever') go out as `rounds`: builds before
+    // 1.86 have no words for that period and say "heute frei" for the count they get from `forDeal`.
+    ...(() => {
+      const cap = dealCap(deal);
+      return cap?.period === 'ever' ? { cap: null, rounds: cap.count } : { cap: cap ?? null, rounds: null };
+    })(),
+    brand: deal.brand ?? null, // a brand pays for this round: its look, for the deal's poster (docs/tech/CAMPAIGNS.md)
     alcoholFree: deal.titleAlcoholFree && freeTiers.length ? { title: deal.titleAlcoholFree, tiers: freeTiers } : null,
     tiers: sorted.map((t) => ({
       minGroupSize: t.minGroupSize,
@@ -174,5 +180,6 @@ export function dealTeaser(deal: Doc<'deals'>) {
     validFromDate: d.validFromDate,
     validToDate: d.validToDate,
     alcoholFree: d.alcoholFree && { title: d.alcoholFree.title, firstTier: d.alcoholFree.tiers[0] },
+    brand: d.brand, // the hem takes the brand's colour and logo
   };
 }

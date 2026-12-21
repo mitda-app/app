@@ -1,86 +1,86 @@
 # Graph Report - chems  (2026-12-21)
 
 ## Corpus Check
-- 1311 files · ~1,521,259 words
+- 1326 files · ~1,534,513 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 65 file(s) not represented in the graph (top: .xml 47, (none) 7, .rml 4)
 
 ## Summary
-- 10738 nodes · 44812 edges · 340 communities (299 shown, 41 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 1533 edges (avg confidence: 0.93)
+- 10843 nodes · 45432 edges · 319 communities (286 shown, 33 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 1542 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1d2155be`
+- Built from commit: `5973c6a5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- convex/guides.ts
-- event-card.tsx
+- Sheet
+- useNow
 - expo
 - backend
 - Product Brief — "Chems" (working title)
-- outreach-model.ts
-- i18n/index.ts
+- panes.tsx
+- t
 - useOrg
 - tsconfig.json
 - build5.py
-- components/hours.tsx
+- expo-router
 - Welcome to your Expo app 👋
 - env
-- finds.ts
-- decide.ts
+- convex/maps.ts
+- lib/taste.ts
 - TipAnchorModule.kt
 - CLAUDE.md
-- site/claim.tsx
-- t
+- imageFor
+- inbox/cards.tsx
 - extract.ts
-- Button
-- site/shell.tsx
+- useRun
+- ThemedText
 - SKILL.md
 - announcements-model.ts
-- convex
-- build4.py
 - lib/notify.ts
+- build4.py
+- push.ts
 - package.json
 - High (28)
-- convex/cinema.ts
-- convex/recap.ts
+- convex
+- convex/rounds.ts
 - homeReminders.ts
 - Idea (29)
-- site/guides.tsx
-- blob.tsx
-- subtitle.ts
-- outreach-sheets.tsx
-- homeReminders.ts
+- Icon
+- lib/notify.ts
+- match.ts
+- outreach-pane.tsx
+- home/index.tsx
 - build7.py
-- rule.test.ts
+- campaigns.ts
 - lib/stock.ts
 - build8.py
 - doorSign.tsx
 - Gemerkt, Crew, Folge ich, fallbacks, venue gate
 - TipAnchorView
-- kino/filter-sheet.tsx
-- venue-cost.tsx
+- kino/filters.ts
+- app-banner.tsx
 - build6.py
-- site/picks.tsx
-- Behavioural psychology audit (2026-12-10)
+- picks-filter.ts
+- utils/tips.ts
 - with
 - with
 - lib/cinema.ts
-- AdminGuides
+- Section
 - env
 - reader-check.mjs
 - deal-live.ios.ts
-- facts/place.tsx
+- admin/place.tsx
 - { signOut, refreshSession, isAuthenticated }
 - Listen, authors and the tip
 - app-store.web.ts
 - Product Marketing Context — mitda
-- convex/placePage.ts
+- lib/flags.ts
 - ref_node_fs
-- api.js
+- ListRow
 - ics.ts
 - load-test.mjs
 - Settings and sign-in
@@ -88,9 +88,9 @@
 - lib/announce.ts
 - design-check.mjs
 - build2.py
-- countingOn
-- Context
 - store
+- Context
+- use-legs.ts
 - de.ts
 - cut_saxony.py
 - Karte, Pläne, Konto, Suche
@@ -102,46 +102,46 @@
 - convex/alerts.ts
 - timetable
 - requireAdmin
-- convex/admin.ts
+- finds.ts
 - TipAnchorModule.swift
 - lib/learn.ts
 - heimweg.android.ts
 - CardView.kt
-- descriptions.ts
+- describe.ts
 - flags/index.tsx
-- convex/rounds.ts
+- pages.tsx
 - heimweg-sync.tsx
 - Karte, Pläne, Konto, Suche
-- convex/flags.ts
+- flags/edit.tsx
 - map-style.ts
 - useStackScreenOptions
 - .mcp.json
-- components/hours.tsx
-- convex/transit.ts
+- use-nudge.ts
+- lib/walks.ts
 - run.sh
 - maps-browser.mjs
-- recapCsv.ts
+- blob.tsx
 - Event and place detail, offline states
 - flags-check.mjs
 - lib/names.ts
-- round/page.tsx
+- screens/round/edit.tsx
 - convex/surprise.ts
 - Sheets, report, Überrasch mich, Drop
 - wallClock
-- convex/pulse.ts
+- DAY
 - social/index.ts
 - redemptions.ts
-- redeem.ts
+- inbox/finds.tsx
 - Einladungen: what a person starts themselves
 - Filter, place sheet, place list
 - Site pages inside the app
 - event-map.web.tsx
-- site/motion.tsx
-- Appear
+- announce.test.ts
+- i18n/index.ts
 - env
 - Lists
 - report-sheet.tsx
-- target.ios.ts
+- facts/kit.tsx
 - api-diff.test.mjs
 - rive-wordmark/build.py
 - +middleware.ts
@@ -151,16 +151,16 @@
 - round-live.ios.ts
 - Brand — mitda
 - feed/index.tsx
-- pageMeta
+- queryClock
 - Sheets, report, Überrasch mich, Drop
 - Entdecken (feed)
-- redeem.test.ts
-- board.tsx
+- rank.ts
+- AdminStack
 - recents.ts
-- v/[token].tsx
+- admin/search.tsx
 - brand-assets.mjs
 - detail
-- lib/live.ts
+- round-live-sync.tsx
 - shake.ts
 - plans-tab.test.ts
 - build8.py
@@ -169,15 +169,16 @@
 - use-city.ts
 - updates
 - AGENTS.md
-- brandSurface
+- finder.ts
 - Auth & Accounts
 - WidgetStore
 - android.test.ts
 - convex/updates.ts
 - scripts
-- Venue dashboard
+- Against the consumer app
 - web-server.mjs
-- RouteError
+- COMPONENTS.md
+- convex/learn.ts
 - ScrollEdgeView
 - map-pins.ts
 - manage/hours.tsx
@@ -186,103 +187,103 @@
 - TabBarGuideView
 - ref_node_fs
 - Editors: event, deal, series
-- The public site: start page, about, venues
-- home/index.tsx
-- reader.ts
+- Funde — new events and places, found automatically
+- devDependencies
+- lib/attest.ts
 - palette.ts
-- Legal pages and fallbacks
+- utils/guide.ts
 - icon-glyphs.web.ts
-- site/about.tsx
+- pick-image.ts
 - Confirmations and destructive actions
 - utils/funnel.ts
 - Flags: switches, rollouts, schedules and experiments
-- ThemedText
+- account/index.tsx
 - knip.json
-- ListRow
+- admin/index.tsx
 - glyphs
 - widgets/feed.ts
-- error-reports.web.ts
+- Catch
 - Presentation: sheet, page or modal
 - holidays.ts
 - Part 1 — Admin: decisions, confirms, wording
 - Buttons and actions
-- nudge.ts
+- drop-english.ts
 - env
 - Settings and sign-in
 - server.d.ts
 - Entdecken (feed)
 - screens/legal/index.tsx
-- AdminStack
-- surprise/index.tsx
-- facts/event.tsx
-- Transit — "Wie komm ich heim?"
+- +html.tsx
+- Button
+- lib/program.ts
+- transit.test.ts
 - Outreach: winning Places before launch
-- @convex-dev/auth
+- Behavioural psychology audit (2026-12-10)
 - Part 1 — Admin: lists, filters, search, paging, states
 - Motion & Haptics
 - with
-- FactCells
+- Titles: bar or content
 - Design System — Index & Rules
 - Admin area v3: inbox, venues, conversations
 - Rules across screens
 - Hype: social proof without numbers
 - Sheet mechanism and frame
 - Editors: where and with what
-- structured-data.ts
-- Part 1 — Admin: lists, filters, search, paging, states
-- lib/journey.ts
+- rails.ts
+- Admin, entry and account flows, public web, platform parity
+- Foundations — Tokens & Brand Layer
 - formatTime
-- lib/transit.ts
+- convex/transit.ts
 - lib/story.ts
-- status.ts
+- step.tsx
 - android
 - 4. Manage, site, legal, desk, routes
-- extract.test.ts
-- Building blocks and layout (consumer app)
-- lib/sign.ts
+- Legal texts
+- Haptics
+- Ranking: what gets to whom
 - Rows and lists
-- Settings and sign-in
-- guest.ts
+- @convex-dev/auth
+- nearest
 - VenueStack
 - Copy, terminology and formatting
-- way-home.test.ts
+- lib/transit.ts
 - Error reports (GlitchTip)
 - round1/build.py
 - Titles: bar or content
-- drop-english.ts
+- dataModel.d.ts
 - States, feedback, haptics and motion
-- thread/model.ts
+- Numbers: how many use mitda, who is online, what they do
 - convex/visits.ts
 - ios
 - Screen containers and page layout
-- Icons
+- Building blocks and layout (consumer app)
 - Social
 - rive/rive.yaml
-- Security, fraud and abuse
-- lib/again.ts
-- socials.ts
-- Legal texts
+- Success feedback
+- again.test.ts
+- place-link/index.tsx
+- ManageDeal
 - app/_layout.tsx
-- useOffline
+- ask.ts
 - facts/model.ts
 - Usage cards: which component, when
 - extra
-- Legal pages and fallbacks
+- Medium (113)
 - version-check.mjs
-- Legal pages and fallbacks
-- pageMarkup
+- picks.ts
+- convex/threads.ts
 - store-review.ts
 - theme.ts
 - lib/facts.ts
-- deal-live-sync.tsx
-- Releases and older app builds
+- components/hours.tsx
+- i18n/awareness.ts
 - ref_node_assert
 - ChatCard
-- photo-fit.ts
+- manage/admin.ts
 - autolinking
-- hits.ts
-- age.tsx
-- site/get.tsx
+- manage/inbox.ts
+- i18n/near.ts
+- own-store.ts
 - Error and not-found states
 - Conversion: from the vote link to the app
 - plan.ts
@@ -290,103 +291,86 @@
 - privacyManifests
 - Data Model (proposal)
 - Technical Documentation — Index
-- pick-image.ts
+- Part 3 — Platform parity
 - experiments
 - locales
 - web
-- UI consistency: what is still open (2026-11-26)
-- formatPriceLevel
+- sign-ins.ts
+- card.ts
 - convex/drop.ts
 - rive.yaml
-- reminder.test.ts
+- week.ts
 - Titles and page scaffold
 - Age & alcohol
 - release-android.yml
 - steps
 - env
 - Sharing & Voting
-- Platforms — iOS, Android, Web
-- konto.ts
-- [handle].tsx
+- tonight.ts
+- sourceOf
 - v2/rive.yaml
 - v4/rive.yaml
 - channel
 - build
-- awareness.tsx
-- card.test.ts
-- plan-tray.ts
-- fix.ts
+- guest.ts
+- useBrand
 - venue/shell.tsx
-- plan-tab.ts
-- dataModel.d.ts
-- UI and UX consistency audit (2026-12-07)
+- Status, review and gated UI
 - Formatting of times, dates, numbers
 - Weather-aware Suggestions
-- Medium (113)
 - Presse & Posts — articles and Instagram/TikTok posts
-- manage/admin.ts
-- manage/outreach.ts
-- manage/search.ts
-- manage/sign.ts
-- manage/threads.ts
-- place-link.ts
-- clamp
-- i18n/site.ts
-- Karte, Pläne, Konto, Suche
-- ManageDeal
-- ManageEvent
-- gather.ts
+- AnnouncementCard
+- i18n/guides.ts
+- manage/requests.ts
 - i18n/hours.ts
-- i18n/less.ts
-- privacy.ts
 - Event and place detail, offline states
-- i18n/report.ts
+- i18n/visits.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `t` - 1237 edges
-2. `ThemedText()` - 506 edges
-3. `Button()` - 376 edges
-4. `react` - 317 edges
-5. `Section()` - 309 edges
-6. `convex` - 302 edges
-7. `expo-router` - 277 edges
-8. `react-native` - 273 edges
-9. `ListRow()` - 234 edges
-10. `Appear()` - 222 edges
+1. `t` - 1252 edges
+2. `ThemedText()` - 521 edges
+3. `Button()` - 379 edges
+4. `react` - 319 edges
+5. `Section()` - 317 edges
+6. `convex` - 308 edges
+7. `expo-router` - 281 edges
+8. `react-native` - 277 edges
+9. `ListRow()` - 240 edges
+10. `Appear()` - 227 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Awareness signals` --references--> `eventRow()`  [INFERRED]
-  docs/tech/DATA_MODEL.md → convex/feed.ts
-- `Backend (`convex/guides.ts`)` --references--> `eventRow()`  [INFERRED]
-  docs/tech/GUIDES.md → convex/feed.ts
-- `Open` --references--> `nightAge()`  [INFERRED]
-  docs/tech/AGE.md → convex/finds.ts
-- `Trust and review` --references--> `isTrusted()`  [INFERRED]
-  docs/tech/MANAGE.md → convex/lib/access.ts
-- `Medium` --references--> `deal()`  [INFERRED]
-  docs/audit/2026-12-21-code-audit.md → convex/lib/deals.test.ts
+- `Data (`convex/schema.ts`)` --references--> `slugify()`  [INFERRED]
+  docs/tech/GUIDES.md → convex/lib/guides.ts
+- `Meta line changes its order from row to row, and "€€" is on every row` --references--> `placeMeta()`  [INFERRED]
+  docs/design/UI_REVIEW.md → src/screens/feed/event-card.tsx
+- `"Zeiten unbekannt" on most rows` --references--> `placeMeta()`  [INFERRED]
+  docs/design/UI_REVIEW.md → src/screens/feed/event-card.tsx
+- `Deal line cut off: "1 große Portion Nachos…"` --references--> `teaserFor()`  [INFERRED]
+  docs/design/UI_REVIEW.md → src/screens/feed/event-card.tsx
+- `"Läuft gerade 23:00" and "Heute Abend" after midnight` --references--> `RailPoster()`  [INFERRED]
+  docs/design/UI_REVIEW.md → src/screens/plans/cards.tsx
 
 ## Import Cycles
-- 2-file cycle: `convex/admin.ts -> convex/manage.ts -> convex/admin.ts`
-- 2-file cycle: `convex/cinema.ts -> convex/finder.ts -> convex/cinema.ts`
-- 2-file cycle: `convex/crew.ts -> convex/rounds.ts -> convex/crew.ts`
-- 2-file cycle: `convex/crew.ts -> convex/visits.ts -> convex/crew.ts`
 - 2-file cycle: `src/screens/manage/admin/panes.tsx -> src/screens/manage/admin/search/frame.tsx -> src/screens/manage/admin/panes.tsx`
+- 2-file cycle: `convex/admin.ts -> convex/manage.ts -> convex/admin.ts`
 - 2-file cycle: `src/screens/manage/facts/place.tsx -> src/screens/manage/place.tsx -> src/screens/manage/facts/place.tsx`
+- 2-file cycle: `convex/crew.ts -> convex/visits.ts -> convex/crew.ts`
+- 2-file cycle: `convex/crew.ts -> convex/rounds.ts -> convex/crew.ts`
+- 2-file cycle: `convex/cinema.ts -> convex/finder.ts -> convex/cinema.ts`
+- 3-file cycle: `convex/admin.ts -> convex/manage.ts -> convex/finds.ts -> convex/admin.ts`
 - 3-file cycle: `src/screens/manage/facts/controls.tsx -> src/screens/manage/place.tsx -> src/screens/manage/facts/place.tsx -> src/screens/manage/facts/controls.tsx`
 - 3-file cycle: `src/screens/manage/admin/panes.tsx -> src/screens/manage/admin/search/frame.tsx -> src/screens/manage/admin/search/results.tsx -> src/screens/manage/admin/panes.tsx`
-- 3-file cycle: `convex/admin.ts -> convex/manage.ts -> convex/finds.ts -> convex/admin.ts`
 - 4-file cycle: `src/screens/manage/content/shared.tsx -> src/screens/manage/place.tsx -> src/screens/manage/facts/place.tsx -> src/screens/manage/facts/controls.tsx -> src/screens/manage/content/shared.tsx`
 
-## Communities (340 total, 41 thin omitted)
+## Communities (319 total, 33 thin omitted)
 
-### Community 0 - "convex/guides.ts"
-Cohesion: 0.10
-Nodes (38): adminGet, adminList, author, byline(), card(), cards(), forItem, freeSlug() (+30 more)
+### Community 0 - "Sheet"
+Cohesion: 0.04
+Nodes (139): Shared layer: gaps found during migration, Actions, Error-as-toast is wired four different ways, Five mutation runners, Owner decisions (2026-12-15), AdminGuideRoute(), AdminGuidesRoute(), ManageClaimRoute() (+131 more)
 
-### Community 1 - "event-card.tsx"
-Cohesion: 0.07
-Nodes (86): ADULT_CATEGORIES, dealFor(), fitsAge(), Geo, High, 0. Start here, 3. Guest screens, `src/screens/` (without manage, site, legal, desk), Code audit — 2026-12-21 (+78 more)
+### Community 1 - "useNow"
+Cohesion: 0.09
+Nodes (47): ADULT_CATEGORIES, ageAt(), dealFor(), fitsAge(), Clock, eventPhase(), Geo, High (+39 more)
 
 ### Community 3 - "expo"
 Cohesion: 0.17
@@ -400,17 +384,17 @@ Nodes (32): condition, environment, healthcheck, image, logging, ports, stop_gra
 Cohesion: 0.08
 Nodes (25): 10. Weak spots & risks, 11. Metrics & gates (no monetisation before gates), 12.1 From free to paid, without losing venues (owner, 2026-12-02), 12. Monetisation, 13. Growth, 14. Open decisions (owner), 15. Research notes (2026-11-25), 1. One-liner (+17 more)
 
-### Community 6 - "outreach-model.ts"
-Cohesion: 0.17
-Nodes (13): actionOf(), badgeOf(), noteOk(), OutreachDetail, OutreachList, rowsOf(), signerOk(), Stage (+5 more)
+### Community 6 - "panes.tsx"
+Cohesion: 0.04
+Nodes (78): AdminLayout(), unstable_settings, FeedRoute(), TabsLayout(), unstable_settings, AppInRail, DetailPane, PageMenu() (+70 more)
 
-### Community 7 - "i18n/index.ts"
+### Community 7 - "t"
 Cohesion: 0.03
-Nodes (58): generateMetadata(), AnnounceSheetRoute(), generateMetadata(), generateMetadata(), AuthorRoute(), generateMetadata(), generateMetadata(), generateMetadata() (+50 more)
+Nodes (131): fill(), EveningRoute(), generateMetadata(), generateMetadata(), generateMetadata(), generateMetadata(), AppAuthReturn(), generateMetadata() (+123 more)
 
 ### Community 8 - "useOrg"
 Cohesion: 0.13
-Nodes (12): ManageCostsRoute(), ManageGuideRoute(), ManageLinkRoute(), ManagePlaceRoute(), ManageSignRoute(), ManageTeamRoute(), ManageSeriesRoute(), ManageSeriesListRoute() (+4 more)
+Nodes (13): ManageCostsRoute(), ManageGuideRoute(), ManageLinkRoute(), ManagePlaceRoute(), ManageSignRoute(), ManageTeamRoute(), ManageSeriesListRoute(), ManageSeriesNewRoute() (+5 more)
 
 ### Community 9 - "tsconfig.json"
 Cohesion: 0.20
@@ -420,9 +404,9 @@ Nodes (9): expo/tsconfig.base, compilerOptions, allowImportingTsExtensions, path
 Cohesion: 0.12
 Nodes (21): add(), ang(), cap(), finger(), hand(), left_n(), lerp(), mark() (+13 more)
 
-### Community 11 - "components/hours.tsx"
-Cohesion: 0.17
-Nodes (21): Clock, confirmedHours(), covers(), dayRanges(), HoursState, hoursState(), isoDate(), isUnset() (+13 more)
+### Community 11 - "expo-router"
+Cohesion: 0.04
+Nodes (78): TabBarGuide(), TabBarShape, expo-glass-effect, expo-router, JoinMessagesRoute(), FloatingToolbar(), OnToolbar, Photo() (+70 more)
 
 ### Community 12 - "Welcome to your Expo app 👋"
 Cohesion: 0.29
@@ -432,13 +416,13 @@ Nodes (6): Get a fresh project, Get started, Join the community, Learn more, Oth
 Cohesion: 0.04
 Nodes (47): default, options, type, concurrency, CONVEX_SELF_HOSTED_ADMIN_KEY, CONVEX_SELF_HOSTED_URL, EXPO_PUBLIC_ANDROID_APK_URL, EXPO_PUBLIC_ANDROID_STORE_URL (+39 more)
 
-### Community 14 - "finds.ts"
-Cohesion: 0.02
-Nodes (237): allPlaces(), changeKey, eventChanged(), flush, isPublic(), planners(), stateOf(), tellSaved (+229 more)
+### Community 14 - "convex/maps.ts"
+Cohesion: 0.05
+Nodes (70): sameFields(), store, BROWSER, failed, htmlOf(), ingest, ingestSpots, OSM_RADIUS (+62 more)
 
-### Community 15 - "decide.ts"
-Cohesion: 0.08
-Nodes (36): Ask, ASKS, Composed, drop(), dropKey(), findEntries(), FindEntry, Inbox (+28 more)
+### Community 15 - "lib/taste.ts"
+Cohesion: 0.31
+Nodes (8): WEIGHT, TASTE_FULL, TASTE_HALF_LIFE, tasteOf(), TasteSignal, traitsOf(), weight(), Principle
 
 ### Community 16 - "TipAnchorModule.kt"
 Cohesion: 0.06
@@ -448,93 +432,93 @@ Nodes (5): RichTooltip(), TipAnchorModule, TipAnchorView, OnLayoutChangeListener
 Cohesion: 0.29
 Nodes (6): Backend changes, Design, graphify, Ownership, Product, Versioning
 
-### Community 18 - "site/claim.tsx"
-Cohesion: 0.09
-Nodes (53): The lead flow (/for-places → /for-places/start), ClaimRoute(), generateMetadata(), About(), Access(), Answer, Asked(), c() (+45 more)
+### Community 18 - "imageFor"
+Cohesion: 0.07
+Nodes (51): fetchChecked(), cleanCrop(), cleanImageUrl(), Crop, fetchableUrl(), imageFor(), imageType(), MAX_IMAGE_BYTES (+43 more)
 
-### Community 19 - "t"
-Cohesion: 0.03
-Nodes (238): Rework v4: tiles, four destinations, one page per thing (decided with the owner on 2026-11-30), Routes and who owns what (the parallel build of 2026-11-30), Two rules for every screen (owner, 2026-12-01, after using the first build), AdminSourceRoute(), AdminEventRankRoute(), AdminPlaceRoute(), AdminPlaceSiteRoute(), openLink() (+230 more)
+### Community 19 - "inbox/cards.tsx"
+Cohesion: 0.11
+Nodes (50): accepted(), ages(), Awareness(), c(), DatesCell(), dateText(), dealCells(), formOf() (+42 more)
 
 ### Community 20 - "extract.ts"
-Cohesion: 0.13
-Nodes (34): abs(), backed(), bare(), bareMarkup, bareText, cents(), clean(), dataEvents() (+26 more)
+Cohesion: 0.08
+Nodes (60): detail, website, abs(), attr(), backed(), bare(), bareMarkup, bareText (+52 more)
 
-### Community 21 - "Button"
-Cohesion: 0.02
-Nodes (299): fill(), The changes, BannedRoute(), HoursThanksRoute(), AdminAnnouncementRoute(), AdminAnnouncementsRoute(), AdminRepliesRoute(), AdminEventRoute() (+291 more)
+### Community 21 - "useRun"
+Cohesion: 0.03
+Nodes (177): AWARENESS, AwarenessKey, The changes, FactRoute(), ManageEventRoute(), ManageEventNewRoute(), ManageSeriesRoute(), DateTimeField() (+169 more)
 
-### Community 22 - "site/shell.tsx"
-Cohesion: 0.12
-Nodes (61): Screens, In the app, Pages, expo-linking, RootError(), onPoster, WideBreakpoint, About() (+53 more)
+### Community 22 - "ThemedText"
+Cohesion: 0.03
+Nodes (231): In the app, Pages, expo-linking, AuthorAvatar(), RootError(), StatTile(), StatTiles(), ThemedText() (+223 more)
 
 ### Community 24 - "announcements-model.ts"
-Cohesion: 0.10
-Nodes (30): ART, Art, Audience, COUNT_STYLES, Texts, venuePath(), Builder, clean() (+22 more)
+Cohesion: 0.12
+Nodes (17): ART, Art, Audience, COUNT_STYLES, Texts, clean(), Draft, EndMode (+9 more)
 
-### Community 25 - "convex"
-Cohesion: 0.02
-Nodes (261): challenge, consume, enabled(), record, allowedRedirectOrigins, appleKeysFetchedAt, appleNative, auth (+253 more)
+### Community 25 - "lib/notify.ts"
+Cohesion: 0.04
+Nodes (112): countMail(), deliver, dropCode, out, redeemCode, send, vMail, claimable() (+104 more)
 
 ### Community 26 - "build4.py"
 Cohesion: 0.12
 Nodes (30): bounds(), curve(), D(), ellipse(), from_d(), grow(), line(), roundoff() (+22 more)
 
-### Community 27 - "lib/notify.ts"
-Cohesion: 0.03
-Nodes (107): pushWidget, announceSeries(), flush, followableOrganizer(), followedIds(), followRow(), mine, News (+99 more)
+### Community 27 - "push.ts"
+Cohesion: 0.09
+Nodes (33): PUSH_KINDS, PushKind, SendKind, wants(), Build mode, MVP: baseline, Permissions etiquette, Post-MVP (documented, not built) (+25 more)
 
 ### Community 28 - "package.json"
 Cohesion: 0.03
-Nodes (94): { defineConfig }, expoConfig, dependencies, convex@^1.51.0, expo-apple-authentication@~58.0.3, expo-clipboard@~58.0.4, expo-dev-client@~58.0.22, expo-font@~58.0.12 (+86 more)
+Nodes (86): dependencies, convex@^1.51.0, @expo/app-integrity@^58.0.2, expo-apple-authentication@~58.0.3, expo-application@~58.1.2, expo-calendar@~58.0.8, expo-clipboard@~58.0.4, expo-dev-client@~58.0.22 (+78 more)
 
 ### Community 29 - "High (28)"
-Cohesion: 0.08
-Nodes (26): After midnight the strip reads "Heute Nacht · Heute · Wochenende · Morgen", Content runs unprotected under the status bar, Dark mode: posters stay day-pink, so pages alternate black and bright flamingo, Empty canvas strip above every page (white in light, black in dark) before the first band starts, Entdecken (feed), Feed content bleeds through the glass sheet, Filter, place sheet, place list, First screen has no content: welcome card + empty note + age card push everything 2.5 screens down (+18 more)
-
-### Community 30 - "convex/cinema.ts"
 Cohesion: 0.05
-Nodes (77): after, asEvents, cleanup, dayWindow(), endOfShowing(), film, filmV, json() (+69 more)
+Nodes (37): After midnight the strip reads "Heute Nacht · Heute · Wochenende · Morgen", Content runs unprotected under the status bar, Content scrolls under the status bar with no protection, Dark mode: posters stay day-pink, so pages alternate black and bright flamingo, Empty canvas strip above every page (white in light, black in dark) before the first band starts, Entdecken (feed), Event and place detail, offline states, Feed content bleeds through the glass sheet (+29 more)
 
-### Community 31 - "convex/recap.ts"
-Cohesion: 0.09
-Nodes (36): allowDraft, membershipOf(), PARTNER_TERMS, requireRole(), roleCovers(), Ticket, INVITE_TTL, isLastOwner() (+28 more)
+### Community 30 - "convex"
+Cohesion: 0.02
+Nodes (207): deleteUser, apnsHost(), apnsMissing(), apnsSend(), b64url(), bearer(), liveActivity, post() (+199 more)
+
+### Community 31 - "convex/rounds.ts"
+Cohesion: 0.03
+Nodes (187): acceptInvite, again, byCrewToken(), crewOf(), crewWith(), eventLine(), freshIn(), homeLeads() (+179 more)
 
 ### Community 32 - "homeReminders.ts"
-Cohesion: 0.16
-Nodes (24): check, pageUrl(), Change, changeCopy(), changeOf(), connection, Copy, decide() (+16 more)
+Cohesion: 0.08
+Nodes (54): attachLiveActivity, check, create, drop, endLive, expire, follow, forgetActivity (+46 more)
 
 ### Community 33 - "Idea (29)"
-Cohesion: 0.07
-Nodes (27): A guest who is not a venue owner gets no way out except back, All-caps source title in the display font, Category chips are all grey, Category chips: last row leaves a hole, Empty multiline field is a big blank block, Entdecken (feed), Event and place detail, offline states, Every row is its own card (+19 more)
+Cohesion: 0.05
+Nodes (38): A guest who is not a venue owner gets no way out except back, All-caps source title in the display font, Back button and "Zur Startseite" do the same thing here, Category chips are all grey, Category chips: last row leaves a hole, Credits page: half the screen empty, and it is the one legal page that could carry some brand, Empty multiline field is a big blank block, Entdecken (feed) (+30 more)
 
-### Community 34 - "site/guides.tsx"
-Cohesion: 0.09
-Nodes (39): App, authorNow(), AuthorRoute(), generateMetadata(), loader(), Served(), ErrorBoundary(), generateMetadata() (+31 more)
+### Community 34 - "Icon"
+Cohesion: 0.05
+Nodes (93): ladder(), PlanState, shortOf(), react-native-safe-area-context, AvatarStack(), pictureFor(), Badge(), ButtonMenu() (+85 more)
 
-### Community 35 - "blob.tsx"
-Cohesion: 0.09
-Nodes (27): Low, The blob (owner, 2026-12-10), The brand in the app (2026-11-26), Announced, ActName, between(), BlobAct, BlobDuo() (+19 more)
+### Community 35 - "lib/notify.ts"
+Cohesion: 0.06
+Nodes (45): noticeMail(), adminTitle(), by(), channelFor(), Copy, COPY, copyOf(), deliver (+37 more)
 
-### Community 36 - "subtitle.ts"
-Cohesion: 0.20
-Nodes (19): count(), covers(), DATE_WORDS, dateOnly(), label(), LABELS, letters(), MAX_SUBTITLE (+11 more)
-
-### Community 37 - "outreach-sheets.tsx"
+### Community 36 - "match.ts"
 Cohesion: 0.08
-Nodes (49): AdminNewMailRoute(), AdminInboxThreadRoute(), KINDS, JoinMessagesRoute(), BarInset, Segmented(), openChatSheet(), Talk() (+41 more)
+Nodes (43): importOsm, Fact, CLOSE_MS, EventLike, Field, FIELDS, NEARBY_M, PlaceLike (+35 more)
 
-### Community 38 - "homeReminders.ts"
-Cohesion: 0.13
-Nodes (26): ask(), attachLiveActivity, create, drop, expire, follow, forgetActivity, get (+18 more)
+### Community 37 - "outreach-pane.tsx"
+Cohesion: 0.07
+Nodes (61): AdminOutreachPlaceRoute(), AdminOutreachRoute(), Chip(), hasListings(), setCity(), slug, useCities(), useCity() (+53 more)
+
+### Community 38 - "home/index.tsx"
+Cohesion: 0.08
+Nodes (45): Spot, Where tokens live, 2. Peak-End, What people use, Story: an event or an open round in an Instagram story (2026-12-01), RoundRoute(), ShareButton(), useStoryShare() (+37 more)
 
 ### Community 39 - "build7.py"
 Cohesion: 0.16
 Nodes (11): board(), fills(), glyph(), hand(), icon(), in_tile(), in_word(), mark() (+3 more)
 
-### Community 40 - "rule.test.ts"
-Cohesion: 0.25
-Nodes (11): FlagRule, FlagSpec, clean(), draftOf(), evenWeights(), isOff(), keyTitle(), killRule() (+3 more)
+### Community 40 - "campaigns.ts"
+Cohesion: 0.11
+Nodes (34): adminGet, adminList, dealsOf(), fields, given(), join, offers, remove (+26 more)
 
 ### Community 41 - "lib/stock.ts"
 Cohesion: 0.26
@@ -545,8 +529,8 @@ Cohesion: 0.15
 Nodes (13): Anatomy, Before: round 7, Decided, Editing the logo, Files, Logo — mitda, Parked (backup), Rejected (+5 more)
 
 ### Community 43 - "doorSign.tsx"
-Cohesion: 0.15
-Nodes (21): Paper(), qrSvg(), ready, render, require, WIDTH, isBot(), newSignCode() (+13 more)
+Cohesion: 0.18
+Nodes (19): Paper(), qrSvg(), ready, render, require, WIDTH, isBot(), newSignCode() (+11 more)
 
 ### Community 44 - "Gemerkt, Crew, Folge ich, fallbacks, venue gate"
 Cohesion: 0.13
@@ -556,25 +540,25 @@ Nodes (15): Blue smear from the feed's button shows through the glass behind the
 Cohesion: 0.08
 Nodes (6): AnchorTip, PopoverDelegate, TipAnchorView, TipSpecRecord, SwiftUI, TipKit
 
-### Community 46 - "kino/filter-sheet.tsx"
-Cohesion: 0.11
-Nodes (27): generateMetadata(), FilterFrame(), applyKinoFilters(), Filmish, KinoFilters, Mood, MOODS, Slot (+19 more)
+### Community 46 - "kino/filters.ts"
+Cohesion: 0.13
+Nodes (16): applyKinoFilters(), Filmish, KinoFilters, Mood, MOODS, Slot, slotOf(), SLOTS (+8 more)
 
-### Community 47 - "venue-cost.tsx"
-Cohesion: 0.11
-Nodes (23): brandBody, siteCity, siteHero, drawn, FACES, Faces(), hm(), Shot() (+15 more)
+### Community 47 - "app-banner.tsx"
+Cohesion: 0.12
+Nodes (29): Android: the plan rides through Play, App banner: the rest of the web app, AppCard(), keyFor(), listeners, restStore, snooze(), Strip() (+21 more)
 
 ### Community 48 - "build6.py"
 Cohesion: 0.19
 Nodes (14): board(), both(), clearance(), seg(), flat(), icon(), in_tile(), in_word() (+6 more)
 
-### Community 49 - "site/picks.tsx"
+### Community 49 - "picks-filter.ts"
 Cohesion: 0.08
-Nodes (37): isAllAges(), categoryColors, brandBodyBold, sitePicks, stickerFloat, bobs, cluster, Categorised (+29 more)
+Nodes (27): isAllAges(), Before launch, Counting, Motion, Poster by the clock, Proof without numbers we don't have, Rules for the copy, Shortcuts and open points (+19 more)
 
-### Community 50 - "Behavioural psychology audit (2026-12-10)"
-Cohesion: 0.22
-Nodes (9): 1. Goal-Gradient, 3. Labor Illusion, 4. Von Restorff, 6. Other principles, Already right (keep, and reuse), Behavioural psychology audit (2026-12-10), Not checked, Order (+1 more)
+### Community 50 - "utils/tips.ts"
+Cohesion: 0.24
+Nodes (10): active, count(), learned(), read(), resetTips(), Tip, TIPS, values (+2 more)
 
 ### Community 51 - "with"
 Cohesion: 0.06
@@ -585,12 +569,12 @@ Cohesion: 0.04
 Nodes (45): env, runs-on, steps, strategy, timeout-minutes, EXPO_PUBLIC_CONVEX_HTTP_URL, EXPO_PUBLIC_CONVEX_SITE_URL, EXPO_PUBLIC_CONVEX_URL (+37 more)
 
 ### Community 53 - "lib/cinema.ts"
-Cohesion: 0.11
-Nodes (24): aboutOf(), ADS_MIN, BIG_GENRES, CINESTAR, FeedCinema, FeedFilm, FeedShowtime, feedTime() (+16 more)
+Cohesion: 0.09
+Nodes (30): readCinema(), aboutOf(), ADS_MIN, BIG_GENRES, CINESTAR, cinestarOf(), FeedCinema, FeedFilm (+22 more)
 
-### Community 54 - "AdminGuides"
-Cohesion: 0.27
-Nodes (8): AdminGuideRoute(), AdminGuidesRoute(), AdminGuides(), authorPath(), isStale(), moved(), paneOf(), STALE_AFTER
+### Community 54 - "Section"
+Cohesion: 0.03
+Nodes (193): Long lists: two are paged, the rest mount everything, Rework v4: tiles, four destinations, one page per thing (decided with the owner on 2026-11-30), Routes and who owns what (the parallel build of 2026-11-30), Two rules for every screen (owner, 2026-12-01, after using the first build), Builder, AnnounceSheetRoute(), AdminAnnouncementRoute(), AdminAnnouncementsRoute() (+185 more)
 
 ### Community 55 - "env"
 Cohesion: 0.05
@@ -601,12 +585,12 @@ Cohesion: 0.15
 Nodes (16): dir, euros(), FIELDS, fieldsOf(), fromLabel(), JOBS, local(), [model, thinkingLevel, only, asJson] (+8 more)
 
 ### Community 57 - "deal-live.ios.ts"
-Cohesion: 0.09
-Nodes (45): livePaint, DEAL_BAKED_PLACEHOLDER, DealBaked, DealLayout(), DealProps, DEAL_LABEL_KEYS, DEAL_LIVE_NAME, DEAL_STORE_KEY (+37 more)
+Cohesion: 0.05
+Nodes (68): MVP: Live Activities (iOS) / Live Updates (Android), HeimwegLive, HeimwegLiveNative, StoryShare, StoryShareNative, expo@~58.1.0, expo, liveActivityKit() (+60 more)
 
-### Community 58 - "facts/place.tsx"
-Cohesion: 0.07
-Nodes (37): Side, DraftFacts, Aged, ageEdit(), ageText(), Aware, categoriesControl(), descriptionControl() (+29 more)
+### Community 58 - "admin/place.tsx"
+Cohesion: 0.06
+Nodes (48): HYPE, Hype, OVERRIDES, Tier, TIERS, AdminEventRoute(), AdminProgramRoute(), VIEWS (+40 more)
 
 ### Community 60 - "Listen, authors and the tip"
 Cohesion: 0.29
@@ -620,37 +604,37 @@ Nodes (3): appStore, local, memory
 Cohesion: 0.12
 Nodes (17): Age & alcohol in marketing, Brand Voice, Changelog, Competitive Landscape, Customer Language, Differentiation, Goals, Learnings (+9 more)
 
-### Community 63 - "convex/placePage.ts"
-Cohesion: 0.07
-Nodes (48): checkColor(), checkHandle(), checkLine(), checkLinks(), contrast(), HIT_KINDS, HitKind, hitOnceKey() (+40 more)
+### Community 63 - "lib/flags.ts"
+Cohesion: 0.14
+Nodes (22): Base, bucketOf(), compare(), experimentResults(), FLAG_KEYS, FLAGS, FlagState, inAudience() (+14 more)
 
 ### Community 64 - "ref_node_fs"
-Cohesion: 0.08
-Nodes (16): { existsSync }, { join }, isExpoServer(), mine, servers, convex, env, expoClient (+8 more)
+Cohesion: 0.12
+Nodes (10): isExpoServer(), mine, servers, convex, env, expoClient, { fileMetadata }, out (+2 more)
 
-### Community 65 - "api.js"
-Cohesion: 0.04
-Nodes (154): api, Shared layer: gaps found during migration, Five mutation runners, Web: only consumer `Page` and `DetailPage` fix the stack header, App banner: the rest of the web app, MagicLinkRoute(), WebBanner(), WithAppBanner() (+146 more)
+### Community 65 - "ListRow"
+Cohesion: 0.05
+Nodes (94): Medium, AdminEventRankRoute(), Block(), ListRow(), reviewBadge(), ThumbIcon(), Swap(), Row() (+86 more)
 
 ### Community 66 - "ics.ts"
-Cohesion: 0.19
-Nodes (13): RFC-5545, expo-calendar@~58.0.8, expo-calendar, addToCalendar(), addToCalendar(), ALARM_MIN, CalendarEntry, icsFor() (+5 more)
+Cohesion: 0.23
+Nodes (11): RFC-5545, addToCalendar(), addToCalendar(), ALARM_MIN, CalendarEntry, icsFor(), notesFor(), entry (+3 more)
 
 ### Community 67 - "load-test.mjs"
-Cohesion: 0.06
-Nodes (50): apnsHost(), apnsMissing(), apnsSend(), b64url(), bearer(), liveActivity, post(), b64url() (+42 more)
+Cohesion: 0.12
+Nodes (22): all, argv, CITY, errors, fail(), flag(), guest(), ipOf() (+14 more)
 
 ### Community 68 - "Settings and sign-in"
 Cohesion: 0.09
 Nodes (23): "Andere Optionen" floats alone, Body text ends on a one-word line, Chevron on "Mein Standort verwenden", Chips inside a card inside a sheet, Headline touches the right margin, Icons of the two provider buttons do not line up, Mail icon in the button is too small and thin, "Mitteilungen in den Handy-Einstellungen" wraps to two bold lines (+15 more)
 
 ### Community 69 - "Visits: "Wie war's?""
-Cohesion: 0.22
-Nodes (9): Data, Hints, Nochmal?, Open, Privacy, The question, Visits: "Wie war's?", What an answer does (+1 more)
+Cohesion: 0.29
+Nodes (7): Data, Hints, Open, Privacy, The question, Visits: "Wie war's?", What an answer does
 
 ### Community 70 - "lib/announce.ts"
-Cohesion: 0.08
-Nodes (44): current, send, source, storeEn, audienceOptions, ART_GROUPS, AUDIENCES, byRank() (+36 more)
+Cohesion: 0.14
+Nodes (16): ART_GROUPS, AUDIENCES, checkAnnouncement(), checkTexts(), Countdown, En, isLink(), Lang (+8 more)
 
 ### Community 71 - "design-check.mjs"
 Cohesion: 0.09
@@ -660,21 +644,21 @@ Nodes (34): allowedOn(), BANNED_IMPORTS, BANNED_MODULES, baseOf(), CANVAS_LABELS
 Cohesion: 0.14
 Nodes (12): face(), lockup(), m_path(), save(), stickers(), svg(), wordmark_units(), card() (+4 more)
 
-### Community 73 - "countingOn"
-Cohesion: 0.15
-Nodes (19): Limits, known, Numbers: how many use mitda, who is online, what they do, The off switch, The page, What people make, SignRoute(), Pulse(), savedCity() (+11 more)
+### Community 73 - "store"
+Cohesion: 0.06
+Nodes (49): Ranked, seenKey(), The off switch, Devices, expo-constants@~58.0.16, expo-constants, NotFound(), SignRoute() (+41 more)
 
 ### Community 74 - "Context"
 Cohesion: 0.18
 Nodes (3): HeimwegNotifier, Slot, HeimwegReceiver
 
-### Community 75 - "store"
-Cohesion: 0.14
-Nodes (20): Devices, @expo/app-integrity@^58.0.2, expo-application@~58.1.2, @expo/app-integrity, expo-application, DeviceSync(), accountLanguage(), Lang (+12 more)
+### Community 75 - "use-legs.ts"
+Cohesion: 0.10
+Nodes (23): HomeAnswer, LatLng, Mode, WayAnswer, answers, device, DOWN, NONE (+15 more)
 
 ### Community 76 - "de.ts"
-Cohesion: 0.06
-Nodes (44): ask(), de, en, de, en, de, en, de (+36 more)
+Cohesion: 0.05
+Nodes (49): ask(), de, en, de, en, de, en, de (+41 more)
 
 ### Community 77 - "cut_saxony.py"
 Cohesion: 0.26
@@ -701,8 +685,8 @@ Cohesion: 0.10
 Nodes (10): AlsNaechstesReceiver, AlsNaechstesWidget, CardReceiver, CardWidget, CrewReceiver, CrewWidget, HeuteAbendReceiver, HeuteAbendWidget (+2 more)
 
 ### Community 83 - "manage/index.ts"
-Cohesion: 0.04
-Nodes (38): de, en, de, en, de, en, de, en (+30 more)
+Cohesion: 0.03
+Nodes (42): de, en, de, en, de, en, de, en (+34 more)
 
 ### Community 84 - "convex/alerts.ts"
 Cohesion: 0.11
@@ -713,68 +697,68 @@ Cohesion: 0.12
 Nodes (16): sn, geocoding, osm, osr_footpath, reverse_geocoding, url, path, rt (+8 more)
 
 ### Community 86 - "requireAdmin"
-Cohesion: 0.02
-Nodes (257): approveAllFrom, approvedEdit(), approveRequest, auditLog, dealOut(), decide(), EVENT_STATUSES, eventOut() (+249 more)
-
-### Community 87 - "convex/admin.ts"
 Cohesion: 0.03
-Nodes (155): imageLink(), patchPlace(), placeText(), createPlace, translateLater(), event, eventFields(), patchEvent (+147 more)
+Nodes (131): approveAllFrom, auditLog, cityEvents(), EVENT_STATUSES, organizerText(), pendingChanges(), pendingQueue(), rankEvent (+123 more)
+
+### Community 87 - "finds.ts"
+Cohesion: 0.02
+Nodes (295): allPlaces(), approvedEdit(), decide(), Get, HideKind, imageLink(), organizers, patchPlace() (+287 more)
 
 ### Community 88 - "TipAnchorModule.swift"
 Cohesion: 0.09
 Nodes (8): ActivityKit, ExpoModulesCore, HeimwegLiveModule, ScrollEdgeModule, TabBarGuideModule, StoryShareModule, TipAnchorModule, UIKit
 
 ### Community 89 - "lib/learn.ts"
-Cohesion: 0.08
-Nodes (35): byRegion(), embed(), report, sweep, todo, fit, FIT_MIN_OPENED, FIT_MIN_ROWS (+27 more)
+Cohesion: 0.14
+Nodes (17): todo, FIT_MIN_OPENED, FIT_MIN_ROWS, LIKE_MAX, LIKE_MIN, logistic(), Outcome, outcomeOf() (+9 more)
 
 ### Community 90 - "heimweg.android.ts"
 Cohesion: 0.09
-Nodes (47): expo-notifications@~58.1.10, expo-notifications, Baked, BAKED_PLACEHOLDER, HeimwegLayout(), HeimwegProps, activeHeimweg(), endHeimweg() (+39 more)
+Nodes (45): accentHex, Baked, BAKED_PLACEHOLDER, HeimwegProps, activeHeimweg(), endHeimweg(), post(), startHeimweg() (+37 more)
 
 ### Community 91 - "CardView.kt"
 Cohesion: 0.09
 Nodes (13): CardView(), Faces(), Figure(), hex(), Icon(), Lead(), Meta(), open() (+5 more)
 
-### Community 92 - "descriptions.ts"
-Cohesion: 0.08
-Nodes (41): adminGet, adminList, audience, countdown, fieldArgs, isMember(), pushUrl(), reach (+33 more)
+### Community 92 - "describe.ts"
+Cohesion: 0.11
+Nodes (20): draft, hours, translate, CHANGES, cut(), DRAFT_PROMPT, DRAFT_SCHEMA, DraftChange (+12 more)
 
 ### Community 93 - "flags/index.tsx"
-Cohesion: 0.10
-Nodes (48): compare(), FlagEditRoute(), Editor(), FlagEditor(), Logged, NONE, num, Option() (+40 more)
+Cohesion: 0.11
+Nodes (47): Audience, VariantResult, Editor(), Option(), reachText(), AdminFlags(), editHref(), Filter (+39 more)
 
-### Community 94 - "convex/rounds.ts"
-Cohesion: 0.04
-Nodes (160): acceptInvite, again, byCrewToken(), cleanup, crewOf(), crewWith(), eventLine(), freshIn() (+152 more)
+### Community 94 - "pages.tsx"
+Cohesion: 0.10
+Nodes (28): AdminInboxAcceptRoute(), AdminInboxItemRoute(), AdminInboxThreadRoute(), KINDS, Ask, ASKS, Composed, drop() (+20 more)
 
 ### Community 95 - "heimweg-sync.tsx"
-Cohesion: 0.18
-Nodes (22): canRemind(), connectionOf(), useHeimweg(), activeHeimweg(), endHeimweg(), heimwegSupported(), onHeimwegPushToken(), heimwegRefs (+14 more)
+Cohesion: 0.22
+Nodes (18): canRemind(), connectionOf(), useHeimweg(), activeHeimweg(), endHeimweg(), heimwegSupported(), onHeimwegPushToken(), heimwegRefs (+10 more)
 
 ### Community 96 - "Karte, Pläne, Konto, Suche"
 Cohesion: 0.10
 Nodes (21): Chips offer only event categories, Day row is cut mid-word behind a chevron, Display title looks washed out at the top, Empty hint is a two-line pill with weak text over the map, Karte, Pläne, Konto, Suche, Legal note: small, low contrast, bad break, "Lieber per E-Mail-Link" looks disabled, "Läuft gerade 23:00" and "Heute Abend" after midnight (+13 more)
 
-### Community 97 - "convex/flags.ts"
-Cohesion: 0.08
-Nodes (51): apply(), applyDue, cliList, cliSet, describe(), flagOn(), keyArg(), list (+43 more)
+### Community 97 - "flags/edit.tsx"
+Cohesion: 0.11
+Nodes (25): FlagRule, FlagSpec, SURFACES, FlagEditRoute(), FlagEditor(), Logged, NONE, num (+17 more)
 
 ### Community 98 - "map-style.ts"
 Cohesion: 0.13
 Nodes (18): BOLD, buildMapStyle(), byRank(), CASING, cls, fill(), ITALIC, Palette (+10 more)
 
 ### Community 99 - "useStackScreenOptions"
-Cohesion: 0.24
-Nodes (7): RedeemLayout(), AccountTabLayout(), FeedTabLayout(), MapTabLayout(), PlansTabLayout(), SearchTabLayout(), useStackScreenOptions()
+Cohesion: 0.18
+Nodes (10): 4. Client performance (React Native and web), Low, Medium, RedeemLayout(), AccountTabLayout(), FeedTabLayout(), MapTabLayout(), PlansTabLayout() (+2 more)
 
-### Community 101 - "components/hours.tsx"
-Cohesion: 0.15
-Nodes (22): clock, formatRanges(), Range, weekGroups(), hhmm(), tileIndent, HoursLookUpRow(), HoursPlace (+14 more)
+### Community 101 - "use-nudge.ts"
+Cohesion: 0.13
+Nodes (22): ASK_TRIGGERS, Counting the ask, Nudge, NudgeRoute(), WelcomeRoute(), Ask, AskThing, clearAsk() (+14 more)
 
-### Community 102 - "convex/transit.ts"
-Cohesion: 0.09
-Nodes (38): legUrl(), nextDoor(), planUrl(), publishedUntil(), unpublished(), wayWindow(), lookup(), MAX_MANY (+30 more)
+### Community 102 - "lib/walks.ts"
+Cohesion: 0.19
+Nodes (13): MAX_MANY, MAX_WALK_S, Near, NEAR_M, nearby(), oneToManyUrl(), Spot, a (+5 more)
 
 ### Community 103 - "run.sh"
 Cohesion: 0.83
@@ -784,29 +768,29 @@ Nodes (3): serve(), run.sh script, update()
 Cohesion: 0.17
 Nodes (23): coordsOf(), fold(), GAP_MS, go(), HOME, keyOf(), listOf(), PAGE (+15 more)
 
-### Community 105 - "recapCsv.ts"
-Cohesion: 0.05
-Nodes (50): DEMAND_MIN_PLANS, foundingNumber(), monthBefore(), monthOf(), PROOF_MIN_PARTNERS, Row, summarize(), weekdayOf() (+42 more)
+### Community 105 - "blob.tsx"
+Cohesion: 0.09
+Nodes (29): 5. Shared code: components, hooks, utils, live, widgets, native modules, scripts, High, Low, Nit, The blob (owner, 2026-12-10), The brand in the app (2026-11-26), Announced, ActName (+21 more)
 
 ### Community 106 - "Event and place detail, offline states"
 Cohesion: 0.10
-Nodes (21): Day strip: half a word behind the chevron, Deciding line has no price; badge spacing, Event and place detail, offline states, Filled row icons here, outlined on the detail pages, Floating back/menu buttons sit on the first row, "Folge ich" as a row title, Footer credits: three underlined lines, licence orphaned, Glass bar picks up fragments of the content behind (+13 more)
+Nodes (20): Day strip: half a word behind the chevron, Deciding line has no price; badge spacing, Event and place detail, offline states, Filled row icons here, outlined on the detail pages, Floating back/menu buttons sit on the first row, "Folge ich" as a row title, Footer credits: three underlined lines, licence orphaned, Glass bar picks up fragments of the content behind (+12 more)
 
 ### Community 108 - "flags-check.mjs"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (17): baselineOf(), baselinePath, baselineProblems(), blankComments(), dayOf(), DEFINERS, GRACE_DAYS, main() (+9 more)
 
 ### Community 109 - "lib/names.ts"
 Cohesion: 0.16
-Nodes (21): across, ALIKE, ANYWHERE, anywhere(), checkPersonName(), checkPublicName(), fold(), INNOCENT (+13 more)
+Nodes (19): across, ALIKE, ANYWHERE, anywhere(), checkPersonName(), fold(), INNOCENT, NameProblem (+11 more)
 
-### Community 110 - "round/page.tsx"
-Cohesion: 0.06
-Nodes (58): MEET_LEAD_DEFAULT, SIGNS, Brand layer: where "playful" lives, Elevation, Foundations — Tokens & Brand Layer, Icons, Shape, Spacing (+50 more)
+### Community 110 - "screens/round/edit.tsx"
+Cohesion: 0.09
+Nodes (34): ROUND_TAGS_MAX, AdminNewMailRoute(), AdminTalkRoute(), Segmented(), Stepper(), useGate(), FilterSheet(), Group() (+26 more)
 
 ### Community 111 - "convex/surprise.ts"
 Cohesion: 0.06
-Nodes (45): now, build(), out(), buildEvening(), byHours(), Evening, isPub(), Leg (+37 more)
+Nodes (45): build(), out(), buildEvening(), byHours(), Evening, isPub(), Leg, legBetween() (+37 more)
 
 ### Community 112 - "Sheets, report, Überrasch mich, Drop"
 Cohesion: 0.10
@@ -814,63 +798,63 @@ Nodes (20): About 75 pt of empty glass under "Zurücksetzen", Card gap is wider 
 
 ### Community 113 - "wallClock"
 Cohesion: 0.02
-Nodes (228): cityEvents(), find, Hit, offer, assignTowns(), CHEMNITZ_TOWNS, list, reassignTowns (+220 more)
+Nodes (258): offer, after, cleanup, dayWindow(), endOfShowing(), film, filmV, json() (+250 more)
 
-### Community 114 - "convex/pulse.ts"
-Cohesion: 0.10
-Nodes (40): bump(), count, ACTION_KEYS, ActionKey, ASK_STEPS, AskTrigger, BACK_DAYS, beatCounts() (+32 more)
+### Community 114 - "DAY"
+Cohesion: 0.09
+Nodes (44): bump(), count, last30Days(), picks, report, ACTION_KEYS, ActionKey, ASK_STEPS (+36 more)
 
 ### Community 116 - "social/index.ts"
 Cohesion: 0.11
 Nodes (12): de, en, de, en, de, en, de, en (+4 more)
 
 ### Community 117 - "redemptions.ts"
-Cohesion: 0.22
-Nodes (19): deviceStatus(), counted(), guestLimit(), tally(), activate, adminStats, anonymize, byId() (+11 more)
+Cohesion: 0.04
+Nodes (113): Leveled, membershipOf(), PARTNER_TERMS, requireRole(), ALMOST_GONE_MAX, ALMOST_GONE_SHARE, almostGone(), commitments() (+105 more)
 
-### Community 118 - "redeem.ts"
-Cohesion: 0.11
-Nodes (19): BLOCK_DAYS, BLOCK_MAX, checkId(), CLAIM_MS, DEAL_BLOCK, DealBlock, DealRules, Fix (+11 more)
+### Community 118 - "inbox/finds.tsx"
+Cohesion: 0.21
+Nodes (23): Ask(), c(), changes(), f(), factPrice(), factWhen(), field(), FoundPlace() (+15 more)
 
 ### Community 119 - "Einladungen: what a person starts themselves"
-Cohesion: 0.33
-Nodes (6): Backend, Code map, Einladungen: what a person starts themselves, Not built yet, Reports (1.74.0), What is built (slice 1, 1.51)
+Cohesion: 0.40
+Nodes (5): Backend, Code map, Einladungen: what a person starts themselves, Not built yet, Reports (1.74.0)
 
 ### Community 120 - "Filter, place sheet, place list"
-Cohesion: 0.12
-Nodes (16): A microphone for "Club", "Deal ab 4" says four of what?, Feed text sliver under the sheet, Filter, place sheet, place list, Group headers are indented 4 pt against everything else, Header "Orte, die immer gehen" wraps to two lines beside "In der Nähe", Place button icon reads as a needle, Search field is hard to see in light and has no search glyph (+8 more)
+Cohesion: 0.08
+Nodes (23): Android and web: design and UX audit, what is still open (2026-11-29), Known and not fixed, Not checked on a device yet (Android), Not covered by the audit at all, Owner decisions, A microphone for "Club", Age card: big empty band, lonely last word, "Deal ab 4" says four of what? (+15 more)
 
 ### Community 121 - "Site pages inside the app"
 Cohesion: 0.12
 Nodes (16): About goals: small icon in a big circle, items run together, About: the "why" statement is five lines of display type, Canvas stripe between the hero poster and the pink welcome card, Chairs illustration has boxy shadow plates, Footer legal links are small and close together, For-places headline: "leer." alone on its own line, Hero pill icon is a thin pin that reads as a needle, Phone mock shows the Android look inside the iOS app (+8 more)
 
 ### Community 122 - "event-map.web.tsx"
-Cohesion: 0.11
-Nodes (43): expo-maps, maplibre-gl, EventMap(), EventMap(), EventMap(), none, noop(), openCluster() (+35 more)
+Cohesion: 0.09
+Nodes (52): maplibre-gl@^6.19.0, maplibre-gl, EventMap(), AREA_ALPHA, ART, EventMap(), EventMapProps, EventMap() (+44 more)
 
-### Community 123 - "site/motion.tsx"
-Cohesion: 0.07
-Nodes (39): share(), TimeRing(), site, sitePhase, sitePhone, sitePoster, siteShell, JoinBar() (+31 more)
+### Community 123 - "announce.test.ts"
+Cohesion: 0.24
+Nodes (13): current, send, byRank(), fitsAccount(), fitsVersion(), inLang(), Input, isLive() (+5 more)
 
-### Community 124 - "Appear"
+### Community 124 - "i18n/index.ts"
 Cohesion: 0.03
-Nodes (200): perkText(), daysAhead(), AddToCalendar(), AvatarStack(), pictureFor(), Badge(), Card(), DayStrip() (+192 more)
+Nodes (226): api, perkText(), One thing, and the plan tray (1.47, 2026-12-13), expo-web-browser, react, react-native, react-native-gesture-handler, react-native-reanimated (+218 more)
 
 ### Community 125 - "env"
 Cohesion: 0.05
 Nodes (36): env, runs-on, steps, timeout-minutes, default, options, type, CONFIG (+28 more)
 
 ### Community 126 - "Lists"
-Cohesion: 0.13
-Nodes (15): A deal row has no leading on Heute but an icon everywhere else, Empty lists: `Message` in some, a grey footnote in others, Four row shapes for one event, Links as `href` in some rows, `router.push` in their neighbours, Lists, Long lists: two are paged, the rest mount everything, Members open a sheet, invites on the same page carry inline buttons, "Neu" sits in five different places, and never as a FAB (+7 more)
+Cohesion: 0.14
+Nodes (14): A deal row has no leading on Heute but an icon everywhere else, Empty lists: `Message` in some, a grey footnote in others, Four row shapes for one event, Links as `href` in some rows, `router.push` in their neighbours, Lists, Members open a sheet, invites on the same page carry inline buttons, "Neu" sits in five different places, and never as a FAB, Rows used as plain text (+6 more)
 
 ### Community 127 - "report-sheet.tsx"
-Cohesion: 0.12
-Nodes (19): checkReport(), DECIDED, EMAIL_MAX, GATHER_REASONS, NAME_MAX, NO_HOURS, NOT_HELD, NOTE_MAX (+11 more)
-
-### Community 128 - "target.ios.ts"
 Cohesion: 0.09
-Nodes (22): HeimwegLive, HeimwegLiveNative, MitdaWidgets, MitdaWidgetsNative, expo@~58.1.0, expo-widgets@~58.0.30, expo, expo-widgets (+14 more)
+Nodes (31): checkReport(), DECIDED, decisionMail(), EMAIL_MAX, GATHER_REASONS, NAME_MAX, NO_HOURS, NOT_HELD (+23 more)
+
+### Community 128 - "facts/kit.tsx"
+Cohesion: 0.18
+Nodes (20): e(), Form(), EventFacts(), CardBase, Cell, CellProps, Edit, f() (+12 more)
 
 ### Community 129 - "api-diff.test.mjs"
 Cohesion: 0.11
@@ -881,24 +865,24 @@ Cohesion: 0.13
 Nodes (8): app(), ease(), render(), sample(), scene(), spring(), track(), wrapper()
 
 ### Community 131 - "+middleware.ts"
-Cohesion: 0.22
-Nodes (14): middleware(), MOVED, sitemap(), unstable_settings, Dated, day(), liveEntries(), robotsTxt() (+6 more)
+Cohesion: 0.29
+Nodes (11): middleware(), MOVED, sitemap(), unstable_settings, Dated, day(), liveEntries(), robotsTxt() (+3 more)
 
 ### Community 132 - "lib/names.ts"
-Cohesion: 0.14
-Nodes (22): attr(), Block, BLOCK_TAGS, blocksOf(), decode(), ENTITIES, richBlocks, richFor() (+14 more)
+Cohesion: 0.07
+Nodes (49): fetch, file, senderOf(), elements(), replaceComments(), replaceElements(), attr(), Block (+41 more)
 
 ### Community 133 - "steps"
 Cohesion: 0.08
 Nodes (23): runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, jobs, check (+15 more)
 
 ### Community 134 - "feed/filters.ts"
-Cohesion: 0.04
-Nodes (104): EVENING_H, core(), localityOf(), metersApart, metersToRegion(), nearestRegion(), Point, towns (+96 more)
+Cohesion: 0.05
+Nodes (78): EVENING_H, nightDay(), 5. Choice Overload, Map, LocateButton(), NearHint(), PlacesHeader(), Floating() (+70 more)
 
 ### Community 135 - "round-live.ios.ts"
-Cohesion: 0.06
-Nodes (68): LIVE_NAME, liveEndsAt(), liveWindow(), parseRoundPush(), roundLivePayload(), RoundLiveState, safe(), state (+60 more)
+Cohesion: 0.07
+Nodes (56): LIVE_NAME, liveEndsAt(), liveWindow(), parseRoundPush(), roundLivePayload(), RoundLiveState, safe(), state (+48 more)
 
 ### Community 136 - "Brand — mitda"
 Cohesion: 0.11
@@ -906,71 +890,71 @@ Nodes (18): Accessibility labels, Address, Brand — mitda, Buttons, Category co
 
 ### Community 137 - "feed/index.tsx"
 Cohesion: 0.04
-Nodes (76): partOf(), pickStep(), FACTORS, LESS, LESS_KINDS, nearness(), NEUTRAL, PERSONAL (+68 more)
+Nodes (93): partOf(), Reason, Motion vocabulary, Suche on iOS is the one tab root not built on `TitledScreen`, Tab re-tap scrolls to the top on Entdecken only (Android, web), 7. Performance rules, Motion vocabulary, Day strip: last label is cut mid-letter under the chevron (+85 more)
 
-### Community 138 - "pageMeta"
-Cohesion: 0.15
-Nodes (22): Metadata, generateMetadata(), generateMetadata(), FilmRoute(), generateMetadata(), generateMetadata(), generateMetadata(), generateMetadata() (+14 more)
+### Community 138 - "queryClock"
+Cohesion: 0.05
+Nodes (81): Metadata, Preview pictures, Search and link previews, Shortcuts and open points, Sitemap and robots, Structured data, What is indexed, expo-server (+73 more)
 
 ### Community 139 - "Sheets, report, Überrasch mich, Drop"
 Cohesion: 0.12
 Nodes (16): Text, The check, Feed bleeds through the glass sheet as coloured blobs, Illustrations carry a flat grey shadow that looks dirty on the light canvas, Large gap between the form card and the button, then an empty lower third, "Melden" is filled and active with nothing picked, "Neu mischen" covers the next card's picture and credit, "Regionen" with one chip that is already picked (+8 more)
 
 ### Community 140 - "Entdecken (feed)"
-Cohesion: 0.15
-Nodes (13): Age card: caption beside the button, and a widow in the title, Deal lines: "1 Eintritt gratis" and a cut-off deal, Entdecken (feed), "In der Nähe" does not line up with the right edge, and squeezes the header onto two lines, Lead card title in capitals, Maroon Bar and Satir appear twice on one screen, "Morgen" empty state has no next step, Place rows are 8 pt apart, the docs say 12 (+5 more)
+Cohesion: 0.08
+Nodes (24): Age card: caption beside the button, and a widow in the title, Body text of long legal pages is full-strength ink at 17/22: dense, Copy: "(mehr)" in brackets, Deal lines: "1 Eintritt gratis" and a cut-off deal, Entdecken (feed), Illustration is small and thin for a whole-screen state, "In der Nähe" does not line up with the right edge, and squeezes the header onto two lines, iOS UI review, 2026-12-01 (+16 more)
 
-### Community 141 - "redeem.test.ts"
-Cohesion: 0.21
-Nodes (18): activated(), blockedUntil(), blockFrom(), dealCap(), holdsSpot(), nextPeriod(), periodStart(), tiers (+10 more)
+### Community 141 - "rank.ts"
+Cohesion: 0.12
+Nodes (18): Factor, FACTORS, LESS, LESS_KINDS, nearness(), NEUTRAL, PERSONAL, PICK_MIN (+10 more)
 
-### Community 142 - "board.tsx"
-Cohesion: 0.21
-Nodes (15): siteBoard, Board(), flaps(), head, line, quiet, Row(), boardList() (+7 more)
+### Community 142 - "AdminStack"
+Cohesion: 0.12
+Nodes (11): unstable_settings, unstable_settings, unstable_settings, unstable_settings, unstable_settings, AdminStack(), gapHint(), Form kit (`@/components/form`) (+3 more)
 
 ### Community 143 - "recents.ts"
 Cohesion: 0.26
 Nodes (13): device, forgetSearch(), rememberSearch(), setList(), setRecentSearches, useRecentSearches(), forget(), NO_RECENT (+5 more)
 
-### Community 144 - "v/[token].tsx"
-Cohesion: 0.24
-Nodes (12): EveningRoute(), generateMetadata(), ByCode(), generateMetadata(), loader(), planOf(), Served(), VoteRoute() (+4 more)
+### Community 144 - "admin/search.tsx"
+Cohesion: 0.21
+Nodes (11): AdminSearch(), FrameSearch(), typing(), groupHits(), Hit, hitBadge(), hitPath(), Kind (+3 more)
 
 ### Community 145 - "brand-assets.mjs"
 Cohesion: 0.12
 Nodes (9): config, { getSentryExpoConfig }, { Module }, waiting, canvas(), inner(), require, skyline (+1 more)
 
 ### Community 146 - "detail"
-Cohesion: 0.21
-Nodes (12): copiedFrom(), runsOf(), words(), ownWords(), Data, Decisions (owner, 2026-11-30), Descriptions, Imports (+4 more)
+Cohesion: 0.22
+Nodes (11): copiedFrom(), runsOf(), words(), Data, Decisions (owner, 2026-11-30), Descriptions, Imports, Review in the inbox (+3 more)
 
-### Community 147 - "lib/live.ts"
-Cohesion: 0.31
-Nodes (9): ALMOST_GONE_MAX, ALMOST_GONE_SHARE, almostGone(), CLOSING_SOON_MIN, commitments(), dealLeft(), eventPhase(), STARTING_SOON (+1 more)
+### Community 147 - "round-live-sync.tsx"
+Cohesion: 0.30
+Nodes (13): endRoundLive(), handleRoundPush(), onRoundActivityToken(), roundLiveSaved(), roundLiveShown(), roundLiveSupported(), startRoundLive(), queue (+5 more)
 
 ### Community 148 - "shake.ts"
-Cohesion: 0.28
-Nodes (10): useShake(), calm, SHAKE_FORCE, SHAKE_GAP_MS, SHAKE_JOLTS, SHAKE_REST_MS, SHAKE_WINDOW_MS, ShakeState (+2 more)
+Cohesion: 0.25
+Nodes (11): Delight moments, useShake(), calm, SHAKE_FORCE, SHAKE_GAP_MS, SHAKE_JOLTS, SHAKE_REST_MS, SHAKE_WINDOW_MS (+3 more)
 
 ### Community 149 - "plans-tab.test.ts"
-Cohesion: 0.14
-Nodes (17): 1.45 (2026-12-07), Braucht dich, Calendar, Kept until after the evening, Past, and refused, Server-rendered, escaped(), holdNeeds() (+9 more)
+Cohesion: 0.19
+Nodes (13): Link einfügen (1.45), Braucht dich, token(), escaped(), holdNeeds(), linkToken(), Need, needOf() (+5 more)
 
 ### Community 150 - "build8.py"
 Cohesion: 0.19
 Nodes (5): hand(), letters(), mark(), streak(), tile()
 
 ### Community 151 - "convex/card.tsx"
-Cohesion: 0.12
-Nodes (22): BIG, CardPlan, Crop, Deal, focus(), Item, PAGES, planCard() (+14 more)
+Cohesion: 0.10
+Nodes (26): BIG, CardPlan, Crop, Deal, focus(), Item, PAGES, photo() (+18 more)
 
 ### Community 152 - "Gemerkt, Crew, Folge ich, fallbacks, venue gate"
 Cohesion: 0.15
 Nodes (13): "Account" on one page, "Konto" on the next, Baked ground shadow of the illustrations looks dirty on the light canvas, Disabled "Liste anlegen" is hard to read, Faint lighter patch around the back button in light mode, Gemerkt, Crew, Folge ich, fallbacks, venue gate, Headline punctuation differs between the three, Page titles: "Deine Crew." has a full stop, "Gemerkt" and "Folge ich" do not, "Places", "Location", "Orte": three names for a venue (+5 more)
 
 ### Community 153 - "use-city.ts"
-Cohesion: 0.12
-Nodes (29): wasAway(), wasNear(), Client UI and hooks, Big sites, TonightHint(), initial, read(), refresh() (+21 more)
+Cohesion: 0.09
+Nodes (38): core(), localityOf(), metersApart, metersToRegion(), nearestRegion(), Point, towns, townOf() (+30 more)
 
 ### Community 154 - "updates"
 Cohesion: 0.18
@@ -980,21 +964,21 @@ Nodes (10): patterns, expo, interval, updates, directory, groups, open-pull-requ
 Cohesion: 0.33
 Nodes (5): Building and updates: no EAS, Commands, Expo has changed — do not trust your training data, Navigation & Routing, Rules
 
-### Community 156 - "brandSurface"
-Cohesion: 0.19
-Nodes (15): at(), Glyph(), HelloWordmark(), Letter, letters, muteHello(), rest(), Track (+7 more)
+### Community 156 - "finder.ts"
+Cohesion: 0.07
+Nodes (43): by(), DETAIL_SCHEMA, Element, OSM_CATEGORY, OSM_LEISURE, OVERPASS, overpass(), page() (+35 more)
 
 ### Community 157 - "Auth & Accounts"
-Cohesion: 0.06
-Nodes (32): 5. Shared code: components, hooks, utils, live, widgets, native modules, scripts, High, Medium, Nit, 0. Order, 1. What to buy, 2. Free accounts and registrations, 3. Legal (+24 more)
+Cohesion: 0.09
+Nodes (24): 0. Order, 1. What to buy, 2. Free accounts and registrations, 3. Legal, 4. Production server, 5. App and repo changes for production, 6. Store listings, 7. Content (+16 more)
 
 ### Community 158 - "WidgetStore"
 Cohesion: 0.21
 Nodes (5): Art, Card, Listed, Person, WidgetStore
 
 ### Community 159 - "android.test.ts"
-Cohesion: 0.31
-Nodes (5): de, en, read(), res(), root
+Cohesion: 0.27
+Nodes (6): brandPalette, de, en, read(), res(), root
 
 ### Community 160 - "convex/updates.ts"
 Cohesion: 0.17
@@ -1004,25 +988,29 @@ Nodes (12): buildManifest(), asset, UpdateAsset, updateResponse(), addFile, asse
 Cohesion: 0.11
 Nodes (19): scripts, android, api:check, api:save, deploy:backend, design:check, design:test, flags:check (+11 more)
 
-### Community 162 - "Venue dashboard"
-Cohesion: 0.08
-Nodes (25): A series in review or rejected never shows on Heute, "Abgelehnt" and "In Prüfung" look the same in lists, and join inverts the emphasis, Against the consumer app, Feedback, Inventory, Join ends with a toast, claim with a closing page, Link sheets are `SheetHost` with a form inside, Notes (+17 more)
+### Community 162 - "Against the consumer app"
+Cohesion: 0.40
+Nodes (5): Against the consumer app, Our two names are typed twice, People have a face in the app, none in the team list, The expander's chevron turns in the app and stands still in the dashboard, The explanatory card grid on Costs is a local card
 
 ### Community 163 - "web-server.mjs"
 Cohesion: 0.14
 Nodes (19): RFC-9110, cacheControl(), COMPRESSIBLE, etagOf(), notModified(), pickEncoding(), SECURITY_HEADERS, brotli (+11 more)
 
-### Community 165 - "RouteError"
-Cohesion: 0.08
-Nodes (29): ErrorBoundary(), generateMetadata(), ErrorBoundary(), generateMetadata(), ErrorBoundary(), ErrorBoundary(), RedeemRoute(), ErrorBoundary() (+21 more)
+### Community 164 - "COMPONENTS.md"
+Cohesion: 0.15
+Nodes (11): Layering, Look or behaviour that changed as a side effect (decide: keep or restore), Needs a look on a real device (iOS 26, an older iOS, Android, web; light and dark), Spec still ahead of the code, Tokens still missing, UI consistency: what is still open (2026-11-26), Liquid Glass rules, Material 3 Expressive rules (Android) (+3 more)
+
+### Community 165 - "convex/learn.ts"
+Cohesion: 0.22
+Nodes (12): current, fit, input, opened, reset, save, shown, shownRow (+4 more)
 
 ### Community 167 - "map-pins.ts"
-Cohesion: 0.10
-Nodes (27): AREA_ALPHA, ART, EventMapProps, mapCluster, mapQuiet, slug, selection, setPreviewHeight() (+19 more)
+Cohesion: 0.15
+Nodes (16): centreFor(), Cluster, clusterPins(), DealPlace, degPerPx(), FALLBACK_CENTER, FeedItem, FIT_MIN_M (+8 more)
 
 ### Community 168 - "manage/hours.tsx"
-Cohesion: 0.21
-Nodes (18): Hours, HoursControl(), byDate(), copyDay(), dateLabel(), datesBetween(), defaultRanges(), Exceptions (+10 more)
+Cohesion: 0.05
+Nodes (64): Hours, Range, DEMAND_MIN_PLANS, foundingNumber(), monthBefore(), monthOf(), PROOF_MIN_PARTNERS, Row (+56 more)
 
 ### Community 169 - "Architecture (proposal)"
 Cohesion: 0.20
@@ -1033,36 +1021,36 @@ Cohesion: 0.18
 Nodes (11): Create and edit of the same object differ: series has no draft, Mixed instant-save and Save button on one surface, Save button: disabled until changed, always enabled, or only there when changed, Saving, Some pages have a Cancel button, and it skips the guard, The busy label changes in the dashboard, not in sheets, The deal's on/off switch behaves in three ways, Unsaved-changes guard only on some forms (+3 more)
 
 ### Community 172 - "ref_node_fs"
-Cohesion: 0.07
-Nodes (26): AI personas (UX), Load (backend), Simulated users: AI personas and load, connect(), launchChrome(), open(), userAgent(), lock (+18 more)
+Cohesion: 0.06
+Nodes (32): { existsSync }, { join }, AI personas (UX), Load (backend), Simulated users: AI personas and load, connect(), launchChrome(), open() (+24 more)
 
 ### Community 173 - "Editors: event, deal, series"
+Cohesion: 0.07
+Nodes (29): A section's own button with its error: helper in some, hand-built in one, A sub-item is edited in place in one section and in a sheet in the next, Draft exists for events and deals, not for series, Duplicate, delete and "more" differ per object, Editors: event, deal, series, Feedback, Inventory, Join ends with a toast, claim with a closing page (+21 more)
+
+### Community 174 - "Funde — new events and places, found automatically"
+Cohesion: 0.15
+Nodes (13): Discarding a find (`finds.discard`), Duplicates (`convex/lib/match.ts`, tested), Filling in and adding by hand (`finds.saveEvent`), Funde — new events and places, found automatically, Limits and shortcuts, Merging (`convex/merge.ts`), Pictures, Places (+5 more)
+
+### Community 175 - "devDependencies"
 Cohesion: 0.13
-Nodes (15): A section's own button with its error: helper in some, hand-built in one, A sub-item is edited in place in one section and in a sheet in the next, Draft exists for events and deals, not for series, Duplicate, delete and "more" differ per object, Editors: event, deal, series, Leave guard and "Verwerfen" exist only on some editors, "Mehr Angaben" is a button that cannot be closed; the other expander is a row, One form, three save models, no visible difference (+7 more)
+Nodes (15): { defineConfig }, expoConfig, devDependencies, esbuild@^0.27.0, eslint@^9.0.0, eslint-config-expo@~58.0.4, @types/node@^26.6.10, @types/react@~19.3.0 (+7 more)
 
-### Community 174 - "The public site: start page, about, venues"
-Cohesion: 0.14
-Nodes (14): Before launch, Counting, Motion, Poster by the clock, Proof without numbers we don't have, Rules for the copy, Shortcuts and open points, The hero (+6 more)
-
-### Community 175 - "home/index.tsx"
-Cohesion: 0.22
-Nodes (17): StubTile(), useWay(), fieldValue(), fromField(), HomeSheet(), HomeStopSheet(), label(), Leave() (+9 more)
-
-### Community 176 - "reader.ts"
-Cohesion: 0.13
-Nodes (13): STYLE, EVENT_CATEGORIES, Read, BUSY_WAITS, MAX_MARKUP, Model, NAME_RULE, PAGE_NOTE (+5 more)
+### Community 176 - "lib/attest.ts"
+Cohesion: 0.24
+Nodes (11): verify, AAGUID_DEV, AAGUID_PROD, cbor(), checkPlayVerdict(), NONCE_EXT, PlayVerdict, sha256() (+3 more)
 
 ### Community 177 - "palette.ts"
-Cohesion: 0.09
-Nodes (26): Brand colors (hook-only: `useBrand()`), Color, Pairings: which colour on which, Semantic colors (static-safe), FONT_CSS, FONTS, has(), Root() (+18 more)
+Cohesion: 0.29
+Nodes (9): pairings, paletteFor(), accepted, contrast(), luminance(), over(), parse(), resolve() (+1 more)
 
-### Community 178 - "Legal pages and fallbacks"
-Cohesion: 0.17
-Nodes (12): Body text of long legal pages is full-strength ink at 17/22: dense, Copy: "(mehr)" in brackets, Illustration is small and thin for a whole-screen state, iOS UI review, 2026-12-01, Legal pages and fallbacks, Links are underlined ink, not the action colour, and the small ones are hard to hit, Low (147), Opened without content, both sheets vanish without a trace (+4 more)
+### Community 178 - "utils/guide.ts"
+Cohesion: 0.31
+Nodes (11): App, GuideCard(), GuideFan(), GuideRail(), GuideRow(), lineOf(), bandPicks(), byText() (+3 more)
 
-### Community 180 - "site/about.tsx"
-Cohesion: 0.15
-Nodes (14): CategoryFamily, siteType, column, columns, GOALS, NEVER, STOP, Art (+6 more)
+### Community 180 - "pick-image.ts"
+Cohesion: 0.21
+Nodes (10): expo-file-system@~58.0.15, expo-image-picker@~58.0.10, expo-sharing@~58.0.24, expo-file-system, expo-image-picker, expo-sharing, pickImages(), storageId() (+2 more)
 
 ### Community 181 - "Confirmations and destructive actions"
 Cohesion: 0.14
@@ -1070,31 +1058,31 @@ Nodes (14): A confirm step built by hand instead of `confirm()`, Asking before a
 
 ### Community 182 - "utils/funnel.ts"
 Cohesion: 0.10
-Nodes (41): experimentStep(), High, expo-sqlite@~58.0.18, expo-sqlite, appStore, Context, Answer, exposed() (+33 more)
+Nodes (43): experimentStep(), FlagKey, FlagValue, expo-sqlite@~58.0.18, expo-sqlite, appStore, Context, Answer (+35 more)
 
 ### Community 183 - "Flags: switches, rollouts, schedules and experiments"
-Cohesion: 0.14
-Nodes (14): 10. Decided, 1. Rules, 2. Kinds, 5.1 One query, 5.2 The snapshot, 5.3 The very first start, 5.4 On the server, 5.5 Web (+6 more)
+Cohesion: 0.13
+Nodes (15): 10. Decided, 1. Rules, 2. Kinds, 4. The rule and how it is evaluated, 5.1 One query, 5.2 The snapshot, 5.3 The very first start, 5.4 On the server (+7 more)
 
-### Community 184 - "ThemedText"
-Cohesion: 0.03
-Nodes (150): TabsLayout(), unstable_settings, AppCard(), AppInRail, keyFor(), snooze(), BrandMark(), ButtonMenu() (+142 more)
+### Community 184 - "account/index.tsx"
+Cohesion: 0.04
+Nodes (117): expo-image, AgeRoute(), BLOB, closed, Count(), CREW, Lang, BrandMark() (+109 more)
 
 ### Community 185 - "knip.json"
 Cohesion: 0.50
 Nodes (3): entry, project, $schema
 
-### Community 186 - "ListRow"
-Cohesion: 0.02
-Nodes (265): Owner decisions (2026-12-15), AdminInboxAcceptRoute(), AdminInboxRoute(), AdminInboxItemRoute(), AdminTalkRoute(), AdminLayout(), unstable_settings, AdminDropRoute() (+257 more)
+### Community 186 - "admin/index.tsx"
+Cohesion: 0.10
+Nodes (44): AdminInboxRoute(), datesOf(), Entry, inView(), setJoined(), useJoined(), venueOf(), dueIn() (+36 more)
 
 ### Community 188 - "widgets/feed.ts"
-Cohesion: 0.07
-Nodes (55): Android (built 2026-12-07, new look 2026-12-16; not yet compiled or tried on a device), Home-screen widgets, A wall of the same orange tile, Place thumbnails lose their top half in dark, pictureIndexFor(), pictures, brandArtFor(), hashString() (+47 more)
+Cohesion: 0.05
+Nodes (76): planState(), Android (built 2026-12-07, new look 2026-12-16; not yet compiled or tried on a device), Home-screen widgets, A wall of the same orange tile, Place thumbnails lose their top half in dark, 1.45 (2026-12-07), Calendar, Kept until after the evening (+68 more)
 
-### Community 189 - "error-reports.web.ts"
+### Community 189 - "Catch"
 Cohesion: 0.17
-Nodes (9): @sentry/react-native@~8.28.1, @sentry/react-native, errorOptions, early, hold(), reportError(), Sentry, withErrorReports (+1 more)
+Nodes (8): 1. The rule: compatible backend, deployed first, 2. Minimum version: the update screen, 3. Updates and store builds, without Expo's services, 4. Version numbers (semver), 5. The API check, Releases and older app builds, Catch, UpdateGate()
 
 ### Community 190 - "Presentation: sheet, page or modal"
 Cohesion: 0.15
@@ -1112,9 +1100,9 @@ Nodes (14): 20. The same "Zurückgeben" asks for its reason in two different she
 Cohesion: 0.13
 Nodes (15): Buttons and actions, Closing the redeem flow looks different in every state, Destructive actions differ in variant, icon, alignment and colour, Editing in place on the list page, on its own surface everywhere else, Icon-only buttons draw their glyph at two sizes, Leaving something is accent, grey or red, On/off toggles show "on" in four ways, Sharing a page link uses four controls (+7 more)
 
-### Community 194 - "nudge.ts"
-Cohesion: 0.18
-Nodes (13): ASK_TRIGGERS, generateMetadata(), NudgeRoute(), generateMetadata(), WelcomeRoute(), clearAsk(), Nudge(), saveNudgeState() (+5 more)
+### Community 194 - "drop-english.ts"
+Cohesion: 0.27
+Nodes (9): enArg(), EnEdits, englishShown(), keyOf(), NO_EDITS, Pick, Stored, a (+1 more)
 
 ### Community 195 - "env"
 Cohesion: 0.14
@@ -1129,64 +1117,64 @@ Cohesion: 0.25
 Nodes (6): ActionCtx, DatabaseReader, DatabaseWriter, Env, MutationCtx, QueryCtx
 
 ### Community 198 - "Entdecken (feed)"
-Cohesion: 0.17
-Nodes (12): Content reads through the gaps and the glass of the pinned bar, Day strip is 4 pt lower than the round buttons, "Diese Orte gehen trotzdem." points at the age card, not at places, Entdecken (feed), "Heute Nacht" next to "Heute" is confusing, and the long label leaves only 2.5 days visible, "Keine Lust zu suchen?" row: tiny grey icon, wrong column, same glyph as the tab, Light: the bed illustration has a grey slab behind it, "Orte, die immer gehen" lists places that are "Heute geschlossen" (+4 more)
+Cohesion: 0.15
+Nodes (13): Content reads through the gaps and the glass of the pinned bar, Day strip is 4 pt lower than the round buttons, "Diese Orte gehen trotzdem." points at the age card, not at places, Entdecken (feed), "Heute Nacht" next to "Heute" is confusing, and the long label leaves only 2.5 days visible, "Keine Lust zu suchen?" row: tiny grey icon, wrong column, same glyph as the tab, Light: the bed illustration has a grey slab behind it, "Orte, die immer gehen" lists places that are "Heute geschlossen" (+5 more)
 
 ### Community 199 - "screens/legal/index.tsx"
-Cohesion: 0.06
-Nodes (38): Android and web: design and UX audit, what is still open (2026-11-29), Known and not fixed, Not checked on a device yet (Android), Not covered by the audit at all, Owner decisions, Age card: big empty band, lonely last word, CrewJoinRoute(), generateMetadata() (+30 more)
+Cohesion: 0.16
+Nodes (17): Block, cite(), CREDITS, IMPRINT, ImprintScreen(), LegalPage(), LINKED, LINKS (+9 more)
 
-### Community 200 - "AdminStack"
-Cohesion: 0.12
-Nodes (11): unstable_settings, unstable_settings, unstable_settings, unstable_settings, unstable_settings, AdminStack(), gapHint(), Form kit (`@/components/form`) (+3 more)
+### Community 200 - "+html.tsx"
+Cohesion: 0.33
+Nodes (5): FONT_CSS, FONTS, has(), Root(), SITE_LD
 
-### Community 201 - "surprise/index.tsx"
-Cohesion: 0.04
-Nodes (78): nightDay(), LatLng, LegAnswer, Mode, WayAnswer, Day strip: last label is cut mid-letter under the chevron, DayStrip(), ColumnRail() (+70 more)
+### Community 201 - "Button"
+Cohesion: 0.03
+Nodes (149): isTonight(), Building blocks, Removing and confirming, Inventory, Offline-after-8-s state exists on four screens only, Sharing the place's page is two hand-wired rows, Component map, Owner decisions (2026-12-17, guest side) (+141 more)
 
-### Community 202 - "facts/event.tsx"
-Cohesion: 0.13
-Nodes (14): EVENT_FACTS, EventFact, Args, EventTileState, FACTS, one(), Picked, Price (+6 more)
+### Community 202 - "lib/program.ts"
+Cohesion: 0.29
+Nodes (6): groupProgram(), isLive(), ProgramDay, Slot, slotEnd(), slots
 
-### Community 203 - "Transit — "Wie komm ich heim?""
-Cohesion: 0.14
-Nodes (14): endLive, liveIos(), liveActivityPayload(), Arrival nudge: "Gut heimgekommen?", Caching and ids, Data, Failure behaviour, First release (+6 more)
+### Community 203 - "transit.test.ts"
+Cohesion: 0.10
+Nodes (25): clockAt(), direct(), Itinerary, nightEnd(), pickWay(), AFTER, at(), NIGHT (+17 more)
 
 ### Community 204 - "Outreach: winning Places before launch"
 Cohesion: 0.22
 Nodes (9): Backend, Limits, Mail from Akquise (owner, 2026-12-21, after the check above), Outreach: winning Places before launch, Owner decisions (2026-12-21), The admin: Akquise, The page: `mitda.de/claim/<code>`, The words (German, as built) (+1 more)
 
-### Community 205 - "@convex-dev/auth"
-Cohesion: 0.17
-Nodes (11): app, @convex-dev/auth@^2.1.0, @convex-dev/auth, BlockedRoute(), generateMetadata(), generateMetadata(), SetupRoute(), SetupGate() (+3 more)
+### Community 205 - "Behavioural psychology audit (2026-12-10)"
+Cohesion: 0.22
+Nodes (9): 1. Goal-Gradient, 3. Labor Illusion, 4. Von Restorff, 6. Other principles, Already right (keep, and reuse), Behavioural psychology audit (2026-12-10), Not checked, Order (+1 more)
 
 ### Community 206 - "Part 1 — Admin: lists, filters, search, paging, states"
 Cohesion: 0.17
 Nodes (12): 11. Search field position and presence, 12. "Nothing found" has a reset action in some lists only, 13. Row count and "capped" footers, 14. List rows: `ItemRow`, tiles, cards and one hand-built row, 15. Detail loading skeleton: `PageSkeleton` vs `ListSkeleton`, 16. Not-found: the label of the way back, 17. Date and time are formatted seven ways in the admin area, 18. The empty state of Links repeats the page title (+4 more)
 
 ### Community 207 - "Motion & Haptics"
-Cohesion: 0.17
-Nodes (12): 1. Should it animate?, 2. Tokens, 3. Transitions, 4. Press & gesture feedback, 5. Haptics, 6. Reduced motion & accessibility, Delight moments, Motion & Haptics (+4 more)
+Cohesion: 0.20
+Nodes (10): 1. Should it animate?, 2. Tokens, 3. Transitions, 4. Press & gesture feedback, 6. Reduced motion & accessibility, Motion & Haptics, Springs (Reanimated `withSpring` configs), Symbol effects (+2 more)
 
 ### Community 208 - "with"
 Cohesion: 0.17
 Nodes (12): with, cache, distribution, java-version, name, node-version, packageName, path (+4 more)
 
-### Community 209 - "FactCells"
-Cohesion: 0.21
-Nodes (15): FactRoute(), e(), FactEditor(), Form(), EventFactEditor(), EventFacts(), Cell, f() (+7 more)
+### Community 209 - "Titles: bar or content"
+Cohesion: 0.10
+Nodes (20): A page opened from outside its tab: the way up is labelled differently, `AdminScreen`'s own doc says only the inbox uses `hero`, Zahlen uses it too, Consumer pages built without `Page`, Dashboard routes are never registered, consumer routes all are, Guest's Konto title has no full stop, every other tab title has one, Header items, "Heute" shows a bar title and a display title at the same time, iOS search: the system field in the app, our own field in the admin area (+12 more)
 
 ### Community 210 - "Design System — Index & Rules"
-Cohesion: 0.13
-Nodes (15): Design System — Index & Rules, Named anti-patterns (reject in review), Owner decisions (2026-11-25), Owner decisions (2026-11-26), Owner decisions (2026-11-27), Owner decisions (2026-12-07), Owner decisions (2026-12-08), Owner decisions (2026-12-09) (+7 more)
+Cohesion: 0.14
+Nodes (14): Design System — Index & Rules, Named anti-patterns (reject in review), Owner decisions (2026-11-25), Owner decisions (2026-11-26), Owner decisions (2026-11-27), Owner decisions (2026-12-07), Owner decisions (2026-12-08), Owner decisions (2026-12-09) (+6 more)
 
 ### Community 211 - "Admin area v3: inbox, venues, conversations"
 Cohesion: 0.15
 Nodes (13): Admin area v3: inbox, venues, conversations, As built (2026-11-29), Code map, Conversations, Data, Digest, Inbox, Known limits (+5 more)
 
 ### Community 212 - "Rules across screens"
-Cohesion: 0.22
-Nodes (9): Actions, Asking for sign-in, Forms and saving, One control per kind of choice, One entity, one shape, Removing and confirming, Rows and icons, Rules across screens (+1 more)
+Cohesion: 0.20
+Nodes (10): Asking for sign-in, Components — one of each, Forms and saving, Native adoptions (iOS), One control per kind of choice, One entity, one shape, Rows and icons, Rules across screens (+2 more)
 
 ### Community 213 - "Hype: social proof without numbers"
 Cohesion: 0.17
@@ -1200,33 +1188,33 @@ Nodes (16): A sheet opened without its data answers in five ways, A step that "j
 Cohesion: 0.09
 Nodes (22): A yes/no is chips in the hours editor, a switch elsewhere, Bare `TextInput` outside the shared fields, Editors appended in place instead of on their own surface, Editors: where and with what, Feedback wording, Inventory: destructive actions, Inventory: sheets, Long-press menu on feed cards, not on the plan card (+14 more)
 
-### Community 216 - "structured-data.ts"
-Cohesion: 0.12
-Nodes (28): SOCIALS, Preview pictures, Search and link previews, Shortcuts and open points, Sitemap and robots, Structured data, What is indexed, address() (+20 more)
+### Community 216 - "rails.ts"
+Cohesion: 0.29
+Nodes (4): FREE_MIN, frontRails(), RAIL_MIN, Row
 
-### Community 217 - "Part 1 — Admin: lists, filters, search, paging, states"
-Cohesion: 0.06
-Nodes (33): 1. Two of five admin tab roots have a display title, three have a bar title, 2. "Neue Mail" and the search page have no search button, the doc says every admin screen has one, 33. Forms inside the in-screen `BottomSheet`, against its own usage card, 34. The flag editor is the only editor on a root modal route, 35. One-choice sheets: tap saves in one, a button saves in the other, 36. The primary button of an admin sheet: icon or not, own busy label or not, 37. "···" menus are bottom sheets with rows, not native menus, 38. A row that opens a sheet ends in three different glyphs (+25 more)
+### Community 217 - "Admin, entry and account flows, public web, platform parity"
+Cohesion: 0.08
+Nodes (26): 1. Two of five admin tab roots have a display title, three have a bar title, 2. "Neue Mail" and the search page have no search button, the doc says every admin screen has one, 33. Forms inside the in-screen `BottomSheet`, against its own usage card, 34. The flag editor is the only editor on a root modal route, 35. One-choice sheets: tap saves in one, a button saves in the other, 36. The primary button of an admin sheet: icon or not, own busy label or not, 37. "···" menus are bottom sheets with rows, not native menus, 38. A row that opens a sheet ends in three different glyphs (+18 more)
 
-### Community 218 - "lib/journey.ts"
-Cohesion: 0.24
-Nodes (9): profileDone(), Stage, stageOf(), STAGES, base, full, Venue, Gap (+1 more)
+### Community 218 - "Foundations — Tokens & Brand Layer"
+Cohesion: 0.11
+Nodes (19): Brand colors (hook-only: `useBrand()`), Brand display font, Brand layer: where "playful" lives, Color, Elevation, Foundations — Tokens & Brand Layer, Icons, Imagery (+11 more)
 
 ### Community 219 - "formatTime"
-Cohesion: 0.09
-Nodes (43): 4. Client performance (React Native and web), Low, Medium, expo-web-browser, useLargeText(), Rail(), filmPoster, FILM (+35 more)
+Cohesion: 0.06
+Nodes (68): daysAhead(), A reload fades through on two lists, snaps or keeps old rows on the rest, Four different ways to go from skeleton to content, Nochmal?, KinoEveningRoute(), ShareRoute(), DayStrip(), useFadeThrough() (+60 more)
 
-### Community 220 - "lib/transit.ts"
-Cohesion: 0.09
-Nodes (33): BOX, clockAt(), connection(), direct(), geocodeUrl(), GeoHit, inArea(), Itinerary (+25 more)
+### Community 220 - "convex/transit.ts"
+Cohesion: 0.14
+Nodes (30): ask(), round3(), start, geocodeUrl(), GeoHit, inArea(), legUrl(), nextDoor() (+22 more)
 
 ### Community 222 - "lib/story.ts"
-Cohesion: 0.21
-Nodes (10): photo(), story, seatsWord(), StoryCopy, storyCopy(), StoryEvent, StoryRound, deal (+2 more)
+Cohesion: 0.27
+Nodes (10): missingFor(), seatsWord(), StoryCopy, storyCopy(), StoryEvent, StoryRound, deal, event (+2 more)
 
-### Community 223 - "status.ts"
-Cohesion: 0.18
-Nodes (12): Filter, JOURNEY, JourneyKey, marks(), PlaceBrief, reachOf(), Reviewable, Step (+4 more)
+### Community 223 - "step.tsx"
+Cohesion: 0.12
+Nodes (24): byMove(), Filter, JOURNEY, JourneyKey, marks(), nextStep(), PlaceBrief, reachOf() (+16 more)
 
 ### Community 224 - "android"
 Cohesion: 0.20
@@ -1236,41 +1224,41 @@ Nodes (10): backgroundColor, backgroundImage, foregroundImage, monochromeImage, 
 Cohesion: 0.33
 Nodes (6): Left, 4. Manage, site, legal, desk, routes, High, Low, Medium, Nit
 
-### Community 226 - "extract.test.ts"
-Cohesion: 0.23
-Nodes (10): by(), detail, website, detailFacts(), isIcal(), listsEvents(), pageText(), uniqueFacts() (+2 more)
+### Community 226 - "Legal texts"
+Cohesion: 0.20
+Nodes (10): Accepting the terms, Bildfreigabe (for venues that are not partners), Consent to changed terms, Decisions (owner, 2026-11-26), Fees for places (draft), Legal texts, Open before launch, Picture rights (owner, 2026-12-02) (+2 more)
 
-### Community 227 - "Building blocks and layout (consumer app)"
-Cohesion: 0.07
-Nodes (28): A place's price level is shown on its page but hidden on its card, A rail card rebuilt by hand, A scrolling control row without the "more this way" hint, An editorial header used as a sentence per card, Bare grey text where a message is the rule, Building blocks and layout (consumer app), Card long-press menu: icons on iOS, none on Android, no menu on web, Cards (+20 more)
+### Community 227 - "Haptics"
+Cohesion: 0.29
+Nodes (7): A row that only switches the view fires a haptic; rows that navigate do not, A switch: no caller haptic, a non-iOS haptic, or always a haptic, Copy without a haptic in one place, Haptics, "Removed" fires `select` in some places and `success` in others, Success haptic fired before the outcome is known, Swiping a tray row off gives no haptic, its button and every other swipe do
 
-### Community 228 - "lib/sign.ts"
-Cohesion: 0.27
-Nodes (11): daySign(), hmac(), liveCode(), SIGN_COLORS, SignColor, TICK_MS, tickSlot(), WORDS (+3 more)
+### Community 228 - "Ranking: what gets to whom"
+Cohesion: 0.29
+Nodes (7): Admin, Measuring it, Not built yet, Places (1.62), Ranking: what gets to whom, Search, Where it runs
 
 ### Community 229 - "Rows and lists"
 Cohesion: 0.18
 Nodes (11): An event as a list row has four shapes, Chevron on rows that act in place, Hand-built rows where `ListRow` is the rule, Mixed leading inside one group shifts the text column, "Open a round" is a row in one state and a text button in the next, Removing an entry from your own list has five affordances, Rows and lists, Rows with two or three actions (+3 more)
 
-### Community 230 - "Settings and sign-in"
-Cohesion: 0.33
-Nodes (6): Hand appears twice within 120 pt, "Monat" / "Jahr" as wheel entries between real values, No visible action, Separators start at the icon, not at the text, Settings and sign-in, The switch is system green
+### Community 230 - "@convex-dev/auth"
+Cohesion: 0.40
+Nodes (3): app, @convex-dev/auth@^2.1.0, @convex-dev/auth
 
-### Community 231 - "guest.ts"
-Cohesion: 0.09
-Nodes (26): expo-secure-store@~58.0.3, expo-secure-store, device, device, landedOf(), rememberOpen(), seenOpen(), Birth (+18 more)
+### Community 231 - "nearest"
+Cohesion: 0.50
+Nodes (5): byRegion(), embed(), report, sweep, nearest()
 
 ### Community 232 - "VenueStack"
 Cohesion: 0.21
 Nodes (9): unstable_settings, VenueMessagesLayout(), unstable_settings, VenuePlaceLayout(), unstable_settings, VenueProgramLayout(), unstable_settings, VenueTodayLayout() (+1 more)
 
 ### Community 233 - "Copy, terminology and formatting"
-Cohesion: 0.14
-Nodes (14): Accessibility labels, Address and gendering, Buttons and repeated strings, Copy, terminology and formatting, F21. Venues are addressed as Sie, du and ihr, F23. Three gendering styles, F24. Imperatives: short form and long form mixed, F39. The contact address is typed in several places (+6 more)
+Cohesion: 0.10
+Nodes (21): Accessibility labels, Address and gendering, Buttons and repeated strings, Conflicts settled, Copy, terminology and formatting, Decisions, each with a recommendation, F21. Venues are addressed as Sie, du and ihr, F23. Three gendering styles (+13 more)
 
-### Community 234 - "way-home.test.ts"
-Cohesion: 0.23
-Nodes (9): Connection, HomeAnswer, SwipeAway(), leave(), HomeCheck, homeCheck(), LEAVE_BUFFER_MS, last (+1 more)
+### Community 234 - "lib/transit.ts"
+Cohesion: 0.10
+Nodes (23): BOX, Connection, connection(), Leg, LegAnswer, MAX_DIRECT_S, MAX_TRIP_MS, NEXT_DOOR_M (+15 more)
 
 ### Community 235 - "Error reports (GlitchTip)"
 Cohesion: 0.40
@@ -1281,24 +1269,24 @@ Cohesion: 0.29
 Nodes (5): save(), svg(), word(), wordmark(), ymax()
 
 ### Community 237 - "Titles: bar or content"
-Cohesion: 0.06
-Nodes (34): A page opened from outside its tab: the way up is labelled differently, A sheet's route title and its heading match on some sheets and differ on most, `AdminScreen`'s own doc says only the inbox uses `hero`, Zahlen uses it too, Back and dead ends, Consumer pages built without `Page`, Dashboard routes are never registered, consumer routes all are, Each tab set builds its per-tab stack differently, Guest's Konto title has no full stop, every other tab title has one (+26 more)
+Cohesion: 0.13
+Nodes (15): A sheet's route title and its heading match on some sheets and differ on most, Back and dead ends, Each tab set builds its per-tab stack differently, Inventory, Navigation, titles and presentation, Only seven routes have their own error boundary, Some "back" calls are guarded for deep links, others are not, Tab icons: theme tokens in the admin tabs, literal names in the other two (+7 more)
 
-### Community 238 - "drop-english.ts"
-Cohesion: 0.27
-Nodes (9): enArg(), EnEdits, englishShown(), keyOf(), NO_EDITS, Pick, Stored, a (+1 more)
+### Community 238 - "dataModel.d.ts"
+Cohesion: 0.40
+Nodes (4): DataModel, Doc, Id, TableNames
 
 ### Community 239 - "States, feedback, haptics and motion"
-Cohesion: 0.05
-Nodes (37): A declined join request gets no feedback, an accepted one a toast, A failed way-home search shows "no results", A refused notification permission is answered five ways, A row that only switches the view fires a haptic; rows that navigate do not, A switch: no caller haptic, a non-iOS haptic, or always a haptic, Accepting an invite: toast on one page, none on the other, Arrive: Konto's stagger ignores tab focus and covers only two blocks, Busy label: dashboard forms change the words, the consumer app does not (+29 more)
+Cohesion: 0.07
+Nodes (28): A failed way-home search shows "no results", A late cell is left out instead of keeping its room, A refused notification permission is answered five ways, Arrive: Konto's stagger ignores tab focus and covers only two blocks, Busy label: dashboard forms change the words, the consumer app does not, Busy state and double-tap protection, Empty states, Empty states with a next step vs without (+20 more)
 
-### Community 240 - "thread/model.ts"
-Cohesion: 0.24
-Nodes (11): stamp(), About, ABOUT_KINDS, aboutPath(), byDay(), dayName(), mergeMessages(), one() (+3 more)
+### Community 240 - "Numbers: how many use mitda, who is online, what they do"
+Cohesion: 0.40
+Nodes (5): Limits, known, Numbers: how many use mitda, who is online, what they do, The beat: one row per install, The page, What people make
 
 ### Community 241 - "convex/visits.ts"
-Cohesion: 0.05
-Nodes (100): noteMates(), addDays(), fromDay(), isDate(), isTime, nthWeekday(), occurrences(), Rule (+92 more)
+Cohesion: 0.08
+Nodes (62): noteMates(), deal(), checkProgram(), endOf(), askable(), asks(), AWAY_M, awayWindow() (+54 more)
 
 ### Community 242 - "ios"
 Cohesion: 0.29
@@ -1308,125 +1296,105 @@ Nodes (7): com.apple.developer.devicecheck.appattest-environment, ios, associate
 Cohesion: 0.25
 Nodes (8): Bottom room under the last row has three formulas, Floating primary on the surprise page is not the platform's floating control, Gap between stacked event cards differs per page, Pushed pages are built three ways, Screen containers and page layout, Side padding of full-screen canvas pages differs from every other page, The same primary action is pinned on one tab and in the scroll on another, Two ways to blank the bar title on a message screen
 
-### Community 244 - "Icons"
-Cohesion: 0.25
-Nodes (8): `calendar` stands for three things, `crew` is used for the crew, an organizer and a head count, Icons, One illustration for two unrelated states, "Open in the maps app" has three glyphs, and `map` means two things, Raw outline SF Symbols in card menus, "Remove from the plan" has four glyphs, The same sheet is reached through two glyphs and two names
+### Community 244 - "Building blocks and layout (consumer app)"
+Cohesion: 0.06
+Nodes (35): A place's price level is shown on its page but hidden on its card, A rail card rebuilt by hand, A scrolling control row without the "more this way" hint, An editorial header used as a sentence per card, Bare grey text where a message is the rule, Building blocks and layout (consumer app), `calendar` stands for three things, Card long-press menu: icons on iOS, none on Android, no menu on web (+27 more)
 
 ### Community 245 - "Social"
 Cohesion: 0.25
 Nodes (8): Code, Data, Look, Open, Sign-ups (conversion), Social, The six features, Where it lives (grouping)
 
-### Community 247 - "Security, fraud and abuse"
-Cohesion: 0.17
-Nodes (12): dealBlock(), locationVerdict(), nearVenue(), Redemption (claim, then activate in front of staff), Age pools, Attestation (App Attest / Play Integrity), Deals, Fraud alerts (admins only) (+4 more)
+### Community 247 - "Success feedback"
+Cohesion: 0.25
+Nodes (8): A declined join request gets no feedback, an accepted one a toast, Accepting an invite: toast on one page, none on the other, "Copied" as a toast everywhere, as a sheet note in one sheet, and a toast under another sheet, Done page after a one-step form, Leaving a plan asks, leaving a round does not, Removals: confirm, undo, or neither, without a pattern, Saving in a sheet: some confirm with a toast, some only close, Success feedback
 
-### Community 248 - "lib/again.ts"
-Cohesion: 0.13
-Nodes (22): again(), AHEAD, Candidate, Liked, LikedPlace, MAX, night(), Option (+14 more)
+### Community 248 - "again.test.ts"
+Cohesion: 0.22
+Nodes (9): Candidate, Liked, at(), evenings, event(), ids(), now, quiz (+1 more)
 
-### Community 249 - "socials.ts"
-Cohesion: 0.52
-Nodes (5): hostOf(), Platform, platformOf(), PLATFORMS, siteName()
+### Community 249 - "place-link/index.tsx"
+Cohesion: 0.11
+Nodes (29): softTone(), hostOf(), Platform, platformOf(), PLATFORMS, siteName(), Counting, Data (+21 more)
 
-### Community 250 - "Legal texts"
-Cohesion: 0.09
-Nodes (23): decisionMail(), Accepting the terms, Bildfreigabe (for venues that are not partners), Consent to changed terms, Decisions (owner, 2026-11-26), Fees for places (draft), Legal texts, Open before launch (+15 more)
+### Community 250 - "ManageDeal"
+Cohesion: 0.60
+Nodes (3): ManageDealRoute(), ManageDealNewRoute(), ManageDeal()
 
 ### Community 251 - "app/_layout.tsx"
-Cohesion: 0.08
-Nodes (30): Three ways to blank a bar title, Counting the ask, Nudge, 2. Minimum version: the update screen, linkPage, RootLayout(), unstable_settings, ClaimGuestVotes() (+22 more)
-
-### Community 252 - "useOffline"
-Cohesion: 0.09
-Nodes (31): Components — one of each, Feedback: one rule per outcome, Motion vocabulary, Native adoptions (iOS), Sheet, A late cell is left out instead of keeping its room, A reload fades through on two lists, snaps or keeps old rows on the rest, Four different ways to go from skeleton to content (+23 more)
+Cohesion: 0.07
+Nodes (27): Three ways to blank a bar title, Quick actions (built 2026-11-27), @sentry/react-native@~8.28.1, @sentry/react-native, ErrorBoundary(), linkPage, unstable_settings, DocumentTitle() (+19 more)
 
 ### Community 253 - "facts/model.ts"
-Cohesion: 0.30
-Nodes (10): A rejected item offers its fix differently per object, clip(), EVENT_KEYS, factHref(), host(), isWide(), missingFacts(), PLACE_KEYS (+2 more)
+Cohesion: 0.27
+Nodes (9): EVENT_FACTS, EventFact, PLACE_FACTS, PlaceFact, EVENT_KEYS, host(), PLACE_KEYS, programShort() (+1 more)
 
 ### Community 254 - "Usage cards: which component, when"
-Cohesion: 0.07
-Nodes (84): EventCard, PlaceCard, Low, Building blocks, Usage cards: which component, when, 2. Peak-End, AboutText(), descriptionFor() (+76 more)
+Cohesion: 0.09
+Nodes (64): MEET_MIN_AGE, Screens, Usage cards: which component, when, AboutText(), descriptionFor(), DealBox(), ActionBar(), CancelledLine() (+56 more)
 
 ### Community 255 - "extra"
 Cohesion: 0.33
 Nodes (6): web, projectId, extra, eas, router, asyncRoutes
 
-### Community 256 - "Legal pages and fallbacks"
-Cohesion: 0.25
-Nodes (8): "Danke an" is a dangling title, and "Stand: November 2026" under it reads oddly, Display title has three different sizes across the five legal pages, Grey box behind the bed illustration in light mode, Legal pages and fallbacks, Privacy text describes a proxy in front of the server, Section headings barely stand out from the body, "§" stranded at a line end, separated from its number, The one action is a quiet grey button
+### Community 256 - "Medium (113)"
+Cohesion: 0.14
+Nodes (14): "Bald als App", waitlist and "Hol dir mitda" shown to someone who is in the app, "Danke an" is a dangling title, and "Stand: November 2026" under it reads oddly, Display headlines: word spaces collapse ("Abendin", "Chemnitzist", "nichttot", "Holdir"), Display title has three different sizes across the five legal pages, Grey box behind the bed illustration in light mode, Legal pages and fallbacks, Medium (113), "Place eintragen" button stops 10 pt short of the column edge (+6 more)
 
 ### Community 257 - "version-check.mjs"
 Cohesion: 0.50
 Nodes (6): git(), isSemver(), main(), SHIPS, ships(), versionOf()
 
-### Community 258 - "Legal pages and fallbacks"
-Cohesion: 0.33
-Nodes (6): Back button and "Zur Startseite" do the same thing here, Credits page: half the screen empty, and it is the one legal page that could carry some brand, Legal pages and fallbacks, No bar title after the display title has scrolled away, Sentences starting with lowercase "mitda", Title is a plain 17 pt headline; the block sits slightly high
-
-### Community 259 - "pageMarkup"
+### Community 258 - "picks.ts"
 Cohesion: 0.31
-Nodes (10): fetch, attr(), pageMarkup(), unscripted(), untagged(), elements(), replaceComments(), replaceElements() (+2 more)
+Nodes (8): PICK_KINDS, PICK_STEPS, PickKind, pickReport(), pickStep(), Pick counts, trackPickOpen(), trackPicksShown()
+
+### Community 259 - "convex/threads.ts"
+Cohesion: 0.03
+Nodes (161): approveRequest, dealOut(), eventOut(), hide, hideItem(), moveThread(), nameOf(), placeChangeOut() (+153 more)
 
 ### Community 260 - "store-review.ts"
-Cohesion: 0.12
-Nodes (26): Konto, Not built, Points per install, Replying to reviews, Store reviews, The system sheet only, When the sheet is asked for, expo-constants@~58.0.16 (+18 more)
+Cohesion: 0.15
+Nodes (24): saidHome(), shareHome(), useSayHome(), HomeNudge(), listeners, Plan, read(), subscribe() (+16 more)
 
 ### Community 261 - "theme.ts"
-Cohesion: 0.02
-Nodes (261): ScrollEdge(), TabBarGuide(), TabBarShape, expo-glass-effect, expo-image, expo-router, @expo/ui, react (+253 more)
+Cohesion: 0.03
+Nodes (106): expo-symbols, @expo/ui, Entry, ButtonMenu(), ButtonMenuItem, ButtonMenuProps, ButtonMenu(), ChipProps (+98 more)
 
 ### Community 262 - "lib/facts.ts"
-Cohesion: 0.07
-Nodes (29): canon(), EVENT_FIELDS, EventRow, expectOf(), FactInfo, FactSaid, FactState, ImageForm (+21 more)
+Cohesion: 0.08
+Nodes (32): canon(), cell(), EVENT_FIELDS, eventFacts(), EventRow, FactInfo, FactSaid, FactState (+24 more)
 
-### Community 263 - "deal-live-sync.tsx"
-Cohesion: 0.17
-Nodes (21): Build mode, MVP: baseline, MVP: Live Activities (iOS) / Live Updates (Android), Permissions etiquette, Post-MVP (documented, not built), Quick actions (built 2026-11-27), System Integration, dealLiveState() (+13 more)
-
-### Community 264 - "Releases and older app builds"
-Cohesion: 0.40
-Nodes (5): 1. The rule: compatible backend, deployed first, 3. Updates and store builds, without Expo's services, 4. Version numbers (semver), 5. The API check, Releases and older app builds
+### Community 263 - "components/hours.tsx"
+Cohesion: 0.11
+Nodes (30): EventCard, PlaceCard, isUnset(), weekGroups(), CLOSING_SOON_MIN, 0. Start here, 3. Guest screens, `src/screens/` (without manage, site, legal, desk), Code audit — 2026-12-21 (+22 more)
 
 ### Community 265 - "ref_node_assert"
 Cohesion: 0.04
-Nodes (46): alg, b64url(), good, now, setup(), appReturnUrl(), known, T (+38 more)
+Nodes (45): alg, b64url(), good, now, setup(), appReturnUrl(), known, T (+37 more)
 
 ### Community 266 - "ChatCard"
-Cohesion: 0.36
-Nodes (10): ChatCard(), dayOf(), DealMark(), ground(), Lead(), leadWidth(), LinkCard(), stopsOf() (+2 more)
-
-### Community 267 - "photo-fit.ts"
-Cohesion: 0.31
-Nodes (8): Imagery, Widgets, fitsWhole(), GOOD_IMAGE_SIDE, imageQuality(), MIN_IMAGE_SIDE, placement(), showsWhole()
+Cohesion: 0.46
+Nodes (8): ChatCard(), dayOf(), DealMark(), ground(), Lead(), leadWidth(), LinkCard(), stopsOf()
 
 ### Community 268 - "autolinking"
 Cohesion: 0.33
 Nodes (6): exclude, android, ios, expo, autolinking, exclude
 
-### Community 269 - "hits.ts"
-Cohesion: 0.29
-Nodes (7): groupHits(), Hit, hitBadge(), hitPath(), Kind, KIND_ICON, KINDS
-
-### Community 270 - "age.tsx"
-Cohesion: 0.25
-Nodes (6): AgeRoute(), generateMetadata(), ShareRoute(), AGE_FROM, AgeFrom, ShareSheet()
-
-### Community 271 - "site/get.tsx"
-Cohesion: 0.25
-Nodes (14): openStore(), Get(), launched, planToken(), platformOf(), referrerPlan(), StorePlatform, storeUrlFor() (+6 more)
+### Community 271 - "own-store.ts"
+Cohesion: 0.19
+Nodes (13): Konto, Not built, Points per install, Replying to reviews, Store reviews, The system sheet only, When the sheet is asked for, StorePlatform (+5 more)
 
 ### Community 272 - "Error and not-found states"
-Cohesion: 0.22
-Nodes (9): An error line placed by hand in a sheet instead of the sheet's `status`, Consumer and dashboard error screens differ in title, body and retry label, Error and not-found states, Error-as-toast is wired four different ways, Failed mutations that are swallowed with no feedback, "Gone" inside a sheet: three sheets give a way on, one gives nothing, "Leaving" a deleted entry: skeleton on two pages, old content on a third, Not-found for one entry is solved six ways (+1 more)
+Cohesion: 0.25
+Nodes (8): An error line placed by hand in a sheet instead of the sheet's `status`, Consumer and dashboard error screens differ in title, body and retry label, Error and not-found states, Failed mutations that are swallowed with no feedback, "Gone" inside a sheet: three sheets give a way on, one gives nothing, "Leaving" a deleted entry: skeleton on two pages, old content on a third, Not-found for one entry is solved six ways, Route error boundaries: some routes have one, comparable ones do not
 
 ### Community 273 - "Conversion: from the vote link to the app"
-Cohesion: 0.22
-Nodes (9): After the answer: the offer, Android: the plan rides through Play, Conversion: from the vote link to the app, Funnel, `/get`: the smart link, Link einfügen (1.45), Link preview and smart banner, Store links: two env vars (+1 more)
+Cohesion: 0.29
+Nodes (7): After the answer: the offer, Conversion: from the vote link to the app, Funnel, `/get`: the smart link, Link preview and smart banner, Store links: two env vars, The bridge is the account
 
 ### Community 274 - "plan.ts"
-Cohesion: 0.04
-Nodes (159): ipHit, viewer, byToken(), cleanup, coordsOf(), create, get, Item (+151 more)
+Cohesion: 0.03
+Nodes (172): startGoogleNative, asEvents, viewer, byToken(), cleanup, coordsOf(), create, get (+164 more)
 
 ### Community 275 - "infoPlist"
 Cohesion: 0.40
@@ -1440,9 +1408,9 @@ Nodes (5): privacyManifests, NSPrivacyAccessedAPITypes, NSPrivacyCollectedDataTy
 Cohesion: 0.22
 Nodes (9): Awareness signals, Core entities, Data Model (proposal), Deal, Linked dates, Opening hours, Programme, Regions (+1 more)
 
-### Community 279 - "pick-image.ts"
-Cohesion: 0.19
-Nodes (12): expo-file-system@~58.0.15, expo-image-picker@~58.0.10, expo-sharing@~58.0.24, expo-file-system, expo-image-picker, expo-sharing, pickImage(), pickImages() (+4 more)
+### Community 279 - "Part 3 — Platform parity"
+Cohesion: 0.29
+Nodes (7): 63. Tab icons: tokens in one layout, literals in two, 65. The venue dashboard's tab bar does not minimise on scroll, 66. `fact` and `flag-edit` are modal pages on native and sheets on web, 67. Web has no appearance switch, 68. Vote page: the main button is tonal on iOS and filled on Android and web, 70. Admin "exit" and "up" button: a toolbar button on iOS, an `IconButton` elsewhere; desk has a text button, Part 3 — Platform parity
 
 ### Community 280 - "experiments"
 Cohesion: 0.67
@@ -1456,21 +1424,17 @@ Nodes (3): locales, de, en
 Cohesion: 0.67
 Nodes (3): web, favicon, output
 
-### Community 283 - "UI consistency: what is still open (2026-11-26)"
-Cohesion: 0.33
-Nodes (6): Layering, Look or behaviour that changed as a side effect (decide: keep or restore), Needs a look on a real device (iOS 26, an older iOS, Android, web; light and dark), Spec still ahead of the code, Tokens still missing, UI consistency: what is still open (2026-11-26)
-
-### Community 284 - "formatPriceLevel"
-Cohesion: 0.46
-Nodes (6): og, Poster(), cardPrice(), euroText(), formatPriceLevel(), priceText()
+### Community 284 - "card.ts"
+Cohesion: 0.19
+Nodes (13): og, Poster(), CardOption, cardPrice(), cardWhere(), cutAt(), fitTitle(), KINDS (+5 more)
 
 ### Community 285 - "convex/drop.ts"
-Cohesion: 0.10
-Nodes (37): adminGet, adminList, current, editorEnglish(), enEditsValidator, englishOf(), enValidator, fanOut (+29 more)
+Cohesion: 0.05
+Nodes (81): adminGet, adminList, current, editableDrop(), editorEnglish(), enEditsValidator, englishOf(), enValidator (+73 more)
 
-### Community 287 - "reminder.test.ts"
-Cohesion: 0.32
-Nodes (7): shortStop(), AFTER, at(), conn(), gone, last(), Live surface (native)
+### Community 287 - "week.ts"
+Cohesion: 0.48
+Nodes (4): atDay(), dayIndex(), density(), weekStart()
 
 ### Community 288 - "Titles and page scaffold"
 Cohesion: 0.25
@@ -1496,13 +1460,9 @@ Nodes (6): HAS_KEY, KEY_ALIAS, KEY_PASSWORD, KEYSTORE, STORE_PASSWORD, env
 Cohesion: 0.25
 Nodes (8): Deep links (mitda.de), Guest voting, Measuring, Option A — vote link, Option B — image & text, Share sheet: two options, clear hierarchy, Sharing & Voting, Voting (v3, 2026-11-27)
 
-### Community 299 - "Platforms — iOS, Android, Web"
-Cohesion: 0.33
-Nodes (6): Liquid Glass rules, Material 3 Expressive rules (Android), Navigation structure, Platform targets, Platforms — iOS, Android, Web, Web rules
-
-### Community 301 - "[handle].tsx"
-Cohesion: 0.54
-Nodes (6): HandleRoute(), InApp(), generateMetadata(), NotFound(), PlaceLink(), PlaceLinkPage()
+### Community 300 - "sourceOf"
+Cohesion: 0.40
+Nodes (6): source, storeEn, translate, checkEn(), parts(), sourceOf()
 
 ### Community 305 - "channel"
 Cohesion: 0.40
@@ -1512,89 +1472,61 @@ Nodes (5): default, description, options, type, channel
 Cohesion: 0.50
 Nodes (4): environment, runs-on, timeout-minutes, build
 
-### Community 307 - "awareness.tsx"
-Cohesion: 0.38
-Nodes (6): AWARENESS, AwarenessKey, AwarenessSection(), label(), OPTIONS, awarenessEdit()
+### Community 309 - "guest.ts"
+Cohesion: 0.03
+Nodes (133): Feedback: one rule per outcome, Navigation structure, What is built (slice 1, 1.51), Past, and refused, Voting v4 (2026-11-27), RootLayout(), ClaimGuestVotes(), Page() (+125 more)
 
-### Community 308 - "card.test.ts"
-Cohesion: 0.29
-Nodes (4): CardOption, cutAt(), fitTitle(), quiz
-
-### Community 309 - "plan-tray.ts"
+### Community 310 - "useBrand"
 Cohesion: 0.07
-Nodes (43): One thing, and the plan tray (1.47, 2026-12-13), native, TipAnchor(), TipAnchorProps, TipSpec, TipSpot(), toast, FreeSlot() (+35 more)
-
-### Community 310 - "fix.ts"
-Cohesion: 0.38
-Nodes (5): FIX_MAX_AGE_MS, FIX_WAIT_MS, SEND_WAIT_MS, usableFix(), within()
+Nodes (47): 5. Haptics, ScrollEdge(), expo-status-bar, CampaignReportRoute(), generateMetadata(), DealSection(), Outline(), HoldToConfirm() (+39 more)
 
 ### Community 311 - "venue/shell.tsx"
 Cohesion: 0.20
-Nodes (13): unstable_settings, VenueLayoutRoute(), ManageMessagesRoute(), ManagePlaceTabRoute(), ManageEventsRoute(), ManageHomeRoute(), PageMenu(), Leading() (+5 more)
+Nodes (13): unstable_settings, VenueLayoutRoute(), ManageMessagesRoute(), ManagePlaceTabRoute(), ManageEventsRoute(), ManageHomeRoute(), BarLeading(), Leading() (+5 more)
 
-### Community 313 - "dataModel.d.ts"
-Cohesion: 0.40
-Nodes (4): DataModel, Doc, Id, TableNames
-
-### Community 314 - "UI and UX consistency audit (2026-12-07)"
-Cohesion: 0.29
-Nodes (7): Conflicts settled, Decisions, each with a recommendation, Not checked, Proposed changes (2026-12-07, not agreed yet), The twelve patterns behind most findings, UI and UX consistency audit (2026-12-07), What is left out
+### Community 312 - "Status, review and gated UI"
+Cohesion: 0.33
+Nodes (6): A rejected item offers its fix differently per object, A series in review or rejected never shows on Heute, "Abgelehnt" and "In Prüfung" look the same in lists, and join inverts the emphasis, Status, review and gated UI, The "Aktiv" switch behaves differently on Heute and in the deal form, What a viewer may not do: hidden, inert or explained
 
 ### Community 315 - "Formatting of times, dates, numbers"
-Cohesion: 0.48
-Nodes (5): F49. Clock times: "21 Uhr", "20:00", "17:00–19:00 Uhr", Formatting of times, dates, numbers, Strings and errors, formatEuro(), parseEuro()
+Cohesion: 0.70
+Nodes (3): Strings and errors, formatEuro(), parseEuro()
 
 ### Community 316 - "Weather-aware Suggestions"
 Cohesion: 0.22
 Nodes (9): Classification per time window, Data requirement, Data source, Failure behaviour, Implementation (v1, 2026-11-26), Pipeline, Ranking effect, The day's weather in Entdecken (1.45, 2026-12-07) (+1 more)
 
-### Community 317 - "Medium (113)"
-Cohesion: 0.29
-Nodes (7): "Bald als App", waitlist and "Hol dir mitda" shown to someone who is in the app, Display headlines: word spaces collapse ("Abendin", "Chemnitzist", "nichttot", "Holdir"), Medium (113), "Place eintragen" button stops 10 pt short of the column edge, Site pages inside the app, TestFlight intro: bottom button has no bottom safe-area inset, Waitlist error page: footer floats mid-screen, half the screen is empty
-
 ### Community 318 - "Presse & Posts — articles and Instagram/TikTok posts"
 Cohesion: 0.33
 Nodes (6): How the preview is read (no key), Not built, Presse & Posts — articles and Instagram/TikTok posts, Risks, What people see, Who adds links
 
-### Community 325 - "clamp"
-Cohesion: 0.40
-Nodes (5): Brand display font, Roles, Typography, Layout and tokens, clamp()
-
-### Community 327 - "Karte, Pläne, Konto, Suche"
-Cohesion: 0.40
-Nodes (5): Content scrolls under the status bar with no protection, Google mark is one colour, Karte, Pläne, Konto, Suche, Results are huge photo cards: 1.5 results per screen, Stock photos repeat and mislead
-
-### Community 328 - "ManageDeal"
-Cohesion: 0.60
-Nodes (3): ManageDealRoute(), ManageDealNewRoute(), ManageDeal()
-
-### Community 329 - "ManageEvent"
-Cohesion: 0.60
-Nodes (3): ManageEventRoute(), ManageEventNewRoute(), ManageEvent()
+### Community 319 - "AnnouncementCard"
+Cohesion: 0.18
+Nodes (13): leftOf(), venuePath(), Announcements, Code map, Countdown, English, Not built, Push (+5 more)
 
 ### Community 334 - "Event and place detail, offline states"
 Cohesion: 0.15
 Nodes (13): Back and menu buttons nearly invisible on the bright photo, "Deal ansehen" is a grey button on flamingo, Deal box: plum fades to near black right at the perforation, Empty "Demnächst hier" takes the prime spot above the facts, Event and place detail, offline states, "Folgen" does not say whom, and floats alone, "Offene Runden" has no rounds; the row is a slogan, Offline message hangs in the top third (+5 more)
 
 ## Knowledge Gaps
-- **12 isolated node(s):** `RFC-1918`, `RFC-5322`, `RFC-3834`, `ActivityKit`, `SwiftUI` (+7 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3113 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **41 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **12 isolated node(s):** `RFC-9110`, `glyphs`, `RFC-5322`, `RFC-3834`, `pendingConfirm` (+7 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3134 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **33 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `t` connect `t` to `event-card.tsx`, `theme.ts`, `feed/filters.ts`, `i18n/index.ts`, `deal-live-sync.tsx`, `round-live.ios.ts`, `pageMeta`, `feed/index.tsx`, `age.tsx`, `board.tsx`, `v/[token].tsx`, `site/get.tsx`, `site/claim.tsx`, `Button`, `site/shell.tsx`, `use-city.ts`, `site/guides.tsx`, `RouteError`, `outreach-sheets.tsx`, `manage/hours.tsx`, `[handle].tsx`, `kino/filter-sheet.tsx`, `home/index.tsx`, `venue-cost.tsx`, `site/picks.tsx`, `awareness.tsx`, `site/about.tsx`, `plan-tray.ts`, `venue/shell.tsx`, `ThemedText`, `deal-live.ios.ts`, `ListRow`, `facts/place.tsx`, `widgets/feed.ts`, `api.js`, `nudge.ts`, `screens/legal/index.tsx`, `ManageDeal`, `surprise/index.tsx`, `ManageEvent`, `facts/event.tsx`, `AdminStack`, `@convex-dev/auth`, `FactCells`, `heimweg.android.ts`, `formatTime`, `flags/index.tsx`, `heimweg-sync.tsx`, `useStackScreenOptions`, `components/hours.tsx`, `site/motion.tsx`, `lib/names.ts`, `round/page.tsx`, `thread/model.ts`, `useOffline`, `event-map.web.tsx`, `app/_layout.tsx`, `Appear`, `Usage cards: which component, when`?**
-  _High betweenness centrality (0.126) - this node is a cross-community bridge._
+- **Why does `convex` connect `convex` to `Sheet`, `useNow`, `panes.tsx`, `t`, `expo-router`, `convex/maps.ts`, `imageFor`, `inbox/cards.tsx`, `useRun`, `ThemedText`, `lib/notify.ts`, `push.ts`, `package.json`, `convex/rounds.ts`, `homeReminders.ts`, `Icon`, `lib/notify.ts`, `outreach-pane.tsx`, `home/index.tsx`, `campaigns.ts`, `doorSign.tsx`, `Section`, `deal-live.ios.ts`, `admin/place.tsx`, `ref_node_fs`, `ListRow`, `load-test.mjs`, `store`, `use-legs.ts`, `requireAdmin`, `finds.ts`, `flags/index.tsx`, `pages.tsx`, `heimweg-sync.tsx`, `flags/edit.tsx`, `use-nudge.ts`, `lib/names.ts`, `screens/round/edit.tsx`, `wallClock`, `DAY`, `redemptions.ts`, `i18n/index.ts`, `report-sheet.tsx`, `lib/names.ts`, `feed/filters.ts`, `feed/index.tsx`, `queryClock`, `round-live-sync.tsx`, `convex/card.tsx`, `use-city.ts`, `finder.ts`, `convex/updates.ts`, `convex/learn.ts`, `map-pins.ts`, `manage/hours.tsx`, `utils/funnel.ts`, `account/index.tsx`, `admin/index.tsx`, `widgets/feed.ts`, `server.d.ts`, `Button`, `formatTime`, `convex/transit.ts`, `step.tsx`, `@convex-dev/auth`, `dataModel.d.ts`, `convex/visits.ts`, `place-link/index.tsx`, `app/_layout.tsx`, `Usage cards: which component, when`, `convex/threads.ts`, `store-review.ts`, `theme.ts`, `plan.ts`, `convex/drop.ts`, `guest.ts`, `useBrand`, `venue/shell.tsx`?**
+  _High betweenness centrality (0.129) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Button()` (e.g. with `Usage cards: which component, when` and `Component map`) actually correct?**
   _`Button()` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-1918`, `RFC-5322`, `RFC-3834` to the rest of the system?**
+- **What connects `RFC-9110`, `glyphs`, `RFC-5322` to the rest of the system?**
   _12 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `convex/guides.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.09745293466223699 - nodes in this community are weakly interconnected._
-- **Why does `convex` connect `convex` to `convex/guides.ts`, `event-card.tsx`, `lib/names.ts`, `theme.ts`, `feed/filters.ts`, `deal-live-sync.tsx`, `round-live.ios.ts`, `feed/index.tsx`, `outreach-model.ts`, `i18n/index.ts`, `finds.ts`, `decide.ts`, `v/[token].tsx`, `plan.ts`, `t`, `site/claim.tsx`, `Button`, `site/shell.tsx`, `convex/card.tsx`, `use-city.ts`, `lib/notify.ts`, `package.json`, `convex/drop.ts`, `convex/cinema.ts`, `convex/recap.ts`, `homeReminders.ts`, `convex/updates.ts`, `site/guides.tsx`, `outreach-sheets.tsx`, `homeReminders.ts`, `map-pins.ts`, `doorSign.tsx`, `[handle].tsx`, `home/index.tsx`, `venue-cost.tsx`, `utils/funnel.ts`, `venue/shell.tsx`, `ThemedText`, `dataModel.d.ts`, `ListRow`, `facts/place.tsx`, `widgets/feed.ts`, `ref_node_fs`, `api.js`, `load-test.mjs`, `server.d.ts`, `countingOn`, `surprise/index.tsx`, `store`, `facts/event.tsx`, `@convex-dev/auth`, `requireAdmin`, `convex/admin.ts`, `formatTime`, `descriptions.ts`, `flags/index.tsx`, `convex/rounds.ts`, `heimweg-sync.tsx`, `convex/flags.ts`, `components/hours.tsx`, `convex/transit.ts`, `lib/names.ts`, `round/page.tsx`, `wallClock`, `convex/visits.ts`, `convex/pulse.ts`, `redemptions.ts`, `app/_layout.tsx`, `Appear`, `Usage cards: which component, when`, `report-sheet.tsx`?**
-  _High betweenness centrality (0.103) - this node is a cross-community bridge._
-- **Should `event-card.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06921944035346098 - nodes in this community are weakly interconnected._
-- **Why does `Motion & Haptics` connect `Motion & Haptics` to `SITE.md`, `useOffline`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Should `Sheet` be split into smaller, more focused modules?**
+  _Cohesion score 0.03734472049689441 - nodes in this community are weakly interconnected._
+- **Why does `t` connect `t` to `Sheet`, `useNow`, `facts/kit.tsx`, `store-review.ts`, `theme.ts`, `panes.tsx`, `components/hours.tsx`, `feed/filters.ts`, `feed/index.tsx`, `queryClock`, `round-live.ios.ts`, `lib/names.ts`, `expo-router`, `AdminStack`, `useOrg`, `admin/search.tsx`, `inbox/cards.tsx`, `useRun`, `ThemedText`, `use-city.ts`, `push.ts`, `Icon`, `outreach-pane.tsx`, `home/index.tsx`, `manage/hours.tsx`, `kino/filters.ts`, `app-banner.tsx`, `picks-filter.ts`, `utils/guide.ts`, `guest.ts`, `useBrand`, `Section`, `account/index.tsx`, `deal-live.ios.ts`, `admin/index.tsx`, `admin/place.tsx`, `venue/shell.tsx`, `widgets/feed.ts`, `AnnouncementCard`, `ListRow`, `screens/legal/index.tsx`, `Button`, `store`, `Titles: bar or content`, `heimweg.android.ts`, `formatTime`, `flags/index.tsx`, `pages.tsx`, `step.tsx`, `flags/edit.tsx`, `useStackScreenOptions`, `use-nudge.ts`, `ManageDeal`, `screens/round/edit.tsx`, `inbox/finds.tsx`, `place-link/index.tsx`, `event-map.web.tsx`, `app/_layout.tsx`, `i18n/index.ts`, `Usage cards: which component, when`, `report-sheet.tsx`?**
+  _High betweenness centrality (0.122) - this node is a cross-community bridge._
+- **Should `useNow` be split into smaller, more focused modules?**
+  _Cohesion score 0.08784313725490196 - nodes in this community are weakly interconnected._
+- **Why does `Motion & Haptics` connect `Motion & Haptics` to `feed/index.tsx`, `COMPONENTS.md`, `useBrand`, `shake.ts`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._

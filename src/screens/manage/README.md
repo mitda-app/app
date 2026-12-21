@@ -16,7 +16,8 @@ Spec: `docs/tech/MANAGE.md`. Read this instead of the shell's code.
 | `/manage/[org]/messages`, `/manage/join/messages` | `messages.tsx`: the conversation with us (shared bubbles and composer: `thread/view.tsx`) |
 | `/manage/admin/**` | admin area v4, spec [ADMIN.md](../../../docs/tech/ADMIN.md) "Rework v4" (route table there): Eingang (`admin/index.tsx`, `admin/inbox/`), Programm (`admin/program/`), Venues (`admin/organizers.tsx`, `admin/venues/`, `admin/place.tsx`), Zahlen, Mehr (`admin/more.tsx`, `admin/sources.tsx`, users, drop, links, replies, log); the frame is `admin/panes.tsx` (`AdminScreen`, `AdminStack`, `DESTINATIONS`, `useSelection`) |
 | `/manage/[org]/event/new`, `event/[id]`, `events`, `series` | events and series (`content/`) |
-| `/manage/[org]/deal/new` (`?preset=tonight`), `deal/[id]` | deals (`content/`) |
+| `/manage/[org]/deal/new` (`?preset=tonight`), `deal/[id]` | deals (`content/`). A deal with `campaignId` (a brand's round) opens read-only: preview, pause switch, delete (`CampaignDeal`) |
+| no route: a `RouteSheet` over "Heute" | `campaign-join.tsx`: joining a brand's campaign (`api.campaigns.offers` / `join`), one sheet in steps with dots. "Heute" shows the offer as a `StoryCard` and a joined round as its deal row (logo, rounds given, goods there) |
 | `/manage/[org]/team` | members and invites |
 
 `manage/_layout.tsx` gates on sign-in, owns the nested Stack (no `Stack.Screen` registration needed) and exports the `ErrorBoundary`: a query that throws (forbidden, bad id) shows an error page with retry, so screens only handle `undefined` (loading) and `null` (not found): `<PageState title loading back onBack />`.

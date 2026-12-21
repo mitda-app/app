@@ -1,7 +1,7 @@
 // What every place we write a mail from shares (docs/tech/MAIL.md "Formatting", mock-up mail-composer.html): the text
 // with its toolbar of marks, and the mail as it arrives. "Neue Mail" (new-mail.tsx) and Akquise's sheet use both.
-import { useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { InputAccessoryView, StyleSheet, View, type TextInput } from 'react-native';
 
 import { CONTACT, conversationMail } from '@convex/lib/mail';
 import { blocksOf, mark, textOf, type Mark, type Selection } from '@convex/lib/marks';
@@ -11,7 +11,7 @@ import { Field, ListRow, Section, ThumbIcon } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Segmented } from '@/components/segmented';
 import { OnSoft, ThemedText } from '@/components/themed-text';
-import { brandSurface, colors, space, type icons } from '@/constants/theme';
+import { brandSurface, colors, radius, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { RichMail } from '../thread/view';
@@ -27,13 +27,39 @@ const MARKS: [Mark, keyof typeof icons][] = [
   ['quote', 'quote'],
 ];
 
+// The marks stay in reach while the letter runs on (owner, 2026-12-21). Web: the bar sticks to the top of the
+// scrolling page or sheet. iOS: it rides on the keyboard, the system's place for a text's tools.
+// shortcut: Android has neither; there the bar leads the letter and scrolls with it, until someone writes long mails on Android.
+const os = process.env.EXPO_OS;
+const pinned = os === 'web' ? ({ position: 'sticky', top: space.sm, zIndex: 1 } as object) : null;
+
 /**
- * A mail's text: the marks as a row of buttons, then the text, which grows with every line. A button puts its mark
- * around the selection (convex/lib/marks.ts `mark`) and the cursor goes back into the text; on the web Ctrl/⌘+B and
- * +I do the same. A row of a `Section`.
+ * A mail's letter: the marks as a bar of buttons over one surface with the letter's head (`head`: the rows before the
+ * text, "An" and "Betreff") and the text, which grows with every line. A button puts its mark around the selection
+ * (convex/lib/marks.ts `mark`) and the cursor goes back into the text; on the web Ctrl/⌘+B and +I do the same. The
+ * bar stays in reach (`pinned` above). It stands outside the surface: a surface clips, and what is clipped cannot stick.
  */
-export function MailBody({ value, onChange, label, placeholder, rows = 8 }: { value: string; onChange: (text: string) => void; label: string; placeholder?: string; rows?: number }) {
+export function MailBody({
+  value,
+  onChange,
+  label,
+  placeholder,
+  rows = 8,
+  head,
+  footer,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  label: string;
+  placeholder?: string;
+  rows?: number;
+  /** The rows above the text, each with a `key`. */
+  head?: ReactNode[];
+  /** The line under the letter. */
+  footer?: string;
+}) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const accessory = useId();
   const at = useRef<Selection>({ start: value.length, end: value.length });
   // The selection we set after a mark, until the person moves it or types.
   const [put, setPut] = useState<Selection>();
@@ -44,14 +70,20 @@ export function MailBody({ value, onChange, label, placeholder, rows = 8 }: { va
     onChange(next.text);
     input.current?.focus();
   };
+  const marks = MARKS.map(([kind, icon]) => <IconButton key={kind} variant="plain" icon={icon} label={m(`marks.${kind}`)} onPress={() => apply(kind)} />);
   return (
-    <View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.sm, paddingTop: space.xs }}>
-        {MARKS.map(([kind, icon]) => (
-          <IconButton key={kind} variant="plain" icon={icon} label={m(`marks.${kind}`)} onPress={() => apply(kind)} />
-        ))}
-      </View>
-      <Field
+    <View style={{ gap: space.sm }}>
+      {os === 'ios' ? (
+        <InputAccessoryView nativeID={accessory} backgroundColor={colors.background}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator }}>{marks}</View>
+        </InputAccessoryView>
+      ) : (
+        <View style={[{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.xs, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.fill }, pinned]}>{marks}</View>
+      )}
+      <Section footer={footer}>
+        {head}
+        <Field
+          key="body"
         bare
         hideLabel
         multiline
@@ -66,6 +98,7 @@ export function MailBody({ value, onChange, label, placeholder, rows = 8 }: { va
           onChange(text);
         }}
         inputProps={{
+          inputAccessoryViewID: os === 'ios' ? accessory : undefined,
           selection: put,
           onSelectionChange: (e) => {
             const now = e.nativeEvent.selection;
@@ -79,7 +112,8 @@ export function MailBody({ value, onChange, label, placeholder, rows = 8 }: { va
             apply(key.key === 'b' ? 'bold' : 'italic');
           },
         }}
-      />
+        />
+      </Section>
     </View>
   );
 }

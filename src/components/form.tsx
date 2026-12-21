@@ -274,7 +274,7 @@ export function Field({
   /** `multiline`: the lines it shows while empty (default 2); it grows with the text from there. */
   rows?: number;
   /** What an editor needs from the input itself: the selection and key presses (the mail composer's marks). */
-  inputProps?: Pick<TextInputProps, 'selection' | 'onSelectionChange' | 'onKeyPress'>;
+  inputProps?: Pick<TextInputProps, 'selection' | 'onSelectionChange' | 'onKeyPress' | 'inputAccessoryViewID'>;
   /** The input, to put the cursor back into it after a press beside it (the composer's toolbar). */
   inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
 }) {

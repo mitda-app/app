@@ -128,6 +128,8 @@ export function ApproachSheet({
         onBack={way ? () => setWay(undefined) : undefined}
         status={way ? { text: error, error: true } : undefined}
         actions={action}
+        // The mail's text grows while it is written: the sheet is tall from the start and never turns mid-word.
+        grows={way === 'mail'}
         footnote={!way || way === 'mail' ? o('sheet.law') : undefined}>
         <Steps step={way ? 1 : 0} />
         <Swap id={way ?? 'how'} style={{ gap: space.md }}>
@@ -149,11 +151,16 @@ export function ApproachSheet({
               />
               <Swap id={tab} style={{ gap: space.md }}>
                 {tab === 'write' ? (
-                  <Section>
-                    <Field bare label={t('manage.talk.newMail.to')} value={mail.email} onChangeText={(email) => setMail({ ...mail, email })} placeholder={t('manage.talk.newMail.toPlaceholder')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />
-                    <Field bare label={t('manage.talk.newMail.subject')} value={mail.subject} onChangeText={(subject) => setMail({ ...mail, subject })} autoCapitalize="sentences" maxLength={200} />
-                    <MailBody value={mail.body} onChange={(body) => setMail({ ...mail, body })} label={t('manage.talk.newMail.body')} rows={6} />
-                  </Section>
+                  <MailBody
+                    value={mail.body}
+                    onChange={(body) => setMail({ ...mail, body })}
+                    label={t('manage.talk.newMail.body')}
+                    rows={6}
+                    head={[
+                      <Field key="to" bare label={t('manage.talk.newMail.to')} value={mail.email} onChangeText={(email) => setMail({ ...mail, email })} placeholder={t('manage.talk.newMail.toPlaceholder')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} />,
+                      <Field key="subject" bare label={t('manage.talk.newMail.subject')} value={mail.subject} onChangeText={(subject) => setMail({ ...mail, subject })} autoCapitalize="sentences" maxLength={200} />,
+                    ]}
+                  />
                 ) : (
                   <>
                     <LookSwitch plain={mail.plain} onChange={(plain) => setMail({ ...mail, plain })} />

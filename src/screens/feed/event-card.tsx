@@ -57,7 +57,7 @@ export const inRail = (x: FeedItem, now: number) => !everyDay(x) || endingSoon(x
  */
 export const teaserFor = (deal: FeedItem['deal'], age: number | undefined): Teaser => {
   const tier = deal ? dealFor(deal, age)?.deal.firstTier : null;
-  return tier ? { firstTier: { ...tier, perk: perkText(tier.perk) } } : null;
+  return tier ? { firstTier: { ...tier, perk: perkText(tier.perk) }, brand: deal?.brand } : null;
 };
 
 /** "Regen erwartet" / "Perfektes Wetter" on outdoor cards (docs/tech/WEATHER.md). */
@@ -440,6 +440,7 @@ export const PickCard = memo(function PickCard({
         ) : null
       }
       tier={teaserFor(item.deal, age)?.firstTier}
+      brand={item.deal?.brand}
       signal={signal}
       dimmed={!fits}
       label={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
@@ -529,7 +530,7 @@ export const LeadCard = memo(function LeadCard({
               </View>
               {tier ? (
                 <View style={dim}>
-                  <DealHem tier={tier} dealState={dealState} />
+                  <DealHem tier={tier} dealState={dealState} brand={item.deal?.brand} />
                 </View>
               ) : null}
             </Touchable>

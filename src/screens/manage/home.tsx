@@ -10,6 +10,7 @@ import { GAP_TOTAL } from '@convex/lib/placeGaps';
 import { CITY_TZ, MIN, nightOf } from '@convex/lib/time';
 import { Announcement, useAnnouncement } from '@/components/announcement';
 import { Button } from '@/components/button';
+import { CampaignLogo } from '@/components/campaign';
 import { Card } from '@/components/card';
 import { DealMark } from '@/components/deal-box';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
@@ -17,6 +18,7 @@ import { Appear, Swap } from '@/components/motion';
 import { hoursLabel } from '@/components/hours';
 import { Message } from '@/components/screen-state';
 import { StoryCard, type BlobName } from '@/components/story-card';
+import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, usePoster } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
@@ -28,6 +30,7 @@ import { haptic } from '@/utils/haptics';
 import { toYmd } from '@/utils/manage-dates';
 import { errorText } from '@/utils/manage-error';
 
+import { CampaignJoin, type Offer } from './campaign-join';
 import { offerPauseUntilMorning } from './content/deal';
 import { gapLabel } from './gaps';
 import { profileDone, stageOf, type Stage } from './journey';
@@ -170,6 +173,31 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
   );
 }
 
+/** A brand's campaign this venue can join (convex/campaigns.ts): who pays, what, how the goods arrive, and the way into the join sheet. */
+function OfferCard({ offer, onOpen }: { offer: Offer; onOpen: () => void }) {
+  const poster = usePoster();
+  const { look } = offer;
+  return (
+    <StoryCard
+      crew={['cheering']}
+      align="start"
+      above={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <CampaignLogo look={look} />
+          <ThemedText variant="label" style={{ flexShrink: 1, color: poster.fg }}>
+            {t('campaign.join.with', { brand: look.name })}
+          </ThemedText>
+        </View>
+      }
+      title={t('campaign.join.title')}
+      body={`${t('campaign.join.offer', { brand: look.name, count: offer.minGroupSize, perk: offer.perk })} ${t(`campaign.join.offerGoods.${offer.delivery}`)}`}>
+      <Actions>
+        <Button label={t('campaign.join.view')} onPress={onOpen} />
+      </Actions>
+    </StoryCard>
+  );
+}
+
 /** For a venue we still review: every step from "accepted" to "everything goes live at once", ticked as it happens. Gone once the venue is trusted. */
 function Journey({ org, home, check }: { org: string; home: Home; check: Check }) {
   const router = useRouter();
@@ -277,6 +305,8 @@ export function ManageHome({ org }: { org: string }) {
   const scans = useKept(useQuery(api.scans.total, mine && !staff ? { organizerId: org, now } : 'skip'), org);
   // An announcement to venues (docs/tech/ANNOUNCEMENTS.md), with the page too: it sits on top and must not push the rest down.
   const news = useAnnouncement('venues', !!mine && !staff);
+  // The brands' campaigns (convex/campaigns.ts), with the page too: the offer sits on top. Empty while we run none.
+  const offers = useKept(useQuery(api.campaigns.offers, mine && !staff ? { organizerId: org, now } : 'skip'), org);
   const { data } = red;
 
   if (membership && staff) {
@@ -294,8 +324,8 @@ export function ManageHome({ org }: { org: string }) {
       </Page>
     );
   }
-  if (!home || !check || !data || recap === undefined || scans === undefined || news === undefined) return <HomeSkeleton />;
-  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} scans={scans} news={news} />;
+  if (!home || !check || !data || recap === undefined || scans === undefined || news === undefined || !offers) return <HomeSkeleton />;
+  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} scans={scans} news={news} offers={offers} />;
 }
 
 /**
@@ -304,7 +334,7 @@ export function ManageHome({ org }: { org: string }) {
  * Running: the sign of the night, the numbers, tonight's events, the deal switches, redemptions as they come in, the month.
  * Mounted once the page has loaded, so it can remember what it opened with.
  */
-function Today({ org, now, home, check, red, recap, scans, news }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null; scans: number; news: ReturnType<typeof useAnnouncement> }) {
+function Today({ org, now, home, check, red, recap, scans, news, offers }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null; scans: number; news: ReturnType<typeof useAnnouncement>; offers: Offer[] }) {
   const router = useRouter();
   const toast = useToast();
   const wide = useWide();
@@ -335,6 +365,14 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
   }, [pathname]);
 
   const { organizer, events, deals, places } = home;
+  // The campaign whose join sheet is open, as it was when it opened: joining takes the offer off the page.
+  const [joining, setJoining] = useState<Offer>();
+  // A joined campaign's deal: how many of its rounds are gone and whether the goods are there.
+  const rounds = new Map(offers.flatMap((o) => o.joined.map((x) => [x.dealId as string, { ...x, total: o.perPlace }] as const)));
+  const dealLine = (d: Deal) => {
+    const r = rounds.get(d._id);
+    return [d.placeName, r ? t('campaign.join.given', { given: r.given, total: r.total }) : null, r ? t(r.stockAt ? 'campaign.join.stockThere' : 'campaign.join.stockOpen') : null, dealNote(d)].filter(Boolean).join(' · ');
+  };
   // Pages of another tab land over that tab's root, so there is a way back.
   const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true });
 
@@ -454,6 +492,14 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
   const top = (
     <>
       {setup ? <StatusCard org={org} home={home} stage={stage} waiting={waiting} /> : null}
+      {/* A brand's round the venue can still join: comes when we open a campaign, goes once every Place is in or it is full. */}
+      {offers
+        .filter((o) => o.places.length > 0)
+        .map((o) => (
+          <Appear key={o._id}>
+            <OfferCard offer={o} onOpen={() => setJoining(o)} />
+          </Appear>
+        ))}
       {gap ? (
         // Comes and goes live, as events are put in.
         <Appear>
@@ -537,12 +583,13 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
             <Section>
               {deals.map((d) => (
                 <View key={d._id}>
-                  {/* Its line changes with the clock and the switch (paused until the morning, ended): it cross-fades. */}
-                  <Swap id={dealNote(d) ?? ''}>
+                  {/* Its line changes with the clock and the switch (paused until the morning, ended) and, for a brand's round, when the goods arrive: it cross-fades. */}
+                  <Swap id={`${dealNote(d) ?? ''}${rounds.get(d._id)?.stockAt ? '+' : ''}`}>
                     <ListRow
-                      leading={d.tiers[0] ? <DealMark minGroupSize={d.tiers[0].minGroupSize} /> : undefined}
+                      // A brand's round wears the brand's logo, and its line counts the rounds given.
+                      leading={d.brand ? <CampaignLogo look={d.brand} size="lg" /> : d.tiers[0] ? <DealMark minGroupSize={d.tiers[0].minGroupSize} /> : undefined}
                       title={d.title}
-                      subtitle={[d.placeName, dealNote(d)].filter(Boolean).join(' · ')}
+                      subtitle={dealLine(d)}
                       badge={d.phase === 'ended' ? { label: t('manage.shell.dealEnded'), tone: 'muted' } : reviewBadge(d.review, d.status, !d.phase && !d.behind)}
                       onPress={go(`deal/${d._id}`)}
                     />
@@ -606,6 +653,7 @@ function Today({ org, now, home, check, red, recap, scans, news }: { org: string
           {rest}
         </>
       )}
+      {joining ? <CampaignJoin org={org} offer={joining} onClose={() => setJoining(undefined)} /> : null}
     </Page>
   );
 }

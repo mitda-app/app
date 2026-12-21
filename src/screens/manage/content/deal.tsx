@@ -18,9 +18,12 @@ import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { formatDate } from '@/utils/format';
 import { endOfDay, fromHHMM, isoWeekday, nightDay, startOfDay, toHHMM } from '@/utils/manage-dates';
 
-import { AddRow, InfoCard, PageState } from '../page';
+import { useRowAction } from '../admin/actions';
+import { nightsText } from '../campaign-join';
+import { AddRow, InfoCard, Page, PageState } from '../page';
 import { guessAgeMin } from './alcohol';
 import { tierProblems } from './program';
 import { Danger, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
@@ -84,8 +87,59 @@ export function ManageDeal({ org, id, from, tonight }: { org: string; id?: strin
       />
     );
   }
+  // A brand's round (convex/campaigns.ts): its terms are the campaign's, so there is nothing to edit.
+  if (id && source?.campaignId) return <CampaignDeal org={org} deal={source} onDeleting={setDeleting} />;
   // Mounted once the data has loaded, so the fields (MoneyField above all) can start from its values.
   return <DealForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} tonight={!!tonight} onDeleting={setDeleting} />;
+}
+
+/**
+ * A deal that came from a brand's campaign: what guests get, read-only, with the two things that are the venue's,
+ * the pause switch and (once paused) removing it.
+ */
+function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; onDeleting: (deleting: boolean) => void }) {
+  const router = useRouter();
+  const act = useRowAction();
+  const deleteDeal = useMutation(api.manage.deleteDeal);
+  const setDealStatus = useMutation(api.manage.setDealStatus).withOptimisticUpdate((store, { organizerId, dealId, status }) => {
+    const cur = store.getQuery(api.manage.deal, { organizerId, dealId });
+    if (cur) store.setQuery(api.manage.deal, { organizerId, dealId }, { ...cur, status });
+  });
+  const brand = deal.brand?.name ?? '';
+  const remove = async () => {
+    onDeleting(true);
+    if (await act(() => deleteDeal({ organizerId: org, dealId: deal._id }), t('manage.content.deleted'))) router.back();
+    else onDeleting(false);
+  };
+  return (
+    <Page title={deal.title}>
+      <InfoCard icon="deal" title={t('campaign.join.fixedTitle', { brand })} body={t('campaign.join.fixed', { brand })} />
+      <DealPreview title={deal.title} description={deal.description} tiers={deal.tiers} />
+      <Section>
+        <ListRow meta={t('campaign.join.sumNights')} title={nightsText(deal.validWeekdays, deal.validFromTime, deal.validToTime)} />
+        {deal.validToDate != null ? <ListRow meta={t('campaign.join.sumUntil')} title={formatDate(deal.validToDate)} /> : null}
+        {deal.cap ? <ListRow meta={t('campaign.join.sumRounds')} title={String(deal.cap.count)} /> : null}
+      </Section>
+      <Section>
+        <SwitchRow
+          label={t('manage.content.active')}
+          value={deal.status === 'active'}
+          onValueChange={(on) =>
+            act(
+              () => setDealStatus({ organizerId: org, dealId: deal._id, status: on ? 'active' : 'paused' }),
+              (r) => t(`manage.shell.${r.status === 'active' ? 'dealOn' : 'dealOff'}`, { title: deal.title }),
+            )
+          }
+        />
+      </Section>
+      {/* Comes with the pause: an active deal is paused first (the server refuses otherwise). */}
+      {deal.status !== 'active' ? (
+        <Appear>
+          <Danger label={t('common.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('common.delete'), onConfirm: remove })} />
+        </Appear>
+      ) : null}
+    </Page>
+  );
 }
 
 function DealForm({
