@@ -15,6 +15,9 @@ const KINDS: [RegExp, string][] = [
   [/kino/i, 'film'],
   [/theater|kulturzentrum|veranstaltungs|konzert|galerie|museum|kabarett|varieté|oper\b|bühne/i, 'culture'],
   [/restaurant|imbiss|pizzeria|döner|burger|grill|bistro|küche|steakhaus|sushi|gaststätte|gasthaus|gasthof|wirtshaus/i, 'food'],
+  // Things to do (owner, 2026-12-21; labels seen that day). Not: "Spielplatz" (outdoors, for children), "Spielhalle"
+  // (gambling), a "Kegelverein" or "Bowlingklub" (a club's own lanes).
+  [/kletter|boulder|escape|freizeitzentrum|freizeitpark|indoorspielplatz|lasergame|lasertag|bowlingbahn|kegelbahn|minigolf|go-?kart|kartbahn|billardhalle|trampolin|schwimmbad|hallenbad|freibad|eisbahn|eislauf|hochseilgarten|kletterwald|paintball/i, 'activity'],
 ];
 
 export const mapsCategory = (label: string | undefined) => (label ? KINDS.find(([re]) => re.test(label))?.[1] : undefined);

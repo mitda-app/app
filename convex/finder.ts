@@ -113,9 +113,9 @@ const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, 
 Report three things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
 - openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
-- kind: what the venue mainly is, by what the text says about itself: bar (also a pub), club, beergarden, cafe, food (a restaurant or snack bar), film (a cinema), culture (a stage, a gallery, an arts centre). Leave it out when the text does not make it plain.`;
+- kind: what the venue mainly is, by what the text says about itself: bar (also a pub), club, beergarden, cafe, food (a restaurant or snack bar), film (a cinema), culture (a stage, a gallery, an arts centre), activity (something to do: climbing, bowling, an escape room, a play centre, a pool). Leave it out when the text does not make it plain.`;
 
-export const PLACE_KINDS = ['bar', 'club', 'beergarden', 'cafe', 'food', 'film', 'culture']; // the kinds `OSM_CATEGORY` below maps to
+export const PLACE_KINDS = ['bar', 'club', 'beergarden', 'cafe', 'food', 'film', 'culture', 'activity']; // the kinds `OSM_CATEGORY` and `OSM_LEISURE` below map to
 const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } } };
 
 // --- OpenStreetMap: the places of the night ---
@@ -126,10 +126,15 @@ const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.p
 export const OSM_RADIUS = 7000; // also Google Maps' (convex/maps.ts): both sources cover the same ground
 const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'food', fast_food: 'food', cinema: 'film', theatre: 'culture', arts_centre: 'culture' };
 
+// Things to do, under OSM's `leisure` key. shortcut: no climbing halls (a `sports_centre` with `sport=climbing`, among
+// every gym and club's hall) and no pools (`swimming_pool` is every garden's): Google Maps finds those.
+const OSM_LEISURE: Record<string, string> = Object.fromEntries(['escape_game', 'bowling_alley', 'miniature_golf', 'indoor_play', 'trampoline_park', 'water_park', 'ice_rink'].map((k) => [k, 'activity']));
+
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
 async function overpass(city: { lat: number; lng: number }): Promise<Spot[]> {
-  const query = `[out:json][timeout:90];nwr(around:${OSM_RADIUS},${city.lat},${city.lng})[amenity~"^(${Object.keys(OSM_CATEGORY).join('|')})$"][name];out tags center;`;
+  const around = `(around:${OSM_RADIUS},${city.lat},${city.lng})`;
+  const query = `[out:json][timeout:90];(nwr${around}[amenity~"^(${Object.keys(OSM_CATEGORY).join('|')})$"][name];nwr${around}[leisure~"^(${Object.keys(OSM_LEISURE).join('|')})$"][name];);out tags center;`;
   let elements: Element[] | undefined;
   let error = 'unreachable';
   for (const server of OVERPASS) {
@@ -160,7 +165,7 @@ async function overpass(city: { lat: number; lng: number }): Promise<Spot[]> {
     const hours = t.opening_hours?.trim();
     return [
       {
-        ...{ key: `${el.type}/${el.id}`, name: t.name.trim().slice(0, 80), lat: at.lat, lng: at.lon, ...(address && { address }), category: OSM_CATEGORY[t.amenity] },
+        ...{ key: `${el.type}/${el.id}`, name: t.name.trim().slice(0, 80), lat: at.lat, lng: at.lon, ...(address && { address }), category: OSM_CATEGORY[t.amenity] ?? OSM_LEISURE[t.leisure] },
         ...(hours && hours.length <= 300 && { hours }),
         ...(website && { website }),
       },

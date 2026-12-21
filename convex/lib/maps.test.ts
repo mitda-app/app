@@ -23,6 +23,10 @@ test("Google's categories as ours", () => {
     ['Irish Pub', 'bar'], ['Cocktailbar', 'bar'], ['Shisha-Bar', 'bar'], ['Bar', 'bar'], ['Kneipe', 'bar'],
     ['Diskothek', 'club'], ['Nachtclub', 'club'], ['Biergarten', 'beergarden'], ['Café', 'cafe'], ['Kino', 'film'],
     ['Kulturzentrum', 'culture'], ['Theater', 'culture'], ['Italienisches Restaurant', 'food'], ['Döner-Imbiss', 'food'],
+    ['Kletterhalle', 'activity'], ['Klettern', 'activity'], ['Escape-Room-Zentrum', 'activity'], ['Freizeitzentrum', 'activity'], ['Freizeitpark', 'activity'],
+    ['Indoorspielplatz', 'activity'], ['Lasergamezentrum', 'activity'], ['Bowlingbahn', 'activity'], ['Minigolfplatz', 'activity'], ['Go-Kart-Bahn', 'activity'],
+    ['Billardhalle', 'activity'], ['Hallenschwimmbad', 'activity'],
+    ['Spielplatz', undefined], ['Spielhalle', undefined], ['Kegelverein', undefined], ['Bowlingklub', undefined], ['Einkaufszentrum', undefined],
     ['Hotel', undefined], ['Supermarkt', undefined], ['Barbier', undefined],
   ];
   for (const [label, kind] of cases) assert.equal(mapsCategory(label), kind, label);
