@@ -13,6 +13,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { OVERRIDES, type HypeOverride } from '@convex/lib/hype';
 import { TIERS } from '@convex/lib/rank';
 import { Button } from '@/components/button';
+import { CampaignLogo } from '@/components/campaign';
 import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
 import type { LatLng } from '@/components/pin-picker';
 import { RouteSheet } from '@/components/route-sheet';
@@ -270,6 +271,42 @@ function Site({ place, onDone }: { place: Place; onDone: () => void }) {
   );
 }
 
+/**
+ * The brands' campaigns this place is in, and the ones we can add it to ourselves (docs/tech/CAMPAIGNS.md): a tap asks,
+ * then the campaign's deal is live here. Nothing while we run no campaign.
+ */
+function Campaigns({ place }: { place: Place }) {
+  const router = useRouter();
+  const act = useRowAction();
+  const [now] = useState(() => Date.now());
+  const add = useMutation(api.campaigns.adminJoin);
+  const list = useQuery(api.campaigns.forPlace, { placeId: place._id, now });
+  if (!list?.length) return null;
+  return (
+    <Section title={t('campaign.admin.title')}>
+      {list.map((c) => (
+        <ListRow
+          key={c._id}
+          leading={<CampaignLogo look={c.look} size="sm" />}
+          title={c.look.name}
+          subtitle={c.joined ? t('campaign.admin.placeIn') : t('campaign.admin.placeAdd', { perk: c.perk })}
+          onPress={() =>
+            c.joined
+              ? router.push(`/manage/admin/campaigns/${c._id}` as Href)
+              : confirm({
+                  title: t('campaign.admin.addConfirm', { name: place.name, brand: c.look.name }),
+                  body: t('campaign.admin.addBody'),
+                  action: t('campaign.admin.add'),
+                  destructive: false,
+                  onConfirm: () => void act(() => add({ campaignId: c._id, placeId: place._id }), t('campaign.admin.added', { name: place.name })),
+                })
+          }
+        />
+      ))}
+    </Section>
+  );
+}
+
 function PlacePage({ place }: { place: Place }) {
   const router = useRouter();
   const go = (path: string) => () => router.push(path as Href);
@@ -279,6 +316,7 @@ function PlacePage({ place }: { place: Place }) {
       <PlaceTile placeId={place._id}>{({ dirty }) => <Ours place={place} dirty={dirty} />}</PlaceTile>
       <TipSection kind="place" id={place._id} />
       <LinksSection placeId={place._id} />
+      <Campaigns place={place} />
       <Section>
         {org ? <ListRow icon="add" title={t('manage.admin.eventHere')} onPress={go(`/manage/${org}/event/new?place=${place._id}`)} /> : null}
         {org ? <ListRow icon="store" title={t('manage.venues.place.venue')} subtitle={place.organizerName ?? undefined} onPress={go(`/manage/admin/organizer/${org}`)} /> : null}

@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "app.json": {
-    "mtime": 1797862076.8883264,
-    "seen": 1797862196.657222,
-    "ast_hash": "c65e96d925afe09b67425bd1ca74d0cc",
+    "mtime": 1797864197.628615,
+    "seen": 1797864285.1396918,
+    "ast_hash": "53849a44dc082abce372cd96cdf354e8",
     "semantic_hash": ""
   },
   "assets/expo.icon/icon.json": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "convex/_generated/api.d.ts": {
-    "mtime": 1797861323.3688147,
-    "seen": 1797862196.657222,
-    "ast_hash": "53c4a59d9a357006b9b4de43115fe20e",
+    "mtime": 1797863150.3478148,
+    "seen": 1797864285.1396918,
+    "ast_hash": "5c0c99c0bc7cede047b604a95d76be29",
     "semantic_hash": ""
   },
   "convex/_generated/api.js": {
@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797862076.8893232,
-    "seen": 1797862196.658221,
-    "ast_hash": "509d751c9e01539568b3d721a3fa10d1",
+    "mtime": 1797864197.629115,
+    "seen": 1797864285.1406918,
+    "ast_hash": "1bf37d1a4ae9946f6065c699f59e9c74",
     "semantic_hash": ""
   },
   "src/app/_layout.tsx": {
@@ -2106,9 +2106,9 @@
     "semantic_hash": ""
   },
   "src/screens/manage/admin/place.tsx": {
-    "mtime": 1797790016.4471855,
-    "seen": 1797790086.7333522,
-    "ast_hash": "b39bf2b104858882f34999095407fab1",
+    "mtime": 1797864181.6709409,
+    "seen": 1797864285.1416912,
+    "ast_hash": "c8036c444d6daf3d26af362b545f6909",
     "semantic_hash": ""
   },
   "src/screens/manage/content/program.test.ts": {
@@ -4020,9 +4020,9 @@
     "semantic_hash": ""
   },
   "docs/tech/MAIL.md": {
-    "mtime": 1797859776.4159214,
-    "seen": 1797859877.8899555,
-    "ast_hash": "1261c20d758f7f64f55c56777d438749",
+    "mtime": 1797862483.3187225,
+    "seen": 1797864285.1416912,
+    "ast_hash": "b5c18a4e94e27973f435df94a859b4bf",
     "semantic_hash": ""
   },
   "public/bimi.svg": {
@@ -10224,9 +10224,9 @@
     "semantic_hash": ""
   },
   "convex/campaigns.ts": {
-    "mtime": 1797861298.043148,
-    "seen": 1797862196.6577218,
-    "ast_hash": "d553a1957865a9df900fae5914021ee7",
+    "mtime": 1797864181.6694307,
+    "seen": 1797864285.1396918,
+    "ast_hash": "4a7313c4c41769ff9569e834cf43015e",
     "semantic_hash": ""
   },
   "convex/lib/campaign.test.ts": {
@@ -10266,15 +10266,15 @@
     "semantic_hash": ""
   },
   "src/i18n/campaign.ts": {
-    "mtime": 1797861849.1171603,
-    "seen": 1797862196.658221,
-    "ast_hash": "2e24b30065c0b8c0b50a6cbb408dd095",
+    "mtime": 1797864197.6276138,
+    "seen": 1797864285.1411927,
+    "ast_hash": "649dcd6d0a004350955e4e48c3a788a6",
     "semantic_hash": ""
   },
   "src/screens/manage/admin/campaign-editor.tsx": {
-    "mtime": 1797861854.6224754,
-    "seen": 1797862196.6592245,
-    "ast_hash": "9c957655fa799ea71e61e811b92f48f6",
+    "mtime": 1797864181.6694307,
+    "seen": 1797864285.1416912,
+    "ast_hash": "593884ce328f61eccfe03c3d5368049d",
     "semantic_hash": ""
   },
   "src/screens/manage/admin/campaigns.tsx": {
@@ -10308,9 +10308,9 @@
     "semantic_hash": ""
   },
   "docs/tech/CAMPAIGNS.md": {
-    "mtime": 1797862076.824963,
-    "seen": 1797862196.6602304,
-    "ast_hash": "9663f52b6df3d1817e09e450f46c625d",
+    "mtime": 1797864197.6281164,
+    "seen": 1797864285.1416912,
+    "ast_hash": "eb9365c4529996b8ab003ab4058235e5",
     "semantic_hash": ""
   },
   "package-lock.json": {

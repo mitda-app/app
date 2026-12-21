@@ -3,7 +3,7 @@
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type QueryCtx } from './_generated/server';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { announce } from './follows';
 import { audit, gateManager as gate, requireAdmin } from './lib/access';
 import { campaignDeal, checkCampaign, lookOf, placesMax } from './lib/campaign';
@@ -71,7 +71,60 @@ const terms = (c: Doc<'campaigns'>) => ({
   delivery: c.delivery,
 });
 
+/** The campaign's deal at a published place, live at once: once per place, and only while the rounds reach. */
+async function addPlace(ctx: MutationCtx, c: Doc<'campaigns'>, place: Doc<'places'>, weekdays: number[]) {
+  if (place.status !== 'published') throw new ConvexError('bad place');
+  const deals = await dealsOf(ctx, c._id);
+  if (deals.some((d) => d.placeId === place._id)) throw new ConvexError('already joined');
+  if (deals.length >= placesMax(c)) throw new ConvexError('campaign full');
+  const dealId = await ctx.db.insert('deals', { ...campaignDeal(c, weekdays), placeId: place._id, campaignId: c._id, status: 'active' });
+  await announce(ctx, 'deals', dealId);
+  return dealId;
+}
+
+/** We may still add a place: the campaign is past its draft (a draft's deal would be live before the campaign is) and not over. */
+const addable = async (ctx: QueryCtx, c: Doc<'campaigns'>, place: Doc<'places'>, now: number) =>
+  c.status !== 'draft' && dealPhase(c, now, (await ctx.db.get(place.cityId))?.timezone ?? CITY_TZ) !== 'ended';
+
 // --- Admin ---
+
+/**
+ * We add a place ourselves (the campaign's page, or the place's): any published place, also one without a venue
+ * account, on all of the campaign's nights. Works on a closed campaign too: closed only stops venues joining on their own.
+ */
+export const adminJoin = mutation({
+  args: { campaignId: v.id('campaigns'), placeId: v.id('places') },
+  handler: async (ctx, { campaignId, placeId }) => {
+    const user = await requireAdmin(ctx);
+    const [c, place] = [await ctx.db.get(campaignId), await ctx.db.get(placeId)];
+    if (!place) throw new ConvexError('bad place');
+    if (!c || !(await addable(ctx, c, place, Date.now()))) throw new ConvexError('campaign closed');
+    const dealId = await addPlace(ctx, c, place, c.validWeekdays);
+    await audit(ctx, { user, asAdmin: true }, 'campaign.add', { organizerId: place.organizerId, target: dealId, detail: c.brand });
+    return dealId;
+  },
+});
+
+/** A place's page in the admin area: the campaigns it is in, and the ones we can add it to. */
+export const forPlace = query({
+  args: { placeId: v.string(), now: v.number() }, // from the URL: a bad id is an empty list
+  handler: async (ctx, { placeId, now }) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId('places', placeId);
+    const place = id && (await ctx.db.get(id));
+    if (!place) return [];
+    const all = await ctx.db.query('campaigns').order('desc').take(MAX_CAMPAIGNS);
+    const out = await Promise.all(
+      all.map(async (c) => {
+        const deals = await dealsOf(ctx, c._id);
+        const joined = deals.some((d) => d.placeId === place._id);
+        const free = !joined && place.status === 'published' && deals.length < placesMax(c) && (await addable(ctx, c, place, now));
+        return joined || free ? { _id: c._id, look: lookOf(c), perk: c.perk, joined } : null;
+      }),
+    );
+    return out.filter((o) => o !== null);
+  },
+});
 
 export const adminList = query({
   args: {},
@@ -102,6 +155,7 @@ export const adminGet = query({
         const place = await ctx.db.get(d.placeId);
         return {
           dealId: d._id,
+          placeId: d.placeId,
           placeName: place?.name ?? null,
           organizerId: place?.organizerId ?? null,
           validWeekdays: d.validWeekdays,
@@ -236,15 +290,11 @@ export const join = mutation({
     const c = await ctx.db.get(campaignId);
     const id = ctx.db.normalizeId('places', placeId);
     const place = id && (await ctx.db.get(id));
-    if (!place || place.organizerId !== access.organizer._id || place.status !== 'published') throw new ConvexError('bad place');
+    if (!place || place.organizerId !== access.organizer._id) throw new ConvexError('bad place');
     const tz = (await ctx.db.get(place.cityId))?.timezone ?? CITY_TZ;
     if (!c || c.status !== 'open' || dealPhase(c, Date.now(), tz) === 'ended') throw new ConvexError('campaign closed');
     if (!weekdays.some((w) => c.validWeekdays.includes(w))) throw new ConvexError('bad weekdays');
-    const deals = await dealsOf(ctx, c._id);
-    if (deals.some((d) => d.placeId === place._id)) throw new ConvexError('already joined');
-    if (deals.length >= placesMax(c)) throw new ConvexError('campaign full');
-    const dealId = await ctx.db.insert('deals', { ...campaignDeal(c, weekdays), placeId: place._id, campaignId: c._id, status: 'active' });
-    await announce(ctx, 'deals', dealId);
+    const dealId = await addPlace(ctx, c, place, weekdays);
     await audit(ctx, access, 'campaign.join', { organizerId: access.organizer._id, target: dealId, detail: c.brand });
     return dealId;
   },

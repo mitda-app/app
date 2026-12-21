@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import type { Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -17,6 +17,7 @@ import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { radius, space, stubMaxScale } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -177,6 +178,50 @@ function Joined({ campaign }: { campaign: Campaign }) {
         />
       ))}
       {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
+    </Section>
+  );
+}
+
+/**
+ * We add a Place ourselves: search by name, a tap on a hit adds it on all of the campaign's nights. Published Places
+ * that are not in yet; nothing to add to a draft (its deal would be live before the campaign is) or a full campaign.
+ */
+function AddPlace({ campaign }: { campaign: Campaign }) {
+  const act = useRowAction();
+  const add = useMutation(api.campaigns.adminJoin);
+  const [search, setSearch] = useState('');
+  // Asked once the typing pauses, as the event form's place search (quick-event.tsx `PlacePicker`).
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const on = q.length >= 2 && search.trim().length >= 2;
+  const hits = useKept(useQuery(api.adminContent.places, q.length >= 2 ? { search: q } : 'skip'), q.length >= 2);
+  const why = campaign.status === 'draft' ? g('addDraft') : campaign.joined.length >= campaign.placesMax ? g('addFull') : null;
+  if (why)
+    return (
+      <Section title={g('add')}>
+        <ListRow icon="store" title={why} />
+      </Section>
+    );
+  const inIt = new Set<string>(campaign.joined.map((d) => d.placeId));
+  return (
+    <Section title={g('add')} footer={g('addHint')}>
+      <Field label={g('addSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
+      {(on ? (hits ?? []) : [])
+        .filter((p) => p.status === 'published' && !inIt.has(p._id))
+        .slice(0, 5)
+        .map((p) => (
+          <Appear key={p._id}>
+            <ListRow
+              icon="add"
+              title={p.name}
+              subtitle={dots(p.address, p.organizerName ?? undefined)}
+              onPress={() => void act(async () => (await add({ campaignId: campaign._id, placeId: p._id }), setSearch('')), g('added', { name: p.name }))}
+            />
+          </Appear>
+        ))}
     </Section>
   );
 }
@@ -356,6 +401,7 @@ function Editor({ campaign, swap, done }: { campaign?: Campaign } & Pick<PanePro
       </Section>
 
       {campaign ? <Joined campaign={campaign} /> : null}
+      {campaign ? <AddPlace campaign={campaign} /> : null}
 
       {!campaign ? null : joined > 0 ? (
         // Why there is no delete: the server refuses it too ('campaign joined').
