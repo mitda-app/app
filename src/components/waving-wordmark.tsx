@@ -142,9 +142,9 @@ let greeted = 0;
 
 /**
  * The wordmark of a web page's head, saying hello: it waves once shortly after the page's first load, and again under
- * the pointer. Later pages of the same visit stay still until pointed at.
- * @use The wordmark that leads home on the web: the public site's nav (`SiteNav`), the shared-link pages' `WebHomeMark`.
- * @not In the app (it has no wordmark in its chrome). A wordmark that is not at the head of a page (`BrandMark`).
+ * the pointer and when pressed. Later pages of the same visit stay still until pointed at.
+ * @use The wordmark that leads home on the web: the public site's nav (`SiteNav`), the shared-link pages' `WebHomeMark`. The site's foot, where pressing it answers.
+ * @not In the app (it has no wordmark in its chrome). A wordmark anywhere else on a page (`BrandMark`).
  * @limit Web behaviour: on native it only waves once on first mount. Still under Reduce Motion. The site's splash lands its wordmark on this one (`data-mark=home`) and mutes its first hello.
  */
 export function HelloWordmark({ size = markSize.wordmarkNav, scheme }: { size?: number; scheme?: 'light' | 'dark' }) {
@@ -162,7 +162,7 @@ export function HelloWordmark({ size = markSize.wordmarkNav, scheme }: { size?: 
     return () => clearTimeout(soon);
   }, []);
   return (
-    <View onPointerEnter={hello} {...(web ? { dataSet: { mark: 'home' } } : null)}>
+    <View onPointerEnter={hello} onPointerDown={hello} {...(web ? { dataSet: { mark: 'home' } } : null)}>
       <WavingWordmark size={size} wave={wave} scheme={scheme} />
     </View>
   );

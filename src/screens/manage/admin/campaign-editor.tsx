@@ -13,7 +13,9 @@ import { CampaignLogo, type CampaignLook } from '@/components/campaign';
 import { Chip } from '@/components/chip';
 import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, useLeaveGuard, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
+import { Sheet, SheetHost } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { radius, space, stubMaxScale } from '@/constants/theme';
@@ -161,6 +163,8 @@ function Joined({ campaign }: { campaign: Campaign }) {
   const act = useRowAction();
   const setStock = useMutation(api.campaigns.setStock);
   const { shown, rest, more } = useShown(campaign.joined);
+  // The venue whose share is being changed (a refill), in its own sheet.
+  const [sharing, setSharing] = useState<Campaign['joined'][number]>();
   const words = campaign.delivery === 'us' ? 'us' : 'brand';
   return (
     <Section title={g('joined')} footer={campaign.joined.length === 0 ? undefined : campaign.delivery === 'us' ? g('joinedUs') : g('joinedBrand', { brand: campaign.look.name })}>
@@ -170,15 +174,49 @@ function Joined({ campaign }: { campaign: Campaign }) {
           key={d.dealId}
           leading={<ThumbIcon icon="store" />}
           title={d.placeName ?? g('noPlace')}
-          subtitle={dots(g('rounds', { count: d.given, max: campaign.perPlace }), formatWeekdays(d.validWeekdays))}
+          subtitle={dots(g('rounds', { count: d.given, max: d.share }), d.stockOutAt ? g('stockOut') : null, formatWeekdays(d.validWeekdays))}
           badge={{ label: g(`dealStatus.${d.status}`), tone: d.status === 'active' ? 'live' : 'muted' }}
           href={d.organizerId ? (`/manage/admin/organizer/${d.organizerId}` as Href) : undefined}
           // The tick is the row's second control: a chip under the words, picked once the goods are there.
-          below={<Chip label={g(`stock.${words}.${d.stockAt ? 'done' : 'open'}`)} selected={!!d.stockAt} onPress={() => void act(() => setStock({ dealId: d.dealId, done: !d.stockAt }), t('manage.admin.saved'))} />}
+          below={
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              <Chip
+                label={g(`stock.${words}.${d.stockAt && !d.stockOutAt ? 'done' : 'open'}`)}
+                selected={!!d.stockAt && !d.stockOutAt}
+                onPress={() => void act(() => setStock({ dealId: d.dealId, done: !d.stockAt || !!d.stockOutAt }), t('manage.admin.saved'))}
+              />
+              <Chip label={g('share')} selected={false} onPress={() => setSharing(d)} />
+            </View>
+          }
         />
       ))}
       {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
+      {sharing ? (
+        <SheetHost onClose={() => setSharing(undefined)}>
+          <ShareForm campaign={campaign} deal={sharing} onClose={() => setSharing(undefined)} />
+        </SheetHost>
+      ) : null}
     </Section>
+  );
+}
+
+/** A refill: one venue's rounds, raised inside what the campaign has left. Sheet content. */
+function ShareForm({ campaign, deal, onClose }: { campaign: Campaign; deal: Campaign['joined'][number]; onClose: () => void }) {
+  const act = useRowAction();
+  const setShare = useMutation(api.campaigns.setShare);
+  const [count, setCount] = useState(String(deal.share));
+  const free = campaign.rounds - campaign.joined.reduce((n, d) => n + d.share, 0);
+  const n = Number(count);
+  return (
+    <Sheet
+      title={g('shareTitle', { name: deal.placeName ?? g('noPlace') })}
+      onClose={onClose}
+      actions={<Button label={g('shareSave')} disabled={!(n > deal.given && n <= deal.share + free)} onPress={async () => void ((await act(() => setShare({ dealId: deal.dealId, count: n }), t('manage.admin.saved'))) && onClose())} />}
+    >
+      <Section>
+        <Field label={g('shareLabel')} hint={g('shareHint', { given: deal.given, free })} value={count} onChangeText={(text) => setCount(text.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} />
+      </Section>
+    </Sheet>
   );
 }
 
@@ -198,7 +236,7 @@ function AddPlace({ campaign }: { campaign: Campaign }) {
   }, [search]);
   const on = q.length >= 2 && search.trim().length >= 2;
   const hits = useKept(useQuery(api.adminContent.places, q.length >= 2 ? { search: q } : 'skip'), q.length >= 2);
-  const why = campaign.status === 'draft' ? g('addDraft') : campaign.joined.length >= campaign.placesMax ? g('addFull') : null;
+  const why = campaign.status === 'draft' ? g('addDraft') : campaign.full ? g('addFull') : null;
   if (why)
     return (
       <Section title={g('add')}>

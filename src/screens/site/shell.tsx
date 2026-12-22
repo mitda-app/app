@@ -12,6 +12,7 @@ import { LegalNote } from '@/components/legal';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
+import { Swap } from '@/components/motion';
 import { SocialLinks } from '@/components/social-links';
 import { WavingHand } from '@/components/waving-hand';
 import { HelloWordmark } from '@/components/waving-wordmark';
@@ -24,6 +25,7 @@ import {
   control,
   iconSize,
   liveStyle,
+  markSize,
   onPoster,
   onSoft,
   radius,
@@ -179,50 +181,89 @@ function Home() {
   );
 }
 
-/**
- * The end of every page: the way home, the other pages, what mitda is not, the legal pages. Calm: the closing poster was
- * the last word. In the app only the fine print: the bar's back button is the way home.
- */
 /** The colour a page's foot stands on: `ink`, or `paper` with the page's own `ground`. */
 export type Foot = { tone: 'ink' | 'paper'; ground?: ColorValue };
 
-/** The foot's hairline in its band's colour. */
+/** The foot's hairlines in its band's colour: over it and above the fine print. */
 const Rule = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: useOn().line }} />;
 
-/** Inside the footer's band, so the logos take its colour. */
-const FooterSocial = () => <SocialLinks color={useOn().fg} />;
+/** Inside the footer's band, so the logos take its colour. Their touch targets reach past the column, the logos stand on its edge. */
+const FooterSocial = () => (
+  <View style={{ marginHorizontal: (iconSize.button - control.md) / 2 }}>
+    <SocialLinks color={useOn().fg} />
+  </View>
+);
 
-/** The one foot of every public page: the site's own pages (`SitePage`) and the pages from a link (`LinkFoot`, which passes its side room as `style`). */
+/**
+ * The foot's wordmark and its little secret: it is not a link (the page's top leads home). Pressed, it waves and the
+ * line under it answers, a bit further each time, until you are "Offiziell mitda.".
+ */
+function FooterMark() {
+  const tone = useContext(BandTone);
+  const [hellos, setHellos] = useState(0);
+  const line = hellos ? t(`site.foot.hello.${hellos}`) : t('settings.madeIn');
+  return (
+    // `site`: the waving is its hover, also on a shared link's page (no grey layer behind it, global.css).
+    <View {...m('site')} style={{ gap: space.xs }}>
+      <Touchable accessibilityRole="button" accessibilityLabel={t('site.foot.wave')} onPress={() => setHellos((n) => Math.min(n + 1, 4))} style={{ minHeight: control.md, alignSelf: 'flex-start', justifyContent: 'center' }}>
+        <HelloWordmark size={markSize.poster} scheme={tone === 'ink' ? 'dark' : tone === 'paper' ? 'light' : undefined} />
+      </Touchable>
+      <View aria-live="polite">
+        <Swap id={line}>
+          <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
+            {line}
+          </ThemedText>
+        </Swap>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The one foot of every public page: the site's own pages (`SitePage`) and the pages from a link (`LinkFoot`, which passes
+ * its side room as `style`). The wordmark, two short columns, the legal line. Calm: the closing was the last word. In the
+ * app only the fine print: the bar's back button is the way home.
+ */
 export function SiteFooter({ style, foot }: { style?: StyleProp<ViewStyle>; foot?: Foot }) {
   const band = (
-    <Band tone={foot?.tone} ink={foot?.tone === 'ink'} style={[{ gap: space.lg, paddingVertical: space.xxxl }, style]}>
-      <View role="contentinfo" style={{ gap: space.lg }}>
+    <Band tone={foot?.tone} ink={foot?.tone === 'ink'} style={[{ paddingVertical: space.xxxl }, style]}>
+      <View role="contentinfo" style={{ gap: space.xl }}>
         {web ? (
           <>
-            <View style={[row, { justifyContent: 'space-between' }]}>
-              <Home />
-              <View role="navigation" style={[row, { flexShrink: 1 }]}>
-                <SiteLink href="/for-places" label={t('site.nav.venues')} />
-                <SiteLink href="/for-organizers" label={t('partners.nav.org')} />
-                <SiteLink href="/for-brands" label={t('partners.nav.brand')} />
-                <SiteLink href="/about" label={t('site.nav.about')} />
-                {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
-                <FooterSocial />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.xxl }}>
+              <FooterMark />
+              <View role="navigation" style={{ flexDirection: 'row', columnGap: space.xxxl }}>
+                <View>
+                  <SiteLink href="/for-places" label={t('site.nav.venues')} />
+                  <SiteLink href="/for-organizers" label={t('partners.nav.org')} />
+                  <SiteLink href="/for-brands" label={t('partners.nav.brand')} />
+                </View>
+                <View>
+                  <SiteLink href="/about" label={t('site.nav.about')} />
+                  <SiteLink href={`mailto:${CONTACT}`} label={t('site.foot.contact')} />
+                  {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
+                </View>
               </View>
             </View>
             <Rule />
           </>
         ) : null}
-        <View style={[row, { justifyContent: 'space-between', rowGap: space.sm }]}>
-          <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
-            {t('site.hero.fine')}
-          </ThemedText>
+        <View style={[row, { justifyContent: 'space-between' }]}>
           <LegalNote style={{ textAlign: 'left' }} />
+          {web ? <FooterSocial /> : null}
         </View>
       </View>
     </Band>
   );
-  return foot ? <View style={{ backgroundColor: foot.ground }}>{band}</View> : band;
+  return (
+    <View style={foot ? [fills[foot.tone], foot.ground ? { backgroundColor: foot.ground } : null] : null}>
+      {/* Edge to edge: the foot often stands on the last section's own colour, the line says where it starts. */}
+      <BandTone.Provider value={foot?.tone ?? 'canvas'}>
+        <Rule />
+      </BandTone.Provider>
+      {band}
+    </View>
+  );
 }
 
 /**
@@ -487,7 +528,7 @@ export function Cta({ label, onPress, children, center, enter }: { label: string
  * on a desktop it leans a little toward the pointer. Decoration (the headline beside it says it), so it may follow the
  * pointer; the lean is a CSS transition the script only retargets. Reduce Motion: it stands still.
  */
-function Hand() {
+export function Hand() {
   const [waves, setWaves] = useState(web ? 0 : 1);
   const lean = useRef<ComponentRef<typeof View>>(null);
   const wave = () => setWaves((n) => n + 1);

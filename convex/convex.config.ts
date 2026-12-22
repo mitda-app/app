@@ -31,6 +31,7 @@ const app = defineApp({
     PLAY_CLOUD_PROJECT_NUMBER: v.optional(v.string()), // that Cloud project's number (not its id)
     ANDROID_PACKAGE: v.optional(v.string()), // default de.mitda.app
     ANTHROPIC_API_KEY: v.optional(v.string()), // Claude: reads source pages without structured data, translates, drafts (docs/tech/FINDS.md)
+    AI_BATCH: v.optional(v.string()), // 'off' = no Message Batches, every ask directly (docs/tech/AI.md "Batches")
     GEMINI_API_KEY: v.optional(v.string()), // Google AI Studio: place vectors only (convex/embed.ts)
     MAPS_URL: v.optional(v.string()), // our Google Maps browser service, e.g. http://maps:8080 (docs/tech/FINDS.md "Google Maps")
     INSTAGRAM_TOKEN: v.optional(v.string()), // Meta app system-user token: reads venues' public posts (docs/tech/FINDS.md "Instagram")

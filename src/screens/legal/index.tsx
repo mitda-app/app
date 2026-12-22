@@ -1,5 +1,5 @@
 import { Link, Stack, type Href } from 'expo-router';
-import { View } from 'react-native';
+import { View, type TextStyle } from 'react-native';
 
 import { Page, PageTitle } from '@/components/page';
 import { titleBreak } from '@/components/screen-title';
@@ -19,7 +19,8 @@ const OPERATOR = {
   email: 'hallo@mitda.de',
   phone: '+49 1567 8692146',
   vatId: 'DE463435130',
-  host: 'Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen',
+  webHost: 'Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen', // website, error log
+  dataHost: 'dashserv (Felix Gassan, Realtox Media, Talweg 4s, 21149 Hamburg)', // the live backend, serve.mitda.de
 };
 const UPDATED = 'Dezember 2026';
 
@@ -31,6 +32,8 @@ const underline = { textDecorationLine: 'underline' } as const;
 const LINKS: Record<string, string> = {
   [OPERATOR.email]: `mailto:${OPERATOR.email}`,
   [OPERATOR.phone]: `tel:${OPERATOR.phone.replace(/\s/g, '')}`,
+  'Datenschutzerklärung von mitda': '/legal/privacy',
+  'mitda privacy policy': '/legal/privacy',
   'kitbitz.art': 'https://kitbitz.art',
   'OpenStreetMap-Mitwirkende': 'https://www.openstreetmap.org/copyright',
   OpenFreeMap: 'https://openfreemap.org',
@@ -40,13 +43,40 @@ const LINKED = new RegExp(`(${Object.keys(LINKS).map((v) => v.replace(/[.+]/g, '
 // A citation never breaks inside: "§" stays with its number, "lit. f" with "DSGVO".
 const cite = (s: string) => s.replace(/(§§?|Art\.|Abs\.|Nr\.|lit\.) /g, '$1\u00A0').replace(/ (DSGVO|DSA|DDG|UStG|MStV|JuSchG|TDDDG)\b/g, '\u00A0$1');
 
+// A line that starts with "• " is a list item; what stands before the first one is the list's introduction.
+const BULLET = /(?:^|\n)• /;
+// Running text, not a title: full lines on the web, where `titleBreak` would balance them into a narrow column.
+const wrap = web && ({ textWrap: 'pretty' } as object);
+
+/** Running text with its addresses and names as links (`LINKS`). */
+function Paragraph({ text, style }: { text: string; style?: TextStyle }) {
+  const { style: hyphens, ...breaks } = titleBreak();
+  return (
+    <ThemedText selectable {...breaks} style={[hyphens, wrap, style]}>
+      {cite(text)
+        .split(LINKED)
+        .map((part, k) =>
+          k % 2 ? (
+            <Link key={k} href={LINKS[part] as Href} asChild>
+              <ThemedText tone="accent" style={underline}>
+                {part}
+              </ThemedText>
+            </Link>
+          ) : (
+            part
+          ),
+        )}
+    </ThemedText>
+  );
+}
+
 /**
  * One legal text: the title as the hero, then headed paragraphs. The texts are German only: the German version is the
  * binding one, and a translation could disagree with it. On the web the page is part of the site (its nav, its footer).
- * `dated: false` leaves out the "Stand:" line (the credits are thanks, not a legal text).
+ * `dated: false` leaves out the "Stand:" line (the credits are thanks, not a legal text). `translated`: the blocks are in the app's language.
  */
-function LegalPage({ title, blocks, dated = true }: { title: string; blocks: Block[]; dated?: boolean }) {
-  const subtitle = [dated && t('legal.updated', { date: UPDATED }), i18n.locale === 'en' && t('legal.germanOnly')].filter(Boolean).join('\n');
+function LegalPage({ title, blocks, dated = true, translated = false }: { title: string; blocks: Block[]; dated?: boolean; translated?: boolean }) {
+  const subtitle = [dated && t('legal.updated', { date: UPDATED }), !translated && i18n.locale === 'en' && t('legal.germanOnly')].filter(Boolean).join('\n');
   const content = blocks.map((b, i) => (
     <View key={i} style={{ gap: space.md }}>
       {b.heading ? (
@@ -54,23 +84,26 @@ function LegalPage({ title, blocks, dated = true }: { title: string; blocks: Blo
           {cite(b.heading)}
         </ThemedText>
       ) : null}
-      {b.body.map((p, j) => (
-        <ThemedText key={j} selectable {...titleBreak()}>
-          {cite(p)
-            .split(LINKED)
-            .map((part, k) =>
-              k % 2 ? (
-                <Link key={k} href={LINKS[part] as Href} asChild>
-                  <ThemedText tone="accent" style={underline}>
-                    {part}
+      {b.body.map((p, j) => {
+        const [intro, ...items] = p.split(BULLET);
+        return items.length ? (
+          <View key={j} style={{ gap: space.md }}>
+            {intro ? <Paragraph text={intro} /> : null}
+            <View role="list" style={{ gap: space.sm }}>
+              {items.map((item, k) => (
+                <View key={k} role="listitem" style={{ flexDirection: 'row', gap: space.sm }}>
+                  <ThemedText aria-hidden accessibilityElementsHidden importantForAccessibility="no">
+                    •
                   </ThemedText>
-                </Link>
-              ) : (
-                part
-              ),
-            )}
-        </ThemedText>
-      ))}
+                  <Paragraph text={item} style={{ flex: 1 }} />
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <Paragraph key={j} text={p} />
+        );
+      })}
     </View>
   ));
   if (web)
@@ -133,7 +166,7 @@ const PRIVACY: Block[] = [
   {
     body: [
       'mitda zeigt dir, was in Chemnitz los ist, und hilft dir, mit anderen etwas zu planen. Dafür brauchen wir so wenige Daten wie möglich. Hier erfährst du, welche das sind, wofür wir sie nutzen, wer sie sieht und wann wir sie löschen.',
-      'Kurz gesagt: Du kannst mitda ohne Konto nutzen. Wir haben keine Werbung, keine Tracker und keine Analyse-Tools, und wir verkaufen keine Daten. Was in der App genutzt wird, zählen wir nur als Zahl ohne Bezug zu dir; wie viele Geräte mitda nutzen, zählen wir mit einem Prüfwert pro Gerät, ohne Konto und ohne IP-Adresse (Abschnitt 2). Unser Server steht in Deutschland. Nur für Mitteilungen und E-Mails nutzen wir Dienstleister in den USA (Abschnitte 10 und 11).',
+      'Kurz gesagt: Du kannst mitda ohne Konto nutzen. Wir haben keine Werbung, keine Tracker und keine Analyse-Tools, und wir verkaufen keine Daten. Was in der App genutzt wird, zählen wir nur als Zahl ohne Bezug zu dir; wie viele Geräte mitda nutzen, zählen wir mit einem Prüfwert pro Gerät, ohne Konto und ohne IP-Adresse (Abschnitt 2). Unsere Server stehen in Deutschland. Einige Dienstleister verarbeiten Daten auch in den USA: für Mitteilungen (Abschnitt 10), für E-Mails (Abschnitt 11) und für die KI, die uns bei öffentlichen Texten und Bildern hilft (Abschnitte 7 und 14).',
     ],
   },
   {
@@ -146,13 +179,13 @@ const PRIVACY: Block[] = [
   {
     heading: '2. Wenn du mitda öffnest',
     body: [
-      `App und Website laufen auf unserem Server bei ${OPERATOR.host}, der für uns als Auftragsverarbeiter tätig ist. Bei jedem Aufruf verarbeitet der Server technisch nötige Daten: deine IP-Adresse, Zeitpunkt, aufgerufene Adresse und Gerätetyp. Das brauchen wir, um die App auszuliefern, sicher zu betreiben und Missbrauch abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Server-Protokolle löschen wir nach spätestens 7 Tagen.`,
-      'Um Abstimmungen, Pläne und Heimweg-Abfragen vor Spam zu schützen, speichern wir außerdem Zähler. Die enthalten nicht deine IP-Adresse und nicht die zufällige Kennung, die mitda auf deinem Gerät ablegt, sondern Prüfwerte, die wir daraus zusammen mit einem geheimen Schlüssel berechnen (ein sogenannter Hash). Aus einem Prüfwert lässt sich weder die IP-Adresse noch die Kennung zurückrechnen, und ohne den geheimen Schlüssel kann auch niemand ausprobieren, wozu er gehört. Wir erkennen damit nur, dass dieselbe Adresse oder dasselbe Gerät noch einmal kommt. Die Zähler werden nach einem Tag gelöscht.',
-      'Stürzt mitda ab oder geht etwas schief, schickt die App oder Website einen Fehlerbericht an unser eigenes Fehlerprotokoll auf demselben Server: was schiefging und an welcher Stelle im Programm, Gerätetyp, Betriebssystem, App-Version und die letzten Schritte in der App davor (zum Beispiel welche Taste du gedrückt hast). Er enthält weder deine IP-Adresse noch dein Konto, und Links mit Abstimmungs- oder Einladungscodes nur ohne den Code. Das brauchen wir, um Fehler zu finden und zu beheben (Art. 6 Abs. 1 lit. f DSGVO). Fehlerberichte löschen wir nach 90 Tagen.',
+      `mitda läuft auf Servern in Deutschland, die wir bei zwei Anbietern mieten. Die Daten der App, also Konten, Pläne, Bilder und alles andere, was wir laut dieser Erklärung speichern, liegen bei ${OPERATOR.dataHost}. Die Website und unser Fehlerprotokoll laufen bei der ${OPERATOR.webHost}. Beide sind für uns als Auftragsverarbeiter tätig. Wenn wir hier von unserem Server sprechen, meinen wir diese Server. Bei jedem Aufruf verarbeiten sie technisch nötige Daten: deine IP-Adresse, Zeitpunkt, aufgerufene Adresse und Gerätetyp. Das brauchen wir, um die App auszuliefern, sicher zu betreiben und Missbrauch abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Server-Protokolle löschen wir nach spätestens 7 Tagen.`,
+      'Um Abstimmungen, Pläne, Einladungen, Formulare und Heimweg-Abfragen vor Spam zu schützen, speichern wir außerdem Zähler. Die enthalten nicht deine IP-Adresse und nicht die zufällige Kennung, die mitda auf deinem Gerät ablegt, sondern Prüfwerte, die wir daraus zusammen mit einem geheimen Schlüssel berechnen (ein sogenannter Hash). Aus einem Prüfwert lässt sich weder die IP-Adresse noch die Kennung zurückrechnen, und ohne den geheimen Schlüssel kann auch niemand ausprobieren, wozu er gehört. Wir erkennen damit nur, dass dieselbe Adresse oder dasselbe Gerät noch einmal kommt. Die Zähler werden nach einem Tag gelöscht.',
+      'Stürzt mitda ab oder geht etwas schief, schickt die App oder Website einen Fehlerbericht an unser eigenes Fehlerprotokoll auf unserem Server bei Hetzner: was schiefging und an welcher Stelle im Programm, Gerätetyp, Betriebssystem, App-Version und die letzten Schritte in der App davor (zum Beispiel welche Taste du gedrückt hast). Er enthält weder deine IP-Adresse noch dein Konto, und Links mit Abstimmungs- oder Einladungscodes nur ohne den Code. Das brauchen wir, um Fehler zu finden und zu beheben (Art. 6 Abs. 1 lit. f DSGVO). Fehlerberichte löschen wir nach 90 Tagen.',
       'Schutz vor Missbrauch: Bist du angemeldet, speichern wir zu deinem Konto einen Geräte-Prüfwert (berechnet wie oben aus einer Kennung deines Geräts, nie die Kennung selbst: auf Android die Android-ID, die mitda von deinem Handy bekommt, auf dem iPhone eine zufällige Kennung, die wir im Schlüsselbund ablegen und die auch nach dem Löschen der App bleibt, im Browser eine zufällige Kennung im Website-Speicher), die Plattform und wann das Gerät zuletzt genutzt wurde. In der App lassen wir außerdem von Apple (App Attest) bzw. Google (Play Integrity) bestätigen, dass die echte mitda-App auf einem echten Gerät läuft; dafür verarbeiten Apple bzw. Google Angaben zu deinem Gerät. So erkennen wir Mehrfachkonten, gefälschte Standorte und umgangene Sperren und halten Deals und Abstimmungen fair (Art. 6 Abs. 1 lit. f DSGVO). Auffällige Vorgänge, etwa ein gefälschter Standort beim Aktivieren eines Deals, protokollieren wir mit Konto und Geräte-Prüfwert und löschen sie nach 90 Tagen. Sperren wir ein Konto wegen eines Verstoßes, speichern wir die Sperre mit dem Geräte-Prüfwert und einem Prüfwert der E-Mail-Adresse bzw. des Apple- oder Google-Kontos, beide berechnet wie oben, auch über die Löschung des Kontos hinaus, damit sie nicht mit einem neuen Konto umgangen wird.',
       'Wie viele mitda nutzen: Damit wir wissen, wie viele Geräte mitda nutzen, wie viele gerade aktiv sind und wie viele wiederkommen, meldet sich die App oder Website bei unserem Server: beim Öffnen, wenn du dich an- oder abmeldest und sonst höchstens alle zehn Minuten, solange sie offen ist. Wir speichern dazu pro Gerät einen eigenen Prüfwert (berechnet wie oben aus der Geräte-Kennung, aber anders als der Prüfwert gegen Missbrauch), die Plattform, die App-Version, die gewählte Region, wann das Gerät zum ersten und zuletzt aktiv war und ob gerade jemand angemeldet ist. Bist du angemeldet, schickt die App dafür deine Anmeldung mit; wir speichern daraus nur Ja oder Nein, nicht, wer du bist. Dein Konto, deine IP-Adresse und was du in der App tust, stehen nicht in dem Eintrag. Daraus bilden wir Zahlen pro Tag, Woche und Monat. Das brauchen wir, um zu sehen, ob mitda genutzt wird, und um Places zeigen zu können, wie viele Menschen mitda erreicht (Art. 6 Abs. 1 lit. f DSGVO). Den Eintrag löschen wir, wenn das Gerät 90 Tage nicht aktiv war; die Zahlen bleiben. Du kannst das Zählen in den Einstellungen ausschalten („Nutzung mitzählen“), auch ohne Konto: Dann meldet sich dein Gerät nicht mehr, wir zählen auch nicht mehr mit, was du in der App öffnest oder nutzt (Abschnitt 6), und wir löschen den Eintrag deines Geräts. Installierst du die App neu oder löschst die Website-Daten, ist das Zählen wieder an.',
       'Neue Funktionen und Varianten: Neue Funktionen schalten wir manchmal erst für einen Teil der Nutzer frei, und manchmal testen wir zwei Varianten einer Sache, um zu sehen, welche besser funktioniert. Dazu fragt die App beim Start unseren Server, was für dein Gerät gilt, und schickt dabei die Geräte-Kennung (bist du angemeldet, zählt stattdessen dein Konto), die Plattform, die App-Version und die gewählte Region mit. Daraus wird nur berechnet, was für dich gilt; gespeichert wird davon auf unserem Server nichts. Bei einem Test zählen wir pro Tag nur, wie oft jede Variante gezeigt wurde und wie oft danach etwas genutzt wurde, ohne festzuhalten, wer was gesehen oder getan hat (Art. 6 Abs. 1 lit. f DSGVO: mitda verbessern und Neues sicher einführen).',
-      'Meldest du uns über „Stimmt was nicht?“ eine falsche Angabe oder einen problematischen Inhalt, speichern wir den Grund, deine Notiz und, wenn du angemeldet bist, den Bezug zu deinem Konto. Deinen Namen und deine E-Mail-Adresse speichern wir nur, wenn du sie bei der Meldung eines unangemessenen oder rechtswidrigen Inhalts angibst, dazu deine Erklärung, dass die Angaben nach bestem Wissen stimmen: um die Meldung einordnen zu können, dir den Eingang zu bestätigen und dir per E-Mail zu sagen, was wir entschieden haben (Art. 16 DSA, Art. 6 Abs. 1 lit. c DSGVO; im Übrigen Art. 6 Abs. 1 lit. f DSGVO: richtige Angaben in mitda). Der betroffene Place sieht Meldungen zu falschen Angaben, aber nie, von wem sie stammen. Namen und E-Mail-Adresse löschen wir, sobald die Meldung erledigt ist, die Meldung selbst sechs Monate danach. Löschst du dein Konto, bleibt die Meldung ohne Bezug zu dir. Gegen Missbrauch zählen wir Meldungen pro Konto oder, ohne Konto, pro IP-Adresse, die wir dafür nur als Prüfwert wie oben speichern; den Zähler löschen wir nach einem Tag.',
+      'Meldest du uns über „Stimmt was nicht?“ eine falsche Angabe oder einen problematischen Inhalt, speichern wir den Grund, deine Notiz und, wenn du angemeldet bist, den Bezug zu deinem Konto. Deinen Namen und deine E-Mail-Adresse speichern wir nur, wenn du sie bei der Meldung eines unangemessenen oder rechtswidrigen Inhalts angibst, dazu deine Erklärung, dass die Angaben nach bestem Wissen stimmen: um die Meldung einordnen zu können, dir den Eingang zu bestätigen und dir per E-Mail zu sagen, was wir entschieden haben (Art. 16 DSA, Art. 6 Abs. 1 lit. c DSGVO; im Übrigen Art. 6 Abs. 1 lit. f DSGVO: richtige Angaben in mitda). Der betroffene Place sieht Meldungen zu falschen Angaben, aber nie, von wem sie stammen. Namen und E-Mail-Adresse löschen wir, sobald die Meldung erledigt ist, die Meldung selbst sechs Monate danach. Löschst du dein Konto, bleibt die Meldung ohne Bezug zu dir. Meldest du eine offene Runde oder eine Einladung, speichern wir dazu, um wen es geht und was dort in dem Moment stand (bei einer Runde Event, Tag und Vorname, bei einer Einladung Titel, Tag, Name des Gastgebers und Text, nie die Adresse einer privaten Wohnung). So können wir die Meldung auch prüfen, wenn der Inhalt inzwischen geändert oder gelöscht ist. Diese Angaben löschen wir mit der Meldung. Gegen Missbrauch zählen wir Meldungen pro Konto oder, ohne Konto, pro IP-Adresse, die wir dafür nur als Prüfwert wie oben speichern; den Zähler löschen wir nach einem Tag.',
       'Ist deine Version von mitda zu alt, zeigt die App einen Hinweis mit dem Weg zum Update. Auf dem iPhone fragt sie dafür bei Bedarf einmal bei Apple nach der Seite von mitda im App Store. Apple erfährt dabei deine IP-Adresse und dass es um mitda geht, sonst nichts (Art. 6 Abs. 1 lit. f DSGVO).',
       'Wetterdaten, Fotos und Vorschauen verlinkter Artikel und Posts holt unser Server selbst ab. Dabei gibt er keine Daten von dir weiter. Alle Bilder in mitda kommen von unserem eigenen Server.',
     ],
@@ -160,7 +193,7 @@ const PRIVACY: Block[] = [
   {
     heading: '3. Was auf deinem Gerät gespeichert wird',
     body: [
-      'Damit mitda funktioniert, speichern wir einige Angaben auf deinem Gerät (im App-Speicher oder im Browser): eine zufällige Gast-Kennung (damit deine Stimme dir zugeordnet bleibt), den Namen, den du beim Abstimmen angibst, auf Wunsch Geburtsmonat und -jahr, deine Anmeldung und deine Einstellungen (Darstellung, Sprache, Haptik), dazu welche Funktionen und Varianten für dein Gerät gelten (damit mitda beim nächsten Start gleich richtig aussieht). Im Browser merken wir uns außerdem in einem Cookie ohne Kennung, dass du schon einmal im Feed warst, damit mitda.de dir beim nächsten Mal gleich den Feed zeigt statt der Startseite.',
+      'Damit mitda funktioniert, speichern wir einige Angaben auf deinem Gerät (im App-Speicher oder im Browser): eine zufällige Gast-Kennung (damit deine Stimme dir zugeordnet bleibt), den Namen, den du beim Abstimmen oder Zusagen angibst, auf Wunsch Geburtsmonat und -jahr und dein Zuhause für den Heimweg, deine Interessen, die Pläne, Abende und Einladungen, die du auf diesem Gerät gemacht oder geöffnet hast, deine letzten Suchen, welche Einträge du geöffnet hast und welche dir gezeigt wurden (für „Für dich“, Abschnitt 6), deine Anmeldung und deine Einstellungen (zum Beispiel Darstellung, Sprache, Region, Haptik), dazu welche Funktionen und Varianten für dein Gerät gelten (damit mitda beim nächsten Start gleich richtig aussieht). Im Browser merken wir uns außerdem in einem Cookie ohne Kennung, dass du schon einmal im Feed warst, damit mitda.de dir beim nächsten Mal gleich den Feed zeigt statt der Startseite.',
       'Diese Speicherung ist unbedingt erforderlich, um dir die Funktionen bereitzustellen, die du nutzt (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies für Werbung oder Statistik setzen wir nicht. Du kannst die Daten jederzeit löschen, indem du die App löschst oder die Website-Daten im Browser entfernst. Nur die Geräte-Kennung gegen Missbrauch (Abschnitt 2) bleibt auf dem iPhone im Schlüsselbund und ist auf Android fest; das ist nötig, damit Deal-Grenzen nicht durch Neuinstallieren umgangen werden. Dieselbe Kennung nutzen wir, um Geräte zu zählen (Abschnitt 2).',
     ],
   },
@@ -175,40 +208,50 @@ const PRIVACY: Block[] = [
     heading: '5. Mit Konto',
     body: [
       'Du meldest dich mit einem Login-Link oder Code per E-Mail, mit Apple oder mit Google an. Login-Codes löschen wir nach der Anmeldung, spätestens nach 10 Minuten. Wir speichern deine E-Mail-Adresse, deinen Namen und die Kennung des Anmeldedienstes. Meldest du dich mit Apple oder Google an, speichern wir zu dieser Anmeldung die E-Mail-Adresse, die der Anbieter uns als bestätigt mitteilt (bei Apple kann das eine verborgene Weiterleitungsadresse sein). Wir nutzen sie, um zu erkennen, dass eine weitere Anmeldung zu deinem bestehenden Konto gehört, damit du nicht versehentlich zwei Konten hast, und um dir E-Mails zu deinem Konto zu schicken, etwa das Ergebnis eines Plans. Meldest du dich mit Apple oder Google an, erfährt der jeweilige Anbieter, dass du dich bei mitda anmeldest. Dafür gelten zusätzlich die Datenschutzbestimmungen von Apple bzw. Google.',
-      'In deinem Konto speichern wir: Name, Interessen, auf Wunsch Geburtsmonat und -jahr (nie den Tag), ob du den Wochenend-Drop willst, ob deine Crew sieht, was du dir merkst, was du mit „Weniger davon“ seltener sehen willst und welcher Fassung der Nutzungsbedingungen du wann zugestimmt hast.',
-      'Was du in der App tust, speichern wir, damit es funktioniert: deine Listen, Pläne und Stimmen, Places, denen du folgst, offene Runden, eingelöste Deals und deine Mitteilungen in der App.',
+      'In deinem Konto speichern wir: Name, Interessen, auf Wunsch Geburtsmonat und -jahr (nie den Tag), ob du den Wochenend-Drop willst, welche Mitteilungen du ausgeschaltet hast, Sprache und Region, ob deine Crew sieht, was du dir merkst, was du mit „Weniger davon“ seltener sehen willst und welcher Fassung der Nutzungsbedingungen du wann zugestimmt hast.',
+      'Was du in der App tust, speichern wir, damit es funktioniert: deine Listen, Pläne und Stimmen, gespeicherte Abende, Einladungen und Zusagen, Places und Veranstalter, denen du folgst, offene Runden, eingelöste Deals und deine Mitteilungen in der App.',
       'Rechtsgrundlage ist der Nutzungsvertrag mit dir (Art. 6 Abs. 1 lit. b DSGVO). Die Daten bleiben gespeichert, bis du dein Konto löschst, soweit unten keine kürzere Frist steht.',
     ],
   },
   {
     heading: '6. „Für dich“: wie wir sortieren',
     body: [
-      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Places nach deinen Interessen, danach, ob sie zu deinem Alter passen, und danach, welchen Places du folgst. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Places danach aus, was zu dir passt. Dafür zählen deine Interessen, dein Alter, wem du folgst und was du mit „Weniger davon“ abgewählt hast. Bist du angemeldet, leiten wir außerdem aus dem, was du dir merkst, planst, wofür du stimmst, welche Deals du einlöst und was du bei „Wie war’s?“ antwortest, ab, welche Arten von Events und Places du magst (zum Beispiel günstig oder draußen). Wir zeigen dir auch Places, die deinen ähneln oder die Leute mit ähnlichem Geschmack mögen. Dafür vergleichen wir, welche Places dieselben Leute mögen, aber erst ab fünf Personen; wer das ist, erfährt niemand. Auf deinem Gerät zählt mit, was du schon geöffnet hast, was dir gezeigt wurde und, wenn du „In der Nähe“ nutzt, wie weit es ist. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Was wir über deinen Geschmack ableiten, steht in deiner Datei unter „Meine Daten“ (Abschnitt 17). Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
       '„Beliebt“ und „Gerade angesagt“ berechnen wir aus Zahlen: wie oft Einträge gemerkt, geplant, eingelöst und geöffnet wurden. Aufrufe zählen wir nur pro Eintrag und Tag, ohne Bezug zu dir, und löschen die Zahlen nach fünf Wochen (Art. 6 Abs. 1 lit. f DSGVO).',
       'Um mitda zu verbessern, zählen wir außerdem, wie oft „Für dich“ gezeigt und geöffnet wird, wie oft die Schritte auf Abstimmungsseiten genutzt werden und wie oft Bereiche und Funktionen der App geöffnet werden (zum Beispiel die Karte, die Suche oder das Teilen): nur als Zahl pro Tag, ohne Kennung, ohne IP-Adresse und ohne Bezug zu dir. Schaltest du „Nutzung mitzählen“ in den Einstellungen aus, zählt dein Gerät hier und bei den Aufrufen nicht mehr mit.',
+      'Damit die Auswahl besser wird, merken wir uns außerdem zu einzelnen gezeigten Karten, ob sie geöffnet wurden, an welcher Stelle sie standen, zu welcher Tageszeit und was für die Auswahl gezählt hat (zum Beispiel „passt zu den Interessen“). Diese Einträge tragen weder dein Konto noch eine Kennung deines Geräts, und wir können sie dir nicht zuordnen. Wir löschen sie nach 90 Tagen (Art. 6 Abs. 1 lit. f DSGVO). Auch sie entstehen nicht, wenn „Nutzung mitzählen“ aus ist.',
+      'Für Places zählen wir pro Tag, wie oft ihre Link-Seite (mitda.de/@…) geöffnet, dort etwas angetippt oder der QR-Code auf ihrem Schild gescannt wurde: nur als Zahl, ohne Uhrzeit, ohne Kennung und ohne IP-Adresse.',
     ],
   },
   {
-    heading: '7. Crew, offene Runden und Listen',
+    heading: '7. Crew, offene Runden, Listen und Einladungen',
     body: [
-      'Crew: Deine Crew sind die Leute mit Konto, mit denen du über Abstimmungslinks geplant hast. Wir berechnen sie jedes Mal neu und speichern sie nicht. Gespeichert wird nur, wen du aus deiner Crew entfernt hast.',
+      'Crew: Deine Crew sind die Leute mit Konto, mit denen du über Abstimmungslinks geplant hast, die über deinen Crew-Link dazugekommen sind oder mit denen du nach einer offenen Runde „Gerne wieder“ gesagt hast. Wer durch gemeinsames Planen dazugehört, berechnen wir jedes Mal neu. Gespeichert wird, wen du aus deiner Crew entfernt hast und wer dir schon als neu angezeigt wurde.',
       'Crew-Link: Du kannst Leute auch mit deinem Crew-Link oder dem QR-Code dazu in deine Crew holen. Wer ihn öffnet, sieht deinen Vornamen. Nimmt jemand an, speichern wir die Verbindung zwischen euch beiden, bis einer den anderen entfernt oder sein Konto löscht.',
-      'Merken in der Crew: Deine Crew sieht deinen Vornamen bei Events und Places, die du dir gemerkt oder für die du gestimmt hast („hat’s auf dem Schirm“), und bei Places und Veranstaltern, denen du folgst („Maya folgt“). Das machen wir, weil gemeinsames Planen der Kern von mitda ist und deine Crew damit rechnet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Du kannst das unter Konto jederzeit ausschalten.',
-      'Offene Runden: Wer eine Runde aufmacht, sieht die Vornamen der Leute, die mitwollen. Wer dabei ist, sieht die Vornamen der anderen in der Runde. Runden sehen nur Leute aus derselben Altersgruppe (unter 18 oder ab 18). Runden löschen wir einen Tag nach dem Event (Art. 6 Abs. 1 lit. b DSGVO).',
-      'Listen: Eine Liste sieht nur, wer den Link dazu hat. Den Link teilst nur du.',
+      'Merken in der Crew: Deine Crew sieht deinen Vornamen bei Events und Places, die du dir gemerkt oder für die du gestimmt hast („hat’s auf dem Schirm“), bei Places und Veranstaltern, denen du folgst („Maya folgt“), und bei Events der nächsten Tage, zu denen du nach einem festgelegten Plan oder mit einer offenen Runde gehst. Das machen wir, weil gemeinsames Planen der Kern von mitda ist und deine Crew damit rechnet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Du kannst das unter Konto jederzeit ausschalten.',
+      '„Ich bin heute unterwegs“ und „Bin daheim“: Sagst du deiner Crew, dass du heute unterwegs bist, speichern wir den Abend, auf Wunsch das Event und wer dabei ist. Deine Crew sieht es und bekommt eine Mitteilung. Tippst du „Bin daheim“, erfahren das die Leute, mit denen du an dem Abend unterwegs warst: nur dass und wann, nie wo. Beides löschen wir nach etwa zwei Tagen (Art. 6 Abs. 1 lit. b DSGVO).',
+      'Offene Runden: Wer eine Runde aufmacht, sieht die Vornamen der Leute, die mitwollen. Wer dabei ist, sieht die Vornamen der anderen in der Runde. Runden sehen nur Leute aus derselben Altersgruppe (unter 18 oder ab 18). Wir speichern dazu, was ihr angebt: Größe der Gruppe, freie Plätze, Stichworte, Treffpunkt, Erkennungszeichen und die kurzen fertigen Nachrichten am Abend („Bin da“). Treffpunkt, Erkennungszeichen und Nachrichten sieht nur, wer dabei ist. Runden löschen wir einen Tag nach dem Event (Art. 6 Abs. 1 lit. b DSGVO).',
+      '„Gerne wieder?“: Am Morgen nach einer Runde fragen wir, mit wem du gern wieder losziehst. Sagen beide Ja, gehört ihr zur Crew des anderen. Sonst erfährt niemand deine Antwort. Ein Nein und offene Fragen löschen wir nach 14 Tagen, ein Ja bleibt, bis einer von euch sein Konto löscht.',
+      'Listen: Eine Liste sieht nur, wer den Link dazu hat. Den Link teilst nur du. Dasselbe gilt für Abende aus „Überrasch mich“, die du speicherst: Wer den Link hat, sieht die Stationen und deinen Vornamen. Wir löschen sie einen Tag nach der letzten Station.',
+      'Einladungen: Lädst du selbst zu etwas ein, speichern wir Titel, Art, Beginn und auf Wunsch Ende und Text, den Ort (ein Place, ein Treffpunkt draußen oder eine private Adresse), deinen Namen als Gastgeber, dein Konto und deine Gast-Kennung. Wer den Link hat, sieht die Einladung mit deinem Namen. Eine private Adresse sehen nur du und Gäste, die zugesagt haben. Allen anderen zeigen wir nur, dass es bei dir ist. Weil jeder mit dem Link zusagen kann, teile ihn nur mit Leuten, die die Adresse kennen dürfen.',
+      'Antwortest du auf eine Einladung, speichern wir deinen Namen, deine Antwort (ja, vielleicht oder nein), deine Gast-Kennung und, wenn du angemeldet bist, dein Konto. Deinen Namen und deine Antwort sehen der Gastgeber und die Gäste, die zugesagt haben. Der Gastgeber kann Gäste herausnehmen; damit sie danach keine Adresse und keine Namen mehr sehen, merken wir uns ihre Gast-Kennung und ihr Konto bei der Einladung.',
+      'Eine private Adresse löschen wir zwei Tage nach dem Beginn, spätestens beim täglichen Aufräumen danach, und sofort, wenn du die Einladung absagst. Die Einladung selbst löschen wir mit allen Antworten 90 Tage nach dem Beginn. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Einladungen in Entdecken: Fragst du an, dass deine Einladung in Entdecken für alle zu sehen ist, speichern wir zusätzlich, was du dafür angibst: wie viele kommen können, ob sie nur ab 18 ist, bei einer Einladung nach Hause den Stadtteil und deine Zustimmung, dass Fremde nach einer Zusage deine Adresse lesen, und wie wir dich erreichen, also Vor- und Nachname, E-Mail-Adresse und auf Wunsch Telefonnummer. Diese Kontaktdaten sehen nur du und wir. Wir brauchen sie, um bei Fragen zur Anfrage mit dir zu sprechen (Art. 6 Abs. 1 lit. b DSGVO). Wir löschen sie zwei Tage nach dem Beginn, spätestens beim täglichen Aufräumen danach, und sofort, wenn du die Anfrage zurücknimmst oder dein Konto löschst. Sagen wir Ja, sehen alle in mitda Titel, Text, Beginn, deinen Namen als Gastgeber und den Ort, bei einer privaten Wohnung nur den Stadtteil. Sagen wir Nein, speichern wir den Grund und zeigen ihn dir.',
+      'Bevor wir entscheiden, schauen wir uns die Einladung an. Dabei hilft uns eine KI von Anthropic (mehr dazu in Abschnitt 14). Sie bekommt nur, was dort alle lesen würden: den Titel, den Text, den Treffpunkt draußen und den Stadtteil. Sie zeigt uns Stellen, die nicht hineingehören, zum Beispiel Beleidigungen, Werbung oder Privates über andere. Ob deine Einladung erscheint, entscheidet immer ein Mensch. Nicht an die KI gehen dein Konto, dein Name als Gastgeber, deine Kontaktdaten, die Adresse einer privaten Wohnung und deine Gäste. Telefonnummern, E-Mail-Adressen und Links in deinem Text ersetzen wir vorher, bei einer Einladung nach Hause auch Straßen mit Hausnummer. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (in Entdecken soll nichts Verletzendes oder Verbotenes stehen). Den Hinweis der KI löschen wir, sobald wir entschieden haben, du die Anfrage zurücknimmst oder die Einladung beginnt. Wir merken uns nur, um welche Art von Problem es ging, ohne deinen Text und ohne Bezug zu dir.',
+      'Einladungen, die du nur per Link teilst, Nachrichten, Abstimmungen, Meldungen und alles aus deiner Crew gehen an keine KI.',
     ],
   },
   {
     heading: '8. Alter',
     body: [
       'Bei Deals mit Alkohol und Events mit Altersgrenze fragen wir einmal nach Geburtsmonat und -jahr. Damit zeigen wir dir nur Angebote, die für dich erlaubt sind, und trennen offene Runden nach Altersgruppen. Rechtsgrundlagen: Art. 6 Abs. 1 lit. b DSGVO und unser berechtigtes Interesse am Jugendschutz (Art. 6 Abs. 1 lit. f DSGVO).',
-      'Die Angabe bleibt auf deinem Gerät oder, wenn du angemeldet bist, in deinem Konto. Du kannst sie jederzeit ändern oder entfernen. Places prüfen das Alter vor Ort selbst. Sie erfahren dein Geburtsdatum über mitda nicht.',
+      'Die Angabe bleibt auf deinem Gerät oder, wenn du angemeldet bist, in deinem Konto. Du kannst sie jederzeit entfernen und innerhalb deiner Altersgruppe ändern. Damit niemand über eine neue Angabe in die Runden der anderen Altersgruppe kommt, behalten wir in deinem Konto den zuerst angegebenen Monat, auch wenn du die Angabe entfernst, bis du dein Konto löschst (Jugendschutz, Art. 6 Abs. 1 lit. f DSGVO). Hast du dich vertippt, schreib uns. Places prüfen das Alter vor Ort selbst. Sie erfahren dein Geburtsdatum über mitda nicht.',
     ],
   },
   {
     heading: '9. Deals einlösen',
     body: [
-      'Sicherst du einen Deal, speichern wir, welcher Deal es war, wann und für wie viele Personen. So halten wir die Grenzen ein: einmal pro Nacht oder seltener, wenn der Place das so eingestellt hat. Damit das auch mit einem zweiten Konto gilt, speichern wir dazu den Geräte-Prüfwert (Abschnitt 2) (Art. 6 Abs. 1 lit. b und f DSGVO). Der Place sieht Zahlen, also wie viele Gruppen wie groß waren. Nur in den 10 Minuten, in denen du den Deal vorzeigst, sieht das Team die ersten zwei Buchstaben deines Vornamens, damit es Gruppen auseinanderhalten kann.',
+      'Sicherst du einen Deal, speichern wir, welcher Deal es war, wann und für wie viele Personen. So halten wir die Grenzen ein: einmal pro Nacht oder seltener, wenn der Place das so eingestellt hat. Damit das auch mit einem zweiten Konto gilt, speichern wir dazu den Geräte-Prüfwert (Abschnitt 2) (Art. 6 Abs. 1 lit. b und f DSGVO). Der Place sieht Zahlen, also wie viele Gruppen wie groß waren. Nur in den 10 Minuten, in denen du den Deal vorzeigst, sieht das Team die ersten zwei Buchstaben deines Vornamens, damit es Gruppen auseinanderhalten kann. Bezahlt eine Marke einen Deal, sieht auch sie nur Zahlen: wie viele Runden und Personen es waren, an welchen Wochentagen und bei welchen Places.',
       'Aktivierst du einen Deal im Place, schickt die App deinen Standort einmal an uns. Wir prüfen damit nur, ob du wirklich vor Ort bist (höchstens 150 m entfernt) und ob die Angabe echt wirkt. Den Standort speichern wir nicht, nur das Ergebnis: Wirkt er auffällig, sieht das Team das beim Vorzeigen, und wir protokollieren es (Abschnitt 2) (Art. 6 Abs. 1 lit. b und f DSGVO). Ohne Standortfreigabe kannst du Deals ansehen und sichern, aber nicht aktivieren.',
       'Nach 90 Tagen entfernen wir von eingelösten Deals den Bezug zu deinem Konto und den Geräte-Prüfwert. Übrig bleibt nur, wann welcher Deal für wie viele Personen eingelöst wurde. Das bewahren wir drei Jahre auf, um den Places zeigen zu können, was mitda bringt (Art. 6 Abs. 1 lit. f DSGVO). Nur wenn ein Place einen Deal pro Person auf Dauer begrenzt (etwa „einmal pro Person“), bleibt der Bezug, solange es den Deal gibt; sonst ließe sich die Grenze umgehen. Löschst du dein Konto früher, bleibt bis dahin nur der Geräte-Prüfwert daran, damit Grenzen nicht mit einem neuen Konto umgangen werden.',
     ],
@@ -217,14 +260,15 @@ const PRIVACY: Block[] = [
     heading: '10. Mitteilungen',
     body: [
       'Push-Mitteilungen bekommst du nur, wenn du sie in deinem Handy erlaubst. Dann speichern wir eine Gerätekennung (Push-Token). Mitteilungen gibt es zum Beispiel, wenn jemand in deine Runde will, ein Place, dem du folgst, etwas Neues hat oder der Wochenend-Drop da ist. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für den Zugriff auf das Gerät § 25 Abs. 2 Nr. 2 TDDDG.',
-      'Zugestellt werden Mitteilungen über den Push-Dienst von Expo (650 Industries, Inc., USA) und von dort über Apple (Apple Push Notification Service) oder Google (Firebase Cloud Messaging). Dabei werden die Gerätekennung und der Text der Mitteilung übermittelt. Für die Übermittlung in die USA haben wir mit Expo die Standardvertragsklauseln der EU-Kommission vereinbart (Art. 46 Abs. 2 lit. c DSGVO).',
-      'Den Wochenend-Drop schaltest du unter Konto aus, alle Mitteilungen in den Einstellungen deines Handys. Beim Abmelden und beim Löschen deines Kontos löschen wir die Gerätekennung.',
+      'Zugestellt werden Mitteilungen auf dem iPhone von Apple (Apple Push Notification Service) und auf Android von Google (Firebase Cloud Messaging). Unser Server schickt ihnen dafür die Gerätekennung und den Inhalt der Mitteilung, in dem auch Vornamen stehen können (etwa „Lena will mit“). Apple und Google verarbeiten diese Daten auch in den USA. Für Google gelten die Standardvertragsklauseln der EU-Kommission (Art. 46 Abs. 2 lit. c DSGVO), für Apple zusätzlich die Datenschutzbestimmungen von Apple. Dasselbe gilt für Anzeigen auf dem Sperrbildschirm, etwa zu einer Runde oder deinem Heimweg.',
+      'Einzelne Arten von Mitteilungen, auch den Wochenend-Drop, schaltest du unter Konto → Mitteilungen aus, alle zusammen in den Einstellungen deines Handys. Beim Abmelden und beim Löschen deines Kontos löschen wir die Gerätekennung.',
     ],
   },
   {
     heading: '11. E-Mails',
     body: [
-      'Login-Links, Hinweise für Places sowie Eingangsbestätigungen und Entscheidungen zu Meldungen versenden wir über Resend (Resend, Inc., USA). Resend verarbeitet dafür deine E-Mail-Adresse und den Inhalt der E-Mail. Mit Resend haben wir einen Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission geschlossen (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Newsletter oder Werbung per E-Mail verschicken wir nicht.',
+      'Login-Links, Hinweise für Places, Eingangsbestätigungen, unsere Antworten und Entscheidungen zu Meldungen versenden wir über Resend (Resend, Inc., USA). Resend verarbeitet dafür deine E-Mail-Adresse und den Inhalt der E-Mail. Mit Resend haben wir einen Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission geschlossen (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Hast du ein Konto, aber kein Gerät für Mitteilungen, schicken wir dir das Wichtigste per E-Mail: wenn sich an einem Event in deinen Plänen etwas ändert, wenn dein Plan die erste Stimme bekommt oder feststeht und wenn es um deine offene Runde geht. Newsletter verschicken wir nicht.',
+      'Schreibst du uns eine E-Mail oder in der App eine Nachricht, speichern wir sie mit deiner Adresse, dem Betreff und den Anhängen, damit wir antworten und eine Unterhaltung nachvollziehen können. Auch E-Mails an uns kommen über Resend an. Schickst du uns unter Konto „Feedback an uns“, bekommen wir deinen Text als E-Mail, dazu App-Version, Plattform und, wenn du angemeldet bist, die Kennung deines Kontos und deine E-Mail-Adresse für die Antwort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, wenn es um deine Nutzung oder einen Place geht, sonst Art. 6 Abs. 1 lit. f DSGVO (Anfragen beantworten). Wir bewahren Unterhaltungen auf, solange wir sie für dein Anliegen und Rückfragen dazu brauchen. Du kannst uns jederzeit bitten, sie früher zu löschen.',
       'Warteliste: Solange mitda noch nicht im App Store und bei Google Play ist, kannst du auf der Startseite deine E-Mail-Adresse eintragen. Wir schicken dir dann einen Bestätigungslink; erst wenn du ihn öffnest, stehst du auf der Liste (Einwilligung, Art. 6 Abs. 1 lit. a DSGVO). Die Warteliste ist für Menschen ab 16 Jahren. Ohne Bestätigung löschen wir die Adresse nach 48 Stunden. Wir schreiben dir genau eine E-Mail, wenn die App da ist, und löschen die Adresse danach. Über den Link in der Bestätigungsmail oder per Nachricht an uns kannst du deine Einwilligung jederzeit widerrufen.',
     ],
   },
@@ -233,8 +277,8 @@ const PRIVACY: Block[] = [
     body: [
       'Auf dem iPhone zeigt Apple Karten die Karte. Auf Android und im Browser laden wir Kartenkacheln von OpenFreeMap. Dabei erfährt der jeweilige Kartendienst (Apple bzw. OpenFreeMap) deine IP-Adresse und welchen Kartenausschnitt du ansiehst, sonst nichts. Das ist nötig, um dir die Karte zu zeigen, die du öffnest (Art. 6 Abs. 1 lit. f DSGVO).',
       'Deinen Standort fragen wir nur ab, wenn du „In der Nähe“ oder den Standort-Knopf auf der Karte antippst und es deinem Gerät erlaubst. Die App rechnet damit auf deinem Gerät aus, wie weit es bis zu einem Event oder Place ist, und zeigt dir auf der Karte, wo du bist. Dein Standort bleibt dabei auf deinem Gerät: Wir senden ihn nicht an unsere Server und speichern ihn nicht. Das Auslesen ist nötig für die Funktion, die du damit aufrufst (§ 25 Abs. 2 Nr. 2 TDDDG). Die Freigabe kannst du jederzeit in den Einstellungen deines Geräts zurücknehmen.',
-      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Places und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Meinen Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
-      'Schaltest du „Heimweg begleiten“ ein, speichern wir bis wenige Stunden nach dem Abend: die Koordinaten deines Zuhauses auf etwa 100 m gerundet (ohne Adresse), den Ort und die Zeit, die gefundene Verbindung und die Gerätekennung für Mitteilungen. Damit prüfen wir am Abend die Verbindung und schicken dir die Erinnerung (Abschnitt 10). Auf dem iPhone geht die Anzeige auf dem Sperrbildschirm über Apple (Apple Push Notification Service). Schaltest du es aus, löschen wir die Daten sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Places und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Meinen Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Auch wenn du eine Adresse suchst, für dein Zuhause oder für eine Einladung, geht das Getippte nur an diesen Server und wird dort nicht gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Schaltest du „Heimweg begleiten“ ein, speichern wir bis wenige Stunden nach dem Abend: die Koordinaten deines Zuhauses auf etwa 100 m gerundet (ohne Adresse), den Ort und die Zeit, die gefundene Verbindung, die Gerätekennung für Mitteilungen und, wenn du angemeldet bist, dein Konto. Damit prüfen wir am Abend die Verbindung und schicken dir die Erinnerung (Abschnitt 10). Auf dem iPhone geht die Anzeige auf dem Sperrbildschirm über Apple (Apple Push Notification Service). Schaltest du es aus, löschen wir die Daten sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
     ],
   },
   {
@@ -248,22 +292,27 @@ const PRIVACY: Block[] = [
     heading: '14. Für Places und Veranstalter',
     body: [
       'Fragst du an, einem Place beizutreten oder einen Eintrag zu übernehmen, speichern wir die Angaben aus dem Formular: Name des Places, Adresse, Ansprechperson, Telefon oder E-Mail und deine Nachricht. Gehörst du zum Team eines Places, speichern wir deine Rolle und protokollieren, wer was geändert hat. Das brauchen wir, um Anfragen zu prüfen und den Place zu verwalten (Art. 6 Abs. 1 lit. b DSGVO) und um bei Problemen nachvollziehen zu können, wer was getan hat (Art. 6 Abs. 1 lit. f DSGVO). Das Protokoll löschen wir nach drei Jahren.',
-      'Places können sich auch ohne Konto über das Formular auf mitda.de/for-places anmelden. Dann speichern wir Name des Places, Adresse, Ansprechperson, E-Mail-Adresse, auf Wunsch Telefonnummer und Nachricht, schicken eine Eingangsbestätigung und nach unserer Prüfung entweder einen Einladungslink für das Konto oder eine Absage (Art. 6 Abs. 1 lit. b DSGVO, Anbahnung eines Vertrags). Nehmen wir den Place auf, bleiben die Kontaktangaben beim Place, solange er bei mitda ist. Eine abgelehnte Anfrage löschen wir nach sechs Monaten.',
-      'Places, die schon in mitda stehen, sprechen wir persönlich oder per Post an und nennen ihnen eine eigene Seite (mitda.de/claim/…). Dafür notieren wir zum Place, wann und auf welchem Weg wir ihn angesprochen haben, eine Ansprechperson, wenn wir sie kennen, und wann die Seite zum ersten Mal geöffnet wurde (ohne Angaben dazu, wer sie geöffnet hat). Antwortet jemand dort auf die Frage nach der Bildfreigabe, speichern wir die Antwort, den angegebenen Namen, auf Wunsch den Namen eines Fotografen, den Zeitpunkt und die Fassung des Textes. Das brauchen wir, um die Freigabe nachweisen und eine Ablehnung einhalten zu können (Art. 6 Abs. 1 lit. b und lit. f DSGVO). Wir löschen diese Angaben drei Jahre nach dem Ende der Freigabe; eine Ablehnung merken wir uns, solange der Place in mitda steht, damit seine Bilder draußen bleiben.',
+      'Places und Veranstalter können sich auch ohne Konto über die Formulare auf mitda.de/for-places und mitda.de/for-organizers melden. Dann speichern wir den Namen des Places, Veranstalters oder Events, Adresse, Ansprechperson, E-Mail-Adresse, auf Wunsch Telefonnummer und Nachricht, schicken eine Eingangsbestätigung und nach unserer Prüfung entweder einen Einladungslink für das Konto oder eine Absage (Art. 6 Abs. 1 lit. b DSGVO, Anbahnung eines Vertrags). Nehmen wir den Place auf, bleiben die Kontaktangaben beim Place, solange er bei mitda ist. Eine abgelehnte Anfrage löschen wir nach sechs Monaten.',
+      'Fragt eine Marke über mitda.de/for-brands an, speichern wir die E-Mail-Adresse, den Namen der Marke, was sie ausgeben möchte und auf Wunsch Name, Telefonnummer und Nachricht. Wir behandeln die Anfrage wie eine E-Mail an uns (Abschnitt 11; Art. 6 Abs. 1 lit. b und f DSGVO).',
+      'Schreibt jemand Listen für mitda, zeigen wir mit seinem Einverständnis öffentlich Name, Rolle, einen kurzen Text, ein Bild und einen Link, solange die Listen in mitda stehen (Art. 6 Abs. 1 lit. b DSGVO).',
+      'Events und Angaben zu Places übernehmen wir auch aus öffentlichen Quellen: von Webseiten und Social-Media-Profilen der Places und Veranstalter, aus OpenStreetMap, von Google Maps und aus Kinoprogrammen. Darin können Namen stehen, zum Beispiel von Künstlerinnen, Künstlern oder Fotografen eines Bildes. Wir zeigen sie, um über das Event zu informieren und Bilder richtig zu kennzeichnen (Art. 6 Abs. 1 lit. f DSGVO), solange der Eintrag in mitda steht. Möchtest du deinen Namen oder ein Bild von dir nicht in mitda sehen, schreib uns.',
+      'Places, die schon in mitda stehen, sprechen wir persönlich, per Post oder per E-Mail an und nennen ihnen eine eigene Seite (mitda.de/claim/…). Dafür notieren wir zum Place, wann und auf welchem Weg wir ihn angesprochen haben, eine Ansprechperson und eine E-Mail-Adresse, wenn wir sie kennen (vom Place selbst oder von seiner öffentlichen Seite), unsere Notizen dazu und wann die Seite zum ersten Mal geöffnet wurde (ohne Angaben dazu, wer sie geöffnet hat). Antwortet jemand dort auf die Frage nach der Bildfreigabe, speichern wir die Antwort, den angegebenen Namen, auf Wunsch den Namen eines Fotografen, den Zeitpunkt und die Fassung des Textes. Das brauchen wir, um die Freigabe nachweisen und eine Ablehnung einhalten zu können (Art. 6 Abs. 1 lit. b und lit. f DSGVO). Wir löschen diese Angaben drei Jahre nach dem Ende der Freigabe; eine Ablehnung merken wir uns, solange der Place in mitda steht, damit seine Bilder draußen bleiben.',
       'Einige Texte bearbeitet für uns eine KI von Anthropic (Anthropic Ireland, Limited, Irland): Sie übersetzt Beschreibungen, schreibt auf Wunsch einen Entwurf oder einen Text zum Posten und liest Öffnungszeiten aus einem Text, den du einfügst. Dafür schicken wir ihr diesen Text, deine Notizen für den Entwurf und Angaben zum Place oder Event, aber nicht deinen Namen, deine E-Mail-Adresse oder andere Daten aus deinem Konto. Schreib deshalb nichts Persönliches über andere hinein. Außerdem liest die KI öffentliche Webseiten und Beiträge von Places und Veranstaltern und sieht öffentliche Fotos der Places an, damit wir ihre Events zeigen können. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die öffentlichen Seiten und die Übersetzungen Art. 6 Abs. 1 lit. f DSGVO (vollständige und verständliche Einträge).',
-      'Anthropic verarbeitet die Texte auch in den USA. Es gelten ein Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Anthropic trainiert damit keine KI-Modelle und löscht die Texte in der Regel nach 30 Tagen, länger bleiben sie nur bei Verdacht auf Missbrauch oder wenn ein Gesetz es verlangt.',
+      'Dieselbe KI sieht sich an, was Places und Veranstalter bei uns veröffentlichen: die Texte zu Place, Events, Serien und Deals und die eigenen Bilder zu Place und Events. Sie zeigt uns, was wir prüfen sollten, zum Beispiel Beleidigungen, verbotene Angebote oder Kinder, die auf einem Bild gut zu erkennen sind. Wer auf einem Bild zu sehen ist, soll sie nicht herausfinden. Die KI löscht, sperrt und veröffentlicht dabei nichts, das entscheidet immer ein Mensch. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (sichere Inhalte für alle, die mitda nutzen, und Schutz der Abgebildeten). Den Hinweis der KI löschen wir, sobald wir entschieden haben.',
+      'Anthropic verarbeitet die Texte und Bilder auch in den USA. Es gelten ein Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Anthropic trainiert damit keine KI-Modelle und löscht sie in der Regel nach 30 Tagen, länger bleiben sie nur bei Verdacht auf Missbrauch oder wenn ein Gesetz es verlangt.',
+      'Um ähnliche Places zu finden, schicken wir außerdem Name, Art, Stichworte und Beschreibung der Places an einen KI-Dienst von Google, also nur, was ohnehin auf ihrer Seite in mitda steht. Daten von Gästen sind nicht dabei (Art. 6 Abs. 1 lit. f DSGVO: passende Tipps).',
     ],
   },
   {
     heading: '15. Wer deine Daten bekommt',
     body: [
-      'Nur die oben genannten Dienstleister (Hetzner, Expo, Resend, Anthropic), Apple und Google für Anmeldung, Geräteprüfung (Abschnitt 2) und Mitteilungen, und die Kartendienste. Hetzner, Expo, Resend und Anthropic arbeiten nach unserer Weisung. Andere Nutzer sehen nur das, was in den Abschnitten 4 und 7 steht. Behörden erhalten Daten nur, wenn wir gesetzlich dazu verpflichtet sind.',
+      'Nur die oben genannten Dienstleister (dashserv, Hetzner, Resend, Anthropic), Apple und Google für Anmeldung, Geräteprüfung (Abschnitt 2) und Mitteilungen, und die Kartendienste. dashserv, Hetzner, Resend und Anthropic arbeiten nach unserer Weisung. Andere Nutzer sehen nur das, was in den Abschnitten 4 und 7 steht, Places und Marken nur das, was in Abschnitt 9 steht. Behörden erhalten Daten nur, wenn wir gesetzlich dazu verpflichtet sind.',
     ],
   },
   {
     heading: '16. Löschen',
     body: [
-      'Unter Konto → Konto löschen löschst du dein Konto sofort, mit Anmeldedaten, Profil, Stimmen, Listen, Runden, Folgen, Anfragen, „Wie war’s?“-Einträgen, Geräten und Gerätekennungen. Ausnahmen: Eingelöste Deals bleiben ohne Bezug zu deinem Konto (Abschnitt 9). Protokolle auffälliger Vorgänge laufen nach 90 Tagen aus, Sperren bleiben bestehen (Abschnitt 2). Pläne, die du erstellt hast, bleiben für die anderen bis zur automatischen Löschung nach 90 Tagen sichtbar, ebenfalls ohne Bezug zu dir. Bist du der letzte Inhaber eines Places, übergib den Place bitte vorher an jemand anderen aus dem Team.',
+      'Unter Konto → Konto löschen löschst du dein Konto sofort, mit Anmeldedaten, Profil, Stimmen, Listen, Runden, Folgen, Anfragen, „Wie war’s?“-Einträgen, Geräten und Gerätekennungen. Ausnahmen: Eingelöste Deals bleiben ohne Bezug zu deinem Konto (Abschnitt 9). Protokolle auffälliger Vorgänge laufen nach 90 Tagen aus, Sperren bleiben bestehen (Abschnitt 2). Pläne, Abende und Einladungen, die du erstellt hast, bleiben für die anderen bis zur automatischen Löschung sichtbar (Abschnitte 4 und 7), ebenfalls ohne dein Konto und deinen Namen. Bei einer Einladung zu dir nach Hause sehen Gäste, die zugesagt haben, auch die Adresse bis dahin weiter: Sag sie vorher ab, wenn du das nicht willst, dann löschen wir die Adresse sofort. Was du für einen Place an uns geschrieben hast, bleibt in dessen Unterhaltung, ohne deinen Namen und deine Adresse. Hast du uns unabhängig davon per E-Mail geschrieben, sag uns Bescheid, dann löschen wir auch das. Bist du der letzte Inhaber eines Places, übergib den Place bitte vorher an jemand anderen aus dem Team.',
       'Daten auf deinem Gerät verschwinden, wenn du die App löschst oder die Website-Daten im Browser entfernst.',
     ],
   },
@@ -285,7 +334,7 @@ const PRIVACY: Block[] = [
   {
     heading: '19. Musst du Daten angeben?',
     body: [
-      'Nein. Du kannst mitda ohne Konto und ohne Angaben nutzen. Manche Funktionen gehen aber nur mit bestimmten Angaben: Zum Abstimmen brauchst du einen Namen, für offene Runden ein Konto mit Vornamen und Alter, für Deals mit Alkohol dein Alter.',
+      'Nein. Du kannst mitda ohne Konto und ohne Angaben nutzen. Manche Funktionen gehen aber nur mit bestimmten Angaben: Zum Abstimmen und zum Antworten auf eine Einladung brauchst du einen Namen, für eigene Einladungen ein Konto, für offene Runden ein Konto mit Vornamen und Alter, für Deals mit Alkohol dein Alter.',
     ],
   },
   {
@@ -514,7 +563,95 @@ const CREDITS: Block[] = [
   { body: ['Und unter allem: React und React Native (MIT).'] },
 ];
 
+// "KI bei mitda" (/legal/ai): how and why we use AI, in plain words. Not a legal text: what is processed and on which basis
+// stands in PRIVACY §§ 7 and 14, and nothing here may promise more than that or than docs/tech/AI.md does.
+const AI: Record<'de' | 'en', Block[]> = {
+  de: [
+    { body: ['In der Stadt ist mehr los, als man mitbekommt. Es steht nur überall verstreut: auf Webseiten, in Kalendern, auf Instagram. Wir nutzen KI, um das an einem Ort zusammenzubringen. Hier steht, was sie bei uns macht, warum wir sie brauchen und was sie nicht darf.'] },
+    {
+      heading: 'Warum wir KI nutzen',
+      body: [
+        'mitda ist ein kleines Team. Alle diese Seiten jeden Tag von Hand zu lesen, schaffen wir nicht. Ohne KI gäbe es zwei Auswege: weniger zeigen oder nur die zeigen, die sich selbst eintragen. Dann fehlt das Konzert im Hinterhof, weil niemand Zeit hatte, es irgendwo einzutippen.',
+        'Mit KI kann auch ein kleiner Place dabei sein, der niemanden fürs Marketing hat. Und wir haben mehr Zeit für das, was nur Menschen können: hingehen, mit den Leuten reden und auswählen, was wir empfehlen.',
+      ],
+    },
+    {
+      heading: 'Was sie macht',
+      body: [
+        '• Sie liest öffentliche Seiten von Places und Veranstaltern und findet dort Events, mit Zeit, Preis und Altersgrenze.\n• Sie fasst zusammen, worum es bei einem Event geht.\n• Sie übersetzt Beschreibungen, damit auch Leute ohne Deutsch mitkommen.\n• Sie sagt uns, wenn etwas doppelt oder unstimmig aussieht.\n• Sie erkennt, welche Places sich ähneln, damit du neue findest, die zu dir passen.\n• Sie hilft Places beim Schreiben, zum Beispiel mit einem Entwurf für die Beschreibung.\n• Sie weist uns auf öffentliche Texte und Bilder hin, die wir prüfen sollten.',
+      ],
+    },
+    {
+      heading: 'Was du davon hast',
+      body: ['Mehr Auswahl für heute Abend, auch abseits der großen Häuser. Angaben, die wir öfter prüfen können. Beschreibungen, die schnell sagen, worum es geht, auf Deutsch und Englisch. So hast du mehr Abend und weniger Suche.'],
+    },
+    {
+      heading: 'Was Menschen entscheiden',
+      body: [
+        'KI schlägt vor, wir entscheiden. Ob eine Einladung in Entdecken erscheint, ob ein Inhalt verschwindet oder ein Konto gesperrt wird, entscheidet nie eine KI. Auch die Zusammenfassung eines gefundenen Events zeigen wir erst, wenn jemand von uns sie angesehen hat.',
+        'Zwei Dinge gehen ohne diesen Blick live: Übersetzungen und vollständige Events aus Quellen, die sich bewährt haben. Hat die KI bei so einem Event Zweifel, wartet es auf uns.',
+      ],
+    },
+    {
+      heading: 'Was sie nicht macht',
+      body: [
+        '• Sie liest nicht mit. Deine Nachrichten, Abstimmungen, deine Crew und Einladungen, die du nur per Link teilst, gehen an keine KI.\n• Sie erfindet nichts dazu. Wir lassen keine Fotos von Events oder Places erzeugen und keine Bewertungen schreiben.\n• Sie bewertet dich nicht. „Für dich“ rechnet mitda selbst aus, ohne dass deine Daten an eine KI gehen.',
+      ],
+    },
+    {
+      heading: 'Wenn sie sich irrt',
+      body: [
+        'Das kommt vor. Dann stimmt vielleicht eine Uhrzeit nicht oder eine Übersetzung klingt schief. Tipp auf der Seite auf „Stimmt was nicht?“, und wir sehen es uns an. Was wir korrigieren, bekommt die KI als Beispiel mit, damit derselbe Fehler seltener wird.',
+        'Wir nutzen KI da, wo sie mitda besser macht, und lassen sie weg, wo sie nur im Weg wäre.',
+      ],
+    },
+    { heading: 'Und deine Daten?', body: ['Welche Daten dabei verarbeitet werden, von wem und wie lange, steht in der Datenschutzerklärung von mitda. Fragen dazu? Schreib uns: hallo@mitda.de'] },
+  ],
+  en: [
+    { body: ['There’s more going on in this city than you hear about. It’s just scattered: on websites, in calendars, on Instagram. We use AI to bring it together in one place. This page says what it does for us, why we need it and what it isn’t allowed to do.'] },
+    {
+      heading: 'Why we use AI',
+      body: [
+        'mitda is a small team. We can’t read all those pages by hand every day. Without AI we would have two ways out: show less, or show only those who enter their events themselves. Then you’d miss the concert in the back yard, because nobody had time to type it in somewhere.',
+        'With AI, a small place with nobody to do its marketing can be part of it too. And we have more time for what only people can do: go there, talk to people and choose what we recommend.',
+      ],
+    },
+    {
+      heading: 'What it does',
+      body: [
+        '• It reads public pages of places and organizers and finds events there, with time, price and age limit.\n• It sums up what an event is about.\n• It translates descriptions, so people without German can join in.\n• It tells us when something looks like a duplicate or doesn’t add up.\n• It sees which places are alike, so you find new ones that suit you.\n• It helps places with writing, for example with a draft for their description.\n• It points us to public texts and pictures we should check.',
+      ],
+    },
+    {
+      heading: 'What you get out of it',
+      body: ['More to choose from tonight, beyond the big venues too. Details we can check more often. Descriptions that quickly say what it’s about, in German and English. That means more evening and less searching.'],
+    },
+    {
+      heading: 'What people decide',
+      body: [
+        'AI suggests, we decide. Whether an invitation shows in Discover, whether something is taken down or an account is blocked is never up to an AI. We also show the summary of an event we found only after one of us has looked at it.',
+        'Two things go live without that look: translations, and complete events from sources that have proven reliable. If the AI has doubts about such an event, it waits for us.',
+      ],
+    },
+    {
+      heading: 'What it doesn’t do',
+      body: [
+        '• It doesn’t read along. Your messages, votes, your crew and invitations you share only by link go to no AI.\n• It doesn’t make things up for us. We don’t have photos of events or places generated, or reviews written.\n• It doesn’t rate you. mitda works out “For you” by itself, without sending your data to an AI.',
+      ],
+    },
+    {
+      heading: 'When it gets things wrong',
+      body: [
+        'It happens. A time may be off, or a translation may sound odd. Tap “Something wrong?” on the page and we’ll look into it. What we correct goes back to the AI as an example, so the same mistake gets rarer.',
+        'We use AI where it makes mitda better, and leave it out where it would only get in the way.',
+      ],
+    },
+    { heading: 'And your data?', body: ['Which data is processed, by whom and for how long is in the mitda privacy policy (in German). Questions? Write to us: hallo@mitda.de'] },
+  ],
+};
+
 export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} dated={false} />;
+export const AiScreen = () => <LegalPage title={t('settings.ai')} blocks={AI[i18n.locale === 'en' ? 'en' : 'de']} dated={false} translated />;
 export const ImprintScreen = () => <LegalPage title={t('settings.imprint')} blocks={IMPRINT} />;
 export const PrivacyScreen = () => <LegalPage title={t('settings.privacy')} blocks={PRIVACY} />;
 // A soft hyphen, so the long German title breaks into two full-size lines ("Nutzungs-/bedingungen"), never mid-syllable.

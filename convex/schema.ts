@@ -182,6 +182,8 @@ const verdict = { at: v.number(), sure, why: v.optional(v.string()), rule: v.opt
 /** May it go live unseen? `doubt`: what speaks against it (lib/judge.ts `DOUBTS`); none = nothing. */
 export const gate = v.object({ ...verdict, doubt: v.optional(v.string()) });
 export const twin = v.object({ ...verdict, same: v.optional(v.boolean()) });
+/** What the model has against a public text or picture (lib/moderation.ts `Look`); no `kinds` = nothing. `marks`: passages of that text. */
+export const look = v.object({ ...verdict, kinds: v.array(v.string()), marks: v.array(v.string()) });
 /** Two categories that fit about equally: a person picks. */
 export const guess = v.object({ first: v.string(), second: v.string(), why: v.string() });
 
@@ -418,7 +420,8 @@ export default defineSchema({
     // the venue can't edit them. `brand` is the campaign's look, copied so a card needs no second read.
     campaignId: v.optional(v.id('campaigns')),
     brand: v.optional(brandLook),
-    stockAt: v.optional(v.number()), // the goods are at the venue (an admin ticked it)
+    stockAt: v.optional(v.number()), // the goods are at the venue (the venue or an admin said so): the deal runs from then
+    stockOutAt: v.optional(v.number()), // the venue reported the goods gone before its rounds were: the deal ended there
   })
     .index('by_campaign', ['campaignId'])
     .index('by_unseen', ['unseen'])
@@ -1465,7 +1468,35 @@ export default defineSchema({
     .index('by_day', ['day', 'task', 'model', 'shard'])
     .index('by_task', ['task', 'day']),
   // One row, or none (convex/lib/aiCost.ts DEFAULTS). `cap`: micro-dollars a day; `off`: the tasks switched off.
-  aiSettings: defineTable({ on: v.boolean(), cap: v.number(), off: v.array(v.string()) }),
+  // `optIn`: the tasks of `OPT_IN` (lib/aiCost.ts) an admin turned on; without it they are off, whatever `off` says.
+  aiSettings: defineTable({ on: v.boolean(), cap: v.number(), off: v.array(v.string()), optIn: v.optional(v.array(v.string())) }),
+  // Jobs whose asks are out in a batch (convex/batch.ts): `run` is called again with `args` when the answers are there, or
+  // when they take too long. `tape`: a file with what the job read and was told so far, gone with the row. `hold`: what
+  // its asks may cost, in micro-dollars, for the cap. `since`: its first batch; `at`: its last step.
+  aiJobs: defineTable({
+    key: v.string(), // what it is about ('read:<source>'): one row at a time
+    run: v.string(),
+    args: v.any(),
+    tape: v.id('_storage'),
+    hold: v.number(),
+    state: v.union(v.literal('sending'), v.literal('waiting'), v.literal('running')),
+    batchId: v.optional(v.string()),
+    since: v.number(),
+    at: v.number(),
+    tries: v.number(), // runs that died after the answers were there
+  }).index('by_key', ['key']),
+  // Public texts and pictures the model is to look at or has flagged (convex/moderation.ts, docs/tech/AI.md "Moderation").
+  // A row lives only until a person has decided or the thing is gone: `look.marks` are someone's words.
+  moderations: defineTable({
+    kind: v.union(v.literal('gathering'), v.literal('event'), v.literal('series'), v.literal('deal'), v.literal('place')),
+    targetId: v.string(),
+    part: v.union(v.literal('text'), v.literal('picture')),
+    of: v.string(), // which version: the text's hash, the picture's file or link. Another one now = this row says nothing
+    waiting: v.optional(v.literal(true)), // not looked at yet (a Place's; an invitation without a row waits by itself)
+    look: v.optional(look),
+  })
+    .index('by_target', ['targetId', 'part'])
+    .index('by_waiting', ['waiting']),
   // One decision of a person about something the machine said (convex/lib/note.ts): `fields` holds both answers side by
   // side; the same, or none = left as it was. Gone after a year (convex/retention.ts). Nothing about guests.
   aiCorrections: defineTable({

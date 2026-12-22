@@ -14,11 +14,46 @@ export function scrollerOf(el: HTMLElement) {
   return p ?? document.documentElement;
 }
 
+const PULL = 4.5; // the evening's spring, per second: most of the way in half a second
+
+/** What time it is `p` lines into the evening: it stands while a line is read and runs in between. */
+function paint(s: HTMLElement, beats: HTMLElement[], p: number) {
+  const from = Math.min(beats.length - 2, Math.floor(p));
+  const times = beats.map((x) => x.dataset.at!.split(':').reduce((h, m) => h * 60 + Number(m), 0));
+  const [a, b] = [times[from], times[from + 1]];
+  const exact = a + (b - a) * clamp((p - from - 0.22) / 0.56);
+  const now = Math.round(exact);
+  s.style.setProperty('--t', String((exact - times[0]) / (times[2] - times[0])));
+  s.style.setProperty('--d', String(clamp((p - beats.length + 1.8) / 0.6)));
+  s.style.setProperty('--h', `${exact / 2}deg`);
+  s.style.setProperty('--m', `${exact * 6}deg`);
+  const time = [Math.floor(now / 60), now % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  all(s, '.clock span').forEach((d, i) => {
+    if (d.textContent !== time[i]) d.textContent = time[i];
+  });
+  s.dataset.now = String(Math.round(p));
+}
+
 /** Follows the page's scroll until the returned function is called. */
 export function follow(root: HTMLElement) {
   const box = scrollerOf(root);
   const still = calm();
   const counted = new Set<Element>();
+
+  // The start page's clock and sky: `to` is where the scroll is (0 to 3, a line each), `at` what they show. They run after
+  // it on a spring that never overshoots, so a wheel's steps are not seen.
+  const evening = { to: 0, at: -1, speed: 0, last: 0, frame: 0 };
+  const drift = (s: HTMLElement, beats: HTMLElement[]) => {
+    const now = performance.now();
+    const dt = Math.min(0.032, (now - evening.last) / 1000);
+    evening.last = now;
+    evening.speed += (PULL * PULL * (evening.to - evening.at) - 2 * PULL * evening.speed) * dt;
+    evening.at += evening.speed * dt;
+    const there = Math.abs(evening.to - evening.at) < 0.0005 && Math.abs(evening.speed) < 0.001;
+    if (there) [evening.at, evening.speed] = [evening.to, 0];
+    paint(s, beats, clamp(evening.at, 0, beats.length - 1));
+    evening.frame = there ? 0 : requestAnimationFrame(() => drift(s, beats));
+  };
 
   const tick = () => {
     const P = box.getBoundingClientRect();
@@ -61,6 +96,30 @@ export function follow(root: HTMLElement) {
         m.style.setProperty('--y', `${y}px`);
         m.style.setProperty('--z', size);
       }
+    }
+
+    // The start page's evening: where the scroll is between two lines is what time it is.
+    for (const s of all(root, '.eve')) {
+      if (!near(s.getBoundingClientRect())) continue;
+      const beats = all(s, '[data-at]');
+      const rects = beats.map((b) => b.getBoundingClientRect());
+      const mid = P.top + H * (narrow ? 0.58 : 0.5);
+      const p = clamp((mid - rects[0].top) / rects[0].height - 0.5, 0, beats.length - 1);
+      evening.to = p;
+      if (still || evening.at < 0) {
+        evening.at = p;
+        paint(s, beats, p);
+      } else if (!evening.frame) {
+        evening.last = performance.now();
+        evening.frame = requestAnimationFrame(() => drift(s, beats));
+      }
+      beats.forEach((b, i) => {
+        const off = i - p;
+        b.classList.toggle('on', still || Math.abs(off) < 0.36);
+        // On a phone a line that is done passes behind the clock: it is gone by then.
+        const done = narrow && off < 0;
+        b.style.opacity = String(still ? 1 : clamp(1.25 - Math.abs(off) * (done ? 3.2 : 2), done ? 0 : 0.14));
+      });
     }
 
     for (const s of all(root, '.cmp')) {
@@ -137,6 +196,7 @@ export function follow(root: HTMLElement) {
   window.addEventListener('resize', queue);
   return () => {
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(evening.frame);
     box.removeEventListener('scroll', queue);
     window.removeEventListener('resize', queue);
   };

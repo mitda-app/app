@@ -6,6 +6,7 @@ import { internalMutation, query, type QueryCtx } from './_generated/server';
 import { pendingChanges, pendingQueue } from './admin';
 import { coverageOf, venueStage } from './adminContent';
 import { awarenessQueue } from './awareness';
+import { flagged } from './moderation';
 import { openGuesses } from './judge';
 import { requireAdmin } from './lib/access';
 import { daysSince, digestLine, stuckFirst, THIN, thinDays, totalOf, type Lanes } from './lib/digest';
@@ -19,8 +20,8 @@ const DIGEST_HOUR = 8;
 const N = 200; // rows read per lane: a count stops growing there
 
 /** What waits in each inbox lane (not `look`: it never blocks). Read straight from the tables, like the inbox does. */
-async function lanesOf(ctx: QueryCtx): Promise<Lanes> {
-  const [[requests, events, deals, series], placeChanges, awareness, messages, reports, mail, sources, guesses] = await Promise.all([
+async function lanesOf(ctx: QueryCtx, now: number): Promise<Lanes> {
+  const [[requests, events, deals, series], placeChanges, awareness, messages, reports, mail, sources, guesses, flags] = await Promise.all([
     pendingQueue(ctx, N),
     pendingChanges(ctx, N),
     awarenessQueue(ctx),
@@ -38,6 +39,7 @@ async function lanesOf(ctx: QueryCtx): Promise<Lanes> {
       .take(N),
     ctx.db.query('sources').take(500),
     openGuesses(ctx),
+    flagged(ctx, now),
   ]);
   return {
     requests: requests.length,
@@ -49,13 +51,14 @@ async function lanesOf(ctx: QueryCtx): Promise<Lanes> {
     mail: mail.length,
     repairs: sources.filter((s) => openRepair(s)).length,
     guesses: guesses.length,
+    flags: flags.filter((f) => !f.waits).length, // the others are counted with the item they are on
   };
 }
 
 /** The digest: lanes, the three venues stuck longest (by the stored stage), the thin days of the next 7 per city. */
 async function build(ctx: QueryCtx, now: number) {
   // shortcut: up to 1000 venues (no index on isHouse); page it past that.
-  const [lanes, organizers, cities] = await Promise.all([lanesOf(ctx), ctx.db.query('organizers').take(1000), ctx.db.query('cities').collect()]);
+  const [lanes, organizers, cities] = await Promise.all([lanesOf(ctx, now), ctx.db.query('organizers').take(1000), ctx.db.query('cities').collect()]);
   const venues = organizers
     .filter((o) => !o.isHouse)
     .map((o) => ({ organizerId: o._id, name: o.name, stage: (o.stage as Stage | undefined) ?? null, at: o.stageAt ?? o._creationTime }));

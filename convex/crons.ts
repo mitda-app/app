@@ -56,6 +56,10 @@ crons.hourly('admin digest', { minuteUTC: 2 }, internal.digest.tick, {});
 crons.hourly('read sources', { minuteUTC: 35 }, internal.finder.tick, {});
 // Found drafts and "Doppelt?" nobody judged yet: the model was off, or the pair came by hand (convex/judge.ts).
 crons.hourly('judge what waits', { minuteUTC: 5 }, internal.judge.run, {});
+// Public texts and pictures nobody looked at yet; also clears the verdicts whose thing is gone (convex/moderation.ts). Off until an admin turns it on.
+crons.hourly('moderation', { minuteUTC: 12 }, internal.moderation.run, {});
+// What was asked in batches (AI.md "Batches"): answers that are there go to their jobs, late ones are asked directly.
+crons.interval('collect batches', { minutes: 5 }, internal.batch.collect, {});
 crons.daily('delete past cinema showings', { hourUTC: 3, minuteUTC: 35 }, internal.cinema.cleanup, {});
 
 // Numbers (NUMBERS.md): yesterday's counts of what people made, before those rows are deleted; installs go after 90 days unseen.

@@ -14,6 +14,7 @@ import { noteEdit } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
 import { flagDuplicate } from './finds';
 import { mirrorImages } from './mirror';
+import { lookAt } from './moderation';
 import { findStockPhoto } from './stock';
 import { announce } from './follows';
 import { eventChanged } from './changes';
@@ -43,6 +44,9 @@ function need<T>(doc: T | null, code = 'not found') {
 }
 
 const who = (access: Access) => ({ asAdmin: access.asAdmin, needsReview: needsReview(access) });
+
+/** Who saved, for the moderation (`lookAt`). */
+export const saver = (access: Access) => ({ asAdmin: access.asAdmin, userId: access.user._id });
 
 /** A save that leaves the item live, by a venue at level `trusted`: an admin looks at it afterwards (the `look` lane). */
 const unseen = (access: Access, live: boolean) => (live && marksUnseen(access) ? { unseen: true as const } : {});
@@ -133,6 +137,8 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
     campaignId: d.campaignId ?? null, // a brand's round (convex/campaigns.ts): the venue pauses or removes it, the terms are not its own
+    // Its goods: 'open' not there yet, 'there', 'out' reported gone. The round only runs while they are there.
+    stock: !d.campaignId ? null : d.stockOutAt ? ('out' as const) : d.stockAt ? ('there' as const) : ('open' as const),
   };
 }
 
@@ -432,6 +438,7 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
     ...identity,
   });
   if (args.image) await mirrorImages(ctx, [{ table: 'places', id: p._id }]);
+  await lookAt(ctx, saver(access), 'place', p, p._id);
   if (described && !describedLater) await translateLater(ctx, 'places', p._id);
   if (describedLater) await noteWritten(ctx, access.user._id, 'draft', p.name, description, { placeId: p._id }); // waits, so no fact changed yet
   await noteOrigins(ctx, p, access.asAdmin ? 'admin' : 'venue', access.user._id);
@@ -534,6 +541,7 @@ export const createEvent = mutation({
     await noteWritten(ctx, access.user._id, 'draft', args.title, args.description, {});
     await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
     await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
+    await lookAt(ctx, saver(access), 'event', null, eventId);
     await announce(ctx, 'events', eventId);
     await flagDuplicate(ctx, 'events', eventId);
     await audit(ctx, access, 'event.create', { organizerId: access.organizer._id, target: eventId });
@@ -571,6 +579,7 @@ export const updateEvent = mutation({
     if (access.asAdmin) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
     await noteOrigins(ctx, e, access.asAdmin ? 'admin' : 'venue', access.user._id);
     await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
+    await lookAt(ctx, saver(access), 'event', e, e._id);
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);
     await audit(ctx, access, 'event.update', { organizerId: access.organizer._id, target: e._id });
@@ -597,6 +606,7 @@ export const setEventStatus = mutation({
       ...(e.status !== status && { reviewNote: undefined, cancelReason: status === 'cancelled' ? checkReason(reason) : undefined }),
       ...unseen(access, e.status === 'draft' && state.status === 'published'),
     });
+    await lookAt(ctx, saver(access), 'event', e, e._id);
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);
     await audit(ctx, access, 'event.status', { organizerId: access.organizer._id, target: e._id, detail: state.status });
@@ -623,7 +633,7 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
-  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'campaignId', 'brand', 'stockAt').fields,
+  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'campaignId', 'brand', 'stockAt', 'stockOutAt').fields,
   // A venue's own limit: 'ever' is a campaign's (convex/campaigns.ts).
   cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
   placeId: v.string(),
@@ -653,6 +663,7 @@ export const createDeal = mutation({
     await limitCreates(ctx, access);
     const state = args.draft ? { status: 'draft' as const, review: undefined } : publishState(who(access), undefined, 'active');
     const dealId = await ctx.db.insert('deals', { ...(await dealDoc(ctx, access, args)), ...state, ...unseen(access, state.status === 'active') });
+    await lookAt(ctx, saver(access), 'deal', null, dealId);
     await announce(ctx, 'deals', dealId);
     await audit(ctx, access, 'deal.create', { organizerId: access.organizer._id, target: dealId });
     return { dealId, status: state.status, review: state.review ?? null };
@@ -670,6 +681,7 @@ export const updateDeal = mutation({
     const approving = access.asAdmin && d.review === 'pending'; // "Anpassen & freigeben", as in updateEvent
     const doc = await dealDoc(ctx, access, args);
     await ctx.db.patch(d._id, { ...doc, ...state, ...clearNote(state), ...unseen(access, state.status === 'active'), ...(approving && { unseen: undefined }) });
+    await lookAt(ctx, saver(access), 'deal', d, d._id);
     await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.update', { organizerId: access.organizer._id, target: d._id });
     if (approving) await approvedEdit(ctx, access.user, 'deal', d._id, access.organizer._id, doc.title, changedFields(d, doc));
@@ -695,6 +707,8 @@ export const setDealStatus = mutation({
     const now = Date.now();
     const tz = await dealTz(ctx, d);
     if (status === 'active' && d.status !== 'active' && dealPhase(d, now, tz) === 'ended') throw new ConvexError('deal ended');
+    // A brand's round runs only while its goods are at the venue (convex/campaigns.ts `stock`).
+    if (status === 'active' && d.campaignId && (!d.stockAt || d.stockOutAt)) throw new ConvexError('no stock');
     let state: { status: Doc<'deals'>['status']; review: Doc<'deals'>['review'] };
     if (d.status === status) state = { status: d.status, review: d.review };
     else if (d.status === 'draft') {
@@ -706,6 +720,7 @@ export const setDealStatus = mutation({
     const resumeAt = state.status === 'paused' && !state.review && untilMorning ? feedWindow('tonight', now, tz)[1] : undefined;
     await ctx.db.patch(d._id, { ...state, resumeAt, ...clearNote(state), ...unseen(access, d.status === 'draft' && state.status === 'active') });
     if (resumeAt) await ctx.scheduler.runAt(resumeAt, internal.manage.resumeDeal, { dealId: d._id });
+    await lookAt(ctx, saver(access), 'deal', d, d._id);
     await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: resumeAt ? 'paused until morning' : state.status });
     return { status: state.status, review: state.review ?? null, resumeAt: resumeAt ?? null };

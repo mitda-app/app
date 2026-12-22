@@ -1,20 +1,23 @@
 // The model's bill, its switches, its memory and its rules (docs/tech/AI.md): what every ask goes through, the weekly
 // rules, and what the admin page "KI" reads and sets. Prices and the cap are in lib/aiCost.ts, what goes along with an
-// ask in lib/memory.ts, writing corrections in lib/note.ts.
+// ask in lib/memory.ts, writing corrections in lib/note.ts, asks that wait for a batch in batch.ts.
+import type { FunctionReturnType } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from './_generated/server';
+import { patient, plain, type Job } from './batch';
 import { audit, requireAdmin } from './lib/access';
-import { costOf, DEFAULTS, DOLLAR, stopOf, type Settings } from './lib/aiCost';
+import { costOf, DEFAULTS, DOLLAR, OPT_IN, stopOf, withOptIn, type Settings } from './lib/aiCost';
+import { settle } from './lib/batch';
 import { cached } from './lib/cache';
 import { CATEGORY_KEYS } from './lib/categories';
 import { imageFor } from './lib/images';
 import { text } from './lib/manage';
 import { groupsOf, JUDGED, LEARNS, mayTell, memoryFor, newRules, notesToRules, PROFILE, READS, RULE_MAX, RULES_PROMPT, RULES_SCHEMA, rulesInput, skipOf, skipRule, skipsAt, type Memory, type Topic } from './lib/memory';
 import { creatorOf } from './lib/note';
-import { claude, ROUTES, type Meter, type Task } from './lib/reader';
+import { claude, isLater, ROUTES, type Asked, type Meter, type Task } from './lib/reader';
 import { fold } from './lib/search';
 import { isPaused } from './lib/sourceProblem';
 import { CITY_TZ, fromWallClock, localDate, wallClock } from './lib/time';
@@ -26,7 +29,7 @@ const SHARDS = 4; // rows a day's count of one task and model is spread over: re
 
 async function settingsOf(ctx: QueryCtx): Promise<Settings> {
   const row = await ctx.db.query('aiSettings').first();
-  return row ? { on: row.on, cap: row.cap, off: row.off } : DEFAULTS;
+  return withOptIn(row ? { on: row.on, cap: row.cap, off: row.off, optIn: row.optIn } : DEFAULTS);
 }
 const daysOf = (ctx: QueryCtx, from: string, to: string) =>
   ctx.db
@@ -35,34 +38,42 @@ const daysOf = (ctx: QueryCtx, from: string, to: string) =>
     .take(10_000);
 const sum = (rows: Doc<'aiDays'>[], key: 'asks' | 'up' | 'cost') => rows.reduce((n, r) => n + r[key], 0);
 
-/** Why an ask of `task` may not go out on `day` (an argument: a query that read the clock would stay cached past midnight). */
+/**
+ * Why an ask of `task` may not go out on `day` (an argument: a query that read the clock would stay cached past midnight).
+ * What is out in batches counts as spent, by a guess; `held`: what this job is about to send.
+ */
 export const stop = internalQuery({
-  args: { task: v.string(), day: v.string() },
-  handler: async (ctx, { task, day }) => stopOf(await settingsOf(ctx), sum(await daysOf(ctx, day, day), 'cost'), task),
-});
-
-export const log = internalMutation({
-  args: { task: v.string(), model: v.string(), up: v.boolean(), outcome: v.string(), input: v.number(), output: v.number(), cacheRead: v.number(), cacheWrite: v.number() },
-  handler: async (ctx, { task, model, up, outcome, ...tokens }) => {
-    const key = { day: today(), task, model, shard: Math.floor(Math.random() * SHARDS) };
-    const row = await ctx.db
-      .query('aiDays')
-      .withIndex('by_day', (q) => q.eq('day', key.day).eq('task', task).eq('model', model).eq('shard', key.shard))
-      .unique();
-    const old = row ?? { asks: 0, up: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, outcomes: {} as Record<string, number> };
-    const doc = {
-      ...{ asks: old.asks + 1, up: old.up + Number(up), cost: old.cost + costOf(model, tokens), outcomes: { ...old.outcomes, [outcome]: (old.outcomes[outcome] ?? 0) + 1 } },
-      ...{ input: old.input + tokens.input, output: old.output + tokens.output, cacheRead: old.cacheRead + tokens.cacheRead, cacheWrite: old.cacheWrite + tokens.cacheWrite },
-    };
-    if (row) await ctx.db.patch(row._id, doc);
-    else await ctx.db.insert('aiDays', { ...key, ...doc });
+  args: { task: v.string(), day: v.string(), held: v.optional(v.number()) },
+  handler: async (ctx, { task, day, held = 0 }) => {
+    const out = (await ctx.db.query('aiJobs').take(1000)).reduce((n, j) => n + j.hold, held);
+    return stopOf(await settingsOf(ctx), sum(await daysOf(ctx, day, day), 'cost') + out, task);
   },
 });
 
+/** One ask onto today's count. */
+export async function bill(ctx: MutationCtx, { task, model, up, batch, outcome, ...tokens }: Omit<Asked, 'task'> & { task: string }) {
+  const key = { day: today(), task, model, shard: Math.floor(Math.random() * SHARDS) };
+  const row = await ctx.db
+    .query('aiDays')
+    .withIndex('by_day', (q) => q.eq('day', key.day).eq('task', task).eq('model', model).eq('shard', key.shard))
+    .unique();
+  const old = row ?? { asks: 0, up: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, outcomes: {} as Record<string, number> };
+  const doc = {
+    ...{ asks: old.asks + 1, up: old.up + Number(up), cost: old.cost + costOf(model, tokens, batch), outcomes: { ...old.outcomes, [outcome]: (old.outcomes[outcome] ?? 0) + 1 } },
+    ...{ input: old.input + tokens.input, output: old.output + tokens.output, cacheRead: old.cacheRead + tokens.cacheRead, cacheWrite: old.cacheWrite + tokens.cacheWrite },
+  };
+  if (row) await ctx.db.patch(row._id, doc);
+  else await ctx.db.insert('aiDays', { ...key, ...doc });
+}
+export const log = internalMutation({
+  args: { task: v.string(), model: v.string(), up: v.boolean(), outcome: v.string(), input: v.number(), output: v.number(), cacheRead: v.number(), cacheWrite: v.number() },
+  handler: bill,
+});
+
 /** The switches, the cap and the bill, for an ask that goes to `claude` directly (pictures, a listing). */
-export const metered = (ctx: ActionCtx): Meter => ({
+export const metered = (ctx: ActionCtx, held = () => 0): Meter => ({
   may: async (task) => {
-    const code: string | null = await ctx.runQuery(internal.ai.stop, { task, day: today() });
+    const code: string | null = await ctx.runQuery(internal.ai.stop, { task, day: today(), held: held() });
     if (code) throw new Error(code);
   },
   // The answer is paid for: a bill that cannot be written must not lose it.
@@ -97,10 +108,10 @@ export const recall = internalQuery({
   },
 });
 
-/** An ask with its memory, its bill and its switches: what the backend uses instead of `claude`. */
-export async function ask<T = unknown>(ctx: ActionCtx, task: Task, system: string, input: string, schema: object, { ok, ...scope }: Scope & { eventId?: Id<'events'>; ok?: (answer: T) => boolean } = {}): Promise<T> {
-  const m: Memory = await ctx.runQuery(internal.ai.recall, { task, ...scope });
-  return claude<T>(task, [system, m.rules].filter(Boolean).join('\n\n'), m.seen ? `${m.seen}\n\nINPUT:\n${input}` : input, schema, { ok, meter: metered(ctx) });
+/** An ask with its memory, its bill and its switches: what the backend uses instead of `claude`. `job`: one that may wait (batch.ts). */
+export async function ask<T = unknown>(ctx: ActionCtx, task: Task, system: string, input: string, schema: object, { ok, job = plain(ctx), ...scope }: Scope & { eventId?: Id<'events'>; ok?: (answer: T) => boolean; job?: Job } = {}): Promise<T> {
+  const m: Memory = await job.once(`memory:${task}:${Object.values(scope).join()}`, () => ctx.runQuery(internal.ai.recall, { task, ...scope }));
+  return claude<T>(task, [system, m.rules].filter(Boolean).join('\n\n'), m.seen ? `${m.seen}\n\nINPUT:\n${input}` : input, schema, { ok, meter: job.meter });
 }
 
 /** When an ask that met the cap or a switch is worth another try: in the first hour of the city's next day, spread out. */
@@ -206,25 +217,32 @@ export const keepRules = internalMutation({
 });
 
 /** Weekly (convex/crons.ts): new corrections become a few rules, active at once. A group that fails is tried again next week. */
-export const learn = internalAction({
-  args: {},
-  handler: async (ctx): Promise<{ groups: number; rules: number }> => {
-    const groups = await ctx.runQuery(internal.ai.toLearn, {});
+export const learn = patient(
+  'ai:learn',
+  {},
+  () => 'learn',
+  async (ctx, _args, job): Promise<{ groups: number; rules: number }> => {
+    const groups: FunctionReturnType<typeof internal.ai.toLearn> = await job.once('groups', () => ctx.runQuery(internal.ai.toLearn, {}));
+    // Every answer first, then the writing: a run that has to wait again must not have written a rule already.
+    const said = await settle(
+      groups.map(({ task, where, rows, known }) =>
+        claude('rules', RULES_PROMPT, rulesInput(task, where, rows, known), RULES_SCHEMA, { meter: job.meter }).catch((e) => {
+          if (isLater(e)) throw e;
+          if (!isPaused(e)) console.warn(`ai: no rules for ${task}, ${where}`, e);
+          return null;
+        }),
+      ),
+    );
     let made = 0;
-    for (const { task, sourceId, placeId, where, rows, known } of groups) {
-      try {
-        const said = await claude('rules', RULES_PROMPT, rulesInput(task, where, rows, known), RULES_SCHEMA, { meter: metered(ctx) });
-        const rules = newRules(said, rows.length, known).map((r) => ({ ...r, from: r.from.map((i) => rows[i]._id), replaces: r.replaces === undefined ? undefined : known[r.replaces]._id }));
-        await ctx.runMutation(internal.ai.keepRules, { task, sourceId, placeId, seen: rows.map((r) => r._id), rules });
-        made += rules.length;
-      } catch (e) {
-        if (isPaused(e)) break;
-        console.warn(`ai: no rules for ${task}, ${where}`, e);
-      }
+    for (const [i, { task, sourceId, placeId, rows, known }] of groups.entries()) {
+      if (!said[i]) continue;
+      const rules = newRules(said[i], rows.length, known).map((r) => ({ ...r, from: r.from.map((n) => rows[n]._id), replaces: r.replaces === undefined ? undefined : known[r.replaces]._id }));
+      await ctx.runMutation(internal.ai.keepRules, { task, sourceId, placeId, seen: rows.map((r) => r._id), rules });
+      made += rules.length;
     }
     return { groups: groups.length, rules: made };
   },
-});
+);
 
 // --- Admin: the page "KI" (docs/design/mockups/ai-admin.html) ---
 
@@ -359,7 +377,7 @@ export const sourceRules = query({
   },
 });
 
-async function setSettings(ctx: MutationCtx, patch: Partial<Settings>) {
+async function setSettings(ctx: MutationCtx, patch: Partial<Settings> & { optIn?: string[] }) {
   const row = await ctx.db.query('aiSettings').first();
   if (row) await ctx.db.patch(row._id, patch);
   else await ctx.db.insert('aiSettings', { ...DEFAULTS, ...patch });
@@ -383,7 +401,10 @@ export const setOn = mutation({
     const user = await requireAdmin(ctx);
     if (task !== undefined && !isTask(task)) throw new ConvexError('bad task');
     if (task === undefined) await setSettings(ctx, { on });
-    else await setSettings(ctx, { off: [...(await settingsOf(ctx)).off.filter((t) => t !== task), ...(on ? [] : [task])] });
+    else {
+      const off = [...(await settingsOf(ctx)).off.filter((t) => t !== task), ...(on ? [] : [task])];
+      await setSettings(ctx, { off, ...(OPT_IN.includes(task) && { optIn: OPT_IN.filter((t) => !off.includes(t)) }) });
+    }
     await audit(ctx, { user }, on ? 'admin.ai.on' : 'admin.ai.off', { target: task ? `ai:${task}` : 'ai' });
   },
 });

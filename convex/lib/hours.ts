@@ -105,12 +105,23 @@ export function weekGroups(hours: Hours) {
 /** Nobody has said whether the place is open on this weekday (0 = Mon). */
 export const isUnset = (hours: Hours, day: number) => !!hours.unset?.includes(day);
 
-/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 2 hours unknown today (or a holiday nobody confirmed), 3 closed today. */
+const HOUR = 60;
+const AFTERNOON = 14 * HOUR; // from here on people look for the evening
+const EVENING = 18 * HOUR; // closed by then = no Place for tonight
+
+/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 1.5 open but closing within the hour or, in the afternoon, before the evening, 2 hours unknown today (or a holiday nobody confirmed), 3 closed today. */
 export function openRank(hours: Hours | null | undefined, w: Clock) {
   if (!hours || unconfirmed(hours, w)) return 2;
+  const now = minuteOf(w);
+  const near = spans(hours, w, 2); // tomorrow too: a night runs past midnight, and some never close
+  const current = near.find(([a, b]) => a <= now && now < b);
+  if (current) {
+    const useful = Math.max(now + HOUR, now >= AFTERNOON ? EVENING : 0);
+    if (current[1] > useful) return 0;
+    return near.some(([a]) => a > now && a < DAY) ? 1 : 1.5; // a kitchen that opens again tonight
+  }
   const state = hoursState(hours, w);
-  if (state.open) return 0;
-  if (state.next?.day === 0) return 1;
+  if (!state.open && state.next?.day === 0) return 1;
   // A date of its own is an answer, as in the card's wording (src/components/hours.tsx).
   return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === isoDate(w)) ? 2 : 3;
 }

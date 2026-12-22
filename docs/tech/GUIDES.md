@@ -62,7 +62,7 @@ Owner, 2026-12-21, mock-up [ai-admin.html](../design/mockups/ai-admin.html) §4.
 
 1. **Code finds the themes** (`THEMES` in `convex/lib/guideIdeas.ts`): open late, open on a Monday, Sunday mornings, outdoors, something to do together, stages, cheap, solo, without alcohol, students, free, from 16, a deal, every week, and a few words in descriptions (Billard, Brunch, …). Each entry has the fact that put it there and where that is from ("laut Place", "von uns", "laut Karte", "laut Website"; `saidBy`). **What a rule filled in is no fact:** price level 2 and "drinnen" are defaults on nearly every Place.
 2. **The model picks and writes** (`guides` in [AI.md](AI.md#routing)): which themes with at least five entries make a list, the best five to eight of each, title, intro and one sentence for whom. `readIdeas` keeps only entries it was offered, and no text with a link, a number none of the facts has, or the name of a Place or event.
-3. **When:** Mondays (`guideIdeas.suggest`, after the weekly rules), as many as are missing to three. What still waits is checked again first: an entry whose fact no longer holds goes. By hand: `npx convex run guideIdeas:suggest`.
+3. **When:** Mondays (`guideIdeas.suggest`, after the weekly rules), as many as are missing to three. What still waits is checked again first: an entry whose fact no longer holds goes. By hand: `npx convex run guideIdeas:suggest '{"now":true}'`.
 4. **A theme is proposed once.** Taken or turned down, its row in `guideIdeas` stays. What was taken out, and what a person makes of title and intro in the editor, is noted for the memory.
 
 How sure ("Sicher", …) is worked out from where the facts are from, not asked. The entry's fact becomes its sentence why in the draft.

@@ -6,6 +6,7 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
+import { roundGiven } from './campaigns';
 import { dealValidAt } from './lib/deals';
 import { deviceKey, deviceStatus } from './lib/device';
 import { flagOn } from './flags';
@@ -267,10 +268,10 @@ export const activate = mutation({
     const flag = verdict.kind === 'weak' ? verdict.rule : undefined;
     if (flag) await logSecurity(ctx, { ...event, kind: flag === 'web' ? 'location.web' : 'location.weak', detail: flag });
     await ctx.db.patch(r._id, { activatedAt: now, showUntil: now + SHOW_MS, ...(flag && { locationFlag: flag }) });
-    // The venue's last round of a campaign: its deal ends here (docs/tech/CAMPAIGNS.md), so the place shows its own deal again.
+    // A campaign's round: the venue's last one ends its deal, a few before it we and the venue are told (docs/tech/CAMPAIGNS.md).
     if (deal.campaignId && deal.cap && !r.trial) {
       const rows = await capRows(ctx, deal._id, deal.cap, nightOf(now, city.timezone));
-      if (rows && rows.filter(activated).length >= deal.cap.count) await ctx.db.patch(deal._id, { status: 'paused' });
+      if (rows) await roundGiven(ctx, deal, deal.cap.count - rows.filter(activated).length);
     }
   },
 });

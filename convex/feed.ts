@@ -390,7 +390,7 @@ async function placesFor(ctx: QueryCtx, args: ObjectType<typeof placeArgs>, limi
       const placeDeals = deals.get(place._id) ?? [];
       const deal = night ? dealIn(placeDeals, ...night, city.timezone) : standingDeal(placeDeals);
       const tier = place.tier ?? 'normal';
-      // What works now comes first: open, then opening later today, unknown, closed (convex/lib/hours.ts `openRank`).
+      // What works now comes first: open, then opening later today, closing before it is of use, unknown, closed (convex/lib/hours.ts `openRank`).
       const open = at ? openRank(place.hours, at) : 0;
       return { place, deal, open, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
     })

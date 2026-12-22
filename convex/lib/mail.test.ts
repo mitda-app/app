@@ -1,9 +1,10 @@
 /// <reference types="node" />
 // Run: node --test convex/lib/mail.test.ts
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { conversationMail, guessLang, loginMail, render, waitlistMail } from './mail.ts';
+import { ART, conversationMail, guessLang, loginMail, noticeMail, render, waitlistMail } from './mail.ts';
 
 test('render: user text is escaped, only http(s) links', () => {
   const { html } = render({ preheader: 'p', title: '<b>Bar & Co</b>', lines: ['"x"'], cta: { label: 'Go', url: 'javascript:alert(1)' }, footer: 'f' });
@@ -16,7 +17,7 @@ test('render: mailto stays, button link is spelled out, legal links in the foote
   const { html, text } = render({ preheader: 'p', title: 't', lines: [], cta: { label: 'Go ›', url: 'https://mitda.de/v/x' }, after: [{ text: 'Doch nicht?', link: { label: 'Löschen', url: 'https://mitda.de/s' } }], footer: 'f' }, 'https://mitda.de');
   assert.ok(html.includes('href="mailto:hallo@mitda.de"'));
   assert.ok(html.includes('Button klappt nicht? Öffne <a href="https://mitda.de/v/x"'));
-  assert.ok(html.includes('https://mitda.de/legal/imprint') && html.includes('https://mitda.de/mail/wordmark.png'));
+  assert.ok(html.includes('https://mitda.de/legal/imprint') && html.includes('https://mitda.de/mail/wordmark-tile.png'));
   assert.ok(text.includes('Doch nicht? https://mitda.de/s') && text.includes('Datenschutz: https://mitda.de/legal/privacy'));
 });
 
@@ -26,6 +27,7 @@ test('render formal: the frame says Sie, in html and text', () => {
     assert.ok(part.includes('Sind Sie mitda?') && part.includes('Fragen? Antworten Sie einfach auf diese Mail oder schreiben Sie an'));
     assert.ok(!/Bist du|Antworte einfach|Öffne </.test(part));
   }
+  assert.ok(!html.includes('googleapis')); // a mail loads nothing from third parties
   assert.ok(html.includes('Button klappt nicht? Öffnen Sie <a href="https://mitda.de/i"'));
 });
 
@@ -41,7 +43,7 @@ test('render plain: no poster or button, links in the text, signature, legal foo
     { preheader: 'p', title: 't', lines: ['Hi <Bar>,\nsiehe https://mitda.de/x.'], cta: { label: 'Öffnen ›', url: 'https://mitda.de/m' }, footer: 'f', plain: true, signature: 'Viele Grüße\nFelix von mitda' },
     'https://mitda.de',
   );
-  assert.ok(!html.includes('wordmark.png') && !html.includes('border-radius:999px') && !html.includes('fonts.googleapis'));
+  assert.ok(!html.includes('wordmark') && !html.includes('border-radius:999px') && !html.includes('@font-face'));
   assert.ok(html.includes('Hi &lt;Bar&gt;,<br>siehe <a href="https://mitda.de/x" style="color:#004AFD">https://mitda.de/x</a>.'));
   assert.ok(html.includes('Öffnen: <a href="https://mitda.de/m"') && html.includes('Viele Grüße<br>Felix von mitda'));
   assert.ok(html.includes('https://mitda.de/legal/imprint'));
@@ -66,7 +68,7 @@ test('mail texts: German is the source, English on request', () => {
   assert.equal(en.subject, '123456 is your code for mitda');
   assert.equal(en.mail.lang, 'en');
   assert.equal(en.mail.code, '123456');
-  assert.equal(waitlistMail('https://mitda.de/waitlist?t=a', 'https://mitda.de', 'en').mail.title, 'One more click.');
+  assert.equal(waitlistMail('https://mitda.de/waitlist?t=a', 'en').mail.title, 'One more click.');
   const plain = conversationMail({ body: 'Hi', summary: 'Hi', photos: 0, replyByMail: true, contact: true, venue: false, plain: true, writer: 'Felix' }, 'en');
   assert.equal(plain.signature, 'Best regards\nFelix from mitda');
   assert.deepEqual(plain.after, []);
@@ -97,4 +99,27 @@ test('conversationMail: a first mail does not say "you wrote to us"', () => {
   assert.ok(conversationMail(o, 'de').footer.includes('weil du uns geschrieben hast'));
   const first = conversationMail({ ...o, first: true }, 'de');
   assert.ok(first.title === 'Nachricht von mitda.' && !first.footer.includes('geschrieben hast'));
+});
+
+test('render facts and steps: escaped in the html, one line each in the text', () => {
+  const { html, text } = render({ preheader: 'p', title: 't', lines: ['a'], facts: { title: 'Quiz <1>', rows: [['Wann', 'Sa., 20:00']] }, steps: ['eins', 'zwei'], footer: 'f' }, 'https://mitda.de');
+  assert.ok(html.includes('Quiz &lt;1&gt;') && !html.includes('Quiz <1>') && html.includes('Sa., 20:00'));
+  assert.ok(text.includes('a\n\nQuiz <1>\nWann: Sa., 20:00\n\n1. eins\n2. zwei'));
+});
+
+test('render: every file a mail loads is in public/mail, nothing from a third party', () => {
+  for (const art of ART) {
+    const { html } = render({ preheader: 'p', title: 't', art, lines: [], footer: 'f' }, 'https://mitda.de');
+    const files = [...html.matchAll(/(?:src="|url\()([^")]+)/g)].map((m) => m[1]);
+    assert.ok(files.includes(`https://mitda.de/mail/art-${art}.png`));
+    for (const f of files) assert.ok(f.startsWith('https://mitda.de/mail/') && existsSync(f.replace('https://mitda.de', 'public')), f);
+  }
+});
+
+test('noticeMail: a short headline per kind, the entry named in the first line', () => {
+  const { subject, mail } = noticeMail('item.rejected', 'Quiznacht braucht noch eine Änderung', 'Das Bild fehlt.', 'https://mitda.de/m', 'de');
+  assert.equal(subject, 'Quiznacht braucht noch eine Änderung');
+  assert.equal(mail.title, 'Fast live.');
+  assert.deepEqual(mail.lines, ['Quiznacht braucht noch eine Änderung.', 'Das Bild fehlt.']);
+  assert.equal(noticeMail('trust.changed', 't', 'b', 'https://mitda.de/m', 'en').mail.title, 'News in My Place.');
 });

@@ -382,10 +382,10 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
   // The campaign whose join sheet is open, as it was when it opened: joining takes the offer off the page.
   const [joining, setJoining] = useState<Offer>();
   // A joined campaign's deal: how many of its rounds are gone and whether the goods are there.
-  const rounds = new Map(offers.flatMap((o) => o.joined.map((x) => [x.dealId as string, { ...x, total: o.perPlace }] as const)));
+  const rounds = new Map(offers.flatMap((o) => o.joined.map((x) => [x.dealId as string, { ...x, total: x.share }] as const)));
   const dealLine = (d: Deal) => {
     const r = rounds.get(d._id);
-    return [d.placeName, r ? t('campaign.join.given', { given: r.given, total: r.total }) : null, r ? t(r.stockAt ? 'campaign.join.stockThere' : 'campaign.join.stockOpen') : null, dealNote(d)].filter(Boolean).join(' · ');
+    return [d.placeName, r ? t('campaign.join.given', { given: r.given, total: r.total }) : null, d.stock ? t(`campaign.join.${d.stock === 'out' ? 'stockOut' : d.stock === 'there' ? 'stockThere' : 'stockOpen'}`) : null, dealNote(d)].filter(Boolean).join(' · ');
   };
   // Pages of another tab land over that tab's root, so there is a way back.
   const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true });
@@ -602,7 +602,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
               {deals.map((d) => (
                 <View key={d._id}>
                   {/* Its line changes with the clock and the switch (paused until the morning, ended) and, for a brand's round, when the goods arrive: it cross-fades. */}
-                  <Swap id={`${dealNote(d) ?? ''}${rounds.get(d._id)?.stockAt ? '+' : ''}`}>
+                  <Swap id={`${dealNote(d) ?? ''}${d.stock ?? ''}`}>
                     <ListRow
                       // A brand's round wears the brand's logo, and its line counts the rounds given.
                       leading={d.brand ? <CampaignLogo look={d.brand} size="lg" /> : d.tiers[0] ? <DealMark minGroupSize={d.tiers[0].minGroupSize} /> : undefined}
@@ -612,8 +612,8 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
                       onPress={go(`deal/${d._id}`)}
                     />
                   </Swap>
-                  {/* Waiting for review: nothing to switch until an admin has decided. Ended: it needs a new date first (the row leads there). */}
-                  {d.review === 'pending' || d.phase === 'ended' ? null : <SwitchRow label={t('manage.content.active')} accessibilityLabel={d.title} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
+                  {/* Waiting for review: nothing to switch until an admin has decided. Ended: it needs a new date first (the row leads there). A brand's round without its goods: the row leads to "Ware ist da". */}
+                  {d.review === 'pending' || d.phase === 'ended' || (d.stock && d.stock !== 'there') ? null : <SwitchRow label={t('manage.content.active')} accessibilityLabel={d.title} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
                 </View>
               ))}
             </Section>

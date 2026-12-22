@@ -11,19 +11,22 @@ import { t } from '@/i18n';
 import { Css } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
+// Hidden: past its inline transform, and its children too. Unseen in place it swallowed the clicks of what stands under it.
 const CSS = `
 [data-m=join-bar]{transition:transform ${sm.bar}ms ${sm.out},opacity ${sm.barFade}ms linear}
-[data-m=join-bar][data-on=false]{transform:translate(-50%,calc(100% + ${space.xl}px));opacity:0;pointer-events:none}
+[data-m=join-bar][data-on=false]{transform:translate(-50%,calc(100% + ${space.xl}px))!important;opacity:0}
+[data-m=join-bar][data-on=false],[data-m=join-bar][data-on=false] *{pointer-events:none!important}
 @media (max-width:${site.measure}px){[data-m=join-bar]{padding-left:${space.xs}px!important}[data-m=join-text]{display:none}}
-@media (prefers-reduced-motion:reduce){[data-m=join-bar]{transition:opacity ${sm.barFade}ms linear}[data-m=join-bar][data-on=false]{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){[data-m=join-bar]{transition:opacity ${sm.barFade}ms linear}[data-m=join-bar][data-on=false]{transform:translateX(-50%)!important}}
 `;
 
-/** Scrolls the form with this `nativeID` into view and puts the cursor in its first field. Web only. */
+/** Scrolls the form with this `nativeID` into view and puts the focus on its first field or answer. Web only. */
 export function jumpTo(id: string) {
   if (!web) return;
   const form = document.getElementById(id);
-  form?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-  form?.querySelector('input')?.focus({ preventScroll: true });
+  // A form taller than the window starts at its top; centred, its question would be out of sight.
+  form?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: form.offsetHeight > innerHeight ? 'start' : 'center' });
+  form?.querySelector<HTMLElement>('input,button,[tabindex="0"]')?.focus({ preventScroll: true });
 }
 
 /**

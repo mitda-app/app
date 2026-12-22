@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { campaignDeal, checkCampaign, contrast, joinWeekdays, lookProblem, placesMax, type CampaignInput } from './campaign.ts';
+import { campaignDeal, checkCampaign, contrast, full, joinWeekdays, lookProblem, placesMax, shareOk, type CampaignInput } from './campaign.ts';
 
 const input: CampaignInput = {
   brand: ' Hopfenhof ',
@@ -62,4 +62,13 @@ test('campaignDeal: one tier, the share as a cap for good, the venue picks its n
 
 test('placesMax: joining stops before the rounds are promised twice', () => {
   assert.equal(placesMax({ rounds: 500, perPlace: 60 }), 8);
+});
+
+test('shares: a refill counts against the campaign, and joining stops when no share is left', () => {
+  const c = { rounds: 100, perPlace: 20 };
+  assert.equal(full(c, [20, 20, 20, 20]), false);
+  assert.equal(full(c, [20, 20, 20, 25]), true); // 15 left: not a whole share
+  assert.equal(shareOk(c, [20, 20], 20, 60), true);
+  assert.equal(shareOk(c, [20, 20], 20, 61), false); // past the campaign's rounds
+  assert.equal(shareOk(c, [], 20, 20), false); // nothing new to give out
 });

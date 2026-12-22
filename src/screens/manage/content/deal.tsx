@@ -119,7 +119,9 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
     const cur = store.getQuery(api.manage.deal, { organizerId, dealId });
     if (cur) store.setQuery(api.manage.deal, { organizerId, dealId }, { ...cur, status });
   });
+  const setStock = useMutation(api.campaigns.stock);
   const brand = deal.brand?.name ?? '';
+  const there = deal.stock === 'there';
   const remove = async () => {
     onDeleting(true);
     if (await act(() => deleteDeal({ organizerId: org, dealId: deal._id }), t('manage.content.deleted'))) router.back();
@@ -134,18 +136,38 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
         {deal.validToDate != null ? <ListRow meta={t('campaign.join.sumUntil')} title={formatDate(deal.validToDate)} /> : null}
         {deal.cap ? <ListRow meta={t('campaign.join.sumRounds')} title={String(deal.cap.count)} /> : null}
       </Section>
-      <Section>
-        <SwitchRow
-          label={t('manage.content.active')}
-          value={deal.status === 'active'}
-          onValueChange={(on) =>
-            act(
-              () => setDealStatus({ organizerId: org, dealId: deal._id, status: on ? 'active' : 'paused' }),
-              (r) => t(`manage.shell.${r.status === 'active' ? 'dealOn' : 'dealOff'}`, { title: deal.title }),
-            )
+      {/* The goods: the round runs only while they are at the venue. Arrived and gone are the venue's to say. */}
+      <Section title={t('campaign.join.goodsTitle')} footer={there ? undefined : t(`campaign.join.${deal.stock === 'out' ? 'outHint' : 'openHint'}`)}>
+        <ListRow icon="deal" title={t(`campaign.join.${deal.stock === 'out' ? 'stockOut' : there ? 'stockThere' : 'stockOpen'}`)} />
+      </Section>
+      {there ? null : <Button label={t('campaign.join.arrived')} onPress={() => void act(() => setStock({ organizerId: org, dealId: deal._id, there: true }), t('campaign.join.arrivedDone'))} />}
+      {there ? (
+        <Section>
+          <SwitchRow
+            label={t('manage.content.active')}
+            value={deal.status === 'active'}
+            onValueChange={(on) =>
+              act(
+                () => setDealStatus({ organizerId: org, dealId: deal._id, status: on ? 'active' : 'paused' }),
+                (r) => t(`manage.shell.${r.status === 'active' ? 'dealOn' : 'dealOff'}`, { title: deal.title }),
+              )
+            }
+          />
+        </Section>
+      ) : null}
+      {there ? (
+        <Danger
+          label={t('campaign.join.gone')}
+          onPress={() =>
+            confirm({
+              title: t('campaign.join.goneConfirm'),
+              body: t('campaign.join.goneBody'),
+              action: t('campaign.join.gone'),
+              onConfirm: () => void act(() => setStock({ organizerId: org, dealId: deal._id, there: false }), t('campaign.join.goneDone')),
+            })
           }
         />
-      </Section>
+      ) : null}
       {/* Comes with the pause: an active deal is paused first (the server refuses otherwise). */}
       {deal.status !== 'active' ? (
         <Appear>

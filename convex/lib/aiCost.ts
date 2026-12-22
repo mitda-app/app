@@ -15,17 +15,33 @@ const LONG = 100_000;
 
 export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number };
 
-/** One ask in micro-dollars. A model without a price throws: a call that counts as free would slip under the cap. */
-export function costOf(model: string, t: Tokens) {
+/** One ask in micro-dollars; in a batch, half. A model without a price throws: a call that counts as free would slip under the cap. */
+export function costOf(model: string, t: Tokens, batch = false) {
   const price = PRICES[model];
   if (!price) throw new Error(`no price for ${model}`);
   const p = price.long && t.input + t.cacheRead + t.cacheWrite > LONG ? price.long : price;
-  return Math.round(t.input * p.in + t.output * p.out + t.cacheWrite * p.write + t.cacheRead * p.read);
+  return Math.round((t.input * p.in + t.output * p.out + t.cacheWrite * p.write + t.cacheRead * p.read) / (batch ? 2 : 1));
 }
+
+const PICTURE = ' '.repeat(9_000); // a picture is some 4,500 tokens (two flyers, 2026-12-22), however long its base64
+/**
+ * What an ask still out in a batch counts towards the cap: two characters a token, and an eighth of its room as the
+ * answer. shortcut: a guess, right on average only; the true cost replaces it when the answer is there.
+ */
+export const holdOf = (p: { model: string; max_tokens: number }) =>
+  costOf(p.model, { input: JSON.stringify(p, (k, x) => (k === 'data' ? PICTURE : x)).length / 2, output: p.max_tokens / 8, cacheRead: 0, cacheWrite: 0 }, true);
 
 /** The admins' switches: everything, single tasks, and what a day may cost. No row yet = these. */
 export type Settings = { on: boolean; cap: number; off: string[] };
 export const DEFAULTS: Settings = { on: true, cap: 5 * DOLLAR, off: [] };
+
+/**
+ * Tasks that are OFF until an admin turns them on, also on a backend whose settings are older than the task: they send
+ * something the privacy text must name first (docs/tech/LEGAL.md), and the backend is deployed before the website.
+ */
+export const OPT_IN: readonly string[] = ['moderation'];
+/** The stored switches with every such task nobody turned on (`optIn`) counted as off. */
+export const withOptIn = ({ optIn = [], ...s }: Settings & { optIn?: string[] }): Settings => ({ ...s, off: [...new Set([...s.off, ...OPT_IN.filter((t) => !optIn.includes(t))])] });
 
 /** Why an ask of `task` may not go out, as an error code, or null. A soft stop: what is already running finishes. */
 export const stopOf = (s: Settings, spent: number, task: string) => (!s.on || s.off.includes(task) ? 'ai off' : spent >= s.cap ? 'ai cap' : null);

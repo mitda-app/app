@@ -1,19 +1,23 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { OnSoft } from '@/components/themed-text';
 import { brandSurface, categoryColors, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { linkName } from '../ask-note';
 import { JoinBar, jumpTo } from '../join-bar';
 import { SitePage } from '../shell';
-import { Pill } from '../venue-search';
 import { Bite, Star, vars } from './art';
 import { FEED, Film, Friend, Goods, Hero, Line, MAP, Marked, Opening, Phone, Questions, shot, Story, Turn } from './kit.web';
-import { KINDS, Lead } from './lead';
+import { BrandAsk, KINDS } from './lead';
+import { Ending } from './mark.web';
 import { calm } from './scroll';
+import { Talk, Why } from './why.web';
 
 const k = (key: string, v?: object) => t(`partners.brand.${key}`, v);
 const SEATS = [0, 1, 2, 3] as const;
+/** What the page is about until someone picks (owner, 2026-12-22). */
+const FOOD = KINDS.indexOf('food');
 // Slide 3: the product on the phone's edge and a line from it to its pin on the map ([x, y] in the picture's 460 × 600).
 const PINS = [
   { at: [85, 150], pin: [196, 232] },
@@ -82,14 +86,19 @@ const Ground = ({ kind }: { kind: number }) => (
  * /for-brands (docs/tech/SITE.md "The partner pages"): what a brand gains by buying groups a round (docs/tech/CAMPAIGNS.md).
  * The visitor picks what it gives away and the whole page is about that; there is no colour to choose, and the brand's
  * name is only asked at the end (owner, 2026-12-22). Until then a star stands in for its logo.
+ * The choice stands on the counter itself, under what it changes, so the button above it is alone (owner, 2026-12-22).
  * The four friends at the counter are the hero's alone: every other picture is its own (owner, 2026-12-21).
  */
 export function Brands() {
   const act = useRef<HTMLDivElement>(null);
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState(0);
+  // A link we sent (docs/tech/SITE.md "Personal links"): the page is about that brand and what it gives from the start.
+  const link = useLocalSearchParams<{ brand?: string; type?: string }>();
+  const to = linkName(link.brand);
+  const type = KINDS.findIndex((id) => id === link.type);
+  const [name, setName] = useState(to);
+  const [kind, setKind] = useState(type < 0 ? FOOD : type);
   // Until someone picks, the hero shows all three by itself.
-  const [auto, setAuto] = useState(true);
+  const [auto, setAuto] = useState(type < 0);
   const brand = name.trim();
   const nouns = KINDS.map((id) => k(`kinds.${id}.noun`));
   const yours = brand || k('yours');
@@ -97,14 +106,24 @@ export function Brands() {
   const { strong, ground } = siteStory.kinds[kind];
   useEffect(() => {
     if (!auto || calm()) return;
-    const id = setInterval(() => {
-      // Only while the hero is on screen.
-      if (document.hidden || (act.current?.getBoundingClientRect().bottom ?? 0) < 0) return;
-      setKind((n) => (n + 1) % KINDS.length);
-    }, siteStory.turn);
-    return () => clearInterval(id);
+    let id: ReturnType<typeof setInterval>;
+    // It turns only while the hero is on screen; the page below it is about food.
+    const seen = new IntersectionObserver(([e]) => {
+      clearInterval(id);
+      if (e.isIntersecting) id = setInterval(() => document.hidden || setKind((n) => (n + 1) % KINDS.length), siteStory.turn);
+      else setKind(FOOD);
+    });
+    seen.observe(act.current!);
+    return () => {
+      seen.disconnect();
+      clearInterval(id);
+    };
   }, [auto]);
 
+  const choose = (i: number) => {
+    setAuto(false);
+    setKind(i);
+  };
   const goods = <Goods kind={kind} mark={mark} />;
   const logo = (
     <span className="lg">
@@ -132,34 +151,20 @@ export function Brands() {
               <span className="w" style={vars({ '--i': 4 })}>
                 {`${k('on')} `}
               </span>
-              <span className="w" style={vars({ '--i': 6 })}>
-                {k('you')}.
+              <span className={to ? 'w long' : 'w'} style={vars({ '--i': 6 })}>
+                {to || k('you')}.
               </span>
             </h1>
             <p className="p late" style={vars({ '--d': '.55s' })}>
               {k('lead')}
             </p>
-            <div className="seg late" role="group" aria-label={k('pick')} style={vars({ '--d': '.65s' })}>
-              {KINDS.map((id, i) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={i === kind}
-                  onClick={() => {
-                    setAuto(false);
-                    setKind(i);
-                  }}>
-                  {k(`kinds.${id}.pick`)}
-                </button>
-              ))}
-            </div>
-            <div ref={act} className="late" style={vars({ '--d': '.75s' })}>
+            <div ref={act} className="late" style={vars({ '--d': '.65s' })}>
               <button type="button" className="btn" onClick={() => jumpTo('join')}>
                 {k('cta')}
               </button>
             </div>
-            <div className="scene" aria-hidden="true">
-              <div className="seats">
+            <div className="scene">
+              <div className="seats" aria-hidden="true">
                 {SEATS.map((n) => (
                   <div key={n} className="seat">
                     <Friend n={n} i={n} />
@@ -168,7 +173,13 @@ export function Brands() {
                 ))}
               </div>
               <div className="bar">
-                <span>{yours}</span>
+                <div className="seg" role="group" aria-label={k('pick')}>
+                  {KINDS.map((id, i) => (
+                    <button key={id} type="button" aria-pressed={i === kind} onClick={() => choose(i)}>
+                      {k(`kinds.${id}.pick`)}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </Hero>
@@ -352,24 +363,69 @@ export function Brands() {
           ]}
         />
 
+        <Why
+          base="partners.brand.why"
+          cards={[
+            {
+              key: 'hand',
+              ground,
+              art: (
+                <div className="trio">
+                  {[0, 1, 2].map((i) => (
+                    <Goods key={i} kind={kind} mark={mark} i={i} />
+                  ))}
+                </div>
+              ),
+            },
+            { key: 'love', ground: categoryColors.pink.soft, art: <Talk says={[k('why.say.a'), k('why.say.b'), k('why.say.c')]} /> },
+            {
+              key: 'memory',
+              ground: categoryColors.yellow.soft,
+              art: (
+                <svg className="table" viewBox="0 0 240 240">
+                  <circle cx="120" cy="120" r="72" fill={brandSurface.ink} />
+                  {([[120, 20], [220, 120], [120, 220], [20, 120]] as const).map(([x, y], i) => (
+                    <circle key={i} className="it" style={vars({ '--i': i })} cx={x} cy={y} r="20" fill={brandSurface.plum} />
+                  ))}
+                  <circle cx="120" cy="120" r="44" fill="var(--k)" />
+                  <Star x={120} y={120} size={48} fill={brandSurface.onBlue} />
+                </svg>
+              ),
+            },
+            {
+              key: 'young',
+              ground: categoryColors.blue.soft,
+              art: (
+                <svg className="spread" viewBox="0 0 520 200">
+                  {[36, 100, 164].map((y, i) => (
+                    <g key={y}>
+                      <path d={`M60 100L230 ${y}`} style={vars({ '--i': 0 })} />
+                      {[-24, 0, 24].map((d) => (
+                        <path key={d} d={`M230 ${y}L450 ${y + d}`} style={vars({ '--i': 2 })} />
+                      ))}
+                      <circle className="it" cx="230" cy={y} r="17" style={vars({ '--i': 5 + i })} />
+                      {[-24, 0, 24].map((d, j) => (
+                        <circle key={d} className="it" cx="450" cy={y + d} r="10" style={vars({ '--i': 12 + i * 3 + j })} />
+                      ))}
+                    </g>
+                  ))}
+                  <circle cx="60" cy="100" r="34" />
+                  <Star x={60} y={100} size={36} fill={brandSurface.onBlue} />
+                </svg>
+              ),
+            },
+          ]}
+        />
+
         <Questions base="partners.brand.faq" keys={['cost', 'goods', 'age', 'ad']} />
 
-        <section id="join" className="end sheet brand">
+        <Ending id="join" className="form brand">
           <h2>
             <Marked text={brand ? k('end', { brand, noun: nouns[kind] }) : k('endYou', { noun: nouns[kind] })} mark={(w) => <Turn words={nouns.map((n) => w.replace(nouns[kind], n))} now={kind} />} />
           </h2>
           <p className="p">{k('endBody')}</p>
-          <div className="act both">
-            <OnSoft.Provider value>
-              <Pill tone="paper" value={name} onChangeText={setName} label={k('field')} placeholder={k('ask')} maxLength={20} autoComplete="organization" autoCorrect={false} />
-              <Lead tone="paper" about={{ brand, give: KINDS[kind] }} />
-            </OnSoft.Provider>
-          </div>
-          <div className="giant" aria-hidden="true" style={vars({ '--len': Math.max(6, yours.length) })}>
-            {goods}
-            <span className="nm">{yours}</span>
-          </div>
-        </section>
+          <BrandAsk kind={KINDS[kind]} onKind={(id) => choose(KINDS.indexOf(id))} brand={name} onBrand={setName} />
+        </Ending>
       </Story>
     </SitePage>
   );

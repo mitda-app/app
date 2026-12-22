@@ -44,7 +44,7 @@ export const join = mutation({
     }
     const link = `${env.SITE_URL}/waitlist?t=${token}`;
     // In the language of the page the address was typed on; German when it doesn't say (lib/mail.ts).
-    const { subject, mail } = waitlistMail(link, env.SITE_URL, langOf(args.lang));
+    const { subject, mail } = waitlistMail(link, langOf(args.lang));
     await mailTo(ctx, email, subject, mail);
     return 'sent';
   },

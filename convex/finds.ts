@@ -42,7 +42,8 @@ import { findStockPhoto } from './stock';
 
 // details: the detail reads scheduled in this run (`askDetail`). fresh: set by a whole read (finder.ingest), which
 // collects its new events here and schedules one photo and one mirror job for all of them (`pictureLater`).
-type Source = Doc<'sources'> & { details?: number; fresh?: { table: 'events'; id: Id<'events'> }[] };
+// `now`: an admin pressed a button for it, so the details are read at once and not in a batch (convex/batch.ts).
+type Source = Doc<'sources'> & { details?: number; now?: boolean; fresh?: { table: 'events'; id: Id<'events'> }[] };
 
 /** The stock photo and image copy of new events: one job each per read, not per event (Convex caps jobs per mutation). */
 export async function pictureLater(ctx: MutationCtx, items: { table: 'events'; id: Id<'events'> }[]) {
@@ -120,7 +121,7 @@ const unsorted = (f: Fact, judged?: Pick<Find, 'category'>) => judged?.category 
 async function askDetail(ctx: MutationCtx, source: Source, eventId: Id<'events'>, f: Fact, summarize = false) {
   source.details = (source.details ?? 0) + 1;
   await ctx.scheduler.runAfter(source.details * DETAIL_GAP_MS, internal.finder.detail, {
-    ...{ eventId, title: f.title, startsAt: f.startsAt, creator: source.name, not: source.siteImage, ...(summarize && { summarize }) },
+    ...{ eventId, title: f.title, startsAt: f.startsAt, creator: source.name, not: source.siteImage, now: source.now, ...(summarize && { summarize }) },
     ...(!f.name && { split: true }), // no model has read this title yet: the detail's model splits it too
 
     url: f.url && f.url !== source.url ? f.url : undefined,
@@ -130,8 +131,8 @@ async function askDetail(ctx: MutationCtx, source: Source, eventId: Id<'events'>
 /** The house rule: what a source finds at a bar, a pub or a club is from 16 (a shisha lounge: 18), unless a page states another age. */
 export const nightAge = (place: { categories: string[] } | null) => (place?.categories.includes('shisha') ? 18 : place?.categories.some((c) => c === 'bar' || c === 'pub' || c === 'club') ? 16 : undefined);
 
-/** Schedules the description's translation (convex/descriptions.ts), after every change of it. */
-export const translateLater = (ctx: MutationCtx, id: Id<'events'>) => ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: 'events', id });
+/** Schedules the description's translation (convex/descriptions.ts), after every change of it. `now` false: the model wrote it, nobody waits. */
+export const translateLater = (ctx: MutationCtx, id: Id<'events'>, now = true) => ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: 'events', id, now });
 
 /**
  * `said`: the admin's own description for it ('' = none), checked. Left out, a draft (not live) gets the model's summary
@@ -169,7 +170,7 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
   const origins = { ...originsOf(eventFacts(doc, { fact: f, reader: source.reader, nightAge: nightAge(place) })), ...(said !== undefined && { description: 'admin' }) };
   const eventId = await ctx.db.insert('events', like ? { ...doc, ...sharedOf(like) } : { ...doc, origins });
   await markLongRun(ctx, eventId);
-  if (description && !like) await translateLater(ctx, eventId);
+  if (description && !like) await translateLater(ctx, eventId, said !== undefined);
   if (source.fresh) source.fresh.push({ table: 'events', id: eventId });
   else await pictureLater(ctx, [{ table: 'events', id: eventId }]);
   if (!like) await askDetail(ctx, source, eventId, f, !publish && said === undefined && !description);
@@ -390,7 +391,7 @@ export const pendingPlaces = async (ctx: QueryCtx, cityId: Id<'cities'>) =>
  * person's. A website nobody read yet is read (`finder.website`).
  * `queue`: counts the reads asked for in this run, so they go one after the other.
  */
-export async function fillPlace(ctx: MutationCtx, queue: { details?: number }, place: Doc<'places'>, spot: Spot, kind: SpotKind = 'osm') {
+export async function fillPlace(ctx: MutationCtx, queue: { details?: number; now?: boolean }, place: Doc<'places'>, spot: Spot, kind: SpotKind = 'osm') {
   const week = spot.week ?? (spot.hours ? parseOpeningHours(spot.hours) : null);
   const ours = place.hours?.source === kind || (kind === 'maps' && place.hours?.source === 'osm');
   const follows = !place.hours || (ours && JSON.stringify(place.hours.week) !== JSON.stringify(week));
@@ -412,10 +413,10 @@ export async function fillPlace(ctx: MutationCtx, queue: { details?: number }, p
   const url = place.website ?? spot.website;
   if (!url || place.websiteAt) return;
   queue.details = (queue.details ?? 0) + 1;
-  await ctx.scheduler.runAfter(queue.details * WEBSITE_GAP_MS, internal.finder.website, { placeId: place._id, name: place.name, url });
+  await ctx.scheduler.runAfter(queue.details * WEBSITE_GAP_MS, internal.finder.website, { placeId: place._id, name: place.name, url, now: queue.now });
 }
 
-async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot, queue: { details?: number } = {}, kind: SpotKind = 'osm') {
+async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot, queue: { details?: number; now?: boolean } = {}, kind: SpotKind = 'osm') {
   const address = spot.address ?? '';
   const doc = {
     cityId,
@@ -511,7 +512,7 @@ async function pairKnown(ctx: QueryCtx, kind: 'event' | 'place', a: string, b: s
 
 /** A "Doppelt?" just opened: admins hear it, and the model compares the two for its card. */
 async function askedTwice(ctx: MutationCtx, body: string, urgent: boolean) {
-  await ctx.scheduler.runAfter(0, internal.judge.run, {});
+  await ctx.scheduler.runAfter(0, internal.judge.run, { now: true });
   await tellAdmins(ctx, body, urgent);
 }
 
@@ -1011,7 +1012,7 @@ export const decide = mutation({
       // source's is read at once (`fillPlace`), and a corrected one must be the one that is read.
       const { fix } = find;
       const spot = fix?.website === undefined ? find.spot : { ...find.spot, website: fix.website ?? undefined };
-      const placeId = yes ? await placeFromSpot(ctx, find.cityId, spot, {}, spotKind(source)) : undefined;
+      const placeId = yes ? await placeFromSpot(ctx, find.cityId, spot, { now: true }, spotKind(source)) : undefined;
       if (placeId && fix) {
         await patchPlace(ctx, user, { placeId, ...fix });
         // Also what was only confirmed ("Stimmt so"): a person looked at it.
@@ -1035,15 +1036,15 @@ export const decide = mutation({
           const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (find.fact.venue ? (placeByName(find.fact.venue, places.filter((p) => p.status === 'published')) ?? null) : null);
           // Not the same, so it is new: live at once only where the source may publish, else it waits in the events queue.
           const publish = goesLive(source, find.fact, place, find);
-          const eventId = await eventFromFact(ctx, source, find.fact, place, publish, description);
+          const eventId = await eventFromFact(ctx, { ...source, now: true }, find.fact, place, publish, description);
           await ctx.db.patch(findId, { ...noAsk, eventId, otherEventId: undefined, settled: find.fact, ...(publish && unsorted(find.fact, find)) });
           if (publish) await countFind(ctx, eventId, 'auto');
           target = eventId;
         }
       } else if (find.spot) {
         const same = yes && find.otherPlaceId ? await ctx.db.get(find.otherPlaceId) : null;
-        if (same) await fillPlace(ctx, {}, same, find.spot, spotKind(source));
-        const placeId = same?._id ?? (await placeFromSpot(ctx, find.cityId, find.spot, {}, spotKind(source)));
+        if (same) await fillPlace(ctx, { now: true }, same, find.spot, spotKind(source));
+        const placeId = same?._id ?? (await placeFromSpot(ctx, find.cityId, find.spot, { now: true }, spotKind(source)));
         await ctx.db.patch(findId, { ...noAsk, placeId, otherPlaceId: undefined });
         target = placeId;
       }

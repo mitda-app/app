@@ -18,7 +18,8 @@ import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
 import { noteWritten } from './lib/note';
 import { announceSeries } from './follows';
-import { hostPlace } from './manage';
+import { hostPlace, saver } from './manage';
+import { lookAt } from './moderation';
 
 const HORIZON_DAYS = 56;
 const MAX_FUTURE = 200; // far above 8 weeks of weekly dates plus cancelled leftovers
@@ -287,6 +288,7 @@ export const create = mutation({
     if (input.description?.trim()) await translateLater(ctx, 'eventSeries', seriesId);
     await noteWritten(ctx, access.user._id, 'draft', input.title, input.description, {});
     const created = await materialize(ctx, seriesId);
+    await lookAt(ctx, saver(access), 'series', null, seriesId);
     await audit(ctx, access, 'series.create', { organizerId: access.organizer._id, target: seriesId });
     return { seriesId, review: review ?? null, created };
   },
@@ -346,6 +348,7 @@ export const update = mutation({
     const s: Series = { ...old, ...data };
     if (!review) await syncEvents(ctx, s);
     const created = await materialize(ctx, s._id);
+    await lookAt(ctx, saver(access), 'series', old, s._id);
     await audit(ctx, access, 'series.update', { organizerId: s.organizerId, target: s._id });
     if (approving) await approvedEdit(ctx, access.user, 'series', s._id, s.organizerId, s.title, changedFields(old, cleaned));
     return { review: review ?? null, created };

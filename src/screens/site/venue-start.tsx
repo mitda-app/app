@@ -1,16 +1,13 @@
 // /for-places/start (docs/tech/SITE.md "The lead flow", docs/tech/MANAGE.md "Lead flow"): how a venue becomes a lead.
-// It starts from the Place, not the person: type the name, pick the listing, see it as guests do, leave one address.
-// That is the lead (`requests.start`). A name, a phone number and a time to call are asked afterwards and may be skipped
-// (`requests.more`). No account; "Sie" throughout.
-import { isEmail } from '@convex/lib/waitlist';
+// It starts from the Place, not the person: type the name, pick the listing, see it as guests do, then a few questions
+// (ask.tsx) that end with the address. Sending is the lead (`requests.start`). No account; "Sie" throughout.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { TextInput, View, type TextInputProps } from 'react-native';
+import { View, type TextInputProps } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
@@ -18,12 +15,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, siteType, space } from '@/constants/theme';
 import { DEFAULT_CITY } from '@/hooks/use-city';
-import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { track } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
-import { errorCode } from '@/utils/manage-error';
 
+import { Ask } from './ask';
+import { CONTACT as CONTACT_STEP, type AskStep } from './ask-note';
 import { SiteImg } from './img';
 import { Band, CONTACT, SiteLink, SiteNav, SitePage } from './shell';
 import { Pill, pillWidth } from './venue-search';
@@ -32,21 +29,22 @@ type Listing = FunctionReturnType<typeof api.requests.lookup>[number];
 type IconName = Parameters<typeof Icon>[0]['name'];
 const k = (key: string, vars?: object) => t(`site.venues.start.${key}`, vars);
 
-export const SERVER: Record<string, string> = {
-  'bad email': 'auth.errorEmail',
-  'disposable email': 'auth.errorDisposable',
-  'rate limited': 'auth.errorTooMany',
-  'too many requests': 'auth.errorTooMany',
-  'already claimed': 'site.venues.start.errors.claimed',
-};
 const THUMB = control.lg + space.lg;
 // One card on this page: this corner, and a picture inside it follows the corner at the card's padding.
 export const CARD = { borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: onPoster.card, boxShadow: shadow.floating } as const;
 const STEPS = ['find', 'ask', 'wait'] as const;
+const QUESTIONS: AskStep[] = [
+  { id: 'role', options: ['owner', 'lead', 'team', 'marketing'] },
+  { id: 'evenings', options: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7'], multi: true, small: true },
+  { id: 'offer', options: ['round', 'table', 'snack', 'entry', 'listing', 'open'], multi: true },
+  { ...CONTACT_STEP, fields: [...CONTACT_STEP.fields, { id: 'call', optional: true }] },
+];
+// A Place that is not listed yet says first what it is called and where it is.
+const FRESH: AskStep[] = [{ id: 'spot', fields: [{ id: 'venue' }, { id: 'where' }] }, ...QUESTIONS];
 const PAUSE = 250; // ms after the last key before the name is looked up
 
 export function VenueStart() {
-  const params = useLocalSearchParams<{ q?: string; place?: string }>();
+  const params = useLocalSearchParams<{ q?: string; place?: string; day?: string }>();
   const [text, setText] = useState(params.q ?? '');
   const [asked, setAsked] = useState(text.trim());
   useEffect(() => {
@@ -61,11 +59,26 @@ export function VenueStart() {
   // undefined: nothing chosen here yet (a link's `place` counts). null: back to the search.
   const [pick, setPick] = useState<Listing | 'new' | null>();
   const chosen = pick === undefined ? (linked ?? null) : pick;
-  const [sent, setSent] = useState<{ id: string | null; email: string }>();
+  const [sent, setSent] = useState(false);
+  const start = useMutation(api.requests.start);
 
-  const step = sent ? 'sent' : chosen === 'new' ? 'new' : chosen ? 'entry' : 'find';
+  const step = chosen === 'new' ? 'new' : chosen ? 'entry' : 'find';
   const name = chosen && chosen !== 'new' ? chosen.name : asked;
   const mail = `mailto:${CONTACT}?subject=${encodeURIComponent(k('mailSubject', { name: name || k('mailPlace') }))}&body=${encodeURIComponent(k('mailBody', { name: name || k('mailPlace') }))}`;
+
+  const ask = (placeId?: string) => (
+    <Ask
+      flow="place"
+      steps={placeId ? QUESTIONS : FRESH}
+      start={params.day ? { evenings: [`d${params.day}`] } : undefined}
+      fields={{ venue: asked }}
+      send={async ({ form, note, website }) => {
+        await start({ citySlug: DEFAULT_CITY, email: form.email, ...(placeId ? { placeId } : { venueName: form.venue, where: form.where }), contactName: form.name, phone: form.phone, note, website });
+        track('venueJoin');
+        setSent(true);
+      }}
+    />
+  );
 
   return (
     <SitePage curtain>
@@ -92,18 +105,17 @@ export function VenueStart() {
             {step === 'entry' && chosen && chosen !== 'new' ? (
               <Step key="entry" title={chosen.taken ? k('takenTitle', { name: chosen.name }) : k('entryTitle', { name: chosen.name })}>
                 <Entry place={chosen} />
-                {chosen.taken ? <Note>{k('takenBody')}</Note> : <Ask placeId={chosen._id} onSent={setSent} />}
-                <Plain label={k('other')} onPress={() => setPick(null)} />
+                {chosen.taken ? <Note>{k('takenBody')}</Note> : ask(chosen._id)}
+                {sent ? null : <Plain label={k('other')} onPress={() => setPick(null)} />}
               </Step>
             ) : null}
             {step === 'new' ? (
               <Step key="new" title={k('freshTitle')}>
                 <Note>{k('freshBody')}</Note>
-                <Ask fresh={asked} onSent={setSent} />
-                <Plain label={k('other')} onPress={() => setPick(null)} />
+                {ask()}
+                {sent ? null : <Plain label={k('other')} onPress={() => setPick(null)} />}
               </Step>
             ) : null}
-            {sent ? <Sent key="sent" {...sent} /> : null}
           </View>
           <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column, gap: space.md }}>
             <Way at={step === 'find' ? 0 : sent ? 2 : 1} />
@@ -242,123 +254,6 @@ function Entry({ place }: { place: Listing }) {
         </ThemedText>
       )}
     </View>
-  );
-}
-
-/**
- * The one thing asked: where the access goes. `placeId`: a listed Place. `fresh`: a Place that is not listed yet, with
- * its name (as typed in the search) and a town or street. Sending stores the lead.
- */
-function Ask({ placeId, fresh, onSent }: { placeId?: string; fresh?: string; onSent: (sent: { id: string | null; email: string }) => void }) {
-  const start = useMutation(api.requests.start);
-  const [venue, setVenue] = useState(fresh ?? '');
-  const [where, setWhere] = useState('');
-  const [email, setEmail] = useState('');
-  const [trap, setTrap] = useState('');
-  const [shown, setShown] = useState(false); // field errors only after the first try, never while typing the first time
-  const { busy, error, run } = useRun((e) => t(SERVER[errorCode(e)] ?? 'site.venues.start.error'));
-  const isNew = fresh !== undefined;
-  const bad = {
-    venue: isNew && venue.trim().length < 2,
-    where: isNew && where.trim().length < 2,
-    email: !isEmail(email.trim().toLowerCase()),
-  };
-
-  const send = async () => {
-    if (busy) return;
-    setShown(true);
-    if (bad.venue || bad.where || bad.email) return haptic.error();
-    haptic.tap();
-    let id: string | null = null;
-    const ok = await run(async () => {
-      id = await start({ citySlug: DEFAULT_CITY, email, ...(isNew ? { venueName: venue, where } : { placeId }), website: trap || undefined });
-    });
-    if (!ok) return;
-    track('venueJoin');
-    onSent({ id, email: email.trim() });
-  };
-
-  return (
-    <View style={{ gap: space.md }}>
-      {isNew ? (
-        <>
-          <Field label={k('venue')} value={venue} onChangeText={setVenue} autoComplete="organization" error={shown && bad.venue ? k('errors.venue') : undefined} />
-          <Field label={k('where')} value={where} onChangeText={setWhere} placeholder={k('whereHint')} autoComplete="street-address" error={shown && bad.where ? k('errors.where') : undefined} />
-        </>
-      ) : null}
-      {/* Beside two other fields it is the third field's label; alone under the listing it is the step's question. */}
-      <ThemedText variant={isNew ? 'subhead' : 'headline'} accessibilityRole="header" aria-level={2} style={[brandBodyBold, { color: onPoster.label }]}>
-        {k('askTitle')}
-      </ThemedText>
-      <Pill
-        tone="poster"
-        value={email}
-        onChangeText={setEmail}
-        onSubmit={send}
-        busy={busy}
-        label={k('emailLabel')}
-        placeholder={k('emailHint')}
-        cta={k('send')}
-        autoFocus={!isNew}
-        inputMode="email"
-        keyboardType="email-address"
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect={false}
-        enterKeyHint="send"
-      />
-      {/* Honeypot: off screen and out of the tab order, so only a bot fills it (convex/requests.ts). */}
-      <TextInput value={trap} onChangeText={setTrap} aria-hidden tabIndex={-1} autoComplete="off" {...({ name: 'website' } as object)} style={{ position: 'absolute', left: -10_000, width: 1, height: 1, opacity: 0 }} />
-      <StatusLine text={error ?? (shown && bad.email ? k('errors.email') : undefined)} error />
-      {/* What happens next, in one line. Art. 13 DSGVO: the privacy text where the address is given (docs/tech/LEGAL.md). */}
-      <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }]}>
-        {k('fine')}{' '}
-        <Link href="/legal/privacy" style={{ textDecorationLine: 'underline' }}>
-          {k('privacy')}
-        </Link>
-      </ThemedText>
-    </View>
-  );
-}
-
-/** The lead is stored. What would make the call easier is asked now, in one go, and may be left alone. */
-function Sent({ id, email }: { id: string | null; email: string }) {
-  const more = useMutation(api.requests.more);
-  const [form, setForm] = useState({ contactName: '', phone: '', message: '' });
-  const [done, setDone] = useState(false);
-  const { busy, error, run } = useRun(() => k('moreError'));
-  const set = (key: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [key]: v }));
-  const filled = Object.values(form).some((v) => v.trim());
-
-  const send = async () => {
-    if (busy || !filled) return;
-    haptic.tap();
-    // No id: nothing was stored (the honeypot's answer), so there is nothing to add to.
-    if (!id || (await run(() => more({ id, email, contactName: form.contactName || undefined, phone: form.phone || undefined, message: form.message || undefined })))) setDone(true);
-  };
-
-  return (
-    <Step title={k('sentTitle')}>
-      <Note>{k('sent', { email })}</Note>
-      {done ? (
-        <Appear>
-          <ThemedText accessibilityLiveRegion="polite" style={[brandBodyBold, { color: onPoster.label }]}>
-            {k('moreDone')}
-          </ThemedText>
-        </Appear>
-      ) : (
-        <View style={{ gap: space.md }}>
-          <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={[brandBodyBold, { color: onPoster.label }]}>
-            {k('moreTitle')}
-          </ThemedText>
-          <Field label={k('name')} value={form.contactName} onChangeText={set('contactName')} autoComplete="name" />
-          <Field label={k('phone')} value={form.phone} onChangeText={set('phone')} inputMode="tel" keyboardType="phone-pad" autoComplete="tel" />
-          <Field label={k('note')} value={form.message} onChangeText={set('message')} placeholder={k('noteHint')} />
-          <StatusLine text={error} error />
-          <Button variant="tonal" label={k('moreSend')} onPress={send} busy={busy} disabled={!filled} style={{ minHeight: control.lg }} />
-        </View>
-      )}
-    </Step>
   );
 }
 

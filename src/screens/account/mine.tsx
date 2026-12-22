@@ -274,6 +274,7 @@ export function LegalScreen() {
         <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
         <ListRow icon="terms" title={t('settings.terms')} href={'/legal/terms' as Href} />
         <ListRow icon="partnerTerms" title={t('settings.partners')} href={'/legal/partners' as Href} />
+        <ListRow icon="ai" title={t('settings.ai')} href={'/legal/ai' as Href} />
         <ListRow icon="thanks" title={t('settings.credits')} href={'/legal/credits' as Href} />
         <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} accessory="external" href={`mailto:${CONTACT}`} />
       </Section>

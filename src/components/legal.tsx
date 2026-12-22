@@ -9,12 +9,12 @@ import { control, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const MARK = '\u0001';
-const marks = Object.fromEntries(['imprint', 'privacy', 'terms', 'partners'].map((p) => [p, MARK + p + MARK]));
+const marks = Object.fromEntries(['imprint', 'privacy', 'terms', 'partners', 'ai'].map((p) => [p, MARK + p + MARK]));
 const underline = { textDecorationLine: 'underline' } as const;
 
 /**
  * A muted line with inline links to /legal/*. `note`: a `legal.*` text whose %{privacy} / %{terms} / %{partners} /
- * %{imprint} become links; default is the plain footer (with the imprint on web pages).
+ * %{imprint} / %{ai} become links; default is the plain footer (with the imprint on web pages).
  * @use The muted legal line with inline links to `/legal/*`: under a sign-in, guest or request form, and as the footer of public pages.
  * @not Any other footnote or hint (`ThemedText`, `caption`). "Stimmt was nicht?" (`reportItem` in the page's `PageMenu`). The way to a legal page from settings (`ListRow` with `href`).
  * @limit The wording comes from the `legal.*` strings: another wording is a new `note`, never text passed in. The app's bare footer is links only, each a full touch target.

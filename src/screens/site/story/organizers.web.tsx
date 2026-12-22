@@ -1,15 +1,18 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
-import { OnSoft } from '@/components/themed-text';
 import { brandSurface, categoryColors, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { linkName } from '../ask-note';
 import { JoinBar } from '../join-bar';
 import { SitePage } from '../shell';
 import { Pill } from '../venue-search';
 import { Hall, vars } from './art';
 import { art, FEED, Film, Friend, glide, Hero, Line, Opening, Phone, Questions, shot, Story, Words } from './kit.web';
-import { Lead } from './lead';
+import { OrganizerAsk } from './lead';
+import { Ending } from './mark.web';
+import { Chips, Push, Why } from './why.web';
 
 const k = (key: string, v?: object) => t(`partners.org.${key}`, v);
 
@@ -78,11 +81,12 @@ const Fact = ({ i, label, value }: { i: number; label: string; value: string }) 
 
 /**
  * /for-organizers (docs/tech/SITE.md "The partner pages"): people who run events, with or without a Place of their own.
- * The event they type stands on the stage, in every slide and at the end. The one thing asked is an address.
+ * The event they type stands on the stage, in every slide and in the form's field.
  */
 export function Organizers() {
   const act = useRef<HTMLDivElement>(null);
-  const [name, setName] = useState('');
+  const link = useLocalSearchParams<{ organizer?: string; event?: string }>(); // a link we sent ("Personal links")
+  const [name, setName] = useState(linkName(link.event));
   // The word goes round the hall once more when the event gets its name.
   const [named, setNamed] = useState(false);
   const event = name.trim();
@@ -249,18 +253,47 @@ export function Organizers() {
           ]}
         />
 
+        <Why
+          base="partners.org.why"
+          cards={[
+            { key: 'once', ground: categoryColors.pink.soft, art: <Chips no={['a', 'b', 'c', 'd'].map((c) => k(`why.channels.${c}`))} words={['mitda']} /> },
+            {
+              key: 'yes',
+              ground: categoryColors.yellow.soft,
+              art: (
+                <div className="flips">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span key={i} style={vars({ '--i': i })}>
+                      <i>{k('why.maybe')}</i>
+                      <b>{k('say.in')}</b>
+                    </span>
+                  ))}
+                </div>
+              ),
+            },
+            {
+              key: 'home',
+              ground: categoryColors.green.soft,
+              art: (
+                <div className="line">
+                  <i />
+                  <i />
+                  <i />
+                  <b className="U">00:42</b>
+                </div>
+              ),
+            },
+            { key: 'again', ground: categoryColors.blue.soft, art: <Push from={title} text={k('why.push')} /> },
+          ]}
+        />
+
         <Questions base="partners.org.faq" keys={['cost', 'place', 'change']} />
 
-        <section id="join" className="end sheet dark">
+        <Ending id="join" className="form dark" scheme="dark">
           <h2 className="lines">{k('end')}</h2>
           <p className="p">{k('endBody')}</p>
-          <div className="act">
-            <OnSoft.Provider value="ink">
-              <Lead tone="paper" about={{ event }} />
-            </OnSoft.Provider>
-          </div>
-          <Hall ink when={k('when')} title={title} />
-        </section>
+          <OrganizerAsk organizer={linkName(link.organizer)} event={name} onEvent={setName} />
+        </Ending>
       </Story>
     </SitePage>
   );

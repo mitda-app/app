@@ -14,7 +14,7 @@ import { Product, vars } from './art';
 import { STORY_CSS } from './css';
 import { calm, follow, scrollerOf } from './scroll';
 
-const uri = (file: number) => Asset.fromModule(file).uri;
+export const uri = (file: number) => Asset.fromModule(file).uri;
 const FRIENDS = [
   require('@/assets/images/avatars/bush-yellow500.png'),
   require('@/assets/images/avatars/bush-orange600.png'),
@@ -26,6 +26,7 @@ const [W, H] = siteStory.faces;
 export const Friend = ({ n, className, i }: { n: 0 | 1 | 2 | 3; className?: string; i?: number }) => (
   <img src={uri(FRIENDS[n])} width={W} height={H} alt="" className={className} style={i === undefined ? undefined : vars({ '--i': i })} />
 );
+export const SOFA = uri(require('@/assets/images/illustrations/lips-sofa.png'));
 /** An app screenshot as a CSS background. */
 export const shot = (file: number, rest: string) => ({ background: `url(${uri(file)}) ${rest}` });
 export const MAP = require('@/assets/images/site-hero-map.jpg');

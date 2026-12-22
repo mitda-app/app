@@ -34,7 +34,7 @@ Some steps take days, so start them first.
 | **Google Play Console** | [play.google.com/console](https://play.google.com/console/) | 25 US$ once | Google Play | [x] 2026-12-08 |
 | **Domain `mitda.de`** (if not registered yet) | Any German registrar, e.g. INWX or Hetzner | About 1 €/month | Web app, shared links, email, universal links | [ ] check who owns it |
 | **Mailbox `hallo@mitda.de`** | A mail host, e.g. mailbox.org, or the registrar's mail | About 1–3 €/month | The DSA contact point and report address; it must be read ([LEGAL.md](tech/LEGAL.md)). Resend can only *send* | [ ] |
-| **Server backups** | Hetzner Cloud Console → server → Backups | +20 % of the server price | Database, uploaded pictures and the transit data live only on this VPS | [ ] |
+| **Server backups** | dashserv.io (the live database and uploaded pictures) and Hetzner Cloud Console → server → Backups (website, error log) | Check at dashserv; Hetzner +20 % of the server price | The database and pictures live only on the dashserv server | [ ] |
 | **Lawyer review of the four legal texts** | IT/media-law firm, ask for a quote | Quote | [LEGAL.md](tech/LEGAL.md) "Open before launch" | [ ] |
 | **Trademark "mitda"** (recommended) | Search for free at [DPMAregister](https://register.dpma.de) and [TMview](https://www.tmdn.org/tmview); file at [DPMA](https://www.dpma.de) | 290 € online (up to 3 classes) | So nobody can make you rename after launch (PRODUCT §10.1, still open) | [ ] |
 
@@ -95,13 +95,15 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - the reports form (DSA Art. 16: name and good-faith statement?);
   - link-preview pictures (Presse & Posts);
   - alcohol deals shown to unknown ages ([AGE.md](tech/AGE.md));
-  - the age pools in rounds ([SOCIAL.md](tech/SOCIAL.md)).
+  - the age pools in rounds ([SOCIAL.md](tech/SOCIAL.md));
+  - moderation by AI (privacy text §§ 7 and 14): legal basis, special categories and children in pictures, whether the terms must name it (DSA Art. 14), and what the privacy text still lacks about Einladungen ([LEGAL.md](tech/LEGAL.md#open-before-launch)).
+- [ ] Moderation is off after the deploy. Turn it on (admin, Mehr → KI → Moderation) only once the website with the new §§ 7 and 14 is online.
 - [ ] Sign the processing agreements (Art. 28 DSGVO) the privacy text claims:
+  - dashserv.io: it holds the live database. No AVV on its site (2026-12-22): ask support for one.
   - Hetzner: AVV in the console.
   - Resend: DPA.
-  - Expo: DPA (push).
   - Anthropic: part of its Commercial Terms (AI, § 14).
-  - Apple and Google: covered by their developer agreements. Check that the privacy text names APNs and FCM; § 10 currently names Expo, Apple and Google.
+  - Apple and Google: covered by their developer agreements. Accept Google's Firebase data processing terms for push; § 10 names APNs and FCM.
 - [ ] Server logs kept for at most 7 days (reverse proxy and every container), as the privacy text promises (§4 "Logs at most 7 days": the repo caps the size, the 7 days are set on the server).
 - [ ] OpenFreeMap: check its privacy terms, or self-host the tiles.
 - [x] Asking for consent to changed Nutzungsbedingungen in the app: built in 1.45 ([LEGAL.md](tech/LEGAL.md#consent-to-changed-terms)); raising one constant asks every account once.
@@ -131,6 +133,7 @@ Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use 
   | `TRANSIT_URL` | `http://motis:8080` |
   | `MAPS_URL` | `http://maps:8080` (the Google Maps browser, `maps/Dockerfile`; docs/tech/FINDS.md "Google Maps") |
   | `ANTHROPIC_API_KEY` | A Claude API key. The finder reads source pages without structured data with it, and it translates, drafts and reads flyers ([FINDS.md](tech/FINDS.md)) |
+  | `AI_BATCH` | Not set. `off` sends every background ask directly, at full price ([AI.md](tech/AI.md#batches)) |
   | `GEMINI_API_KEY` | A Google AI Studio key, for place vectors only ("Ähnliche Places", [RANKING.md](tech/RANKING.md)) |
   | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`, `APNS_BUNDLE_ID=de.mitda.app` | From §2 |
   | `APNS_PRODUCTION` | `1` (store and TestFlight builds use production APNs) |
@@ -179,7 +182,7 @@ Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use 
        ```
     3. [ ] The proxy's access log. Coolify → Servers → the server → Proxy → configuration: look for `--accesslog`. Not there or `--accesslog=false`: nothing is written, done. `--accesslog=true` without `--accesslog.filepath`: it goes to the container's log, which step 1 covers. With `--accesslog.filepath=…`: remove that line (or add the file's path on the host to the block in step 1), then restart the proxy.
     4. [ ] Check: `logrotate -d /etc/logrotate.d/docker-containers` runs without an error. A week later `find /var/lib/docker/containers /data/coolify/proxy -name '*log*' -mtime +7` prints nothing.
-- [ ] **Backups:** turn on Hetzner backups, plus a regular `npx convex export` to somewhere off the server. **Try one restore.**
+- [ ] **Backups:** the live database is at dashserv, so Hetzner's backups do not hold it. Set up backups there, turn on Hetzner's for the rest, plus a regular `npx convex export` to somewhere off the server. **Try one restore.**
 - [ ] **Transit:** MOTIS imports a new timetable at 02 UTC each night. Check after a few days that it actually did, either in the container logs ("new timetable imported" / "feed unchanged") or via `timetable_metrics.json`.
 - [ ] **Uptime check (free):** e.g. Uptime Kuma in Coolify, or a free external monitor on `https://mitda.de` and the backend URL. Otherwise nobody notices an outage at night.
 

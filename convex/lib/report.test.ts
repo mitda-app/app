@@ -62,8 +62,10 @@ test('a DSA notice may carry a name and the good-faith statement; other reasons 
 
 test('the decision mail says what was decided, the reason if any, and how to object', () => {
   const { mail } = decisionMail('Quiznacht', 'kept', 'Der Text ist Satire.');
-  assert.match(mail.lines[0], /Quiznacht.*keinen Verstoß/);
-  assert.equal(mail.lines[1], 'Begründung: Der Text ist Satire.');
+  assert.equal(mail.facts?.title, 'Quiznacht');
+  assert.match(mail.facts!.rows[0][1], /keinen Verstoß/);
+  assert.deepEqual(mail.facts!.rows[1], ['Begründung', 'Der Text ist Satire.']);
   assert.ok(mail.after?.some((l) => typeof l === 'string' && l.includes('Nicht einverstanden?')));
-  assert.equal(decisionMail('Quiznacht', 'removed').mail.lines.length, 1);
+  assert.equal(decisionMail('Quiznacht', 'removed').mail.facts!.rows.length, 1);
+  assert.deepEqual(decisionMail(undefined, 'removed').mail.facts!.rows[0], ['Eintrag', 'Gibt es nicht mehr']);
 });

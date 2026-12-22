@@ -30,7 +30,8 @@ import { errorCode } from '@/utils/manage-error';
 import { Lost } from './lost';
 import { Band, CONTACT, onInk, SiteLink, SiteNav, SitePage } from './shell';
 import { Pill, pillWidth } from './venue-search';
-import { CARD, Field, GAP_ICONS, Line, Note, Plain, SERVER, Step, Way } from './venue-start';
+import { SERVER } from './ask';
+import { CARD, Field, GAP_ICONS, Line, Note, Plain, Step, Way } from './venue-start';
 
 export type ClaimData = NonNullable<FunctionReturnType<typeof api.outreach.page>>;
 /** The account was asked for: the lead's id (null: nothing was stored) and where the receipt went. */
@@ -463,7 +464,7 @@ function About() {
           {c('foundingTitle')}
         </ThemedText>
         <ThemedText style={[brandBody, { color: onInk.muted }]}>
-          {t('site.venues.cost.founding')} {c('foundingKeep')}
+          {t('site.venues.cost.foundingLine')} {c('foundingKeep')}
         </ThemedText>
         <View style={{ gap: space.xxs, paddingTop: space.sm }}>
           <ThemedText style={[brandBodyBold, { color: onInk.fg }]}>{t('site.venues.cost.sign')}</ThemedText>

@@ -39,6 +39,7 @@ export const de = {
     guides: { name: 'Listen vorschlagen', about: 'Stellt montags Listen aus unseren Daten zusammen.', on: 'Schlägt von selbst vor', off: 'Aus: Listen stellst nur du zusammen.', quiet: 'Schaut montags' },
     translate: { name: 'Übersetzen', about: 'Bringt Texte ins Englische.', on: 'Übersetzt von selbst', off: 'Aus: Neues steht nur auf Deutsch da.', quiet: 'Noch nichts entschieden' },
     gate: { name: 'Prüfen vor dem Veröffentlichen', about: 'Schaut Funde an, bevor sie von selbst live gehen.', on: 'Prüft von selbst', off: 'Aus: Jeder Fund wartet im Eingang.', quiet: 'Noch nichts entschieden' },
+    moderation: { name: 'Moderation', about: 'Schaut öffentliche Texte und Bilder an und zeigt dir, was auffällt.', on: 'Schaut mit', off: 'Aus: Du prüfst ohne ihren Rat. Erst anschalten, wenn der neue Datenschutztext auf mitda.de steht.', quiet: 'Noch nichts entschieden' },
     audience: { name: 'Testpublikum', about: 'Sagt, was sechs erfundene Leute an heute Abend stört.', on: 'Antwortet, wenn du fragst', off: 'Aus: Du siehst die Listen ohne ihre Sätze.', quiet: 'Nur, wenn du fragst' },
     rules: { name: 'Regeln lernen', about: 'Macht montags aus euren Änderungen kurze Regeln.', on: 'Lernt von selbst', off: 'Aus: Regeln schreibst nur du.', quiet: 'Lernt montags' },
   },
@@ -75,13 +76,15 @@ export const de = {
   },
   field: {
     ...{ title: 'Titel', startsAt: 'Beginn', endsAt: 'Ende', place: 'Place', price: 'Preis', age: 'Alter', fitAge: 'Passt für', ticketUrl: 'Tickets', picture: 'Bild', photo: 'Foto', categories: 'Kategorie', kind: 'Art' },
-    ...{ hours: 'Zeiten', description: 'Text', url: 'Link', event: 'Fund', gone: 'Auf der Seite', same: 'Zwei Einträge', name: 'Name', address: 'Adresse', phone: 'Telefon', website: 'Website', intro: 'Einleitung', doubt: 'Zweifel', list: 'Liste', entries: 'Einträge' },
+    ...{ hours: 'Zeiten', description: 'Text', url: 'Link', event: 'Fund', gone: 'Auf der Seite', same: 'Zwei Einträge', name: 'Name', address: 'Adresse', phone: 'Telefon', website: 'Website', intro: 'Einleitung', doubt: 'Zweifel', flag: 'Auffällig', list: 'Liste', entries: 'Einträge' },
   } as Record<string, string>,
   // A stored code in words; every other value is shown as it is.
   value: {
     ...{ new: 'neu', misread: 'falsch gelesen', discarded: 'verworfen', refused: 'nicht aufgenommen', gone: 'weg', on: 'findet statt', same: 'dasselbe', other: 'zwei verschiedene' },
     // What the gate doubts (convex/lib/judge.ts `DOUBTS`).
     ...{ none: 'kann live gehen', date: 'Datum fraglich', course: 'Kurs', hours: 'Öffnungszeiten', ad: 'Werbung', private: 'nicht öffentlich', kids: 'für Kinder', facts: 'Angaben passen nicht', unclear: 'unklar' },
+    // What the moderation flags (convex/lib/moderation.ts `FLAGS`).
+    ...{ phone: 'Telefonnummer', mail: 'Mailadresse', link: 'Link', address: 'Adresse', personal: 'Privates', insult: 'Beleidigung', hate: 'gegen eine Gruppe', sexual: 'sexuell', threat: 'Gewalt', illegal: 'verboten', children: 'Kinder im Bild' },
   } as Record<string, string>,
   nothing: 'nichts',
   source: {
@@ -161,6 +164,7 @@ export const en: typeof de = {
     guides: { name: 'Suggesting lists', about: 'Puts lists together from our data on Mondays.', on: 'Suggests by itself', off: 'Off: only you put lists together.', quiet: 'Looks on Mondays' },
     translate: { name: 'Translating', about: 'Puts texts into English.', on: 'Translates by itself', off: 'Off: new texts are there in German only.', quiet: 'Nothing decided yet' },
     gate: { name: 'Checking before publishing', about: 'Looks at finds before they go live by themselves.', on: 'Checks by itself', off: 'Off: every find waits in the inbox.', quiet: 'Nothing decided yet' },
+    moderation: { name: 'Moderation', about: 'Looks at public texts and pictures and shows you what stands out.', on: 'Gives its view', off: 'Off: you check without its advice. Turn it on only once the new privacy text is on mitda.de.', quiet: 'Nothing decided yet' },
     audience: { name: 'Test audience', about: 'Says what six made-up people would mind about tonight.', on: 'Answers when you ask', off: 'Off: you see the lists without its lines.', quiet: 'Only when you ask' },
     rules: { name: 'Learning rules', about: 'Turns your changes into short rules on Mondays.', on: 'Learns by itself', off: 'Off: only you write rules.', quiet: 'Learns on Mondays' },
   },
@@ -197,11 +201,12 @@ export const en: typeof de = {
   },
   field: {
     ...{ title: 'Title', startsAt: 'Start', endsAt: 'End', place: 'Place', price: 'Price', age: 'Age', fitAge: 'Suits', ticketUrl: 'Tickets', picture: 'Picture', photo: 'Photo', categories: 'Category', kind: 'Kind' },
-    ...{ hours: 'Hours', description: 'Text', url: 'Link', event: 'Find', gone: 'On the page', same: 'Two entries', name: 'Name', address: 'Address', phone: 'Phone', website: 'Website', intro: 'Intro', doubt: 'Doubt', list: 'List', entries: 'Entries' },
+    ...{ hours: 'Hours', description: 'Text', url: 'Link', event: 'Find', gone: 'On the page', same: 'Two entries', name: 'Name', address: 'Address', phone: 'Phone', website: 'Website', intro: 'Intro', doubt: 'Doubt', flag: 'Flagged', list: 'List', entries: 'Entries' },
   },
   value: {
     ...{ new: 'new', misread: 'misread', discarded: 'discarded', refused: 'not taken in', gone: 'gone', on: 'takes place', same: 'the same', other: 'two different ones' },
     ...{ none: 'can go live', date: 'date in doubt', course: 'course', hours: 'opening hours', ad: 'advertising', private: 'not public', kids: 'for children', facts: 'details do not fit', unclear: 'unclear' },
+    ...{ phone: 'phone number', mail: 'mail address', link: 'link', address: 'address', personal: 'private details', insult: 'insult', hate: 'against a group', sexual: 'sexual', threat: 'violence', illegal: 'forbidden', children: 'children in the picture' },
   },
   nothing: 'nothing',
   source: {

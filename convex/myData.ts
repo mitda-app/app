@@ -4,6 +4,7 @@
 import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
+import { lookFor } from './moderation';
 import { tasteFor } from './taste';
 
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
@@ -78,7 +79,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
     Hinweis: [
       `Alles, was mitda zu deinem Konto gespeichert hat. Stand: ${iso(Date.now())}. Zeiten sind in UTC.`,
       'Die Namen der Felder sind deutsch, einzelne Werte sind Kürzel aus der App (zum Beispiel „open“ für offen).',
-      'Nicht enthalten, weil es nur auf deinem Gerät liegt: dein Zuhause für den Heimweg, deine Gast-Kennung, deine Einstellungen.',
+      'Nicht enthalten, weil es nur auf deinem Gerät liegt: dein genaues Zuhause für den Heimweg, deine Gast-Kennung, deine Einstellungen.',
       'Unter „Für deine Tipps“ steht, was mitda aus deinen Plänen, Listen, Deals und Antworten über deinen Geschmack ableitet, und was dieses Gerät sich dafür merkt. Das Gerät hat seinen Teil nur für diese Datei mitgeschickt; gespeichert haben wir ihn nicht.',
       'Nicht enthalten, weil es keiner Person zugeordnet ist: die anonyme Zählung, welche Tipps gezeigt und geöffnet wurden. Sie trägt weder dein Konto noch dein Gerät und lässt sich deshalb auch nicht heraussuchen. Du schaltest sie unter Konto → App → „Nutzung mitzählen“ ab.',
       'Nicht enthalten, aber auf Anfrage per Mail an hallo@mitda.de: die Kennung deiner Anmeldung mit Apple oder Google, Einträge im Sicherheitsprotokoll, Sperren und, wenn du zum Team eines Places gehörst, das Änderungsprotokoll.',
@@ -143,7 +144,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
       Beginn: iso(g.startsAt),
       Status: g.status,
       'Mein Name': g.hostName,
-      'Anfrage für Entdecken': g.publishRequest && { Stand: g.publish, Plätze: g.publishRequest.maxGuests, 'Nur ab 18': g.publishRequest.adultsOnly, Stadtteil: g.publishRequest.district, Kontakt: g.publishRequest.contact, 'Unsere Antwort': g.publishReply },
+      'Anfrage für Entdecken': g.publishRequest && { Stand: g.publish, Plätze: g.publishRequest.maxGuests, 'Nur ab 18': g.publishRequest.adultsOnly, Stadtteil: g.publishRequest.district, Kontakt: g.publishRequest.contact, 'Unsere Antwort': g.publishReply, 'Was der KI auffiel': await lookFor(ctx, g._id) },
       Wo: g.where.kind === 'place' ? await named('places', g.where.placeId) : g.where.kind === 'spot' ? g.where.label : (g.where.address ?? 'Adresse gelöscht'),
     })),
     'Antworten auf Einladungen': await all(await ctx.db.query('gatheringReplies').withIndex('by_user', (q) => q.eq('userId', userId)).order('desc').take(500), async (r) => ({
@@ -152,6 +153,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
       Antwort: r.answer,
       Einladung: (await ctx.db.get(r.gatheringId))?.title,
     })),
+    'Heimweg begleiten': await all(await ctx.db.query('homeReminders').withIndex('by_user', (q) => q.eq('userId', userId)).take(20), (r) => ({ Für: r.title, Ab: iso(r.at ?? r.after), 'Zuhause (gerundet)': r.home })),
     'Gespeicherte Abende': await all(evenings, async (e) => ({
       'Erstellt am': iso(e._creationTime),
       'Mein Name': e.creatorName,
@@ -195,7 +197,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
     })),
     Meldungen: await all(reports, async (r) => ({
       'Gemeldet am': iso(r._creationTime),
-      Über: r.kind === 'round' ? r.context : await named(r.kind === 'event' ? 'events' : 'places', r.targetId),
+      Über: r.kind === 'round' || r.kind === 'gathering' ? r.context : await named(r.kind === 'event' ? 'events' : 'places', r.targetId),
       Grund: r.reason,
       Notiz: r.note,
       Name: r.name,

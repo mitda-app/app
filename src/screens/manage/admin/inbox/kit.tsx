@@ -86,7 +86,8 @@ type Choice = { label: string; run: () => void };
 /**
  * The decisions of a tile, in the pinned bar of its page or pane (`Dock`). While an editor holds unsaved changes (`state.dirty`) they wait: a decision
  * is about what you see. `gaps`: the main one asks first when facts are missing, and names them. `mainKey` 'seen': the
- * look lane's "Gesehen" (A and S). `no.key` false: only by hand.
+ * look lane's "Gesehen" (A and S). `no.key` false: only by hand. `lead`: what the KI advises instead of `main` is the
+ * filled button, so nobody releases a flagged thing on autopilot (docs/design/mockups/ai-admin.html §2); keys stay.
  */
 export function Decide({
   state = STILL,
@@ -95,6 +96,7 @@ export function Decide({
   gaps,
   edit,
   no,
+  lead,
   locked,
   onKeys,
   wide,
@@ -106,6 +108,7 @@ export function Decide({
   gaps?: boolean;
   edit?: Choice;
   no?: Choice & { key?: false };
+  lead?: 'edit' | 'no';
   locked: boolean;
   children?: ReactNode;
 } & Pick<Props, 'onKeys' | 'wide'>) {
@@ -116,12 +119,15 @@ export function Decide({
   const byKey = no && no.key !== false ? no : undefined;
   useKeys(onKeys, locked || state.dirty ? null : { approve: go, ...(mainKey === 'seen' && { seen: go }), ...(edit && { edit: edit.run }), ...(byKey && { return: byKey.run }) });
   if (locked) return null;
+  const first =
+    lead === 'edit' && edit ? <Button icon="edit" label={edit.label} onPress={edit.run} /> : lead === 'no' && no ? <Button label={no.label} disabled={state.dirty} onPress={no.run} /> : undefined;
   return (
     <>
       {/* Pinned under the tile's column: the decision never scrolls away (owner, 2026-12-15). */}
-      <Dock state={state.dirty ? t('manage.inbox.saveFirst') : undefined} main={<Button icon="check" label={main.label} disabled={state.dirty} onPress={go} />}>
-        {edit ? <Button variant="plain" icon="edit" label={edit.label} onPress={edit.run} /> : null}
-        {no ? <Button variant="tonal" label={no.label} disabled={state.dirty} onPress={no.run} /> : null}
+      <Dock state={state.dirty ? t('manage.inbox.saveFirst') : undefined} main={first ?? <Button icon="check" label={main.label} disabled={state.dirty} onPress={go} />}>
+        {edit && lead !== 'edit' ? <Button variant="plain" icon="edit" label={edit.label} onPress={edit.run} /> : null}
+        {no && lead !== 'no' ? <Button variant="tonal" label={no.label} disabled={state.dirty} onPress={no.run} /> : null}
+        {first ? <Button variant="tonal" label={main.label} disabled={state.dirty} onPress={go} /> : null}
       </Dock>
       {children}
       <KeyLine wide={wide} keys={[[mainKey, main.label], ...(byKey ? [['return', byKey.label] as [keyof CardKeys, string]] : []), ...(edit ? [['edit', edit.label] as [keyof CardKeys, string]] : [])]} />
@@ -131,7 +137,7 @@ export function Decide({
 
 /**
  * Asks for the words of a decision (return, take down, decline) in a sheet: saved replies above a text field.
- * `required`: the button waits for text. Mount it while it is open, so every use starts empty.
+ * `required`: the button waits for text. `start`: words to begin with. Mount it while it is open, so every use starts empty.
  */
 export function WordsSheet({
   title,
@@ -139,6 +145,7 @@ export function WordsSheet({
   action,
   fill,
   required,
+  start = '',
   onSubmit,
   onClose,
 }: {
@@ -147,10 +154,11 @@ export function WordsSheet({
   action: string;
   fill?: { venue?: string; title?: string };
   required?: boolean;
+  start?: string;
   onSubmit: (reason: string | undefined) => void;
   onClose: () => void;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(start);
   // The chips only (not `SavedReplies`): its link to the replies page would leave with the sheet still open.
   const replies = useQuery(api.replies.list, { kind: 'return' });
   const reason = text.trim();

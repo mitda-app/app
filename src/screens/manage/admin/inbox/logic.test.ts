@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, originOf, shortUrl, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
+import { dueIn, isFound, keyAction, lacks, laneOf, marked, nextKey, originOf, shortUrl, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -119,6 +119,9 @@ test('a swipe is the main decision only where it needs no second look', () => {
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, dates: [{}] } }), 'approve');
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, gate: { doubt: 'course' } } }), null); // the gate doubts it: its card says why
   assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, gate: { doubt: null } } }), 'approve');
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, look: { kinds: ['insult'] } } }), null); // flagged: as with a doubt
+  assert.equal(swipeOf({ lane: 'review', kind: 'deal', card: { look: null } }), 'approve');
+  assert.equal(swipeOf({ lane: 'review', kind: 'moderation', card: { look: { kinds: ['children'] } } }), null);
   assert.equal(swipeOf({ lane: 'find', kind: 'category', card: {} }), null);
   assert.equal(swipeOf({ lane: 'look', kind: 'event', card: { ...event, image: null } }), 'seen');
   assert.equal(swipeOf({ lane: 'look', kind: 'place', card: {} }), 'seen');
@@ -151,4 +154,12 @@ test('shortUrl: an address in a line, beside another of its site only what diffe
   assert.equal(shortUrl('https://haus.de/veranstaltungen?m=1', 'http://www.haus.de/programm'), '…/veranstaltungen?m=1');
   assert.equal(shortUrl('https://haus.de/', 'https://haus.de/alt'), '…/');
   assert.equal(shortUrl('https://neu.de/events', 'https://haus.de/alt'), 'neu.de/events');
+});
+
+test('marked: the text in pieces, whole again when joined', () => {
+  const text = 'Ruf 0151 (0000) an, 0151 (0000)!';
+  const pieces = marked(text, ['0151 (0000)', '0151']);
+  assert.deepEqual(pieces.filter((p) => p.mark).map((p) => p.text), ['0151 (0000)', '0151 (0000)']);
+  assert.equal(pieces.map((p) => p.text).join(''), text);
+  assert.deepEqual(marked('nichts', ['weg']), [{ text: 'nichts', mark: false }]);
 });

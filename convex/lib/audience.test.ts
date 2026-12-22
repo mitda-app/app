@@ -16,7 +16,7 @@ const place = (_id: string, from: number, to: number): PlaceRow => ({ ...spot(_i
 const scene: Scene = {
   at: at(15),
   events: [event('quiz', 19, ['quiz']), event('club', 23, ['party'], { endsAt: at(28), ageMin: 18 }), event('play', 20, ['theater']), event('far', 20, ['party'], { place: spot('p-far', 51.05, 13.7) })],
-  places: [place('bar', 18, 3), place('lunch', 11, 14)],
+  places: [place('bar', 18, 3), place('lunch', 11, 14), place('cafe', 9, 17)],
   learned: null,
 };
 const ids = (who: (typeof WHO)[number], s = scene, weights = {}) => topFive(s, who, weights).map((r) => r.id);
@@ -27,6 +27,7 @@ test('each sees tonight as the feed would show it to them', () => {
   assert.ok(!ids('Deniz').includes('quiz') && !ids('Deniz').includes('play')); // over, or as good as, at 22:00
   for (const who of WHO) {
     assert.ok(!ids(who).includes('lunch')); // closed since 14:00
+    assert.ok(!ids(who).includes('cafe')); // open now, closed before the evening
     assert.equal(new Set(ids(who)).size, ids(who).length);
     assert.ok(ids(who).length <= 5);
   }

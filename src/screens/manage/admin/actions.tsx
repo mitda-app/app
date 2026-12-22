@@ -76,16 +76,18 @@ type ReasonProps = {
   action: string;
   /** Under the field; default: the reason goes to the venue. */
   hint?: string;
+  /** Words to begin with. */
+  start?: string;
   onSubmit: (reason: string | undefined) => void;
 };
 
 /** Asks why (reject, hide): preset reasons as chips, or free text. The reason goes to the venue. Sheet content. */
-export function ReasonForm({ title, presets, action, hint = t('manage.admin.reasonHint'), onSubmit, onClose }: ReasonProps & { onClose?: () => void }) {
-  const [reason, setReason] = useState('');
+export function ReasonForm({ title, presets, action, hint = t('manage.admin.reasonHint'), start = '', onSubmit, onClose }: ReasonProps & { onClose?: () => void }) {
+  const [reason, setReason] = useState(start);
   return (
     <Sheet title={title} onClose={onClose} actions={<Button label={action} onPress={() => onSubmit(reason.trim() || undefined)} />}>
       <Section>
-        <ChoiceChips options={presets.map((p) => ({ value: p, label: p }))} value={presets.includes(reason) ? [reason] : []} onChange={(picked) => setReason(picked.at(-1) ?? '')} />
+        {presets.length > 0 ? <ChoiceChips options={presets.map((p) => ({ value: p, label: p }))} value={presets.includes(reason) ? [reason] : []} onChange={(picked) => setReason(picked.at(-1) ?? '')} /> : null}
         <Field label={t('manage.admin.reasonLabel')} hint={hint} value={reason} onChangeText={setReason} multiline maxLength={300} />
       </Section>
     </Sheet>

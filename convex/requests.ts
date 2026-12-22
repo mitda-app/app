@@ -72,6 +72,14 @@ export async function publicSender(ctx: MutationCtx, form: 'apply' | 'enquiry', 
   return (await isBanned(ctx, value)) ? null : email;
 }
 
+/** What the partner forms ask beside the address: who writes, a phone number, and the answers as lines of text. All optional. */
+export const detailArgs = { contactName: v.optional(v.string()), phone: v.optional(v.string()), note: v.optional(v.string()) };
+export function detailsOf(args: { contactName?: string; phone?: string; note?: string }) {
+  const note = args.note?.trim() ?? '';
+  if (note.length > 1500) throw new ConvexError('bad message');
+  return { name: text(args.contactName ?? '', 0, 80, 'bad contact name'), phone: text(args.phone ?? '', 0, 40, 'bad phone'), note };
+}
+
 export const submitJoin = mutation({
   args: {
     cityId: v.optional(v.id('cities')),
@@ -357,7 +365,7 @@ export const listing = query({
 });
 
 /**
- * The lead: a Place and an address, nothing else. `placeId`: a listed Place (a claim on it, name and address from the
+ * The lead: a Place, an address and what the form asked (`detailArgs`). `placeId`: a listed Place (a claim on it, name and address from the
  * listing); else `venueName` and `where` (a town or street is enough) make a join request. Same limits, address checks
  * and honeypot as `apply`, counted on the same keys. Returns the request's id for `more`, null when nothing was stored.
  */
@@ -368,9 +376,11 @@ export const start = mutation({
     placeId: v.optional(v.string()),
     venueName: v.optional(v.string()),
     where: v.optional(v.string()),
+    ...detailArgs,
     website: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<Id<'requests'> | null> => {
+    const details = detailsOf(args);
     const typed = args.placeId ? null : { venueName: text(args.venueName ?? '', 2, 80, 'bad venue name'), address: text(args.where ?? '', 2, 200, 'bad address') };
     const email = await publicSender(ctx, 'apply', args);
     if (!email) return null;
@@ -379,35 +389,39 @@ export const start = mutation({
     const place = placeId ? await ctx.db.get(placeId) : null;
     if (!typed && (!place || place.status !== 'published' || place.cityId !== city._id)) throw new ConvexError('no place');
     if (place && !(await claimable(ctx, place))) throw new ConvexError('already claimed');
-    return lead(ctx, city._id, email, typed ? { kind: 'join', ...typed } : { kind: 'claim', placeId: place!._id, venueName: place!.name, address: place!.address });
+    const message = details.note || undefined;
+    return lead(ctx, city._id, email, details, typed ? { kind: 'join', ...typed, message } : { kind: 'claim', placeId: place!._id, venueName: place!.name, address: place!.address, message });
   },
 });
 
 /** Stores a lead (tied to the account when signed in) and mails its receipt. */
-async function lead(ctx: MutationCtx, cityId: Id<'cities'>, email: string, fields: Pick<Doc<'requests'>, 'kind' | 'placeId' | 'venueName' | 'address' | 'noPlace' | 'message'>) {
+async function lead(ctx: MutationCtx, cityId: Id<'cities'>, email: string, { name, phone }: { name: string; phone: string }, fields: Pick<Doc<'requests'>, 'kind' | 'placeId' | 'venueName' | 'address' | 'noPlace' | 'message'>, named = true) {
   const userId = await authUserId(ctx);
   if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
-  // The name comes with `more`, or when we talk: until then the address is the contact.
-  const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId, status: 'pending', contactName: '', contact: email });
-  // Without an event the stored name is only the address's first half: the mail then names nothing.
-  const receipt = requestReceivedMail(fields.noPlace && !fields.message ? '' : fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
+  const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId, status: 'pending', contactName: name, contact: phone ? `${email} · ${phone}` : email });
+  // Not `named`: the stored name is only the address's first half, so the mail names nothing.
+  const receipt = requestReceivedMail(named ? fields.venueName : '', env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
   await mailTo(ctx, email, receipt.subject, receipt.mail);
   return id;
 }
 
 /**
  * The lead of /for-organizers: someone who puts on events without a Place of their own (a collective, a Fachschaft, an
- * agency). An address and, if they like, their first event; its title, or the address before the @, stands in for the
- * name until `more`. As `start`: same door, same budget, same return.
+ * agency). What they are called, their first event and what the form asked; without a name the event's title stands in,
+ * then the address before the @. As `start`: same door, same budget, same return.
  */
 export const organizer = mutation({
-  args: { citySlug: v.string(), email: v.string(), event: v.optional(v.string()), website: v.optional(v.string()) },
+  args: { citySlug: v.string(), email: v.string(), event: v.optional(v.string()), organizer: v.optional(v.string()), ...detailArgs, website: v.optional(v.string()) },
   handler: async (ctx, args): Promise<Id<'requests'> | null> => {
     const event = text(args.event ?? '', 0, 80, 'bad title');
+    const organizerName = text(args.organizer ?? '', 0, 80, 'bad venue name');
+    const details = detailsOf(args);
     const email = await publicSender(ctx, 'apply', args);
     if (!email) return null;
     const city = await requireCity(ctx, args.citySlug);
-    return lead(ctx, city._id, email, { kind: 'join', noPlace: true, venueName: event || email.split('@')[0].slice(0, 80), address: '', message: firstEvent(event) });
+    const name = organizerName || event;
+    const message = [firstEvent(event), details.note].filter(Boolean).join('\n') || undefined;
+    return lead(ctx, city._id, email, details, { kind: 'join', noPlace: true, venueName: name || email.split('@')[0].slice(0, 80), address: '', message }, !!name);
   },
 });
 

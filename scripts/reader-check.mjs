@@ -12,12 +12,14 @@
 import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 
 const root = join(import.meta.dirname, '..');
 const dir = join(root, 'convex', 'lib', 'fixtures', 'reader');
-const arg = (name) => [process.argv.indexOf(`--${name}`)].map((i) => (i > 0 ? process.argv[i + 1] : undefined))[0];
-const [model, effort, only, asJson] = [arg('model'), arg('effort'), arg('only'), process.argv.includes('--json')];
-const JOBS = Number(arg('jobs') ?? 4); // reads at a time: fewer for a model with a low per-minute limit
+// Strict: an option it does not know (--help) stops here, before a run that costs money.
+const text = { type: 'string' };
+const { model, effort, only, jobs: atOnce, json: asJson } = parseArgs({ options: { model: text, effort: text, only: text, jobs: text, json: { type: 'boolean' } } }).values;
+const JOBS = Number(atOnce ?? 4); // reads at a time: fewer for a model with a low per-minute limit
 
 if (!process.env.ANTHROPIC_API_KEY) {
   try {

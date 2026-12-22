@@ -107,6 +107,7 @@ export const ROUTES = {
   draft: { model: TIERS[1], effort: 'medium', maxTokens: 4_000 }, // German copy that people read
   gate: { model: TIERS[0], effort: 'medium', maxTokens: 24_000 }, // found events before they go live, up to 40 at once (convex/judge.ts)
   duplicates: { model: TIERS[0], effort: 'medium', maxTokens: 8_000 }, // is a "Doppelt?" one thing (convex/judge.ts)
+  moderation: { model: TIERS[0], effort: 'medium', maxTokens: 4_000 }, // a public text or picture before an admin looks, one an ask (convex/moderation.ts). Off until an admin turns it on (`OPT_IN` in lib/aiCost.ts)
   repair: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // which link of a site is its new events page (convex/repair.ts)
   post: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // the Place's own post, story and WhatsApp text (convex/posts.ts)
   guides: { model: TIERS[1], effort: 'low', maxTokens: 8_000 }, // which themes of our data make a list, and its words (convex/guideIdeas.ts)
@@ -117,13 +118,25 @@ export type Task = keyof typeof ROUTES;
 // unset: the task's own model and effort, 120 s a try (scripts/reader-check.mjs sets them to compare)
 export type Model = { model?: string; effort?: Effort; timeoutMs?: number };
 
-/** One ask as the bill has it; `up`: the one a tier up. An ask the API turned down has no tokens. */
-export type Asked = { task: Task; model: string; up: boolean; outcome: string; input: number; output: number; cacheRead: number; cacheWrite: number };
-/** The backend's part in an ask (convex/ai.ts `metered`), handed in: no Convex imports here. `may` throws `ai off` or `ai cap`. */
-export type Meter = { may: (task: Task) => Promise<void>; log: (asked: Asked) => Promise<void> };
+/** One ask as the bill has it; `up`: the one a tier up; `batch`: at half price. An ask the API turned down has no tokens. */
+export type Asked = { task: Task; model: string; up: boolean; batch?: boolean; outcome: string; input: number; output: number; cacheRead: number; cacheWrite: number };
+/** What an ask is sent with, directly or in a batch. */
+export type Params = Anthropic.MessageCreateParamsNonStreaming;
+/** What of an answer is read. */
+export type Said = Pick<Anthropic.Message, 'content' | 'stop_reason'>;
+/** Thrown by an ask that was put in line for a batch (lib/batch.ts): the job stops here. Whoever catches errors around an ask lets it through. */
+export class Later extends Error {}
+export const isLater = (e: unknown): e is Later => e instanceof Later;
+/**
+ * The backend's part in an ask (convex/ai.ts `metered`), handed in: no Convex imports here. `may` throws `ai off` or `ai cap`.
+ * `later` (convex/batch.ts): the answer a batch brought, already billed; null = ask directly; throws `Later` when it was put in line.
+ */
+export type Meter = { may: (task: Task) => Promise<void>; log: (asked: Asked) => Promise<void>; later?: (task: Task, params: Params, up: boolean) => Promise<Said | null> };
 
-function answerOf(res: Anthropic.Message) {
+function answerOf(res: Said) {
   if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return { problem: res.stop_reason };
+  // Models after 5.5 may end without ever matching the schema; the SDK's types do not know it yet.
+  if ((res.stop_reason as string) === 'schema_enforcement_failed') return { problem: 'unreadable' };
   const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   try {
     return { answer: JSON.parse(text) as unknown };
@@ -132,31 +145,27 @@ function answerOf(res: Anthropic.Message) {
   }
 }
 
+/** How an ask went, for the bill. */
+export const outcomeOf = (res: Said) => answerOf(res).problem ?? 'ok';
+
 /** One ask: the parsed answer, or why there is none. Never reads content before the stop reason. */
-async function ask(model: string, effort: Effort, maxTokens: number, system: string, input: string | Anthropic.ContentBlockParam[], schema: object, timeoutMs: number, bill: (outcome: string, usage?: Anthropic.Usage) => Promise<void>) {
+async function ask(params: Params, timeoutMs: number, bill: (outcome: string, usage?: Anthropic.Usage) => Promise<void>, later?: (params: Params) => Promise<Said | null>) {
+  const waited = await later?.(params);
+  if (waited) return answerOf(waited);
   // The SDK asks again on 429, 5xx and timeouts (twice, with backoff, minding retry-after).
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: timeoutMs, maxRetries: 2 });
   let res: Anthropic.Message;
   try {
     // Streamed: an answer this long would run into the SDK's limit for a single response.
-    res = await client.messages
-      .stream({
-        model,
-        max_tokens: maxTokens,
-        system,
-        messages: [{ role: 'user', content: input }],
-        output_config: { effort, format: { type: 'json_schema', schema: schema as Record<string, unknown> } },
-      })
-      .finalMessage();
+    res = await client.messages.stream(params).finalMessage();
   } catch (e) {
     const status = e instanceof Anthropic.APIError && e.status;
     await bill(status ? String(status) : 'error');
     if (status) throw new Error(`ai ${status}`);
     throw e;
   }
-  const got = answerOf(res);
-  await bill('problem' in got ? got.problem! : 'ok', res.usage); // a refused or cut off answer is paid for too
-  return got;
+  await bill(outcomeOf(res), res.usage); // a refused or cut off answer is paid for too
+  return answerOf(res);
 }
 
 /**
@@ -164,21 +173,25 @@ async function ask(model: string, effort: Effort, maxTokens: number, system: str
  * `ok`: the caller's own check of the answer. Cut off, refused, unreadable, or failed by `ok`: asked once more one tier
  * up (no router model: the check decides), whose answer stands; a refusal there falls back to the first usable answer.
  * `meter`: required, so no ask of the backend goes unbilled; null only outside it (scripts, tests). Convex functions ask
- * through `ask` in convex/ai.ts, which adds the memory. Throws `no key`, `ai off|cap`, `ai <status>`, `ai refusal|max_tokens|unreadable`.
+ * through `ask` in convex/ai.ts, which adds the memory. Throws `Later` in a job that waits, `no key`, `ai off|cap`, `ai <status>`, `ai refusal|max_tokens|unreadable`.
  */
 export async function claude<T = unknown>(task: Task, system: string, input: string | Anthropic.ContentBlockParam[], schema: object, { ok, meter, ...use }: Model & { meter: Meter | null; ok?: (answer: T) => boolean }): Promise<T> {
   if (!env.ANTHROPIC_API_KEY) throw new Error('no key');
   await meter?.may(task);
   const route: { model: string; effort: Effort; maxTokens: number; timeoutMs?: number } = ROUTES[task];
   const model = use.model ?? route.model;
+  const output_config = { effort: use.effort ?? route.effort, format: { type: 'json_schema' as const, schema: schema as Record<string, unknown> } };
   const go = (m: string, up = false) =>
-    ask(m, use.effort ?? route.effort, route.maxTokens, system, input, schema, use.timeoutMs ?? route.timeoutMs ?? 120_000, async (outcome, u) =>
-      meter?.log({ task, model: m, up, outcome, input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0 }),
+    ask(
+      { model: m, max_tokens: route.maxTokens, system, messages: [{ role: 'user', content: input }], output_config },
+      use.timeoutMs ?? route.timeoutMs ?? 120_000,
+      async (outcome, u) => meter?.log({ task, model: m, up, outcome, input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0 }),
+      meter?.later && ((params) => meter.later!(task, params, up)),
     );
   const first = await go(model);
   if ('answer' in first && (!ok || ok(first.answer as T))) return first.answer as T;
   const up = TIERS.includes(model) ? TIERS[TIERS.indexOf(model) + 1] : undefined; // a model outside the tiers is not swapped
-  const next = up ? await go(up, true).catch((e) => ('answer' in first ? first : Promise.reject(e))) : first; // a usable answer outlives a busy upper tier
+  const next = up ? await go(up, true).catch((e) => ('answer' in first && !isLater(e) ? first : Promise.reject(e))) : first; // a usable answer outlives a busy upper tier
   for (const r of [next, first]) if ('answer' in r) return r.answer as T;
   throw new Error(`ai ${'problem' in next ? next.problem : 'unreadable'}`);
 }

@@ -12,8 +12,8 @@ import { SiteImg } from './img';
 import { m } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
-const PHOTO = require('@/assets/images/site-chemnitz.jpg');
-const SOURCE = 'https://unsplash.com/de/fotos/ein-grosses-gebaude-mit-einem-uhrturm-darauf-XphC-wuuV0o';
+export const PHOTO = require('@/assets/images/site-chemnitz.jpg');
+export const SOURCE = 'https://unsplash.com/de/fotos/ein-grosses-gebaude-mit-einem-uhrturm-darauf-XphC-wuuV0o';
 
 /** `children`: the title and its lines, in `onInk` colours (they stand on the scrim). `top`: it is the page's hero, fetched first. */
 export function CityPhoto({ children, top }: { children: ReactNode; top?: boolean }) {

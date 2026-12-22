@@ -1,10 +1,11 @@
 import { brandSurface, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { CONTACT, SitePage } from '../shell';
+import { PayTable } from '../plans';
+import { Band, CONTACT, SitePage } from '../shell';
 import { Disc, vars } from './art';
 import { Go, Hero, Story, Words } from './kit.web';
-import { HAND, LETTERS } from './wordmark';
+import { Ending } from './mark.web';
 
 const k = (key: string) => t(`partners.hub.${key}`);
 const WAYS = [
@@ -12,7 +13,6 @@ const WAYS = [
   { key: 'event', href: '/for-organizers' },
   { key: 'brand', href: '/for-brands' },
 ] as const;
-const PAY = ['guests', 'org', 'places', 'brands'] as const;
 // People per evening, Monday to Sunday, as on /for-places (week.tsx): Tuesday's are the group that arrives.
 const WEEK = [1, 5, 2, 2, 5, 6, 3];
 const TUESDAY = 1;
@@ -79,38 +79,25 @@ export function Partners() {
           </div>
         </section>
 
-        <section className="pay sheet canvas">
+        <section className="paid sheet canvas">
           <h2>{k('pay.title')}</h2>
-          <dl>
-            {PAY.map((who) => (
-              <div key={who}>
-                <dt>{k(`pay.${who}.who`)}</dt>
-                <dd>{k(`pay.${who}.what`)}</dd>
-                <dd className="why">{k(`pay.${who}.why`)}</dd>
-              </div>
-            ))}
-          </dl>
+          <Band>
+            <PayTable />
+          </Band>
+          <div className="guests">
+            <b className="U">{k('pay.guests.who')}</b>
+            <span>{k('pay.guests.why')}</span>
+          </div>
           <p className="p">{k('pay.never')}</p>
         </section>
 
-        <section className="end sheet dark">
+        <Ending className="dark" scheme="dark">
           <h2 className="lines">{k('end.title')}</h2>
           <p className="p lines">{k('end.body')}</p>
           <a className="btn" href={`mailto:${CONTACT}`}>
             {CONTACT}
           </a>
-          {/* The wordmark comes up from below, then the hand says hello. */}
-          <svg className="word" viewBox="0 0 3780 1033" aria-hidden="true">
-            <path className="let" d={LETTERS} fill={brandSurface.onInk} />
-            <g className="hand">
-              <g>
-                {HAND.map((d) => (
-                  <path key={d.slice(0, 12)} d={d} fill={siteStory.hand} />
-                ))}
-              </g>
-            </g>
-          </svg>
-        </section>
+        </Ending>
       </Story>
     </SitePage>
   );

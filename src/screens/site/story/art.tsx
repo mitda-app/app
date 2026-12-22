@@ -82,16 +82,16 @@ const SEATS = (() => {
   return out.map((p) => ({ x: p[0], y: p[1], at: p === first ? 700 : Math.round(1300 + far(p, first) * 1.7) }));
 })();
 
-/** Rows of seats round a stage: the event stands in the dome under them. `ink`: on the ink ground of the page's end. */
-export function Hall({ ink, when, title, wave }: { ink?: boolean; when: string; title: string; /** Changes when the word goes round again. */ wave?: boolean }) {
+/** Rows of seats round a stage: the event stands in the dome under them. The hero's. */
+export function Hall({ when, title, wave }: { when: string; title: string; /** Changes when the word goes round again. */ wave?: boolean }) {
   return (
-    <div className={`hall${ink ? ' inkhall' : ''}`} data-wave={wave ? 1 : 0} aria-hidden="true">
+    <div className="hall" data-wave={wave ? 1 : 0} aria-hidden="true">
       <svg width="1180" height="330" viewBox="0 0 1180 330" style={{ overflow: 'visible' }}>
         {SEATS.map((s) => (
           <circle key={`${s.x}.${s.y}`} className="seatc" cx={s.x} cy={s.y} r="15" style={vars({ '--w': s.at })} />
         ))}
-        <ellipse cx="590" cy="334" rx="268" ry="146" fill={ink ? b.flamingo : b.ink} />
-        {ink ? null : <rect x="322" y="333" width="536" height="60" fill={b.ink} />}
+        <ellipse cx="590" cy="334" rx="268" ry="146" fill={b.ink} />
+        <rect x="322" y="333" width="536" height="60" fill={b.ink} />
       </svg>
       <div className="dome">
         <small>{when}</small>

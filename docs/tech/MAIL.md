@@ -7,7 +7,7 @@
 | Mail | Sent by | Headline |
 |---|---|---|
 | Login link + code | `convex/email.ts` `send` | "Fast mitda." |
-| Venue activity (live, needs a change, hidden, request) | `convex/notify.ts` `deliver` | the push title |
+| Venue activity (live, needs a change, hidden, request) | `convex/notify.ts` `deliver` | "Geschafft." / "Fast live." / "Willkommen bei mitda." / "Neues in Mein Place." (`HEADS`; the push title is the first line) |
 | A plan's result, to an account no push reaches | `convex/plans.ts` `lock` → `notify.pushToUsers` | "Steht fest." |
 | The first vote on a plan, to its planner (same rule) | `convex/plans.ts` `vote` → `notify.pushToUsers` | "Die erste Stimme." |
 | An event of theirs was cancelled, moved or got a new Place (one mail, changes combined as the push is) | `convex/changes.ts` `flush` → `notify.pushToUsers` | "Fällt aus." / "Neue Zeit." / "Neuer Place." |
@@ -35,7 +35,30 @@ The sender allows 100 mails a day for everything. Every outgoing mail is counted
 
 ## One shape
 
-Wordmark and a short headline with a full stop on the flamingo poster → one line → **one** blue button with "Button klappt nicht? Öffne <link>" under it → small print (limits, the second way, what happens next) → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen, then the Instagram and TikTok logos (`SOCIALS` in `convex/lib/profiles.ts`; pictures in `public/mail/`). Every mail also has a plain-text part with the same words and links. The frame's lines are written in du, or in English for an English mail. A mail to a venue that has no account yet (request receipt, invite) says Sie, and then the frame's lines say Sie too (`formal: true` in `render()`; rule: [BRAND.md](../design/BRAND.md#address)).
+Wordmark, in friendly mails one picture, and a short headline with a full stop on the flamingo poster → one line → the facts or the steps in a box → **one** blue button → the code (sign-in only) → small print (limits, the second way, what happens next), last "Button klappt nicht? Öffne <link>" → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen, then the Instagram and TikTok logos (`SOCIALS` in `convex/lib/profiles.ts`; pictures in `public/mail/`). Every mail also has a plain-text part with the same words and links. The frame's lines are written in du, or in English for an English mail. A mail to a venue that has no account yet (request receipt, invite) says Sie, and then the frame's lines say Sie too (`formal: true` in `render()`; rule: [BRAND.md](../design/BRAND.md#address)).
+
+Pieces of `Mail` (2026-12-22):
+
+- **`facts`**: the thing's name, then label over value ("Wann", "Wo", "Grund", "Unsere Entscheidung"). For whatever someone would scan the mail for; never a sentence with dots between the facts.
+- **`steps`**: what happens next, numbered. The request receipt and the welcome have them.
+- **`art`**: one of `ART`, the app's illustrations, right on the poster (`public/mail/art-*.png`, made by `scripts/brand-assets.mjs`). Friendly moments only: none on a refusal, a cancellation, a decision or our own message. Never the hand (owner, 2026-12-22): it is our logo, and the wordmark on the left already shows it. Sign-in and the plan mails go without a picture.
+- **The waitlist mail offers nothing but the confirmation** (and "Adresse löschen"): the line asking for a Place to send the page to is out. A second ask costs confirmations, and promotion does not belong in a mail sent before the consent.
+
+## What each mail program shows
+
+The look sits in tables and inline styles, so a program that drops every `<style>` still shows the whole mail. On top, where it is read:
+
+| | Apple Mail | Gmail | Outlook (Windows) |
+|---|---|---|---|
+| Fonts | Unbounded, DM Sans | Arial Black, Helvetica/Arial | Arial (`[if mso]`, else it falls to Times) |
+| Poster | the plum glow | flat flamingo | flat flamingo, square corners |
+| Dark mode | our own colours (`DARK`) | recoloured by Gmail | recoloured by Outlook |
+| Button | pill, full width on a phone | the same | a rectangle, padded by `mso-padding-alt` |
+
+- The glow sits behind `prefers-color-scheme`, which Gmail does not know, on purpose: its dark mode recolours a flat ground together with its text, but leaves a gradient pink under text it turned light. For the same reason the wordmark's PNG carries a tile of the poster's pink (`wordmark-tile.png`; `wordmark.png` stays for mails already sent).
+- **Fonts come from our own site** (`public/mail/*.woff`, Latin subsets), not from Google: opening a mail sent the reader's address there. The web server allows `/mail/` to other origins (`crossOrigin` in `scripts/lib/serve.mjs`), without which no mail program loads them.
+- **The pictures and fonts are files of the web app.** A backend deployed before the web build sends mails whose new pictures are missing until the web build is out: deploy both together.
+- This table is from how these programs are known to behave; only Chrome renders (light, dark, no `<style>`, 320 to 700 px) were looked at, no real inbox yet.
 
 ## The plain letter
 
@@ -54,7 +77,7 @@ What we write can carry formatting, typed as marks or set with the composer's bu
 
 Researched 2026-11-28 ([caniemail SVG](https://caniemail.com/features/image-svg), [Red Sift on BIMI 2026](https://redsift.com/guides/bimi-in-2026-verified-logos-cmcs-and-the-fastest-path-to-inbox-display), [Suped](https://www.suped.com/learn/bimi/what-email-providers-support-bimi-without-a-vmc-and-what-are-key-considerations-for-bimi-impleme)):
 
-**In the mail body.** SVG shows in Apple Mail but not in Gmail or Outlook (Windows), so the header wordmark is a PNG: `public/mail/wordmark.png`, served from `SITE_URL/mail/wordmark.png`, rendered by `scripts/brand-assets.mjs`. With images blocked the alt text "mitda" stands in, styled like the wordmark. Locally (`SITE_URL` = localhost) the image can't load in a real inbox; that's expected.
+**In the mail body.** SVG shows in Apple Mail but not in Gmail or Outlook (Windows), so the header wordmark is a PNG: `public/mail/wordmark-tile.png`, served from `SITE_URL/mail/wordmark-tile.png`, rendered by `scripts/brand-assets.mjs`. With images blocked the alt text "mitda" stands in, styled like the wordmark. Locally (`SITE_URL` = localhost) the image can't load in a real inbox; that's expected.
 
 **Next to the sender in the inbox (BIMI).** A DNS record points inboxes at a square SVG logo. Who shows it:
 

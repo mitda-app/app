@@ -45,3 +45,6 @@ export const SECURITY_HEADERS = {
   // The same for browsers that predate frame-ancestors.
   'X-Frame-Options': 'DENY',
 };
+
+/** A mail is another origin (or none), and Apple Mail or a browser loads a font from elsewhere only with this. */
+export const crossOrigin = (pathname) => (pathname.startsWith('/mail/') ? { 'Access-Control-Allow-Origin': '*' } : {});

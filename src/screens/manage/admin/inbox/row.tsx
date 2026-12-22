@@ -10,12 +10,12 @@ import { t } from '@/i18n';
 import { dots, ItemRow, Thumb, ThumbIcon, type Line } from '../panes';
 import { datesOf, type Entry } from './decide';
 import { category } from './kit';
-import { doubtOf, dueIn, isFound, lacks, waited } from './logic';
+import { doubtOf, dueIn, flagOf, isFound, lacks, waited } from './logic';
 
 const ICON: Record<Entry['kind'], keyof typeof icons> = {
   report: 'flag',
   page: 'link',
-  gathering: 'crew',
+  gathering: 'mail',
   thread: 'crew',
   join: 'store',
   claim: 'store',
@@ -30,6 +30,7 @@ const ICON: Record<Entry['kind'], keyof typeof icons> = {
   foundPlace: 'place',
   category: 'calendar',
   repair: 'repair',
+  moderation: 'approachable',
 };
 
 /** "startet morgen" for events, "gilt ab morgen" for deals; nothing without a date soon. */
@@ -45,12 +46,15 @@ export function kindOf(e: Entry) {
   return t(`manage.inbox.kind.${isFound(e) ? 'found' : e.kind}`);
 }
 
-/** The same in a row, where the gate's doubt is the news. */
-const rowKind = (e: Entry) => (isFound(e) && doubtOf(e) ? t('manage.inbox.verdict.doubtful') : kindOf(e));
+/** The same in a row, where the gate's doubt or what the moderation flagged is the news. */
+const rowKind = (e: Entry) => (flagOf(e) ? t('manage.inbox.kind.moderation') : isFound(e) && doubtOf(e) ? t('manage.inbox.verdict.doubtful') : kindOf(e));
 
 /** The one thing to know before opening it, from what the row already has. */
 function detail(e: Entry): Line {
   const gaps = (n: number) => n > 0 && t('manage.inbox.gaps', { count: n });
+  const flag = flagOf(e);
+  // The Place's name stands in the line above already, unless it is another one's.
+  if (flag) return dots(t(`manage.inbox.flag.${flag}.row`), 'placeName' in e.card && e.card.placeName !== e.venue?.name && e.card.placeName);
   switch (e.kind) {
     case 'event': {
       const doubt = isFound(e) && doubtOf(e);
@@ -85,6 +89,8 @@ function detail(e: Entry): Line {
       return e.card.address;
     case 'page':
       return e.card.handle && `@${e.card.handle}`;
+    case 'moderation':
+      return e.card.placeName;
     case 'gathering':
       return dots(t('manage.inbox.gathering.asks'), e.card.where === 'home' ? t('manage.inbox.gathering.where.home') : e.card.place);
   }
@@ -94,7 +100,7 @@ function detail(e: Entry): Line {
 export function rowLines(e: Entry, clock: number) {
   const w = e.waitingSince == null ? null : waited(e.waitingSince, clock);
   return [
-    dots(rowKind(e), e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }), (e.lane === 'look' || e.kind === 'foundPlace' || e.kind === 'category') && t('manage.inbox.live')),
+    dots(rowKind(e), e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }), (e.lane === 'look' || e.kind === 'foundPlace' || e.kind === 'category' || (e.kind === 'moderation' && e.card.live)) && t('manage.inbox.live')),
     detail(e),
     dots(w && t(`manage.inbox.waited.${w.key}`, { count: w.count }), due(e, clock)),
   ]
@@ -107,6 +113,7 @@ function thumb(e: Entry) {
   if (e.kind === 'placeChange' || e.kind === 'place') return <Thumb image={e.card.image} kind="place" seed={e.card._id} />;
   if (e.kind === 'foundPlace') return <Thumb image={e.card.image} kind="place" seed={e.card._id} categories={e.card.categories} />;
   if (e.kind === 'category') return <Thumb image={e.card.event.image} kind="event" seed={e.card.event._id} categories={e.card.event.categories} />;
+  if (e.kind === 'moderation' && e.card.image) return <Thumb image={e.card.image} kind={e.card.of === 'place' ? 'place' : 'event'} seed={e.card.targetId} />;
   if (e.kind === 'repair' && e.card.image) return <Thumb image={e.card.image} kind="place" seed={e.card.sourceId} />;
   return <ThumbIcon icon={e.kind === 'ask' && e.card.ask === 'duplicate' ? 'same' : ICON[e.kind]} />;
 }

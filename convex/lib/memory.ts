@@ -27,6 +27,7 @@ export const READS: Partial<Record<Task, readonly Topic[]>> = {
   repair: ['repair'],
   gate: ['gate', 'categories'],
   duplicates: ['duplicates'],
+  moderation: ['moderation'], // its corrections name the kind of problem only, never a word of the text (convex/moderation.ts `settle`)
   guides: ['guides'],
 };
 /** The topics worth a weekly rule: those an ask reads. */

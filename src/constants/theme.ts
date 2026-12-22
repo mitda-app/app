@@ -456,9 +456,8 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * evenings' dots and names are, and when the group arrives: once the picture is whole in the window, one every `gap`
  * px of scrolling, each over `span` px (`range`: the same in % of `cover`, for a browser that takes no lengths there).
  * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, the question's type, and the + ring's width.
- * `cost`: "Was es kostet" on /for-places (venue-cost.tsx): from `wide` px of window the comparison is one table, its
- * `columns` sharing a row in these parts; `head` the founding column's name; `thumb` a partner's picture, `overlap` px it
- * slides under the one before, `ring` px of the strip's colour around it.
+ * `cost`: the founding partners under "Was kostet das?" (venue-cost.tsx): `thumb` a picture, `overlap` px it slides
+ * under the one before, `ring` px of the strip's colour around it.
  */
 export const siteShell = {
   // Native tracks looser: there the negative spacing narrows the word space too, and "Abend in" reads as one word.
@@ -474,16 +473,11 @@ export const siteShell = {
   hand: { lean: 7, shift: 6, reach: 480, ms: 900 },
   link: { nudge: 4, bar: 2, hover: 0.4, ms: 200 },
   ring: { width: 2, offset: 3 },
-  /** /about's sofa for two (the stand-in for a photo of the founders), at most this wide. */
-  sofa: 200,
   /** Height of the error pages' street art (screens/site/lost.tsx): the tall sign, the squat cone. */
   lost: { sign: 220, cone: 160 },
   faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) }, edge: 1.5 },
   week: { rows: 6, dot: 40, drop: 14, from: 0.9, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
   cost: {
-    wide: 900,
-    columns: [1.1, 0.9, 0.9, 1.4],
-    head: { fontFamily: DISPLAY_FONT, fontSize: fluid(16, 1.4, 18, 16), lineHeight: fluid(21, 1.9, 24, 21), letterSpacing: -0.3 },
     thumb: 44,
     overlap: 12,
     ring: 3,
@@ -493,7 +487,7 @@ export const siteShell = {
 /**
  * The partner pages /partners, /for-organizers and /for-brands (src/screens/site/story, docs/tech/SITE.md "The partner
  * pages"). `kinds`: what a brand gives away (drink, food, goodie), its strong colour (white text on it) and its ground.
- * `greys`: the pale drawings of other advertising, light to dark. `dusk` / `night`: a phone's lock screen. `hand`: the wordmark's hand on ink.
+ * `greys`: the pale drawings of other advertising, light to dark. `dusk` / `night`: a phone's lock screen.
  * `art`: the drawn products. `faces`: the px a friend's picture is loaded at. `turn`: ms each kind stands in the hero until
  * someone picks one. `sheet`: the round shoulders of a section sliding over the last. `narrow`: up to this window the picture sits under the text.
  */
@@ -506,13 +500,34 @@ export const siteStory = {
   greys: ['#F8F2F5', '#EDE4E9', '#D8C8D1', '#B9A3AF'],
   paper: '#FFFCFD',
   dusk: '#8E3A6A',
-  hand: '#3A67FF',
   night: '#4A1A38',
   art: { glass: '#2FA574', cap: '#FFD84D', fry: '#FFC629', fryEdge: '#E8A400', box: '#E8591C', dough: '#C98A4B' },
   faces: [400, 381],
   turn: 3800,
   sheet: 56,
   narrow: 800,
+} as const;
+
+/**
+ * The partner pages' form (src/screens/site/ask.tsx): the card's `width`, the progress line's height, the question's
+ * type; a `row` is one answer, `option` / `small` px the least it wants beside another. `sitePlans` (plans.tsx):
+ * the table; from `wide` px of window its labels have a column of their own and a cell's text is `cell` px. `sum`: an
+ * amount in the head, `word` the same when it is a word.
+ */
+export const siteAsk = {
+  width: 640,
+  bar: 8,
+  row: 60,
+  option: 240,
+  small: 64,
+  question: { fontFamily: DISPLAY_FONT, fontSize: fluid(22, 2, 28, 22), lineHeight: fluid(28, 2.5, 35, 28), letterSpacing: -0.5 },
+} as const;
+export const sitePlans = {
+  wide: 760,
+  width: 1080,
+  cell: 17,
+  sum: { fontFamily: DISPLAY_FONT, fontSize: fluid(34, 4.6, 64, 34), lineHeight: fluid(42, 5.4, 74, 42), letterSpacing: -1.5 },
+  word: { fontFamily: DISPLAY_FONT, fontSize: fluid(20, 2.7, 36, 20), lineHeight: fluid(42, 5.4, 74, 42), letterSpacing: -0.8 },
 } as const;
 
 /**

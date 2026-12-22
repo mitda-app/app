@@ -36,6 +36,7 @@ const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: '
   'awareness.rejected': { key: 'awarenessRejected', icon: 'warning', fallback: 'item', reason: true },
   'request.approved': { key: 'requestApproved', icon: 'shield', fallback: 'venue' },
   'request.rejected': { key: 'requestRejected', icon: 'inbox', fallback: 'venue', reason: true },
+  'campaign.low': { key: 'campaignLow', icon: 'deal', fallback: 'item' },
   'message.new': { key: 'messageNew', icon: 'mail', fallback: 'venue' },
   'item.approvedEdited': { key: 'itemApprovedEdited', icon: 'checked', fallback: 'item', detail: true },
   'trust.changed': { key: 'trustChanged', icon: 'shield', fallback: 'venue' },

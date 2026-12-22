@@ -19,6 +19,7 @@ import { samePool } from './lib/social';
 import { isLastOwner } from './lib/team';
 import { removeUserLists } from './lists';
 import { myData } from './myData';
+import { forget } from './moderation';
 import { removeUserReports } from './reports';
 import { removeUserCrew } from './crew';
 import { removeUserRounds } from './rounds';
@@ -339,6 +340,8 @@ async function clearUser(ctx: MutationCtx, userId: Id<'users'>, threads: Id<'thr
   // The tables differ in type only; each index starts with the field named beside it.
   const by = (table: string, index: string, field: string) => (ctx.db.query(table as 'votes') as any).withIndex(index, (q: any) => q.eq(field, userId));
   let more = false;
+  // What the model said about their invitations, words of theirs included, before the rows below lose the account.
+  for (const g of await ctx.db.query('gatherings').withIndex('by_host', (q) => q.eq('hostId', userId)).take(BATCH)) await forget(ctx, g._id);
   for (const [table, index, field, blank] of OWN) {
     const rows: { _id: Id<'votes'> }[] = await by(table, index, field).take(BATCH);
     await Promise.all(rows.map((row) => (blank ? ctx.db.patch(row._id, blank as object) : ctx.db.delete(row._id))));

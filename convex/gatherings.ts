@@ -16,6 +16,7 @@ import { caller, countersOf, tryHit, tryHits } from './lib/rateLimit';
 import { ageOf, firstName, isAdult } from './lib/social';
 import { CITY_TZ, DAY, HOUR, MIN } from './lib/time';
 import { isToken } from './lib/token';
+import { forget, lookSoon, settle } from './moderation';
 import { planDeal } from './plans';
 
 /**
@@ -295,6 +296,8 @@ export const update = mutation({
       ...(args.note !== undefined && { note: checkNote(args.note) }),
       ...(args.name !== undefined && { hostName: checkName(args.name) }),
     });
+    if (publish === undefined) await forget(ctx, g._id);
+    else if (publish === 'asked') await lookSoon(ctx, g._id);
     if (!isNews({ startsAt: g.startsAt, where: whereBefore }, { startsAt: times.startsAt, where: whereNow })) return;
     const city = await ctx.db.get(g.cityId);
     await pushTo(ctx, await coming(ctx, g), 'gathering.changed', { title: args.title ?? g.title, at: times.startsAt, tz: city?.timezone ?? CITY_TZ, place: (await whereLabel(ctx, where)) || undefined }, `/g/${token}`);
@@ -304,6 +307,7 @@ export const update = mutation({
 /** `byHost`: the push names the host as the one who called it off; else it says only that it is off. */
 async function callOff(ctx: MutationCtx, g: Gathering, byHost: boolean) {
   // The address has no use any more.
+  await forget(ctx, g._id);
   await ctx.db.patch(g._id, { status: 'cancelled', ...(g.where.kind === 'home' && { where: { kind: 'home' as const } }) });
   await pushTo(ctx, await coming(ctx, g), 'gathering.cancelled', { title: g.title, name: byHost ? g.hostName : undefined }, `/g/${g.shareToken}`);
 }
@@ -412,6 +416,7 @@ export const requestPublish = mutation({
       publishRequest: checkRequest(request, g.where.kind === 'home', now),
       publishReply: undefined,
     });
+    await lookSoon(ctx, g._id); // the model's word for our card (convex/moderation.ts); we decide with or without it
   },
 });
 
@@ -427,6 +432,7 @@ export const reviewPublish = mutation({
     const g = await ctx.db.get(id);
     if (!g || g.publish !== 'asked') throw new ConvexError('not found');
     await ctx.db.patch(id, { publish: accept ? 'public' : 'declined', publishAskedAt: undefined, publishReply: accept ? undefined : checkReason(reason ?? '') || undefined });
+    await settle(ctx, id, accept, user._id);
     await clearClaim(ctx, claimKey('review', id));
     await audit(ctx, { user }, `admin.gathering.${accept ? 'publish' : 'decline'}`, { target: id, detail: g.title });
     if (g.hostId) await pushTo(ctx, [g.hostId], accept ? 'gathering.published' : 'gathering.declined', { title: g.title }, `/g/${g.shareToken}`);
@@ -456,7 +462,7 @@ export const cleanup = internalMutation({
     await Promise.all(
       old.map(async (g) => {
         const replies = await repliesOf(ctx, g._id);
-        await Promise.all([...replies.map((r) => ctx.db.delete(r._id)), ctx.db.delete(g._id)]);
+        await Promise.all([...replies.map((r) => ctx.db.delete(r._id)), forget(ctx, g._id), ctx.db.delete(g._id)]);
       }),
     );
     if (old.length === 50) await ctx.scheduler.runAfter(0, internal.gatherings.cleanup, {});

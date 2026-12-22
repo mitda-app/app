@@ -515,7 +515,7 @@ export const createPlace = mutation({
     await noteWritten(ctx, user._id, 'draft', name, description, { placeId });
     // Before the stock photo is looked for: a photo from Maps is the place's own. fillPlace mirrors what it filled.
     const filled = args.spot && !imageUrl && !!args.spot.image;
-    if (args.spot) await fillPlace(ctx, {}, (await ctx.db.get(placeId))!, { ...args.spot, lat: args.lat, lng: args.lng }, 'maps');
+    if (args.spot) await fillPlace(ctx, { now: true }, (await ctx.db.get(placeId))!, { ...args.spot, lat: args.lat, lng: args.lng }, 'maps');
     await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
     if (!filled) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     await flagDuplicate(ctx, 'places', placeId);

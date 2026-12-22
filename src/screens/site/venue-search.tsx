@@ -5,16 +5,16 @@ import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { brandBody, brandSurface, control, onPoster, onSoft, radius, shadow, site, sitePoster, siteShell, space, type } from '@/constants/theme';
+import { brandBody, brandSurface, control, onPoster, onSoft, radius, shadow, site, sitePoster, siteShell, siteStory, space, type } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
 import { Css, m } from './motion';
 
-/** `paper`: white, on the partner pages' fixed light grounds and their ink. `ink`: on the venue page's ink hero, which is ink at every hour: a light field, the one bright thing to type in. `poster`: on a poster band, by the clock (theme `onPoster`). */
-export type PillTone = 'ink' | 'poster' | 'paper';
+/** `card`: a soft field on the form's white card (ask.tsx). `paper`: white, on the partner pages' fixed light grounds and their ink. `ink`: on the venue page's ink hero, which is ink at every hour: a light field, the one bright thing to type in. `poster`: on a poster band, by the clock (theme `onPoster`). */
+export type PillTone = 'ink' | 'poster' | 'paper' | 'card';
 const night = sitePoster.night;
-export const pillColors = (tone: PillTone) => (tone === 'paper' ? { ...onSoft, card: brandSurface.cardSelected } : tone === 'ink' ? { label: sitePoster.day.fg, secondaryLabel: sitePoster.day.muted, card: night.fg } : onPoster);
+export const pillColors = (tone: PillTone) => (tone === 'card' ? { ...onSoft, card: siteStory.greys[0] } : tone === 'paper' ? { ...onSoft, card: brandSurface.cardSelected } : tone === 'ink' ? { label: sitePoster.day.fg, secondaryLabel: sitePoster.day.muted, card: night.fg } : onPoster);
 
 // The pill keeps the focus ring (the field inside has none of its own); below `site.stack` px field and button stack.
 const CSS = `
@@ -35,7 +35,7 @@ export const pillWidth = site.wide * 1.6;
 export function Pill({ tone, label, cta, busy, onSubmit, ...input }: TextInputProps & { tone: PillTone; label: string; cta?: string; busy?: boolean; onSubmit?: () => void }) {
   const c = pillColors(tone);
   return (
-    <View {...m('venue-pill', tone === 'poster' ? 0 : tone === 'ink' ? 1 : 2)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.xs, borderRadius: radius.full, backgroundColor: c.card, boxShadow: shadow.floating }}>
+    <View {...m('venue-pill', tone === 'poster' ? 0 : tone === 'ink' ? 1 : 2)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.xs, borderRadius: radius.full, backgroundColor: c.card, boxShadow: tone === 'card' ? undefined : shadow.floating }}>
       <Css css={CSS} />
       <TextInput
         accessibilityLabel={label}
@@ -53,12 +53,12 @@ export function Pill({ tone, label, cta, busy, onSubmit, ...input }: TextInputPr
 /**
  * "Wie heißt Ihr Place?" and "Eintrag suchen": the page's one action, in the hero and on the closing poster. Sends
  * nothing: the name goes along to /for-places/start. `name` / `onName`: the page keeps it, because it shows it.
- * `bare`: without the line under it.
+ * `bare`: without the line under it. `day`: the evening the page asked for; the form starts with it.
  */
-export function VenueSearch({ tone, center, bare, name, onName }: { tone: PillTone; center?: boolean; bare?: boolean; name: string; onName: (name: string) => void }) {
+export function VenueSearch({ tone, center, bare, name, onName, day }: { tone: PillTone; center?: boolean; bare?: boolean; day?: number; name: string; onName: (name: string) => void }) {
   const go = () => {
     haptic.tap();
-    router.push({ pathname: '/for-places/start', params: name.trim() ? { q: name.trim() } : {} });
+    router.push({ pathname: '/for-places/start', params: { ...(name.trim() && { q: name.trim() }), ...(day && { day }) } });
   };
   return (
     <View style={{ gap: space.md, width: '100%', maxWidth: pillWidth, ...(center ? { alignSelf: 'center' } : null) }}>

@@ -5,11 +5,13 @@ import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { ask } from './ai';
+import { patient } from './batch';
 import { activeDeals, eventsIn } from './feed';
 import { makeDraft } from './guides';
 import { audit, requireAdmin } from './lib/access';
+import { settle } from './lib/batch';
 import { cityBySlug } from './lib/city';
 import { standingDeal } from './lib/deals';
 import { candidatesOf, GUIDES_PROMPT, GUIDES_SCHEMA, guidesInput, hitsOf, MAX_OPEN, readIdeas, sureOf, thinOf, type Candidate, type Spot } from './lib/guideIdeas';
@@ -18,6 +20,7 @@ import { imageFor } from './lib/images';
 import { publishedItem } from './lib/items';
 import { note } from './lib/note';
 import { isOverEvent } from './lib/plan';
+import { isLater } from './lib/reader';
 import { isPaused } from './lib/sourceProblem';
 import { DAY } from './lib/time';
 
@@ -96,30 +99,37 @@ export const keep = internalMutation({
   },
 });
 
-/** Mondays (convex/crons.ts), or by hand: `npx convex run guideIdeas:suggest`. Fills up to MAX_OPEN waiting ones. */
-export const suggest = internalAction({
-  args: {},
-  handler: async (ctx): Promise<string[]> => {
-    const made: string[] = [];
-    for (const cityId of await ctx.runQuery(internal.guideIdeas.cityIds, {})) {
-      await ctx.runMutation(internal.guideIdeas.refresh, { cityId });
-      const { room, themes, ours, known }: { room: number; themes: Candidate[]; ours: string[]; known: string[] } = await ctx.runQuery(internal.guideIdeas.material, { cityId, now: Date.now() });
-      if (room <= 0 || themes.length === 0) continue;
-      const read = (said: unknown) => readIdeas(said, themes, known, room);
-      try {
-        // None picked is an answer; some picked and none of them usable is not.
-        const said = await ask<{ guides?: unknown[] }>(ctx, 'guides', GUIDES_PROMPT, guidesInput(themes, ours, room), GUIDES_SCHEMA, { ok: (a) => a.guides?.length === 0 || read(a).length > 0 });
-        const good = read(said);
-        await ctx.runMutation(internal.guideIdeas.keep, { cityId, ideas: good.map(({ entries, ...idea }) => ({ ...idea, items: entries.map(({ kind, id, fact, from }) => ({ kind, id, fact, from })) })) });
-        made.push(...good.map((g) => g.title));
-      } catch (e) {
-        if (isPaused(e)) break;
-        console.warn('guideIdeas: none this week', e);
-      }
-    }
-    return made;
+/** Mondays (convex/crons.ts), or by hand: `npx convex run guideIdeas:suggest '{"now":true}'`. Fills up to MAX_OPEN waiting ones. */
+export const suggest = patient(
+  'guideIdeas:suggest',
+  {},
+  () => 'guides',
+  async (ctx, _args, job): Promise<string[]> => {
+    const cityIds: Id<'cities'>[] = await job.once('cities', () => ctx.runQuery(internal.guideIdeas.cityIds, {}));
+    // Every city's answer first, then the writing: a run that has to wait again must not have written one already.
+    const answers = await settle(
+      cityIds.map(async (cityId) => {
+        const { room, themes, ours, known } = await job.once(`material:${cityId}`, async (): Promise<{ room: number; themes: Candidate[]; ours: string[]; known: string[] }> => {
+          await ctx.runMutation(internal.guideIdeas.refresh, { cityId });
+          return ctx.runQuery(internal.guideIdeas.material, { cityId, now: Date.now() });
+        });
+        if (room <= 0 || themes.length === 0) return [];
+        const read = (said: unknown) => readIdeas(said, themes, known, room);
+        try {
+          // None picked is an answer; some picked and none of them usable is not.
+          return read(await ask<{ guides?: unknown[] }>(ctx, 'guides', GUIDES_PROMPT, guidesInput(themes, ours, room), GUIDES_SCHEMA, { job, ok: (a) => a.guides?.length === 0 || read(a).length > 0 }));
+        } catch (e) {
+          if (isLater(e)) throw e;
+          if (!isPaused(e)) console.warn('guideIdeas: none this week', e);
+          return [];
+        }
+      }),
+    );
+    for (const [i, cityId] of cityIds.entries())
+      if (answers[i].length > 0) await ctx.runMutation(internal.guideIdeas.keep, { cityId, ideas: answers[i].map(({ entries, ...idea }) => ({ ...idea, items: entries.map(({ kind, id, fact, from }) => ({ kind, id, fact, from })) })) });
+    return answers.flat().map((g) => g.title);
   },
-});
+);
 
 export const cityIds = internalQuery({ args: {}, handler: async (ctx) => (await ctx.db.query('cities').take(100)).map((c) => c._id) });
 

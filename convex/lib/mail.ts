@@ -1,7 +1,8 @@
-// Every mail mitda sends, in one look (docs/design/BRAND.md, docs/tech/MAIL.md): a flamingo poster with the wordmark
-// and a short Unbounded headline, one line, one blue pill with its link spelled out under it, small print, then the
-// footer. Pure (node:test loads it). Fonts are a bonus: Apple Mail loads them, Gmail and Outlook fall back to Arial
-// Black / Helvetica. The wordmark is a PNG from the site: Gmail and Outlook drop SVG; blocked images show "mitda" as text.
+// Every mail mitda sends, in one look (docs/design/BRAND.md, docs/tech/MAIL.md): a flamingo poster with the wordmark,
+// one picture and a short Unbounded headline, one line, the facts or steps in a box, one blue pill, small print, then
+// the footer. Pure (node:test loads it). Tables and inline styles carry the whole look; what sits in <style> (fonts,
+// gradient, dark mode, phone sizes) is a bonus a client may drop. Pictures are PNGs from the site: Gmail and Outlook
+// drop SVG; blocked, the wordmark reads "mitda" as text and the art is simply gone.
 import { env } from './env.ts';
 import type { Block } from './mailHtml.ts';
 import type { Lang } from './notify.ts';
@@ -9,6 +10,11 @@ import { SOCIALS } from './profiles.ts';
 
 /** A line of small print, or one that ends in a link ("Doch nicht? Adresse löschen"). */
 export type Fine = string | { text: string; link: { label: string; url: string } };
+
+/** The poster's picture (`public/mail/art-<name>.png`, scripts/brand-assets.mjs). Friendly moments only: none on a refusal, a cancellation or a decision. Never the hand: it is our logo, and the wordmark beside it has it already. */
+export const ART = ['clock', 'bottle', 'shop', 'blob', 'friend', 'map'] as const;
+/** What the mail is about, at a glance: the thing's name, then label over value ("Wann", "Wo"). */
+export type Facts = { title?: string; rows: [label: string, value: string][] };
 
 export type Mail = {
   /** The inbox preview line: says what the mail is for before it is opened. */
@@ -18,6 +24,10 @@ export type Mail = {
   lines: string[];
   /** The first line with its formatting (lib/marks.ts): drawn in its place in the HTML; the text part keeps the line. */
   rich?: Block[];
+  art?: (typeof ART)[number];
+  facts?: Facts;
+  /** What happens next, as numbered steps. */
+  steps?: string[];
   cta?: { label: string; url: string };
   /** A login code, set big and spaced so it reads at a glance and copies cleanly. */
   code?: string;
@@ -41,6 +51,9 @@ export type Mail = {
 export const CONTACT = 'hallo@mitda.de';
 
 const C = { flamingo: '#FAC7E1', plum: '#A5467C', ink: '#2A0A1E', blue: '#004AFD', canvas: '#F8F3F5', muted: '#6E5A66', line: '#E9DEE4' };
+// Dark mode (clients that read it, Apple Mail first): the app's dark canvas and cards (src/constants/palette.ts).
+const DARK = { canvas: '#070506', card: '#1C1619', box: '#2A2227', ink: '#FFF5FA', muted: '#B7A9B1', line: '#3A3035', blue: '#3A67FF', link: '#9DB2FF' };
+// No web font: loading one from Google's servers would hand them the reader's IP address (privacy text § 11).
 const DISPLAY = "Unbounded,'Arial Black',Arial,sans-serif";
 const BODY = "'DM Sans',Helvetica,Arial,sans-serif";
 const LEGAL_DE = [
@@ -78,7 +91,7 @@ const richHtml = (blocks: Block[], para: (inner: string, tight?: boolean) => str
         })
         .join('');
       if (b.kind === 'h') return para(`<b style="font-size:1.15em">${words}</b>`);
-      if (b.kind === 'quote') return para(`<span style="display:block;border-left:3px solid ${C.line};padding-left:12px;color:${C.muted}">${words}</span>`);
+      if (b.kind === 'quote') return para(`<span class="m" style="display:block;border-left:3px solid ${C.line};padding-left:12px;color:${C.muted}">${words}</span>`);
       if (b.kind === 'li') return para(`${b.ordered ? `${b.ordered}.` : '•'}&nbsp; ${words}`, blocks[i + 1]?.kind === 'li');
       return para(words);
     })
@@ -107,6 +120,26 @@ ${p(legal, 12, C.muted, 0)}
   return { html, text };
 }
 
+/**
+ * Several blocks on purpose: Gmail drops a whole <style> it can't read. Fonts come from our own site, never Google's
+ * (the reader's address would go there). The gradient sits behind prefers-color-scheme, which Gmail does not know: its
+ * dark mode recolours a flat ground together with its text, but would leave a gradient pink under text it turned light.
+ */
+const GLOW = `background-image:radial-gradient(110% 100% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,${C.flamingo} 80%) !important`;
+const styles = (site: string) => `<!--[if !mso]><!--><style>
+@font-face{font-family:Unbounded;font-weight:800;src:url(${site}/mail/unbounded.woff) format('woff')}
+@font-face{font-family:'DM Sans';font-weight:400;src:url(${site}/mail/dm-sans-400.woff) format('woff')}
+@font-face{font-family:'DM Sans';font-weight:700;src:url(${site}/mail/dm-sans-700.woff) format('woff')}
+</style><!--<![endif]-->
+<!--[if mso]><style>body,table,td,p,a,h1{font-family:Arial,sans-serif !important}</style><![endif]-->
+<style>
+@media (max-width:480px){.pad{padding-left:22px !important;padding-right:22px !important}.btn,.btn a{width:100% !important;box-sizing:border-box}.h1{font-size:26px !important}}
+</style>
+<style>
+@media (prefers-color-scheme:light){.poster{${GLOW}}}
+@media (prefers-color-scheme:dark){.poster{${GLOW}}.bg{background:${DARK.canvas} !important}.card{background:${DARK.card} !important}.box{background:${DARK.box} !important}.t{color:${DARK.ink} !important}.m,.foot a{color:${DARK.muted} !important}.line{background:${DARK.line} !important}.card a{color:${DARK.link} !important}.card .btn{background:${DARK.blue} !important}.card .btn a{color:#FFFFFF !important}}
+</style>`;
+
 export function render(m: Mail, site: string = env.SITE_URL): { html: string; text: string } {
   if (m.plain) return plainOf(m, site);
   const en = m.lang === 'en';
@@ -114,42 +147,75 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
   const claim = en ? 'Are you mitda?' : m.formal ? 'Sind Sie mitda?' : 'Bist du mitda?';
   const ask = en ? 'Questions? Just reply to this mail or write to' : m.formal ? 'Fragen? Antworten Sie einfach auf diese Mail oder schreiben Sie an' : 'Fragen? Antworte einfach auf diese Mail oder schreib an';
   const open = en ? 'Button not working? Open' : `Button klappt nicht? ${m.formal ? 'Öffnen Sie' : 'Öffne'}`;
-  const p = (inner: string, size = 16, color = C.ink, margin = 16) => `<p style="margin:0 0 ${margin}px;font:${size}px/1.5 ${BODY};color:${color}">${inner}</p>`;
-  const fine = (f: Fine) => p(typeof f === 'string' ? esc(f) : `${esc(f.text)} ${a(f.link.label, f.link.url)}`, 14, C.muted);
+  const p = (inner: string, size = 16, color = C.ink, margin = 16) => `<p class="${color === C.ink ? 't' : 'm'}" style="margin:0 0 ${margin}px;font:${size}px/1.5 ${BODY};color:${color}">${inner}</p>`;
+  const broken = (s: string) => esc(s).replace(/\n/g, '<br>');
+  const fine = (f: Fine) => p(typeof f === 'string' ? esc(f) : `${esc(f.text)} ${a(f.link.label, f.link.url)}`, 14, C.muted, 12);
+  const box = (inner: string, align = 'left') =>
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td class="box" align="${align}" bgcolor="${C.canvas}" style="padding:20px;background:${C.canvas};border-radius:16px">${inner}</td></tr></table>`;
+  const facts =
+    m.facts && (m.facts.title || m.facts.rows.length)
+      ? box(
+          (m.facts.title ? `<p class="t" style="margin:0;font:bold 20px/1.3 ${BODY};color:${C.ink}">${broken(m.facts.title)}</p>` : '') +
+            m.facts.rows
+              .map(([label, value], i) => `<p class="m" style="margin:${i || m.facts?.title ? 12 : 0}px 0 0;font:13px/1.4 ${BODY};color:${C.muted}">${esc(label)}</p><p class="t" style="margin:0;font:16px/1.45 ${BODY};color:${C.ink}">${broken(value)}</p>`)
+              .join(''),
+        )
+      : '';
+  const steps = m.steps?.length
+    ? box(
+        `<table role="presentation" cellpadding="0" cellspacing="0">${m.steps
+          .map(
+            (s, i) =>
+              `<tr><td valign="top" style="padding:${i ? 14 : 0}px 14px 0 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="28" height="28" align="center" bgcolor="${C.flamingo}" style="min-width:28px;border-radius:14px;font:bold 14px/28px ${BODY};color:${C.ink}">${i + 1}</td></tr></table></td>` +
+              `<td class="t" valign="top" style="padding:${i ? 16 : 2}px 0 0;font:16px/1.5 ${BODY};color:${C.ink}">${broken(s)}</td></tr>`,
+          )
+          .join('')}</table>`,
+      )
+    : '';
+  // Outlook on Windows ignores an <a>'s padding, so there the cell carries it (mso-padding-alt).
   const button = m.cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 12px"><tr><td bgcolor="${C.blue}" style="border-radius:999px">` +
-      `<a href="${esc(safeUrl(m.cta.url))}" style="display:inline-block;padding:14px 28px;font:bold 16px/1 ${BODY};color:#FFFFFF;text-decoration:none;border-radius:999px">${esc(m.cta.label)}</a></td></tr></table>` +
-      p(`${open} ${a(m.cta.url, m.cta.url)}`, 13, C.muted, 28)
+    ? `<table role="presentation" class="btn" cellpadding="0" cellspacing="0" style="margin:4px 0 28px;border-radius:999px"><tr><td class="btn" align="center" bgcolor="${C.blue}" style="border-radius:999px;mso-padding-alt:17px 32px">` +
+      `<a href="${esc(safeUrl(m.cta.url))}" style="display:inline-block;padding:17px 32px;font:bold 17px/20px ${BODY};color:#FFFFFF;text-decoration:none;border-radius:999px">${esc(m.cta.label)}</a></td></tr></table>`
     : '';
+  // Last in the card: a long address between the button and the code or the small print stops the reading.
+  const spelled = m.cta ? p(`${open} ${a(m.cta.url, m.cta.url)}`, 12, C.muted, 12) : '';
   const code = m.code
-    ? (m.codeLabel ? p(esc(m.codeLabel), 14, C.muted) : '') +
-      `<div style="margin:0 0 24px;padding:16px;background:${C.canvas};border-radius:16px;text-align:center;font:800 34px/1 ${DISPLAY};letter-spacing:8px;color:${C.ink}">${esc(m.code)}</div>`
+    ? (m.codeLabel ? p(esc(m.codeLabel), 14, C.muted, 8) : '') +
+      box(`<span class="t" style="font:800 34px/1.1 ${DISPLAY};letter-spacing:6px;padding-left:6px;white-space:nowrap;color:${C.ink}">${esc(m.code)}</span>`, 'center')
     : '';
+  const words = (m.rich ? richHtml(m.rich, (inner, tight) => p(inner, 16, C.ink, tight ? 4 : 16)) : '') + m.lines.slice(m.rich ? 1 : 0).map((l) => p(broken(l))).join('');
   const legal = LEGAL.map(([label, path]) => a(label, `${site}${path}`, C.muted)).join(' &nbsp;·&nbsp; ');
+  // The wordmark's PNG carries the poster's ground: where a client darkens the poster, ink on pink stays readable.
+  const wordmark = `<a href="${esc(safeUrl(site))}" style="text-decoration:none"><img src="${esc(site)}/mail/wordmark-tile.png" width="104" height="40" alt="mitda" style="display:block;border:0;margin-left:-8px;font:800 20px/40px ${DISPLAY};color:${C.ink}"></a>`;
+  const art = m.art ? `<td align="right" valign="top"><img src="${esc(site)}/mail/art-${m.art}.png" width="112" height="112" alt="" style="display:block;border:0"></td>` : '';
   const html = `<!DOCTYPE html><html lang="${m.lang ?? 'de'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(m.title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Unbounded:wght@800&display=swap" rel="stylesheet"></head>
-<body style="margin:0;padding:0;background:${C.canvas}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(m.preheader)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.canvas}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:24px;overflow:hidden">
-<tr><td bgcolor="${C.flamingo}" style="padding:28px 28px 32px;background:${C.flamingo};background-image:radial-gradient(circle at 100% 100%,${C.plum} 0%,${C.flamingo} 70%)">
-<a href="${esc(safeUrl(site))}" style="text-decoration:none"><img src="${esc(site)}/mail/wordmark.png" width="88" height="24" alt="mitda" style="display:block;border:0;margin:0 0 36px;font:800 20px/24px ${DISPLAY};color:${C.ink}"></a>
-<h1 style="margin:0;font:800 30px/1.15 ${DISPLAY};color:${C.ink}">${esc(m.title)}</h1></td></tr>
-<tr><td style="padding:28px 28px 12px">${m.rich ? richHtml(m.rich, (inner, tight) => p(inner, 16, C.ink, tight ? 4 : 16)) : ''}${m.lines.slice(m.rich ? 1 : 0).map((l) => p(esc(l).replace(/\n/g, '<br>'))).join('')}${button}${code}${(m.after ?? []).map(fine).join('')}</td></tr>
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>${esc(m.title)}</title>
+${styles(site)}</head>
+<body class="bg" style="margin:0;padding:0;background:${C.canvas};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${esc(m.preheader)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.canvas}"><tr><td align="center" style="padding:24px 12px">
+<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" style="max-width:560px;background:#FFFFFF;border-radius:24px;overflow:hidden">
+<tr><td class="poster pad" bgcolor="${C.flamingo}" style="padding:24px 28px 28px;background-color:${C.flamingo};border-radius:24px 24px 0 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top"${m.art ? '' : ' style="padding-bottom:28px"'}>${wordmark}</td>${art}</tr></table>
+<h1 class="h1" style="margin:${m.art ? 8 : 0}px 0 0;font:800 30px/1.15 ${DISPLAY};color:${C.ink}">${esc(m.title)}</h1></td></tr>
+<tr><td class="pad" style="padding:28px 28px 16px">${words}${facts}${steps}${button}${code}${(m.after ?? []).map(fine).join('')}${spelled}</td></tr>
 </table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
-<p style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">${claim}</p>
+<table role="presentation" class="foot" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
+<p class="t" style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">${claim}</p>
 ${p(esc(m.footer), 12, C.muted)}
-<div style="height:1px;background:${C.line};margin:4px 0 16px"></div>
+<div class="line" style="height:1px;line-height:1px;font-size:1px;background:${C.line};margin:4px 0 16px">&nbsp;</div>
 ${p(`${ask} ${a(CONTACT, `mailto:${CONTACT}`, C.muted)}.`, 12, C.muted, 8)}
 ${p(legal, 12, C.muted, 16)}
 ${p(SOCIALS.map((s) => `<a href="${s.url}" style="text-decoration:none"><img src="${esc(site)}/mail/${s.name.toLowerCase()}.png" width="24" height="24" alt="${s.name}" style="border:0;margin:0 8px;font:12px/24px ${BODY};color:${C.muted}"></a>`).join(''), 12, C.muted, 0)}
 </td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`;
   const text = [
     m.title,
     ...m.lines,
+    ...(facts ? [[m.facts?.title, ...(m.facts?.rows ?? []).map(([label, value]) => `${label}: ${value}`)].filter(Boolean).join('\n')] : []),
+    ...(m.steps?.length ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')] : []),
     ...(m.cta ? [`${m.cta.label.replace(/\s*›$/, '')}: ${m.cta.url}`] : []),
     ...(m.code ? [m.codeLabel ? `${m.codeLabel} ${m.code}` : m.code] : []),
     ...(m.after ?? []).map((f) => (typeof f === 'string' ? f : `${f.text} ${f.link.url}`)),
@@ -199,26 +265,51 @@ export const loginMail = (code: string, link: string, lang: Lang): Out => ({
   },
 });
 
-/** A venue's activity notice as a mail: the push title is the subject and the headline. */
-export const noticeMail = (title: string, body: string, url: string, lang: Lang): Out => ({
-  subject: title,
-  mail: {
-    lang,
-    preheader: body,
-    title: /[.!?]$/.test(title) ? title : `${title}.`,
-    lines: [body],
-    cta: { label: by(lang, 'In Mein Place öffnen ›', 'Open in My Place ›'), url },
-    footer: by(lang, 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.', 'You get this mail because you manage a Place on mitda.'),
-  },
-});
+// The poster says it in two or three words; the push title, which names the entry, is the first line. A kind not listed is "Neues in Mein Place.".
+type Head = { de: string; en: string; art?: Mail['art']; cta?: { de: string; en: string } };
+const LIVE: Head = { de: 'Geschafft.', en: 'Done.', art: 'shop' };
+const CHANGE: Head = { de: 'Fast live.', en: 'Almost live.', cta: { de: 'In Mein Place anpassen ›', en: 'Adjust in My Place ›' } };
+const HEADS: Record<string, Head> = {
+  'item.approved': LIVE,
+  'item.approvedEdited': LIVE,
+  'place.published': LIVE,
+  'place.changeApproved': LIVE,
+  'awareness.approved': LIVE,
+  'item.rejected': CHANGE,
+  'place.changeRejected': CHANGE,
+  'request.approved': { de: 'Willkommen bei mitda.', en: 'Welcome to mitda.', art: 'blob', cta: { de: 'Jetzt loslegen ›', en: 'Get started ›' } },
+  'request.rejected': { de: 'Diesmal leider nicht.', en: 'Not this time, sorry.' },
+};
 
-/** Double opt-in for the waitlist: the one promise (one mail, then gone) is the whole pitch, so it is said before the button. */
-export const waitlistMail = (link: string, site: string, lang: Lang): Out => ({
+/** A venue's activity notice as a mail: the push title is the subject and the first line. */
+export const noticeMail = (kind: string, title: string, body: string, url: string, lang: Lang): Out => {
+  const head: Head = (Object.hasOwn(HEADS, kind) && HEADS[kind]) || { de: 'Neues in Mein Place.', en: 'News in My Place.' };
+  return {
+    subject: title,
+    mail: {
+      lang,
+      preheader: body,
+      title: head[lang],
+      art: head.art,
+      lines: [/[.!?]$/.test(title) ? title : `${title}.`, body],
+      cta: { label: head.cta?.[lang] ?? by(lang, 'In Mein Place öffnen ›', 'Open in My Place ›'), url },
+      footer: by(lang, 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.', 'You get this mail because you manage a Place on mitda.'),
+    },
+  };
+};
+
+/**
+ * Double opt-in for the waitlist: the one promise (one mail, then gone) is the whole pitch, so it is said before the
+ * button. Nothing else is offered: a second ask costs confirmations, and promotion does not belong in a mail that
+ * goes out before the consent.
+ */
+export const waitlistMail = (link: string, lang: Lang): Out => ({
   subject: by(lang, 'Ein Klick noch, dann sagen wir dir Bescheid', 'One more click and we’ll let you know'),
   mail: {
     lang,
     preheader: by(lang, 'Bestätig kurz, dann schreiben wir dir genau eine Mail: wenn die App da ist.', 'Confirm, and we send you exactly one mail: when the app is out.'),
     title: by(lang, 'Ein Klick noch.', 'One more click.'),
+    art: 'clock',
     lines: [
       by(
         lang,
@@ -228,10 +319,6 @@ export const waitlistMail = (link: string, site: string, lang: Lang): Out => ({
     ],
     cta: { label: by(lang, 'Ja, sag mir Bescheid ›', 'Yes, let me know ›'), url: link },
     after: [
-      {
-        text: by(lang, 'Du kennst einen Place, der rein sollte? Je mehr Places dabei sind, desto mehr ist los, wenn’s losgeht.', 'Know a Place that should be in? The more Places join, the more is on when it starts.'),
-        link: { label: by(lang, 'Schick ihm diese Seite', 'Send them this page'), url: `${site}/for-places` },
-      },
       { text: by(lang, 'Doch nicht?', 'Changed your mind?'), link: { label: by(lang, 'Adresse sofort löschen', 'Delete the address now'), url: `${link}&stop=1` } },
     ],
     footer: by(lang, 'Du hast dich nicht eingetragen? Dann ignorier die Mail. Ohne Klick ist die Adresse in 48 Stunden gelöscht.', 'Didn’t sign up? Then ignore this mail. Without a click the address is deleted in 48 hours.'),
@@ -245,6 +332,7 @@ export const reportReceiptMail = (title: string, lang: Lang): Out => ({
     lang,
     preheader: by(lang, `Zu „${title}“. Wir schauen es uns an und melden uns.`, `About “${title}”. We’ll look at it and get back to you.`),
     title: by(lang, 'Danke. Ist angekommen.', 'Thanks. Got it.'),
+    art: 'bottle',
     lines: [
       by(lang, `Deine Meldung zu „${title}“ liegt jetzt bei uns. Ein Mensch schaut sie sich an, nichts wird automatisch entschieden.`, `Your report about “${title}” is with us now. A person looks at it; nothing is decided automatically.`),
       by(lang, 'Was wir entschieden haben, schreiben wir dir an diese Adresse.', 'We’ll write what we decided to this address.'),
@@ -260,6 +348,7 @@ export const receivedMail = (lang: Lang): Out => ({
     lang,
     preheader: by(lang, 'Wir melden uns, sobald wir sie gelesen haben.', 'We’ll get back to you once we’ve read it.'),
     title: by(lang, 'Angekommen.', 'Got it.'),
+    art: 'bottle',
     lines: [by(lang, 'Danke für deine Nachricht. Sie ist bei uns, und wir antworten dir so bald wie möglich.', 'Thanks for your message. It’s with us, and we’ll answer as soon as we can.')],
     after: [by(lang, 'Willst du noch etwas ergänzen? Antworte einfach auf diese Mail.', 'Want to add something? Just reply to this mail.')],
     footer: by(lang, 'Du bekommst diese Mail, weil du uns geschrieben hast.', 'You get this mail because you wrote to us.'),
@@ -275,12 +364,12 @@ export const requestReceivedMail = (venue: string, site: string, lang: Lang): Ou
     formal: true,
     preheader: by(lang, `Wir melden uns${venue && ` zu ${venue}`}, meist innerhalb von zwei Werktagen.`, `We’ll get back to you${venue && ` about ${venue}`}, usually within two working days.`),
     title: by(lang, 'Danke. Ist angekommen.', 'Thanks. Got it.'),
-    lines: [
-      by(
-        lang,
-        `Wir schauen uns ${venue || 'Ihre Anfrage'} an und melden uns, meist innerhalb von zwei Werktagen. Passt alles, kommt von uns ein Link, mit dem Sie Ihr Konto anlegen und loslegen.`,
-        `We’ll look at ${venue || 'your request'} and get back to you, usually within two working days. If everything fits, we send a link to set up your account and get started.`,
-      ),
+    art: 'bottle',
+    lines: [by(lang, 'So geht es weiter:', 'What happens next:')],
+    steps: [
+      by(lang, `Wir schauen uns ${venue || 'Ihre Anfrage'} an und melden uns, meist innerhalb von zwei Werktagen.`, `We look at ${venue || 'your request'} and get back to you, usually within two working days.`),
+      by(lang, 'Passt alles, kommt von uns ein Link für Ihr Konto.', 'If everything fits, we send a link for your account.'),
+      by(lang, 'Sie legen das Konto an und können sofort loslegen.', 'You create the account and can start right away.'),
     ],
     after: [{ text: by(lang, 'Was mitda für Places kostet und was nicht:', 'What mitda costs Places and what it doesn’t:'), link: { label: by(lang, 'Partnerbedingungen', 'Partner terms'), url: `${site}/legal/partners` } }],
     footer: by(lang, 'Sie haben nichts angefragt? Dann antworten Sie kurz auf diese Mail, wir löschen die Anfrage.', 'Didn’t request anything? Reply to this mail and we delete the request.'),
@@ -295,6 +384,7 @@ export const enquiryReceivedMail = (brand: string): Out => ({
     formal: true,
     preheader: 'Wir melden uns, meist innerhalb von zwei Werktagen.',
     title: 'Danke. Ist angekommen.',
+    art: 'bottle',
     lines: [`Wir schauen uns Ihre Anfrage${brand ? ` für ${brand}` : ''} an und melden uns mit einem Vorschlag, meist innerhalb von zwei Werktagen.`],
     after: ['Möchten Sie etwas ergänzen? Antworten Sie einfach auf diese Mail.'],
     footer: 'Sie haben nichts angefragt? Dann antworten Sie kurz auf diese Mail, wir löschen die Anfrage.',
@@ -303,7 +393,7 @@ export const enquiryReceivedMail = (brand: string): Out => ({
 
 /** `noPlace`: an organizer without a Place; it gets an account for its events, no Place. */
 export const requestApprovedMail = (venue: string, url: string, lang: Lang, noPlace = false): Out => ({
-  subject: by(lang, `${venue} ist bei mitda`, `${venue} is on mitda`),
+  subject: by(lang, `${venue} ist dabei: jetzt Konto anlegen`, `${venue} is in: create your account now`),
   mail: {
     lang,
     formal: true,
@@ -311,18 +401,16 @@ export const requestApprovedMail = (venue: string, url: string, lang: Lang, noPl
       ? by(lang, 'Legen Sie Ihr Konto an und stellen Sie Ihr erstes Event ein.', 'Set up your account and post your first event.')
       : by(lang, 'Legen Sie Ihr Konto an, dann gehört der Place Ihnen.', 'Set up your account and the Place is yours.'),
     title: by(lang, 'Willkommen bei mitda.', 'Welcome to mitda.'),
+    art: 'blob',
     lines: [
       noPlace
-        ? by(
-            lang,
-            `${venue} ist jetzt bei mitda dabei. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und stellen Ihre Events ab dann selbst ein, egal an welchem Place.`,
-            `${venue} is now on mitda. With the link you create your account (an email address is enough) and post your events yourself from then on, at any Place.`,
-          )
-        : by(
-            lang,
-            `Wir haben ${venue} angelegt. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und verwalten den Place ab dann selbst: Deals, Events, Öffnungszeiten.`,
-            `We set up ${venue}. With the link you create your account (an email address is enough) and manage the Place yourself from then on: deals, events, opening hours.`,
-          ),
+        ? by(lang, `${venue} ist jetzt bei mitda dabei. Ihre Events stellen Sie ab sofort selbst ein, egal an welchem Place.`, `${venue} is now on mitda. From now on you post your events yourself, at any Place.`)
+        : by(lang, `Wir haben ${venue} angelegt. Ab jetzt verwalten Sie den Place selbst.`, `We set up ${venue}. From now on you manage the Place yourself.`),
+    ],
+    steps: [
+      by(lang, 'Konto anlegen. Eine E-Mail-Adresse reicht.', 'Create your account. An email address is enough.'),
+      ...(noPlace ? [] : [by(lang, 'Öffnungszeiten prüfen.', 'Check your opening hours.')]),
+      noPlace ? by(lang, 'Das erste Event einstellen.', 'Post your first event.') : by(lang, 'Das erste Event oder den ersten Deal einstellen.', 'Post your first event or deal.'),
     ],
     cta: { label: by(lang, 'Konto anlegen ›', 'Create account ›'), url },
     after: [by(lang, 'Der Link gilt 14 Tage und nur einmal. Abgelaufen? Antworten Sie auf diese Mail, wir schicken einen neuen.', 'The link is valid for 14 days and only once. Expired? Reply to this mail and we send a new one.')],
@@ -338,9 +426,10 @@ export const requestRejectedMail = (venue: string, reason: string | undefined, l
     preheader: by(lang, 'Diesmal hat es leider nicht gepasst.', 'Sadly it didn’t fit this time.'),
     title: by(lang, 'Diesmal leider nicht.', 'Not this time, sorry.'),
     lines: [
-      by(lang, `Wir können ${venue} gerade nicht aufnehmen.${reason ? ` Grund: ${reason}` : ''}`, `We can’t take ${venue} in right now.${reason ? ` Reason: ${reason}` : ''}`),
-      by(lang, 'Wenn sich etwas ändert oder wir etwas falsch verstanden haben: Antworten Sie einfach auf diese Mail.', 'If something changes or we got something wrong: just reply to this mail.'),
+      by(lang, `Wir können ${venue} gerade nicht aufnehmen.`, `We can’t take ${venue} in right now.`),
     ],
+    facts: reason ? { rows: [[by(lang, 'Grund', 'Reason'), reason]] } : undefined,
+    after: [by(lang, 'Wenn sich etwas ändert oder wir etwas falsch verstanden haben: Antworten Sie einfach auf diese Mail.', 'If something changes or we got something wrong: just reply to this mail.')],
     footer: by(lang, `Sie bekommen diese Mail, weil Sie ${venue} bei mitda angefragt haben.`, `You get this mail because you requested ${venue} on mitda.`),
   },
 });

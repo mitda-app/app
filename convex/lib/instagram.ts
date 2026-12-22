@@ -76,16 +76,21 @@ async function readUpTo(res: Response, max: number) {
   return out;
 }
 
-/** A picture as the model takes it (inline, base64); [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
+/** A file as the model takes it (inline, base64); [] for a type it does not know. */
+export function imagePart(bytes: Uint8Array, type: string): Anthropic.ImageBlockParam[] {
+  if (!TYPES.includes(type)) return [];
+  let raw = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); // in pieces: one call cannot take them all
+  return [{ type: 'image', source: { type: 'base64', media_type: type as Anthropic.Base64ImageSource['media_type'], data: btoa(raw) } }];
+}
+
+/** A picture on the web for the model; [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
 export async function picture(url: string, max = MAX_IMAGE_BYTES): Promise<Anthropic.ImageBlockParam[]> {
   const got = await fetchChecked(url, {});
   const type = (got?.res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   if (!got?.res.ok || !TYPES.includes(type)) return [];
   const bytes = await readUpTo(got.res, max).catch(() => null);
-  if (!bytes) return [];
-  let raw = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); // in pieces: one call cannot take them all
-  return [{ type: 'image', source: { type: 'base64', media_type: type as Anthropic.Base64ImageSource['media_type'], data: btoa(raw) } }];
+  return bytes ? imagePart(bytes, type) : [];
 }
 
 /** The text on a post's pictures, as the model reads it ('' for none). What it says is then checked like a page's text. */

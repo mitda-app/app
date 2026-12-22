@@ -360,7 +360,7 @@ export function Feed() {
     if (e.length === 0 && p.length === 0) return [...dropLead, { type: 'empty' }];
 
     // A long run is a row of the day, not a poster: it would fill the rails for months. On "Heute" a Place that is
-    // open or opens later.
+    // open or opens later, not one about to close.
     const pickable = kind === 'places' ? [] : p.filter((x) => !today || openRank(x.hours, at) <= 1);
     const { top, picks } = frontOf<FeedItem, FeedPlace>(e.filter((x) => !everyDay(x)), pickable, (id) => scores.get(id), { lead: !hasDrop, explore: knowsTaste, placeOf: (x) => ('title' in x ? x.place?._id : x._id) });
     const hasDeal = (x: FeedItem | FeedPlace) => !!teaserFor(x.deal, age)?.firstTier;

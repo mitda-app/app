@@ -11,13 +11,14 @@ import { t } from '@/i18n';
 import { weekdayName } from '@/utils/format';
 
 import { Band, Closing, CONTACT, Faq, P, Pitch, SiteLink, SitePage, Steps } from '../shell';
+import { PayTable } from '../plans';
 import { VenueCost } from '../venue-cost';
-import { Pill, VenueSearch } from '../venue-search';
-import { KINDS, Lead } from './lead';
+import { VenueSearch } from '../venue-search';
+import { BrandAsk, OrganizerAsk, type Kind } from './lead';
 
 const FAMILIES: CategoryFamily[] = ['violet', 'pink', 'yellow', 'green'];
 
-function Page({ title, lead, base, steps, faq, more, children }: { title: string; lead: string; base: string; steps: readonly string[]; faq: readonly string[]; more?: ReactNode; children: ReactNode }) {
+function Page({ title, lead, base, steps, why, faq, more, children }: { title: string; lead: string; base: string; steps: readonly string[]; why: readonly string[]; faq: readonly string[]; more?: ReactNode; children: ReactNode }) {
   return (
     <SitePage>
       <Band tone="poster">
@@ -27,6 +28,11 @@ function Page({ title, lead, base, steps, faq, more, children }: { title: string
       </Band>
       <Band>
         <Steps steps={steps.map((s, i) => ({ title: t(`${base}.steps.${s}.title`), body: t(`${base}.steps.${s}.body`), family: FAMILIES[i] }))} />
+      </Band>
+      <Band>
+        <Pitch>{t(`${base}.why.title`)}</Pitch>
+        <P lead>{t(`${base}.why.lead`)}</P>
+        <Faq rows={why.map((w) => ({ q: t(`${base}.why.${w}.title`), a: t(`${base}.why.${w}.fact`), d: t(`${base}.why.${w}.body`) }))} />
       </Band>
       {more}
       <Band tone="soft">
@@ -39,16 +45,17 @@ function Page({ title, lead, base, steps, faq, more, children }: { title: string
 
 export function Brands() {
   const [brand, setBrand] = useState('');
+  const [kind, setKind] = useState<Kind>('drink');
   const b = 'partners.brand';
   return (
     <Page
-      title={`${t(`${b}.round`)} ${t(`${b}.kinds.drink.noun`)}\n${t(`${b}.on`)} ${brand.trim() || t(`${b}.you`)}.`}
+      title={`${t(`${b}.round`)} ${t(`${b}.kinds.${kind}.noun`)}\n${t(`${b}.on`)} ${brand.trim() || t(`${b}.you`)}.`}
       lead={t(`${b}.lead`)}
       base={b}
-      steps={['seen', 'tried', 'door', 'counted']}
+      steps={['seen', kind === 'goodie' ? 'kept' : 'tried', 'door', 'counted']}
+      why={['hand', 'love', 'memory', 'young']}
       faq={['cost', 'goods', 'age', 'ad']}>
-      <Pill tone="poster" value={brand} onChangeText={setBrand} label={t(`${b}.field`)} placeholder={t(`${b}.ask`)} maxLength={20} autoCorrect={false} />
-      <Lead tone="poster" about={{ brand: brand.trim(), give: KINDS[0] }} />
+      <BrandAsk kind={kind} onKind={setKind} brand={brand} onBrand={setBrand} />
     </Page>
   );
 }
@@ -57,9 +64,8 @@ export function Organizers() {
   const [event, setEvent] = useState('');
   const o = 'partners.org';
   return (
-    <Page title={t(`${o}.title`)} lead={t(`${o}.lead`)} base={o} steps={['add', 'push', 'vote', 'go']} faq={['cost', 'place', 'change']}>
-      <Pill tone="poster" value={event} onChangeText={setEvent} label={t(`${o}.field`)} placeholder={t(`${o}.ask`)} maxLength={28} autoCorrect={false} />
-      <Lead tone="poster" about={{ event: event.trim() }} />
+    <Page title={t(`${o}.title`)} lead={t(`${o}.lead`)} base={o} steps={['add', 'push', 'vote', 'go']} why={['once', 'yes', 'home', 'again']} faq={['cost', 'place', 'change']}>
+      <OrganizerAsk event={event} onEvent={setEvent} />
     </Page>
   );
 }
@@ -73,6 +79,7 @@ export function Places() {
       lead={t(`${p}.lead`)}
       base={p}
       steps={['set', 'found', 'check', 'see']}
+      why={['four', 'full', 'found', 'again']}
       faq={['bound', 'staff', 'bargain', 'age', 'plain']}
       more={
         <Band style={{ gap: space.xxl }}>
@@ -109,7 +116,8 @@ export function Partners() {
       </Band>
       <Band>
         <Pitch>{t(`${h}.pay.title`)}</Pitch>
-        <Faq rows={(['guests', 'org', 'places', 'brands'] as const).map((p) => ({ q: t(`${h}.pay.${p}.who`), a: t(`${h}.pay.${p}.what`), d: t(`${h}.pay.${p}.why`) }))} />
+        <PayTable />
+        <P lead>{`${t(`${h}.pay.guests.who`)} ${t(`${h}.pay.guests.why`)}`}</P>
         <P>{t(`${h}.pay.never`)}</P>
       </Band>
       <Closing title={t(`${h}.end.title`)} body={t(`${h}.end.body`)} cta={CONTACT} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />

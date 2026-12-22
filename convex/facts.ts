@@ -23,6 +23,7 @@ import { imageFor } from './lib/images';
 import { checkEvent, newDescription, publishState } from './lib/manage';
 import { placeGaps } from './lib/placeGaps';
 import { eventAwareness, imageArgs, imageDoc, imageOut, patchPlace as venuePatchPlace } from './manage';
+import { lookAt } from './moderation';
 import { mirrorImages } from './mirror';
 import { hours as hoursValidator, setting } from './schema';
 
@@ -275,6 +276,7 @@ export const patchEvent = mutation({
       if (!access) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
       await noteOrigins(ctx, e, side, user._id);
       if (sent.image) await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
+      await lookAt(ctx, { asAdmin: !access || access.asAdmin, userId: user._id }, 'event', e, e._id);
       await announce(ctx, 'events', e._id);
       await eventChanged(ctx, e);
       const organizerId = 'organizerId' in placed ? placed.organizerId : e.organizerId;

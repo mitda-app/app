@@ -76,7 +76,15 @@ export function decisionMail(title: string | undefined, outcome: Outcome, reason
       lang,
       preheader: en ? `About ${about}. ${decided}` : `Zu ${about}. ${decided}`,
       title: en ? 'Decided.' : 'Entschieden.',
-      lines: [en ? `We checked your report about ${about}. ${decided}` : `Wir haben deine Meldung zu ${about} geprüft. ${decided}`, ...(reason ? [en ? `Reason: ${reason}` : `Begründung: ${reason}`] : [])],
+      lines: [en ? 'We checked your report.' : 'Wir haben deine Meldung geprüft.'],
+      facts: {
+        title,
+        rows: [
+          ...(title ? [] : [en ? ['Entry', 'No longer exists'] : ['Eintrag', 'Gibt es nicht mehr']]),
+          [en ? 'Our decision' : 'Unsere Entscheidung', decided],
+          ...(reason ? [[en ? 'Reason' : 'Begründung', reason]] : []),
+        ] as [string, string][],
+      },
       after: en
         ? ['A person decided this; nothing ran automatically.', 'Don’t agree? Just reply to this mail and we’ll look at it again. The courts are always open to you.']
         : ['Ein Mensch hat das entschieden, nichts lief automatisch.', 'Nicht einverstanden? Antworte einfach auf diese Mail, dann schauen wir es uns noch einmal an. Der Weg zu den Gerichten steht dir immer offen.'],

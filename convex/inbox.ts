@@ -13,6 +13,7 @@ import { audit, demote, requireAdmin } from './lib/access';
 import { cached } from './lib/cache';
 import { CLAIM_MS, claimKey, clearClaim, isClaimKey, LANES, urgency, type Lane } from './lib/inbox';
 import { checkReason } from './lib/manage';
+import { flagged, lookOfGathering, lookOut, settle } from './moderation';
 import { addDays, occurrences, startMs } from './lib/series';
 import { post, threadFor } from './lib/thread';
 import { pageOf } from './placePage';
@@ -37,12 +38,13 @@ export const list = query({
   // `gatherings`: also people's invitations that ask to be shown in the app (kind 'gathering', since 1.51); as `pages`.
   // `dates`: the dates of one found event (convex/lib/dates.ts) as one entry, its first date, every date on its card
   // (since 1.79). Older builds get one entry per date, each with only its own date.
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates }) => {
+  // `flags`: also what the model flagged on a Place's live texts and pictures (kind 'moderation', since 1.94); as `pages`.
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()), flags: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates, flags: withFlags }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
-    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings] = await Promise.all([
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings, flags] = await Promise.all([
       pendingQueue(ctx, N),
       pendingChanges(ctx, N),
       awarenessQueue(ctx),
@@ -87,7 +89,16 @@ export const list = query({
             .withIndex('by_publish', (q) => q.eq('publish', 'asked'))
             .take(N)
         : [],
+      withFlags ? flagged(ctx, now) : [],
     ]);
+
+    // A flagged text on the card where its thing waits anyway; one that is live is a card of its own, not also "look".
+    const lookOn = async (id: string) => {
+      const f = flags.find((x) => x.waits && x.row.targetId === id);
+      return f ? { ...(await lookOut(get, f.row))!, parts: f.parts! } : null;
+    };
+    const alone = flags.filter((f) => !f.waits);
+    const flaggedLive = new Set(alone.filter((f) => f.row.part === 'text').map((f) => f.row.targetId));
 
     const venue = async (id: Id<'organizers'> | null | undefined) => {
       const o = await get(id);
@@ -180,13 +191,13 @@ export const list = query({
       Promise.all(
         [...groupDates(events, !!withDates).values()].map(async (group) => {
           const e = group[0];
-          const card = { ...(await eventOut(ctx, get, e)), ...(await judgedOf(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })) };
+          const card = { ...(await eventOut(ctx, get, e)), ...(await judgedOf(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })), look: await lookOn(e._id) };
           return entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card });
         }),
       ),
       Promise.all(
         deals.map(async (d) => {
-          const card = await dealOut(get, d);
+          const card = { ...(await dealOut(get, d)), look: await lookOn(d._id) };
           return entry('review', 'deal', d._id, { waitingSince: d._creationTime, due: dealDue(d), title: d.title, venue: await venue(card.organizerId), card });
         }),
       ),
@@ -194,12 +205,12 @@ export const list = query({
         activeSeries
           .filter((s) => s.review === 'pending')
           .map(async (s) =>
-            entry('review', 'series', s._id, { waitingSince: s._creationTime, due: await nextDate(s), title: s.title, venue: await venue(s.organizerId), card: await seriesOut(get, s) }),
+            entry('review', 'series', s._id, { waitingSince: s._creationTime, due: await nextDate(s), title: s.title, venue: await venue(s.organizerId), card: { ...(await seriesOut(get, s)), look: await lookOn(s._id) } }),
           ),
       ),
       Promise.all(
         changes.map(async (p) =>
-          entry('review', 'placeChange', p._id, { waitingSince: p.verifiedAt, title: p.name, venue: await venue(p.organizerId), card: await placeChangeOut(ctx, get, p) }),
+          entry('review', 'placeChange', p._id, { waitingSince: p.verifiedAt, title: p.name, venue: await venue(p.organizerId), card: { ...(await placeChangeOut(ctx, get, p)), look: await lookOn(p._id) } }),
         ),
       ),
       Promise.all(
@@ -217,14 +228,14 @@ export const list = query({
       // look: live already (level `trusted`), not looked at yet
       Promise.all(
         unseen[0]
-          .filter((e) => e.status === 'published' && !e.review)
+          .filter((e) => e.status === 'published' && !e.review && !flaggedLive.has(e._id))
           .map(async (e) =>
             entry('look', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card: await eventOut(ctx, get, e) }),
           ),
       ),
       Promise.all(
         unseen[1]
-          .filter((d) => d.status === 'active' && !d.review)
+          .filter((d) => d.status === 'active' && !d.review && !flaggedLive.has(d._id))
           .map(async (d) => {
             const card = await dealOut(get, d);
             return entry('look', 'deal', d._id, { waitingSince: d._creationTime, title: d.title, venue: await venue(card.organizerId), card });
@@ -232,12 +243,12 @@ export const list = query({
       ),
       Promise.all(
         unseen[2]
-          .filter((s) => s.status === 'active' && !s.review)
+          .filter((s) => s.status === 'active' && !s.review && !flaggedLive.has(s._id))
           .map(async (s) => entry('look', 'series', s._id, { waitingSince: s._creationTime, title: s.title, venue: await venue(s.organizerId), card: await seriesOut(get, s) })),
       ),
       Promise.all(
         unseen[3]
-          .filter((p) => p.status === 'published')
+          .filter((p) => p.status === 'published' && !flaggedLive.has(p._id))
           .map(async (p) => entry('look', 'place', p._id, { waitingSince: p.verifiedAt, title: p.name, venue: await venue(p.organizerId), card: await placeLookOut(ctx, get, p) })),
       ),
       // look: a Place's link page with a new link, sentence or logo, live already (placePage.save). Before the Place is live too.
@@ -275,6 +286,7 @@ export const list = query({
                 token: g.shareToken,
                 category: g.category,
                 note: g.note ?? null,
+                look: await lookOfGathering(ctx, get, g),
                 startsAt: g.startsAt,
                 hostName: g.hostName ?? null,
                 account: !!g.hostId,
@@ -286,6 +298,18 @@ export const list = query({
               },
             });
           }),
+      ),
+      // review: a Place's text or picture the model flagged (convex/moderation.ts). It is live: soon, like a valid deal.
+      Promise.all(
+        alone.map(async ({ row, live, organizerId, title, placeName, startsAt, parts, image }) =>
+          entry('review', 'moderation', row._id, {
+            waitingSince: row.look!.at,
+            due: live ? now : null,
+            title,
+            venue: await venue(organizerId),
+            card: { of: row.kind as Exclude<typeof row.kind, 'gathering'>, targetId: row.targetId, part: row.part, live, placeName, startsAt, parts, image, look: (await lookOut(get, row))! },
+          }),
+        ),
       ),
       // mail we could not put into a conversation
       Promise.all(
@@ -363,6 +387,7 @@ export const release = mutation({
 async function pullDescription(ctx: Parameters<typeof clearClaim>[0], user: Doc<'users'>, id: string, reason: string) {
   const place = (await lookItem(ctx, 'place', id)) as Doc<'places'>;
   await ctx.db.patch(place._id, { description: undefined, descriptionAlt: undefined, unseen: undefined });
+  await settle(ctx, id, false, user._id);
   await clearClaim(ctx, claimKey('look', id));
   await audit(ctx, { user }, 'admin.place.pullDescription', { organizerId: place.organizerId, target: id, detail: reason });
   return { organizerId: place.organizerId, title: place.name };

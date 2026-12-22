@@ -3,6 +3,7 @@ import { makeFunctionReference } from 'convex/server';
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import { DEBOUNCE_MS, whenLabel } from './changes.ts';
+import type { Mail } from './mail.ts';
 import { CHANNEL, PUSH_KINDS, wants, type PushKind, type SendKind } from './pushKinds.ts';
 import { CITY_TZ, fromWallClock, wallClock } from './time.ts';
 
@@ -22,6 +23,7 @@ export type NotifyKind =
   | 'admin.message' // to admins: a venue wrote; title = the venue
   | 'admin.digest' // to admins, daily; detail = the digest line
   | 'request.rejected'
+  | 'campaign.low' // a brand's round is nearly given out (convex/campaigns.ts); title = the brand, detail = rounds left
   | 'awareness.approved' // awareness signals of a place or event (convex/awareness.ts)
   | 'awareness.rejected' // detail = reason
   // Push only, to people involved in an event (convex/changes.ts): never an activity row.
@@ -106,6 +108,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: `${t ?? 'Dein Place'} ist dabei`,
       body: 'Du kannst jetzt Events und Deals anlegen.',
     }),
+    'campaign.low': (t, d) => ({ title: `Noch ${d ?? 'wenige'} Runden von ${t ?? 'der Marke'}`, body: 'Danach endet die Runde bei dir. Schreib uns, wenn du mehr brauchst.' }),
     'request.rejected': (t, d) => ({
       title: t ? `Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
       body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
@@ -131,6 +134,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Place', body: d ?? 'Die Antwort wartet im Eingang.' }),
     'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
     'request.approved': (t) => ({ title: `${t ?? 'Your Place'} is in`, body: 'You can add events and deals now.' }),
+    'campaign.low': (t, d) => ({ title: `${d ?? 'A few'} rounds left from ${t ?? 'the brand'}`, body: 'After that the round ends at your Place. Write to us if you need more.' }),
     'request.rejected': (t, d) => ({ title: t ? `Request for ${t} didn’t work out` : 'Your request didn’t work out', body: d ?? 'Get in touch if you have questions.' }),
     'event.cancelled': (t, d) => ({ title: `Cancelled: ${t ?? 'an event of yours'}`, body: d ?? 'Sadly it isn’t happening.' }),
     'event.moved': (t, d) => ({ title: `New time: ${t ?? 'an event of yours'}`, body: d ? `Now ${d}` : 'Check when it starts now.' }),
@@ -154,7 +158,7 @@ export function copyOf(n: { kind: string; title?: string; detail?: string }, lan
 }
 
 /** The mail that stands in for a push where none can arrive (docs/tech/MAIL.md): the push title stays the subject. */
-export type MailExtra = { title: string; lines: string[]; cta: string; after?: string[]; footer: string };
+export type MailExtra = Pick<Mail, 'title' | 'lines' | 'art' | 'facts' | 'after' | 'footer'> & { cta: string };
 
 // --- People-to-people pushes, the Drop, Folgen, "Wie war's?" (docs/tech/SOCIAL.md, VISITS.md) ---
 
@@ -173,9 +177,16 @@ const noPush = (lang: Lang, why: { de: string; en: string }) =>
 const eventWhy = { de: 'Du hast das Event gemerkt oder eingeplant.', en: 'You saved or planned this event.' };
 const roundWhy = { de: 'Es geht um eine Runde, in der du bist oder in die du willst.', en: 'This is about a round you are in or asked to join.' };
 const others = (lang: Lang) => by(lang, 'Schau, wer sonst noch Leute sucht.', 'See who else is looking for people.');
-const eventMail = (title: { de: string; en: string }) => (a: PushArgs, lang: Lang, c: Copy): MailExtra => ({
+/** Label over value, only what is known. */
+const facts = (lang: Lang, title: string | undefined, o: { when?: string; where?: string; why?: string }): Mail['facts'] => {
+  const rows: [string, string | undefined][] = [[by(lang, 'Wann', 'When'), o.when], [by(lang, 'Wo', 'Where'), o.where], [by(lang, 'Grund', 'Reason'), o.why]];
+  return { title, rows: rows.filter((r): r is [string, string] => !!r[1]) };
+};
+const eventMail = (title: { de: string; en: string }, line: { de: string; en: string }, art?: Mail['art']) => (a: PushArgs, lang: Lang): MailExtra => ({
   title: by(lang, title.de, title.en),
-  lines: [c.title, c.body],
+  art,
+  lines: [by(lang, line.de, line.en)],
+  facts: facts(lang, str(a.title), { when: moment(a, lang), where: str(a.place), why: str(a.reason) }),
   cta: by(lang, 'Zum Event ›', 'To the event ›'),
   footer: noPush(lang, eventWhy),
 });
@@ -237,12 +248,12 @@ const TEXT = {
   'round.ask': {
     kind: 'plans',
     text: (a, l) => by(l, { title: `${str(a.name) ?? 'Jemand'} will mitkommen`, body: 'Sag kurz Ja oder Nein.' }, { title: `${str(a.name) ?? 'Someone'} wants to come along`, body: 'Say a quick yes or no.' }),
-    mail: (a, l, c) => ({ title: by(l, 'Jemand will mit.', 'Someone wants in.'), lines: [`${c.title}${str(a.event) ? `: ${str(a.event)}` : ''}.`, c.body], cta: by(l, 'Zur Runde ›', 'To the round ›'), footer: noPush(l, roundWhy) }),
+    mail: (a, l, c) => ({ title: by(l, 'Jemand will mit.', 'Someone wants in.'), art: 'friend', lines: [`${c.title}${str(a.event) ? `: ${str(a.event)}` : ''}.`, c.body], cta: by(l, 'Ja oder Nein sagen ›', 'Say yes or no ›'), footer: noPush(l, roundWhy) }),
   },
   'round.yes': {
     kind: 'plans',
     text: (a, l) => by(l, { title: `Du bist dabei bei ${str(a.name) ?? 'der Runde'}`, body: 'Treffpunkt und wer noch kommt: in der App.' }, { title: `You are in with ${str(a.name) ?? 'the round'}`, body: 'Meeting point and who else is coming: in the app.' }),
-    mail: (a, l, c) => ({ title: by(l, 'Du bist dabei.', 'You are in.'), lines: [`${c.title}.`, by(l, 'Treffpunkt und wer noch kommt, steht in der Runde.', 'The meeting point and who else is coming are in the round.')], cta: by(l, 'Zur Runde ›', 'To the round ›'), footer: noPush(l, roundWhy) }),
+    mail: (a, l, c) => ({ title: by(l, 'Du bist dabei.', 'You are in.'), art: 'blob', lines: [`${c.title}.`, by(l, 'Treffpunkt und wer noch kommt, steht in der Runde.', 'The meeting point and who else is coming are in the round.')], cta: by(l, 'Zur Runde ›', 'To the round ›'), footer: noPush(l, roundWhy) }),
   },
   'round.cancelled': {
     kind: 'plans',
@@ -273,7 +284,8 @@ const TEXT = {
     // It says it's the only one, so it never reads as the start of a newsletter.
     mail: (a, l) => ({
       title: by(l, 'Steht fest.', 'It’s fixed.'),
-      lines: [[str(a.title), moment(a, l), str(a.place)].filter(Boolean).join(' · '), by(l, 'Jetzt nur noch hingehen.', 'All that’s left is to go.')],
+      lines: [by(l, 'Jetzt nur noch hingehen.', 'All that’s left is to go.')],
+      facts: facts(l, str(a.title), { when: moment(a, l), where: str(a.place) }),
       cta: by(l, 'Zum Plan ›', 'To the plan ›'),
       after: [by(l, 'Wer noch kommt und wo genau es ist, steht im Plan.', 'Who else is coming and where exactly it is: in the plan.')],
       footer: by(l, 'Du hast bei diesem Plan abgestimmt, darum sagen wir dir, wie er ausgeht. Mehr Mails dazu kommen nicht.', 'You voted in this plan, so we tell you how it ends. No more mails about it will follow.'),
@@ -317,14 +329,14 @@ const TEXT = {
     mail: (a, l, c) => ({
       title: by(l, 'Die erste Stimme.', 'The first vote.'),
       lines: [`${c.title}.`, c.body],
-      cta: by(l, 'Zum Plan ›', 'To the plan ›'),
+      cta: by(l, 'Ansehen, wie es steht ›', 'See how it stands ›'),
       footer: by(l, 'Du hast diesen Plan gemacht, darum sagen wir dir, dass die erste Stimme da ist. Wie es weitergeht, steht im Plan; wenn er feststeht, kommt noch eine Mail.', 'You made this plan, so we tell you the first vote is in. The rest is in the plan; one more mail comes when it is fixed.'),
     }),
   },
   // Changes to an event (convex/changes.ts): the venue's reason stays as written.
-  'event.cancelled': { kind: 'plans', text: (a, l) => COPY[l]['event.cancelled']([str(a.title), str(a.place)].filter(Boolean).join(', ') || undefined, str(a.reason)), mail: eventMail({ de: 'Fällt aus.', en: 'Cancelled.' }) },
-  'event.moved': { kind: 'plans', text: (a, l) => COPY[l]['event.moved'](str(a.title), [moment(a, l), str(a.place)].filter(Boolean).join(' · ') || undefined), mail: eventMail({ de: 'Neue Zeit.', en: 'New time.' }) },
-  'event.newPlace': { kind: 'plans', text: (a, l) => COPY[l]['event.newPlace'](str(a.title), str(a.place)), mail: eventMail({ de: 'Neuer Place.', en: 'New Place.' }) },
+  'event.cancelled': { kind: 'plans', text: (a, l) => COPY[l]['event.cancelled']([str(a.title), str(a.place)].filter(Boolean).join(', ') || undefined, str(a.reason)), mail: eventMail({ de: 'Fällt aus.', en: 'Cancelled.' }, { de: 'Das findet leider nicht statt:', en: 'Sadly this isn’t happening:' }) },
+  'event.moved': { kind: 'plans', text: (a, l) => COPY[l]['event.moved'](str(a.title), [moment(a, l), str(a.place)].filter(Boolean).join(' · ') || undefined), mail: eventMail({ de: 'Neue Zeit.', en: 'New time.' }, { de: 'Ein Event von dir hat sich geändert. So ist es jetzt:', en: 'An event of yours has changed. This is how it is now:' }, 'clock') },
+  'event.newPlace': { kind: 'plans', text: (a, l) => COPY[l]['event.newPlace'](str(a.title), str(a.place)), mail: eventMail({ de: 'Neuer Place.', en: 'New Place.' }, { de: 'Ein Event von dir ist umgezogen. So ist es jetzt:', en: 'An event of yours has moved. This is how it is now:' }, 'map') },
   // Folgen (convex/follows.ts): what a place or organizer published within the bundling window. One item keeps its own
   // wording; several are counted, with their titles. `name` is the title: no "im/in der", which German can't guess.
   'follow.news': {

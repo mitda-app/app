@@ -241,6 +241,7 @@ function RootLayout() {
           <Stack.Screen name="legal/imprint" options={{ title: t('settings.imprint'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/privacy" options={{ title: t('settings.privacy'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/terms" options={{ title: t('settings.terms'), headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="legal/ai" options={{ title: t('settings.ai'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/credits" options={{ title: t('settings.credits'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/partners" options={{ title: t('settings.partners'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}

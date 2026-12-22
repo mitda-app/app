@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
-import { cacheControl, COMPRESSIBLE, etagOf, notModified, pickEncoding, SECURITY_HEADERS } from './lib/serve.mjs';
+import { cacheControl, COMPRESSIBLE, crossOrigin, etagOf, notModified, pickEncoding, SECURITY_HEADERS } from './lib/serve.mjs';
 
 // The package's ESM build has extensionless imports that plain Node cannot resolve; its CommonJS build works.
 const { createRequestHandler } = createRequire(import.meta.url)('expo-server/adapter/http');
@@ -96,6 +96,7 @@ const server = http
       'Content-Type': path.basename(found.file) === 'apple-app-site-association' ? 'application/json' : TYPES[path.extname(found.file).toLowerCase()] ?? 'application/octet-stream',
       'Cache-Control': cacheControl(found.name),
       ETag: etag,
+      ...crossOrigin(found.name),
       'Last-Modified': new Date(found.mtimeMs).toUTCString(),
       ...(COMPRESSIBLE.has(path.extname(found.file).toLowerCase()) && { Vary: 'Accept-Encoding' }),
     };

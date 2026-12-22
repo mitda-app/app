@@ -8,8 +8,10 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type QueryCtx } from './_generated/server';
 import { eventOut } from './admin';
 import { ask, metered } from './ai';
+import { patient, plain, type Job } from './batch';
 import { OWN_SOURCES } from './finds';
 import { audit, requireAdmin } from './lib/access';
+import { settle, soon } from './lib/batch';
 import { cached } from './lib/cache';
 import { EVENT_CATEGORIES } from './lib/categories';
 import type { Fact } from './lib/extract';
@@ -17,6 +19,7 @@ import { marked } from './lib/facts';
 import { noteEdit } from './lib/findStats';
 import { GATE_PROMPT, GATE_SCHEMA, gateInput, gateItems, obvious, readGate, readTwins, ruleNamed, TWINS_PROMPT, TWINS_SCHEMA, twinsInput, type Gate, type GateItem, type Pair, type Side } from './lib/judge';
 import { note } from './lib/note';
+import { isLater } from './lib/reader';
 import { errorParts, isPaused } from './lib/sourceProblem';
 import { CITY_TZ, localDate } from './lib/time';
 import { metersBetween } from '../src/utils/near';
@@ -28,7 +31,7 @@ type Judged = { key: string; gate: NonNullable<Doc<'finds'>['gate']>; category?:
 
 // Paid for and still no answer: asked again it would be no better, so the thing goes without a judgement.
 const USELESS = ['ai refusal', 'ai max_tokens', 'ai unreadable'];
-const orNone = (e: unknown) => {
+export const orNone = (e: unknown) => {
   if (USELESS.includes(errorParts(e).code)) return null;
   throw e;
 };
@@ -42,7 +45,7 @@ export const rulesNamed = internalQuery({
     return named.map((n) => ruleNamed(n, rules)?._id ?? null);
   },
 });
-async function withRules<T extends { rule?: string }>(ctx: ActionCtx, task: string, rows: (T | undefined)[]) {
+export async function withRules<T extends { rule?: string }>(ctx: ActionCtx, task: string, rows: (T | undefined)[]) {
   const named = rows.map((r) => r?.rule ?? '');
   const ids: (Id<'aiRules'> | null)[] = named.some(Boolean) ? await ctx.runQuery(internal.judge.rulesNamed, { task, named }) : [];
   return rows.map((r, i) => r && { ...r, rule: ids[i] ?? undefined });
@@ -52,17 +55,16 @@ async function withRules<T extends { rule?: string }>(ctx: ActionCtx, task: stri
 
 const BATCH = 40; // events in one ask: a read's new ones are one ask, a source's first read a few
 
-/** Every item judged: by code where it is plain, the rest by the model. Throws what the ask throws (off, cap, busy). */
-async function gate(ctx: ActionCtx, items: GateItem[], scope: Scope): Promise<Judged[]> {
-  await metered(ctx).may('gate'); // switched off is off, for code's part too
-  const at = Date.now();
+/** Every item judged: by code where it is plain, the rest by the model. Throws what the ask throws (off, cap, busy). `at`: when they were read. */
+async function gate(ctx: ActionCtx, items: GateItem[], scope: Scope, job: Job, at: number): Promise<Judged[]> {
+  await job.meter.may('gate'); // switched off is off, for code's part too
   const byCode = new Map(items.map((i) => [i, obvious(i)]));
   const rest = items.filter((i) => !byCode.get(i));
   const batches = Array.from({ length: Math.ceil(rest.length / BATCH) }, (_, n) => rest.slice(n * BATCH, (n + 1) * BATCH));
-  const answers = await Promise.all(
+  const answers = await settle(
     batches.map(async (batch) => {
       const read = (a: unknown) => readGate(a, batch.length);
-      const said = await ask(ctx, 'gate', GATE_PROMPT, gateInput(batch, localDate(at, CITY_TZ)), GATE_SCHEMA, { ...scope, ok: (a) => read(a).every(Boolean) }).catch(orNone);
+      const said = await ask(ctx, 'gate', GATE_PROMPT, gateInput(batch, localDate(at, CITY_TZ)), GATE_SCHEMA, { ...scope, job, ok: (a) => read(a).every(Boolean) }).catch(orNone);
       const got = await withRules(ctx, 'gate', read(said));
       return batch.map((item, i) => ({ item, got: got[i] }));
     }),
@@ -94,14 +96,16 @@ const placeName = async (ctx: QueryCtx, id: Id<'places'> | undefined) => (id ? (
 /**
  * What one read found and we do not know yet, judged before it is taken in (finder.ts `read`), in one ask. `text`: the
  * page. [] when the model is off, over its cap or not answering: then everything goes on as without a gate, and what
- * waits is judged by the next `run`.
+ * waits is judged by the next `run`. Something on tonight or tomorrow does not wait for a batch.
  */
-export async function gateFacts(ctx: ActionCtx, s: Pick<Doc<'sources'>, '_id' | 'placeId' | 'categories' | 'name'>, facts: Fact[], text: string): Promise<Judged[]> {
+export async function gateFacts(ctx: ActionCtx, s: Pick<Doc<'sources'>, '_id' | 'placeId' | 'categories' | 'name'>, facts: Fact[], text: string, job: Job, at: number): Promise<Judged[]> {
   try {
     const { keys, place } = await ctx.runQuery(internal.judge.fresh, { sourceId: s._id, keys: facts.map((f) => f.key) });
     const news = facts.filter((f) => keys.includes(f.key));
-    return news.length ? await gate(ctx, gateItems(news, text, { place: place ?? undefined, categories: s.categories }), { sourceId: s._id, placeId: s.placeId }) : [];
+    const mine = news.some((f) => soon(f.startsAt)) ? { ...job, meter: metered(ctx) } : job;
+    return news.length ? await gate(ctx, gateItems(news, text, { place: place ?? undefined, categories: s.categories }), { sourceId: s._id, placeId: s.placeId }, mine, at) : [];
   } catch (e) {
+    if (isLater(e)) throw e;
     console.warn(`judge: ${s.name} goes without the gate`, e);
     return [];
   }
@@ -118,39 +122,48 @@ async function eventSide(ctx: QueryCtx, id: Id<'events'> | undefined): Promise<S
   return { title: [e.title, e.subtitle].filter(Boolean).join(' · '), from, startsAt: e.startsAt, endsAt: e.endsAt, place: await placeName(ctx, e.placeId), isFree: e.isFree, priceMin: e.priceMin, priceMax: e.priceMax, ageMin: e.ageMin, categories: e.categories, about: e.description };
 }
 
+// `as`: the thing in the words it is judged by. A judgement counts only while they are still the same (`keep`).
+type Draft = { eventId: Id<'events'>; sourceId: Id<'sources'>; placeId?: Id<'places'>; startsAt: number; item: GateItem; as: string };
+type Twins = { findId: Id<'finds'>; sourceId?: Id<'sources'>; startsAt?: number; pair: Pair; as: string };
+
+/** A found draft nobody judged yet, as the gate sees it; else null. */
+async function draftOf(ctx: QueryCtx, e: Doc<'events'>): Promise<Draft | null> {
+  if (e.review !== 'pending' || OWN_SOURCES.includes(e.source) || e.startsAt < Date.now()) return null;
+  const find = await foundBy(ctx, e._id);
+  if (!find?.sourceId || !find.fact || find.gate) return null;
+  const [item] = gateItems([{ ...find.fact, key: find._id, venue: (await placeName(ctx, e.placeId)) ?? find.fact.venue, categories: e.categories, description: e.description }], '');
+  return { eventId: e._id, sourceId: find.sourceId, placeId: e.placeId, startsAt: e.startsAt, item, as: JSON.stringify(item) };
+}
+
+/** An open "Doppelt?" nobody judged yet, as the judge sees it; else null. */
+async function pairOf(ctx: QueryCtx, f: Doc<'finds'>): Promise<Twins | null> {
+  if (f.ask !== 'duplicate' || f.twin) return null;
+  const source = f.sourceId ? await ctx.db.get(f.sourceId) : null;
+  const from = source?.name ?? 'our editors';
+  const [spot, near] = [f.placeId ? await ctx.db.get(f.placeId) : null, f.otherPlaceId ? await ctx.db.get(f.otherPlaceId) : null];
+  const mine = f.spot ? { name: f.spot.name, address: f.spot.address, categories: f.spot.category ? [f.spot.category] : [], lat: f.spot.lat, lng: f.spot.lng } : spot;
+  const placeSide = (p: { name: string; address?: string; categories: string[] }, who: string): Side => ({ title: p.name, from: who, address: p.address, categories: p.categories });
+  const a = f.fact ? factSide(f.fact, from, await placeName(ctx, source?.placeId)) : ((await eventSide(ctx, f.eventId)) ?? (mine && placeSide(mine, from)));
+  const b = (await eventSide(ctx, f.otherEventId)) ?? (near && placeSide(near, 'mitda'));
+  if (!a || !b) return null;
+  const pair = { a, b, ...(mine && near && { meters: Math.round(metersBetween(mine, near)) }) };
+  return { findId: f._id, sourceId: f.sourceId, startsAt: a.startsAt, pair, as: JSON.stringify(pair) };
+}
+
 /** Found drafts and open "Doppelt?" nobody judged yet, each with its source: a read while the model was off, a pair entered by hand. */
 export const todo = internalQuery({
   args: {},
-  handler: async (ctx) => {
-    const drafts: { sourceId: Id<'sources'>; placeId?: Id<'places'>; item: GateItem }[] = [];
+  handler: async (ctx): Promise<{ drafts: Draft[]; pairs: Twins[] }> => {
     const waiting = await ctx.db
       .query('events')
       .withIndex('by_review', (q) => q.eq('review', 'pending'))
       .take(MAX);
-    for (const e of waiting) {
-      if (OWN_SOURCES.includes(e.source) || e.startsAt < Date.now()) continue;
-      const find = await foundBy(ctx, e._id);
-      if (!find?.sourceId || !find.fact || find.gate) continue;
-      const [item] = gateItems([{ ...find.fact, key: find._id, venue: (await placeName(ctx, e.placeId)) ?? find.fact.venue, categories: e.categories, description: e.description }], '');
-      drafts.push({ sourceId: find.sourceId, placeId: e.placeId, item });
-    }
-    const pairs: { findId: Id<'finds'>; sourceId?: Id<'sources'>; pair: Pair }[] = [];
     const open = await ctx.db
       .query('finds')
       .withIndex('by_ask', (q) => q.eq('ask', 'duplicate'))
       .take(MAX);
-    for (const f of open) {
-      if (f.twin) continue;
-      const source = f.sourceId ? await ctx.db.get(f.sourceId) : null;
-      const from = source?.name ?? 'our editors';
-      const [spot, near] = [f.placeId ? await ctx.db.get(f.placeId) : null, f.otherPlaceId ? await ctx.db.get(f.otherPlaceId) : null];
-      const mine = f.spot ? { name: f.spot.name, address: f.spot.address, categories: f.spot.category ? [f.spot.category] : [], lat: f.spot.lat, lng: f.spot.lng } : spot;
-      const placeSide = (p: { name: string; address?: string; categories: string[] }, who: string): Side => ({ title: p.name, from: who, address: p.address, categories: p.categories });
-      const a = f.fact ? factSide(f.fact, from, await placeName(ctx, source?.placeId)) : ((await eventSide(ctx, f.eventId)) ?? (mine && placeSide(mine, from)));
-      const b = (await eventSide(ctx, f.otherEventId)) ?? (near && placeSide(near, 'mitda'));
-      if (a && b) pairs.push({ findId: f._id, sourceId: f.sourceId, pair: { a, b, ...(mine && near && { meters: Math.round(metersBetween(mine, near)) }) } });
-    }
-    return { drafts, pairs };
+    const [drafts, pairs] = await Promise.all([Promise.all(waiting.map((e) => draftOf(ctx, e))), Promise.all(open.map((f) => pairOf(ctx, f)))]);
+    return { drafts: drafts.filter((d) => d !== null), pairs: pairs.filter((p) => p !== null) };
   },
 });
 
@@ -165,55 +178,90 @@ async function foundBy(ctx: QueryCtx, eventId: Id<'events'>) {
 
 export const keep = internalMutation({
   args: {
-    gates: v.optional(v.array(v.object({ key: v.id('finds'), gate: gateV, category: v.optional(guessV) }))),
-    twins: v.optional(v.array(v.object({ findId: v.id('finds'), twin: twinV }))),
+    gates: v.optional(v.array(v.object({ eventId: v.id('events'), as: v.string(), key: v.id('finds'), gate: gateV, category: v.optional(guessV) }))),
+    twins: v.optional(v.array(v.object({ findId: v.id('finds'), as: v.string(), twin: twinV }))),
   },
   handler: async (ctx, { gates = [], twins = [] }) => {
-    // Read again here: it may have been decided, and its source gone, while the model was thinking.
-    for (const { key, gate, category } of gates) if (await ctx.db.get(key)) await ctx.db.patch(key, { gate, category });
-    for (const { findId, twin } of twins) if ((await ctx.db.get(findId))?.ask === 'duplicate') await ctx.db.patch(findId, { twin });
+    // Read again here: it may have been decided, judged or changed, and its source gone, while the answer was out.
+    for (const { eventId, as, key, gate, category } of gates) {
+      const e = await ctx.db.get(eventId);
+      if (e && (await draftOf(ctx, e))?.as === as) await ctx.db.patch(key, { gate, category });
+    }
+    for (const { findId, as, twin } of twins) {
+      const f = await ctx.db.get(findId);
+      if (f && (await pairOf(ctx, f))?.as === as) await ctx.db.patch(findId, { twin });
+    }
   },
 });
 
 const PAIRS = 20;
 
+type Todo = { drafts: Draft[]; pairs: Twins[] };
+const isSoon = (r: { startsAt?: number }) => r.startsAt !== undefined && soon(r.startsAt);
+
+/** Judges these, one ask a source. A source whose ask fails waits for the next hour. */
+async function judgeAll(ctx: ActionCtx, { drafts, pairs }: Todo, job: Job) {
+  const bySource = <T extends { sourceId?: Id<'sources'> }>(rows: T[]) => [...Map.groupBy(rows, (r) => r.sourceId).values()];
+  const done = { drafts: 0, pairs: 0 };
+  const at = await job.once('at', async () => Date.now());
+  let later: unknown; // put in line: the others are too, before the job stops
+  const each = async <T>(groups: T[], what: (group: T) => Promise<void>) => {
+    for (const g of groups) {
+      try {
+        await what(g);
+      } catch (e) {
+        if (isPaused(e)) return;
+        if (isLater(e)) later = e;
+        else console.warn('judge: not judged this hour', e);
+      }
+    }
+  };
+  await each(bySource(drafts), async (rows) => {
+    const judged = await gate(ctx, rows.map((r) => r.item), { sourceId: rows[0].sourceId, placeId: rows[0].placeId }, job, at);
+    const of = new Map(rows.map((r) => [r.item.keys[0], r]));
+    await ctx.runMutation(internal.judge.keep, { gates: judged.map(({ key, gate, category }) => ({ eventId: of.get(key)!.eventId, as: of.get(key)!.as, key: key as Id<'finds'>, gate, category })) });
+    done.drafts += judged.length;
+  });
+  const batches = bySource(pairs).flatMap((rows) => Array.from({ length: Math.ceil(rows.length / PAIRS) }, (_, n) => rows.slice(n * PAIRS, (n + 1) * PAIRS)));
+  await each(batches, async (rows) => {
+    const read = (a: unknown) => readTwins(a, rows.length);
+    const said = await ask(ctx, 'duplicates', TWINS_PROMPT, twinsInput(rows.map((r) => r.pair)), TWINS_SCHEMA, { sourceId: rows[0].sourceId, job, ok: (a) => read(a).every(Boolean) }).catch(orNone);
+    const got = await withRules(ctx, 'duplicates', read(said));
+    await ctx.runMutation(internal.judge.keep, { twins: rows.map((r, i) => ({ findId: r.findId, as: r.as, twin: { ...got[i], at } })) });
+    done.pairs += rows.length;
+  });
+  if (later) throw later;
+  return done;
+}
+
 /**
  * Judges what waits without a judgement (`todo`): after every read that asked a "Doppelt?", and hourly for the rest
- * (convex/crons.ts). Costs nothing when nothing waits. A source whose ask fails waits for the next hour.
+ * (convex/crons.ts). Costs nothing when nothing waits. What is on tonight or tomorrow, and everything with `now`
+ * (someone waits), is asked directly; the rest goes on to `rest`.
  */
 export const run = internalAction({
-  args: {},
-  handler: async (ctx): Promise<{ drafts: number; pairs: number }> => {
-    const { drafts, pairs } = await ctx.runQuery(internal.judge.todo, {});
-    const bySource = <T extends { sourceId?: Id<'sources'> }>(rows: T[]) => [...Map.groupBy(rows, (r) => r.sourceId).values()];
-    const done = { drafts: 0, pairs: 0 };
-    const each = async <T>(groups: T[], what: (group: T) => Promise<void>) => {
-      for (const g of groups) {
-        try {
-          await what(g);
-        } catch (e) {
-          if (isPaused(e)) return;
-          console.warn('judge: not judged this hour', e);
-        }
-      }
-    };
-    await each(bySource(drafts), async (rows) => {
-      const judged = await gate(ctx, rows.map((r) => r.item), { sourceId: rows[0].sourceId, placeId: rows[0].placeId });
-      await ctx.runMutation(internal.judge.keep, { gates: judged.map(({ key, gate, category }) => ({ key: key as Id<'finds'>, gate, category })) });
-      done.drafts += judged.length;
-    });
-    const batches = bySource(pairs).flatMap((rows) => Array.from({ length: Math.ceil(rows.length / PAIRS) }, (_, n) => rows.slice(n * PAIRS, (n + 1) * PAIRS)));
-    await each(batches, async (rows) => {
-      const read = (a: unknown) => readTwins(a, rows.length);
-      const said = await ask(ctx, 'duplicates', TWINS_PROMPT, twinsInput(rows.map((r) => r.pair)), TWINS_SCHEMA, { sourceId: rows[0].sourceId, ok: (a) => read(a).every(Boolean) }).catch(orNone);
-      const at = Date.now();
-      const got = await withRules(ctx, 'duplicates', read(said));
-      await ctx.runMutation(internal.judge.keep, { twins: rows.map((r, i) => ({ findId: r.findId, twin: { ...got[i], at } })) });
-      done.pairs += rows.length;
-    });
-    return done;
+  args: { now: v.optional(v.boolean()) },
+  handler: async (ctx, { now }): Promise<{ drafts: number; pairs: number }> => {
+    const { drafts, pairs }: Todo = await ctx.runQuery(internal.judge.todo, {});
+    const mine = { drafts: drafts.filter((d) => now || isSoon(d)), pairs: pairs.filter((p) => now || isSoon(p)) };
+    if (mine.drafts.length + mine.pairs.length < drafts.length + pairs.length) await ctx.scheduler.runAfter(0, internal.judge.rest, {});
+    return judgeAll(ctx, mine, plain(ctx));
   },
 });
+
+/** What can wait for a batch, one at a time: what comes up meanwhile is the next hour's. */
+export const rest = patient(
+  'judge:rest',
+  {},
+  () => 'judge',
+  async (ctx, _args, job) => {
+    const mine = await job.once('todo', async (): Promise<Todo> => {
+      const { drafts, pairs }: Todo = await ctx.runQuery(internal.judge.todo, {});
+      return { drafts: drafts.filter((d) => !isSoon(d)), pairs: pairs.filter((p) => !isSoon(p)) };
+    });
+    return judgeAll(ctx, mine, job);
+  },
+);
 
 // --- What the inbox shows ---
 

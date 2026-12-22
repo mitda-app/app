@@ -172,6 +172,7 @@ export const load = internalQuery({
     const lang = langOf((await ctx.db.get(n.userId))?.lang);
     return {
       ...copyOf(n, lang),
+      kind: n.kind,
       lang,
       url: urlOf(ctx, n),
       devices: await devicesOf(ctx, n.userId, 'default'),
@@ -225,7 +226,7 @@ export const deliver = internalAction({
       if (!n) return;
       await sendPush(ctx, n.devices, n.title, n.body, n.url);
       if (!n.email) return;
-      const { subject, mail } = noticeMail(n.title, n.body, `${env.SITE_URL}${n.url}`, n.lang);
+      const { subject, mail } = noticeMail(n.kind, n.title, n.body, `${env.SITE_URL}${n.url}`, n.lang);
       await mailTo(ctx, n.email, subject, mail, 2000, { standIn: true });
     } catch (e) {
       console.error('notify.deliver failed', e);
@@ -264,7 +265,7 @@ export const pushToUsers = internalAction({
         for (const p of people) {
           const { title, body, mail } = textIn(p.lang);
           if (!p.email || !mail) continue;
-          await mailTo(ctx, p.email, title, { lang: p.lang, preheader: body, title: mail.title, lines: mail.lines, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` }, after: mail.after, footer: mail.footer }, 2000, { standIn: true });
+          await mailTo(ctx, p.email, title, { ...mail, lang: p.lang, preheader: body, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` } }, 2000, { standIn: true });
         }
       } catch (e) {
         console.error('notify.pushToUsers failed', e);

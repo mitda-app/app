@@ -6,8 +6,9 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { announce } from './follows';
 import { audit, gateManager as gate, requireAdmin } from './lib/access';
-import { campaignDeal, checkCampaign, lookOf, placesMax } from './lib/campaign';
+import { campaignDeal, checkCampaign, full, LOW, lookOf, placesMax, shareOk } from './lib/campaign';
 import { dealPhase } from './lib/deals';
+import { notifyOrganizer, pushTo } from './lib/notify';
 import { counted } from './lib/redeem';
 import { CITY_TZ } from './lib/time';
 import { isToken, newToken } from './lib/token';
@@ -71,15 +72,49 @@ const terms = (c: Doc<'campaigns'>) => ({
   delivery: c.delivery,
 });
 
-/** The campaign's deal at a published place, live at once: once per place, and only while the rounds reach. */
+/** The share each venue was promised: the campaign's `perPlace`, or what we raised it to (`setShare`). */
+const caps = (deals: Doc<'deals'>[]) => deals.map((d) => d.cap?.count ?? 0);
+
+/** A push to every admin about one venue's round; it opens the campaign. */
+async function tellUs(ctx: MutationCtx, d: Doc<'deals'>, body: string) {
+  const admins = await ctx.db
+    .query('users')
+    .withIndex('by_admin', (q) => q.eq('isAdmin', true))
+    .take(50);
+  const place = await ctx.db.get(d.placeId);
+  await pushTo(ctx, admins.map((u) => u._id), 'admin', { title: d.brand?.name ?? d.title, body: `${place?.name ?? 'Place'}: ${body}` }, `/manage/admin/campaigns/${d.campaignId}`);
+}
+
+/**
+ * After a round was handed over (convex/redemptions.ts): `left` of the venue's share remain. At `LOW` the venue and we
+ * are told, so there is time to bring more; at none the deal ends, and the place shows its own deal again.
+ */
+export async function roundGiven(ctx: MutationCtx, d: Doc<'deals'>, left: number) {
+  if (left <= 0) {
+    await ctx.db.patch(d._id, { status: 'paused' });
+    await tellUs(ctx, d, 'alle Runden vergeben, die Runde ist beendet');
+  } else if (left === LOW) {
+    await tellUs(ctx, d, `noch ${LOW} Runden`);
+    const place = await ctx.db.get(d.placeId);
+    if (place?.organizerId) await notifyOrganizer(ctx, place.organizerId, { kind: 'campaign.low', target: d._id, targetKind: 'deal', title: d.brand?.name ?? d.title, detail: String(LOW) });
+  }
+}
+
+/** The goods are at the venue, or not (yet, any more). The round runs while they are there and rounds are left. */
+async function setThere(ctx: MutationCtx, d: Doc<'deals'>, there: boolean) {
+  const left = (d.cap?.count ?? 0) - (await given(ctx, d._id)).length;
+  await ctx.db.patch(d._id, { stockAt: there ? Date.now() : undefined, stockOutAt: undefined, status: there && left > 0 ? 'active' : 'paused', resumeAt: undefined });
+  if (there) await announce(ctx, 'deals', d._id);
+}
+
+/** The campaign's deal at a published place: once per place, and only while the rounds reach. */
 async function addPlace(ctx: MutationCtx, c: Doc<'campaigns'>, place: Doc<'places'>, weekdays: number[]) {
   if (place.status !== 'published') throw new ConvexError('bad place');
   const deals = await dealsOf(ctx, c._id);
   if (deals.some((d) => d.placeId === place._id)) throw new ConvexError('already joined');
-  if (deals.length >= placesMax(c)) throw new ConvexError('campaign full');
-  const dealId = await ctx.db.insert('deals', { ...campaignDeal(c, weekdays), placeId: place._id, campaignId: c._id, status: 'active' });
-  await announce(ctx, 'deals', dealId);
-  return dealId;
+  if (full(c, caps(deals))) throw new ConvexError('campaign full');
+  // Paused until the goods are there (`setThere`): nobody claims a round the bar can't pour yet.
+  return ctx.db.insert('deals', { ...campaignDeal(c, weekdays), placeId: place._id, campaignId: c._id, status: 'paused' });
 }
 
 /** We may still add a place: the campaign is past its draft (a draft's deal would be live before the campaign is) and not over. */
@@ -118,7 +153,7 @@ export const forPlace = query({
       all.map(async (c) => {
         const deals = await dealsOf(ctx, c._id);
         const joined = deals.some((d) => d.placeId === place._id);
-        const free = !joined && place.status === 'published' && deals.length < placesMax(c) && (await addable(ctx, c, place, now));
+        const free = !joined && place.status === 'published' && !full(c, caps(deals)) && (await addable(ctx, c, place, now));
         return joined || free ? { _id: c._id, look: lookOf(c), perk: c.perk, joined } : null;
       }),
     );
@@ -161,11 +196,13 @@ export const adminGet = query({
           validWeekdays: d.validWeekdays,
           status: d.status,
           stockAt: d.stockAt ?? null,
+          stockOutAt: d.stockOutAt ?? null,
+          share: d.cap?.count ?? c.perPlace,
           given: (await given(ctx, d._id)).length,
         };
       }),
     );
-    return { ...terms(c), line: c.line ?? null, status: c.status, rounds: c.rounds, placesMax: placesMax(c), reportToken: c.reportToken, joined };
+    return { ...terms(c), line: c.line ?? null, status: c.status, rounds: c.rounds, placesMax: placesMax(c), full: full(c, caps(deals)), reportToken: c.reportToken, joined };
   },
 });
 
@@ -180,7 +217,7 @@ export const uploadUrl = mutation({
 
 /**
  * Create a campaign (as a draft) or change one. A change reaches the deals of the venues that already joined: the
- * terms are the campaign's, only the nights are theirs.
+ * terms are the campaign's, only the nights and the share are theirs.
  */
 export const save = mutation({
   args: { id: v.optional(v.id('campaigns')), ...fields },
@@ -197,7 +234,8 @@ export const save = mutation({
       return campaignId;
     }
     await ctx.db.patch(old._id, doc);
-    for (const d of await dealsOf(ctx, old._id)) await ctx.db.patch(d._id, campaignDeal(doc, d.validWeekdays));
+    // A venue keeps the share it was promised (and a refill): a new `perPlace` is for the venues that join from now on.
+    for (const d of await dealsOf(ctx, old._id)) await ctx.db.patch(d._id, { ...campaignDeal(doc, d.validWeekdays), ...(d.cap && { cap: d.cap }) });
     await audit(ctx, { user, asAdmin: true }, 'campaign.update', { target: old._id, detail: doc.brand });
     return old._id;
   },
@@ -235,8 +273,29 @@ export const setStock = mutation({
     const user = await requireAdmin(ctx);
     const d = await ctx.db.get(dealId);
     if (!d?.campaignId) throw new ConvexError('not found');
-    await ctx.db.patch(dealId, { stockAt: done ? Date.now() : undefined });
+    await setThere(ctx, d, done);
     await audit(ctx, { user, asAdmin: true }, 'campaign.stock', { target: dealId, detail: done ? 'there' : 'open' });
+  },
+});
+
+/**
+ * A refill: one venue's share, raised (or lowered, to free rounds for others), inside the campaign's rounds. A venue
+ * that has nothing left to pour (reported gone, or all given) waits for the new goods: its round starts again when
+ * they are ticked as there.
+ */
+export const setShare = mutation({
+  args: { dealId: v.id('deals'), count: v.number() },
+  handler: async (ctx, { dealId, count }) => {
+    const user = await requireAdmin(ctx);
+    const d = await ctx.db.get(dealId);
+    const c = d?.campaignId && (await ctx.db.get(d.campaignId));
+    if (!d?.cap || !c) throw new ConvexError('not found');
+    const done = (await given(ctx, d._id)).length;
+    const others = (await dealsOf(ctx, c._id)).filter((x) => x._id !== d._id);
+    if (!shareOk(c, caps(others), done, count)) throw new ConvexError('bad limit');
+    const dry = d.stockOutAt !== undefined || done >= d.cap.count;
+    await ctx.db.patch(d._id, { cap: { count, period: 'ever' }, ...(dry && { stockAt: undefined, stockOutAt: undefined }) });
+    await audit(ctx, { user, asAdmin: true }, 'campaign.share', { target: dealId, detail: `${d.cap.count} → ${count}` });
   },
 });
 
@@ -268,13 +327,13 @@ export const offers = query({
           const deals = await dealsOf(ctx, c._id);
           const mine = deals.filter((d) => places.some((p) => p._id === d.placeId));
           const joined = await Promise.all(
-            mine.map(async (d) => ({ dealId: d._id, placeId: d.placeId, status: d.status, stockAt: d.stockAt ?? null, given: (await given(ctx, d._id)).length })),
+            mine.map(async (d) => ({ dealId: d._id, placeId: d.placeId, status: d.status, stockAt: d.stockAt ?? null, stockOutAt: d.stockOutAt ?? null, share: d.cap?.count ?? c.perPlace, given: (await given(ctx, d._id)).length })),
           );
           return {
             ...terms(c),
             joined,
             // Places of this venue that can still join: none once the rounds are promised to enough venues.
-            places: deals.length >= placesMax(c) ? [] : places.filter((p) => !mine.some((d) => d.placeId === p._id)).map((p) => ({ _id: p._id, name: p.name })),
+            places: full(c, caps(deals)) ? [] : places.filter((p) => !mine.some((d) => d.placeId === p._id)).map((p) => ({ _id: p._id, name: p.name })),
           };
         }),
     );
@@ -282,7 +341,7 @@ export const offers = query({
   },
 });
 
-/** Join a campaign with one place: makes the campaign's deal there, live at once (its content is ours, no review). */
+/** Join a campaign with one place: makes the campaign's deal there (its content is ours, no review). It runs once the goods are there. */
 export const join = mutation({
   args: { organizerId: v.string(), campaignId: v.id('campaigns'), placeId: v.string(), weekdays: v.array(v.number()) },
   handler: async (ctx, { organizerId, campaignId, placeId, weekdays }) => {
@@ -297,6 +356,29 @@ export const join = mutation({
     const dealId = await addPlace(ctx, c, place, weekdays);
     await audit(ctx, access, 'campaign.join', { organizerId: access.organizer._id, target: dealId, detail: c.brand });
     return dealId;
+  },
+});
+
+/**
+ * The venue says where the goods are. `there`: they arrived, the round starts. Not `there`: they are gone before the
+ * rounds were (broken, poured past the app, delivered short), so the round ends at once and we are told.
+ */
+export const stock = mutation({
+  args: { organizerId: v.string(), dealId: v.string(), there: v.boolean() },
+  handler: async (ctx, { organizerId, dealId, there }) => {
+    const access = await gate(ctx, organizerId);
+    const id = ctx.db.normalizeId('deals', dealId);
+    const d = id && (await ctx.db.get(id));
+    const place = d && (await ctx.db.get(d.placeId));
+    if (!d?.campaignId || place?.organizerId !== access.organizer._id) throw new ConvexError('not found');
+    const isThere = d.stockAt !== undefined && d.stockOutAt === undefined;
+    if (there === isThere) return;
+    if (there) await setThere(ctx, d, true);
+    else {
+      await ctx.db.patch(d._id, { stockOutAt: Date.now(), status: 'paused', resumeAt: undefined });
+      await tellUs(ctx, d, `Ware ist alle (${(await given(ctx, d._id)).length} von ${d.cap?.count ?? 0} Runden vergeben)`);
+    }
+    await audit(ctx, access, 'campaign.stock', { organizerId: access.organizer._id, target: d._id, detail: there ? 'there' : 'out' });
   },
 });
 

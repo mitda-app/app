@@ -13,7 +13,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { queryClock } from '@/utils/clock';
 
-import { laneOf, without, type ViewLane } from './logic';
+import { flagOf, laneOf, without, type ViewLane } from './logic';
 
 export type Inbox = FunctionReturnType<typeof api.inbox.list>;
 type Served = Inbox['entries'][number];
@@ -67,7 +67,7 @@ const CLOCK_STEP = 10 * MIN;
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const now = queryClock(useNow(), CLOCK_STEP);
   // `pages`: the link pages to look at too (this build has their card). The last list stays while the clock moves on.
-  const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true }));
+  const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true, flags: true }));
   const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
   const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
   const unsorted = useQuery(api.judge.unsorted, finds ? {} : 'skip');
@@ -93,7 +93,7 @@ export const datesOf = (e: Entry) => (e.kind === 'event' && 'dates' in e.card ? 
 
 /** What "Alle von … freigeben" would approve of this venue: its waiting events (each date one), deals and series. */
 export const waitingFrom = (all: Entry[], organizerId: string) =>
-  all.filter((x) => x.lane === 'review' && x.venue?.id === organizerId && (x.kind === 'event' || x.kind === 'deal' || x.kind === 'series')).reduce((n, x) => n + Math.max(1, datesOf(x).length), 0);
+  all.filter((x) => x.lane === 'review' && x.venue?.id === organizerId && (x.kind === 'event' || x.kind === 'deal' || x.kind === 'series') && !flagOf(x)).reduce((n, x) => n + Math.max(1, datesOf(x).length), 0);
 
 /** Whose entry it is, for the `venue` filter: the venue it belongs to (a conversation's too). */
 export const venueOf = (e: Entry) => e.venue?.id ?? (e.kind === 'thread' ? e.card.organizerId : null);
@@ -142,10 +142,13 @@ export function useDecisions() {
     awareness: useMutation(api.awareness.review).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id, 'awareness'))),
     approveAll: useMutation(api.admin.approveAllFrom).withOptimisticUpdate((s, { organizerId }) =>
       // Name/address changes stay: the server doesn't bulk-approve identity checks.
-      drop(s, (e) => e.lane === 'review' && e.venue?.id === organizerId && (e.kind === 'event' || e.kind === 'deal' || e.kind === 'series')),
+      drop(s, (e) => e.lane === 'review' && e.venue?.id === organizerId && (e.kind === 'event' || e.kind === 'deal' || e.kind === 'series') && !flagOf(e)), // a flagged one stays: it is decided on its own card
     ),
     seen: useMutation(api.inbox.seen).withOptimisticUpdate((s, a) => dropKey(s, claimKey('look', a.id))),
-    pull: useMutation(api.inbox.pull).withOptimisticUpdate((s, a) => dropKey(s, claimKey('look', a.id))),
+    pull: useMutation(api.inbox.pull).withOptimisticUpdate((s, a) => drop(s, (e) => e.key === claimKey('look', a.id) || (e.kind === 'moderation' && e.card.part === 'text' && e.card.targetId === a.id))),
+    // A Place's live text or picture the KI flagged (convex/moderation.ts); its text comes out with `pull`.
+    pass: useMutation(api.moderation.pass).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id))),
+    dropPicture: useMutation(api.moderation.dropPicture).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id))),
     // A Place's link page (convex/placePage.ts): "Gesehen" clears the card; taking one thing off leaves it open.
     pageSeen: useMutation(api.placePage.seen).withOptimisticUpdate((s, a) => dropKey(s, claimKey('look', a.placeId, 'page'))),
     pageTake: useMutation(api.placePage.take),

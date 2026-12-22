@@ -6,18 +6,20 @@ import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalAction, internalMutation, internalQuery, type MutationCtx } from './_generated/server';
+import { internalMutation, internalQuery, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
-import { ask, metered, nextDay } from './ai';
+import { ask, nextDay } from './ai';
+import { patient } from './batch';
 import { readCinema } from './cinema';
 import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { gateFacts } from './judge';
+import { settle, soon } from './lib/batch';
 import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
 import { PLACE_CATEGORIES } from './lib/categories';
-import { MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
+import { isLater, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
 import { saidParts, titleIs } from './lib/subtitle';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
@@ -74,9 +76,10 @@ export const tick = internalMutation({
   },
 });
 
+type SourceRead = (Doc<'sources'> & { city: { lat: number; lng: number } }) | null;
 export const source = internalQuery({
   args: { sourceId: v.id('sources') },
-  handler: async (ctx, { sourceId }) => {
+  handler: async (ctx, { sourceId }): Promise<SourceRead> => {
     const s = await ctx.db.get(sourceId);
     const city = s && (await ctx.db.get(s.cityId));
     return s && city ? { ...s, city: { lat: city.lat, lng: city.lng } } : null;
@@ -181,13 +184,19 @@ async function overpass(city: { lat: number; lng: number }): Promise<Spot[]> {
 
 // --- One read ---
 
-/** Reads one source and hands over what it lists. `force`: also when the page's text did not change. */
-export const read = internalAction({
-  args: { sourceId: v.id('sources'), force: v.optional(v.boolean()) },
-  handler: async (ctx, { sourceId, force }) => {
-    const s = await ctx.runQuery(internal.finder.source, { sourceId });
-    if (!s) return;
-    const at = Date.now();
+/**
+ * Reads one source and hands over what it lists. `force`: also when the page's text did not change, and at once (someone
+ * pressed a button); else what it asks the model may wait for a batch (convex/batch.ts), and the hourly reads in between do nothing.
+ */
+export const read = patient(
+  'finder:read',
+  { sourceId: v.id('sources'), force: v.optional(v.boolean()) },
+  ({ sourceId, force }) => (force ? null : `read:${sourceId}`),
+  async (ctx, { sourceId, force }, job): Promise<void> => {
+    const s: SourceRead = await ctx.runQuery(internal.finder.source, { sourceId });
+    const at = await job.once('at', async () => Date.now());
+    // Deleted, switched off, or read well by someone else while this one waited: its page is the older one.
+    if (!s || (job.resumed && (!s.active || (s.okAt ?? 0) > at))) return;
     await ctx.runMutation(internal.finder.working, { sourceId, step: 'read' });
     try {
       if (s.kind === 'osm') {
@@ -201,19 +210,21 @@ export const read = internalAction({
       // An Instagram account (lib/instagram.ts): its latest posts become the page. The pictures are only read when a
       // post or a caption is new, so an unchanged account costs one call to Meta and none to the model.
       const handle = instagramHandle(s.url ?? '');
-      const memory: Memory = await ctx.runQuery(internal.ai.recall, { task: 'listing', sourceId, placeId: s.placeId });
-      const meter = metered(ctx);
+      const { meter, once } = job;
+      const memory: Memory = await once('memory', () => ctx.runQuery(internal.ai.recall, { task: 'listing', sourceId, placeId: s.placeId }));
       // The rules "Weglassen: …"; `s.notes` and `s.skip` are empty once `ai.moveNotes` ran, and hold until then.
       const leave = [...(memory.skip ?? []), ...(s.skip ?? [])];
       let got: { body: string | null; url: string; seen?: string };
       if (handle) {
-        const posts = await instagramPosts(handle, at);
+        const posts = await once('posts', () => instagramPosts(handle, at));
         const seen = await sha(`ig1:${s.notes ?? ''}|${leave.join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}${memory.key}`);
         if (seen === s.hash && !force) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
-        got = { body: postsHtml(posts, await Promise.all(posts.map((p) => flyerText(p.images, meter)))), url: s.url ?? '', seen };
+        got = { body: postsHtml(posts, await settle(posts.map((p) => flyerText(p.images, meter)))), url: s.url ?? '', seen };
       } else {
-        const fetched = await page(s.url ?? '');
-        got = { body: await htmlOf(fetched.res), url: fetched.url };
+        got = await once('page', async () => {
+          const fetched = await page(s.url ?? '');
+          return { body: await htmlOf(fetched.res), url: fetched.url };
+        });
       }
       const body = got.body;
       if (body === null) throw new Error('unreachable');
@@ -233,15 +244,19 @@ export const read = internalAction({
       const listed = wanted.filter((f) => !taken.includes(f)).map((f) => f.key).slice(0, 2000);
       // Before anything goes live: is it one public event, is its date plausible, is its category sure (convex/judge.ts).
       // A post's words are Meta's and not kept (lib/instagram.ts), so the gate, which quotes, does not see them.
-      const judged = await gateFacts(ctx, s, taken, handle ? '' : read.text || (reader === 'jsonld' ? pageText(body) : ''));
-      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, judged, reader, hash, dropped, later: wanted.length - upcoming.length, listed, siteImage, at });
+      const judged = await gateFacts(ctx, s, taken, handle ? '' : read.text || (reader === 'jsonld' ? pageText(body) : ''), job, at);
+      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, judged, reader, hash, dropped, later: wanted.length - upcoming.length, listed, siteImage, at, now: force });
     } catch (e) {
+      if (isLater(e)) {
+        await ctx.runMutation(internal.finder.working, { sourceId }); // nothing is being read while it waits
+        throw e;
+      }
       console.warn(`finder: ${s.name} failed`, e);
       const { code, detail } = errorParts(e);
       await ctx.runMutation(internal.finder.failed, { sourceId, error: code, detail, at });
     }
   },
-});
+);
 
 /**
  * Once per found event: what its listing left out. The event's own page (`url`, when the source links one) is read by
@@ -249,14 +264,18 @@ export const read = internalAction({
  * a page gets only that judgement. Nothing here overwrites a field the event already has (`setDetail`).
  * `not`: the listing page's preview picture, which is the site's and not this event's. `summarize`: a new draft without
  * a description: the model also sums the page up in its own words (code-read listings bring no summary of their own).
+ * An event tonight or tomorrow, and a second try, do not wait for a batch.
  */
-export const detail = internalAction({
-  args: { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), summarize: v.optional(v.boolean()), split: v.optional(v.boolean()), attempt: v.optional(v.number()) },
-  handler: async (ctx, { eventId, title, startsAt, url, creator, not, summarize, split, attempt = 0 }) => {
+export const detail = patient(
+  'finder:detail',
+  { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), summarize: v.optional(v.boolean()), split: v.optional(v.boolean()), attempt: v.optional(v.number()) },
+  ({ eventId, startsAt, url = '', attempt }) => (attempt || soon(startsAt) ? null : `detail:${eventId}:${url}`),
+  async (ctx, { eventId, title, startsAt, url, creator, not, summarize, split, attempt = 0 }, job): Promise<void> => {
     // An Instagram post is no page of its own for us: its picture is not ours to take (Meta's terms), and guests get a login wall.
-    const got = url && !isInstagram(url) ? await fetchChecked(url, BROWSER) : null;
-    const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
-    const base = got?.url ?? url ?? '';
+    const { html, base } = await job.once('page', async () => {
+      const got = url && !isInstagram(url) ? await fetchChecked(url, BROWSER) : null;
+      return { html: got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null, base: got?.url ?? url ?? '' };
+    });
     const day = localDate(startsAt, CITY_TZ);
     // The page's own structured data names the event best: the one of that day, or the only one.
     const lds = html ? jsonLdEvents(html, CITY_TZ) : [];
@@ -279,11 +298,12 @@ export const detail = internalAction({
           const c = detailFacts(d, text, markup, base);
           return !markup || ![d.ticketUrl && !c.ticketUrl, d.image && !c.image, d.free && !c.isFree, d.ageMin != null && c.ageMin === undefined, (d.priceMin ?? d.priceMax) != null && c.priceMin === undefined && !c.isFree].some(Boolean);
         };
-        const raw = await ask<Detail>(ctx, 'detail', [DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema, { ok, eventId });
+        const raw = await ask<Detail>(ctx, 'detail', [DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema, { ok, eventId, job });
         said = detailFacts(raw, text, markup, base);
         if (split) parts = saidParts(title, raw.name, raw.subtitle);
         asked = true;
       } catch (e) {
+        if (isLater(e)) throw e;
         busy = /ai (429|5\d\d)/.test(String(e));
         paused = isPaused(e);
         console.warn(`finder: detail of "${title}" failed`, e);
@@ -311,7 +331,7 @@ export const detail = internalAction({
     if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { ...again, attempt: attempt + 1 });
     if (paused && startsAt > nextDay()) await ctx.scheduler.runAt(nextDay(), internal.finder.detail, { ...again, attempt });
   },
-});
+);
 
 const by = (page: boolean) => (page ? 'source' : 'ai');
 
@@ -359,7 +379,7 @@ export const setDetail = internalMutation({
     };
     if (Object.keys(patch).length + Object.keys(origins).length === 0) return;
     await ctx.db.patch(eventId, { ...patch, ...(Object.keys(origins).length > 0 && { origins: { ...e.origins, ...origins } }) });
-    if ('description' in patch) await translateLater(ctx, eventId);
+    if ('description' in patch) await translateLater(ctx, eventId, false);
     if ('imageUrl' in patch) await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
   },
 });
@@ -369,11 +389,16 @@ export const setDetail = internalMutation({
  * page where it lists its events, which becomes a source of its own. A site that cannot be read is not asked again.
  * A busy model fails the read: the next OpenStreetMap run asks again.
  */
-export const website = internalAction({
-  args: { placeId: v.id('places'), name: v.string(), url: v.string() },
-  handler: async (ctx, { placeId, name, url }) => {
-    const got = await fetchChecked(url, BROWSER).catch(() => null);
-    const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
+export const website = patient(
+  'finder:website',
+  { placeId: v.id('places'), name: v.string(), url: v.string() },
+  ({ placeId }) => `site:${placeId}`,
+  async (ctx, { placeId, name, url }, job): Promise<void> => {
+    const got = await job.once('page', async () => {
+      const r = await fetchChecked(url, BROWSER).catch(() => null);
+      return r && { url: r.url, html: r.res.ok && (r.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(r.res) : null };
+    });
+    const html = got?.html;
     if (!got || !html) return void (await ctx.runMutation(internal.finder.setWebsite, { placeId, url }));
     let asked = false; // the model answered: hours it left out are its own "none", not a failed read
     const preview = readPreview(html, got.url).image;
@@ -382,12 +407,12 @@ export const website = internalAction({
     let said: ReturnType<typeof websiteFacts> = {};
     let kind: string | undefined;
     try {
-      const raw = await ask<{ openingHours?: string; eventsUrl?: string; kind?: string }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId });
+      const raw = await ask<{ openingHours?: string; eventsUrl?: string; kind?: string }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
       said = websiteFacts(raw, text, markup, got.url);
       kind = PLACE_KINDS.find((k) => k === raw.kind);
       asked = true;
     } catch (e) {
-      if (/ai (429|5\d\d)/.test(String(e)) || isPaused(e)) throw e;
+      if (/ai (429|5\d\d)/.test(String(e)) || isPaused(e) || isLater(e)) throw e;
       console.warn(`finder: website of "${name}" not read by the model`, e);
     }
     // A source only for a page that really lists events: it is read every hour from then on.
@@ -398,7 +423,7 @@ export const website = internalAction({
     }
     await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl, kind, asked });
   },
-});
+);
 
 /** What `website` found, into the place's gaps only; the events page becomes a source unless the place or the page has one. */
 export const setWebsite = internalMutation({
@@ -437,7 +462,7 @@ export const unchanged = internalMutation({
   args: { sourceId: v.id('sources'), at: v.number() },
   handler: async (ctx, { sourceId, at }) => {
     const s = await ctx.db.get(sourceId);
-    if (s) await readOk(ctx, s, { checkedAt: at });
+    if (s && !((s.okAt ?? 0) > at)) await readOk(ctx, s, { checkedAt: at });
   },
 });
 
@@ -484,10 +509,10 @@ export const working = internalMutation({
 });
 
 export const ingest = internalMutation({
-  args: { sourceId: v.id('sources'), facts: v.array(factV), judged: v.optional(v.array(v.object({ key: v.string(), gate: gateV, category: v.optional(guessV) }))), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number() },
-  handler: async (ctx, { sourceId, facts, judged, reader, hash, dropped, later, listed, siteImage, at }) => {
+  args: { sourceId: v.id('sources'), facts: v.array(factV), judged: v.optional(v.array(v.object({ key: v.string(), gate: gateV, category: v.optional(guessV) }))), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number(), now: v.optional(v.boolean()) },
+  handler: async (ctx, { sourceId, facts, judged, reader, hash, dropped, later, listed, siteImage, at, now }) => {
     const s = await ctx.db.get(sourceId);
-    if (!s) return;
+    if (!s || (s.okAt ?? 0) > at) return; // a newer page was taken in meanwhile: this one would undo it
     if (facts.length === 0 && (s.count ?? 0) > 0) {
       // Everything it lists lies beyond the window: a good read, with the last count kept so a page that really breaks
       // later is still told apart from an empty one.
@@ -499,7 +524,7 @@ export const ingest = internalMutation({
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
     let [asked, urgent, published] = [0, 0, 0];
     // One object for the whole read: takeFact counts the detail reads it schedules on it, and collects its new events.
-    const source = { ...s, siteImage, reader, fresh: [] as { table: 'events'; id: Id<'events'> }[] };
+    const source = { ...s, siteImage, reader, now, fresh: [] as { table: 'events'; id: Id<'events'> }[] };
     if (siteImage !== s.siteImage) await ctx.db.patch(sourceId, { siteImage });
     const words = new Map(judged?.map(({ key, ...word }) => [key, word]));
     for (const f of facts) {
@@ -512,7 +537,7 @@ export const ingest = internalMutation({
     const gone = facts.length > 0 ? await markGone(ctx, s, at, listed) : { gone: 0, urgent: 0 };
     await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
     const n = asked + gone.gone;
-    if (asked > 0) await ctx.scheduler.runAfter(0, internal.judge.run, {}); // the pairs it asked about, and what the gate did not see
+    if (asked > 0) await ctx.scheduler.runAfter(0, internal.judge.run, { now }); // the pairs it asked about, and what the gate did not see
     if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);
     if (published > 0) console.log(`finder: ${s.name} published ${published} on its own`);
   },

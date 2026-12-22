@@ -93,6 +93,16 @@ type Campaign = Omit<CampaignInput, 'line'> & { line?: string; logoUrl?: string 
 /** How many venues the rounds are enough for: joining stops there, so the total is never given out twice. */
 export const placesMax = (c: { rounds: number; perPlace: number }) => Math.floor(c.rounds / c.perPlace);
 
+/** A venue with this few rounds left is told, and so are we: time to bring more or to let it end. */
+export const LOW = 5;
+
+/** No room for one more venue: the shares promised so far (`caps`, one per venue) leave less than a share. */
+export const full = (c: { rounds: number; perPlace: number }, caps: number[]) => c.rounds - caps.reduce((a, b) => a + b, 0) < c.perPlace;
+
+/** A venue's new share is fine: above what it gave out already, and with the `others` inside the campaign's rounds. */
+export const shareOk = (c: { rounds: number }, others: number[], given: number, count: number) =>
+  Number.isSafeInteger(count) && count > given && full({ rounds: c.rounds, perPlace: count }, others) === false;
+
 /** The brand's look as a deal carries it. */
 export const lookOf = (c: Pick<Campaign, 'brand' | 'color' | 'onColor' | 'accent' | 'logoUrl' | 'line'>) => ({
   name: c.brand,

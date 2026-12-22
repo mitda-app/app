@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { brandSurface, control, space } from '@/constants/theme';
+import { brandSurface, control, siteStory, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { DEFAULT_CITY } from '@/hooks/use-city';
 import { t } from '@/i18n';
@@ -14,30 +14,27 @@ import { queryClock } from '@/utils/clock';
 import { track } from '@/utils/funnel';
 
 import { Board } from './board';
-import { CityPhoto } from './city';
-import { Features } from './features';
 import { ListsBand } from './guides';
 import { Hero } from './hero';
-import { PhoneStory } from './phone';
 import { Picks } from './picks';
-import { FindScreen, GoScreen, VoteScreen } from './screens';
-import { Band, Closing, Faq, onInk, P, Pitch, SiteHero, SiteLink, SitePage } from './shell';
+import { Band, Faq, onInk, Pitch, SiteHero, SiteLink, SitePage } from './shell';
 import { JoinBar } from './join-bar';
-import { Waitlist } from './waitlist';
+import { HelloEnd, HelloStory } from './story/hello';
 import { EmptyTuesday } from './week';
 
 // The marketing site is Chemnitz's.
 const CITY = DEFAULT_CITY;
 // The way into the feed: after launch, and always in the app, whose visitor has it already (no waitlist, no "soon").
-const open = launched || process.env.EXPO_OS !== 'web';
+const web = process.env.EXPO_OS === 'web';
+const open = launched || !web;
 
 /**
  * The start page (/hello, docs/tech/SITE.md): what a browser that has never been in the feed gets at mitda.de/.
  * One job: answer "what is this?" and get the visitor into the feed. Its proof is the feed itself: every objection in
  * the hero, every row of the board and every card is a real event, because there are no user numbers to show and we
- * never invent any. One query (the week from now, in time order) feeds all of it.
+ * never invent any. One query (the week from now, in time order) feeds the board and the picks.
  * Before launch (no store link yet) it shows no live data and never links into the app: no query, no board, no picks,
- * the phone shows category stand-ins, and the action is the waitlist.
+ * and the action is the waitlist. What stands between (story/hello.web.tsx) names no real event and stays the same.
  */
 export function Start() {
   const router = useRouter();
@@ -51,11 +48,10 @@ export function Start() {
     track('startGo');
     router.replace('/');
   };
-  const items = week ?? [];
   const venueTitle = t('site.venueBand.title').split('\n');
 
   return (
-    <SitePage curtain top="canvas" overlay={open ? null : <JoinBar top="join-top" bottom="join" />}>
+    <SitePage curtain top="canvas" foot={web ? { tone: 'paper', ground: brandSurface.flamingo } : undefined} overlay={open ? null : <JoinBar top="join-top" bottom="join" />}>
       <Hero onGo={open ? go : undefined} />
       {launched ? (
         <>
@@ -63,27 +59,16 @@ export function Start() {
           <ListsBand lists={lists} />
           <Picks week={week} age={age} />
         </>
-      ) : (
-        <Features />
-      )}
-
-      <Band tone="soft">
-        <Pitch>{t('site.how.title')}</Pitch>
-        <PhoneStory
-          steps={[
-            { title: t('site.how.find'), body: t('site.how.findBody'), family: 'blue', screen: <FindScreen items={items} /> },
-            { title: t('site.how.vote'), body: t('site.how.voteBody'), family: 'yellow', screen: <VoteScreen items={items} /> },
-            { title: t('site.how.go'), body: t('site.how.goBody'), family: 'green', screen: <GoScreen items={items} /> },
-          ]}
-        />
-      </Band>
+      ) : null}
+      <HelloStory />
 
       <Band>
         <Pitch>{t('site.but.title')}</Pitch>
         <Faq
           rows={[
             ...(open ? [] : (['when'] as const)),
-            ...(['sub', 'app', 'account', 'data', 'city'] as const),
+            // The money and the data are among the reasons on the web (story/hello.web.tsx).
+            ...(web ? (['app', 'account', 'city'] as const) : (['sub', 'app', 'account', 'data', 'city'] as const)),
             'venue' as const,
           ].map((k) => ({
             q: t(`site.but.${k}.q`),
@@ -94,6 +79,8 @@ export function Start() {
         />
       </Band>
 
+      {/* A sheet over the questions, like the story's (story/css.ts). */}
+      <View style={web ? { marginTop: -siteStory.sheet, borderTopLeftRadius: siteStory.sheet, borderTopRightRadius: siteStory.sheet, overflow: 'hidden', paddingBottom: siteStory.sheet, backgroundColor: brandSurface.ink } : null}>
       <SiteHero tone="ink" hero={false} eyebrow={t('site.venueBand.eyebrow')} art={<EmptyTuesday />}>
         {/* The empty evening pale, the groups in flamingo, as on /for-places. */}
         <Pitch color={onInk.fg}>
@@ -107,18 +94,9 @@ export function Start() {
           <SiteLink href="/for-places" label={t('site.venueBand.link')} color={onInk.fg} chevron />
         </View>
       </SiteHero>
+      </View>
 
-      <Band tone="soft">
-        <CityPhoto>
-          <Pitch color={onInk.fg}>{t('site.why.title')}</Pitch>
-        </CityPhoto>
-        <P lead>{t('site.why.body')}</P>
-        <SiteLink href="/about" label={t('site.why.link')} chevron />
-      </Band>
-
-      <Closing hand title={t('site.closing.title')} body={open ? undefined : t('site.wait.soon')} cta={t('site.closing.cta')} onPress={open ? go : undefined}>
-        <Waitlist center id="join" />
-      </Closing>
+      <HelloEnd onGo={open ? go : undefined} />
     </SitePage>
   );
 }

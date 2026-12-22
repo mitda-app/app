@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { OnSoft } from '@/components/themed-text';
@@ -5,11 +6,14 @@ import { brandSurface, categoryColors, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 import { weekdayName } from '@/utils/format';
 
+import { linkName } from '../ask-note';
 import { JoinBar, jumpTo } from '../join-bar';
 import { Band, CONTACT, SiteLink, SitePage } from '../shell';
 import { VenueCost } from '../venue-cost';
 import { VenueSearch } from '../venue-search';
 import { Product, TableTop, vars } from './art';
+import { Ending } from './mark.web';
+import { Push, Rows, Why } from './why.web';
 import { art, FEED, Film, Friend, Hero, Line, Marked, Opening, Phone, Questions, shot, Story } from './kit.web';
 
 const k = (key: string, v?: object) => t(`partners.places.${key}`, v);
@@ -50,8 +54,9 @@ const TABLES = [
  * one action is that name, which leads to /for-places/start (venue-start.tsx).
  */
 export function Places() {
-  const [picked, setPicked] = useState(TUESDAY);
-  const [name, setName] = useState('');
+  const link = useLocalSearchParams<{ place?: string; day?: string }>(); // a link we sent ("Personal links")
+  const [picked, setPicked] = useState(DAYS.find((d) => d === Number(link.day)) ?? TUESDAY);
+  const [name, setName] = useState(linkName(link.place));
   const day = weekdayName(picked, 'long');
   const place = name.trim() || k('yours');
   const groups = GROUPS.map((n, i) => (i + 1 === picked ? FILLED : n));
@@ -81,7 +86,7 @@ export function Places() {
               {k('lead')}
             </p>
             <div className="act late" style={vars({ '--d': '.62s' })}>
-              <VenueSearch tone="paper" name={name} onName={setName} bare />
+              <VenueSearch tone="paper" name={name} onName={setName} day={picked} bare />
             </div>
             <div className="week late" role="group" aria-label={k('pick')} style={vars({ '--d': '.74s' })}>
               <p className="ask">{k('pick')}</p>
@@ -268,6 +273,56 @@ export function Places() {
           ]}
         />
 
+        <Why
+          base="partners.places.why"
+          cards={[
+            {
+              key: 'four',
+              ground: categoryColors.yellow.soft,
+              art: (
+                <svg className="glasses" viewBox="0 0 520 170">
+                  {[0, 1, 2, 3].map((i) => (
+                    <g key={i} style={vars({ '--i': i })}>
+                      <path d={`M${96 + i * 128} 6l-22 62`} stroke={brandSurface.ink} strokeWidth="8" strokeLinecap="round" />
+                      <path d={`M${20 + i * 128} 34h96l-12 124q-1 10-11 10h-50q-10 0-11-10z`} fill={brandSurface.onBlue} />
+                      <path d={`M${24 + i * 128} 70h88l-8 88q-1 10-11 10h-50q-10 0-11-10z`} fill={siteStory.kinds[i % 3].strong} />
+                    </g>
+                  ))}
+                </svg>
+              ),
+            },
+            {
+              key: 'full',
+              ground: categoryColors.pink.soft,
+              art: (
+                <svg className="pane" viewBox="0 0 520 190">
+                  <rect x="8" y="8" width="330" height="190" rx="26" fill={brandSurface.ink} />
+                  <rect x="24" y="24" width="298" height="190" rx="14" fill={siteStory.art.cap} />
+                  {[66, 124, 182, 240].map((x) => (
+                    <circle key={x} cx={x + 20} cy="152" r="25" fill={brandSurface.ink} />
+                  ))}
+                  {[392, 462].map((x, i) => (
+                    <circle key={x} className="come" cx={x} cy="152" r="25" fill={brandSurface.plum} style={vars({ '--i': i })} />
+                  ))}
+                </svg>
+              ),
+            },
+            {
+              key: 'found',
+              ground: categoryColors.green.soft,
+              art: (
+                <Rows
+                  rows={[
+                    [k('why.first'), k('why.firstV')],
+                    [k('mock.tier4'), '4+'],
+                  ]}
+                />
+              ),
+            },
+            { key: 'again', ground: categoryColors.blue.soft, art: <Push from={place} text={k('why.push')} /> },
+          ]}
+        />
+
         <section className="cost sheet canvas">
           <Band>
             <VenueCost onJoin={() => jumpTo('join')} />
@@ -290,30 +345,18 @@ export function Places() {
 
         <Questions base="partners.places.faq" keys={['bound', 'staff', 'bargain', 'age', 'plain']} links={{ bound: { href: '/legal/partners', label: k('terms') } }} />
 
-        <section id="join" className="end sheet flam front-end">
+        <Ending id="join" className="flam">
           <h2 className="lines">{k('end')}</h2>
           <p className="p">{k('endBody')}</p>
           <div className="act">
             <OnSoft.Provider value>
-              <VenueSearch tone="paper" center name={name} onName={setName} />
+              <VenueSearch tone="paper" center name={name} onName={setName} day={picked} />
             </OnSoft.Provider>
           </div>
           <OnSoft.Provider value>
             <SiteLink href={`mailto:${CONTACT}`} label={t('site.venues.mail')} chevron />
           </OnSoft.Provider>
-          {/* Their own shop front, its lights going on as the page ends. */}
-          <div className="front" aria-hidden="true">
-            <div className="fascia U">{place}</div>
-            <div className="awning" />
-            <div className="wall">
-              <i />
-              <i />
-              <span />
-              <i />
-              <i />
-            </div>
-          </div>
-        </section>
+        </Ending>
       </Story>
     </SitePage>
   );

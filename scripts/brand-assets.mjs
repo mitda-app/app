@@ -114,7 +114,21 @@ for (const [name, glyph] of [['surprise', 'casino'], ['plans', 'waving_hand'], [
 
 // Mail (convex/lib/mail.ts): Gmail and Outlook drop SVG, so the header wordmark is a PNG served from the site.
 mkdirSync('public/mail', { recursive: true });
-png(src('mitda-wordmark'), 'public/mail/wordmark.png', 360);
+png(src('mitda-wordmark'), 'public/mail/wordmark.png', 360); // mails sent before 1.94.2 still load it
+// On a rounded tile of the poster's flamingo: unseen on the poster, readable where a client's dark mode recolours it.
+const [, ww, wh] = src('mitda-wordmark').match(/viewBox="0 0 (\d+) (\d+)"/);
+const wordH = (88 * wh) / ww;
+png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 40"><rect width="104" height="40" rx="12" fill="${FLAMINGO}"/><svg x="8" y="${(40 - wordH) / 2}" width="88" height="${wordH}" viewBox="0 0 ${ww} ${wh}">${inner(src('mitda-wordmark'))}</svg></svg>`, 'public/mail/wordmark-tile.png', 312);
+// The poster's pictures (`ART` in lib/mail.ts), 112 px at 2x: the app's illustrations, each on one square.
+const illustration = (file) => `data:image/png;base64,${readFileSync(`${img}/illustrations/${file}.png`).toString('base64')}`;
+const art = {
+  clock: illustration('clock'), bottle: illustration('message-bottle'), shop: illustration('brick-shop'),
+  blob: illustration('cheering-blob'), friend: illustration('mushroom-buddy'), map: illustration('treasure-map'),
+};
+for (const [name, href] of Object.entries(art))
+  png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112"><image x="4" y="4" width="104" height="104" preserveAspectRatio="xMaxYMid meet" href="${href}"/></svg>`, `public/mail/art-${name}.png`, 224);
+// The mails' fonts (public/mail/*.woff) are Latin subsets of the @expo-google-fonts files, made once with fonttools:
+//   pyftsubset <file>.ttf --flavor=woff --unicodes=U+20-7E,U+A0-FF,U+1E9E,U+2013-201E,U+2026,U+203A,U+20AC --output-file=<name>.woff
 
 // Platform logos (convex/lib/socials.ts): black for the app, which tints them (SocialLogo). Outlines from Simple Icons
 // (CC0), one path on 24×24. Our own two (convex/lib/profiles.ts) also in the mails' muted grey, as a mail cannot tint.

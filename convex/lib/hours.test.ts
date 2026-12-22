@@ -82,6 +82,19 @@ test('openRank: open, then opening later today, then unknown, then closed', () =
   assert.equal(openRank(bar, at(29, 12)), 3); // Sunday: closed
 });
 
+test('openRank: open, but closed before it is of use, comes after what opens later', () => {
+  const daily = (...ranges: ReturnType<typeof r>[]): Hours => ({ week: Array.from({ length: 7 }, () => ranges) });
+  const cafe = daily(r(9, 16));
+  assert.equal(openRank(cafe, at(27, 11)), 0); // in the morning a café is a fine tip
+  assert.equal(openRank(cafe, at(27, 14)), 1.5);
+  assert.equal(openRank(daily(r(9, 18)), at(27, 15)), 1.5);
+  assert.equal(openRank(daily(r(9, 19)), at(27, 15)), 0);
+  assert.equal(openRank(daily(r(11, 15), r(18, 23)), at(27, 14)), 1); // opens again tonight
+  assert.equal(openRank(daily(r(18, 23)), at(27, 21, 59)), 0);
+  assert.equal(openRank(daily(r(18, 23)), at(27, 22)), 1.5);
+  assert.equal(openRank(daily(r(0, 0)), at(27, 23, 30)), 0); // never closes
+});
+
 test('a public holiday nobody entered hours for: the week is no answer', () => {
   // 2026-11-18 is Buß- und Bettag, a Wednesday.
   assert.equal(unconfirmed(bar, at(18, 19)), true);

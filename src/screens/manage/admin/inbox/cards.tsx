@@ -27,7 +27,7 @@ import { avatar, colors, radius, selectFade, space, unfitOpacity } from '@/const
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatDay, formatDayDate, formatDayMonth, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
+import { formatDate, formatDay, formatDayMonth, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
 import { formatEuro } from '@/utils/money';
 
 import { EventTile } from '../../facts/event';
@@ -42,7 +42,8 @@ import { ThreadView, useThreadPages } from '../../thread/view';
 import type { ThreadAbout, ThreadTarget } from '../thread';
 import { datesOf, setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
 import { Ask, FoundPlace } from './finds';
-import { CategoryCard, FoundEvent, RepairCard } from './judged';
+import { FlaggedText, GatheringCard, ModerationCard } from './flagged';
+import { Blocks, CategoryCard, FoundEvent, RepairCard } from './judged';
 import { category, Cells, Decide, grow, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
 import { isFound, originOf, waited } from './logic';
 
@@ -244,6 +245,7 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
   const [asking, setAsking] = useState(false);
   const form = formOf(entry);
   const venue = venueName(entry);
+  const look = 'look' in entry.card ? entry.card.look : null;
   // What a source found is discarded, not returned to a venue: nobody sent it (docs/tech/FINDS.md "Discarding a find").
   const found = isFound(entry);
   // One found event on several dates (convex/lib/dates.ts): the card decides them together, without the ones taken out.
@@ -262,55 +264,67 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
     );
   };
 
+  const tile = (
+    <ItemTile
+      entry={entry}
+      locked={locked}
+      kind={t(`manage.inbox.kind.${found ? 'found' : entry.kind}`)}
+      note={group ? t('manage.inbox.datesNote', { count: going.length }) : entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
+      subtitle={
+        group && entry.kind === 'event'
+          ? dots(entry.card.placeName, t('manage.inbox.datesSpan', { count: dates.length, from: formatDayMonth(dates[0].startsAt), to: formatDayMonth(dates[dates.length - 1].startsAt) })) || undefined
+          : undefined
+      }
+      top={group ? <DatesCell dates={dates} dropped={dropped} onToggle={(id) => setDropped((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]))} /> : undefined}
+      actions={(state) => (
+        <Decide
+          state={state}
+          locked={locked}
+          onKeys={onKeys}
+          wide={wide}
+          lead={look ? 'no' : undefined}
+          // The feed would show an event's gaps as they are; a name change is not about the profile's gaps.
+          gaps={entry.kind === 'event'}
+          main={{ label: group ? t('manage.inbox.approveDates', { count: going.length }) : t('manage.admin.approve'), run: () => decide(true) }}
+          edit={form ? { label: t('manage.inbox.editApprove'), run: () => router.push(form as Href) } : undefined}
+          no={{ label: found ? t('manage.admin.finds.discard.action') : t('manage.inbox.return'), run: () => setAsking(true) }}>
+          {bulk > 1 && entry.venue ? (
+            <Button
+              variant="plain"
+              icon="checked"
+              label={t('manage.admin.approveAll', { name: venue, count: bulk })}
+              style={{ alignSelf: 'flex-start' }}
+              onPress={() =>
+                confirm({
+                  title: t('manage.admin.approveAllConfirm', { name: venue, count: bulk }),
+                  action: t('manage.admin.approve'),
+                  destructive: false,
+                  onConfirm: () => {
+                    onDecided();
+                    run(
+                      () => approveAll({ organizerId: entry.venue!.id }),
+                      (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
+                    );
+                  },
+                })
+              }
+            />
+          ) : null}
+        </Decide>
+      )}
+    />
+  );
+
   return (
     <>
-      <ItemTile
-        entry={entry}
-        locked={locked}
-        kind={t(`manage.inbox.kind.${found ? 'found' : entry.kind}`)}
-        note={group ? t('manage.inbox.datesNote', { count: going.length }) : entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
-        subtitle={
-          group && entry.kind === 'event'
-            ? dots(entry.card.placeName, t('manage.inbox.datesSpan', { count: dates.length, from: formatDayMonth(dates[0].startsAt), to: formatDayMonth(dates[dates.length - 1].startsAt) })) || undefined
-            : undefined
-        }
-        top={group ? <DatesCell dates={dates} dropped={dropped} onToggle={(id) => setDropped((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]))} /> : undefined}
-        actions={(state) => (
-          <Decide
-            state={state}
-            locked={locked}
-            onKeys={onKeys}
-            wide={wide}
-            // The feed would show an event's gaps as they are; a name change is not about the profile's gaps.
-            gaps={entry.kind === 'event'}
-            main={{ label: group ? t('manage.inbox.approveDates', { count: going.length }) : t('manage.admin.approve'), run: () => decide(true) }}
-            edit={form ? { label: t('manage.inbox.editApprove'), run: () => router.push(form as Href) } : undefined}
-            no={{ label: found ? t('manage.admin.finds.discard.action') : t('manage.inbox.return'), run: () => setAsking(true) }}>
-            {bulk > 1 && entry.venue ? (
-              <Button
-                variant="plain"
-                icon="checked"
-                label={t('manage.admin.approveAll', { name: venue, count: bulk })}
-                style={{ alignSelf: 'flex-start' }}
-                onPress={() =>
-                  confirm({
-                    title: t('manage.admin.approveAllConfirm', { name: venue, count: bulk }),
-                    action: t('manage.admin.approve'),
-                    destructive: false,
-                    onConfirm: () => {
-                      onDecided();
-                      run(
-                        () => approveAll({ organizerId: entry.venue!.id }),
-                        (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
-                      );
-                    },
-                  })
-                }
-              />
-            ) : null}
-          </Decide>
-        )}
-      />
+      {look ? (
+        <Blocks>
+          <FlaggedText look={look} />
+          {tile}
+        </Blocks>
+      ) : (
+        tile
+      )}
       {locked || !asking ? null : found ? (
         <DiscardSheet eventId={entry.id} dates={group ? together : undefined} onClose={() => setAsking(false)} onDone={onDecided} />
       ) : (
@@ -505,65 +519,6 @@ function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awaren
 type ThreadPage = FunctionReturnType<typeof api.threads.adminGet>;
 // A tile shows the end of the conversation, enough to know what to answer.
 const TALK = 3;
-
-/**
- * review: a person's invitation that asks to be shown in the app (docs/tech/INVITATIONS.md "In mitda zeigen"): what it
- * says, when, where (a home's address too: it is what a yes would open to anyone) and who asks. "Veröffentlichen" lists
- * it in Entdecken; "Ablehnen" leaves it an invitation by link.
- */
-function Gathering({ entry, onDecided, onKeys, wide, locked }: KindProps<'gathering'>) {
-  const run = useRowAction();
-  const { gathering } = useDecisions();
-  const [declining, setDeclining] = useState(false);
-  const g = entry.card;
-  const r = g.request;
-  const g18 = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.gathering.${key}`, options);
-  const decide = (accept: boolean, reason?: string) => {
-    onDecided();
-    run(() => gathering({ id: entry.id as Id<'gatherings'>, accept, reason }), g18(accept ? 'published' : 'declined'));
-  };
-  return (
-    <>
-      <Tile leading={<ThumbIcon icon="crew" />} title={entry.title} subtitle={category(g.category)} kind={t('manage.inbox.kind.gathering')}>
-        <View style={stack}>
-          {g.note ? words(g.note) : null}
-          <Section>
-            <ListRow icon="calendar" title={dots(`${formatDayDate(g.startsAt)} · ${formatTime(g.startsAt)}`, g.endsAt ? g18('until', { time: formatTime(g.endsAt) }) : null) ?? ''} accessory={null} />
-            <ListRow icon={g.where === 'home' ? 'home' : 'place'} title={g.place ?? g18(`where.${g.where}`)} subtitle={dots(g.place && g18(`where.${g.where}`), r?.district && g18('listed', { district: r.district })) ?? undefined} titleLines={2} accessory={null} />
-            {r ? <ListRow icon="crew" title={g18('seats', { count: r.maxGuests })} subtitle={g18(r.adultsOnly ? 'adults' : 'allAges')} accessory={null} /> : null}
-            <ListRow icon="person" title={g.hostName ? g18('host', { name: g.hostName }) : g18('noName')} subtitle={g18(g.account ? 'account' : 'noAccount')} accessory={null} />
-            <ListRow icon="eye" title={g18('open')} href={`/g/${g.token}` as Href} />
-          </Section>
-          {r?.contact ? (
-            <Section title={g18('contact')}>
-              <ListRow icon="person" title={r.contact.name} accessory={null} />
-              <ListRow icon="mail" title={r.contact.email} accessory="external" href={`mailto:${r.contact.email}` as Href} />
-              {r.contact.phone ? <ListRow icon="phone" title={r.contact.phone} accessory="external" href={`tel:${r.contact.phone}` as Href} /> : null}
-            </Section>
-          ) : (
-            quiet(g18('noRequest'))
-          )}
-          {g.where === 'home' ? quiet(g18('homeWarn')) : null}
-          {/* Declining is by hand and with a word to the host: a key must not turn someone's evening down. */}
-          <Decide locked={locked} onKeys={onKeys} wide={wide} main={{ label: g18('yes'), run: () => decide(true) }} no={{ label: g18('no'), key: false, run: () => setDeclining(true) }} />
-        </View>
-      </Tile>
-      {declining && !locked ? (
-        <ReasonSheet
-          title={g18('declineTitle')}
-          hint={g18('declineHint')}
-          presets={[g18('declineThin'), g18('declineHome'), g18('declineTrade')]}
-          action={g18('no')}
-          onClose={() => setDeclining(false)}
-          onSubmit={(reason) => {
-            setDeclining(false);
-            decide(false, reason);
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
 
 /** A conversation to read, in a tile: its last messages (`whole`: all of them). Writing is the thread page's. `wait`: there are messages, so their room is held while they load. */
 function Talk({ target, whole, wait }: { target: ThreadTarget; whole?: boolean; wait?: boolean }) {
@@ -966,7 +921,7 @@ export function InboxCard(props: Props & { clock: number }) {
       body = <PageLook {...p} entry={entry} />;
       break;
     case 'gathering':
-      body = <Gathering {...p} entry={entry} />;
+      body = <GatheringCard {...p} entry={entry} />;
       break;
     case 'placeChange':
       body = <Review {...p} entry={entry} />;
@@ -995,6 +950,9 @@ export function InboxCard(props: Props & { clock: number }) {
       break;
     case 'repair':
       body = <RepairCard {...p} entry={entry} />;
+      break;
+    case 'moderation':
+      body = <ModerationCard {...p} entry={entry} />;
       break;
   }
   return (

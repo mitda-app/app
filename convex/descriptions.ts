@@ -5,12 +5,14 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { ask, nextDay } from './ai';
-import { action, internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
+import { patient } from './batch';
+import { action, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser, roleCovers } from './lib/access';
 import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, HOURS_PROMPT, HOURS_SCHEMA, hoursFromText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
 import { osmHoursOf } from './lib/maps';
 import { wrote } from './lib/note';
 import { hit } from './lib/rateLimit';
+import { isLater } from './lib/reader';
 import { isPaused } from './lib/sourceProblem';
 import { HOUR } from './lib/time';
 import { setting } from './schema';
@@ -27,7 +29,7 @@ async function load(ctx: QueryCtx, t: Table, id: string) {
 }
 
 /** After a save that changed a description: write its translation again (the save already dropped the old one). */
-export const translateLater = (ctx: MutationCtx, t: Table, id: string) => ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: t, id });
+export const translateLater = (ctx: MutationCtx, t: Table, id: string) => ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: t, id, now: true });
 
 export const text = internalQuery({
   args: { table, id: v.string() },
@@ -52,15 +54,18 @@ export const store = internalMutation({
   },
 });
 
-export const translate = internalAction({
-  args: { table, id: v.string() },
-  handler: async (ctx, { table: t, id }) => {
-    const original = await ctx.runQuery(internal.descriptions.text, { table: t, id });
+export const translate = patient(
+  'descriptions:translate',
+  { table, id: v.string() },
+  ({ table: t, id }) => `translate:${t}:${id}`,
+  async (ctx, { table: t, id }, job): Promise<void> => {
+    const original: string | null = await job.once('text', () => ctx.runQuery(internal.descriptions.text, { table: t, id }));
     if (!original) return;
     let said: unknown;
     try {
-      said = await ask(ctx, 'translate', TRANSLATE_PROMPT, original, TRANSLATE_SCHEMA);
+      said = await ask(ctx, 'translate', TRANSLATE_PROMPT, original, TRANSLATE_SCHEMA, { job });
     } catch (e) {
+      if (isLater(e)) throw e;
       // No key (dev, self-hosted without the model): no translation, the original shows. The cap or a switch: tomorrow.
       // Else: logged, the next save tries again.
       if (isPaused(e)) await ctx.scheduler.runAt(nextDay(), internal.descriptions.translate, { table: t, id });
@@ -70,7 +75,7 @@ export const translate = internalAction({
     const alt = translation(said, original);
     if (alt) await ctx.runMutation(internal.descriptions.store, { table: t, id, text: original, alt });
   },
-});
+);
 
 /**
  * Managers of any active venue and admins; each counts against the hourly drafts (admins don't). `placeId`: the Place the

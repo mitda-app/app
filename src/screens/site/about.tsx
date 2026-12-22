@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -36,7 +35,6 @@ const GOALS: { key: 'know' | 'crew' | 'home'; icon: keyof typeof icons; family: 
 
 // "Was wir nie machen": a stop sign, the hand says no.
 const STOP = [{ source: require('@/assets/images/illustrations/stop-sign.png'), height: 132, aspect: 256 / 780 }];
-const SOFA = require('@/assets/images/illustrations/lips-sofa.png');
 
 /**
  * One chapter of the why: a numbered label in its own column, the text beside it (under it on a phone). The label is
@@ -62,7 +60,7 @@ function Chapter({ n, label, children }: { n: number; label: string; children: R
  * /about (docs/tech/SITE.md): who, why, what for, and how the money works. For the visitor who wants to know who is
  * behind it before trusting it: partners, press, a venue owner, a store reviewer. So it is the start page's look, read
  * more calmly: the statement over the empty Markt (city.tsx), then text in a readable measure. The "why" is the owners' own words
- * (.agents/product-marketing.md). shortcut: a sofa for two (Kitbitz) stands in for a photo of the two; swap in the photo when there is one.
+ * (.agents/product-marketing.md).
  */
 export function About() {
   const router = useRouter();
@@ -140,20 +138,12 @@ export function About() {
       />
 
       <Band>
-        <View style={[columns, { alignItems: 'center' }]}>
-          <View style={[column, { flexBasis: site.column }]}>
-            {/* A sofa for two stands in for a photo of the two of us until there is one. */}
-            <View {...m('para', 1)}>
-              <Image source={SOFA} aria-hidden contentFit="contain" style={{ width: '100%', maxWidth: siteShell.sofa, aspectRatio: 804 / 585 }} />
-            </View>
-          </View>
-          <View style={[column, { flexGrow: 2 }]}>
-            <Pitch style={siteShell.type.answer}>{t('site.about.whoTitle')}</Pitch>
-            <P lead>{t('site.about.who1')}</P>
-            <P>{t('site.about.who2')}</P>
-            <SiteLink href={`mailto:${CONTACT}`} label={CONTACT} chevron />
-          </View>
-        </View>
+        <Pitch style={siteShell.type.answer}>{t('site.about.web.firm.title')}</Pitch>
+        <P lead>{t('site.about.web.firm.body')}</P>
+        {(['founded', 'built', 'server', 'reply'] as const).map((f) => (
+          <P key={f}>{`${t(`site.about.web.firm.${f}.q`)}: ${t(`site.about.web.firm.${f}.a`)}`}</P>
+        ))}
+        <SiteLink href={`mailto:${CONTACT}`} label={CONTACT} chevron />
       </Band>
 
       <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={launched || !web ? () => router.replace('/') : undefined}>

@@ -31,7 +31,7 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 | `look`, kind `page` | A Place's link page with a new link, sentence or logo, of a venue at any level: already live ([PLACE_LINK.md](PLACE_LINK.md#our-look-at-a-page)) | Gesehen / the bin on one row. No demotion |
 | `mail` | Inbound mail we could not put into a conversation; a brand's enquiry from /for-brands | Zuordnen / Verwerfen; an enquiry: Antworten |
 
-**A brand's enquiry** (`enquiries.brand`, `convex/enquiries.ts`) is a row in `inboundMail` with the reason `brand enquiry` and an `emailId` starting `form:` (nothing of it is at Resend, so no attachments are fetched). The sender gets a receipt. "Antworten" moves it into the sender's own conversation (`inbound.attach` `toSender`) and opens that; from there it is a mail contact like any other.
+**A brand's enquiry** (`enquiries.brand`, `convex/enquiries.ts`) carries what the form asked (goal, number of rounds, when, product, name, phone) and is a row in `inboundMail` with the reason `brand enquiry` and an `emailId` starting `form:` (nothing of it is at Resend, so no attachments are fetched). The sender gets a receipt. "Antworten" moves it into the sender's own conversation (`inbound.attach` `toSender`) and opens that; from there it is a mail contact like any other.
 
 **Urgency** (pure, `convex/lib/inbox.ts`, tested): reports first; then messages and nudged requests by how long they wait; an item whose event starts or whose deal becomes valid within 48 hours beats one further out; otherwise oldest first. `look` entries come last and never block "alles erledigt".
 
@@ -48,16 +48,17 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 
 **Join in one card:** the request carries the position of the picked address suggestion (`requests.lat/lng`). *Annehmen* shows the pin (pre-set from it, else the city centre, movable) and one switch "gleich veröffentlichen" (on when there is a position). One call creates venue, place and owner, and publishes.
 
-**What the KI thinks** (owner, 2026-12-21; mock-up `docs/design/mockups/ai-admin.html` §2; `inbox/verdict.tsx`, `inbox/judged.tsx`): no new lane and no new decision. A card with a word of it has the one `Verdict` block: what it says, how sure in a word, why, and the editors' rule it went by (a tap opens the rule's sheet). All in the Funde lane:
+**What the KI thinks** (owner, 2026-12-21; mock-up `docs/design/mockups/ai-admin.html` §2; `inbox/verdict.tsx`, `inbox/judged.tsx`): no new lane and no new decision. A card with a word of it has the one `Verdict` block: what it says, how sure in a word, why, and the editors' rule it went by (a tap opens the rule's sheet). All in the Funde lane but "Moderation":
 
 | Card | What | Decision |
 |---|---|---|
 | Found event | "Warum sie fragt" when the gate doubts it (its row says "Fraglich" and what about; "Unsicher" is only ever how sure the KI is), else "Was sie meint" | Freigeben / Verwerfen (A, R). A doubted one is never approved by a swipe |
 | "Doppelt?" | Its answer over the two entries, "So bleibt es" under them. The filled button is what it advises | A: the same, R: not. It never merges by itself |
 | "Kategorie" (`category`) | A live event whose category it was not sure of, two guesses as big choices | 1, 2, or E for another. One tap, no pinned bar, "Zurück" in the toast |
+| "Moderation" (`moderation`, lane `review`, `inbox/flagged.tsx`) | A Place's live text or picture that was flagged ([AI.md](AI.md#moderation)): the passage marked, why. An invitation and a Place's waiting item have the same on their own card | E Ändern, A Freigeben, R Rausnehmen (with a word to the Place). The filled button is what it advises. Never by a swipe or "Alle freigeben" |
 | "Quelle repariert?" (`repair`) | A broken source's new page, with real events from it ([FINDS.md](FINDS.md#repair)) | Übernehmen / Verwerfen (A, R) |
 
-The badge and the digest count the last two (`digest.lanesOf`); they still do not count the sources' other questions.
+The badge and the digest count the last three (`digest.lanesOf`); they still do not count the sources' other questions.
 
 ## Trust: three levels
 

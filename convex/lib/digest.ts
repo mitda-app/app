@@ -7,7 +7,7 @@ export const THIN = 3;
 /** Stuck for longer than this many days is worth a line. */
 export const STUCK_AFTER = 2;
 
-export type Lanes = { requests: number; review: number; placeChanges: number; awareness: number; messages: number; reports: number; mail: number; repairs: number; guesses: number };
+export type Lanes = { requests: number; review: number; placeChanges: number; awareness: number; messages: number; reports: number; mail: number; repairs: number; guesses: number; flags: number };
 export type Stuck = { name: string; stage: Stage; days: number };
 export type Day = { date: string; count: number }; // date: 'YYYY-MM-DD', city-local
 

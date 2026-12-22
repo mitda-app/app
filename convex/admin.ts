@@ -24,6 +24,7 @@ import { placeGaps } from './lib/placeGaps';
 import { entrance, hours as hoursValidator, hypeOverride, setting, tier } from './schema';
 import { imageArgs, imageDoc } from './manage';
 import { mirrorImages } from './mirror';
+import { flagged, lookAt, settle } from './moderation';
 import { findStockPhoto } from './stock';
 import { townIdFor } from './cities';
 import { dealCap } from './lib/redeem';
@@ -586,6 +587,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
   }
 
   if (approve && kind !== 'placeChange' && organizerId) await countApproval(ctx, organizerId);
+  await settle(ctx, id, approve, user._id);
   await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user }, `admin.${kind}.${approve ? 'approve' : 'reject'}`, { organizerId, target: id, detail: reviewNote });
   if (organizerId) {
@@ -615,6 +617,7 @@ export async function approvedEdit(
   const eventId = kind === 'event' ? ctx.db.normalizeId('events', id) : null;
   if (eventId) await countFind(ctx, eventId, 'review', user._id);
   if (organizerId) await countApproval(ctx, organizerId);
+  await settle(ctx, id, true, user._id); // what it flagged and the admin rewrote is settled already (`lookAt`)
   await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user, asAdmin: true }, `admin.${kind}.approve`, { organizerId, target: id, detail });
   if (organizerId) await notifyOrganizer(ctx, organizerId, { kind: detail ? 'item.approvedEdited' : 'item.approved', target: id, targetKind: kind, title, detail });
@@ -664,10 +667,12 @@ export const approveAllFrom = mutation({
           .take(50),
       ),
     );
+    // What the moderation flagged is not released in passing: it keeps its own card.
+    const held = new Set((await flagged(ctx, Date.now())).filter((f) => f.waits).map((f) => f.row.targetId));
     const mine = {
-      event: events.filter((e) => e.review === 'pending'),
-      deal: deals.flat().filter((d) => d.review === 'pending'),
-      series: series.filter((s) => s.review === 'pending'),
+      event: events.filter((e) => e.review === 'pending' && !held.has(e._id)),
+      deal: deals.flat().filter((d) => d.review === 'pending' && !held.has(d._id)),
+      series: series.filter((s) => s.review === 'pending' && !held.has(s._id)),
     };
     for (const kind of ['event', 'deal', 'series'] as const) {
       for (const item of mine[kind]) await decide(ctx, user, kind, item._id, true);
@@ -866,6 +871,7 @@ export async function patchPlace(
   };
   await ctx.db.patch(placeId, patch);
   await noteOrigins(ctx, place, 'admin', user._id);
+  await lookAt(ctx, { asAdmin: true, userId: user._id }, 'place', place, placeId);
   if (described) await translateLater(ctx, 'places', placeId);
   if (pictured) await mirrorImages(ctx, [{ table: 'places', id: placeId }]); // imageDoc already dropped a replaced copy
   else if ('imageCopyId' in patch) {
@@ -977,6 +983,7 @@ export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideK
     // places.reviewNote belongs to name/address changes, so the reason lives in the audit and activity rows only.
     await ctx.db.patch(place._id, { status: 'hidden', unseen: undefined });
   }
+  await settle(ctx, id, false, user._id);
   await clearClaim(ctx, claimKey('look', id));
   await audit(ctx, { user }, `admin.${kind}.hide`, {
     organizerId,

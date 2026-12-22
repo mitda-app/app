@@ -20,6 +20,8 @@ export function swipeOf(e: { lane: string; kind: string; card: object }): 'check
   const item = e.kind === 'event' || e.kind === 'deal' || e.kind === 'series';
   if (e.lane === 'look') return item || e.kind === 'place' ? 'seen' : null;
   if (e.lane !== 'review') return null;
+  // Something flagged: its card says what first.
+  if (flagOf(e)) return null;
   if (e.kind === 'awareness') return 'awareness';
   if (e.kind === 'event' && lacks(e.card as Parameters<typeof lacks>[0]).length > 0) return null;
   // The gate doubts it: its card says why first.
@@ -35,6 +37,9 @@ type Laned = { lane: string; kind: string; card: object };
 
 /** What the gate has against a waiting found event (convex/lib/judge.ts `DOUBTS`), or null. */
 export const doubtOf = (e: { card: object }) => (e.card as { gate?: { doubt?: string | null } | null }).gate?.doubt ?? null;
+
+/** What the moderation has against an entry, the worst first (convex/lib/moderation.ts `FLAGS`), or null. */
+export const flagOf = (e: { card: object }) => (e.card as { look?: { kinds: readonly string[] } | null }).look?.kinds[0] ?? null;
 
 /** A waiting event a source found: nobody sent it, so it is discarded, not returned, and it sits in the Funde lane. */
 export const isFound = (e: Laned) => e.kind === 'event' && e.lane === 'review' && 'source' in e.card && !OWN_SOURCES.includes(String(e.card.source));
@@ -59,6 +64,7 @@ export function originOf(e: Laned): Origin | null {
     case 'placeChange':
     case 'page':
     case 'awareness':
+    case 'moderation':
       return { key: 'venue' };
     case 'join':
     case 'claim':
@@ -156,4 +162,12 @@ export function dueIn(due: number | null, now: number): { key: 'today' | 'tomorr
   if (days === 0) return { key: 'today', count: 0 };
   if (days === 1) return { key: 'tomorrow', count: 1 };
   return days < 7 ? { key: 'days', count: days } : null;
+}
+
+/** `text` in pieces, the marked ones apart, for a flagged text's card (here, not in convex/lib/moderation.ts: that one brings the model's SDK). Longer marks win over ones inside them. */
+export function marked(text: string, marks: readonly string[]): { text: string; mark: boolean }[] {
+  const list = marks.filter((m) => m && text.includes(m)).sort((a, b) => b.length - a.length);
+  if (list.length === 0) return [{ text, mark: false }];
+  const re = new RegExp(`(${list.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`);
+  return text.split(re).flatMap((piece, i) => (piece ? [{ text: piece, mark: i % 2 === 1 }] : []));
 }
