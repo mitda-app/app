@@ -11,7 +11,8 @@ import { cityBySlug } from './lib/city';
 import { labels, text } from './lib/manage';
 import { checkPersonName } from './lib/names';
 import { hit } from './lib/rateLimit';
-import { USER_TERMS } from './lib/terms';
+import { newestText } from './lib/legal';
+import { FIRST } from './lib/terms';
 import { DAY } from './lib/time';
 import { checkToken } from './lib/plan';
 import { emailKey, isRelay, linkTarget, methodOf, providerOf, verifiedEmail } from './lib/signIns';
@@ -98,7 +99,7 @@ export const createUser = internalMutation({
     if (owner) return owner as Id<'users'>;
     const name = typeof method.profile?.name === 'string' ? method.profile.name.slice(0, 30) : undefined;
     // Signing in shows the line that accepts the Nutzungsbedingungen (`legal.signIn`): the account starts on the version in force.
-    return ctx.db.insert('users', { name, terms: { version: USER_TERMS, at: Date.now() } });
+    return ctx.db.insert('users', { name, terms: { version: (await newestText(ctx, 'terms')).version, at: Date.now() } });
   },
 });
 
@@ -213,14 +214,15 @@ export const updateProfile = mutation({
   },
 });
 
-/** "Zustimmen" on the changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"): the account is on the version in force. */
+/** "Zustimmen" on the changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"): the account is on the version it was shown. */
 export const acceptTerms = mutation({
-  args: {},
+  args: { version: v.optional(v.string()) }, // the one the app showed; a build that names none shows the first
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { version = FIRST.version }) => {
+    if (version !== (await newestText(ctx, 'terms')).version) throw new ConvexError('terms outdated');
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError('signed out');
-    await ctx.db.patch(userId, { terms: { version: USER_TERMS, at: Date.now() } });
+    await ctx.db.patch(userId, { terms: { version, at: Date.now() } });
     return null;
   },
 });

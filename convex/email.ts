@@ -83,6 +83,7 @@ const vMail = {
   html: v.optional(v.string()),
   replyTo: v.optional(v.string()), // conversations: t-<token>@REPLY_DOMAIN (docs/tech/ADMIN.md)
   headers: v.optional(v.record(v.string(), v.string())),
+  termsNotice: v.optional(v.object({ organizerId: v.id('organizers'), version: v.string() })), // changed partner terms: noted on the venue once the mail is out
   attempt: v.number(),
   maxAttempts: v.number(),
   backoffMs: v.number(),
@@ -131,20 +132,24 @@ export const redeemCode = mutation({
 
 export const deliver = internalAction({
   args: vMail,
-  handler: async (ctx, args) => {
-    const { apiKey: queued, attempt, maxAttempts, backoffMs, replyTo, ...mail } = args;
+  handler: async (ctx, args): Promise<void> => {
+    const { apiKey: queued, attempt, maxAttempts, backoffMs, replyTo, termsNotice, ...mail } = args;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY || queued}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...mail, ...(replyTo ? { reply_to: replyTo } : {}) }),
       signal: AbortSignal.timeout(10_000),
-    }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message }));
-    if (res.ok) return;
+    }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message, json: async () => null }));
+    if (res.ok) {
+      // Its id tells a bounce later which venue was not reached.
+      if (termsNotice) await ctx.runMutation(internal.legal.mailed, { ...termsNotice, mailId: String(((await res.json().catch(() => null)) as { id?: string } | null)?.id ?? '') });
+      return;
+    }
     const detail = await res.text();
     // 4xx other than 429 won't heal by retrying (bad key, unverified domain).
     if (attempt + 1 >= maxAttempts || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
       throw new Error(`Resend failed (${res.status}): ${detail}`);
     }
-    await ctx.scheduler.runAfter(backoffMs * 2 ** attempt, internal.email.deliver, { ...mail, replyTo, maxAttempts, backoffMs, attempt: attempt + 1 });
+    await ctx.scheduler.runAfter(backoffMs * 2 ** attempt, internal.email.deliver, { ...mail, replyTo, termsNotice, maxAttempts, backoffMs, attempt: attempt + 1 });
   },
 });

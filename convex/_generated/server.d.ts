@@ -30,6 +30,7 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly AI_BATCH: string | undefined;
   readonly ANDROID_PACKAGE: string | undefined;
   readonly ANTHROPIC_API_KEY: string | undefined;
   readonly APNS_BUNDLE_ID: string | undefined;

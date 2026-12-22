@@ -43,6 +43,7 @@ import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './red
 import { PageDraft, readable } from './suggest/draft';
 import { TipCard, tipHref } from './suggest/tip';
 import { useVenue } from './venue/shell';
+import { TermsCard } from './venue/terms';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
 type Deal = Home['deals'][number];
@@ -379,6 +380,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
   }, [pathname]);
 
   const { organizer, events, deals, places } = home;
+  const { membership } = useVenue(org);
   // The campaign whose join sheet is open, as it was when it opened: joining takes the offer off the page.
   const [joining, setJoining] = useState<Offer>();
   // A joined campaign's deal: how many of its rounds are gone and whether the goods are there.
@@ -508,6 +510,10 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
   // What the venue has to do or wait for, in the order it matters.
   const top = (
     <>
+      {/* Changed Partnerbedingungen within their notice period: only an owner can accept them. */}
+      <Fold gap={pageContent.gap}>
+        {membership?.role === 'owner' && membership.terms ? <TermsCard org={org} due={membership.terms} /> : null}
+      </Fold>
       {setup ? <StatusCard org={org} home={home} stage={stage} waiting={waiting} /> : null}
       {/* A brand's round the venue can still join: comes when we open a campaign, goes once every Place is in or it is full. */}
       {offers

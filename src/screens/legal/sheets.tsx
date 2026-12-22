@@ -1,10 +1,10 @@
 // What the legal texts promise, as sheets (docs/tech/LEGAL.md): consent to changed Nutzungsbedingungen and "Meine Daten".
-import { useMutation } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
-import { termsDue, USER_TERMS } from '@convex/lib/terms';
+import { termsDue } from '@convex/lib/terms';
 import { Button } from '@/components/button';
 import { LegalNote } from '@/components/legal';
 import { Sheet, useGoBack } from '@/components/sheet';
@@ -12,7 +12,7 @@ import { useToast } from '@/components/toast';
 import { useMe } from '@/hooks/use-me';
 import { useRun } from '@/hooks/use-run';
 import { openedBefore } from '@/hooks/use-seen';
-import { t } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { store } from '@/utils/guest';
 import { ignoredBefore } from '@/utils/learn';
 import { errorCode, errorText } from '@/utils/manage-error';
@@ -20,10 +20,12 @@ import { saveJson } from '@/utils/save-json';
 
 const ASKED = 'mitda.termsAsked';
 
-/** Whether the signed-in account has yet to agree to the Nutzungsbedingungen in force. Never for guests or banned accounts. */
+/** The newest Nutzungsbedingungen while the signed-in account has yet to agree to them, else null. Never for guests or banned accounts. */
 export function useTermsDue() {
   const me = useMe();
-  return !!me && !me.bannedAt && !!me.setupDoneAt && termsDue(me);
+  const asked = !!me && !me.bannedAt && !!me.setupDoneAt;
+  const newest = useQuery(api.legal.newest, asked ? { doc: 'terms' } : 'skip');
+  return asked && newest && termsDue(me, newest.version) ? newest : null;
 }
 
 /**
@@ -34,12 +36,12 @@ export function useTermsDue() {
  * @not Anywhere else: the way back to the sheet is Konto's row.
  */
 export function TermsAsk() {
-  const due = useTermsDue();
+  const due = useTermsDue()?.version;
   const path = usePathname();
   const router = useRouter();
   useEffect(() => {
-    if (!due || path !== '/' || store.get(ASKED) === USER_TERMS) return;
-    store.set(ASKED, USER_TERMS);
+    if (!due || path !== '/' || store.get(ASKED) === due) return;
+    store.set(ASKED, due);
     router.push('/terms-update' as Href);
   }, [due, path, router]);
   return null;
@@ -49,15 +51,17 @@ export function TermsAsk() {
 export function TermsSheet() {
   const close = useGoBack();
   const accept = useMutation(api.users.acceptTerms);
+  // Asked for by itself: the sheet can be the first thing on screen, before the account is known.
+  const newest = useQuery(api.legal.newest, { doc: 'terms' });
   const { busy, error, run } = useRun();
   return (
     <Sheet
       title={t('privacy.terms.title')}
-      body={t('privacy.terms.body', { changed: t('privacy.terms.changed') })}
+      body={t('privacy.terms.body', { changed: newest?.[i18n.locale === 'en' ? 'en' : 'de'] ?? '' })}
       status={{ text: error, error: true }}
       actions={
         <>
-          <Button label={t('privacy.terms.accept')} busy={busy} onPress={async () => (await run(() => accept({}), t('privacy.terms.done'))) && close()} />
+          <Button label={t('privacy.terms.accept')} busy={busy} disabled={!newest} onPress={async () => (await run(() => accept({ version: newest!.version }), t('privacy.terms.done'))) && close()} />
           <LegalNote note="userTerms" />
         </>
       }

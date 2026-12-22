@@ -24,6 +24,8 @@ export type NotifyKind =
   | 'admin.digest' // to admins, daily; detail = the digest line
   | 'request.rejected'
   | 'campaign.low' // a brand's round is nearly given out (convex/campaigns.ts); title = the brand, detail = rounds left
+  | 'terms.changed' // to owners: the Partnerbedingungen change (convex/legal.ts); title = the venue
+  | 'terms.soon' // … again, a week before the gate; detail = the day, in their language
   | 'awareness.approved' // awareness signals of a place or event (convex/awareness.ts)
   | 'awareness.rejected' // detail = reason
   // Push only, to people involved in an event (convex/changes.ts): never an activity row.
@@ -109,6 +111,8 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       body: 'Du kannst jetzt Events und Deals anlegen.',
     }),
     'campaign.low': (t, d) => ({ title: `Noch ${d ?? 'wenige'} Runden von ${t ?? 'der Marke'}`, body: 'Danach endet die Runde bei dir. Schreib uns, wenn du mehr brauchst.' }),
+    'terms.changed': (t) => ({ title: 'Neue Partnerbedingungen', body: `Schau kurz, was sich für ${t ?? 'deinen Place'} ändert, und stimm zu.` }),
+    'terms.soon': (t, d) => ({ title: d ? `Neue Partnerbedingungen ab ${d}` : 'Neue Partnerbedingungen', body: `Für ${t ?? 'deinen Place'} fehlt noch dein Okay. Ab dann wartet Mein Place darauf.` }),
     'request.rejected': (t, d) => ({
       title: t ? `Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
       body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
@@ -135,6 +139,8 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
     'request.approved': (t) => ({ title: `${t ?? 'Your Place'} is in`, body: 'You can add events and deals now.' }),
     'campaign.low': (t, d) => ({ title: `${d ?? 'A few'} rounds left from ${t ?? 'the brand'}`, body: 'After that the round ends at your Place. Write to us if you need more.' }),
+    'terms.changed': (t) => ({ title: 'New partner terms', body: `See what changes for ${t ?? 'your Place'} and accept.` }),
+    'terms.soon': (t, d) => ({ title: d ? `New partner terms from ${d}` : 'New partner terms', body: `${t ?? 'Your Place'} still needs your okay. From then on My Place waits for it.` }),
     'request.rejected': (t, d) => ({ title: t ? `Request for ${t} didn’t work out` : 'Your request didn’t work out', body: d ?? 'Get in touch if you have questions.' }),
     'event.cancelled': (t, d) => ({ title: `Cancelled: ${t ?? 'an event of yours'}`, body: d ?? 'Sadly it isn’t happening.' }),
     'event.moved': (t, d) => ({ title: `New time: ${t ?? 'an event of yours'}`, body: d ? `Now ${d}` : 'Check when it starts now.' }),

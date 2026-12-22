@@ -9,6 +9,7 @@ import { notifyOrganizer } from './notify.ts';
 import { hit } from './rateLimit.ts';
 import { roleCovers, type Role } from './roles.ts';
 import { post, threadFor } from './thread.ts';
+import { termsBlock } from './terms.ts';
 import { HOUR } from './time.ts';
 import { demotion, LEVEL_LINE, promotion, trustOf, type Trust } from './trust.ts';
 
@@ -95,22 +96,23 @@ export async function requireAdmin(ctx: QueryCtx) {
 
 /**
  * The caller's access to an organizer. Admins pass as owner ("act as venue"); `asAdmin` marks that for the audit log.
- * Throws 'forbidden' for non-members, too-low roles and suspended organizers (admins still get in).
+ * Throws 'forbidden' for non-members, too-low roles and suspended organizers (admins still get in), and 'terms due' for
+ * a change (never a read) while the venue has yet to accept its Partnerbedingungen, whatever build asks. What staff may
+ * do goes on. `anyway`: accepting them, and hearing about them.
  */
-export async function requireRole(ctx: QueryCtx, organizerId: Id<'organizers'>, need: Role) {
+export async function requireRole(ctx: QueryCtx, organizerId: Id<'organizers'>, need: Role, anyway = false) {
   const user = await requireUser(ctx);
   const organizer = await ctx.db.get(organizerId);
   if (!organizer) throw new ConvexError('forbidden');
   const membership = await membershipOf(ctx, user._id, organizerId);
   if (membership && roleCovers(membership.role, need) && organizer.status === 'active') {
+    // Only a mutation's ctx has a scheduler; a query must not read the clock.
+    if (!anyway && need !== 'staff' && !user.isAdmin && 'scheduler' in ctx && termsBlock(organizer, Date.now())) throw new ConvexError('terms due');
     return { user, organizer, role: membership.role, asAdmin: false };
   }
   if (user.isAdmin) return { user, organizer, role: 'owner' as Role, asAdmin: true };
   throw new ConvexError('forbidden');
 }
-
-/** The Partnerbedingungen in force (src/screens/legal/index.tsx). Raise it when they change: every venue's owner accepts again. */
-export const PARTNER_TERMS = '2026-12';
 
 /** Manager access to an organizer whose id arrived from a URL: a malformed id is the same as a foreign one. */
 export async function gateManager(ctx: QueryCtx, organizerId: string) {

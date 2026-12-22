@@ -1,6 +1,15 @@
 // Owner: dashboard shell. One key per ConvexError code (camelCased, see src/utils/manage-error.ts).
 export const de = {
   generic: 'Das hat nicht geklappt. Versuch es noch mal.',
+  termsOutdated: 'Gerade ist eine neuere Fassung erschienen. Geh kurz zurück und öffne die Seite noch mal.',
+  termsDue: 'Erst muss ein:e Inhaber:in den neuen Partnerbedingungen zustimmen. Öffne Mein Place, dann siehst du sie.',
+  termsTooSoon: 'Der Tag ist zu früh. Bei Partnerbedingungen müssen 30 Tage dazwischen liegen, und pro Tag geht nur eine Fassung.',
+  termsNoSummary: 'Es fehlt, was sich ändert: auf Deutsch und Englisch, höchstens 200 Zeichen.',
+  termsEmptySection: 'Unter einer Überschrift steht noch nichts.',
+  termsSameHeading: 'Zwei Abschnitte heißen gleich.',
+  termsUnchanged: 'Am Text hat sich nichts geändert.',
+  termsNoGist: '„Kurz gesagt“ braucht ein bis sechs Punkte, gleich viele auf Deutsch und Englisch.',
+  noGist: 'Das Zusammenfassen hat nicht geklappt. Versuch es noch mal oder schreib es selbst.',
   notSignedIn: 'Du bist abgemeldet. Meld dich noch mal an.',
   forbidden: 'Das darfst du hier nicht.',
   notFound: 'Nicht gefunden. Vielleicht wurde es entfernt.',
@@ -108,6 +117,15 @@ export const de = {
 };
 
 export const en: typeof de = {
+  termsOutdated: 'A newer version has just come out. Go back and open the page again.',
+  termsDue: 'First someone with owner rights has to accept the new partner terms. Open My Place to see them.',
+  termsTooSoon: 'That day is too early. Partner terms need 30 days in between, and there can be one version a day.',
+  termsNoSummary: 'What changes is missing: in German and English, 200 characters at most.',
+  termsEmptySection: 'There is nothing under one of the headings yet.',
+  termsSameHeading: 'Two sections have the same name.',
+  termsUnchanged: 'Nothing in the text has changed.',
+  termsNoGist: '“In short” needs one to six points, as many in German as in English.',
+  noGist: 'Summing up didn’t work. Try again or write it yourself.',
   generic: 'That didn’t work. Try again.',
   notSignedIn: 'You are not signed in. Please sign in again.',
   forbidden: 'You don’t have permission for this.',

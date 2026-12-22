@@ -158,11 +158,12 @@ function urlOf(ctx: QueryCtx, n: { kind: string; organizerId?: Id<'organizers'>;
   }
   // Without a venue it is a requester's conversation: its request card is on the join page.
   if (n.kind === 'message.new') return n.organizerId ? `/manage/${n.organizerId}/messages` : '/manage/join';
+  if (n.kind.startsWith('terms.') && n.organizerId) return `/manage/${n.organizerId}/terms`;
   return n.organizerId ? `/manage/${n.organizerId}` : '/manage';
 }
 
-// No plain notice mail: a conversation message is mailed once by threads.deliver (with its reply address); admins get push only.
-const OWN_MAIL = (kind: string) => kind === 'message.new' || kind.startsWith('admin.');
+// No plain notice mail: a conversation message is mailed once by threads.deliver (with its reply address), changed terms by legal.tell; admins get push only.
+const OWN_MAIL = (kind: string) => kind === 'message.new' || kind.startsWith('terms.') || kind.startsWith('admin.');
 
 export const load = internalQuery({
   args: { notificationId: v.id('notifications') },

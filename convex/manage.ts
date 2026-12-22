@@ -6,7 +6,7 @@ import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { approvedEdit } from './admin';
 import { markLongRun } from './lib/longRun';
-import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, PARTNER_TERMS, requireRole, TRUST_AFTER } from './lib/access';
+import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
 import { BLOCK_MAX, dealBlock } from './lib/redeem';
 import { claim, formState, signals } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
@@ -31,6 +31,8 @@ import { changedFields } from './lib/inbox';
 import { trustOf } from './lib/trust';
 import { placeGaps } from './lib/placeGaps';
 import { hit } from './lib/rateLimit';
+import { newestText } from './lib/legal';
+import { termsFrom } from './lib/terms';
 import { CITY_TZ, DAY, feedWindow, fromWallClock, HOUR, nightOf } from './lib/time';
 import schema, { hours as hoursValidator, imageCrop, imageFields, setting, slot } from './schema';
 
@@ -212,11 +214,13 @@ export const myOrganizers = query({
       .query('memberships')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .take(50);
+    const news = await newestText(ctx, 'partners');
     const organizers = await Promise.all(
       memberships.map(async (m) => {
         const o = await ctx.db.get(m.organizerId);
-        // termsDue: the venue area waits until an owner accepts the current Partnerbedingungen (the house has none to accept).
-        return o && { _id: o._id, name: o.name, role: m.role, trusted: isTrusted(o), status: o.status, termsDue: !o.isHouse && o.terms?.version !== PARTNER_TERMS };
+        // terms: the Partnerbedingungen an owner has yet to accept, null = none. `from`: when the venue area waits for that (0 = now, null = no date yet).
+        const due = o && !o.isHouse && (o.terms?.version ?? '') < news.version;
+        return o && { _id: o._id, name: o.name, role: m.role, trusted: isTrusted(o), status: o.status, terms: due ? { version: news.version, de: news.de, en: news.en, sections: news.sections, gistDe: news.gistDe, gistEn: news.gistEn, from: termsFrom(o) } : null };
       }),
     );
     return { isAdmin: user.isAdmin ?? false, organizers: organizers.filter((o) => o !== null) };

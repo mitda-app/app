@@ -97,6 +97,7 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - alcohol deals shown to unknown ages ([AGE.md](tech/AGE.md));
   - the age pools in rounds ([SOCIAL.md](tech/SOCIAL.md));
   - moderation by AI (privacy text §§ 7 and 14): legal basis, special categories and children in pictures, whether the terms must name it (DSA Art. 14), and what the privacy text still lacks about Einladungen ([LEGAL.md](tech/LEGAL.md#open-before-launch)).
+- [ ] Resend → Webhooks → the one to `/resend/inbound`: add the events `email.bounced`, `email.failed` and `email.suppressed`. Without them a dead address counts as told about changed partner terms ([LEGAL.md](tech/LEGAL.md#accepting-the-terms)).
 - [ ] Moderation is off after the deploy. Turn it on (admin, Mehr → KI → Moderation) only once the website with the new §§ 7 and 14 is online.
 - [ ] Sign the processing agreements (Art. 28 DSGVO) the privacy text claims:
   - dashserv.io: it holds the live database. No AVV on its site (2026-12-22): ask support for one.

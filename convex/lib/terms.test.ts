@@ -3,16 +3,83 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FIRST_TERMS, termsDue, USER_TERMS } from './terms.ts';
+import { FIRST_TEXTS } from './legalTexts.ts';
+import { afterBounce, blocksOf, changedSections, FIRST, firstDay, longDate, NOTICE, partnerState, publishProblem, startOf, termsBlock, termsDue, termsFrom, textOf, versionDate } from './terms.ts';
+import { DAY } from './time.ts';
 
-test('an account is asked only when the version in force is newer than the one it agreed to', () => {
-  assert.equal(termsDue({ terms: { version: '2026-12' } }, '2027-03'), true);
-  assert.equal(termsDue({ terms: { version: '2027-03' } }, '2027-03'), false);
+const v = '2027-03-01';
+const old = { terms: { version: FIRST.version } };
+const start = startOf(v);
+
+test('an account is asked only when the newest version is newer than the one it agreed to', () => {
+  assert.equal(termsDue({ terms: { version: '2026-12' } }, v), true);
+  assert.equal(termsDue({ terms: { version: v } }, v), false);
   // Accounts from before versions were stored count as the first version.
-  assert.equal(termsDue({}, FIRST_TERMS), false);
-  assert.equal(termsDue({}, '2027-03'), true);
+  assert.equal(termsDue({}, FIRST.version), false);
+  assert.equal(termsDue({}, v), true);
 });
 
-test('nobody is asked until the version is raised', () => {
-  assert.equal(termsDue({}), FIRST_TERMS < USER_TERMS);
+test('a partner has 30 days from being told, and never less than until the version starts', () => {
+  const told = (at?: number) => ({ ...old, termsNotice: { version: v, at, mails: [] } });
+  assert.equal(termsFrom({}), 0, 'never accepted any: now');
+  assert.equal(termsFrom({ isHouse: true }), null);
+  assert.equal(termsFrom(old), null, 'nothing new');
+  assert.equal(termsFrom(told()), null, 'nobody there knows yet: no clock runs');
+  assert.equal(termsBlock(told(), start + 900 * DAY), false);
+  assert.equal(termsFrom(told(start - 40 * DAY)), start);
+  assert.equal(termsFrom(told(start - 3 * DAY)), start - 3 * DAY + NOTICE, 'told late');
+  assert.equal(termsBlock(told(start - 40 * DAY), start - 1), false);
+  assert.equal(termsBlock(told(start - 40 * DAY), start), true);
+  assert.equal(termsFrom({ ...told(1), terms: { version: v } }), null, 'accepted');
+});
+
+test('the state in the dashboard', () => {
+  const now = start - 10 * DAY;
+  const told = { ...old, termsNotice: { version: v, at: now, mails: [] } };
+  assert.equal(partnerState({}, v, now), 'new');
+  assert.equal(partnerState(old, v, now), 'open');
+  assert.equal(partnerState({ ...old, termsNotice: { version: v, mails: [], bounced: true } }, v, now), 'open');
+  assert.equal(partnerState(told, v, now), 'told');
+  assert.equal(partnerState(told, v, now + NOTICE), 'gate');
+  assert.equal(partnerState({ terms: { version: v } }, v, now), 'yes');
+  assert.equal(partnerState(told, '2027-08-01', now), 'open', 'a newer one nobody was told about');
+});
+
+test('a mail that came back stops the clock only when nothing else told them', () => {
+  assert.deepEqual(afterBounce({ version: v, at: 5, how: 'mail', mails: ['a'] }, 'a'), { version: v, mails: [], bounced: true });
+  assert.equal(afterBounce({ version: v, at: 5, how: 'mail', mails: ['a', 'b'] }, 'a').at, 5);
+  assert.equal(afterBounce({ version: v, at: 5, how: 'app', mails: ['a'] }, 'a').at, 5);
+});
+
+test('every text survives the editor: blocks to text and back', () => {
+  for (const blocks of Object.values(FIRST_TEXTS)) assert.deepEqual(blocksOf(textOf(blocks)), blocks);
+  assert.deepEqual(blocksOf('## A\nb\n\n\nc'), [{ heading: 'A', body: ['b', 'c'] }]);
+});
+
+test('changedSections names what changed, came and went', () => {
+  const a = 'Hallo\n\n## 1. Eins\n\na\n\n## 2. Zwei\n\nb';
+  assert.deepEqual(changedSections(a, a), []);
+  assert.deepEqual(changedSections(a, 'Hallo du\n\n## 1. Eins\n\na\n\n## 3. Drei\n\nc'), ['Einleitung', '3. Drei', '2. Zwei']);
+});
+
+test('publishProblem: the notice period, a summary in both languages, a real change', () => {
+  const now = start;
+  const newest = { version: FIRST.version, text: '## 1. Eins\n\na' };
+  const next = { doc: 'partners' as const, version: firstDay('partners', newest.version, now), text: '## 1. Eins\n\nb', de: 'x', en: 'x' };
+  assert.ok(startOf(next.version) >= now + NOTICE);
+  assert.equal(publishProblem(next, newest, now), null);
+  assert.equal(publishProblem({ ...next, version: '2027-03-20' }, newest, now), 'terms too soon');
+  assert.equal(publishProblem({ ...next, version: '2027-13-40' }, newest, now), 'terms too soon');
+  assert.equal(publishProblem({ ...next, doc: 'imprint', version: v }, newest, now), null);
+  assert.equal(publishProblem({ ...next, doc: 'imprint', version: v }, { ...newest, version: v }, now), 'terms too soon', 'one version a day');
+  assert.equal(publishProblem({ ...next, en: ' ' }, newest, now), 'terms no summary');
+  assert.equal(publishProblem({ ...next, text: newest.text }, newest, now), 'terms unchanged');
+  assert.equal(publishProblem({ ...next, text: '## 1. Eins' }, newest, now), 'terms empty section');
+  assert.equal(publishProblem({ ...next, text: '## A\n\na\n\n## A\n\nb' }, newest, now), 'terms same heading');
+});
+
+test('dates', () => {
+  assert.equal(versionDate('2026-12', 'de'), 'Dezember 2026');
+  assert.equal(versionDate(v, 'de'), '1. März 2027');
+  assert.equal(longDate(start, 'en'), '1 March 2027');
 });

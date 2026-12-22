@@ -3,8 +3,7 @@
 export const de = {
   terms: {
     title: 'Neue Nutzungsbedingungen.',
-    // What changed in the version in force, in one line. Rewrite it with every raise of USER_TERMS (convex/lib/terms.ts).
-    changed: 'Wir haben die Nutzungsbedingungen überarbeitet.',
+    // `changed`: the newest version's own line (convex/legal.ts).
     body: '%{changed} Stimmst du nicht zu, gelten für dich die bisherigen weiter. Wir können dein Konto dann aber mit zwei Wochen Frist kündigen.',
     accept: 'Zustimmen',
     done: 'Danke. Gespeichert.',
@@ -30,7 +29,6 @@ export const de = {
 export const en: typeof de = {
   terms: {
     title: 'New terms of use.',
-    changed: 'We have revised the terms of use.',
     body: '%{changed} If you don’t agree, the previous ones keep applying to you. We may then close your account with two weeks’ notice.',
     accept: 'Agree',
     done: 'Thanks. Saved.',

@@ -1,5 +1,6 @@
 // Delivery plumbing shared by every push and mail sender: one push loop, one mail scheduler.
 import { internal } from '../_generated/api';
+import type { Id } from '../_generated/dataModel';
 import type { ActionCtx, MutationCtx } from '../_generated/server';
 import { env } from './env';
 import { render, type Mail } from './mail';
@@ -73,7 +74,7 @@ export async function mailTo(
   subject: string,
   mail: Mail,
   backoffMs = 2000,
-  { standIn, ...extra }: { replyTo?: string; headers?: Record<string, string>; standIn?: boolean } = {},
+  { standIn, ...extra }: { replyTo?: string; headers?: Record<string, string>; standIn?: boolean; termsNotice?: { organizerId: Id<'organizers'>; version: string } } = {},
 ) {
   if (!env.RESEND_API_KEY) return;
   await ctx.scheduler.runAfter(0, internal.email.out, {

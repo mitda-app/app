@@ -20,6 +20,8 @@ const KINDS: NotifyKind[] = [
   'admin.digest',
   'request.rejected',
   'campaign.low',
+  'terms.changed',
+  'terms.soon',
   'awareness.approved',
   'awareness.rejected',
   'event.cancelled',

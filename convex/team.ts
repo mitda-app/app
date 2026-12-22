@@ -3,9 +3,11 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { audit, authUserId, membershipOf, PARTNER_TERMS, requireRole, requireUser, roleCovers } from './lib/access';
+import { audit, authUserId, membershipOf, requireRole, requireUser, roleCovers } from './lib/access';
+import { newestText } from './lib/legal';
 import { hit } from './lib/rateLimit';
 import { INVITE_TTL, isLastOwner } from './lib/team';
+import { FIRST } from './lib/terms';
 import { HOUR } from './lib/time';
 import { isToken, newToken } from './lib/token';
 import { role } from './schema';
@@ -135,14 +137,16 @@ export const acceptInvite = mutation({
   },
 });
 
-/** An owner accepts the current Partnerbedingungen for the venue (docs/tech/LEGAL.md "Accepting the terms"). Admins can't do it for them. */
+/** An owner accepts the newest Partnerbedingungen for the venue (docs/tech/LEGAL.md "Accepting the terms"). Admins can't do it for them. */
 export const acceptTerms = mutation({
-  args: { organizerId: v.id('organizers') },
-  handler: async (ctx, { organizerId }) => {
-    const access = await requireRole(ctx, organizerId, 'owner');
+  args: { organizerId: v.id('organizers'), version: v.optional(v.string()) }, // the version the app showed; a build that names none shows the first
+  handler: async (ctx, { organizerId, version = FIRST.version }) => {
+    // Published in the meantime: nobody says yes to a text they were not shown.
+    if (version !== (await newestText(ctx, 'partners')).version) throw new ConvexError('terms outdated');
+    const access = await requireRole(ctx, organizerId, 'owner', true);
     if (access.asAdmin) throw new ConvexError('forbidden');
-    await ctx.db.patch(organizerId, { terms: { version: PARTNER_TERMS, at: Date.now(), by: access.user._id } });
-    await audit(ctx, access, 'team.acceptTerms', { organizerId, target: organizerId, detail: PARTNER_TERMS });
+    await ctx.db.patch(organizerId, { terms: { version, at: Date.now(), by: access.user._id } });
+    await audit(ctx, access, 'team.acceptTerms', { organizerId, target: organizerId, detail: version });
   },
 });
 

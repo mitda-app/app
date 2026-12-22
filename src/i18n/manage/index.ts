@@ -2,6 +2,7 @@
 import * as admin from './admin';
 import * as ai from './ai';
 import * as announce from './announce';
+import * as legal from './legal';
 import * as audience from './audience';
 import * as awareness from './awareness';
 import * as content from './content';
@@ -26,5 +27,5 @@ import * as team from './team';
 import * as threads from './threads';
 import * as venues from './venues';
 
-export const de = { shell: shell.de, error: error.de, requests: requests.de, admin: admin.de, content: content.de, team: team.de, awareness: awareness.de, guide: guide.de, inbox: inbox.de, venues: venues.de, threads: threads.de, search: search.de, facts: facts.de, frame: frame.de, more: more.de, program: program.de, costs: costs.de, suggest: suggest.de, talk: talk.de, flags: flags.de, sign: sign.de, announce: announce.de, link: link.de, outreach: outreach.de, ai: ai.de, audience: audience.de };
-export const en: typeof de = { shell: shell.en, error: error.en, requests: requests.en, admin: admin.en, content: content.en, team: team.en, awareness: awareness.en, guide: guide.en, inbox: inbox.en, venues: venues.en, threads: threads.en, search: search.en, facts: facts.en, frame: frame.en, more: more.en, program: program.en, costs: costs.en, suggest: suggest.en, talk: talk.en, flags: flags.en, sign: sign.en, announce: announce.en, link: link.en, outreach: outreach.en, ai: ai.en, audience: audience.en };
+export const de = { shell: shell.de, error: error.de, requests: requests.de, admin: admin.de, content: content.de, team: team.de, awareness: awareness.de, guide: guide.de, inbox: inbox.de, venues: venues.de, threads: threads.de, search: search.de, facts: facts.de, frame: frame.de, more: more.de, program: program.de, costs: costs.de, suggest: suggest.de, talk: talk.de, flags: flags.de, sign: sign.de, announce: announce.de, legal: legal.de, link: link.de, outreach: outreach.de, ai: ai.de, audience: audience.de };
+export const en: typeof de = { shell: shell.en, error: error.en, requests: requests.en, admin: admin.en, content: content.en, team: team.en, awareness: awareness.en, guide: guide.en, inbox: inbox.en, venues: venues.en, threads: threads.en, search: search.en, facts: facts.en, frame: frame.en, more: more.en, program: program.en, costs: costs.en, suggest: suggest.en, talk: talk.en, flags: flags.en, sign: sign.en, announce: announce.en, legal: legal.en, link: link.en, outreach: outreach.en, ai: ai.en, audience: audience.en };

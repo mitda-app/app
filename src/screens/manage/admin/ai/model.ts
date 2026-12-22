@@ -6,7 +6,7 @@ import type { icons } from '@/constants/theme';
 export const GROUPS = {
   read: ['listing', 'detail', 'site', 'flyer', 'repair'],
   sort: ['duplicates', 'categories', 'places', 'photos', 'hours'],
-  write: ['draft', 'post', 'guides', 'translate'],
+  write: ['draft', 'post', 'guides', 'translate', 'legal'],
   guard: ['gate', 'moderation', 'audience', 'rules'],
 } as const;
 export type Group = keyof typeof GROUPS;
@@ -14,7 +14,7 @@ export type Group = keyof typeof GROUPS;
 export const TASK_ICON = {
   listing: 'language', detail: 'calendar', site: 'store', flyer: 'image', repair: 'repair',
   duplicates: 'same', categories: 'deal', places: 'place', photos: 'story', hours: 'time',
-  draft: 'edit', post: 'share', guides: 'list', translate: 'translate', gate: 'shield', moderation: 'approachable', audience: 'group', rules: 'student',
+  draft: 'edit', post: 'share', guides: 'list', translate: 'translate', legal: 'terms', gate: 'shield', moderation: 'approachable', audience: 'group', rules: 'student',
 } as const satisfies Record<(typeof GROUPS)[Group][number], keyof typeof icons>;
 export const GROUP_COLOR = { read: 'violet', sort: 'green', write: 'blue', guard: 'orange' } as const satisfies Record<Group, string>;
 export type Known = keyof typeof TASK_ICON;

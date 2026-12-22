@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { ART, conversationMail, guessLang, loginMail, noticeMail, render, waitlistMail } from './mail.ts';
+import { ART, conversationMail, guessLang, loginMail, noticeMail, render, termsMail, waitlistMail } from './mail.ts';
 
 test('render: user text is escaped, only http(s) links', () => {
   const { html } = render({ preheader: 'p', title: '<b>Bar & Co</b>', lines: ['"x"'], cta: { label: 'Go', url: 'javascript:alert(1)' }, footer: 'f' });
@@ -114,6 +114,16 @@ test('render: every file a mail loads is in public/mail, nothing from a third pa
     assert.ok(files.includes(`https://mitda.de/mail/art-${art}.png`));
     for (const f of files) assert.ok(f.startsWith('https://mitda.de/mail/') && existsSync(f.replace('https://mitda.de', 'public')), f);
   }
+});
+
+test('termsMail: says what changes, from when, what happens then, and carries the whole text', () => {
+  const o = { venue: 'Bar X', changed: 'Neue Regel.', from: Date.UTC(2027, 2, 1, 12), url: 'https://mitda.de/m', text: '## 1. Eins\n\nA & <b>', soon: false };
+  const { subject, mail } = termsMail(o, 'de');
+  assert.equal(subject, 'Neue Partnerbedingungen ab 1. März 2027');
+  const { html, text } = render(mail, 'https://mitda.de');
+  assert.ok(text.includes('Was sich ändert: Neue Regel.') && text.includes('Neu ab: 1. März 2027') && text.includes('kündigen') && text.includes('1. Eins\n\nA & <b>'));
+  assert.ok(html.includes('<b>1. Eins</b>') && html.includes('A &amp; &lt;b&gt;'));
+  assert.equal(termsMail({ ...o, soon: true }, 'en').subject, 'Still open: new partner terms from 1 March 2027');
 });
 
 test('noticeMail: a short headline per kind, the entry named in the first line', () => {

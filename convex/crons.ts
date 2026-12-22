@@ -41,6 +41,9 @@ crons.hourly('hype', { minuteUTC: 20 }, internal.hype.recompute, {});
 // "Stimmt was nicht?" (LEGAL.md): closed reports go after 6 months.
 crons.daily('delete old reports', { hourUTC: 3, minuteUTC: 45 }, internal.reports.cleanup, {});
 
+// Changed Partnerbedingungen (LEGAL.md "Changing a text"): tells who has not heard yet, and reminds a week before the gate.
+crons.daily('announce changed partner terms', { hourUTC: 9, minuteUTC: 15 }, internal.legal.tell, {});
+
 // "Wie war's?" (VISITS.md): hourly, acts per city at 05:00 and 11:00 local time; visits go after 3 years.
 crons.hourly('ask how last night was', { minuteUTC: 0 }, internal.visits.morning, {});
 crons.daily('delete old visits', { hourUTC: 3, minuteUTC: 50 }, internal.visits.cleanup, {});

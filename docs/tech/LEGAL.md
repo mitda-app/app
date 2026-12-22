@@ -1,6 +1,6 @@
 # Legal texts
 
-Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Texts: `src/screens/legal/index.tsx` (German only, binding), routes `/legal/imprint|privacy|terms|partners`. `/legal/credits` (Einstellungen → "Danke") shares the page layout but is thanks, not a legal text (its own title "Danke", no "Stand:" line): Kitbitz, fonts, map data and React only. It must never name our stack (backend, framework, tooling), which competitors could copy (owner, 2026-11-29); add a line only for a visible asset source. `/legal/ai` ("KI bei mitda", German and English, since 1.95) says how and why we use AI and what people decide: no legal text either, no provider named, a link to the privacy text for the rest. Every sentence must hold against [AI.md](AI.md) and privacy §§ 7 and 14: change it with them. Status: drafted with the owner 2026-11-26, **not yet checked by a lawyer**.
+Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Texts: `/manage/admin/legal`, the first versions in `convex/lib/legalTexts.ts` (German only, binding; pages: `src/screens/legal/doc.tsx`), routes `/legal/imprint|privacy|terms|partners`. `/legal/credits` (Einstellungen → "Danke") shares the page layout but is thanks, not a legal text (its own title "Danke", no "Stand:" line): Kitbitz, fonts, map data and React only. It must never name our stack (backend, framework, tooling), which competitors could copy (owner, 2026-11-29); add a line only for a visible asset source. `/legal/ai` ("KI bei mitda", German and English, since 1.95) says how and why we use AI and what people decide: no legal text either, no provider named, a link to the privacy text for the rest. Every sentence must hold against [AI.md](AI.md) and privacy §§ 7 and 14: change it with them. Status: drafted with the owner 2026-11-26, **not yet checked by a lawyer**.
 
 ## Decisions (owner, 2026-11-26)
 
@@ -13,6 +13,29 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 - Counting installs (2026-11-30, [NUMBERS.md](NUMBERS.md)): one row per install with its own keyed hash (not joinable to an account), platform, version, region, first and last seen; lit. f, no consent, gone after 90 days unseen; privacy text § 2 "Wie viele mitda nutzen". Off switch since 1.45: Einstellungen → "Nutzung mitzählen" is the objection under Art. 21, for guests too ([NUMBERS.md](NUMBERS.md#the-off-switch)); privacy text §§ 2, 6 and 18 say so. Own counting is not an "Analyse-Tool" in the sense of the site's promise: no third party, no record of what one device did.
 - Flags and experiments (2026-12-02, [FLAGS.md](FLAGS.md)): the app sends install id (or the account), platform, version and region to learn which flags apply; nothing of it is stored on the server. Experiments keep only day counts per variant. Lit. f, no consent, same reasoning as counting installs; privacy text § 2 "Neue Funktionen und Varianten", § 3 names the saved answer on the device. Owner decided the privacy page says so.
 - Retention: plans + votes 90 days after the plan's evening (1.45; before: after it was made; privacy text § on voting changed with it), rounds 1 day after the event, rate-limit counters 1 day, redemptions, visits and audit log 3 years, closed reports 6 months. Redemptions lose `userId` and `deviceKey` after 90 days (`redemptions.anonymize`, daily), unless the deal's per-guest limit is 'ever' (2026-11-28).
+
+## Changing a text
+
+Since 1.99.0 everything happens in the admin area: **Mehr → Rechtstexte** (`/manage/admin/legal`, `src/screens/manage/admin/legal.tsx`; owner, 2026-12-23: close all loopholes, manage it from the dashboard). No code change, no release.
+
+1. Open the text, "Neue Fassung schreiben", change it. "## " starts a section, an empty line a paragraph, "• " a list item. The editor names the sections that differ. "Entwurf sichern" keeps one draft per text.
+2. "Zusammenfassen": the model writes ["Kurz gesagt"](#kurz-gesagt) and what changed, German and English. **Read both against the text.** They can be typed too.
+3. Pick the day it starts, publish. A published version is never changed or deleted; the next mistake is the next version.
+
+**Where it lives.** Table `legalTexts`, one row per version after the first; the first is in the code (`convex/lib/legalTexts.ts`, `legalGist.ts`) and never changes once public. Rules in `convex/lib/terms.ts`, functions in `convex/legal.ts`. The pages read the newest version from the server, so every build shows and accepts the same text; the web has it in the server's HTML. Without a connection the first version shows and says so. `?v=<version>` opens an older one ("Alle Fassungen" at the end of each page). Every publish is in the audit log.
+
+| Text | Earliest start | What happens by itself |
+|---|---|---|
+| Partnerbedingungen | after 30 days (`NOTICE`; the P2B regulation wants at least 15) | [bell, push, mail, card, reminder, gate](#accepting-the-terms) |
+| Nutzungsbedingungen | today; better about 30 days ahead, for guests it applies from that day | [the consent sheet](#consent-to-changed-terms) for accounts, a card in Entdecken for everyone else |
+| Datenschutz | today; an important change before the new processing starts, better 14 days | a card in Entdecken (§ 20), unless switched off for a typo |
+| Impressum | today | the history |
+
+Fees for partners stay by hand: 2 months and a separate yes ([draft](#fees-for-places-draft)). One version a day per text. The newest text is on the page before its start day too (it says "Gilt ab …"); someone new accepts the newest at once. A shorter notice because a law demands it (§ 12) is not built.
+
+### Kurz gesagt
+
+A few points in our words on top of all four pages, and above the accept button for a new partner (it replaced the fixed five lines there). Written by the task `legal` ([AI.md](AI.md)), refused when it names a number the text does not have or the two languages differ, and published only by a person who can change it. It should put us in a good light **and hold word for word**: a summary rosier than the terms can make a clause a surprise (§ 305c BGB) or misleading (§ 5 UWG). Under it stands that the full text is the binding one.
 
 ## Reports
 
@@ -33,7 +56,8 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 
 Nutzungsbedingungen § 13 promises that we ask in the app before changed terms apply. Built in 1.45, as the venues' gate but not blocking:
 
-- **One constant:** `USER_TERMS` in `convex/lib/terms.ts` ('YYYY-MM'). To change the terms: edit the text and `UPDATED` in `src/screens/legal/index.tsx`, raise `USER_TERMS`, and rewrite the one line that says what changed (`privacy.terms.changed` in `src/i18n/privacy.ts`, German and English). Nothing else.
+- **The newest version** of the Nutzungsbedingungen ([Changing a text](#changing-a-text)) is what the sheet asks for, with that version's own line.
+- **The yes names its version:** the server refuses any but the newest ('terms outdated').
 - **Stored:** `users.terms` = version and time. A new account starts on the version in force (signing in shows "Mit der Anmeldung akzeptierst du die Nutzungsbedingungen"); an account from before 1.45 has no field and counts as `FIRST_TERMS`.
 - **Asked once:** `TermsAsk` (root layout) opens the sheet `/terms-update` when the account's version is older, once per version and device, and only on the feed (never over a deal at the door). The sheet says what changed in one line, links the text and has one button, "Zustimmen" (`users.acceptTerms`).
 - **Not agreeing** (what § 13 itself says): nothing is forced and nothing is switched off; the old version keeps applying, and the sheet says we may then end the contract with two weeks' notice. Konto shows the row "Neue Nutzungsbedingungen" until they agree. Ending such contracts is a decision by hand, not code.
@@ -79,6 +103,18 @@ Product side: [../PRODUCT.md §12.1](../PRODUCT.md#121-from-free-to-paid-without
 > Als Gründungspartner (dabei, bevor wir die Gebühren ankündigen) zahlt ihr ab dem Start für eine feste Zeit weniger als Places, die später dazukommen. Wie viel weniger und wie lange, steht in der Ankündigung.
 > Was mitda euch bringt, seht ihr jeden Monat in Mein Place, schon während es kostenlos ist.
 
+## § 12 of the Partnerbedingungen (draft)
+
+The § 12 in force does not say what silence means, nor that Mein Place waits for a yes. Draft for the lawyer; not in the text yet, because it is a change itself (a partner who already accepted needs the notice or a new yes):
+
+> **12. Änderungen**
+> Wollen wir diese Bedingungen ändern, schicken wir euch die neue Fassung mindestens 30 Tage vor dem Stichtag per E-Mail und sagen euch, was sich ändert. Bis dahin gelten die bisherigen Bedingungen, außer ihr stimmt schon vorher zu.
+> Die neue Fassung gilt für euch erst, wenn ihr zustimmt. Schweigen ist keine Zustimmung. Habt ihr bis zum Stichtag nicht zugestimmt, könnt ihr Mein Place erst wieder nutzen, wenn ihr es tut. Euer Place bleibt sichtbar, und bestehende Deals könnt ihr weiter einlösen. Unser Recht, nach Abschnitt 11 zu kündigen, bleibt.
+> Seid ihr nicht einverstanden, könnt ihr den Vertrag jederzeit ohne Frist kündigen.
+> Verpflichtet uns ein Gesetz oder eine Behörde zu einer Änderung, darf die Frist kürzer sein. Alle Fassungen stehen auf mitda.de/legal/partners.
+
+Ask the lawyer: (1) whether shutting an owner out of Mein Place after the notice period is a restriction that needs reasons under P2B Art. 4, (2) whether the P2B regulation still applies (its repeal was proposed in the Digital Omnibus), (3) whether the text in the mail is the "durable medium" of Art. 3, and whether the app alone is enough for a partner without an address, (4) whether "Kurz gesagt" above the texts is fine as worded.
+
 ## Picture rights (owner, 2026-12-02)
 
 Goal: use venues' and organisers' pictures as widely as the law lets us, including ones we pick ourselves from their website and social profiles. Partnerbedingungen § 5 does it:
@@ -96,12 +132,17 @@ Limits no clause fixes: a venue can only grant what it holds. A photographer's p
 
 Owner decision 2026-12-03: before 2026-12, no venue accepted the Partnerbedingungen (only the in-app join form had a "Mit dem Absenden akzeptierst du …" line; claims, the public form and admin-made venues had nothing).
 
-- **Gate in Mein Place:** while `organizers.terms.version` is not `PARTNER_TERMS` (`convex/lib/access.ts`), `/manage/<org>` shows `TermsGate` (`src/screens/manage/venue/terms.tsx`) instead of the tabs. An owner taps "Zustimmen" (`team.acceptTerms`); managers are told to ask an owner. Staff are never stopped: redeeming at the door can't wait for paperwork. The house venue has nothing to accept.
-- **The gist on the gate** (owner, 2026-12-03): five short rows (free, seen everywhere with your pictures, you stay in control, what you give us is right, no data sold) and "Alles lesen". Friendly, but each line must hold against the text: a summary rosier than the terms can make a clause a surprise (§ 305c BGB) or misleading (§ 5 UWG). Change `manage.shell.terms.points` with the terms.
+- **Gate in Mein Place:** while an owner's yes is due (`termsFrom` in `convex/lib/terms.ts`), `/manage/<org>` shows `TermsGate` (`src/screens/manage/venue/terms.tsx`) instead of the tabs. An owner taps "Zustimmen" (`team.acceptTerms`); managers are told to ask an owner. Staff are never stopped: redeeming at the door can't wait for paperwork. The house venue has nothing to accept.
+- **The gist on the gate** is ["Kurz gesagt"](#kurz-gesagt) of the newest version, and "Alles lesen".
 - **Stored:** version, time and the accepting user on the venue, plus an audit row (`team.acceptTerms`). Admins can't accept for a venue.
-- **Changed terms:** raise `PARTNER_TERMS` (and `UPDATED` in the texts); every venue sees the gate again. That is the in-app consent § 12 promises; consent makes the 30 days' notice unnecessary, but tell partners by mail anyway.
+- **Changed terms** (owner, 2026-12-22: "gate until they agree"). `legal.tell` runs right after publishing and daily at 09:15 UTC until every active venue agreed. Each owner gets a row under the bell and a push, and a mail with the whole text in it. "Heute" shows owners a card; nothing is blocked. A week before the gate all of it once more.
+- **The 30 days are per venue** (`organizers.termsNotice`) and start only when somebody there could know: when the sender takes the first mail, or when an owner has the card or its page on screen (`legal.seen`). A push alone starts nothing: nobody can prove it arrived. So a venue without any address, with a dead one or without a phone is told at the latest when an owner next opens Mein Place, and until then nothing there can be gated either.
+- **A mail that comes back** (`email.bounced`, `email.failed`, `email.suppressed` at `/resend/inbound`) stops the clock it started, unless an owner saw the change in the app. **The sender's webhook must send these events** (Resend → Webhooks), or a dead address counts as told.
+- **At most 40 mails a run,** within the day's share for such mails; the rest go the next day with their own 30 days.
+- **The gate holds on the server too** (`requireRole`): from that moment every change by an owner or manager is refused ('terms due'), whatever build asks. Reads, redeeming by staff, leaving a team and accepting go on. A venue that never accepted any version is refused the same way.
+- **Silence is never a yes.** The dashboard lists who has not agreed: not reached first, with the way to the venue's page for a call.
 - **Blocking**, for existing partners too (owner, 2026-12-03). Declining means mailing us; § 11 lets them end the contract.
-- **Limits:** older app builds don't know the gate and keep working (the server doesn't refuse their writes, see RELEASE.md); the web always has it. Ask the lawyer whether a click-to-accept is enough for B2B terms (it usually is, § 310 Abs. 1 BGB).
+- Ask the lawyer whether a click-to-accept is enough for B2B terms (it usually is, § 310 Abs. 1 BGB).
 
 ### Bildfreigabe (for venues that are not partners)
 

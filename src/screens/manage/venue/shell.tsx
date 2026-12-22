@@ -14,6 +14,7 @@ import { PageMenu, type PageMenuItem } from '@/components/page-menu';
 import { ThemedView } from '@/components/themed-view';
 import { WebTabs } from '@/components/web-tabs';
 import { tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { countText } from '@/utils/format';
 
@@ -49,12 +50,16 @@ export const useOrg = () => {
 export function VenueTabs({ org }: { org: string }) {
   const brand = useBrand();
   const { mine, membership, staff, tabs } = useVenue(org);
+  const due = membership?.terms;
+  const from = due?.from;
+  // Only a running notice period needs a clock.
+  const now = useNow(60_000, !!from);
   // Asked here once for the badge; the conversation marks itself read when it opens.
   const unread = useQuery(api.threads.unread, tabs ? { organizerId: org } : 'skip') ?? 0;
   // Who it is decides which navigator there is: nothing is mounted before that is known, so no screen starts twice.
   if (org !== 'all' && !mine) return <ThemedView style={{ flex: 1 }} />;
   // Staff keep "Heute": redeeming at the door must never wait for paperwork.
-  if (membership?.termsDue && !staff) return <TermsGate org={org} name={membership.name} owner={membership.role === 'owner'} />;
+  if (due && !staff && from != null && from <= now) return <TermsGate org={org} name={membership.name} owner={membership.role === 'owner'} due={due} />;
   if (!tabs) return <Slot />;
   if (web) {
     return (

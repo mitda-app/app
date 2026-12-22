@@ -32,6 +32,7 @@ Messages API through the official SDK (`@anthropic-ai/sdk`), structured outputs 
 | `duplicates` | `claude-haiku-5-5` | medium | `judge.run` (is a "Doppelt?" one thing, up to 20 pairs an ask) |
 | `moderation` | `claude-haiku-5-5` | medium | `moderation.run` (one public text or picture an ask). **Off until an admin turns it on** |
 | `repair` | `claude-sonnet-5-6` | low | `repair.find` (which link of a site is its new events page, [FINDS.md](FINDS.md#repair)) |
+| `legal` | `claude-opus-5-6` | medium | `legal.write` ("Kurz gesagt" and what changed in a legal text, when an admin asks, [LEGAL.md](LEGAL.md#kurz-gesagt)) |
 | `guides` | `claude-sonnet-5-6` | low | `guideIdeas.suggest` (which themes of our data make a list, its title and intro; weekly, [GUIDES.md](GUIDES.md#suggestions)) |
 | `audience` | `claude-sonnet-5-6` | low | `audience.look` (what six made-up people would mind about tonight, one ask for all; [RANKING.md](RANKING.md#test-audience)) |
 | `rules` | `claude-opus-5-6` | medium | `ai.learn` (corrections into rules, weekly) |

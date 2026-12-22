@@ -217,6 +217,8 @@ http.route({
     } catch {
       return new Response('bad json', { status: 400 });
     }
+    // One of ours came back: only the mail about changed terms has to know (convex/legal.ts).
+    if (['email.bounced', 'email.failed', 'email.suppressed'].includes(String(event?.type)) && typeof event.data?.email_id === 'string') await ctx.runMutation(internal.legal.bounced, { mailId: event.data.email_id });
     if (event?.type !== 'email.received') return new Response(null, { status: 200 });
     const d = event.data ?? {};
     const str = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max) : '');

@@ -58,6 +58,7 @@ const awarenessFields = {
   awarenessPending: v.optional(v.array(v.string())),
   awarenessNote: v.optional(v.string()), // why the last claim was rejected; gone with the next save
 };
+export const legalDoc = v.union(v.literal('partners'), v.literal('terms'), v.literal('privacy'), v.literal('imprint'));
 export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal('staff'));
 // Opening hours of a place (convex/lib/hours.ts): city-local minutes of the day, `to <= from` = ends the next day.
 const hourRanges = v.array(v.object({ from: v.number(), to: v.number() }));
@@ -740,7 +741,11 @@ export default defineSchema({
     stageAt: v.optional(v.number()), // … and since when: "stuck longest" in the admin's venue list
     note: v.optional(v.string()), // admins only
     awarenessApproved: v.optional(v.array(v.string())), // signals an admin approved on one of its events: later events need no new check
-    terms: v.optional(v.object({ version: v.string(), at: v.number(), by: v.id('users') })), // the Partnerbedingungen an owner accepted (lib/access PARTNER_TERMS)
+    terms: v.optional(v.object({ version: v.string(), at: v.number(), by: v.id('users') })), // the Partnerbedingungen an owner accepted (lib/terms.ts)
+    // Changed Partnerbedingungen: how and when this venue was told (lib/terms.ts TermsNotice); the 30 days run from `at`.
+    termsNotice: v.optional(
+      v.object({ version: v.string(), at: v.optional(v.number()), how: v.optional(v.union(v.literal('mail'), v.literal('app'))), mails: v.array(v.string()), bounced: v.optional(v.boolean()), warned: v.optional(v.boolean()) }),
+    ),
   }).index('by_city', ['cityId']),
 
   memberships: defineTable({ userId: v.id('users'), organizerId: v.id('organizers'), role })
@@ -907,6 +912,21 @@ export default defineSchema({
     .index('by_user', ['userId'])
     .index('by_activated', ['activatedAt']) // fraud alerts (convex/alerts.ts): activations in a time window
     .index('by_organizer_show', ['organizerId', 'showUntil']), // staff's live list: activations still on a guest's screen
+
+  // The legal texts' versions after the first (docs/tech/LEGAL.md "Changing a text"). A published one is never changed or
+  // deleted; one draft per text. `version`: the day it starts, so the index sorts them.
+  legalTexts: defineTable({
+    doc: legalDoc,
+    status: v.union(v.literal('draft'), v.literal('published')),
+    version: v.string(),
+    text: v.string(), // lib/terms.ts blocksOf
+    de: v.string(), // what changed
+    en: v.string(),
+    gistDe: v.string(), // "Kurz gesagt" on top of the page, a point a line (lib/legalGist.ts)
+    gistEn: v.string(),
+    sections: v.array(v.string()), // the headings of what changed
+    publishedAt: v.optional(v.number()),
+  }).index('by_doc', ['doc', 'status', 'version']),
 
   // Announcements (docs/tech/ANNOUNCEMENTS.md): the poster card at the top of Entdecken (guests) and of "Heute" (venues).
   // On show while published and between startsAt and endsAt; the push goes out once, at startsAt (convex/announcements.ts).

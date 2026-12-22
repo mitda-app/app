@@ -36,6 +36,8 @@ const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: '
   'awareness.rejected': { key: 'awarenessRejected', icon: 'warning', fallback: 'item', reason: true },
   'request.approved': { key: 'requestApproved', icon: 'shield', fallback: 'venue' },
   'request.rejected': { key: 'requestRejected', icon: 'inbox', fallback: 'venue', reason: true },
+  'terms.changed': { key: 'termsChanged', icon: 'partnerTerms', fallback: 'venue' },
+  'terms.soon': { key: 'termsSoon', icon: 'partnerTerms', fallback: 'venue', detail: true },
   'campaign.low': { key: 'campaignLow', icon: 'deal', fallback: 'item' },
   'message.new': { key: 'messageNew', icon: 'mail', fallback: 'venue' },
   'item.approvedEdited': { key: 'itemApprovedEdited', icon: 'checked', fallback: 'item', detail: true },
@@ -110,6 +112,8 @@ export function ManageActivity({ org }: { org: string }) {
     } else if (n.kind === 'message.new') {
       // No venue yet: the conversation of the request, on the join page's card.
       path = venue ? `/manage/${venue}/messages` : '/manage/join';
+    } else if (n.kind.startsWith('terms.') && venue) {
+      path += '/terms';
     } else if (n.kind.startsWith('request.')) {
       if (n.kind !== 'request.approved' || !venue) path = '/manage/join';
     } else if (venue && n.target) {

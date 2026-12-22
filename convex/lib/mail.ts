@@ -7,6 +7,7 @@ import { env } from './env.ts';
 import type { Block } from './mailHtml.ts';
 import type { Lang } from './notify.ts';
 import { SOCIALS } from './profiles.ts';
+import { longDate } from './terms.ts';
 
 /** A line of small print, or one that ends in a link ("Doch nicht? Adresse löschen"). */
 export type Fine = string | { text: string; link: { label: string; url: string } };
@@ -35,6 +36,8 @@ export type Mail = {
   codeLabel?: string;
   /** Small print under the button: limits, the second way, what happens next. */
   after?: Fine[];
+  /** A whole text that must stay with the reader, small, under the card ("## " starts a section, lib/terms.ts). */
+  appendix?: { title: string; text: string };
   /** Why this mail came, and what to do if it shouldn't have. */
   footer: string;
   /** A personal answer as a plain letter (`plainOf`): no poster or button, links in the text, then the signature. */
@@ -184,6 +187,12 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
       box(`<span class="t" style="font:800 34px/1.1 ${DISPLAY};letter-spacing:6px;padding-left:6px;white-space:nowrap;color:${C.ink}">${esc(m.code)}</span>`, 'center')
     : '';
   const words = (m.rich ? richHtml(m.rich, (inner, tight) => p(inner, 16, C.ink, tight ? 4 : 16)) : '') + m.lines.slice(m.rich ? 1 : 0).map((l) => p(broken(l))).join('');
+  const appendix = m.appendix
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td class="pad" style="padding:32px 28px 0">${p(`<b>${esc(m.appendix.title)}</b>`)}${m.appendix.text
+        .split('\n\n')
+        .map((x) => (x.startsWith('## ') ? p(`<b>${esc(x.slice(3))}</b>`, 13, C.ink, 6) : p(broken(x), 13, C.muted, 12)))
+        .join('')}</td></tr></table>`
+    : '';
   const legal = LEGAL.map(([label, path]) => a(label, `${site}${path}`, C.muted)).join(' &nbsp;·&nbsp; ');
   // The wordmark's PNG carries the poster's ground: where a client darkens the poster, ink on pink stays readable.
   const wordmark = `<a href="${esc(safeUrl(site))}" style="text-decoration:none"><img src="${esc(site)}/mail/wordmark-tile.png" width="104" height="40" alt="mitda" style="display:block;border:0;margin-left:-8px;font:800 20px/40px ${DISPLAY};color:${C.ink}"></a>`;
@@ -201,7 +210,7 @@ ${styles(site)}</head>
 <h1 class="h1" style="margin:${m.art ? 8 : 0}px 0 0;font:800 30px/1.15 ${DISPLAY};color:${C.ink}">${esc(m.title)}</h1></td></tr>
 <tr><td class="pad" style="padding:28px 28px 16px">${words}${facts}${steps}${button}${code}${(m.after ?? []).map(fine).join('')}${spelled}</td></tr>
 </table>
-<table role="presentation" class="foot" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
+${appendix}<table role="presentation" class="foot" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
 <p class="t" style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">${claim}</p>
 ${p(esc(m.footer), 12, C.muted)}
 <div class="line" style="height:1px;line-height:1px;font-size:1px;background:${C.line};margin:4px 0 16px">&nbsp;</div>
@@ -219,6 +228,7 @@ ${p(SOCIALS.map((s) => `<a href="${s.url}" style="text-decoration:none"><img src
     ...(m.cta ? [`${m.cta.label.replace(/\s*›$/, '')}: ${m.cta.url}`] : []),
     ...(m.code ? [m.codeLabel ? `${m.codeLabel} ${m.code}` : m.code] : []),
     ...(m.after ?? []).map((f) => (typeof f === 'string' ? f : `${f.text} ${f.link.url}`)),
+    ...(m.appendix ? [m.appendix.title, m.appendix.text.replace(/^## /gm, '')] : []),
     `--\n${claim}\n\n${m.footer}\n${ask} ${CONTACT}.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}\n${SOCIALS.map((s) => `${s.name}: ${s.url}`).join('\n')}`,
   ].join('\n\n');
   return { html, text };
@@ -354,6 +364,45 @@ export const receivedMail = (lang: Lang): Out => ({
     footer: by(lang, 'Du bekommst diese Mail, weil du uns geschrieben hast.', 'You get this mail because you wrote to us.'),
   },
 });
+
+/**
+ * Changed Partnerbedingungen (convex/legal.ts `tell`), the whole text under the mail. `from`: when they apply to this
+ * venue. `soon`: the reminder a week before.
+ */
+export const termsMail = ({ venue, changed, from, url, text, soon }: { venue: string; changed: string; from: number; url: string; text: string; soon: boolean }, lang: Lang): Out => {
+  const day = longDate(from, lang);
+  return {
+    subject: soon ? by(lang, `Noch offen: neue Partnerbedingungen ab ${day}`, `Still open: new partner terms from ${day}`) : by(lang, `Neue Partnerbedingungen ab ${day}`, `New partner terms from ${day}`),
+    mail: {
+      lang,
+      preheader: changed,
+      title: soon ? by(lang, 'Dein Okay fehlt noch.', 'Still needs your okay.') : by(lang, 'Neue Bedingungen.', 'New terms.'),
+      lines: [
+        soon
+          ? by(lang, `Unsere neuen Partnerbedingungen gelten bald, und für ${venue} hat noch niemand zugestimmt.`, `Our new partner terms apply soon, and nobody has accepted them for ${venue} yet.`)
+          : by(lang, `Wir ändern unsere Partnerbedingungen. Bis zum Stichtag bleibt für ${venue} alles, wie es ist.`, `We are changing our partner terms. Until the date below nothing changes for ${venue}.`),
+      ],
+      facts: {
+        rows: [
+          [by(lang, 'Was sich ändert', 'What changes'), changed],
+          [by(lang, 'Neu ab', 'New from'), day],
+        ],
+      },
+      cta: { label: by(lang, 'Ansehen und zustimmen ›', 'Read and accept ›'), url },
+      after: [
+        by(
+          lang,
+          'Ab dem Stichtag geht es in Mein Place erst weiter, wenn du zugestimmt hast. Dein Place bleibt sichtbar, und dein Team kann Deals weiter einlösen.',
+          'From that date on, My Place waits until you have accepted. Your Place stays visible, and your team can still redeem deals.',
+        ),
+        by(lang, 'Nicht einverstanden? Du kannst bis dahin ohne Frist kündigen. Antworte einfach auf diese Mail.', 'Don’t agree? You can end the contract until then without notice. Just reply to this mail.'),
+        by(lang, 'Der ganze Text steht unten in dieser Mail.', 'The full text is at the end of this mail, in German.'),
+      ],
+      appendix: { title: `Partnerbedingungen, neu ab ${longDate(from, 'de')}`, text },
+      footer: by(lang, 'Du bekommst diese Mail, weil dir bei mitda ein Place gehört.', 'You get this mail because you own a Place on mitda.'),
+    },
+  };
+};
 
 // A venue's request (convex/requests.ts, convex/admin.ts). German says Sie: the venue has no account yet (BRAND.md "Address").
 /** `venue` empty: an organizer who has not named an event yet (`requests.organizer`). */

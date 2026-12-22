@@ -562,6 +562,9 @@ export const de = {
   logEmptyBody: 'Hier steht, wer was wann geändert hat, sobald jemand etwas tut.',
   logCapped: 'Die neuesten 100 Einträge. Filter, um ältere zu finden.',
   action: {
+    legal_draft: 'Rechtstext: Entwurf gesichert',
+    legal_dropDraft: 'Rechtstext: Entwurf gelöscht',
+    legal_publish: 'Rechtstext veröffentlicht',
     round_report: 'Offene Runde gemeldet',
     admin_event_approve: 'Event freigegeben',
     admin_event_reject: 'Event abgelehnt',
@@ -1165,6 +1168,9 @@ export const en: typeof de = {
   logEmptyBody: 'Who changed what and when shows up here as soon as someone does something.',
   logCapped: 'The latest 100 entries. Filter to find older ones.',
   action: {
+    legal_draft: 'Legal text: draft saved',
+    legal_dropDraft: 'Legal text: draft deleted',
+    legal_publish: 'Legal text published',
     round_report: 'Open round reported',
     admin_event_approve: 'Event approved',
     admin_event_reject: 'Event rejected',
