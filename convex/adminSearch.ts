@@ -3,16 +3,61 @@ import { v } from 'convex/values';
 
 import { components } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
-import { query } from './_generated/server';
+import { mutation, query } from './_generated/server';
 import { allPlaces, cityEvents } from './admin';
 import { requireAdmin } from './lib/access';
 import { cached } from './lib/cache';
+import { cityBySlug } from './lib/city';
+import { imageFor } from './lib/images';
 import { matches, MIN_QUERY } from './lib/search';
-import { deWhen } from './lib/time';
+import { DAY, deWhen, mondayOf } from './lib/time';
+
+/**
+ * What people searched for in the whole region and did not find (convex/search.ts `missed`): this week's words and the
+ * three weeks before, the most asked first. `week`: how often this week.
+ */
+export const misses = query({
+  args: { citySlug: v.string(), now: v.number() },
+  handler: async (ctx, { citySlug, now }) => {
+    await requireAdmin(ctx);
+    const city = await cityBySlug(ctx, citySlug);
+    if (!city) return [];
+    const monday = mondayOf(now, city.timezone);
+    // shortcut: the first 2000 words of four weeks; page them when a region asks for more than that.
+    const rows = await ctx.db
+      .query('searchMisses')
+      .withIndex('by_city_week_text', (q) => q.eq('cityId', city._id).gte('week', mondayOf(now - 21 * DAY, city.timezone)))
+      .take(2000);
+    const words = new Map<string, { text: string; week: number; total: number }>();
+    for (const r of rows) {
+      const w = words.get(r.text) ?? { text: r.text, week: 0, total: 0 };
+      words.set(r.text, { ...w, week: w.week + (r.week === monday ? r.count : 0), total: w.total + r.count });
+    }
+    return [...words.values()].sort((a, b) => b.total - a.total || b.week - a.week || a.text.localeCompare(b.text, 'de')).slice(0, 200);
+  },
+});
+
+/** Taken care of, or nothing we want: the word leaves the list (and comes back if it is asked for again). */
+export const forgetMiss = mutation({
+  args: { citySlug: v.string(), text: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { citySlug, text }) => {
+    await requireAdmin(ctx);
+    const city = await cityBySlug(ctx, citySlug);
+    if (!city) return null;
+    const rows = await ctx.db
+      .query('searchMisses')
+      .withIndex('by_city_week_text', (q) => q.eq('cityId', city._id))
+      .filter((q) => q.eq(q.field('text'), text))
+      .take(50);
+    await Promise.all(rows.map((r) => ctx.db.delete(r._id)));
+    return null;
+  },
+});
 
 const HITS = 6; // per kind
 
-type Hit = { kind: 'venue' | 'place' | 'event' | 'deal' | 'user'; id: string; title: string; subtitle: string | null; organizerId: string | null; status: string | null };
+type Hit = { kind: 'venue' | 'place' | 'event' | 'deal' | 'user'; id: string; title: string; subtitle: string | null; organizerId: string | null; status: string | null; image?: string | null; categories?: string[] };
 
 // shortcut (all kinds): bounded reads (1000 venues, 1000 places per city, the next 500 published events and the latest
 // 200 per status per city, the newest 1000 deals and users), matched in memory. Add search indexes when a table passes that.
@@ -59,7 +104,18 @@ export const find = query({
         organizerId: o._id,
         status: o.status,
       })),
-      ...first(byName(places), (p) => [p.name, p.address]).map((p) => ({ kind: 'place' as const, id: p._id, title: p.name, subtitle: p.address, organizerId: p.organizerId ?? null, status: p.status })),
+      ...(await Promise.all(
+        first(byName(places), (p) => [p.name, p.address]).map(async (p) => ({
+          kind: 'place' as const,
+          id: p._id,
+          title: p.name,
+          subtitle: p.address,
+          organizerId: p.organizerId ?? null,
+          status: p.status,
+          image: (await imageFor(ctx, p)).image,
+          categories: p.categories,
+        })),
+      )),
       ...(await Promise.all(
         first(events, (e) => [e.title]).map(async (e: Doc<'events'>) => ({
           kind: 'event' as const,
@@ -68,6 +124,8 @@ export const find = query({
           subtitle: [deWhen(e.startsAt, tz.get(e.cityId) ?? 'Europe/Berlin'), (await get(e.placeId))?.name].filter(Boolean).join(' · '),
           organizerId: e.organizerId ?? null,
           status: e.review ?? e.status,
+          image: (await imageFor(ctx, e, await get(e.placeId))).image,
+          categories: e.categories,
         })),
       )),
       ...first(dealHits, ({ d }) => [d.title]).map(({ d, place }) => ({

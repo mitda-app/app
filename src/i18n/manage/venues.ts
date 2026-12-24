@@ -6,10 +6,8 @@ export const de = {
   allCities: 'Alle Städte',
   empty: 'Noch keine Place-Konten',
   // The list: whose move it is
-  filter: { us: 'Warten auf uns', stuck: 'Hängen', all: 'Alle' },
-  filterCount: '%{label} %{n}',
-  filterEmpty: { us: 'Gerade wartet niemand auf uns', stuck: 'Gerade hängt niemand' },
-  showAll: 'Alle zeigen',
+  move: { us: 'Wir sind dran', venue: 'Der Place ist dran', none: 'Läuft' },
+  ours: 'Wir',
   // Where a venue stands (convex/lib/journey.ts), for us: the venue's own card says the same in its words.
   stage: {
     hidden: 'Place noch nicht live',
@@ -178,10 +176,8 @@ export const en: typeof de = {
   search: 'Search name or contact',
   allCities: 'All cities',
   empty: 'No place accounts yet',
-  filter: { us: 'Waiting on us', stuck: 'Stuck', all: 'All' },
-  filterCount: '%{label} %{n}',
-  filterEmpty: { us: 'Nobody is waiting on us right now', stuck: 'Nobody is stuck right now' },
-  showAll: 'Show all',
+  move: { us: 'Our move', venue: 'The place’s move', none: 'Running' },
+  ours: 'Us',
   stage: {
     hidden: 'Place not visible yet',
     profile: 'Profile incomplete',

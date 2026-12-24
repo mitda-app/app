@@ -94,7 +94,7 @@ export async function settle(ctx: MutationCtx, targetId: string, kept: boolean, 
  * Call after a save of a Place's thing, `before` as it was (null: new). A new text or picture of a venue's is looked at
  * right away; an admin's is not, and settles what was flagged. Nothing is queued while the task is off.
  */
-export async function lookAt(ctx: MutationCtx, by: { asAdmin: boolean; userId: Id<'users'> }, kind: Exclude<Subject, 'gathering'>, before: Doc<'events' | 'eventSeries' | 'deals' | 'places'> | null, targetId: string) {
+export async function lookAt(ctx: MutationCtx, by: { asAdmin: false } | { asAdmin: boolean; userId: Id<'users'> }, kind: Exclude<Subject, 'gathering'>, before: Doc<'events' | 'eventSeries' | 'deals' | 'places'> | null, targetId: string) {
   const now = Date.now();
   const after = await thingOf(ctx, kind, targetId);
   const old = before && ({ kind, doc: before } as Thing);
@@ -104,7 +104,7 @@ export async function lookAt(ctx: MutationCtx, by: { asAdmin: boolean; userId: I
   for (const part of ['text', 'picture'] as const) {
     const [a, b] = [was && (await versionOf(was, part)), is && (await versionOf(is, part))];
     if (a === b) continue;
-    for (const r of await rowsOf(ctx, targetId, part)) await (by.asAdmin ? close(ctx, r, false, by.userId) : ctx.db.delete(r._id));
+    for (const r of await rowsOf(ctx, targetId, part)) await (by.asAdmin && 'userId' in by ? close(ctx, r, false, by.userId) : ctx.db.delete(r._id));
     if (!b || by.asAdmin) continue;
     if ((await ctx.runQuery(internal.ai.stop, { task: 'moderation', day: localDate(now, CITY_TZ) })) === 'ai off') continue;
     await ctx.db.insert('moderations', { kind, targetId, part, of: b, waiting: true });

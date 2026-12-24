@@ -65,7 +65,7 @@ export async function placeView(ctx: QueryCtx, place: Doc<'places'>, now: number
     // One event on several dates once, its later ones as `also` (convex/lib/dates.ts).
     events: foldDates(upcoming, (e) => e.dates, (e) => e.startsAt, now).map(({ row: e, also }) => ({
       ...{ _id: e._id, title: e.title, subtitle: e.subtitle ?? null, categories: e.categories, ...cardTime(e, now, Infinity, now) },
-      ...{ isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null, also },
+      ...{ isFree: e.isFree, priceMin: e.priceMin ?? null, tickets: e.tickets ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null, also },
     })),
   };
 }

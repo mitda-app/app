@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { DAY, EVENT_MS, HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { EventPreview } from '@/components/preview';
@@ -19,6 +19,7 @@ import { confirm } from '@/utils/confirm';
 import { formatLong } from '@/utils/format';
 import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
 
+import { useRowAction } from '../admin/actions';
 import { AwarenessSection } from '../awareness';
 import { DescriptionField } from '../description';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
@@ -35,6 +36,7 @@ import {
   EventPresets,
   MoreDetails,
   outcomeOf,
+  PublishLater,
   ReviewNotice,
   savedText,
   useDirty,
@@ -98,6 +100,34 @@ function Templates({ org, now }: { org: string; now: number }) {
   );
 }
 
+/**
+ * "Ausverkauft" / "Nur Abendkasse", above the form and saved with the tap (docs/design/README.md, 2026-12-07 decision 6):
+ * on the night there is no time for a form. A free event is only full or not.
+ */
+function Tickets({ org, event }: { org: string; event: EventData }) {
+  const act = useRowAction();
+  const setTickets = useMutation(api.manage.setTickets).withOptimisticUpdate((store, { organizerId, eventId, tickets }) => {
+    const cur = store.getQuery(api.manage.event, { organizerId, eventId });
+    if (cur) store.setQuery(api.manage.event, { organizerId, eventId }, { ...cur, tickets });
+  });
+  const says = (key: string) => t(`manage.content.tickets.${key}`);
+  const options = event.isFree
+    ? [{ value: 'open', label: says('freeOpen') }, { value: 'soldOut', label: says('full') }]
+    : [{ value: 'open', label: says('open') }, { value: 'door', label: says('door') }, { value: 'soldOut', label: says('soldOut') }];
+  return (
+    <Section title={says(event.isFree ? 'freeTitle' : 'title')} footer={says('hint')}>
+      <ChoiceChips
+        single
+        options={options}
+        value={[event.tickets ?? 'open']}
+        onChange={([next]) =>
+          void act(() => setTickets({ organizerId: org, eventId: event._id, tickets: next === 'soldOut' || next === 'door' ? next : null }), says(`done.${next === 'soldOut' && event.isFree ? 'full' : next}`))
+        }
+      />
+    </Section>
+  );
+}
+
 function EventForm({
   org,
   places: own,
@@ -142,9 +172,10 @@ function EventForm({
   const [openAct, setOpenAct] = useState<number>();
   const [more, setMore] = useState(!!source);
   const [reason, setReason] = useState('');
+  const [publishAt, setPublishAt] = useState(existing?.publishAt ?? undefined);
   const [awareness, setAwareness] = useState(source?.awareness ?? []);
   const [subtitle, setSubtitle] = useState(source?.subtitle ?? '');
-  const dirty = useDirty(JSON.stringify([d, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
+  const dirty = useDirty(JSON.stringify([d, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts, publishAt]));
   const allowLeave = useLeaveGuard(dirty);
   // What "Wiederholt sich" cannot take along (the series form gets the title and the place): typed, the leave guard asks first.
   const losing = useDirty(JSON.stringify([{ ...d, title: '', placeId: undefined }, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
@@ -157,8 +188,10 @@ function EventForm({
 
   // A private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
   const canDraft = !existing || (existing.status === 'draft' && !existing.review);
+  const waiting = !existing || existing.status === 'draft'; // not out yet: it can still wait for its moment
   const submit = (draft: boolean) => {
     if (startsAt === undefined) return fail(t('manage.error.badStart'));
+    if (!draft && publishAt !== undefined && publishAt >= startsAt) return fail(t('manage.error.badPublishTime'));
     if (badAges(d)) return fail(t('manage.error.badAge'));
     if (image.uploading) return fail(t('manage.shell.image.wait'));
     // An end before the start would put every act outside the event: say that instead.
@@ -169,13 +202,13 @@ function EventForm({
       setOpenAct(badAct.key);
       return fail(t('manage.error.badProgram'));
     }
-    const args = { organizerId: org, ...detailArgs(d, existing?.description), subtitle: subtitle.trim(), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
+    const args = { organizerId: org, ...detailArgs(d, existing?.description), subtitle: subtitle.trim(), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined, publishAt: waiting && !draft ? publishAt : undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
       // New or changed: the toast says what became of it, and back (docs/design/README.md, 2026-12-07 decision 3).
       (r) => {
         back();
-        return savedText(outcomeOf(r), !!existing && existing.status !== 'draft');
+        return savedText(outcomeOf(r), !!existing && existing.status !== 'draft', r.publishAt);
       },
       // Something of the venue's went out: the hand waves in the toast.
       { hand: true },
@@ -197,7 +230,7 @@ function EventForm({
   return (
     <FormScreen
       title={title}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'common.save')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft && publishAt !== undefined ? 'manage.content.later.submit' : canDraft ? 'manage.content.publish' : 'common.save')}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
@@ -217,12 +250,14 @@ function EventForm({
           isFree={d.isFree}
           priceMin={d.priceMin}
           priceMax={d.priceMax}
+          tickets={existing?.tickets}
           ageMin={d.ageMin}
           ageMax={d.ageMax}
           description={d.description}
         />
       }>
       <ReviewNotice review={existing?.review} note={existing?.reviewNote} />
+      {existing?.status === 'published' && !existing.review ? <Tickets org={org} event={existing} /> : null}
       {!source ? <Templates org={org} now={now} /> : null}
       {existing?.seriesId ? (
         <Section>
@@ -303,6 +338,7 @@ function EventForm({
         <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
       )}
 
+      {waiting ? <PublishLater value={publishAt} onChange={setPublishAt} now={now} before={startsAt} /> : null}
       {existing ? <RankSection event={existing} /> : null}
       {existing ? <LinksSection eventId={existing._id} /> : null}
       {existing ? (

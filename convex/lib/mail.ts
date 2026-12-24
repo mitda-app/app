@@ -4,10 +4,11 @@
 // gradient, dark mode, phone sizes) is a bonus a client may drop. Pictures are PNGs from the site: Gmail and Outlook
 // drop SVG; blocked, the wordmark reads "mitda" as text and the art is simply gone.
 import { env } from './env.ts';
+import { pointsOf } from './legalGist.ts';
 import type { Block } from './mailHtml.ts';
 import type { Lang } from './notify.ts';
 import { SOCIALS } from './profiles.ts';
-import { longDate } from './terms.ts';
+import { comma, longDate } from './terms.ts';
 
 /** A line of small print, or one that ends in a link ("Doch nicht? Adresse löschen"). */
 export type Fine = string | { text: string; link: { label: string; url: string } };
@@ -282,6 +283,7 @@ const CHANGE: Head = { de: 'Fast live.', en: 'Almost live.', cta: { de: 'In Mein
 const HEADS: Record<string, Head> = {
   'item.approved': LIVE,
   'item.approvedEdited': LIVE,
+  'item.scheduled': LIVE,
   'place.published': LIVE,
   'place.changeApproved': LIVE,
   'awareness.approved': LIVE,
@@ -365,29 +367,34 @@ export const receivedMail = (lang: Lang): Out => ({
   },
 });
 
+type TermsNews = { name?: string; changed: string; /** Lines of "Kurz gesagt" that did not change (lib/legalGist.ts `newsOf`). */ kept: string[]; from: number; url: string; text: string; soon: boolean };
+const termsTitle = (o: TermsNews, lang: Lang) => (o.soon ? by(lang, `Dein Okay fehlt noch${comma(o.name)}.`, `We still need your okay${comma(o.name)}.`) : by(lang, `Kurz dein Okay${comma(o.name)}.`, `Your quick okay${comma(o.name)}.`));
+const termsFacts = (o: TermsNews, lang: Lang): Facts => ({
+  rows: [
+    [by(lang, 'Neu', 'New'), o.changed],
+    ...(o.kept.length ? [[by(lang, 'Das bleibt', 'What stays'), pointsOf(o.kept.join('\n')).map((p) => p.text ?? p.title).join('\n')] as [string, string]] : []),
+  ],
+});
+
 /**
  * Changed Partnerbedingungen (convex/legal.ts `tell`), the whole text under the mail. `from`: when they apply to this
  * venue. `soon`: the reminder a week before.
  */
-export const termsMail = ({ venue, changed, from, url, text, soon }: { venue: string; changed: string; from: number; url: string; text: string; soon: boolean }, lang: Lang): Out => {
+export const termsMail = (o: TermsNews & { venue: string }, lang: Lang): Out => {
+  const { venue, changed, from, url, text, soon } = o;
   const day = longDate(from, lang);
   return {
-    subject: soon ? by(lang, `Noch offen: neue Partnerbedingungen ab ${day}`, `Still open: new partner terms from ${day}`) : by(lang, `Neue Partnerbedingungen ab ${day}`, `New partner terms from ${day}`),
+    subject: soon ? by(lang, `Noch offen: neue Partnerbedingungen ab ${day}`, `Still open: new partner terms from ${day}`) : by(lang, `Kurz dein Okay: neue Partnerbedingungen ab ${day}`, `Your quick okay: new partner terms from ${day}`),
     mail: {
       lang,
       preheader: changed,
-      title: soon ? by(lang, 'Dein Okay fehlt noch.', 'Still needs your okay.') : by(lang, 'Neue Bedingungen.', 'New terms.'),
+      title: termsTitle(o, lang),
       lines: [
         soon
-          ? by(lang, `Unsere neuen Partnerbedingungen gelten bald, und für ${venue} hat noch niemand zugestimmt.`, `Our new partner terms apply soon, and nobody has accepted them for ${venue} yet.`)
-          : by(lang, `Wir ändern unsere Partnerbedingungen. Bis zum Stichtag bleibt für ${venue} alles, wie es ist.`, `We are changing our partner terms. Until the date below nothing changes for ${venue}.`),
+          ? by(lang, `Ab dem ${day} gelten unsere neuen Partnerbedingungen, und für ${venue} hat noch niemand zugestimmt.`, `Our new partner terms apply from ${day}, and nobody has accepted them for ${venue} yet.`)
+          : by(lang, `Wir haben unsere Partnerbedingungen geändert. Sie gelten ab dem ${day}. Bis dahin bleibt für ${venue} alles, wie es ist.`, `We changed our partner terms. They apply from ${day}. Until then nothing changes for ${venue}.`),
       ],
-      facts: {
-        rows: [
-          [by(lang, 'Was sich ändert', 'What changes'), changed],
-          [by(lang, 'Neu ab', 'New from'), day],
-        ],
-      },
+      facts: termsFacts(o, lang),
       cta: { label: by(lang, 'Ansehen und zustimmen ›', 'Read and accept ›'), url },
       after: [
         by(
@@ -406,26 +413,22 @@ export const termsMail = ({ venue, changed, from, url, text, soon }: { venue: st
 
 /**
  * Changed Nutzungsbedingungen (convex/legal.ts `tellAccounts`), to an account that did not open the app since the push.
- * It ends the contract for who does not agree (§§ 10 and 13), so it says that first and plainly.
+ * It ends the contract for who does not agree (§§ 10 and 13), so it says that plainly, in the text itself and never in the small print.
  */
-export const accountTermsMail = ({ changed, from, url, text, soon }: { changed: string; from: number; url: string; text: string; soon: boolean }, lang: Lang): Out => {
+export const accountTermsMail = (o: TermsNews, lang: Lang): Out => {
+  const { changed, from, url, text, soon } = o;
   const day = longDate(from, lang);
   return {
-    subject: soon ? by(lang, `Noch offen: neue Nutzungsbedingungen ab ${day}`, `Still open: new terms of use from ${day}`) : by(lang, `Neue Nutzungsbedingungen ab ${day}`, `New terms of use from ${day}`),
+    subject: soon ? by(lang, `Noch offen: neue Nutzungsbedingungen ab ${day}`, `Still open: new terms of use from ${day}`) : by(lang, `Kurz dein Okay: neue Nutzungsbedingungen ab ${day}`, `Your quick okay: new terms of use from ${day}`),
     mail: {
       lang,
       preheader: changed,
-      title: soon ? by(lang, 'Dein Okay fehlt noch.', 'Still needs your okay.') : by(lang, 'Neue Bedingungen.', 'New terms.'),
+      title: termsTitle(o, lang),
       lines: [
-        by(lang, `Ab dem ${day} gelten bei mitda neue Nutzungsbedingungen. Bitte stimm ihnen vorher zu.`, `From ${day} on, mitda has new terms of use. Please agree to them before that.`),
+        by(lang, `Ab dem ${day} gelten bei mitda neue Nutzungsbedingungen. Stimm ihnen vorher zu, dann läuft dein Konto einfach weiter.`, `From ${day} on, mitda has new terms of use. Agree to them before that and your account simply goes on.`),
         by(lang, 'Stimmst du nicht zu, kündigen wir den Nutzungsvertrag zu deinem Konto zu diesem Tag.', 'If you don’t agree, we end the contract for your account on that day.'),
       ],
-      facts: {
-        rows: [
-          [by(lang, 'Was sich ändert', 'What changes'), changed],
-          [by(lang, 'Neu ab', 'New from'), day],
-        ],
-      },
+      facts: termsFacts(o, lang),
       cta: { label: by(lang, 'Ansehen und zustimmen ›', 'Read and agree ›'), url },
       after: [
         by(

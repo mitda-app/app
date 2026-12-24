@@ -1,4 +1,4 @@
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -35,7 +35,9 @@ import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-car
 import { kmIn, originOf, placeLabel, townIn, townsWithin, useFilters, useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, GROUP_KEYS, GROUPS, type Category, type Group } from '@/utils/categories';
 import { formatDayLong, nightKey } from '@/utils/format';
+import { countingOn } from '@/utils/counting';
 import { trackUse } from '@/utils/funnel';
+import { useFlag } from '@/utils/flags';
 
 import { SearchField } from './field';
 import { SearchIdle } from './idle';
@@ -53,6 +55,8 @@ const fold = (rows: Row[]) =>
   }, []);
 
 const TYPING_PAUSE = 250; // ms after the last key before the search runs
+const MISS_REST = 2000; // ms without another letter before a search without a result counts
+const told = new Set<string>(); // counted already, this app session
 const os = process.env.EXPO_OS;
 // Search reaches past this week, so a day says its date: "Freitag, 5. Dezember".
 
@@ -154,6 +158,19 @@ export function Search() {
   useEffect(() => {
     if (active) trackUse('search', slug);
   }, [active, slug]);
+  // The whole region has nothing for these words: counted once the typing has rested, so we see what is missing
+  // (docs/tech/RANKING.md "Searches without a result"). Never while "Nutzung mitzählen" is off.
+  const missesOn = useFlag('searchMisses');
+  const missed = useMutation(api.search.missed);
+  const nothing = !!found && !found.events.length && !found.places.length && text.length >= MIN_QUERY && !categories && !narrowedTo;
+  useEffect(() => {
+    if (!missesOn || !nothing || told.has(text) || !countingOn()) return;
+    const id = setTimeout(() => {
+      told.add(text);
+      missed({ citySlug: slug, text }).catch(() => {});
+    }, MISS_REST);
+    return () => clearTimeout(id);
+  }, [missesOn, nothing, text, slug, missed]);
   // The last results stay up while the next ones load, so typing doesn't blink.
   const kept = useKept(found, active);
   // No connection for a while: the error with its retry, not the skeleton or the answer to other words (golden rule 12).

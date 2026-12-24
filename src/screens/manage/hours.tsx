@@ -38,13 +38,14 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6];
 const toMs = (min: number) => new Date(2024, 0, 1, 0, min).getTime();
 const toMin = (ms: number) => new Date(ms).getHours() * 60 + new Date(ms).getMinutes();
 
-const summary = (ranges: Range[]) => (ranges.length ? ranges.map((r) => `${clock(r.from)}–${clock(r.to)}`).join(', ') : t('hours.closedDay'));
+/** "18:00–01:00", or closed. */
+export const summary = (ranges: Range[]) => (ranges.length ? ranges.map((r) => `${clock(r.from)}–${clock(r.to)}`).join(', ') : t('hours.closedDay'));
 
 /** A special day being entered: `ranges` [] = closed. */
 type Draft = { date?: number; several: boolean; end?: number; ranges: Range[] };
 
 /** The time spans of one day as rows of a `Section`: from, to, a note when it runs past midnight, remove, "another one". */
-function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]) => void) {
+export function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]) => void) {
   const set = (i: number, patch: Partial<Range>) => onChange(ranges.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const last = ranges[ranges.length - 1];
   return [

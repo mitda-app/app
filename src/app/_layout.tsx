@@ -257,6 +257,9 @@ function RootLayout() {
           <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="claim/[code]" options={{ title: t('claim.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="help/index" options={{ title: t('site.help.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="help/[slug]" options={{ title: t('site.help.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="press" options={{ title: t('site.press.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />

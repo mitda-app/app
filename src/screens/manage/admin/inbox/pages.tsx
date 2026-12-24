@@ -22,7 +22,7 @@ import { heldNow, inView, useDecisions, useInbox, waitingFrom, type Entry, type 
 import { nextKey, viewLane } from './logic';
 import { kindOf } from './row';
 
-const LIST = '/manage/admin' as Href;
+const LIST = '/manage/admin/inbox' as Href;
 const noKeys = () => {};
 
 /** An entry's page, under the same filter as the list it was opened from (what comes next follows it). */

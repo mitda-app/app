@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, unconfirmed, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
+import { confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, unconfirmed, validHours, weekGroups, withDate, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -129,4 +129,25 @@ test('validHours', () => {
   assert.equal(validHours({ week: bar.week.slice(1) }), false);
   assert.equal(validHours({ week: [[{ from: 0, to: 1440 }], [], [], [], [], [], []] }), false);
   assert.equal(validHours({ ...bar, exceptions: [{ date: '24.12.', ranges: [] }] }), false);
+});
+
+test('nur heute anders: one date, and back to the week', () => {
+  const shut = withDate(bar, '2026-11-27', [])!;
+  assert.equal(openAt(shut, at(27, 20)), false);
+  assert.equal(openAt(shut, at(28, 20)), true);
+  assert.equal(openAt(withDate(shut, '2026-11-27', [r(18, 5)])!, at(28, 4)), true);
+  assert.deepEqual(withDate(shut, '2026-11-27', null), bar);
+  assert.deepEqual(withDate({ ...bar, source: 'osm' }, '2026-11-27', [])!.source, 'osm');
+  // Nobody knows the week: only this date is answered, and taking it back leaves nothing.
+  const only = withDate(undefined, '2026-11-27', [])!;
+  assert.equal(validHours(only), true);
+  assert.equal(isUnset(only, 0), true);
+  assert.deepEqual(dayRanges(only, at(27, 12)), []);
+  assert.equal(withDate(only, '2026-11-27', null), undefined);
+  assert.equal(withDate(undefined, '2026-11-27', null), undefined);
+  // A full list drops its oldest date, never the new one.
+  const full = { ...bar, exceptions: Array.from({ length: 60 }, (_, i) => ({ date: `2026-0${1 + Math.floor(i / 28)}-${String((i % 28) + 1).padStart(2, '0')}`, ranges: [] })) };
+  const next = withDate(full, '2026-11-27', [])!;
+  assert.equal(validHours(next), true);
+  assert.equal(next.exceptions!.at(-1)!.date, '2026-11-27');
 });

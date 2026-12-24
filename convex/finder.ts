@@ -27,7 +27,7 @@ import { MAPS_READ_HOURS } from './lib/maps';
 import { leftOut, type Memory } from './lib/memory';
 import { tryHit } from './lib/rateLimit';
 import { mayRepair } from './lib/repair';
-import { errorParts, isPaused, problemText } from './lib/sourceProblem';
+import { errorParts, isAlarm, isPaused, problemText } from './lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, localDate, wallClock } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
 import { fact as factV, gate as gateV, guess as guessV, hours as hoursV, spot as spotV } from './schema';
@@ -214,11 +214,13 @@ export const read = patient(
       const memory: Memory = await once('memory', () => ctx.runQuery(internal.ai.recall, { task: 'listing', sourceId, placeId: s.placeId }));
       // The rules "Weglassen: …"; `s.notes` and `s.skip` are empty once `ai.moveNotes` ran, and hold until then.
       const leave = [...(memory.skip ?? []), ...(s.skip ?? [])];
+      // A page that did not change is not read again, except when an event it lists further out has come into the window.
+      const due = !!s.nextAt && s.nextAt < at + AHEAD;
       let got: { body: string | null; url: string; seen?: string };
       if (handle) {
         const posts = await once('posts', () => instagramPosts(handle, at));
         const seen = await sha(`ig1:${s.notes ?? ''}|${leave.join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}${memory.key}`);
-        if (seen === s.hash && !force) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
+        if (seen === s.hash && !force && !due) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
         got = { body: postsHtml(posts, await settle(posts.map((p) => flyerText(p.images, meter)))), url: s.url ?? '', seen };
       } else {
         got = await once('page', async () => {
@@ -232,7 +234,7 @@ export const read = patient(
       // The page's own preview picture is the site's, not an event's: never taken for one (`detail` below).
       const siteImage = handle || isIcal(body) ? undefined : readPreview(body, got.url).image;
       const notes = handle ? [INSTAGRAM_NOTE, s.notes].filter(Boolean).join('\n') : s.notes;
-      const read = await readPage(body, got.url, { notes, skip: leave, today: localDate(at, CITY_TZ), last: force || handle ? undefined : s.hash, memory, meter });
+      const read = await readPage(body, got.url, { notes, skip: leave, today: localDate(at, CITY_TZ), last: force || due || handle ? undefined : s.hash, memory, meter });
       const { facts, reader, dropped, unchanged } = read;
       const hash = got.seen ?? read.hash;
       if (unchanged) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
@@ -245,7 +247,7 @@ export const read = patient(
       // Before anything goes live: is it one public event, is its date plausible, is its category sure (convex/judge.ts).
       // A post's words are Meta's and not kept (lib/instagram.ts), so the gate, which quotes, does not see them.
       const judged = await gateFacts(ctx, s, taken, handle ? '' : read.text || (reader === 'jsonld' ? pageText(body) : ''), job, at);
-      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, judged, reader, hash, dropped, later: wanted.length - upcoming.length, listed, siteImage, at, now: force });
+      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: taken, judged, reader, hash, dropped, later: wanted.length - upcoming.length, nextAt: wanted[upcoming.length]?.startsAt, listed, siteImage, at, now: force });
     } catch (e) {
       if (isLater(e)) {
         await ctx.runMutation(internal.finder.working, { sourceId }); // nothing is being read while it waits
@@ -462,13 +464,35 @@ export const unchanged = internalMutation({
   args: { sourceId: v.id('sources'), at: v.number() },
   handler: async (ctx, { sourceId, at }) => {
     const s = await ctx.db.get(sourceId);
-    if (s && !((s.okAt ?? 0) > at)) await readOk(ctx, s, { checkedAt: at });
+    if (!s || (s.okAt ?? 0) > at) return;
+    // The page that lost its events, still the same: still broken, and the model was not asked again to learn it.
+    if (s.count === 0 && !s.later && (await lostEvents(ctx, s, at))) await readFailed(ctx, s, at, 'no events');
+    else await readOk(ctx, s, { checkedAt: at });
   },
 });
 
 /**
+ * Did this source bring an event that is still to come? Then a page that lists none any more is broken (or we misread
+ * it); without one, simply nothing is on. A day of grace: pages drop what is about to start.
+ */
+async function lostEvents(ctx: MutationCtx, s: Doc<'sources'>, at: number) {
+  const finds = await ctx.db
+    .query('finds')
+    .withIndex('by_source_seen', (q) => q.eq('sourceId', s._id))
+    .order('desc')
+    .take(500);
+  for (const f of finds) {
+    if (f.quiet || !f.eventId || !((f.fact?.startsAt ?? 0) > at + DAY)) continue;
+    const e = await ctx.db.get(f.eventId);
+    if (e && ['published', 'draft'].includes(e.status) && e.startsAt > at + DAY) return true;
+  }
+  return false;
+}
+
+/**
  * A read that went wrong: the source keeps the code and the error's own words for the Quellen screen, and admins hear
- * it in words at once (owner, 2026-12-18: "tell me exactly what went wrong"), when it starts and when the code changes;
+ * it in words at once (owner, 2026-12-18: "tell me exactly what went wrong"), when it starts and when the code changes
+ * (a page that did not answer: from the second time on, `isAlarm`);
  * at most one such push per source an hour. Our own stop (`isPaused`) is no failure: nothing is counted, nobody is told,
  * the source says why it waits and is read again at the next round.
  */
@@ -477,13 +501,13 @@ export async function readFailed(ctx: MutationCtx, s: Doc<'sources'>, at: number
   const search = mayRepair(s, code, at);
   await ctx.db.patch(s._id, { checkedAt: at, fails: s.fails + 1, error: code, errorDetail: detail, work: undefined, ...(search && { repairAt: at }) });
   if (search) await ctx.scheduler.runAfter(0, internal.repair.find, { sourceId: s._id });
-  if ((s.fails === 0 || s.error !== code) && (await tryHit(ctx, `source-fail:${s._id}`, 1, HOUR))) await tellAdmins(ctx, `Quelle „${s.name}“: ${problemText(code, detail)}`, true);
+  if (isAlarm(code, s.fails + 1) && (!isAlarm(s.error ?? '', s.fails) || s.error !== code) && (await tryHit(ctx, `source-fail:${s._id}`, 1, HOUR))) await tellAdmins(ctx, `Quelle „${s.name}“: ${problemText(code, detail)}`, true);
 }
 
 /** A read that worked: the problem is cleared, and admins who were told about it hear that it reads again. */
 export async function readOk(ctx: MutationCtx, s: Doc<'sources'>, patch: Partial<Doc<'sources'>> & { checkedAt: number }) {
   await ctx.db.patch(s._id, { ...patch, okAt: patch.checkedAt, fails: 0, error: undefined, errorDetail: undefined, work: undefined });
-  if (s.fails > 0) await tellAdmins(ctx, `Quelle „${s.name}“ lässt sich wieder lesen.`, true);
+  if (isAlarm(s.error ?? '', s.fails)) await tellAdmins(ctx, `Quelle „${s.name}“ lässt sich wieder lesen.`, true);
 }
 
 export const failed = internalMutation({
@@ -509,15 +533,14 @@ export const working = internalMutation({
 });
 
 export const ingest = internalMutation({
-  args: { sourceId: v.id('sources'), facts: v.array(factV), judged: v.optional(v.array(v.object({ key: v.string(), gate: gateV, category: v.optional(guessV) }))), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number(), now: v.optional(v.boolean()) },
-  handler: async (ctx, { sourceId, facts, judged, reader, hash, dropped, later, listed, siteImage, at, now }) => {
+  args: { sourceId: v.id('sources'), facts: v.array(factV), judged: v.optional(v.array(v.object({ key: v.string(), gate: gateV, category: v.optional(guessV) }))), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), nextAt: v.optional(v.number()), listed: v.optional(v.array(v.string())), siteImage: v.optional(v.string()), at: v.number(), now: v.optional(v.boolean()) },
+  handler: async (ctx, { sourceId, facts, judged, reader, hash, dropped, later, nextAt, listed, siteImage, at, now }) => {
     const s = await ctx.db.get(sourceId);
     if (!s || (s.okAt ?? 0) > at) return; // a newer page was taken in meanwhile: this one would undo it
-    if (facts.length === 0 && (s.count ?? 0) > 0) {
-      // Everything it lists lies beyond the window: a good read, with the last count kept so a page that really breaks
-      // later is still told apart from an empty one.
-      if (later) return void (await readOk(ctx, s, { checkedAt: at, reader, hash, dropped: dropped || undefined, later }));
-      // A page that listed events and now lists none is broken, not empty: nothing is marked as gone.
+    if (facts.length === 0 && !later && (await lostEvents(ctx, s, at))) {
+      // Its events are still to come and it lists none: broken, not empty, and nothing is marked as gone. The hash is
+      // kept all the same: the model is asked again when the page changes, not every hour (`unchanged`).
+      await ctx.db.patch(sourceId, { hash, count: 0, later: undefined, nextAt: undefined, dropped: dropped || undefined });
       await readFailed(ctx, s, at, 'no events');
       return;
     }
@@ -535,7 +558,7 @@ export const ingest = internalMutation({
     }
     await pictureLater(ctx, source.fresh);
     const gone = facts.length > 0 ? await markGone(ctx, s, at, listed) : { gone: 0, urgent: 0 };
-    await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
+    await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined, nextAt });
     const n = asked + gone.gone;
     if (asked > 0) await ctx.scheduler.runAfter(0, internal.judge.run, { now }); // the pairs it asked about, and what the gate did not see
     if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);

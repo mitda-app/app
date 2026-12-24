@@ -257,7 +257,10 @@ export const patchEvent = mutation({
       const pictured = sent.image ? await imageDoc(ctx, sent.image, e) : {};
       // A live event of a venue that is not trusted yet goes back to review when edited (manage.updateEvent). A draft
       // stays what it is: one fact saved is not "publish".
-      const back = !!access && e.status === 'published' && needsReview(access);
+      // One that was approved for later counts as live here.
+      const held = e.status === 'draft' && !e.review && e.publishAt !== undefined;
+      const back = !!access && (e.status === 'published' || held) && needsReview(access);
+      if (held && checked.startsAt <= e.publishAt!) throw new ConvexError('bad publish time');
       const described = newDescription(e, doc);
       await ctx.db.patch(e._id, {
         ...doc,
@@ -266,6 +269,7 @@ export const patchEvent = mutation({
         ...pictured,
         ...(described && { descriptionAlt: undefined }),
         ...(back && { ...publishState({ asAdmin: false, needsReview: true }, e.review, 'published'), reviewNote: undefined }),
+        ...(held && access && { publishOk: undefined }), // changed since an admin looked
         ...(e.seriesId && { detached: true }), // "only this date": series edits no longer touch it
         ...(access && e.status === 'published' && marksUnseen(access) && { unseen: true as const }),
         verifiedAt: Date.now(),

@@ -185,7 +185,7 @@ Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use 
     4. [ ] Check: `logrotate -d /etc/logrotate.d/docker-containers` runs without an error. A week later `find /var/lib/docker/containers /data/coolify/proxy -name '*log*' -mtime +7` prints nothing.
 - [ ] **Backups:** the live database is at dashserv, so Hetzner's backups do not hold it. Set up backups there, turn on Hetzner's for the rest, plus a regular `npx convex export` to somewhere off the server. **Try one restore.**
 - [ ] **Transit:** MOTIS imports a new timetable at 02 UTC each night. Check after a few days that it actually did, either in the container logs ("new timetable imported" / "feed unchanged") or via `timetable_metrics.json`.
-- [ ] **Uptime check (free):** e.g. Uptime Kuma in Coolify, or a free external monitor on `https://mitda.de` and the backend URL. Otherwise nobody notices an outage at night.
+- [ ] **Uptime check (free):** e.g. Uptime Kuma in Coolify, or a free external monitor on `https://mitda.de` and on `/health` of the backend's HTTP address (503 also when a background job stands still, [tech/ERRORS.md](tech/ERRORS.md#jobs-2026-12-24)). Otherwise nobody notices an outage at night.
 
 ## 5. App and repo changes for production
 
@@ -224,7 +224,7 @@ Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use 
 - [ ] **Checks before the first store build:**
   - `npx tsc --noEmit`, `npm run lint`, `npm test`. The same run on every push to `main` and every pull request (`.github/workflows/ci.yml`): the last run on `main` is green.
   - `exp://` auth returns are already limited to development (`convex/lib/authReturn.ts`), so nothing to do there.
-- [ ] **Error reports (decision):** the app has none. Without them, crashes in the store are only visible as Apple/Google crash counts. Self-hosted GlitchTip, or Sentry's EU region, would work, but needs a line in the privacy text. Recommendation: at least the store consoles at launch; add GlitchTip once people use the app.
+- [ ] **Error reports:** our own GlitchTip takes the app's, the website's and the backend's errors ([tech/ERRORS.md](tech/ERRORS.md)). For the backend, set `SENTRY_DSN` and `CONVEX_LOG_KEY` in its environment and check that an error arrives.
 
 ## 6. Store listings
 
@@ -237,7 +237,7 @@ Both stores:
   - iPhone 6.9″ and 6.5″, plus iPad only if the iPad build stays on;
   - Android phone.
   - From the real app with real Chemnitz content.
-- [ ] App icon (exists), support URL (`https://mitda.de` or a contact page), privacy URL `https://mitda.de/legal/privacy`.
+- [ ] App icon (exists), support URL `https://mitda.de/help`, account deletion URL for Google Play `https://mitda.de/help/delete-account`, privacy URL `https://mitda.de/legal/privacy`.
 - [ ] Privacy:
   - Apple "App Privacy" labels, Google "Data safety" form.
   - Answer from the privacy text: email (account), name, push token, age (birth month/year), coarse home location only with the reminder, no tracking, no ads.

@@ -50,7 +50,7 @@ export function useStepActions(v: StepVenue, { onTalk, onProfile }: { onTalk?: (
   const send = useMutation(api.threads.adminSend);
   const go = (path: string) => () => router.push(path as Href);
   const step = nextStep(v);
-  const inbox = go(`/manage/admin?venue=${v._id}`);
+  const inbox = go(`/manage/admin/inbox?venue=${v._id}`);
   const answer: StepAction[] = onTalk ? [{ key: 'answer', label: t('manage.venues.do.answer'), onPress: onTalk }] : [];
 
   const own = (): StepAction[] => {

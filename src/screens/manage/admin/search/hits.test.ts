@@ -31,6 +31,12 @@ test('each kind opens where an admin works on it', () => {
   assert.equal(hitPath(hit('user', { title: '–' })), '/manage/admin/users?user=user1');
 });
 
+test('a page, a source: their own address, pages first', () => {
+  assert.equal(hitPath(hit('page', { path: '/manage/admin/jobs' })), '/manage/admin/jobs');
+  assert.equal(hitPath(hit('source')), '/manage/admin/source/source1');
+  assert.equal(groupHits([hit('user'), hit('page')])[0].kind, 'page');
+});
+
 test('only what waits or is off gets a badge', () => {
   assert.deepEqual(hitBadge('pending'), { key: 'manage.shell.pending', muted: false });
   assert.deepEqual(hitBadge('hidden'), { key: 'manage.shell.hidden', muted: true });

@@ -1,5 +1,5 @@
-// Programm's week (docs/design/mockups/admin-rework.html, sections 2 and 3): the days in rows with their events as
-// summary cards, thin days flagged, what the sources found as dashed suggestions on their day.
+// Programm's week: at the desk a calendar of seven columns (mock-up admin-rework-4.html), on a phone the picked day with
+// its events as summary cards (admin-rework.html). Thin days are flagged, what the sources found is dashed on its day.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
@@ -14,9 +14,9 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { IconButton } from '@/components/icon-button';
 import { Appear, slide, Swap } from '@/components/motion';
-import { ThemedText } from '@/components/themed-text';
+import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { categoryColors, colors, control, lightColors, manageLayout, radius, space, touchTarget, unfitOpacity, useBrand } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
@@ -36,8 +36,8 @@ type Summary = Day['events'][number];
 export type WeekFilter = { review: boolean; noImage: boolean; status?: string; organizerId?: string };
 
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.program.${key}`, options);
-// Cards of one day on the desk before "+ n weitere".
-const SHOWN = 6;
+// Events in a column of the calendar before "+ n weitere".
+const SHOWN = 8;
 // A day counts as full from this many live events on, however quiet the rest of the week is.
 const FULL = 6;
 
@@ -58,10 +58,10 @@ function wrong(e: Summary) {
  * One event as a summary: when, what, where, its picture and what is wrong. A suggestion is dashed and carries its one step.
  * Memoized, and its callbacks take the id: picking a card re-renders that card and the one before, not the week.
  */
-const EventCard = memo(function EventCard({ e, wide, selected, onOpen, onAccept }: { e: Summary; wide: boolean; selected: boolean; onOpen: (id: string) => void; onAccept: (id: string) => void }) {
+const EventCard = memo(function EventCard({ e, selected, onOpen, onAccept }: { e: Summary; selected: boolean; onOpen: (id: string) => void; onAccept: (id: string) => void }) {
   const open = () => onOpen(e._id);
   const where = e.placeName ?? p('word.noPlace');
-  const line = dots(wide && formatTime(e.startsAt), where, e.suggestion && `${p('found')} ${e.source}`);
+  const line = dots(where, e.suggestion && `${p('found')} ${e.source}`);
   const problems = wrong(e);
   return (
     <View
@@ -81,7 +81,7 @@ const EventCard = memo(function EventCard({ e, wide, selected, onOpen, onAccept 
         accessibilityLabel={dots(formatTime(e.startsAt), e.title, where, problems)}
         onPress={open}
         style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        {wide ? null : <Stub time={e.startsAt} />}
+        <Stub time={e.startsAt} />
         <View style={{ flex: 1, gap: space.xxs }}>
           <ThemedText variant="label" numberOfLines={1}>
             {e.title}
@@ -121,7 +121,6 @@ const DayBlock = memo(function DayBlock({
   date,
   weekday,
   fill,
-  wide,
   ahead,
   filter,
   selected,
@@ -135,7 +134,6 @@ const DayBlock = memo(function DayBlock({
   weekday: string;
   /** How full the day is beside the week, 0 … 1. */
   fill: number;
-  wide: boolean;
   /** The day is not over yet: it can be thin and take a new event. */
   ahead: boolean;
   filter: WeekFilter;
@@ -145,21 +143,15 @@ const DayBlock = memo(function DayBlock({
   onAccept: (id: string) => void;
   onAdd: (day: number) => void;
 }) {
-  const [all, setAll] = useState(false);
   const shown = day.events.filter(keeps(filter));
   const events = shown.filter((e) => !e.suggestion);
   const suggestions = shown.filter((e) => e.suggestion);
-  const cut = wide && !all && events.length > SHOWN ? SHOWN - 1 : events.length;
   const card = (e: Summary, i: number) => (
-    // The row item sizes here, outside the stagger's column: inside it a flexBasis would set the card's height.
-    // Desk: three to a row, and a day's last card keeps its size instead of filling the row.
-    <View key={e._id} style={{ flexGrow: wide ? 0 : 1, flexBasis: wide ? '31%' : '100%' }}>
-      <StaggerRow index={i}>
-        <EventCard e={e} wide={wide} selected={e._id === selected} onOpen={onOpen} onAccept={onAccept} />
-      </StaggerRow>
-    </View>
+    <StaggerRow key={e._id} index={i}>
+      <EventCard e={e} selected={e._id === selected} onOpen={onOpen} onAccept={onAccept} />
+    </StaggerRow>
   );
-  const cards = { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm } as const;
+  const cards = { gap: space.sm } as const;
   return (
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -173,13 +165,10 @@ const DayBlock = memo(function DayBlock({
         <View aria-hidden style={{ flex: 1, height: space.xs, borderRadius: radius.full, overflow: 'hidden', backgroundColor: colors.fill }}>
           <View style={{ width: `${Math.round(fill * 100)}%`, height: '100%', backgroundColor: colors.label }} />
         </View>
-        {day.thin && ahead ? <Badge label={p('thin')} /> : null}
+        {day.thin && ahead ? <Badge label={p('thin')} light="wait" /> : null}
       </View>
       {events.length > 0 ? (
-        <View style={cards}>
-          {events.slice(0, cut).map(card)}
-          {cut < events.length ? <Button variant="plain" label={p('more', { count: events.length - cut })} onPress={() => setAll(true)} /> : null}
-        </View>
+        <View style={cards}>{events.map(card)}</View>
       ) : suggestions.length === 0 ? (
         <ThemedText variant="subhead" tone="secondaryLabel">
           {p(day.events.length ? 'dayFiltered' : 'dayEmpty')}
@@ -202,9 +191,85 @@ const DayBlock = memo(function DayBlock({
   );
 });
 
+/** One event in a column: its picture, when and what; what is wrong with it in words, a waiting one on yellow, a find dashed. */
+const Cell = memo(function Cell({ e, selected, onOpen }: { e: Summary; selected: boolean; onOpen: (id: string) => void }) {
+  const waits = e.review === 'pending' && !e.suggestion;
+  const problems = wrong(e);
+  const where = e.placeName ?? p('word.noPlace');
+  return (
+    <OnSoft.Provider value={waits}>
+      <Touchable
+        row
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={dots(formatTime(e.startsAt), e.title, where, e.suggestion && p('found'), problems)}
+        onPress={() => onOpen(e._id)}
+        style={{
+          flexDirection: 'row',
+          gap: space.sm,
+          padding: space.xs,
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
+          borderWidth: 1,
+          borderStyle: e.suggestion ? 'dashed' : 'solid',
+          borderColor: selected ? colors.label : e.suggestion ? colors.tertiaryLabel : 'transparent',
+          backgroundColor: waits ? lightColors.wait : e.suggestion ? 'transparent' : colors.surface,
+        }}>
+        <Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} small />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+            {dots(formatTime(e.startsAt), where)}
+          </ThemedText>
+          <ThemedText variant="captionStrong" numberOfLines={2}>
+            {e.title}
+          </ThemedText>
+          {problems ? (
+            <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1}>
+              {problems}
+            </ThemedText>
+          ) : null}
+        </View>
+      </Touchable>
+    </OnSoft.Provider>
+  );
+});
+
+/** A day of the calendar: its name and count, its events, the finds, "+ Event". A thin day still ahead is marked in yellow. */
+const Column = memo(function Column({ day, today, ahead, filter, selected, onOpen, onAdd }: { day: Day; today: boolean; ahead: boolean; filter: WeekFilter; selected?: string; onOpen: (id: string) => void; onAdd: (day: number) => void }) {
+  const brand = useBrand();
+  const [all, setAll] = useState(false);
+  const mine = day.events.filter(keeps(filter));
+  // Finds last, under what is already there.
+  const events = [...mine.filter((e) => !e.suggestion), ...mine.filter((e) => e.suggestion)];
+  const cut = !all && events.length > SHOWN ? SHOWN - 1 : events.length;
+  const thin = day.thin && ahead;
+  return (
+    <View style={{ flex: 1, minWidth: manageLayout.day, gap: space.xs, opacity: ahead ? 1 : unfitOpacity }}>
+      <View style={{ minHeight: control.lg, gap: space.xxs, paddingTop: space.sm, borderTopWidth: space.xs, borderTopColor: thin ? categoryColors.yellow.strong : today ? brand.selected : colors.separator }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xs }}>
+          <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
+            {today ? t('manage.today.today') : formatDay(day.from)}
+          </ThemedText>
+          {thin ? <Badge label={p('thin')} light="wait" /> : null}
+        </View>
+        <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+          {dots(formatDayMonth(day.from), p('live', { count: day.count }))}
+        </ThemedText>
+      </View>
+      {events.slice(0, cut).map((e, i) => (
+        <StaggerRow key={e._id} index={i}>
+          <Cell e={e} selected={e._id === selected} onOpen={onOpen} />
+        </StaggerRow>
+      ))}
+      {cut < events.length ? <Button variant="plain" label={p('more', { count: events.length - cut })} onPress={() => setAll(true)} /> : null}
+      {ahead ? <Button variant="plain" icon="add" label={p('event')} accessibilityLabel={p('addOn', { day: formatDay(day.from, 'long') })} onPress={() => onAdd(day.from)} /> : null}
+    </View>
+  );
+});
+
 /**
  * The week of the city: a switcher (past weeks too), a line that says how the week stands, then its days. Phone: the
- * days as chips with their counts and the picked day under them. Desk: every day, its cards in wrapping rows.
+ * days as chips with their counts and the picked day under them. Desk: the calendar; beside a picked event it scrolls sideways.
  */
 export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; filter: WeekFilter; selected?: string; onOpen: (id: string) => void; /** `YYYY-MM-DD`: open on this day (a link from Zahlen). */ day?: string }) {
   const { slug } = useCity();
@@ -250,7 +315,6 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
       date={formatDayDate(day.from)}
       weekday={formatDay(day.from, 'long')}
       fill={density(day.count, counts, FULL)}
-      wide={wide}
       ahead={atDay(day.from, 1, data.timezone) > now}
       filter={filter}
       selected={day.events.some((e) => e._id === selected) ? selected : undefined}
@@ -298,8 +362,13 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
       {/* The line above can grow a row: the days glide to their place. */}
       <Animated.View layout={slide} style={{ gap: space.xl }}>
         {wide ? (
-          <Swap id={start} style={{ gap: space.xl }}>
-            {days.map(block)}
+          <Swap id={start}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: space.md }}>
+              {days.map((d) => {
+                const over = atDay(d.from, 1, data.timezone);
+                return <Column key={d.date} day={d} today={d.from <= now && now < over} ahead={over > now} filter={filter} selected={d.events.some((e) => e._id === selected) ? selected : undefined} onOpen={onOpen} onAdd={add} />;
+              })}
+            </ScrollView>
           </Swap>
         ) : (
           <>

@@ -1,18 +1,13 @@
-import { useQuery } from 'convex/react';
-import { Stack, useLocalSearchParams, useNavigation, useRoute, useRouter, type Href } from 'expo-router';
-import { TabTrigger } from 'expo-router/ui';
-import { Children, createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { Stack, useLocalSearchParams, useNavigation, usePathname, useRoute, useRouter, type Href } from 'expo-router';
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { MIN } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
-import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
-import { ListRow, type BadgeSpec } from '@/components/form';
+import { leaving, ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
@@ -24,70 +19,39 @@ import { StatusLine } from '@/components/status-line';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { SideTab } from '@/components/web-tabs';
-import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
-import { useNow } from '@/hooks/use-now';
+import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useBrand, useStackScreenOptions, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
-import { queryClock } from '@/utils/clock';
 
 import { useWide as useWidePage } from '../page';
 import { AdminBar } from './search/bar';
-import { FrameSearch } from './search/frame';
+import { PAGES, pageAt, type PageKey } from './pages';
 
 // The row kit lives with the rest of the dashboard's page kit.
 export { ListSkeleton, Thumb } from '../page';
 export { ThumbIcon } from './thumb';
 
 /**
- * The five destinations (docs/tech/ADMIN.md "Rework v4"): tabs on a phone, the sidebar at the desk. `tab`: its route
- * group under app/manage/admin, `root`: the name of the group's first screen in its stack, `path`: its address.
+ * The phone's five tabs (docs/tech/ADMIN.md "Rework v5"). `tab`: its route group under app/manage/admin, `root`: the name
+ * of the group's first screen in its stack, `path`: its address. Every page has its place in ./pages.ts; one that is no
+ * tab lives in Mehr's stack.
  */
 export const DESTINATIONS = [
-  { key: 'inbox', tab: '(inbox)', root: 'index', path: '/manage/admin', icon: 'inbox' },
+  { key: 'today', tab: '(today)', root: 'index', path: '/manage/admin', icon: 'home' },
+  { key: 'inbox', tab: '(inbox)', root: 'inbox', path: '/manage/admin/inbox', icon: 'inbox' },
   { key: 'program', tab: '(program)', root: 'program', path: '/manage/admin/program', icon: 'calendar' },
   { key: 'organizers', tab: '(venues)', root: 'organizers', path: '/manage/admin/organizers', icon: 'store' },
-  { key: 'numbers', tab: '(numbers)', root: 'numbers', path: '/manage/admin/numbers', icon: 'chart' },
   { key: 'more', tab: '(more)', root: 'more', path: '/manage/admin/more', icon: 'more' },
 ] as const satisfies readonly { key: string; tab: string; root: string; path: string; icon: keyof typeof icons }[];
-type Destination = (typeof DESTINATIONS)[number];
 
-// Where each screen lives. `content` and `finds` are the old pages' keys, kept for the screens that still say them.
-const HOME = {
-  inbox: 'inbox',
-  finds: 'inbox',
-  program: 'program',
-  content: 'program',
-  organizers: 'organizers',
-  numbers: 'numbers',
-  more: 'more',
-  users: 'more',
-  drop: 'more',
-  announcements: 'more',
-  legal: 'more',
-  guides: 'more',
-  links: 'more',
-  replies: 'more',
-  log: 'more',
-  sources: 'more',
-  ai: 'more',
-  audience: 'more',
-  outreach: 'more',
-  campaigns: 'more',
-  flags: 'more',
-} as const satisfies Record<string, Destination['key']>;
-export type SectionKey = keyof typeof HOME;
+const HOME: Partial<Record<PageKey, (typeof DESTINATIONS)[number]['key']>> = { today: 'today', inbox: 'inbox', talk: 'inbox', program: 'program', organizers: 'organizers' };
+/** The tab whose stack a page lives in. */
+export const tabOf = (page: PageKey) => HOME[page] ?? 'more';
+export type SectionKey = PageKey | 'more';
 
 const ROOTS: ReadonlySet<string> = new Set(DESTINATIONS.map((d) => d.root));
-const EXIT = '/manage' as Href;
-
-/**
- * How many inbox entries wait (the digest's count; `inbox.list` is too heavy for a badge). The clock ticks and is
- * rounded to the minute, so every screen asking sends the same `now` and they share one subscription.
- */
-export function useWaiting() {
-  const now = queryClock(useNow(MIN), MIN);
-  return useQuery(api.digest.today, { now })?.total ?? 0;
-}
+/** The first screen of every page (`flags`, `ai/index`). */
+const MAIN: ReadonlySet<string> = new Set(PAGES.map((p) => p.path.replace('/manage/admin/', '')));
+export const EXIT = '/manage' as Href;
 
 /** The desk: sidebar, list and detail side by side. shortcut: web only (a native header would need its own insets per column); add iPad when admins ask for it. */
 export function useWide() {
@@ -102,6 +66,14 @@ export function AdminStack() {
   return <Stack screenOptions={{ ...options, headerShown: !wide }} />;
 }
 
+/** Nothing picked any more: out of the list's address (`?id=`, the users' `?user=`), or back from an address that is the pick. */
+function useClearPick() {
+  const router = useRouter();
+  const pinned = useRoute().name.endsWith('[id]');
+  const here = pageAt(usePathname());
+  return () => (pinned ? router.replace(PAGES.find((p) => p.key === here)!.path as Href) : router.setParams({ id: undefined, user: undefined } as object));
+}
+
 /**
  * Selection of a list screen. Desk: the detail sits beside the list and the address holds the pick (`?id=` on the
  * list's route, the segment on `…/[id]`), so reload and the browser's back keep it. Phone: the same detail is a stack
@@ -111,17 +83,14 @@ export function useSelection(initial: string | undefined, path: (id: string) => 
   const wide = useWide();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
-  const pinned = useRoute().name.endsWith('[id]');
-  const pick = (id: string | undefined) => {
-    if (id || !pinned) return router.setParams({ id } as object);
-    // The thing is gone and this address names it: leave the address.
-    if (router.canGoBack()) router.back();
-    else router.replace(DESTINATIONS[0].path as Href);
-  };
+  const clear = useClearPick();
+  // On `…/[id]` the address is the pick, so another one replaces it there too.
+  const pick = (id: string | undefined) => (id ? router.setParams({ id } as object) : clear());
   return {
     wide,
     selected: wide ? (params.id ?? initial) : undefined,
-    open: (id: string) => (wide ? pick(id) : router.push(path(id) as Href)),
+    // A form beside the list may hold unsaved changes: another row asks first.
+    open: (id: string) => (wide ? leaving(() => pick(id)) : router.push(path(id) as Href)),
     /** After a create: show the new entry in place of the form. */
     swap: (id: string) => (wide ? pick(id) : router.replace(path(id) as Href)),
     /** After a save or delete: the desk keeps or clears the pane, the phone goes back to the list. */
@@ -138,10 +107,10 @@ const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: co
 /**
  * Frame of every admin screen, inside the stack of its tab. Phone: one scrolling column under the native bar, whose
  * buttons search everything (`/manage/admin/search`) and, at a tab's first screen, lead out of the admin area.
- * Desk (wide web, beside `AdminSide`): no bar; the screen and, when `detail` is passed (null = nothing picked yet),
- * the detail beside it, both at the list's width or wider. Programm keeps the room for its week; every other list is
- * the narrow column and the pick gets the room. The frame is centred, and a column alone is no wider than a page
- * (`broad`: a page of columns or figures takes all of it).
+ * Desk (wide web, beside `AdminSide`): no bar; the screen, and the picked thing (`detail`) beside it with its ×. Nothing
+ * picked (null): the list has all the room and is a table (`useRoomy`, ./list.tsx); picked: it is the narrow column and
+ * the pick gets the room. Programm keeps the room for its week. `pair`: always two columns (the Eingang, worked top to
+ * bottom). The frame is centred, and a column alone is no wider than a page (`broad`: a table or figures take all of it).
  * `section`: the page this is, which says the tab it lives in (none: the search page).
  * A tab's first screen shows its title in the display font, as a sentence, with `line` (what is going on) under it, and
  * so does a list with its pane at the desk; a pushed screen keeps the bar title, over the `line` (docs/design/README.md, 2026-12-07 decision 2, 2026-12-15 decision 1).
@@ -156,6 +125,7 @@ export function AdminScreen({
   add,
   detail,
   broad,
+  pair,
   fill,
   children,
 }: {
@@ -166,6 +136,7 @@ export function AdminScreen({
   add?: { label: string; onPress: () => void };
   detail?: ReactNode;
   broad?: boolean;
+  pair?: boolean;
   /** The content fills the screen and scrolls by itself (a conversation with its pinned bar): no page scroll, no title in the content. */
   fill?: boolean;
   children: ReactNode;
@@ -177,7 +148,12 @@ export function AdminScreen({
   const router = useRouter();
   const route = useRoute();
   const navigation = useNavigation();
-  const home = DESTINATIONS.find((d) => d.key === HOME[section ?? 'more']) ?? DESTINATIONS[0];
+  const home = DESTINATIONS.find((d) => d.key === (section && section !== 'more' ? tabOf(section) : 'more'))!;
+  const clear = useClearPick();
+  // Leaving an address asks by itself (`useLeaveGuard`).
+  const pinned = route.name.endsWith('[id]');
+  const beside = detail !== undefined && (!!detail || !!pair);
+  const roomy = wide && !beside && (detail === null || !!broad);
   const root = ROOTS.has(route.name);
   // Reached from another tab or by a link: nothing below it in this tab's stack, so the bar would have no way back.
   const orphan = !root && navigation.getState()?.routes[0]?.key === route.key;
@@ -187,8 +163,10 @@ export function AdminScreen({
     : orphan
       ? { label: t(`manage.frame.nav.${home.key}`), onPress: up }
       : undefined;
+  // A page of the sidebar has no way back: the sidebar is. Only what is opened from one has.
+  const main = !!section && detail !== undefined ? true : MAIN.has(route.name.replace(/\/index$/, ''));
   // The desk has no bar: its "Neu" sits by the title. The page's one filled button.
-  const accessory = add && wide ? <Button icon="add" label={add.label} onPress={add.onPress} /> : own;
+  const accessory = !add || !wide ? own : beside ? <AddButton {...add} /> : <Button icon="add" label={add.label} onPress={add.onPress} />;
   const inContent = root || wide;
   const status = line ? (
     <Swap id={line}>
@@ -201,9 +179,9 @@ export function AdminScreen({
         <View style={{ gap: space.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             {/* The way back is part of the title's line, so it never pushes the page down. */}
-            {wide && !root ? <IconButton icon="back" variant="plain" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : up())} /> : null}
+            {wide && !root && !main ? <IconButton icon="back" variant="plain" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : up())} /> : null}
             <View style={{ flex: 1 }}>
-              <ScreenTitle accessory={accessory}>{root || detail !== undefined ? sentence(title) : title}</ScreenTitle>
+              <ScreenTitle accessory={accessory}>{root || main ? sentence(title) : title}</ScreenTitle>
             </View>
           </View>
           {status}
@@ -227,16 +205,23 @@ export function AdminScreen({
       {fill ? (
         <View style={{ flex: 1, width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>{children}</View>
       ) : wide ? (
-        <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>
-          <View style={detail === undefined || side ? { flex: 1 } : { width: manageLayout.list }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={detail === undefined && !broad ? capped : scroll}>
-              <DockContext value={setDock}>{body}</DockContext>
+        <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: side ? undefined : MaxWideWidth, alignSelf: 'center' }}>
+          <View style={!beside || side ? { flex: 1, minWidth: 0 } : { width: manageLayout.list }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={!beside && !roomy ? capped : scroll}>
+              <Roomy value={roomy}>
+                <DockContext value={setDock}>{body}</DockContext>
+              </Roomy>
             </ScrollView>
-            <Pinned capped={detail === undefined && !broad}>{dock}</Pinned>
+            <Pinned capped={!beside && !roomy}>{dock}</Pinned>
           </View>
-          {detail === undefined ? null : (
+          {!beside ? null : (
             <View style={side ? [divider, { width: manageLayout.list }] : [divider, { flex: 1 }]}>
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={side ? scroll : capped}>
+              {pair ? null : (
+                <View style={{ alignItems: 'flex-end', paddingHorizontal: space.lg, paddingTop: space.md }}>
+                  <IconButton icon="close" variant="plain" label={t('common.close')} onPress={pinned ? clear : () => leaving(clear)} />
+                </View>
+              )}
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[side ? scroll : capped, pair ? null : { paddingTop: 0 }]}>
                 <DockContext value={setPaneDock}>{detail ?? <Message icon="calm-blob" title={t('manage.admin.pickTitle')} body={t('manage.admin.pick')} />}</DockContext>
               </ScrollView>
               <Pinned capped={!side}>{detail ? paneDock : null}</Pinned>
@@ -254,6 +239,16 @@ export function AdminScreen({
     </ThemedView>
   );
 }
+
+/** The blue "+" beside a title in the narrow list column, where a labelled button would break the title. */
+export function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const brand = useBrand();
+  return <IconButton icon="add" label={label} background={brand.accent} color={brand.onAccent} onPress={onPress} />;
+}
+
+/** The list has the desk's whole width: it is a table (./list.tsx). */
+const Roomy = createContext(false);
+export const useRoomy = () => useContext(Roomy);
 
 const DockContext = createContext<((node: ReactNode) => void) | null>(null);
 
@@ -348,38 +343,6 @@ export function PaneHead({ title, line, badge, leading }: { title: string; line?
 
 /** A tab root's title is a sentence: "Eingang." */
 const sentence = (title: string) => (/[.!?]$/.test(title) ? title : `${title}.`);
-
-/**
- * The desk's sidebar, in place of the tab bar (`WebTabs` `side`, so its rows are the tabs' own triggers): the way out
- * and the wordmark, search everywhere, the four destinations with what waits in the Eingang, and Mehr set apart at the end.
- */
-export function AdminSide() {
-  const router = useRouter();
-  const waiting = useWaiting();
-  return (
-    // Above the screens beside it: the search panel opens over them.
-    <View
-      role="navigation"
-      aria-label={t('manage.frame.nav.label')}
-      style={{ width: manageLayout.nav, zIndex: 1, padding: space.md, gap: space.md, backgroundColor: colors.groupedBackground, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.separator }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <IconButton icon="back" variant="plain" label={t('manage.frame.exit')} onPress={() => router.dismissTo(EXIT)} />
-        <BrandMark kind="wordmark" />
-      </View>
-      <FrameSearch />
-      <View style={{ flex: 1, gap: space.xs }}>
-        {DESTINATIONS.map((d) => (
-          <Fragment key={d.key}>
-            {d.key === 'more' ? <View style={{ flex: 1 }} /> : null}
-            <TabTrigger name={d.tab} asChild>
-              <SideTab icon={d.icon} label={t(`manage.frame.nav.${d.key}`)} count={d.key === 'inbox' ? waiting : 0} countLabel={t('manage.frame.waiting', { count: waiting })} />
-            </TabTrigger>
-          </Fragment>
-        ))}
-      </View>
-    </View>
-  );
-}
 
 /** The name of what a pane or a pushed detail screen shows (the bar carries the screen's name, "Venue"). */
 export function DetailTitle({ children }: { children: string }) {

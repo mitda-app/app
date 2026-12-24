@@ -23,6 +23,22 @@ Reports work without them, but Hermes and web stack traces stay minified. Bundle
 - **Store builds:** in `app.json` give the plugin `url` (`https://reporting.services.mitda.app/`), `organization` and `project`, remove `disableAutoUpload`, and pass `SENTRY_AUTH_TOKEN` (a GlitchTip API token) from a GitHub secret to the release workflows' build step.
 - **Updates:** after `scripts/publish-update.mjs`, run `npx sentry-expo-upload-sourcemaps <its export folder>` with `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` set.
 
-## Not covered
+## The backend (2026-12-24)
 
-Convex function errors stay in the backend's logs (`docker compose logs backend`); the self-hosted backend has no log streams to forward them.
+A failed query or mutation cannot report itself: it has no network, and what it wrote is rolled back. So every two minutes `serverErrors.send` (`convex/serverErrors.ts`, pure part `convex/lib/serverErrors.ts`, tested) reads the backend's function log, the one `npx convex logs` shows (`/api/stream_function_logs`), and sends its errors to the same GlitchTip project, tagged `part: backend`, one event per function and message with how often it came.
+
+- **Off** until both are set in the backend's environment (`npx convex env set`): `SENTRY_DSN` (the DSN from above) and `CONVEX_LOG_KEY` (the backend's admin key; the log answers to nothing less, so it lives in the backend's own environment and nowhere else).
+- **Not sent:** a `ConvexError` ("rate limited", "bad price"): that is an answer the app words, not a fault.
+- **What a report holds:** the first line of the error without quoted text, mail addresses, phone numbers and ids (`errorLine`), and the stack. Never the call's arguments, never who called.
+- **GlitchTip down:** the job fails, the cursor (`errorLog`) stays, the next run sends it. The backend keeps its log in memory, so a restart in between loses what was not sent.
+- Check after setting it: `npx convex run serverErrors:send`, then the job "Serverfehler melden" under Mehr → Abläufe has no error.
+
+## Jobs (2026-12-24)
+
+Every cron runs through `jobs.run` (`convex/jobs.ts`; `watched` in `convex/crons.ts`), which notes its last success or its error in `jobRuns`. `jobs.check` looks every five minutes and pushes to the admins once when something stands still, and once when it runs again.
+
+- **Stands still** (`isBroken`, `convex/lib/jobs.ts`, tested): overdue by its rhythm plus a grace (10 minutes at least, two hours at most), or a daily one that failed.
+- **A new cron** needs its line in `JOBS` (rhythm, German name); `jobs.test.ts` fails when the two lists differ.
+- **Mehr → Abläufe** (`/manage/admin/jobs`) lists all of them, what stands still first.
+- **`GET /health`** on the backend's HTTP address answers 200 while the watch and all jobs run, else 503. It is what an uptime monitor asks: a backend that is down cannot push. Right after the first deploy it says 503 until the first look (five minutes).
+- Limits: a job runs as an action now, so one that the backend's restart cuts off is not retried by itself; it comes with its next turn. Moments set with the scheduler ("Pause bis morgen", "Später veröffentlichen") are not crons and are not watched.

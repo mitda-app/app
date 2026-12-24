@@ -30,7 +30,7 @@ import { AddRow, InfoCard, Page, PageState } from '../page';
 import { TipRow, tipHref } from '../suggest/tip';
 import { guessAgeMin } from './alcohol';
 import { tierProblems } from './program';
-import { Danger, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
+import { Danger, outcomeOf, PickOne, PlaceChips, PublishLater, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
 
 type DealData = NonNullable<FunctionReturnType<typeof api.manage.deal>>;
 type Alcohol = 0 | 16 | 18;
@@ -261,9 +261,11 @@ function DealForm({
   const [capPeriod, setCapPeriod] = useState<'day' | 'week' | 'month'>(source?.cap?.period === 'ever' ? 'day' : (source?.cap?.period ?? 'day'));
   const [more, setMore] = useState(!!source);
   const [preset, setPreset] = useState<string>();
+  const [publishAt, setPublishAt] = useState(existing?.publishAt ?? undefined);
+  const waiting = !existing || existing.status === 'draft'; // not out yet: it can still wait for its moment
   // Empty perks only turn red after the first try to save; a group size used twice shows at once.
   const [tried, setTried] = useState(false);
-  const dirty = useDirty(JSON.stringify([placeId, title, description, weekdays, fromTime, toTime, fromDate, toDate, tiers, picked, titleFree, rules, finePrint, perGuest, cap, capPeriod]));
+  const dirty = useDirty(JSON.stringify([placeId, title, description, weekdays, fromTime, toTime, fromDate, toDate, tiers, picked, titleFree, rules, finePrint, perGuest, cap, capPeriod, publishAt]));
   const allowLeave = useLeaveGuard(dirty);
   const back = () => {
     allowLeave();
@@ -298,6 +300,7 @@ function DealForm({
   const rejected = existing?.review === 'rejected';
   const submit = (draft: boolean) => {
     if (!placeId) return fail(t('manage.error.noPlace'));
+    if (!draft && publishAt !== undefined && toDate !== undefined && publishAt >= endOfDay(toDate)) return fail(t('manage.error.badPublishTime'));
     if (problems.some(Boolean)) {
       setTried(true);
       return fail(t('manage.content.tiersBad'));
@@ -333,6 +336,7 @@ function DealForm({
         ...(x.regularPrice !== undefined && { regularPrice: x.regularPrice }),
       })),
       draft: draft || undefined,
+      publishAt: waiting && !draft ? publishAt : undefined,
     };
     run(
       async () => {
@@ -346,7 +350,7 @@ function DealForm({
         // The tip was taken, with the group size it ended up with: the next one starts there (convex/dealTip.ts).
         if (tip) void answerTip({ placeId, weekday: tip.weekday, deal: tip.deal, answer: 'taken', size: sorted[0].size, offered: tip.size }).catch(() => {});
         back();
-        return savedText(outcomeOf(r), !!existing && existing.status !== 'draft' && !rejected);
+        return savedText(outcomeOf(r), !!existing && existing.status !== 'draft' && !rejected, 'publishAt' in r ? r.publishAt : undefined);
       },
       // Something of the venue's went out: the hand waves in the toast.
       { hand: true },
@@ -366,7 +370,7 @@ function DealForm({
   return (
     <FormScreen
       title={formTitle}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'common.save')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft && publishAt !== undefined ? 'manage.content.later.submit' : canDraft ? 'manage.content.publish' : 'common.save')}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
@@ -571,6 +575,8 @@ function DealForm({
         <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
       )}
 
+      {/* "Deal für heute" is for now. */}
+      {waiting && !tonight ? <PublishLater value={publishAt} onChange={setPublishAt} now={now} before={toDate === undefined ? undefined : endOfDay(toDate)} /> : null}
       {existing ? (
         <Section>
           <ListRow icon="copy" title={t('manage.content.duplicate')} href={`/manage/${org}/deal/new?from=${existing._id}` as Href} />

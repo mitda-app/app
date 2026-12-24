@@ -54,7 +54,7 @@ export function Program({ v, placeId }: { v: Venue; placeId?: string }) {
             day
             title={e.title}
             subtitle={e.review === 'pending' ? t('manage.venues.program.waiting') : e.unseen ? t('manage.venues.program.unseen') : t(`manage.admin.status.${e.status}`)}
-            badge={reviewBadge(e.review, e.status)}
+            badge={reviewBadge(e.review, e.status, false, e.publishAt)}
             onPress={go(`/manage/admin/event/${e._id}`)}
             trailing={e.review === 'pending' ? approve('event', e._id) : undefined}
           />
@@ -68,7 +68,7 @@ export function Program({ v, placeId }: { v: Venue; placeId?: string }) {
             <ListRow
               title={d.title}
               subtitle={dots(d.placeName, d.review === 'pending' ? t('manage.venues.program.waiting') : t(`manage.admin.status.${d.status}`))}
-              badge={reviewBadge(d.review, d.status)}
+              badge={reviewBadge(d.review, d.status, false, d.publishAt)}
               onPress={go(`/manage/${v._id}/deal/${d._id}`)}
               trailing={d.review === 'pending' ? approve('deal', d._id) : undefined}
             />

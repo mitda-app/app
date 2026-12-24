@@ -130,6 +130,19 @@ export function openRank(hours: Hours | null | undefined, w: Clock) {
 export const clock = hhmm;
 export const formatRanges = (ranges: Range[]) => ranges.map((r) => `${clock(r.from)}-${clock(r.to)}`).join(', ');
 
+/**
+ * "Nur heute anders": the hours with `date` answered on its own (`ranges`, [] = closed), or back to its weekday (null).
+ * Works on unknown hours too: the week stays unanswered. The oldest dates give way past the limit of `validHours`.
+ */
+export function withDate(hours: Hours | undefined, date: string, ranges: Range[] | null): Hours | undefined {
+  const rest = (hours?.exceptions ?? []).filter((e) => e.date !== date);
+  const exceptions = (ranges ? [...rest, { date, ranges }] : rest).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-MAX_DATES);
+  const { exceptions: _, ...week } = hours ?? { week: Array.from({ length: 7 }, (): Range[] => []), unset: [0, 1, 2, 3, 4, 5, 6] };
+  if (!exceptions.length && week.unset?.length === 7) return undefined; // nothing is known any more
+  return { ...week, ...(exceptions.length > 0 && { exceptions }) };
+}
+
+const MAX_DATES = 60;
 const validRanges = (ranges: Range[]) =>
   ranges.length <= 4 && ranges.every((r) => [r.from, r.to].every((n) => Number.isInteger(n) && n >= 0 && n < DAY));
 
@@ -139,5 +152,5 @@ export const validHours = (hours: Hours) =>
   hours.week.every(validRanges) &&
   (hours.unset ?? []).length <= 7 &&
   (hours.unset ?? []).every((d) => Number.isInteger(d) && d >= 0 && d < 7 && hours.week[d].length === 0) &&
-  (hours.exceptions ?? []).length <= 60 &&
+  (hours.exceptions ?? []).length <= MAX_DATES &&
   (hours.exceptions ?? []).every((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validRanges(e.ranges));

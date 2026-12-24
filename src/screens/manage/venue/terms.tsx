@@ -8,18 +8,23 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { pointsOf } from '@convex/lib/legalGist';
 import { OPERATOR } from '@convex/lib/legalTexts';
-import { appliesFrom, longDate } from '@convex/lib/terms';
+import { appliesFrom, comma, longDate, WARN } from '@convex/lib/terms';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
 import { pageContent } from '@/components/page';
-import { Message, VisibleCenter } from '@/components/screen-state';
+import { Message } from '@/components/screen-state';
+import { TermsDates, TermsNew, TermsPoints, TermsWrite } from '@/components/terms-news';
+import { ThemedText } from '@/components/themed-text';
+import { space } from '@/constants/theme';
+import { useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 
-import { InfoCard, Page, Submit } from '../page';
+import { Page, Submit } from '../page';
 
 type Membership = FunctionReturnType<typeof api.manage.myOrganizers>['organizers'][number];
 type Due = NonNullable<Membership['terms']>;
@@ -37,60 +42,83 @@ function useSeen(org: string, due: Due | null | undefined, owner: boolean) {
   }, [org, version, seen]);
 }
 
+/** When it applies to this venue, and whether that is less than a week away (the reminder's words). */
+function useWhen(due: Due) {
+  const now = useNow();
+  return { from: due.from ?? appliesFrom(due.version, now), last: !!due.from && due.from - now <= WARN };
+}
+
 /** "Heute": the change and from when it applies, for an owner, until they accept. */
 export function TermsCard({ org, due }: { org: string; due: Due }) {
   const router = useRouter();
-  const now = useNow();
+  const me = comma(useMe()?.name);
+  const { from, last } = useWhen(due);
   useSeen(org, due, true);
   return (
-    <InfoCard
-      icon="partnerTerms"
-      title={t('manage.shell.terms.new.card', { date: longDate(due.from ?? appliesFrom(due.version, now), lang()) })}
-      body={due[lang()]}
-      action={{ label: t('manage.shell.terms.new.look'), onPress: () => router.push(`/manage/${org}/terms` as Href) }}
-    />
+    <Card>
+      <View style={{ gap: space.xs }}>
+        <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={2}>
+          {t(last ? 'manage.shell.terms.new.lastTitle' : 'manage.shell.terms.title', { me })}
+        </ThemedText>
+        <ThemedText>{t(`manage.shell.terms.new.${last ? 'cardLast' : 'card'}`, { date: longDate(from, lang()) })}</ThemedText>
+      </View>
+      <TermsNew label={t('manage.shell.terms.new.label')} changed={due[lang()]} />
+      <Button label={t('manage.shell.terms.new.look')} onPress={() => router.push(`/manage/${org}/terms` as Href)} />
+    </Card>
   );
 }
 
 /**
  * `owner`: may accept; anyone else is told to ask an owner. A venue that accepted an older version (`due.from` is not 0)
- * reads what changed, and while the notice period runs (`soon`) from when. Accepting updates `myOrganizers`: the gate
- * gives way to the tabs.
+ * reads what changed and what stays, and while the notice period runs (`soon`) until when; a new one the whole gist.
+ * Accepting updates `myOrganizers`: the gate gives way to the tabs.
  */
 function Terms({ org, name, owner, due, soon, onDone }: { org: string; name: string; owner: boolean; due: Due; soon?: boolean; onDone?: () => void }) {
   const accept = useMutation(api.team.acceptTerms);
   const { busy, error, run } = useRun();
-  const now = useNow();
+  const me = comma(useMe()?.name);
+  const { from, last } = useWhen(due);
   const changed = due.from !== 0;
-  const text = changed
-    ? {
-        title: t('manage.shell.terms.new.title'),
-        body: t(`manage.shell.terms.new.${soon ? 'soon' : owner ? 'now' : 'waiting'}`, { name, changed: due[lang()], date: longDate(due.from ?? appliesFrom(due.version, now), lang()) }),
-      }
-    : { title: t('manage.shell.terms.title'), body: t(owner ? 'manage.shell.terms.body' : 'manage.shell.terms.waiting', { name }) };
+  const title = !owner ? 'waitingTitle' : !changed ? 'title' : !soon ? 'new.gateTitle' : last ? 'new.lastTitle' : 'title';
+  const body = !changed ? (owner ? 'body' : 'waiting') : !owner ? 'new.waiting' : soon ? 'new.soon' : 'new.now';
+  const page = '/legal/partners' as Href;
   return (
     // The page's gap reaches only its own children.
     <View style={{ gap: pageContent.gap }}>
-      <Message icon="treasure-map" title={text.title} body={text.body} />
-      <Section>
-        {/* "Kurz gesagt" of the newest version, as on its page. */}
-        {(changed ? [] : pointsOf(lang() === 'en' ? due.gistEn : due.gistDe)).map((p) => (
-          <ListRow key={p.title} icon="checked" title={p.title} subtitle={p.text} />
-        ))}
-        <ListRow icon="partnerTerms" title={t('manage.shell.terms.read')} subtitle={changed && due.sections.length ? t('legal.changed', { sections: due.sections.join(', ') }) : undefined} href={'/legal/partners' as Href} />
-        {/* The chat is behind the gate: whoever does not agree still has a way to us. */}
-        {changed ? <ListRow icon="mail" title={t('manage.shell.terms.new.write')} subtitle={CONTACT} href={`mailto:${CONTACT}` as Href} accessory="external" /> : null}
-      </Section>
+      <View style={{ gap: space.sm }}>
+        <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={2}>
+          {t(`manage.shell.terms.${title}`, { me })}
+        </ThemedText>
+        <ThemedText>{t(`manage.shell.terms.${body}`, { name })}</ThemedText>
+      </View>
+      {changed ? (
+        <>
+          <TermsNew label={t('manage.shell.terms.new.label')} changed={due[lang()]} href={page} />
+          {/* With their sentences: "Kostenlos" alone would promise more than the terms do. */}
+          <TermsPoints title={t('legal.stays')} lines={due.kept[lang()]} />
+          {soon ? <TermsDates from={from} last={last} agree={t('manage.shell.terms.new.agree')} without={t('manage.shell.terms.new.without')} /> : null}
+        </>
+      ) : (
+        <>
+          {/* "Kurz gesagt" of the newest version, as on its page. */}
+          <TermsPoints title={t('legal.gist')} lines={(lang() === 'en' ? due.gistEn : due.gistDe).split('\n')} />
+          <Section>
+            <ListRow icon="partnerTerms" title={t('manage.shell.terms.read')} href={page} />
+          </Section>
+        </>
+      )}
       {owner ? (
         <Submit
           label={t('manage.shell.terms.accept')}
           busyLabel={t('manage.shell.terms.accepting')}
           busy={busy}
           error={error}
-          onPress={async () => (await run(() => accept({ organizerId: org as Id<'organizers'>, version: due.version }), changed ? t('manage.shell.terms.new.thanks') : undefined)) && onDone?.()}>
+          onPress={async () => (await run(() => accept({ organizerId: org as Id<'organizers'>, version: due.version }), changed ? t('manage.shell.terms.new.thanks', { me }) : undefined, { hand: true })) && onDone?.()}>
           <LegalNote note="partnerTerms" />
         </Submit>
       ) : null}
+      {/* The chat is behind the gate: whoever does not agree still has a way to us. */}
+      {changed ? <TermsWrite email={CONTACT} more={soon ? t('manage.shell.terms.new.end') : undefined} /> : null}
     </View>
   );
 }
@@ -102,10 +130,7 @@ export function TermsGate(props: { org: string; name: string; owner: boolean; du
       {/* The venue's tabs own the header otherwise (as ManageError in ../layout.tsx). */}
       <Stack.Screen options={{ headerShown: true }} />
       <Page title={t('manage.shell.terms.page')}>
-        {/* No tab bar here: centred in the room below the bar. */}
-        <VisibleCenter tabBar={false}>
-          <Terms {...props} />
-        </VisibleCenter>
+        <Terms {...props} />
       </Page>
     </>
   );

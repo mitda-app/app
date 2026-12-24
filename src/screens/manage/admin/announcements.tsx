@@ -31,7 +31,8 @@ import { formatShort, formatStamp } from '@/utils/format';
 
 import { DangerButton, NotFound, SegmentedRow } from '../page';
 import { copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
-import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, PaneHead, SearchField, StaggerRow, Submit, useSelection, type PaneProps } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, SearchField, Submit, useSelection, type PaneProps } from './panes';
 
 type Stored = NonNullable<FunctionReturnType<typeof api.announcements.adminGet>>;
 type Row = FunctionReturnType<typeof api.announcements.adminList>[number];
@@ -55,11 +56,11 @@ const stateLine = (row: Pick<Row, 'status' | 'startsAt' | 'endsAt'>, now: number
 };
 
 /** An announcement's drawing on the poster's colour: a row's thumbnail, or (`tile`) a picture to pick. */
-function ArtThumb({ art, tile, picked }: { art: string; tile?: boolean; picked?: boolean }) {
+function ArtThumb({ art, tile, picked, small }: { art: string; tile?: boolean; picked?: boolean; small?: boolean }) {
   const p = usePoster();
   const crew = crewOf(art);
   // Three tiles side by side on a phone.
-  const size = tile ? iconSize.illustration * 0.8 : control.lg;
+  const size = tile ? iconSize.illustration * 0.8 : small ? control.sm : control.lg;
   // RN renders CSS gradients natively since 0.80; the type still lacks them.
   const bg = { backgroundColor: p.bg, backgroundImage: p.gradient } as ViewStyle;
   return (
@@ -642,36 +643,32 @@ function Pane({ id, swap, done }: PaneProps) {
 const GROUPS: RowState[] = ['on', 'soon', 'draft', 'over'];
 
 function List({ initial }: { initial?: string }) {
-  const { wide, selected, open, swap, done } = useSelection(initial, path);
+  const { selected, open, swap, done } = useSelection(initial, path);
   const now = useNow();
   const rows = useQuery(api.announcements.adminList, {});
   return (
     <AdminScreen title={a('title')} section="announcements" add={{ label: a('new'), onPress: () => open('new') }} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!rows ? (
         <ListSkeleton rows={4} />
-      ) : rows.length === 0 ? (
-        <Message icon="calm-blob" title={a('none')} body={a('noneBody')} action={{ label: a('new'), onPress: () => open('new') }} />
       ) : (
-        // What is on now first, then what is planned, the drafts, and the past ones to copy.
-        GROUPS.map((group) => {
-          const mine = rows.filter((row) => stateOf(row, now) === group);
-          return mine.length === 0 ? null : (
-            <Section key={group} title={a(`groups.${group}`)}>
-              {mine.map((row, i) => (
-                <StaggerRow key={row._id} index={i}>
-                  <ItemRow
-                    thumb={<ArtThumb art={row.art} />}
-                    title={row.title}
-                    subtitle={stateLine(row, now)}
-                    badges={[{ label: a(`audience.${row.audience}`), tone: 'muted' }]}
-                    selected={wide && row._id === selected}
-                    onPress={() => open(row._id)}
-                  />
-                </StaggerRow>
-              ))}
-            </Section>
-          );
-        })
+        <ItemList
+          columns={cols(['name', 5], ['state', 4], ['who', 2])}
+          filters={GROUPS.map((group) => ({ tag: group, label: a(`groups.${group}`) }))}
+          selected={selected}
+          empty={<Message icon="calm-blob" title={a('none')} body={a('noneBody')} action={{ label: a('new'), onPress: () => open('new') }} />}
+          // What is on now first, then what is planned, the drafts, and the past ones to copy.
+          items={GROUPS.flatMap((group) => rows.filter((row) => stateOf(row, now) === group).map((row) => ({ row, group }))).map(({ row, group }) => ({
+            key: row._id,
+            lead: (small) => <ArtThumb art={row.art} small={small} />,
+            title: row.title,
+            line: stateLine(row, now),
+            cells: [a(`audience.${row.audience}`)],
+            sort: [undefined, row.startsAt],
+            tags: [group],
+            group: a(`groups.${group}`),
+            onPress: () => open(row._id),
+          }))}
+        />
       )}
     </AdminScreen>
   );

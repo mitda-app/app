@@ -16,7 +16,8 @@ import { enArg, englishShown, NO_EDITS, type EnEdits } from '@/utils/drop-englis
 import { formatLong, formatStamp } from '@/utils/format';
 
 import { Columns, DangerButton, NotFound, SegmentedRow } from '../page';
-import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
@@ -225,39 +226,35 @@ function DropPane({ id, swap, done }: PaneProps) {
 }
 
 function List({ initial }: { initial?: string }) {
-  const { wide, selected, open, swap, done } = useSelection(initial, (id) => `/manage/admin/drop/${id}`);
+  const { selected, open, swap, done } = useSelection(initial, (id) => `/manage/admin/drop/${id}`);
   const { slug } = useCity();
   const drops = useQuery(api.drop.adminList, { citySlug: slug });
-  // One a week: the list grows for as long as the app runs.
-  const { shown, rest, more } = useShown(drops ?? []);
   return (
     <AdminScreen
-      title={t('manage.admin.nav.drop')}
+      title={t('manage.frame.more.drop')}
       section="drop"
       add={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }}
       detail={selected ? <DropPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!drops ? (
         <ListSkeleton rows={4} />
-      ) : drops.length === 0 ? (
-        <Message icon="calm-blob" title={t('manage.admin.noDrops')} body={t('manage.admin.noDropsBody')} action={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }} />
       ) : (
-        <Section>
-          {shown.map((d, i) => (
-            <StaggerRow key={d._id} index={i}>
-              <ItemRow
-                thumb={<ThumbIcon icon={STATE_ICON[d.status]} />}
-                title={d.title}
-                subtitle={stateLine(d.status, d.publishAt)}
-                badges={[statusBadge(d.status)]}
-                trailing={<PickCount count={d.itemCount} max={MAX_PICKS} label={t('manage.more.drop.picks')} spoken={t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_PICKS })} />}
-                selected={wide && d._id === selected}
-                onPress={() => open(d._id)}
-              />
-            </StaggerRow>
-          ))}
-          {/* Only while rows wait: an empty child would still get the section's hairline. */}
-          {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-        </Section>
+        <ItemList
+          columns={cols(['name', 5], ['state', 5])}
+          filters={(['draft', 'scheduled', 'published'] as const).map((s) => ({ tag: s, label: statusBadge(s).label }))}
+          selected={selected}
+          empty={<Message icon="calm-blob" title={t('manage.admin.noDrops')} body={t('manage.admin.noDropsBody')} action={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }} />}
+          items={drops.map((d) => ({
+            key: d._id,
+            lead: (small) => <ThumbIcon icon={STATE_ICON[d.status]} light={d.status === 'published' ? undefined : d.status === 'scheduled' ? 'ok' : 'wait'} small={small} />,
+            title: d.title,
+            line: stateLine(d.status, d.publishAt),
+            sort: [undefined, d.publishAt],
+            badge: statusBadge(d.status),
+            tags: [d.status],
+            trailing: <PickCount count={d.itemCount} max={MAX_PICKS} label={t('manage.more.drop.picks')} spoken={t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_PICKS })} />,
+            onPress: () => open(d._id),
+          }))}
+        />
       )}
     </AdminScreen>
   );

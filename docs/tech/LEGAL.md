@@ -33,6 +33,14 @@ Since 1.99.0 everything happens in the admin area: **Mehr → Rechtstexte** (`/m
 
 Fees for partners stay by hand: 2 months and a separate yes ([draft](#fees-for-places-draft)). One version a day per text. The newest text is on the page before its start day too (it says "Gilt ab …"); someone new accepts the newest at once. A shorter notice because a law demands it (§ 12) is not built.
 
+### The notices
+
+Owner, 2026-12-24, mock-up [legal-notices-2.html](../design/mockups/legal-notices-2.html), built in 1.101.0. Every notice about changed terms, for guests and partners, has the same order (`src/components/terms-news.tsx`): "Kurz dein Okay, Lena.", the pink "Neu" with the way into the whole text, "Das bleibt", two dates (until when to agree, what happens without), one button. In the last week: "Dein Okay fehlt noch, Lena.", and the first date is yellow.
+
+- **We persuade by being clear, never by hiding.** What happens without a yes stands right above the button in full, the ways out stay on the gate, no countdown, no guilt. A yes got by a trick is not the provable yes the gate is for.
+- **"Neu" names every version the reader missed** since the one they agreed to, **"Das bleibt"** at most three points of "Kurz gesagt" that are word for word the same in their version and the newest (`newsOf` in `convex/lib/legalGist.ts`). So don't reword a point that did not change. Guests see the titles, partners the sentences too: "Kostenlos" alone would promise more than the Partnerbedingungen do ([fees](#fees-for-places-draft)).
+- Ask the lawyer: whether "Das bleibt" next to a point can be read as a promise for the future, and the wording of the sentence that ends the contract.
+
 ### Kurz gesagt
 
 A few points in our words on top of all four pages, and above the accept button for a new partner (it replaced the fixed five lines there). Written by the task `legal` ([AI.md](AI.md)), refused when it names a number the text does not have or the two languages differ, and published only by a person who can change it. It should put us in a good light **and hold word for word**: a summary rosier than the terms can make a clause a surprise (§ 305c BGB) or misleading (§ 5 UWG). Under it stands that the full text is the binding one.
@@ -56,7 +64,7 @@ A few points in our words on top of all four pages, and above the accept button 
 
 The Nutzungsbedingungen work as the Partnerbedingungen do (owner, 2026-12-23: "do it for all terms, so for the normal users, too"): notice, reminder, then a gate until they agree. Since 1.100.0; before, a sheet asked once and nothing followed.
 
-- **Why the notice is also a termination.** § 13 lets who does not agree go on under the old version *until we end the contract*, which § 10 allows with two weeks' notice. So the sheet and the mail say: agree by the date, or we end the contract on that day. 30 days is more than the two weeks. Without that sentence the gate would break our own terms: **never take it out of `privacy.terms.body` or `accountTermsMail`.**
+- **Why the notice is also a termination.** § 13 lets who does not agree go on under the old version *until we end the contract*, which § 10 allows with two weeks' notice. So the sheet and the mail say: agree by the date, or we end the contract on that day. 30 days is more than the two weeks. Without that sentence the gate would break our own terms: **never take it out of `privacy.terms.without` or `accountTermsMail`.**
 - **Told by** `legal.tellAccounts` (right after publishing, then daily at 09:45 UTC): a push at once; the mail to who has not had the change on screen three days later (`MAIL_AFTER`, the day's mails are few, at most 40 a run); push and, if it was the mail that told them, mail again a week before. The sheet `/terms-update` opens on the feed once per device and again in the last week.
 - **The 30 days are per account** (`users.termsNotice`): from the first of the sheet on screen (`legal.seenByMe`) and a mail the sender took. A push alone starts nothing, a mail that comes back stops the clock.
 - **The gate** `/terms-due`: the account pauses. Agree, go on without an account (sign out), get the data, delete the account. Nothing is deleted by us. `TermsAsk` holds it open, except over the legal pages, the ways out, Mein Place, a secured deal and pages that work without an account.
@@ -181,6 +189,7 @@ The first draft, kept for the record:
 
 ## Open before launch
 
+- [ ] **Searches without a result** (2026-12-24, built and off): before the flag `searchMisses` goes on, publish the privacy text with this sentence in § 6, after the one on counting areas and functions: „Findet eine Suche nichts, merken wir uns die gesuchten Wörter und wie oft sie in dieser Woche gesucht wurden, damit wir wissen, was in mitda fehlt: ohne dein Konto, ohne Kennung deines Geräts, ohne IP-Adresse und ohne Uhrzeit. Wir löschen sie nach 13 Wochen (Art. 6 Abs. 1 lit. f DSGVO). Schaltest du „Nutzung mitzählen“ aus, geschieht das nicht.“
 - [ ] **Pictures from sources** (owner, 2026-11-29, [FINDS.md](FINDS.md#pictures)): found events show the source's own event picture with an automatic credit. A credit is not a licence. Partners are covered by [picture rights](#picture-rights-owner-2026-12-02); venues we only read need the [Bildfreigabe](#bildfreigabe-for-venues-that-are-not-partners) before launch, or a lawyer's OK for the credit-and-takedown approach.
 - [ ] **Outreach** ([OUTREACH.md](OUTREACH.md)): ask the lawyer (1) whether the click on `mitda.de/claim/<code>` with a typed name is enough proof of the release, (2) whether the summary plus "Ganzen Text lesen" holds as inclusion of the full text (§ 305 Abs. 2 BGB), (3) whether a card by post with a QR code to a page that also invites to register is fine without consent (§ 7 Abs. 1 UWG), and whether a first message on Instagram to a business ever is, (4) what to do about pictures of identifiable people from sources (§ 22 KUG, Art. 6 DSGVO) beyond taking them down on request.
 - [ ] **Picture rights** ([below](#picture-rights-owner-2026-12-02)): have the lawyer check Partnerbedingungen § 5 (scope under § 31 Abs. 5 UrhG, § 307 BGB, the credit waiver under § 13 UrhG, passing rights to platforms) and the Bildfreigabe. Existing partners accept it through the [gate](#accepting-the-terms) (consent instead of the 30 days' notice of § 12).

@@ -2,6 +2,7 @@
 export const de = {
   numbers: {
     people: 'Wie läuft’s',
+    view: { people: 'Leute', plans: 'Pläne', programme: 'Programm', deals: 'Deals', app: 'App' },
     yesterday: 'gestern %{n}',
     lastWeek: 'letzte Woche %{n}',
     lastMonth: 'letzter Monat %{n}',
@@ -19,6 +20,7 @@ export const de = {
     reason: 'Grund der Sperre',
     noReason: 'Kein Grund notiert',
     one: 'Konto',
+    withPlace: 'Mit Place',
   },
   drop: {
     state: {
@@ -200,6 +202,7 @@ export const de = {
 export const en: typeof de = {
   numbers: {
     people: 'How it’s going',
+    view: { people: 'People', plans: 'Plans', programme: 'Programme', deals: 'Deals', app: 'App' },
     yesterday: 'yesterday %{n}',
     lastWeek: 'last week %{n}',
     lastMonth: 'last month %{n}',
@@ -217,6 +220,7 @@ export const en: typeof de = {
     reason: 'Reason for the block',
     noReason: 'No reason noted',
     one: 'Account',
+    withPlace: 'With a place',
   },
   drop: {
     state: {

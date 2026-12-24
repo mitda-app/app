@@ -66,6 +66,12 @@ for (const [name, file] of [
   writeFileSync(`${img}/brand/${name}.svg`, src(file));
   console.log('wrote', `${img}/brand/${name}.svg`);
 }
+// The logos to download on /press (src/screens/site/press.web.tsx): the source as it is, and large as PNG.
+mkdirSync('public/press-kit', { recursive: true });
+for (const [name, width] of [['mitda-wordmark', 2400], ['mitda-wordmark-dark', 2400], ['mitda-symbol', 1600], ['mitda-icon', 1024]]) {
+  writeFileSync(`public/press-kit/${name}.svg`, src(name));
+  png(src(name), `public/press-kit/${name}.png`, width);
+}
 copyFileSync('scripts/google-g.svg', `${img}/brand/google-g-colour.svg`);
 console.log('wrote', `${img}/brand/google-g-colour.svg`);
 

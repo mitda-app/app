@@ -27,7 +27,7 @@ import { countText, formatDay, formatDayMonth, formatTime } from '@/utils/format
 import { dayName } from '../thread/model';
 import { useRowAction } from './actions';
 import { itemPage } from './inbox/pages';
-import { AdminScreen, ListSkeleton, MoreRow, StaggerRow, Thumb, ThumbIcon, useShown, useWide } from './panes';
+import { AddButton, AdminScreen, ListSkeleton, MoreRow, StaggerRow, Thumb, ThumbIcon, useShown, useWide } from './panes';
 import { AdminChat, threadHref, type ThreadTarget } from './thread';
 
 type Filter = 'open' | 'all' | 'mail';
@@ -270,17 +270,17 @@ export function AdminTalk() {
 
   if (!wide) {
     return (
-      <AdminScreen title={t('manage.talk.title')} section="inbox" add={newMail}>
+      <AdminScreen title={t('manage.talk.title')} section="talk" add={newMail}>
         {list}
       </AdminScreen>
     );
   }
   return (
-    <AdminScreen title={t('manage.talk.title')} section="inbox" fill>
+    <AdminScreen title={t('manage.talk.title')} section="talk" fill>
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <ScrollView style={{ width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={column}>
           {/* `fill` draws no title of its own, so the desk's "Neue Mail" sits here, where `add` would put it. */}
-          <ScreenTitle accessory={<Button icon="add" label={newMail.label} onPress={newMail.onPress} />}>{t('manage.talk.title')}</ScreenTitle>
+          <ScreenTitle accessory={<AddButton {...newMail} />}>{`${t('manage.talk.title')}.`}</ScreenTitle>
           {list}
         </ScrollView>
         <View style={[divider, { flex: 1 }]}>

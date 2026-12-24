@@ -25,6 +25,7 @@ import { Touchable } from '@/components/touchable';
 import { categoryColors, colors, control, iconSize, lightColors, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, unfitOpacity, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { formatDayMonth } from '@/utils/format';
 import { toHHMM, toYmd } from '@/utils/manage-dates';
 import { formatEuro, parseEuro } from '@/utils/money';
 
@@ -120,19 +121,20 @@ export const tileFamily: Partial<Record<keyof typeof icons, CategoryFamily>> = {
 
 /** The square a row leads with (`ThumbIcon`, the dashboard's pictures and its add tile). */
 export const thumbTile = { width: control.lg, height: control.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous' } as const;
+const smallTile = { width: control.sm, height: control.sm, borderRadius: radius.sm } as const;
 
 /**
  * A row's leading tile: a filled icon on the quiet fill. `light` colours it as a traffic light (`lightColors`: `ok`
  * green, `wait` yellow, `act` red) when the row's state matters; `family` is the dashboard's colour for a kind.
  * @use The leading of a menu or dashboard row that has no picture: through `Section` `tiles` (quiet, or the row's `light`), or as `ListRow` `leading` with the `family` said (the dashboard). The mark of a card that asks for something, with `light`.
  * @not A row that has a picture, a time or a face (`Thumb`, `Stub`, `AvatarStack`). A button (`IconButton`). A colour picked for looks: on the guest side a colour is a state, and the row's line says the same in words.
- * @limit One size (`control.lg`). `light` only for a state that is true right now; `act` only while the person can do something about it.
+ * @limit One size (`control.lg`); `small` (`control.sm`) only in a table row at the desk. `light` only for a state that is true right now; `act` only while the person can do something about it.
  */
-export function ThumbIcon({ icon, family, light }: { icon: keyof typeof icons; family?: CategoryFamily; light?: Light }) {
+export function ThumbIcon({ icon, family, light, small }: { icon: keyof typeof icons; family?: CategoryFamily; light?: Light; small?: boolean }) {
   const bg = light ? lightColors[light] : family ? categoryColors[family].soft : undefined;
   return (
-    <View style={[thumbTile, { backgroundColor: bg ?? colors.fill }]}>
-      <Icon name={icon} size="button" color={bg ? categoryColors.on : colors.secondaryLabel} />
+    <View style={[thumbTile, small ? smallTile : null, { backgroundColor: bg ?? colors.fill }]}>
+      <Icon name={icon} size={small ? 'body' : 'button'} color={bg ? categoryColors.on : colors.secondaryLabel} />
     </View>
   );
 }
@@ -601,6 +603,7 @@ export function ListRow({
   accessory = 'chevron',
   selected,
   expanded,
+  checked,
   accessibilityRole = href ? 'link' : 'button',
   accessibilityLabel,
   above,
@@ -629,6 +632,8 @@ export function ListRow({
   selected?: boolean;
   /** A row that unfolds more under it (the place page's hours): open or not, for screen readers. */
   expanded?: boolean;
+  /** With the role `checkbox`: ticked or not, for screen readers (the mark itself is `trailing`). */
+  checked?: boolean;
   accessibilityRole?: 'button' | 'link' | 'checkbox';
   accessibilityLabel?: string;
   /** A block on its own line over the title, e.g. the way home's departure tile. */
@@ -696,7 +701,7 @@ export function ListRow({
       href={href}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected === undefined && expanded === undefined ? undefined : { selected, expanded }}
+      accessibilityState={selected === undefined && expanded === undefined && checked === undefined ? undefined : { selected, expanded, checked }}
       onPress={onPress}
       onLongPress={longPress?.onPress}
       accessibilityActions={longPress ? [{ name: 'longPress', label: longPress.label }] : undefined}
@@ -870,10 +875,24 @@ export function useLeaveGuard(dirty: boolean) {
       },
     });
   });
+  // What `leaving` asks about: a form in the pane beside a list goes without a navigation, so the guard above never hears of it.
+  const open = dirty && !left;
+  useEffect(() => {
+    if (!open) return;
+    unsaved++;
+    return () => void unsaved--;
+  }, [open]);
   return () => {
     setLeft(true);
     disable();
   };
+}
+
+let unsaved = 0;
+/** Another row, or the pane's ×, while a form beside the list has unsaved changes: asks first (`useLeaveGuard` covers real navigation). */
+export function leaving(go: () => void) {
+  if (!unsaved) return go();
+  confirm({ title: t('manage.content.leaveConfirm'), action: t('common.discard'), cancel: t('manage.content.stay'), onConfirm: go });
 }
 
 /**
@@ -993,9 +1012,10 @@ export function FormScreen({
 
 /**
  * Badge for an item's review / publish state. Live items (published, active) get none, unless `live`: a venue's own
- * lists say "Live" too, so every row has its state.
+ * lists say "Live" too, so every row has its state. `publishAt`: a draft that goes live by itself then says when.
  */
-export function reviewBadge(review: 'pending' | 'rejected' | null | undefined, status: string, live = false): BadgeSpec | undefined {
+export function reviewBadge(review: 'pending' | 'rejected' | null | undefined, status: string, live = false, publishAt?: number | null): BadgeSpec | undefined {
+  if (!review && status === 'draft' && publishAt) return { label: t('manage.shell.scheduled', { date: formatDayMonth(publishAt) }), tone: 'default' };
   if (review) return { label: t(`manage.shell.${review}`), tone: review === 'pending' ? 'wait' : 'alert' };
   if (status === 'draft' || status === 'paused' || status === 'cancelled' || status === 'hidden') return { label: t(`manage.shell.${status}`), tone: 'muted' };
   return live ? { label: t('manage.shell.placeTab.live'), tone: 'live' } : undefined;

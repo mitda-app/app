@@ -1,7 +1,7 @@
 // Akquise: winning Places before launch (docs/tech/OUTREACH.md). The data of the list and of an opened Place; what
 // they look like is in outreach-list.tsx, outreach-pane.tsx and outreach-sheets.tsx, which take it as props.
 import { useMutation, useQuery } from 'convex/react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { MIN } from '@convex/lib/time';
@@ -13,7 +13,6 @@ import { queryClock } from '@/utils/clock';
 
 import { NotFound } from '../page';
 import { OutreachListView } from './outreach-list';
-import type { Stage } from './outreach-model';
 import { OutreachPaneView } from './outreach-pane';
 import { AdminScreen, ListOrDetail, ListSkeleton, useSelection, type PaneProps } from './panes';
 
@@ -63,10 +62,9 @@ function Pane({ id, done }: PaneProps) {
 function List({ initial }: { initial?: string }) {
   const { wide, selected, open, swap, done } = useSelection(initial, path);
   const { data, now } = useOutreach();
-  const [stage, setStage] = useState<Stage>();
   return (
-    <AdminScreen title={t('manage.outreach.title')} section="outreach" detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
-      {!data ? <ListSkeleton rows={5} /> : <OutreachListView data={data} stage={stage} onStage={setStage} selected={wide ? selected : undefined} onOpen={open} now={now} />}
+    <AdminScreen title={t('manage.outreach.title')} section="outreach" line={data && t('manage.outreach.line', { yes: data.counts.yes + data.counts.account, all: data.places.length, account: data.counts.account })} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
+      {!data ? <ListSkeleton rows={5} /> : <OutreachListView data={data} selected={wide ? selected : undefined} onOpen={open} now={now} />}
     </AdminScreen>
   );
 }

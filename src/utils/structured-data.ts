@@ -22,6 +22,7 @@ type EventLike = {
   priceMin: number | null;
   priceMax: number | null;
   ticketUrl: string | null;
+  tickets?: 'soldOut' | 'door' | null;
   cancelled: boolean;
   image: string | null;
   place: { name: string; address: string; lat: number; lng: number; town?: string | null } | null;
@@ -59,7 +60,7 @@ export function eventLd(e: EventLike) {
         price: e.isFree ? 0 : e.priceMin! / 100,
         priceCurrency: 'EUR',
         url: e.ticketUrl ?? url,
-        availability: 'https://schema.org/InStock',
+        availability: `https://schema.org/${e.tickets === 'soldOut' ? 'SoldOut' : e.tickets === 'door' ? 'InStoreOnly' : 'InStock'}`,
       },
     }),
   };

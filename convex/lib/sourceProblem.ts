@@ -12,6 +12,12 @@ export function errorParts(e: unknown): { code: string; detail?: string } {
 /** Our own stop, not a failure (docs/tech/AI.md): the day's cap is reached, or an admin switched the model or this task off. */
 export const isPaused = (e: unknown) => ['ai cap', 'ai off'].includes(errorParts(e).code);
 
+/**
+ * Does a source that failed `fails` times in a row need a person? A page that did not answer once mostly does an hour
+ * later (owner, 2026-12-24): that counts from the second time on. Everything else at once.
+ */
+export const isAlarm = (code: string, fails: number) => fails > 1 || (fails === 1 && !/^(unreachable$|http )/.test(code));
+
 const TEXTS: Record<string, string> = {
   unreachable: 'Die Seite ist nicht erreichbar.',
   'no key': 'Der KI-Schlüssel fehlt.',

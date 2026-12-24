@@ -1,0 +1,63 @@
+// What the admin has to hear of without opening a page (docs/tech/ADMIN.md "Rework v5"): what is broken, and how much
+// waits where. The start page, the sidebar, Mehr and the phone's tabs read it. Existing queries only, each shared with
+// the page it is about (the same arguments).
+import { useQuery } from 'convex/react';
+
+import { api } from '@convex/_generated/api';
+import { HOUR, MIN } from '@convex/lib/time';
+import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
+import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
+import { formatAgo } from '@/utils/format';
+import type { icons } from '@/constants/theme';
+
+import { useOutreach } from './outreach';
+import type { PageKey } from './pages';
+import { sourceCause, troubled } from './sources';
+import { useJobs } from './watch';
+
+/** Something that broke. `image`: a source that stands for one Place shows its picture. */
+export type Problem = { key: string; page: PageKey; path: string; icon: keyof typeof icons; image?: string | null; title: string; line: string; badge: string };
+/** What a page carries in the sidebar: `act` something broke there, `wait` something there waits for us. */
+export type Signal = { kind: 'act' | 'wait'; count: number };
+
+/** How much waits (the digest's lanes). The clock is rounded to the minute, so every screen asking shares one subscription. */
+export function useDigest() {
+  const now = queryClock(useNow(MIN), MIN);
+  return useKept(useQuery(api.digest.today, { now }));
+}
+
+export function useSignals() {
+  const digest = useDigest();
+  const sources = useQuery(api.finds.sources, {});
+  const { now, jobs } = useJobs();
+  const ai = useKept(useQuery(api.ai.overview, { now: queryClock(useNow(), HOUR) }));
+  const { data: outreach } = useOutreach();
+
+  const problems: Problem[] = [
+    ...(jobs ?? [])
+      .filter((j) => j.broken)
+      .map((j) => ({ key: `job:${j.name}`, page: 'jobs' as const, path: '/manage/admin/jobs', icon: 'refresh' as const, title: j.label, line: [t('manage.watch.jobs.last', { ago: formatAgo(j.okAt, now) }), j.error].filter(Boolean).join(' · '), badge: t('manage.watch.jobs.late') })),
+    ...(sources ?? [])
+      .filter(troubled)
+      .map((s) => ({ key: `source:${s._id}`, page: 'sources' as const, path: `/manage/admin/source/${s._id}`, icon: 'language' as const, image: s.image, title: s.name, line: sourceCause(s) ?? '', badge: t('manage.ai.source.stuck') })),
+    ...(ai && ai.on && ai.cap > 0 && ai.today >= ai.cap ? [{ key: 'ai', page: 'ai' as const, path: '/manage/admin/ai', icon: 'ai' as const, title: t('manage.ai.title'), line: t('manage.ai.capped'), badge: t('manage.today.rests') }] : []),
+  ];
+
+  const signals: Partial<Record<PageKey, Signal>> = {};
+  const wait = (page: PageKey, count: number) => {
+    if (count > 0) signals[page] = { kind: 'wait', count };
+  };
+  const messages = digest?.lanes.messages ?? 0;
+  wait('inbox', (digest?.total ?? 0) - messages);
+  wait('talk', messages);
+  // Our move: a Place we asked and that is due for a second try.
+  wait('outreach', outreach?.places.filter((p) => p.due).length ?? 0);
+  for (const p of problems) signals[p.page] = { kind: 'act', count: (signals[p.page]?.kind === 'act' ? signals[p.page]!.count : 0) + 1 };
+
+  return { ready: !!digest && !!sources && !!jobs && !!ai, problems, signals, digest, sources, jobs, ai };
+}
+
+/** A signal in words: "1 hakt", "4 warten". */
+export const signalText = ({ kind, count }: Signal) => t(`manage.today.signal.${kind}`, { count });

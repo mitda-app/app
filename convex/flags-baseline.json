@@ -1,4 +1,5 @@
 {
   "dealClaims": "kill",
-  "googleSheet": "release"
+  "googleSheet": "release",
+  "searchMisses": "release"
 }

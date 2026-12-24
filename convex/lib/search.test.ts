@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { IDEAS, ideasAsked, labelHits, matches, near, ranked, relevance } from './search.ts';
+import { IDEAS, ideasAsked, labelHits, matches, missOf, near, ranked, relevance } from './search.ts';
 import { HOUR } from './time.ts';
 
 test('finds word parts, ignoring case, accents and ß', () => {
@@ -132,4 +132,10 @@ test('in the typo pass a mistyped category brings its entries, behind a name the
   const find = (pass: boolean) => ranked('cafee', places, (p) => ({ title: [p.name] }), { limit: 9, typos: pass, also: (p) => pass && typos.some((c) => p.categories.includes(c)) }).map((x) => x.item.name);
   assert.deepEqual(find(false), []);
   assert.deepEqual(find(true), ['Restaurant und Cafe ankh', 'Cortina']);
+});
+
+test('a search without a result: only what names a thing is kept', () => {
+  assert.equal(missOf('  Karaoke   Bar '), 'karaoke bar');
+  assert.equal(missOf('Käthe'), 'käthe');
+  for (const x of ['ab', '12 3', 'lena@example.org', 'https://x.de', 'www.x.de', '0371 12345', 'x'.repeat(41)]) assert.equal(missOf(x), null, x);
 });

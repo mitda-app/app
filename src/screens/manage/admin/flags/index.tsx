@@ -1,49 +1,42 @@
-// /manage/admin/flags: Schalter (docs/tech/FLAGS.md §6–§8, mock-up docs/design/mockups/flags.html). One tile per flag
-// that says its state in a sentence; a kill switch carries its native switch. Editing is the route /flag-edit; the
-// tile's menu (with "Auf diesem Gerät" in it), its history and an experiment's result are short sheets here. Each is
-// its own sheet, mounted while it is open and never swapped for another: a native sheet is sized to its content once,
-// so new content in an open one left it too tall (empty glass under the rows) or made it jump.
+// /manage/admin/flags: Schalter (docs/tech/FLAGS.md §6–§8). The admin's one list (../list.tsx): a row per flag with its
+// state in a sentence; a kill switch carries its native switch. Editing is the route /flag-edit; the row's menu (with
+// "Auf diesem Gerät" in it), its history and an experiment's result are short sheets here. Each is its own sheet,
+// mounted while it is open and never swapped for another: a native sheet is sized to its content once, so new content in
+// an open one left it too tall (empty glass under the rows) or made it jump.
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import type { FlagKey, FlagRule, FlagSpec, FlagValue } from '@convex/lib/flags';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { SectionHeader } from '@/components/card';
-import { Chip } from '@/components/chip';
-import { ChoiceChips, ListRow, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, ListRow, Section, Toggle } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { Appear, Swap } from '@/components/motion';
-import { Message } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { Touchable } from '@/components/touchable';
 import { colors, radius, space, useBrand } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { setOverride, useOverrides } from '@/utils/flags';
-import { countText, formatDate, formatStamp } from '@/utils/format';
+import { formatDate, formatStamp } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
 import { ListSkeleton } from '../../page';
 import { ThumbIcon } from '../thumb';
-import { Fact, Facts, Tile } from '../../tile';
 import { SheetHost, useRowAction } from '../actions';
-import { AdminScreen } from '../panes';
+import { cols, ItemList, type Item } from '../list';
+import { AdminScreen, dots, useWide } from '../panes';
 import { diffLine, diffRows, expiry, f, isOff, killRule, parse, ratePercent, shortText, stateText, variantName, verdict, type CityName, type FlagRow, type Results } from './model';
 
-type Filter = 'all' | 'kill' | 'release' | 'experiment' | 'device';
 type Open = { kind: 'menu' | 'log' | 'result'; key: string } | null;
 
-// One glyph per kind, and one per cell: no glyph shows twice in a tile.
 const KIND_ICON = { kill: 'power', release: 'flag', experiment: 'flask' } as const;
 /** The editor (src/app/flag-edit.tsx). `plan`: straight on to "Später umschalten"; `undo`: the review of setting a logged "before" again. */
 export const editHref = (key: string, extra?: { plan?: boolean; undo?: string }) =>
@@ -87,70 +80,71 @@ export function AdminFlags() {
   const data = useQuery(api.flags.list, {});
   const options = useQuery(api.flags.audienceOptions, {});
   const forced = useOverrides();
-  const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Open>(null);
   const now = useNow();
+  const wide = useWide();
+  const router = useRouter();
   const names = new Map(options?.cities.map((c) => [c.slug, c.name]));
   const city: CityName = (slug) => names.get(slug) ?? slug;
 
-  if (data === undefined) {
-    return (
-      <AdminScreen title={f('title')} section="flags">
-        <ListSkeleton rows={4} thumb />
-      </AdminScreen>
-    );
-  }
+  const setFlag = useSetFlag();
+  const once = useOnce();
+  // Off hits everyone: our sheet first; back on (the normal case) needs none.
+  const toggle = (x: FlagRow, on: boolean) => {
+    const set = (value: boolean, done: string) => void setFlag(x.key, killRule(x.spec, value), done, x.rule);
+    if (on) return set(true, f('revived', { key: x.key }));
+    once(() => confirm({ title: f('killAsk'), body: f('killBody', { key: x.key }), action: f('killAction'), onConfirm: () => set(false, f('killed', { key: x.key })) }));
+  };
+
   // Kill switches first, then by last change (FLAGS.md §6).
-  const flags = [...data.flags].sort((a, b) => Number(b.spec.kind === 'kill') - Number(a.spec.kind === 'kill') || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
-  const count = (k: Filter) => (k === 'all' ? flags.length : k === 'device' ? flags.filter((x) => x.key in forced).length : flags.filter((x) => x.spec.kind === k).length);
-  const shown = flags.filter((x) => filter === 'all' || (filter === 'device' ? x.key in forced : x.spec.kind === filter));
-  const kills = shown.filter((x) => x.spec.kind === 'kill');
-  const rest = shown.filter((x) => x.spec.kind !== 'kill');
-  const chips = (['all', 'kill', 'release', 'experiment', 'device'] as const).filter((k) => k === 'all' || count(k) > 0 || k === filter);
+  const flags = [...(data?.flags ?? [])].sort((a, b) => Number(b.spec.kind === 'kill') - Number(a.spec.kind === 'kill') || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   const flag = open && flags.find((x) => x.key === open.key);
-  const tile = (x: FlagRow) => (
-    <Appear key={x.key}>
-      <FlagTile flag={x} city={city} forced={forced[x.key as FlagKey]} now={now} onOpen={(kind) => setOpen({ kind, key: x.key })} />
-    </Appear>
-  );
+  const item = (x: FlagRow): Item => {
+    const { spec, rule, key } = x;
+    const kill = spec.kind === 'kill';
+    const killed = kill && isOff(spec, rule);
+    const state = killed && x.updatedAt ? f('state.killOffSince', { when: formatStamp(x.updatedAt), who: x.updatedBy ?? f('someone') }) : stateText(spec, rule, city);
+    const exp = expiry(spec, now);
+    const next = x.schedules[0];
+    const here = forced[key as FlagKey];
+    const running = spec.kind === 'experiment' && rule?.state === 'targeted';
+    const sheet = (kind: NonNullable<Open>['kind'], icon: 'history' | 'chart' | 'more', label: string) => (
+      <IconButton variant="plain" icon={icon} iconSize="body" color={colors.secondaryLabel} label={label} onPress={() => setOpen({ kind, key })} />
+    );
+    return {
+      key,
+      lead: (small) => <ThumbIcon icon={KIND_ICON[spec.kind]} light={killed ? 'act' : exp.soon ? 'wait' : undefined} small={small} />,
+      title: key,
+      line: dots(state, next && f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }), here !== undefined && f('device', { value: forcedText(here) }), !wide && spec.about),
+      find: spec.about,
+      cells: [spec.about, exp.text, x.updatedAt ? formatDate(x.updatedAt) : f('lastNever')],
+      sort: [undefined, undefined, undefined, spec.expires === 'never' ? undefined : spec.expires, x.updatedAt ? -x.updatedAt : undefined],
+      badge: killed ? { label: f('Off'), tone: 'alert' } : exp.soon ? { label: t('manage.frame.col.until'), tone: 'wait' } : null,
+      tags: [spec.kind, here === undefined ? '' : 'device'],
+      group: kill ? f('groupKill') : f('groupRest'),
+      trailing: (
+        <>
+          {kill ? <Toggle label={key} value={!killed} onValueChange={(on) => toggle(x, on)} /> : null}
+          {running ? sheet('result', 'chart', `${f('result')}: ${key}`) : x.log.length > 0 ? sheet('log', 'history', `${f('log')}: ${key}`) : null}
+          {/* A kill switch has nothing in the menu its editor does not have. */}
+          {kill ? null : sheet('menu', 'more', f('moreFor', { key }))}
+        </>
+      ),
+      onPress: () => once(() => router.push(editHref(key))),
+    };
+  };
 
   return (
-    <AdminScreen title={f('title')} section="flags">
-      {chips.length > 2 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
-          {chips.map((k) => (
-            <Chip key={k} label={f('filterCount', { label: f(`filter.${k}`), count: countText(count(k)) })} selected={filter === k} onPress={() => setFilter(k)} />
-          ))}
-        </ScrollView>
-      ) : null}
-      {kills.length ? (
-        <Appear style={{ gap: space.md }}>
-          <SectionHeader title={f('groupKill')} />
-          {kills.map(tile)}
-        </Appear>
-      ) : null}
-      {rest.length ? (
-        <Appear style={{ gap: space.md }}>
-          <SectionHeader
-            title={f('groupRest')}
-            accessory={
-              <ThemedText variant="subhead" tone="secondaryLabel">
-                {f('groupRestHint')}
-              </ThemedText>
-            }
-          />
-          {rest.map(tile)}
-        </Appear>
-      ) : null}
-      {shown.length === 0 ? (
-        <Appear>
-          <Message icon="calm-blob" title={f('none')} />
-        </Appear>
-      ) : null}
-      {data.unknown.length ? (
+    <AdminScreen title={f('title')} section="flags" broad>
+      {!data ? (
+        <ListSkeleton rows={4} />
+      ) : (
+        <ItemList columns={cols(['name', 3], ['state', 4], ['does', 5], ['until', 2], ['changed', 2])} filters={(['kill', 'release', 'experiment', 'device'] as const).map((tag) => ({ tag, label: f(`filter.${tag}`) }))} items={flags.map(item)} />
+      )}
+      {data?.unknown.length ? (
         <Section title={f('unknown')} footer={f('unknownHint')}>
           {data.unknown.map((key) => (
-            <ListRow key={key} icon="help" title={key} />
+            <ListRow key={key} leading={<ThumbIcon icon="help" />} title={key} />
           ))}
         </Section>
       ) : null}
@@ -164,87 +158,6 @@ export function AdminFlags() {
 /** What this device is forced to, in words: "immer an", "immer B". */
 const forcedText = (v: FlagValue) => (typeof v === 'string' ? f('deviceAlways.variant', { variant: variantName(v) }) : f(v ? 'deviceAlways.on' : 'deviceAlways.off'));
 
-function FlagTile({ flag, city, forced, now, onOpen }: { flag: FlagRow; city: CityName; forced: FlagValue | undefined; now: number; onOpen: (kind: NonNullable<Open>['kind']) => void }) {
-  const router = useRouter();
-  const setFlag = useSetFlag();
-  const toast = useToast();
-  const once = useOnce();
-  const { spec, rule, key } = flag;
-  const killed = spec.kind === 'kill' && isOff(spec, rule);
-  const who = flag.updatedBy ?? f('someone');
-  const state = killed && flag.updatedAt ? f('state.killOffSince', { when: formatStamp(flag.updatedAt), who }) : stateText(spec, rule, city);
-  const exp = expiry(spec, now);
-  const next = flag.schedules[0];
-  const planned = next ? f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }) : '';
-  const last = flag.log[0];
-  const change = last ? logChange(spec, last, city) : '';
-  const running = spec.kind === 'experiment' && rule?.state === 'targeted';
-  const toggle = (on: boolean) => {
-    if (on) return void setFlag(key, killRule(spec, true), f('revived', { key }), rule);
-    // Off hits everyone: our sheet first; back on (the normal case) needs none.
-    once(() => confirm({ title: f('killAsk'), body: f('killBody', { key }), action: f('killAction'), onConfirm: () => void setFlag(key, killRule(spec, false), f('killed', { key }), rule) }));
-  };
-  return (
-    // The whole tile opens the editor; its switch, cells and menu are their own controls.
-    <Touchable accessible={false} onPress={() => once(() => router.push(editHref(key)))}>
-      <Tile
-        leading={<ThumbIcon icon={KIND_ICON[spec.kind]} />}
-        title={key}
-        subtitle={spec.about}
-        kind={f(`kind.${spec.kind}`)}
-        menu={<IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={f('moreFor', { key })} onPress={() => onOpen('menu')} />}>
-        {spec.kind === 'kill' ? (
-          // A cell like the facts below it (same inset, same corner), outlined in red while the switch is off. No glyph:
-          // the tile's own says what it is.
-          <View style={{ paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: killed ? colors.destructive : 'transparent', backgroundColor: colors.fill }}>
-            <SwitchRow flush label={state} value={!killed} onValueChange={toggle} accessibilityLabel={key} />
-          </View>
-        ) : (
-          // The same type as the kill switch's sentence, so every tile says its state in one voice.
-          <Swap id={state}>
-            <ThemedText variant="headline">{state}</ThemedText>
-          </Swap>
-        )}
-        {forced !== undefined ? (
-          <Appear style={{ alignSelf: 'flex-start' }}>
-            <Button
-              variant="tonal"
-              icon="close"
-              label={f('device', { value: forcedText(forced) })}
-              onPress={() => {
-                setOverride(key as FlagKey, null);
-                haptic.select();
-                toast.show(f('deviceCleared'));
-              }}
-            />
-          </Appear>
-        ) : null}
-        <Facts>
-          {running ? <ResultCell flag={flag} onPress={() => onOpen('result')} /> : null}
-          {next ? (
-            <Fact
-              icon="time"
-              label={f('planned')}
-              state="waiting"
-              value={flag.schedules.length > 1 ? f('plannedMore', { first: planned, count: flag.schedules.length - 1 }) : planned}
-              onPress={() => once(() => router.push(editHref(key, { plan: true })))}
-            />
-          ) : null}
-          {running && flag.updatedAt ? <Fact icon="live" label={f('runningSince')} value={formatDate(flag.updatedAt)} /> : null}
-          <Fact icon={exp.soon ? 'warning' : 'calendar'} label={f('expires')} value={exp.text} state={exp.soon ? 'waiting' : 'ok'} />
-          <Fact
-            icon="history"
-            wide={!!last}
-            label={f('last')}
-            value={last ? `${f('lastValue', { who: last.by ?? f('someone'), when: formatStamp(last.at) })}${change ? ` · ${change}` : ''}` : f('lastNever')}
-            onPress={last ? () => onOpen('log') : undefined}
-          />
-        </Facts>
-      </Tile>
-    </Touchable>
-  );
-}
-
 /** A log entry's change in a line, or '' for one with nothing to say. */
 function logChange(spec: FlagSpec, entry: FlagRow['log'][number], city: CityName) {
   if (entry.action === 'flag.set') {
@@ -255,14 +168,6 @@ function logChange(spec: FlagSpec, entry: FlagRow['log'][number], city: CityName
   const d = parse<{ at: number; rule?: FlagRule | null }>(entry.detail);
   if (!d) return '';
   return entry.action === 'flag.schedule' ? f('logPlanned', { when: formatStamp(d.at), state: shortText(spec, d.rule) }) : f('logUnplanned', { when: formatStamp(d.at) });
-}
-
-/** An experiment's result in a cell: the verdict, or how far the sample is. Its own query: only experiments ask. */
-function ResultCell({ flag, onPress }: { flag: FlagRow; onPress: () => void }) {
-  const results = useQuery(api.flags.results, { key: flag.key });
-  const v = results && verdict(flag.spec, results);
-  const value = !v ? '…' : v.kind === 'few' ? f('fewCell', { seen: v.seen, min: v.min }) : v.line;
-  return <Fact icon="chart" wide label={f('result')} value={value} state={v?.kind === 'done' ? 'ok' : 'waiting'} onPress={onPress} />;
 }
 
 /**
@@ -417,8 +322,7 @@ function ResultSheet({ flag, now, onClose }: { flag: FlagRow; now: number; onClo
   const goals = spec.goals.map((g) => t(`manage.admin.pulse.use.${g}`)).join(', ');
   const since = flag.rule?.state === 'targeted' && flag.updatedAt ? flag.updatedAt : null;
   const body = since ? f('resultBody', { since: formatDate(since), goals }) : f('resultBodyNew', { goals });
-  // The tile's cell already holds this query, so it is here at once. Until it is, no sheet: one that opens empty and
-  // then grows is a jump.
+  // Until it is there, no sheet: one that opens empty and then grows is a jump.
   if (!results) return null;
   const v = verdict(spec, results);
   const top = Math.max(...results.variants.map((x) => x.rate), 0);

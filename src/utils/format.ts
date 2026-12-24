@@ -94,9 +94,18 @@ export function formatAgo(then: number, now: number) {
 
 /**
  * Price in euro cents → "Kostenlos" | "12 €" | "8–12 €" | "ab 6 €" (only a minimum is known) | null.
+ * `tickets`: what its Place says about them: "Ausverkauft" ("Voll" where it is free) stands in the price's place, "8 € · Abendkasse" behind it.
  * `inLine`: the price follows other words on its line, so "kostenlos" is not capitalised.
  */
-export function formatPrice(p: { isFree: boolean; priceMin: number | null; priceMax?: number | null }, inLine = false) {
+export function formatPrice(p: { isFree: boolean; priceMin: number | null; priceMax?: number | null; tickets?: 'soldOut' | 'door' | null }, inLine = false) {
+  if (p.tickets === 'soldOut') {
+    const none = t(p.isFree ? 'feed.full' : 'feed.soldOut');
+    return inLine ? none.toLocaleLowerCase(i18n.locale) : none;
+  }
+  return p.tickets === 'door' ? [priceOf(p, inLine), t('feed.doorOnly')].filter(Boolean).join(' · ') : priceOf(p, inLine);
+}
+
+function priceOf(p: { isFree: boolean; priceMin: number | null; priceMax?: number | null }, inLine: boolean) {
   if (p.isFree) return inLine ? t('feed.free').toLocaleLowerCase(i18n.locale) : t('feed.free');
   if (p.priceMin == null) return null;
   if (p.priceMax == null) return t('feed.priceFrom', { price: formatCents(p.priceMin) });

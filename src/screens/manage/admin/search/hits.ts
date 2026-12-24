@@ -1,12 +1,12 @@
 // Search everywhere (docs/tech/ADMIN.md "Shape"): the hits of `adminSearch.find`, grouped by kind, and where each one leads.
 // Pure, so `node --test` runs it (hits.test.ts).
 
-export const KINDS = ['venue', 'place', 'event', 'deal', 'user'] as const;
+export const KINDS = ['page', 'action', 'venue', 'place', 'event', 'deal', 'user', 'source', 'flag'] as const;
 export type Kind = (typeof KINDS)[number];
-export type Hit = { kind: Kind; id: string; title: string; subtitle: string | null; organizerId: string | null; status: string | null };
+export type Hit = { kind: Kind; id: string; title: string; subtitle: string | null; organizerId: string | null; status: string | null; /** Its photo; undefined from a backend that does not send it yet. */ image?: string | null; categories?: string[]; /** A page's or action's own icon and address (`local`). */ icon?: string; path?: string };
 
 /** The icon (a key of `icons` in the theme) in front of each kind's rows. */
-export const KIND_ICON = { venue: 'store', place: 'place', event: 'calendar', deal: 'deal', user: 'person' } as const satisfies Record<Kind, string>;
+export const KIND_ICON = { venue: 'store', place: 'place', event: 'calendar', deal: 'deal', user: 'person', page: 'list', action: 'add', source: 'language', flag: 'power' } as const satisfies Record<Kind, string>;
 
 /** One group per kind that has hits, in the order of `KINDS`; the server's order within a kind stays. */
 export function groupHits(hits: readonly Hit[]) {
@@ -18,6 +18,7 @@ export function groupHits(hits: readonly Hit[]) {
  * shortcut: a deal without a venue goes to Programm's deals (the hit carries no place to open); add `placeId` to the hit when that happens.
  */
 export function hitPath(hit: Hit) {
+  if (hit.path) return hit.path;
   const org = hit.organizerId;
   switch (hit.kind) {
     case 'venue':
@@ -28,6 +29,13 @@ export function hitPath(hit: Hit) {
       return `/manage/admin/event/${hit.id}`;
     case 'deal':
       return org ? `/manage/${org}/deal/${hit.id}` : '/manage/admin/program?view=deals';
+    case 'source':
+      return `/manage/admin/source/${hit.id}`;
+    case 'flag':
+      return '/manage/admin/flags';
+    case 'page':
+    case 'action':
+      return '/manage/admin';
     case 'user': {
       // The users list searches by name: the name finds the row, the id opens it. A user without a name has '–'.
       const q = hit.title && hit.title !== '–' ? `&q=${encodeURIComponent(hit.title)}` : '';

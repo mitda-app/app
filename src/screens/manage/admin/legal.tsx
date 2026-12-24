@@ -20,7 +20,8 @@ import { confirm } from '@/utils/confirm';
 import { toYmd } from '@/utils/manage-dates';
 
 import { DangerButton, NotFound } from '../page';
-import { AdminScreen, Dock, dots, ItemRow, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 import { ThumbIcon } from './thumb';
 
 type Stored = FunctionReturnType<typeof api.legal.adminGet>;
@@ -194,26 +195,27 @@ function Pane({ id, done }: PaneProps) {
 }
 
 function List({ initial }: { initial?: string }) {
-  const { wide, selected, open, swap, done } = useSelection(initial, path);
+  const { selected, open, swap, done } = useSelection(initial, path);
   const rows = useQuery(api.legal.adminList, { now: useClock() });
   return (
     <AdminScreen title={a('title')} section="legal" detail={selected ? <Pane id={selected} swap={swap} done={done} /> : null}>
       {!rows ? (
         <ListSkeleton rows={4} />
       ) : (
-        <Section>
-          {rows.map((r) => (
-            <ItemRow
-              key={r.doc}
-              thumb={<ThumbIcon icon={r.doc === 'partners' ? 'partnerTerms' : 'terms'} />}
-              title={a(`docs.${r.doc}`)}
-              subtitle={dots(versionDate(r.version, 'de'), r.waiting > 0 && a('waiting', { count: r.waiting }))}
-              badges={[r.draft && { label: a('draft'), tone: 'wait' }, r.open > 0 && { label: a('unreached', { count: r.open }), tone: 'alert' }]}
-              selected={wide && r.doc === selected}
-              onPress={() => open(r.doc)}
-            />
-          ))}
-        </Section>
+        <ItemList
+          columns={cols(['name', 4], ['state', 5])}
+          search={false}
+          selected={selected}
+          items={rows.map((r) => ({
+            key: r.doc,
+            lead: (small) => <ThumbIcon icon={r.doc === 'partners' ? 'partnerTerms' : 'terms'} light={r.open > 0 ? 'act' : r.draft ? 'wait' : undefined} small={small} />,
+            title: a(`docs.${r.doc}`),
+            line: dots(versionDate(r.version, 'de'), r.waiting > 0 && a('waiting', { count: r.waiting }), r.draft && r.open > 0 && a('draft')),
+            sort: [undefined, r.version],
+            badge: r.open > 0 ? { label: a('unreached', { count: r.open }), tone: 'alert' } : r.draft ? { label: a('draft'), tone: 'wait' } : null,
+            onPress: () => open(r.doc),
+          }))}
+        />
       )}
     </AdminScreen>
   );

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueIn, isFound, keyAction, lacks, laneOf, marked, nextKey, originOf, shortUrl, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
+import { bulkable, dueIn, isFound, keyAction, lacks, laneOf, marked, nextKey, originOf, shortUrl, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -162,4 +162,12 @@ test('marked: the text in pieces, whole again when joined', () => {
   assert.deepEqual(pieces.filter((p) => p.mark).map((p) => p.text), ['0151 (0000)', '0151 (0000)']);
   assert.equal(pieces.map((p) => p.text).join(''), text);
   assert.deepEqual(marked('nichts', ['weg']), [{ text: 'nichts', mark: false }]);
+});
+
+test('several at once: what a swipe approves, but never a Place’s new name or address', () => {
+  const card = { placeId: 'p', categories: ['quiz'], isFree: true, priceMin: null, image: 'x' };
+  assert.equal(bulkable({ lane: 'review', kind: 'event', card }), true);
+  assert.equal(bulkable({ lane: 'review', kind: 'event', card: { ...card, look: { kinds: ['hate'] } } }), false);
+  assert.equal(bulkable({ lane: 'review', kind: 'placeChange', card: {} }), false);
+  assert.equal(bulkable({ lane: 'look', kind: 'event', card }), false);
 });

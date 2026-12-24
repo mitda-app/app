@@ -31,7 +31,7 @@ import { useRowAction } from '../actions';
 import { Meter } from '../outreach-kit';
 import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, ThumbIcon, useSelection, useShown, type Line, type PaneProps } from '../panes';
 import { a, CorrectionRow, dollars, Dots, RuleRow, RuleSheet, taskName, useAnswerColors, type Rule, type Scope } from './kit';
-import { GROUP_COLOR, groupOf, GROUPS, isKnown, quoted, TASK_ICON, weakest, type Group, type Known } from './model';
+import { GROUPS, isKnown, quoted, TASK_ICON, weakest, type Group, type Known } from './model';
 
 type Overview = FunctionReturnType<typeof api.ai.overview>;
 type TaskRow = Overview['tasks'][number];
@@ -85,7 +85,7 @@ function Bill({ data, now }: { data: Overview; now: number }) {
             </ThemedText>
           </View>
         </View>
-        <SwitchRow leading={<ThumbIcon icon="power" family="violet" />} label={a('main')} hint={a('mainHint')} value={data.on} onValueChange={(on) => void act(() => setOn({ on }))} />
+        <SwitchRow leading={<ThumbIcon icon="power" />} label={a('main')} hint={a('mainHint')} value={data.on} onValueChange={(on) => void act(() => setOn({ on }))} />
         <ListRow
           leading={<ThumbIcon icon="costs" />}
           title={a('capRow')}
@@ -137,7 +137,7 @@ function TaskLine({ row, group, selected, onPress }: { row: TaskRow; group: Grou
   );
   return (
     <ListRow
-      leading={<ThumbIcon icon={TASK_ICON[task]} family={GROUP_COLOR[group]} />}
+      leading={<ThumbIcon icon={TASK_ICON[task]} />}
       // The day's cost ends the title's line, where a list has its amounts: the dots keep the row's whole width.
       above={
         <View style={{ flexDirection: 'row', gap: space.md }}>
@@ -273,10 +273,10 @@ function TaskPane({ id, done }: PaneProps) {
   const near = [...new Map(offer.map((s) => [s.sourceId ?? s.placeId, s])).values()].slice(0, 4);
   return (
     <>
-      <PaneHead leading={<ThumbIcon icon={TASK_ICON[id]} family={GROUP_COLOR[groupOf(id)!]} />} title={taskName(id)} line={a(`tasks.${id}.about`)} />
+      <PaneHead leading={<ThumbIcon icon={TASK_ICON[id]} />} title={taskName(id)} line={a(`tasks.${id}.about`)} />
       {data.on === null ? null : (
         <Section>
-          <SwitchRow leading={<ThumbIcon icon="power" family="violet" />} label={a(`tasks.${id}.on`)} hint={a(`tasks.${id}.off`)} value={data.on} onValueChange={(on) => void act(() => setOn({ task: id, on }))} />
+          <SwitchRow leading={<ThumbIcon icon="power" />} label={a(`tasks.${id}.on`)} hint={a(`tasks.${id}.off`)} value={data.on} onValueChange={(on) => void act(() => setOn({ task: id, on }))} />
         </Section>
       )}
       {data.learns || data.rules.length > 0 ? (

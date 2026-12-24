@@ -5,9 +5,7 @@ import { useState } from 'react';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
-import { Section } from '@/components/form';
-import { Swap } from '@/components/motion';
-import { Message } from '@/components/screen-state';
+import { AvatarStack } from '@/components/avatar-stack';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -16,7 +14,8 @@ import { formatDate } from '@/utils/format';
 import { Actions, NotFound } from '../page';
 import { Fact, Facts, Tile } from '../tile';
 import { ReasonSheet, useRowAction } from './actions';
-import { AdminScreen, dots, ItemRow, ListSkeleton, MoreRow, SearchField, StaggerRow, ThumbIcon, useSelection, useShown } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, dots, ListSkeleton, ThumbIcon, useSelection } from './panes';
 
 type User = FunctionReturnType<typeof api.adminContent.users>[number];
 
@@ -160,7 +159,6 @@ export function AdminUsers() {
   const users = found && user ? [...found].sort((a, b) => Number(b._id === user) - Number(a._id === user)) : found;
   // shortcut: an account is read from the search's own rows (the address carries the search), there is no query for one account; add one when a link must open an account the search does not show.
   const { wide, selected, open, done } = useSelection(user, (next) => `/manage/admin/users?id=${next}&q=${encodeURIComponent(search)}`);
-  const { shown, rest, more } = useShown(users ?? []);
   const title = t('manage.admin.nav.users');
 
   // The phone's page of one account.
@@ -177,36 +175,38 @@ export function AdminUsers() {
   const picked = selected ? found?.find((x) => x._id === selected) : undefined;
   return (
     <AdminScreen title={title} section="users" detail={picked ? <Person key={picked._id} u={picked} done={done} /> : null}>
-      <SearchField label={t('manage.admin.search.users')} onSearch={setSearch} initial={q} />
       {!users ? (
         <ListSkeleton />
       ) : (
-        // Rows ↔ "nothing found": a cross-fade, not a jump.
-        <Swap id={users.length === 0 ? 'empty' : 'rows'}>
-          {users.length === 0 ? (
-            <Message icon="cheeky-blob" title={t('manage.admin.noResults')} body={t('manage.admin.noUsers')} />
-          ) : (
-            <Section footer={t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}>
-              {shown.map((u, i) => {
-                const kind = kindOf(u);
-                return (
-                  <StaggerRow key={u._id} index={i}>
-                    <ItemRow
-                      thumb={<ThumbIcon icon={iconOf(u)} />}
-                      title={nameOf(u)}
-                      subtitle={dots(u.email ?? t('manage.admin.noEmail'), ...u.memberships.map((m) => m.organizerName))}
-                      badges={[kind ? { label: kind, tone: u.bannedAt ? 'default' : 'muted' } : undefined]}
-                      selected={wide && u._id === selected}
-                      onPress={() => open(u._id)}
-                    />
-                  </StaggerRow>
-                );
-              })}
-              {/* Only while rows wait: an empty child would still get the section's hairline. */}
-              {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-            </Section>
-          )}
-        </Swap>
+        <ItemList
+          columns={cols(['name', 3], ['mail', 4], ['venue', 3], ['joined', 2])}
+          search={t('manage.admin.search.users')}
+          onSearch={setSearch}
+          initial={q}
+          filters={[
+            { tag: 'banned', label: t('manage.admin.banned') },
+            { tag: 'venue', label: t('manage.more.users.withPlace') },
+            { tag: 'admin', label: t('manage.shell.admin') },
+          ]}
+          selected={selected}
+          footer={t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}
+          items={users.map((u) => {
+            const kind = kindOf(u);
+            const venues = u.memberships.map((m) => m.organizerName).filter(Boolean).join(', ');
+            return {
+              key: u._id,
+              // A banned account loses its face: the red shield is what to see.
+              lead: (small) => (u.bannedAt ? <ThumbIcon icon="shield" light="act" small={small} /> : <AvatarStack names={[nameOf(u)]} size={small ? 'md' : 'lg'} />),
+              title: nameOf(u),
+              line: wide && !selected ? (u.email ?? t('manage.admin.noEmail')) : dots(u.email ?? t('manage.admin.noEmail'), venues),
+              cells: [venues, formatDate(u._creationTime)],
+              sort: [undefined, undefined, venues, u._creationTime],
+              badge: kind ? { label: kind, tone: u.bannedAt ? 'alert' : 'muted' } : null,
+              tags: [u.bannedAt ? 'banned' : '', u.memberships.length ? 'venue' : '', u.isAdmin ? 'admin' : ''],
+              onPress: () => open(u._id),
+            };
+          })}
+        />
       )}
     </AdminScreen>
   );

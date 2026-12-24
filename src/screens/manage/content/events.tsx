@@ -48,7 +48,7 @@ const SWIPE = touchTarget * 1.5;
 
 /** One event: picture (or its brand art), when and where above the title, state badges. `trailing` sits before the chevron. */
 function EventRow({ e, index, withDate, onPress, trailing }: { e: Row; index: number; withDate?: boolean; onPress: () => void; trailing?: ReactNode }) {
-  const badges = [reviewBadge(e.review, e.status, true), e.seriesId ? { label: t('manage.content.repeatMark'), tone: 'muted' as const } : undefined].filter((b): b is BadgeSpec => !!b);
+  const badges = [reviewBadge(e.review, e.status, true, e.publishAt), e.tickets && e.status === 'published' ? { label: t(e.tickets === 'door' ? 'feed.doorOnly' : e.isFree ? 'feed.full' : 'feed.soldOut'), tone: 'alert' as const } : undefined, e.seriesId ? { label: t('manage.content.repeatMark'), tone: 'muted' as const } : undefined].filter((b): b is BadgeSpec => !!b);
   return (
     <StaggerIn index={index}>
       <ListRow

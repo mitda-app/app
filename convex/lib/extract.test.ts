@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, nearestYear, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -22,6 +22,16 @@ test('parseWhen: instants, the city wall clock, days alone, iCal shapes', () => 
 
 test('pageText drops scripts and tags and decodes entities', () => {
   assert.equal(pageText('<h1>Caf&eacute; &amp; B&auml;r</h1><script>var x = "<p>no</p>"</script><p>Sa&nbsp;22&#58;00</p>'), 'Café & Bär Sa 22:00');
+});
+
+test('a date without a year is the nearest one, unless the page says the year', () => {
+  const on = (date: string, text: string, today = '2026-12-24') => nearestYear({ title: 'X', date, quote: '' }, text, today).date;
+  assert.equal(on('2027-09-12', 'Irischer Abend 12. Sep'), '2026-09-12');
+  assert.equal(on('2027-09-12', 'Irischer Abend 12. Sep © Imagine Pub 2024-2027'), '2026-09-12');
+  assert.equal(on('2027-09-12', 'Irischer Abend 12. Sep', '2027-01-05'), '2026-09-12'); // the new year changes nothing
+  assert.equal(on('2027-09-12', 'September 2027 Irischer Abend 12. Sep'), '2027-09-12');
+  assert.equal(on('2027-09-12', 'Irischer Abend 12.09.27 ab 18 Uhr'), '2027-09-12');
+  assert.equal(on('2027-01-09', 'Karaoke 9. Januar'), '2027-01-09');
 });
 
 test('soft hyphens inside words do not hide a title from the check', () => {

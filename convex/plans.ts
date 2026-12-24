@@ -157,7 +157,7 @@ async function stopRow(ctx: QueryCtx, stop: Stop, city: Doc<'cities'> | null, de
   const shared = { ...base, gone: false, deal: deal && planDeal(deal, dealAge), address: place?.address ?? null, lat: place?.lat ?? null, lng: place?.lng ?? null };
   return item.kind === 'place'
     ? { ...shared, title: item.place.name, placeName: null, isFree: item.place.tags.includes('free'), priceMin: null, priceLevel: item.place.priceLevel, categories: item.place.categories, ...(await imageFor(ctx, item.place)) }
-    : { ...shared, title: item.event.title, placeName: place?.name ?? null, isFree: item.event.isFree, priceMin: item.event.priceMin ?? null, priceLevel: null, categories: item.event.categories, ...(await imageFor(ctx, item.event, place)) };
+    : { ...shared, title: item.event.title, placeName: place?.name ?? null, isFree: item.event.isFree, priceMin: item.event.priceMin ?? null, tickets: item.event.tickets ?? null, priceLevel: null, categories: item.event.categories, ...(await imageFor(ctx, item.event, place)) };
 }
 
 /** The plan's evening for cleanup: its last start (an evening plan: its last stop's end), never before it was made. */
@@ -287,6 +287,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
           startsAt: event.startsAt,
           isFree: event.isFree,
           priceMin: event.priceMin ?? null,
+          tickets: event.tickets ?? null,
           priceLevel: null,
           closed: false,
           categories: event.categories,

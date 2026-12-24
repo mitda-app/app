@@ -44,6 +44,7 @@ import { START_PATH } from '@/utils/start';
 
 import { Curtain } from './curtain';
 import { Css, m, SiteMotion } from './motion';
+import { NavMenus } from './nav';
 
 const web = process.env.EXPO_OS === 'web';
 
@@ -240,6 +241,8 @@ export function SiteFooter({ style, foot }: { style?: StyleProp<ViewStyle>; foot
                 </View>
                 <View>
                   <SiteLink href="/about" label={t('site.nav.about')} />
+                  <SiteLink href="/help" label={t('site.help.nav')} />
+                  <SiteLink href="/press" label={t('site.press.nav')} />
                   <SiteLink href={`mailto:${CONTACT}`} label={t('site.foot.contact')} />
                   {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
                 </View>
@@ -271,10 +274,10 @@ export function SiteFooter({ style, foot }: { style?: StyleProp<ViewStyle>; foot
  * `chevron` when it leads on: the chevron steps aside under the pointer. Without one it is a page of the site: underlined
  * under the pointer and while you are on that page.
  */
-export function SiteLink({ href, label, color, chevron, under }: { href: string; label: string; color?: ColorValue; chevron?: boolean; /** Pages below this one: the link is marked there too. */ under?: readonly string[] }) {
+export function SiteLink({ href, label, color, chevron }: { href: string; label: string; color?: ColorValue; chevron?: boolean }) {
   const on = useOn();
   const path = usePathname();
-  const current = !chevron && (path === href || !!under?.includes(path));
+  const current = !chevron && path === href;
   const fg = color ?? on.fg;
   return (
     <Link href={href as Href} asChild>
@@ -319,9 +322,10 @@ export function SiteLink({ href, label, color, chevron, under }: { href: string;
   );
 }
 
-const PARTNER_PAGES = ['/for-places', '/for-organizers', '/for-brands'] as const;
+/** The menu in the colour of the band the header stands on. */
+const Menus = () => <NavMenus fg={useOn().fg} />;
 
-/** The top of every site page on the web: the wordmark (home) and the two other pages, in the colours of the band it sits in (`tone`: outside a band). The app has its bar. */
+/** The top of every site page on the web: the wordmark (home) and the menu (nav.web.tsx), in the colours of the band it sits in (`tone`: outside a band). The app has its bar. */
 export function SiteNav({ tone }: { tone?: Tone }) {
   const band = useContext(BandTone);
   if (!web) return null;
@@ -336,10 +340,7 @@ export function SiteNav({ tone }: { tone?: Tone }) {
           gap: space.md,
         }}>
         <Home />
-        <View style={{ flexDirection: 'row', gap: space.xl }}>
-          <SiteLink href="/partners" under={PARTNER_PAGES} label={t('partners.nav.hub')} />
-          <SiteLink href="/about" label={t('site.nav.about')} />
-        </View>
+        <Menus />
       </View>
     </BandTone.Provider>
   );

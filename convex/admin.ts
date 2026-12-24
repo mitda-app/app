@@ -22,7 +22,7 @@ import { factText, fixOf } from './lib/memory';
 import { creatorOf, note } from './lib/note';
 import { placeGaps } from './lib/placeGaps';
 import { entrance, hours as hoursValidator, hypeOverride, setting, tier } from './schema';
-import { imageArgs, imageDoc } from './manage';
+import { imageArgs, imageDoc, publishThen } from './manage';
 import { mirrorImages } from './mirror';
 import { flagged, lookAt, settle } from './moderation';
 import { findStockPhoto } from './stock';
@@ -134,6 +134,8 @@ export async function eventOut(ctx: QueryCtx, get: Get, e: Doc<'events'>) {
     source: e.source,
     sourceUrl: e.sourceUrl ?? null, // where the finder read it (docs/tech/FINDS.md)
     status: e.status,
+    publishAt: e.publishAt ?? null,
+    tickets: e.tickets ?? null,
     review: e.review ?? null,
     reviewNote: e.reviewNote ?? null,
     seriesId: e.seriesId ?? null,
@@ -163,6 +165,7 @@ export async function dealOut(get: Get, d: Doc<'deals'>) {
     finePrint: d.finePrint ?? null, // venue text: admins review it like the perks
     tiers: d.tiers,
     status: d.status,
+    publishAt: d.publishAt ?? null,
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
     placeId: d.placeId,
@@ -514,11 +517,14 @@ export const rejectRequest = mutation({
 
 type ReviewKind = 'event' | 'deal' | 'series' | 'placeChange';
 
+const dueLater = (at: number | undefined) => (at !== undefined && at > Date.now() ? at : undefined);
+
 /** One review decision: the item, the venue's trust count, the audit row and the venue's activity row. */
 export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id: string, approve: boolean, reason?: string) {
   const reviewNote = approve ? undefined : reason; // approval clears the last reason
   let organizerId: Id<'organizers'> | undefined;
   let title: string;
+  let later: number | undefined; // approved, and it goes live then ("Später veröffentlichen")
 
   if (kind === 'placeChange') {
     const placeId = ctx.db.normalizeId('places', id);
@@ -542,6 +548,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
     if (event?.review !== 'pending') throw new ConvexError('not pending');
+    later = approve ? dueLater(event.publishAt) : undefined;
     // An event the finder brought in (docs/tech/FINDS.md) is not the venue's submission: no trust point, no "approved" notice.
     organizerId = event.source === 'organizer' ? event.organizerId : undefined;
     title = event.title;
@@ -549,7 +556,9 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
       event._id,
       approve
         ? {
-            status: 'published',
+            status: later ? 'draft' : 'published',
+            publishAt: later,
+            publishOk: later ? true : undefined,
             review: undefined,
             reviewNote,
             unseen: undefined,
@@ -557,6 +566,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
           }
         : { review: 'rejected', reviewNote },
     );
+    await publishThen(ctx, 'events', event._id, later);
     await countFind(ctx, event._id, approve ? 'review' : 'discarded', user._id, reviewNote);
     await announce(ctx, 'events', event._id);
     await eventChanged(ctx, event); // a live event that was edited and reviewed is back: people hear what changed
@@ -564,9 +574,11 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
     const dealId = ctx.db.normalizeId('deals', id);
     const deal = dealId ? await ctx.db.get(dealId) : null;
     if (deal?.review !== 'pending') throw new ConvexError('not pending');
+    later = approve ? dueLater(deal.publishAt) : undefined;
     organizerId = (await ctx.db.get(deal.placeId))?.organizerId;
     title = deal.title;
-    await ctx.db.patch(deal._id, approve ? { status: 'active', review: undefined, reviewNote, unseen: undefined } : { review: 'rejected', reviewNote });
+    await ctx.db.patch(deal._id, approve ? { status: later ? 'draft' : 'active', publishAt: later, publishOk: later ? true : undefined, review: undefined, reviewNote, unseen: undefined } : { review: 'rejected', reviewNote });
+    await publishThen(ctx, 'deals', deal._id, later);
     await announce(ctx, 'deals', deal._id);
   } else {
     const seriesId = ctx.db.normalizeId('eventSeries', id);
@@ -591,7 +603,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
   await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user }, `admin.${kind}.${approve ? 'approve' : 'reject'}`, { organizerId, target: id, detail: reviewNote });
   if (organizerId) {
-    const item = approve ? ('item.approved' as const) : ('item.rejected' as const);
+    const item = later ? ('item.scheduled' as const) : approve ? ('item.approved' as const) : ('item.rejected' as const);
     const change = approve ? ('place.changeApproved' as const) : ('place.changeRejected' as const);
     const targetKind = kind === 'placeChange' ? 'place' : kind;
     await notifyOrganizer(ctx, organizerId, { kind: kind === 'placeChange' ? change : item, target: id, targetKind, title, detail: reviewNote });
@@ -612,6 +624,7 @@ export async function approvedEdit(
   organizerId: Id<'organizers'> | undefined,
   title: string,
   changed: string[],
+  later?: number, // it goes live then, not now
 ) {
   const detail = changed.join(', ') || undefined;
   const eventId = kind === 'event' ? ctx.db.normalizeId('events', id) : null;
@@ -620,7 +633,7 @@ export async function approvedEdit(
   await settle(ctx, id, true, user._id); // what it flagged and the admin rewrote is settled already (`lookAt`)
   await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user, asAdmin: true }, `admin.${kind}.approve`, { organizerId, target: id, detail });
-  if (organizerId) await notifyOrganizer(ctx, organizerId, { kind: detail ? 'item.approvedEdited' : 'item.approved', target: id, targetKind: kind, title, detail });
+  if (organizerId) await notifyOrganizer(ctx, organizerId, { kind: later ? 'item.scheduled' : detail ? 'item.approvedEdited' : 'item.approved', target: id, targetKind: kind, title, detail });
 }
 
 /** Approve or reject one queued item. `reason` (rejections only) is shown to the venue as `reviewNote`. */

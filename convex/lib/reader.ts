@@ -4,12 +4,12 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { STYLE } from './describe.ts';
 import { env } from './env.ts';
-import { backed, dataEvents, EVENT_CATEGORIES, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, readFacts, type Fact, type Read } from './extract.ts';
+import { backed, dataEvents, EVENT_CATEGORIES, icalEvents, isIcal, jsonLdEvents, nearestYear, pageMarkup, pageText, readFacts, type Fact, type Read } from './extract.ts';
 import type { Memory } from './memory.ts';
 import { CITY_TZ } from './time.ts';
 
 export const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
-const READER = 'v7:'; // part of a page's hash: raise it when the prompt or the model changes, and every page is read once more
+const READER = 'v8:'; // part of a page's hash: raise it when the prompt, the model or what we make of its answer changes, and every page is read once more
 
 export const sha = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -235,7 +235,9 @@ export async function readPage(
     const r = events(said);
     return r.filter((x) => !backed(x, text, markup)).length * 2 <= r.length;
   };
-  const reads = events(await claude('listing', PROMPT, `Today is ${today}.\n\n${brief && brief + '\n\n'}TEXT:\n${markup}`, SCHEMA, { ...use, meter, ok }));
+  const reads = events(await claude('listing', PROMPT, `Today is ${today}.\n\n${brief && brief + '\n\n'}TEXT:\n${markup}`, SCHEMA, { ...use, meter, ok })).map((r) => nearestYear(r, text, today));
   const read = readFacts(reads, text, markup, CITY_TZ, url);
-  return { facts: read, reader: 'llm', dropped: reads.length - read.length, text, hash, unbacked: reads.filter((r) => !backed(r, text, markup)) };
+  const unbacked = reads.filter((r) => !backed(r, text, markup));
+  // A past date it could not back is nothing we miss: no warning for it.
+  return { facts: read, reader: 'llm', dropped: unbacked.filter((r) => !(r.date < today)).length, text, hash, unbacked };
 }

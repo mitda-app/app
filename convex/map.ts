@@ -94,6 +94,7 @@ export const place = query({
         runsUntil: time.runsUntil,
         isFree: e.isFree,
         priceMin: e.priceMin ?? null,
+        tickets: e.tickets ?? null,
         ageMin: e.ageMin ?? null,
         ageMax: e.ageMax ?? null,
         also,

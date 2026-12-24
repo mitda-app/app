@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { brandBody, brandSurface, control, onPoster, onSoft, radius, shadow, site, sitePoster, siteShell, siteStory, space, type } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -30,13 +31,18 @@ export const pillWidth = site.wide * 1.6;
 
 /**
  * The lead flow's one field shape (the waitlist's pill): with `cta` its button sits inside it, without one it is a
- * plain field of the same height. `label` is what a screen reader hears.
+ * plain field of the same height. `label` is what a screen reader hears. `icon`: in front of the text (the help centre's search).
  */
-export function Pill({ tone, label, cta, busy, onSubmit, ...input }: TextInputProps & { tone: PillTone; label: string; cta?: string; busy?: boolean; onSubmit?: () => void }) {
+export function Pill({ tone, label, icon, cta, busy, onSubmit, ...input }: TextInputProps & { tone: PillTone; label: string; icon?: 'search'; cta?: string; busy?: boolean; onSubmit?: () => void }) {
   const c = pillColors(tone);
   return (
     <View {...m('venue-pill', tone === 'poster' ? 0 : tone === 'ink' ? 1 : 2)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.xs, borderRadius: radius.full, backgroundColor: c.card, boxShadow: tone === 'card' ? undefined : shadow.floating }}>
       <Css css={CSS} />
+      {icon ? (
+        <View style={{ marginLeft: space.lg, marginRight: -space.sm }}>
+          <Icon name={icon} size="button" color={c.secondaryLabel} />
+        </View>
+      ) : null}
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={c.secondaryLabel}

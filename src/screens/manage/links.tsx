@@ -22,18 +22,18 @@ type EditorLink = FunctionReturnType<typeof api.links.forEditor>['links'][number
 type AdminLink = FunctionReturnType<typeof api.links.adminList>[number];
 type Target = { eventId: string } | { placeId: string } | { citySlug: string };
 
-const titleOf = (link: EditorLink | AdminLink) => link.title ?? t<string>(`links.untitled.${link.platform}`);
+export const linkTitle = (link: EditorLink | AdminLink) => link.title ?? t<string>(`links.untitled.${link.platform}`);
 
 /**
  * One link as a row to read: picture, title, where it is from. A tap opens its settings (`LinkSheet`, rendered by the
  * list, outside its `Section`). `about` (admin list) replaces nothing, it is added to the subtitle; admins also see
  * at a glance what is in Discover.
  */
-export function LinkRow({ link, asAdmin, about, onPress }: { link: EditorLink | AdminLink; asAdmin: boolean; about?: string; onPress: () => void }) {
+function LinkRow({ link, asAdmin, about, onPress }: { link: EditorLink | AdminLink; asAdmin: boolean; about?: string; onPress: () => void }) {
   return (
     <ListRow
       leading={link.image ? <Thumb image={link.image} kind="place" seed={link._id} /> : <ThumbIcon icon="link" />}
-      title={titleOf(link)}
+      title={linkTitle(link)}
       subtitle={link.pending ? t('links.edit.reading') : [sourceText(link), about].filter(Boolean).join(' · ')}
       badge={asAdmin && link.inFeed ? { label: t('manage.shell.links.inFeed'), tone: 'muted' } : undefined}
       onPress={onPress}
@@ -77,7 +77,7 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
   return (
     <RouteSheet onClose={onClose}>
       <Sheet
-        title={titleOf(link)}
+        title={linkTitle(link)}
         body={link.pending ? t('links.edit.reading') : sourceText(link)}
         actions={
           <>
@@ -104,7 +104,7 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
 }
 
 /** Adding a link: one field on its own sheet, which closes once the link is in the list. */
-function AddLinkSheet({ target, onClose }: { target: Target; onClose: () => void }) {
+export function AddLinkSheet({ target, onClose }: { target: Target; onClose: () => void }) {
   const add = useMutation(api.links.add);
   const [url, setUrl] = useState('');
   const { busy, error, run } = useRun();

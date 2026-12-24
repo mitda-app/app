@@ -230,6 +230,16 @@ http.route({
   }),
 });
 
+/** For an uptime monitor (docs/tech/ERRORS.md "Jobs"): 200 while the backend answers and its jobs run, else 503. Says no more than that. */
+http.route({
+  path: '/health',
+  method: 'GET',
+  handler: httpAction(async (ctx) => {
+    const ok = await ctx.runQuery(internal.jobs.healthy, { now: Date.now() });
+    return new Response(ok ? 'ok' : 'jobs late', { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
+  }),
+});
+
 /** Native OAuth return: Convex Auth only redirects to http(s), so this hands the code straight to the app's auth session. */
 http.route({
   path: '/auth/app',

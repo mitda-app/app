@@ -269,6 +269,7 @@ export function Account() {
           }}
         />
       ) : null}
+      <ListRow icon="help" title={t('site.help.nav')} subtitle={t('site.help.accountHint')} href={'/help' as Href} />
       <ListRow icon="feedback" title={t('account.feedback')} subtitle={t('account.feedbackHint')} href={'/feedback' as Href} />
       <ListRow icon="terms" title={t('settings.legal')} href={'/legal' as Href} />
       {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). Venue people have their door at the top. */}

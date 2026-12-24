@@ -31,6 +31,9 @@ export function swipeOf(e: { lane: string; kind: string; card: object }): 'check
   return item || e.kind === 'placeChange' ? 'approve' : null;
 }
 
+/** What "Mehrere freigeben" may take: approved with a swipe, and no new name or address of a Place (an identity check, never in passing). */
+export const bulkable = (e: { lane: string; kind: string; card: object }) => swipeOf(e) === 'approve' && e.kind !== 'placeChange';
+
 // Entered by a venue or by us; anything else was read from a source (docs/tech/FINDS.md).
 const OWN_SOURCES = ['organizer', 'manual', 'sample'];
 type Laned = { lane: string; kind: string; card: object };

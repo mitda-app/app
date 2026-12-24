@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { canHost, checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkSite, newDescription, placeAges, placeChange, placeHears, publishState } from './manage.ts';
+import { canHost, checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkPublishAt, checkReason, checkSite, holdBack, newDescription, placeAges, placeChange, placeHears, publishState } from './manage.ts';
 
 const event = { title: ' Quiz  Night ', startsAt: 1000, categories: ['quiz', 'quiz ', ''], isFree: false };
 const deal = { title: 'Pitcher', validWeekdays: [5, 1, 5], ageMin: 18, tiers: [{ minGroupSize: 4, perk: 'Pitcher' }] };
@@ -195,4 +195,17 @@ test('a phone number is stored as tel: takes it', () => {
   assert.equal(checkPhone('(0371) 12 34 56'), '0371123456');
   assert.equal(checkPhone('  '), undefined);
   for (const bad of ['12345', 'ruf an', '+49 371 12 34x', '0371+123456', '1'.repeat(16)]) assert.throws(() => checkPhone(bad), /bad phone/);
+});
+
+test('publish later: a moment ahead waits as a draft, a passed one is now, one after the start is refused', () => {
+  const now = 1_000_000;
+  assert.equal(checkPublishAt(undefined, now, undefined), undefined);
+  assert.equal(checkPublishAt(now, now, undefined), undefined);
+  assert.equal(checkPublishAt(now + 5, now, now + 10), now + 5);
+  assert.throws(() => checkPublishAt(now + 10, now, now + 10), /bad publish time/);
+  assert.throws(() => checkPublishAt(now + 400 * 86_400_000, now, undefined), /bad publish time/);
+  assert.deepEqual(holdBack({ status: 'published', review: undefined }, now + 5), { status: 'draft', review: undefined });
+  assert.deepEqual(holdBack({ status: 'active', review: undefined }, undefined), { status: 'active', review: undefined });
+  // In review it stays in review: the approval decides whether it waits.
+  assert.deepEqual(holdBack({ status: 'draft', review: 'pending' }, now + 5), { status: 'draft', review: 'pending' });
 });

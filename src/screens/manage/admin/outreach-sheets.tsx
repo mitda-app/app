@@ -44,9 +44,9 @@ function Scan({ place, code }: { place: OutreachPlace; code: string }) {
         <Appear>
           <Section>
             {place.answer === 'yes' ? (
-              <ListRow leading={<ThumbIcon icon="check" family="green" />} title={place.signer ? o('sheet.answerYes', { name: place.signer }) : o('last.yesPlain')} badge={{ label: o('stage.yes'), tone: 'live' }} />
+              <ListRow leading={<ThumbIcon icon="check" />} title={place.signer ? o('sheet.answerYes', { name: place.signer }) : o('last.yesPlain')} badge={{ label: o('stage.yes'), tone: 'live' }} />
             ) : (
-              <ListRow leading={<ThumbIcon icon="close" family="orange" />} title={o('sheet.answerNo')} subtitle={o('sheet.answerNoHint')} />
+              <ListRow leading={<ThumbIcon icon="close" />} title={o('sheet.answerNo')} subtitle={o('sheet.answerNoHint')} />
             )}
           </Section>
         </Appear>

@@ -43,6 +43,7 @@ import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './red
 import { PageDraft, readable } from './suggest/draft';
 import { TipCard, tipHref } from './suggest/tip';
 import { useVenue } from './venue/shell';
+import { TonightHours } from './today-hours';
 import { TermsCard } from './venue/terms';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
@@ -589,14 +590,21 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
       </>
     ) : null;
 
+  const publicPlaces = places.filter((p) => p.status === 'published');
   const program = (
     <>
+      {/* Shut or open longer tonight: one tap away, not behind the hours editor's special days. */}
+      {publicPlaces.length > 0 ? (
+        <Block title={t('hours.tonight.block')}>
+          <TonightHours org={org} places={publicPlaces} events={tonight.filter((e) => e.status === 'published' && !e.review)} deals={deals.filter((d) => d.status === 'active' && !d.review && !d.phase)} />
+        </Block>
+      ) : null}
       {/* An empty evening is the card on top (`gap`), or the next setup step: never an empty block. */}
       {tonight.length > 0 ? (
         <Block title={t('manage.shell.home.tonight')}>
           <Section>
             {tonight.map((e) => (
-              <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status, true)} onPress={go(`event/${e._id}`)} />
+              <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status, true, e.publishAt)} onPress={go(`event/${e._id}`)} />
             ))}
           </Section>
         </Block>
@@ -614,7 +622,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
                       leading={d.brand ? <CampaignLogo look={d.brand} size="lg" /> : d.tiers[0] ? <DealMark minGroupSize={d.tiers[0].minGroupSize} /> : undefined}
                       title={d.title}
                       subtitle={dealLine(d)}
-                      badge={d.phase === 'ended' ? { label: t('manage.shell.dealEnded'), tone: 'muted' } : reviewBadge(d.review, d.status, !d.phase && !d.behind)}
+                      badge={d.phase === 'ended' ? { label: t('manage.shell.dealEnded'), tone: 'muted' } : reviewBadge(d.review, d.status, !d.phase && !d.behind, d.publishAt)}
                       onPress={go(`deal/${d._id}`)}
                     />
                   </Swap>

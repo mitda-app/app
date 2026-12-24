@@ -5,7 +5,7 @@ import type { MutationCtx } from '../_generated/server';
 import { DEBOUNCE_MS, whenLabel } from './changes.ts';
 import type { Mail } from './mail.ts';
 import { CHANNEL, PUSH_KINDS, wants, type PushKind, type SendKind } from './pushKinds.ts';
-import { longDate } from './terms.ts';
+import { comma, longDate } from './terms.ts';
 import { CITY_TZ, fromWallClock, wallClock } from './time.ts';
 
 /** What can land in a venue member's activity list. The client builds the copy from kind + title + detail. */
@@ -20,6 +20,7 @@ export type NotifyKind =
   // Admin area v3 (docs/tech/ADMIN.md)
   | 'message.new' // to the venue: we wrote in its conversation; detail = the message's start
   | 'item.approvedEdited' // approved after an admin changed it; detail = the changed fields
+  | 'item.scheduled' // approved, and goes live by itself at the moment the venue set
   | 'trust.changed' // detail = the new level
   | 'admin.message' // to admins: a venue wrote; title = the venue
   | 'admin.digest' // to admins, daily; detail = the digest line
@@ -104,6 +105,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: `${t ?? 'Dein Eintrag'} ist live`,
       body: d ? `Wir haben vorher angepasst: ${d}.` : 'Wir haben vorher eine Kleinigkeit angepasst.',
     }),
+    'item.scheduled': (t) => ({ title: `${t ?? 'Dein Eintrag'} ist freigegeben`, body: 'Geht zu deinem Termin von selbst live.' }),
     'trust.changed': (t, d) => ({ title: 'Neuer Stand bei mitda', body: d ?? 'Schau in Mein Place nach, was sich ändert.' }),
     'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Place', body: d ?? 'Die Antwort wartet im Eingang.' }),
     'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
@@ -112,8 +114,8 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       body: 'Du kannst jetzt Events und Deals anlegen.',
     }),
     'campaign.low': (t, d) => ({ title: `Noch ${d ?? 'wenige'} Runden von ${t ?? 'der Marke'}`, body: 'Danach endet die Runde bei dir. Schreib uns, wenn du mehr brauchst.' }),
-    'terms.changed': (t) => ({ title: 'Neue Partnerbedingungen', body: `Schau kurz, was sich für ${t ?? 'deinen Place'} ändert, und stimm zu.` }),
-    'terms.soon': (t, d) => ({ title: d ? `Neue Partnerbedingungen ab ${d}` : 'Neue Partnerbedingungen', body: `Für ${t ?? 'deinen Place'} fehlt noch dein Okay. Ab dann wartet Mein Place darauf.` }),
+    'terms.changed': (t) => ({ title: `Kurz dein Okay für ${t ?? 'deinen Place'}`, body: 'Wir haben unsere Partnerbedingungen geändert. Was neu ist, steht kurz gesagt da.' }),
+    'terms.soon': (t, d) => ({ title: `Dein Okay für ${t ?? 'deinen Place'} fehlt noch`, body: d ? `Ab ${d} gelten neue Partnerbedingungen, und Mein Place wartet auf dein Okay.` : 'Es geht um unsere neuen Partnerbedingungen. Mein Place wartet sonst darauf.' }),
     'request.rejected': (t, d) => ({
       title: t ? `Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
       body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
@@ -134,14 +136,15 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     'awareness.rejected': (t, d) => ({ title: t ? `Awareness details for ${t} not accepted` : 'Awareness details not accepted', body: d ?? 'Get in touch if you have questions.' }),
     'message.new': (t, d) => ({ title: 'New message from mitda', body: d ?? 'Open the conversation and answer if you like.' }),
     'item.approvedEdited': (t, d) => ({ title: `${t ?? 'Your entry'} is live`, body: d ? `We adjusted this first: ${d}.` : 'We adjusted a small thing first.' }),
+    'item.scheduled': (t) => ({ title: `${t ?? 'Your entry'} is approved`, body: 'It goes live by itself at the time you set.' }),
     'trust.changed': (t, d) => ({ title: 'New status at mitda', body: d ?? 'Look in My Place to see what changes.' }),
     // Admin alerts stay German (owner decision): the team reads German.
     'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Place', body: d ?? 'Die Antwort wartet im Eingang.' }),
     'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
     'request.approved': (t) => ({ title: `${t ?? 'Your Place'} is in`, body: 'You can add events and deals now.' }),
     'campaign.low': (t, d) => ({ title: `${d ?? 'A few'} rounds left from ${t ?? 'the brand'}`, body: 'After that the round ends at your Place. Write to us if you need more.' }),
-    'terms.changed': (t) => ({ title: 'New partner terms', body: `See what changes for ${t ?? 'your Place'} and accept.` }),
-    'terms.soon': (t, d) => ({ title: d ? `New partner terms from ${d}` : 'New partner terms', body: `${t ?? 'Your Place'} still needs your okay. From then on My Place waits for it.` }),
+    'terms.changed': (t) => ({ title: `Your quick okay for ${t ?? 'your Place'}`, body: 'We changed our partner terms. What’s new is summed up for you.' }),
+    'terms.soon': (t, d) => ({ title: `${t ?? 'Your Place'} still needs your okay`, body: d ? `New partner terms apply from ${d}, and My Place waits for your okay.` : 'It’s about our new partner terms. My Place waits for it otherwise.' }),
     'request.rejected': (t, d) => ({ title: t ? `Request for ${t} didn’t work out` : 'Your request didn’t work out', body: d ?? 'Get in touch if you have questions.' }),
     'event.cancelled': (t, d) => ({ title: `Cancelled: ${t ?? 'an event of yours'}`, body: d ?? 'Sadly it isn’t happening.' }),
     'event.moved': (t, d) => ({ title: `New time: ${t ?? 'an event of yours'}`, body: d ? `Now ${d}` : 'Check when it starts now.' }),
@@ -373,12 +376,12 @@ const TEXT = {
   // An announcement (convex/announcements.ts): the caller wrote both languages (lib/announce.ts `pushCopy`). To venues it goes as `default`.
   'news.out': { kind: 'news', text: (a, l) => ({ title: by(l, str(a.title), str(a.titleEn) ?? str(a.title)) ?? 'mitda', body: by(l, str(a.body), str(a.bodyEn) ?? str(a.body)) ?? '' }) },
   // Changed Nutzungsbedingungen (convex/legal.ts `tellAccounts`). No switch: it is about their contract.
-  'account.terms': { kind: 'default', text: (_, l) => ({ title: by(l, 'Neue Nutzungsbedingungen', 'New terms of use'), body: by(l, 'Schau kurz, was sich ändert, und stimm zu.', 'See what changes and agree.') }) },
+  'account.terms': { kind: 'default', text: (a, l) => ({ title: by(l, `Kurz dein Okay${comma(a.name)}`, `Your quick okay${comma(a.name)}`), body: by(l, 'Wir haben unsere Nutzungsbedingungen geändert. Was neu ist, steht kurz gesagt da.', 'We changed our terms of use. What’s new is summed up for you.') }) },
   'account.termsSoon': {
     kind: 'default',
     text: (a, l) => {
       const day = num(a.from) ? longDate(num(a.from), l) : '';
-      return { title: by(l, 'Dein Okay fehlt noch', 'Still needs your okay'), body: by(l, `Neue Nutzungsbedingungen ab ${day}. Ohne dein Okay pausiert dein Konto.`, `New terms of use from ${day}. Without your okay your account pauses.`) };
+      return { title: by(l, `Dein Okay fehlt noch${comma(a.name)}`, `We still need your okay${comma(a.name)}`), body: by(l, `Neue Nutzungsbedingungen ab ${day}. Mit deinem Okay läuft dein Konto weiter, ohne pausiert es.`, `New terms of use from ${day}. With your okay your account goes on, without it it pauses.`) };
     },
   },
   // To admins, written by the caller in German (owner decision: admin alerts stay German).

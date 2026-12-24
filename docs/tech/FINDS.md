@@ -40,11 +40,11 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
 3. **Embedded data** (`dataEvents`): a ticket shop that builds its page in the browser shows almost nothing to read but ships its events as JSON (`<script type="application/json">`, Next.js). Every object with a name and a start date is an event; its page is the page's own link that ends in the object's slug. Seen 2026-11-30 on tickets.chemnitzerfc.de (vivenu). Shown as "Strukturierte Daten" like JSON-LD.
-4. **None of these:** the page goes to Claude, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `convex/lib/reader.ts`, `v7` since the move to Claude): raising it makes every page be read once more.
+4. **None of these:** the page goes to Claude, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `convex/lib/reader.ts`, `v8` since 1.101.1): raising it makes every page be read once more.
 
    The model tends to leave the addresses out after the first events of a long list (seen 2026-11-30 on brauclub.de: 2 of 23). The prompt asks for them for every event, and code fills what is still missing (`readFacts`): the link whose text is exactly the title, and the picture described as the title or sitting inside that link.
 
-Only events of the next 6 weeks are taken (a venue's whole season would flood the queue); later ones come in as they get nearer, and the source's row says how many are waiting (`sources.later`). Times without an offset are the city's wall clock. A day without a time is kept as `noTime` and never changes a start we have.
+Only events of the next 6 weeks are taken (a venue's whole season would flood the queue); later ones come in as they get nearer, and the source's row says how many are waiting (`sources.later`). When the first of them (`sources.nextAt`) comes into the window, the page is read again even if its text did not change (since 1.101.1; before, such events were never taken in: Stadthalle's concert of 3 February). **A date without a year** is the nearest one (`nearestYear`): the model takes the next, and code moves it back a year when that is over half a year away and the page nowhere says that year (Imagine Pub's past evenings were read as next year's). Times without an offset are the city's wall clock. A day without a time is kept as `noTime` and never changes a start we have.
 
 ### The check on what the model says (`backed`)
 
@@ -137,7 +137,7 @@ A pair an admin called "nicht dasselbe" is never asked again.
 | linked, edited by an admin | the same as before | Nothing: an admin's edit wins until the source says something new (`settled`). |
 | linked, public, upcoming | no longer lists it | "Verschwunden". "Absagen" cancels the event (with the notice); "Bleibt" never asks again unless it comes back and vanishes again. |
 
-A page that listed events and now lists none counts as a failed read, not as "everything was cancelled".
+A page that lists none while events it brought are still to come (more than a day away) counts as a failed read (`no events`), not as "everything was cancelled" (`lostEvents` in `finder.ts`). When none is still to come, simply nothing is on: a good read, "Gerade nichts angekündigt.", no warning (owner, 2026-12-24: 8 of 11 warnings were such pages).
 
 Found events belong to the place's organizer when a venue runs the place (so the venue sees and manages them and does not enter them again), else to the house organizer. Approving one gives the venue no trust point and no "approved" notice: it was not their submission.
 
@@ -328,7 +328,7 @@ A source's last read leaves a code in `error` (`http 403`, `unreachable`, `ai 42
 
 **What a read does right now** stands on its tile under Quellen with a spinner (`sources.work`, set through `finder.working`; `Working` is the app's one spinner): "Wird gerade gelesen …", for Google Maps "Sucht „Bar“ (2 von 9) …", then the panels' round "Liest „Brauclub“ (28 von 244) …" and "Fotos von „Brauclub“ werden analysiert …". A step older than 10 minutes belongs to a read that died and is not shown.
 
-The Funde screen turns them into words: a "Probleme mit Quellen" block at the top, a warning icon on the source's row, and the reason at the top of the source's page. Also a warning: a read that worked but found nothing (usually the wrong link).
+The Funde screen turns them into words: a "Probleme mit Quellen" block at the top, a warning icon on the source's row, and the reason at the top of the source's page. A page that did not answer (`unreachable`, `http …`) is a warning and a push only from the second time in a row (`isAlarm`). A read that worked but found nothing is no warning, only a note on the source's page. A page that keeps failing with `no events` is not sent to the model again until its text changes.
 
 ## What admins hear
 
@@ -336,7 +336,7 @@ A push to all admins (`tellAdmins`): routine finds at most once an hour; at once
 
 ## Limits and shortcuts
 
-- One level deep: a listing and each event's own page. A listing that only links further listings (a month per page) needs one source per page.
+- One level deep: a listing and each event's own page. A listing that only links further listings (a month per page) needs one source per page; so does a shop's event sold on several dates when only its product page lists them (Café & Tee Contor's tastings).
 - An event whose source gives it no handle and that moves to another day shows as "Verschwunden" plus a new event.
 - Private-network protection of the fetch is the one in `fetchableUrl` (https, public-looking host, every redirect checked).
 - OSM covers the city, not the towns around it.

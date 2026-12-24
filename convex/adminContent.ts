@@ -391,8 +391,8 @@ export const events = query({
         .slice(0, ROWS)
         // What a hit's row shows: the full row (description, prices, ages) is the event's own page's.
         .map(async ({ e }) => {
-          const { _id, title, startsAt, categories, image, status, review, placeId, placeName, organizerId, organizerName } = await eventOut(ctx, get, e);
-          return { _id, title, startsAt, categories, image, status, review, placeId, placeName, organizerId, organizerName };
+          const { _id, title, startsAt, categories, image, status, publishAt, review, placeId, placeName, organizerId, organizerName } = await eventOut(ctx, get, e);
+          return { _id, title, startsAt, categories, image, status, publishAt, review, placeId, placeName, organizerId, organizerName };
         }),
     );
   },
@@ -430,8 +430,8 @@ export const deals = query({
         .filter(({ d, place }) => matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
         .slice(0, ROWS)
         .map(async ({ d }) => {
-          const { _id, title, status, review, placeId, placeName, organizerId, organizerName } = await dealOut(get, d);
-          return { _id, title, status, review, placeId, placeName, organizerId, organizerName };
+          const { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName } = await dealOut(get, d);
+          return { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName };
         }),
     );
   },
@@ -744,8 +744,8 @@ export const venue = query({
         events: soon
           .filter((e) => endOf(e) >= now && e.status !== 'cancelled')
           .slice(0, 50)
-          .map((e) => ({ _id: e._id, title: e.title, startsAt: e.startsAt, status: e.status, review: e.review ?? null, unseen: !!e.unseen })),
-        deals: deals.map((d) => ({ _id: d._id, title: d.title, status: d.status, review: d.review ?? null, placeName: places.find((p) => p._id === d.placeId)?.name ?? null })),
+          .map((e) => ({ _id: e._id, title: e.title, startsAt: e.startsAt, status: e.status, publishAt: e.publishAt ?? null, review: e.review ?? null, unseen: !!e.unseen })),
+        deals: deals.map((d) => ({ _id: d._id, title: d.title, status: d.status, publishAt: d.publishAt ?? null, review: d.review ?? null, placeName: places.find((p) => p._id === d.placeId)?.name ?? null })),
       },
       // The end of the conversation, for the overview ("Antworten" is one tap away).
       lastMessage: last && last.from !== 'system' ? { body: last.body, from: last.from, at: last._creationTime } : null,

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@convex/_generated/api';
 import { MIN_QUERY } from '@convex/lib/search';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, ListRow, MoneyField, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, ListRow, MoneyField, Section, SwitchRow } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
@@ -15,7 +15,8 @@ import { useKept } from '@/hooks/use-kept';
 import type { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatWeekdays } from '@/utils/format';
+import { formatDateTime, formatWeekdays } from '@/utils/format';
+import { DAY, HOUR } from '@/utils/manage-dates';
 
 import { EVENT_CATEGORIES } from '@/utils/categories';
 import { EVENT_PRESETS, presetOf } from '@/utils/presets';
@@ -85,7 +86,29 @@ export const outcomeOf = (r: { status?: string; review: string | null }): Outcom
   r.review === 'pending' ? 'pending' : r.status === 'draft' ? 'draft' : 'published';
 
 /** A save's outcome as a toast: a new or changed event, deal or series says what became of it and goes back. No closing page. */
-export const savedText = (outcome: Outcome, wasLive: boolean) => (wasLive && outcome === 'published' ? t('manage.shell.saved') : t(`manage.content.done.${outcome}`));
+export const savedText = (outcome: Outcome, wasLive: boolean, publishAt?: number | null) =>
+  outcome === 'draft' && publishAt ? t('manage.content.done.scheduled', { date: formatDateTime(publishAt) }) : wasLive && outcome === 'published' ? t('manage.shell.saved') : t(`manage.content.done.${outcome}`);
+
+/** The moment `PublishLater` starts from: tomorrow at ten, or in an hour when the event begins before that. */
+export function firstPublishAt(now: number, before: number | undefined) {
+  const morning = new Date(now + DAY).setHours(10, 0, 0, 0);
+  return before === undefined || morning < before ? morning : Math.ceil((now + HOUR) / HOUR) * HOUR;
+}
+
+/**
+ * "Später veröffentlichen": the switch and its moment, for what is not out yet. Saved with the form. `before`: the
+ * event's start or the deal's last day, after which there is nothing to publish.
+ */
+export function PublishLater({ value, onChange, now, before }: { value: number | undefined; onChange: (at: number | undefined) => void; now: number; before: number | undefined }) {
+  return (
+    <Section>
+      <SwitchRow label={t('manage.content.later.label')} hint={t('manage.content.later.hint')} value={value !== undefined} onValueChange={(on) => onChange(on ? firstPublishAt(now, before) : undefined)} />
+      {value === undefined ? null : (
+        <DateTimeField label={t('manage.content.later.at')} mode="datetime" value={value} min={now} onChange={onChange} error={before !== undefined && value >= before ? t('manage.error.badPublishTime') : undefined} />
+      )}
+    </Section>
+  );
+}
 
 /** Optional single choice: tapping the selected chip clears it. */
 export function PickOne<T extends string | number>({

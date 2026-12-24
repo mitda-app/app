@@ -61,6 +61,7 @@ export function EventPreview({
   isFree,
   priceMin,
   priceMax,
+  tickets,
   ageMin,
   ageMax,
   deal,
@@ -77,12 +78,13 @@ export function EventPreview({
   isFree: boolean;
   priceMin?: number | null;
   priceMax?: number | null;
+  tickets?: 'soldOut' | 'door' | null;
   ageMin?: number | null;
   ageMax?: number | null;
   deal?: { minGroupSize: number; perk: string } | null;
   description?: string | null;
 }) {
-  const price = formatPrice({ isFree, priceMin: priceMin ?? null, priceMax });
+  const price = formatPrice({ isFree, priceMin: priceMin ?? null, priceMax, tickets });
   const when = [formatDay(startsAt), placeName].filter(Boolean).join(' · ');
   return (
     <Picture label={[t('kind.event'), title, formatTime(startsAt), when, price].filter(Boolean).join(', ')}>

@@ -17,8 +17,8 @@
 | Our message in a conversation | `convex/threads.ts` `fanOut` | "Neue Nachricht von mitda." / "Antwort von mitda." / "Nachricht von mitda." (we wrote first) |
 | Report receipt (DSA Art. 16(4)) | `convex/reports.ts` `send` | "Danke. Ist angekommen." |
 | Report decision (DSA Art. 16(5)): what we decided, the reason if given, how to object | `convex/reports.ts` `resolve` (text: `decisionMail` in `convex/lib/report.ts`) | "Entschieden." |
-| Changed Partnerbedingungen, to every owner, the whole text under the mail (`Mail.appendix`), and again a week before ([LEGAL.md](LEGAL.md#accepting-the-terms)) | `convex/legal.ts` `tell` | "Neue Bedingungen." / "Dein Okay fehlt noch." |
-| Changed Nutzungsbedingungen, to accounts that did not look within three days of the push, and again a week before ([LEGAL.md](LEGAL.md#consent-to-changed-terms)) | `convex/legal.ts` `tellAccounts` | "Neue Bedingungen." / "Dein Okay fehlt noch." |
+| Changed Partnerbedingungen, to every owner, the whole text under the mail (`Mail.appendix`), and again a week before ([LEGAL.md](LEGAL.md#accepting-the-terms)) | `convex/legal.ts` `tell` | "Kurz dein Okay, Lena." / "Dein Okay fehlt noch, Lena." |
+| Changed Nutzungsbedingungen, to accounts that did not look within three days of the push, and again a week before ([LEGAL.md](LEGAL.md#consent-to-changed-terms)) | `convex/legal.ts` `tellAccounts` | "Kurz dein Okay, Lena." / "Dein Okay fehlt noch, Lena." |
 | Waitlist opt-in | `convex/waitlist.ts` `join` | "Ein Klick noch." |
 
 ## Language (owner, 2026-12-07)

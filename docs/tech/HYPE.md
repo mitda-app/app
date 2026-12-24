@@ -107,7 +107,7 @@ Ranking: not touched. "Heute was los" is a timestamp next to `proof`, not one of
 
 ### Deliberately not built
 
-- **A status from the venue** ("heute voll", "heute Live-Musik"): nobody would keep it current, and a stale status is a false statement.
+- **A status from the venue, with one exception** (owner, 2026-12-24): an event's tickets ("Ausverkauft", "Nur Abendkasse"), because it belongs to one event and ends with it ([MANAGE.md](MANAGE.md#tickets-sold-out-2026-12-24)). Everything else ("heute voll", "heute Live-Musik"): nobody would keep it current, and a stale status is a false statement.
 - **A one-tap push to venues** asking how full it is: work for venues, and an answer we could not check.
 - **Crowd-sourced "how full is it"**, and any count of people.
 - Push for live signals.

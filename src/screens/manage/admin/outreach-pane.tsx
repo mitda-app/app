@@ -92,7 +92,7 @@ export function OutreachPaneView({ place, detail, me, onAsked, onMail, onRecord,
         {detail.picturesOff ? (
           <Appear>
             <Section>
-              <ListRow leading={<ThumbIcon icon="eyeOff" family="orange" />} title={o('picturesOff')} subtitle={o('picturesOffHint')} />
+              <ListRow leading={<ThumbIcon icon="eyeOff" />} title={o('picturesOff')} subtitle={o('picturesOffHint')} />
             </Section>
           </Appear>
         ) : null}
@@ -120,7 +120,7 @@ export function OutreachPaneView({ place, detail, me, onAsked, onMail, onRecord,
         <Block title={o('mail.title')}>
           <Section>
             <ListRow
-              leading={<ThumbIcon icon="mail" family="blue" />}
+              leading={<ThumbIcon icon="mail" />}
               title={detail.mail.text}
               titleLines={2}
               subtitle={dots(o(detail.mail.fromThem ? 'mail.theirs' : 'mail.ours'), formatStamp(detail.mail.at))}

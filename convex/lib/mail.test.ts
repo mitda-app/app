@@ -117,18 +117,18 @@ test('render: every file a mail loads is in public/mail, nothing from a third pa
 });
 
 test('termsMail: says what changes, from when, what happens then, and carries the whole text', () => {
-  const o = { venue: 'Bar X', changed: 'Neue Regel.', from: Date.UTC(2027, 2, 1, 12), url: 'https://mitda.de/m', text: '## 1. Eins\n\nA & <b>', soon: false };
+  const o = { venue: 'Bar X', name: 'Lena Schmidt', changed: 'Neue Regel.', kept: ['Kostenlos: Kostet nichts.'], from: Date.UTC(2027, 2, 1, 12), url: 'https://mitda.de/m', text: '## 1. Eins\n\nA & <b>', soon: false };
   const { subject, mail } = termsMail(o, 'de');
-  assert.equal(subject, 'Neue Partnerbedingungen ab 1. März 2027');
+  assert.equal(subject, 'Kurz dein Okay: neue Partnerbedingungen ab 1. März 2027');
   const { html, text } = render(mail, 'https://mitda.de');
-  assert.ok(text.includes('Was sich ändert: Neue Regel.') && text.includes('Neu ab: 1. März 2027') && text.includes('kündigen') && text.includes('1. Eins\n\nA & <b>'));
+  assert.ok(text.includes('Kurz dein Okay, Lena.') && text.includes('Neu: Neue Regel.\nDas bleibt: Kostet nichts.') && text.includes('ab dem 1. März 2027') && text.includes('kündigen') && text.includes('1. Eins\n\nA & <b>'));
   assert.ok(html.includes('<b>1. Eins</b>') && html.includes('A &amp; &lt;b&gt;'));
   assert.equal(termsMail({ ...o, soon: true }, 'en').subject, 'Still open: new partner terms from 1 March 2027');
 });
 
 test('accountTermsMail: says plainly that the contract ends without a yes', () => {
-  const { text } = render(accountTermsMail({ changed: 'Neu.', from: Date.UTC(2027, 2, 1, 12), url: 'https://mitda.de/terms-update', text: 'Alles', soon: false }, 'de').mail, 'https://mitda.de');
-  assert.ok(text.includes('Ab dem 1. März 2027') && text.includes('kündigen wir den Nutzungsvertrag') && text.includes('Alles'));
+  const { text } = render(accountTermsMail({ changed: 'Neu.', kept: [], from: Date.UTC(2027, 2, 1, 12), url: 'https://mitda.de/terms-update', text: 'Alles', soon: false }, 'de').mail, 'https://mitda.de');
+  assert.ok(text.includes('Kurz dein Okay.') && !text.includes('Das bleibt') && text.includes('Ab dem 1. März 2027') && text.includes('kündigen wir den Nutzungsvertrag') && text.includes('Alles'));
 });
 
 test('noticeMail: a short headline per kind, the entry named in the first line', () => {

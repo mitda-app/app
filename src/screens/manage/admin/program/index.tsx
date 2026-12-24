@@ -14,7 +14,7 @@ import { MenuPill } from '@/components/menu-pill';
 import { Appear, slide, Swap } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
 import { useToast } from '@/components/toast';
-import { space } from '@/constants/theme';
+import { manageLayout, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 
@@ -99,35 +99,49 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
     [search, status, organizerId, pictures, flags, view],
   );
   const week = view === 'events' && !search;
+  const views = VIEWS.map((v) => <Chip key={v} label={t(`manage.admin.tab.${v}`)} selected={v === view} onPress={() => show(v)} />);
+  const field = <SearchField label={p('search')} onSearch={setSearch} autoFocus={false} />;
+  const filters = (
+    <>
+      {view === 'places' ? flag('stale') : null}
+      {view === 'places' ? flag('gaps') : null}
+      {flag('review')}
+      {pictures ? flag('noImage') : null}
+      <MenuPill
+        label={status ? t(`manage.admin.status.${status}`) : t('manage.admin.filter.status')}
+        active={!!status}
+        sections={[{ options: STATUSES[view].map((value) => ({ value, label: t(`manage.admin.status.${value}`) })) }]}
+        selected={status ? [status] : []}
+        onSelect={(value) => setStatus(value === status ? undefined : value)}
+      />
+      <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
+    </>
+  );
 
   return (
     <AdminScreen
       title={p('title')}
       section="program"
       add={{ label: t('manage.admin.newEntry'), onPress: () => setAsking(true) }}
-      detail={view === 'events' ? (selected ? <EventPane key={selected} id={selected} swap={swap} done={done} /> : null) : view === 'places' ? (selected ? <PlacePane key={selected} id={selected} swap={swap} done={done} /> : null) : undefined}>
-      <View style={{ gap: space.md }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
-          {VIEWS.map((v) => (
-            <Chip key={v} label={t(`manage.admin.tab.${v}`)} selected={v === view} onPress={() => show(v)} />
-          ))}
-        </ScrollView>
-        <SearchField label={p('search')} onSearch={setSearch} autoFocus={false} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
-          {view === 'places' ? flag('stale') : null}
-          {view === 'places' ? flag('gaps') : null}
-          {flag('review')}
-          {pictures ? flag('noImage') : null}
-          <MenuPill
-            label={status ? t(`manage.admin.status.${status}`) : t('manage.admin.filter.status')}
-            active={!!status}
-            sections={[{ options: STATUSES[view].map((value) => ({ value, label: t(`manage.admin.status.${value}`) })) }]}
-            selected={status ? [status] : []}
-            onSelect={(value) => setStatus(value === status ? undefined : value)}
-          />
-          <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
-        </ScrollView>
-      </View>
+      detail={view === 'events' ? (selected ? <EventPane key={selected} id={selected} swap={swap} done={done} /> : null) : view === 'places' ? (selected ? <PlacePane key={selected} id={selected} swap={swap} done={done} /> : null) : undefined}
+      broad>
+      {wide ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+          {views}
+          <View style={{ width: manageLayout.search }}>{field}</View>
+          {filters}
+        </View>
+      ) : (
+        <View style={{ gap: space.md }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
+            {views}
+          </ScrollView>
+          {field}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
+            {filters}
+          </ScrollView>
+        </View>
+      )}
 
       {/* The filters above come and go with the view: what follows glides to its place. Another view, or the week
           giving way to a search's hits, is a cross-fade. */}

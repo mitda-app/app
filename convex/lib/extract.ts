@@ -387,6 +387,20 @@ export function backed(r: Read, text: string, markup = '') {
 }
 
 /**
+ * A date the page writes without a year is the nearest one, not always the next: in December "12. Sep" was this year's
+ * (imaginepub-chemnitz.de, a year of past evenings read as next year's). The model is told to take the next; when that is
+ * over half a year away and the page nowhere says that year (a copyright line aside), the read moves back a year.
+ * shortcut: a programme out more than half a year ahead without any year on its page counts as past until its text changes.
+ */
+export function nearestYear(r: Read, text: string, today: string): Read {
+  const year = +(r.date ?? '').slice(0, 4);
+  if (!year || Date.parse(r.date) - Date.parse(today) <= 183 * DAY) return r;
+  const said = text.replace(/(©|\(c\)|copyright)\D{0,40}(\d{4}\s?[-–]\s?)?\d{4}/gi, ' ');
+  const written = new RegExp(`(^|\\D)${year}(\\D|$)|\\d\\.\\s?${String(year).slice(2)}(\\D|$)`);
+  return written.test(said) ? r : { ...r, date: `${year - 1}${r.date.slice(4)}` };
+}
+
+/**
  * What the model says beyond the event itself, each checked on its own and dropped when the page does not say it: a
  * link or a picture that is not one of the page's, a price or an age whose number is nowhere on the page, "free"
  * without such a word. `text` is what the page shows; `page` the addresses of its markup (`pageMarkup`).

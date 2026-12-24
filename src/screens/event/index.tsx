@@ -181,7 +181,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   // The quick actions under the title, in their fixed places (owner, 2026-12-09): Route · Folgen · Tickets, else
   // Kalender · Teilen. The same order as a place page; one that is missing closes up. With tickets the calendar is in
   // the menu. Only Teilen left (no place, nobody to follow): no row, the bar keeps it.
-  const acts = live ? pickActions([place && 'route', (place || event.organizer) && 'follow', event.ticketUrl ? 'tickets' : toCalendar && 'calendar', 'share']) : [];
+  // No tickets left online (its Place says so): the shop's tile gives way to the calendar.
+  const acts = live ? pickActions([place && 'route', (place || event.organizer) && 'follow', event.ticketUrl && !event.tickets ? 'tickets' : toCalendar && 'calendar', 'share']) : [];
   const where = place || event.organizer;
   const about = event.description || tags.length || awareness.length || (live && event.program.length > 0);
 

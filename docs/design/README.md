@@ -136,6 +136,17 @@ The admin area takes the mould of Mein Place, on a phone and at the desk (mock-u
 
 Still open from the mock-ups: Schalter in the list-and-pane frame (Quellen has it since 1.90, and every list with a pane shows its title as a sentence at the desk), the six menu sheets as native menus, the Done page after creating a Place account (it carries the invite link), Place-Konten as summary rows, Zahlen's tiles and bars, Nachrichten in the shared frame, the toast with "Zurück" after a decision.
 
+## Owner decisions (2026-12-24, admin area)
+
+Mock-up: [mockups/admin-rework-4.html](mockups/admin-rework-4.html), built in 1.105.0 ([../tech/ADMIN.md](../tech/ADMIN.md) "Rework v5"). Where these differ from the block above, these win.
+
+1. **The admin area opens on "Heute."**: what broke, what waits, what is thin, what is due. What runs fine is one quiet line.
+2. **A colour is a state in the admin area too** (red broke, yellow waits); icons are grey. Decision 4 of 2026-12-15 (a colour per kind) holds only in Mein Place.
+3. **Lists are tables at the desk,** the app's rows on a phone and beside a picked thing: one component (`ItemList`) with search, filters and sorting on every list, trouble on top.
+4. **Never a bare table:** every row leads with a picture (or its brand art), a face or an icon.
+5. **Every page is in the desk's sidebar,** with a number only where something broke or waits. On the phone Zahlen is under Mehr, which lists what needs somebody first.
+6. **The pane beside a list has a ×,** and nothing picked means no pane.
+
 ## Owner decisions (2026-12-17, guest side)
 
 Mock-ups: `docs/design/mockups/guest-rework.html` (round 1) and `guest-rework-2.html` (round 2). Built in 1.60.0: the first three points below.

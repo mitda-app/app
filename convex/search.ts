@@ -1,12 +1,15 @@
 import { v } from 'convex/values';
 
+import { flagOn } from './flags';
 import type { Doc } from './_generated/dataModel';
-import { query, type QueryCtx } from './_generated/server';
+import { mutation, query, type QueryCtx } from './_generated/server';
 import { eventRow, eventsIn, inTown, placeRow, townFilter, townsFilter } from './feed';
 import { cityBySlug } from './lib/city';
 import { activeDeals, dealAt, dealOn, dealPhase, dealValidAt } from './lib/deals';
-import { hayOf, holds, IDEAS, ideasAsked, MIN_QUERY, ranked, wordsOf, type Fields } from './lib/search';
+import { hayOf, holds, IDEAS, ideasAsked, MIN_QUERY, missOf, ranked, wordsOf, type Fields } from './lib/search';
+import { caller, tryHits } from './lib/rateLimit';
 import { cardTime } from './lib/span';
+import { HOUR, mondayOf } from './lib/time';
 
 // shortcut: every keystroke pause scans the region in memory: up to SAMPLE_CAP upcoming events (plus as many still running), places (published only), active deals (all regions) and organizers, each folded and matched word by word. Fine for one region; add a search index past ~1k events
 const SAMPLE_CAP = 1000;
@@ -130,6 +133,34 @@ export const find = query({
       ),
       places: await Promise.all(foundPlaces.map(async ({ item }) => placeRow(ctx, item, await dealOn(ctx, item._id, args.now, city.timezone)))),
     };
+  },
+});
+
+const MISSES_PER_HOUR = 60; // per caller; a shared IP gets ten times that
+const MISSES_IN_ALL = 500; // an hour, everyone: a script can't fill the list
+
+/**
+ * A search in the whole region that found nothing: the words are counted for the week, so we see what is missing
+ * (admin → Mehr → "Nicht gefunden"). Only the words: no account, no device, no time of day. Off until the flag
+ * `searchMisses` is on, which waits for the privacy text (docs/tech/LEGAL.md). Never throws: nobody waits for it.
+ */
+export const missed = mutation({
+  args: { citySlug: v.string(), text: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { citySlug, text: raw }) => {
+    const text = missOf(raw);
+    const city = text && (await flagOn(ctx, 'searchMisses')) ? await cityBySlug(ctx, citySlug) : null;
+    if (!text || !city) return null;
+    const who = await caller(ctx);
+    if (!(await tryHits(ctx, [{ key: `miss:${who.key}`, limit: who.user ? MISSES_PER_HOUR : MISSES_PER_HOUR * 10 }, { key: 'miss', limit: MISSES_IN_ALL }], HOUR))) return null;
+    const week = mondayOf(Date.now(), city.timezone);
+    const row = await ctx.db
+      .query('searchMisses')
+      .withIndex('by_city_week_text', (q) => q.eq('cityId', city._id).eq('week', week).eq('text', text))
+      .unique();
+    if (row) await ctx.db.patch(row._id, { count: row.count + 1 });
+    else await ctx.db.insert('searchMisses', { cityId: city._id, week, text, count: 1 });
+    return null;
   },
 });
 

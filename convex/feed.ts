@@ -115,6 +115,7 @@ export async function eventRow(
     categories: event.categories,
     isFree: event.isFree,
     priceMin: event.priceMin ?? null,
+    tickets: event.tickets ?? null, // "Ausverkauft", said by its Place
     ageMin: event.ageMin ?? null,
     ageMax: event.ageMax ?? null,
     tier,

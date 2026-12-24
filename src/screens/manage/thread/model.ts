@@ -50,7 +50,7 @@ export function mergeMessages<T extends { _id: string; _creationTime: number }>(
  * null when that needs a venue and there is none.
  */
 export function aboutPath(a: { kind: string; id: string }, side: { admin: boolean; org?: string }): string | null {
-  if (a.kind === 'request') return side.admin ? '/manage/admin' : '/manage/join';
+  if (a.kind === 'request') return side.admin ? '/manage/admin/inbox' : '/manage/join';
   if (side.admin && a.kind === 'place') return `/manage/admin/place/${a.id}`;
   return side.org ? `/manage/${side.org}/${a.kind}/${a.id}` : null;
 }

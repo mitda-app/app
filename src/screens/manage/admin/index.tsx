@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { matches } from '@convex/lib/search';
 import { MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
@@ -24,10 +25,10 @@ import { InfoCard } from '../page';
 import { useRowAction } from './actions';
 import { InboxCard, type CardKeys } from './inbox/cards';
 import { ASKS, heldNow, inView, setJoined, useDecisions, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
-import { isFound, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewCounts, viewLane, type ViewLane } from './inbox/logic';
+import { bulkable, isFound, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewCounts, viewLane, type ViewLane } from './inbox/logic';
 import { itemPage } from './inbox/pages';
 import { InboxRow, rowLines } from './inbox/row';
-import { AdminScreen, LIST_STEP, ListSkeleton, MoreRow, StaggerRow, ThumbIcon, useWide } from './panes';
+import { AdminScreen, Dock, LIST_STEP, ListSkeleton, MoreRow, SearchField, StaggerRow, ThumbIcon, useWide } from './panes';
 
 type Digest = NonNullable<ReturnType<typeof useDigest>>;
 const useDigest = (now: number) => useQuery(api.digest.today, { now });
@@ -145,17 +146,18 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   const [hadWork, setHadWork] = useState(false);
   if (counts && !clear && !hadWork) setHadWork(true);
 
-  const visible = all.filter((e) => inView(e, lane, venue));
+  const [text, setText] = useState('');
+  const visible = all.filter((e) => inView(e, lane, venue) && matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
   // How many rows are mounted, per filter: another lane or venue starts at the top again. (Not `useShown`: that resets
   // only by remounting, and the selection below has to reach past what is mounted.)
-  const filter = `${lane}|${venue ?? ''}`;
+  const filter = `${lane}|${venue ?? ''}|${text}`;
   const [mounted, setMounted] = useState({ filter, count: LIST_STEP });
   const count = mounted.filter === filter ? mounted.count : LIST_STEP;
   const shown = visible.length > count ? visible.slice(0, count) : visible;
   // Entries another admin has open are skipped when moving on; the open one always counts.
   const held = heldNow(claims, clock);
   const free = visible.filter((e) => !held.has(e.key) || e.key === picked).map((e) => e.key);
-  const brandMoment = clear && lane === 'all' && !venue;
+  const brandMoment = clear && lane === 'all' && !venue && !text;
   // Only the desk has an open tile beside the list.
   const selected = !wide ? undefined : visible.some((e) => e.key === picked) ? picked : brandMoment ? undefined : free[0];
   const open = visible.find((e) => e.key === selected);
@@ -165,6 +167,33 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
     const at = visible.findIndex((e) => e.key === key);
     if (at >= count) setMounted({ filter, count: Math.ceil((at + 1) / LIST_STEP) * LIST_STEP });
   };
+
+  // "Mehrere freigeben": the ticked keys, undefined while the list is the usual one. Only what is on screen can be ticked.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>();
+  const [progress, setProgress] = useState<{ done: number; count: number }>();
+  const many = shown.filter((e) => bulkable(e) && !held.has(e.key));
+  const chosen = ticked ? many.filter((e) => ticked.has(e.key)) : [];
+  const tick = useStable((key: string) => {
+    const next = new Set(ticked);
+    if (!next.delete(key)) next.add(key);
+    setTicked(next);
+    if (wide) pick(key); // what is ticked is also open beside the list
+  });
+  const approveMany = () =>
+    run(
+      async () => {
+        let failed = 0;
+        // One after the other: each has its own notices and counts on the server, and one that fails leaves the rest alone.
+        for (const [done, e] of chosen.entries()) {
+          setProgress({ done, count: chosen.length });
+          await decisions.reviewItem({ kind: (e as EntryOf<'event' | 'deal' | 'series'>).kind, id: e.id, approve: true }).catch(() => failed++);
+        }
+        setProgress(undefined);
+        setTicked(undefined);
+        return { done: chosen.length - failed, failed };
+      },
+      (r) => [r.done > 0 && t('manage.inbox.many.done', { count: r.done }), r.failed > 0 && t('manage.inbox.many.failed', { count: r.failed })].filter(Boolean).join(' '),
+    );
 
   // Wide web: J/K move, A/R/E/S and 1/2 act on the open tile, ? lists them. Never while a text field has focus.
   useEffect(() => {
@@ -206,6 +235,29 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
       </Section>
     ) : null;
 
+  const tickRows = (
+    <>
+      <Section footer={t('manage.inbox.many.hint')}>
+        {many.map((e, i) => (
+          <StaggerRow key={e.key} index={i}>
+            <InboxRow entry={e} lines={rowLines(e, clock)} ticked={!!ticked?.has(e.key)} onOpen={tick} />
+          </StaggerRow>
+        ))}
+      </Section>
+      <Dock
+        state={progress ? t('manage.inbox.many.running', progress) : undefined}
+        main={<Button icon="check" label={t('manage.inbox.many.approve', { count: chosen.length })} busy={!!progress} disabled={!chosen.length} onPress={approveMany} />}>
+        <Button variant="tonal" label={t('common.cancel')} disabled={!!progress} onPress={() => setTicked(undefined)} />
+        <Button
+          variant="tonal"
+          label={t(chosen.length === many.length ? 'manage.inbox.many.none' : 'manage.inbox.many.all')}
+          disabled={!!progress}
+          onPress={() => setTicked(new Set(chosen.length === many.length ? [] : many.map((e) => e.key)))}
+        />
+      </Dock>
+    </>
+  );
+
   const venueName = all.find((e) => venueOf(e) === venue)?.venue?.name ?? t('manage.inbox.someVenue');
   const lanes = counts ? VIEW_LANES.filter((l) => counts[l] > 0 || l === lane) : [];
   // What needs a decision: not what is live already (`look`, found places).
@@ -232,23 +284,27 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
         ) : null}
       </>
     );
+  // The last one ticked away by somebody else: back to the usual list.
+  else if (ticked && many.length > 0) body = tickRows;
   else if (visible.length === 0) body = <Message icon="cheering-blob" title={t('manage.inbox.laneEmpty')} body={t('manage.inbox.laneEmptyBody')} />;
   else
     body = (
-      <>
+      <View style={{ gap: space.md }}>
+        {many.length > 1 ? <Button variant="tonal" icon="check" label={t('manage.inbox.many.start')} style={{ alignSelf: 'flex-start' }} onPress={() => setTicked(new Set())} /> : null}
         {rows}
         {cut ? (
           <Section>
             <ListRow icon="time" title={t('manage.inbox.more')} />
           </Section>
         ) : null}
-      </>
+      </View>
     );
 
   return (
     <AdminScreen
       title={t('manage.inbox.title')}
       section="inbox"
+      pair
       // The quick form is a page of its own (./quick-event.tsx `AdminNewEvent`).
       add={city ? { label: t('manage.admin.finds.addEvent'), onPress: () => router.push('/manage/admin/event/new' as Href) } : undefined}
       detail={
@@ -268,6 +324,8 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
         ) : null
       }>
       {counts && digest ? <StatusLine waiting={waiting} digest={digest} /> : null}
+      {/* Name, Place, kind, what is missing: every word a row shows is found. */}
+      {counts && digest ? <SearchField label={t('manage.frame.list.search')} onSearch={setText} autoFocus={false} /> : null}
       {counts && digest ? (
         // With the status line, so neither pushes the other down when it arrives.
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -280,8 +338,8 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
           ))}
         </View>
       ) : null}
-      {counts && digest ? (
-        // Every conversation, answered or not, has its own desk (./talk.tsx); open ones are also entries here.
+      {counts && digest && !wide ? (
+        // The desk has them in its sidebar. Every conversation, answered or not, has its own desk (./talk.tsx); open ones are also entries here.
         <Section>
           <ListRow
             leading={<ThumbIcon icon="replies" />}
@@ -307,7 +365,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
         </Appear>
       ) : null}
       {help && wide ? <KeyHelp /> : null}
-      <Swap id={!counts || !digest ? 'loading' : brandMoment ? 'done' : visible.length === 0 ? 'empty' : 'rows'}>{body}</Swap>
+      <Swap id={!counts || !digest ? 'loading' : brandMoment ? 'done' : ticked && many.length > 0 ? 'many' : visible.length === 0 ? 'empty' : 'rows'}>{body}</Swap>
       {wide && !help ? <Button variant="plain" icon="help" label={t('manage.inbox.keys.title')} style={{ alignSelf: 'flex-start' }} onPress={() => setHelp(true)} /> : null}
     </AdminScreen>
   );

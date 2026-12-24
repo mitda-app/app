@@ -145,7 +145,7 @@ export function MailPreview({ subject, body, plain, me }: { subject: string; bod
   return (
     <View style={{ gap: space.sm }}>
       <Section>
-        <ListRow leading={<ThumbIcon icon="mail" family="blue" />} meta="mitda" title={subject.trim() || m('noSubject')} subtitle={words.split('\n')[0] || undefined} titleLines={1} />
+        <ListRow leading={<ThumbIcon icon="mail" />} meta="mitda" title={subject.trim() || m('noSubject')} subtitle={words.split('\n')[0] || undefined} titleLines={1} />
       </Section>
       <View style={cardSurface}>
         {plain ? null : (

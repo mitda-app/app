@@ -35,5 +35,9 @@ export const env = {
   // Mail replies into conversations (docs/tech/ADMIN.md): no secret = /resend/inbound answers 503; no domain = no reply_to.
   RESEND_WEBHOOK_SECRET: read('RESEND_WEBHOOK_SECRET'),
   REPLY_DOMAIN: read('REPLY_DOMAIN').toLowerCase(),
+  // Backend errors to GlitchTip (convex/serverErrors.ts, docs/tech/ERRORS.md); either missing = none are sent.
+  SENTRY_DSN: read('SENTRY_DSN'), // the project's DSN, as in the app
+  CONVEX_LOG_KEY: read('CONVEX_LOG_KEY'), // the backend's admin key: its function log answers to nothing less
+  CONVEX_CLOUD_URL: read('CONVEX_CLOUD_URL'), // system var: the backend's own address
   FEES_ANNOUNCED_AT: read('FEES_ANNOUNCED_AT'), // ms; unset = fees not announced, every accepted venue is a founding partner
 };

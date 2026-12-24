@@ -10,7 +10,6 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { GUIDE_MAX_ITEMS, GUIDE_MIN_LIVE } from '@convex/lib/guides';
 import { DAY } from '@convex/lib/time';
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
 import { Photo } from '@/components/media';
@@ -34,7 +33,8 @@ import { AddRow, Block, DangerButton, NotFound, Submit as InlineSubmit } from '.
 import { useRowAction } from './actions';
 import { IdeaPane, IdeaRows, ThinPane } from './guide-ideas';
 import { authorPath, isStale, moved, paneOf } from './guides-model';
-import { AdminScreen, dots, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, Submit, ThumbIcon, useSelection, useShown, useWide, type PaneProps } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
 import { Candidates, keyOf, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Lists = FunctionReturnType<typeof api.guides.adminList>;
@@ -356,29 +356,29 @@ function GuidesPane({ id, swap, done }: PaneProps) {
 
 function GuideRows({ guides, selected, open }: { guides: Row[]; selected?: string; open: (id: string) => void }) {
   const [now] = useState(() => Date.now());
-  const { shown, rest, more } = useShown(guides);
   return (
     <Block title={g('ours')}>
-      <Section>
-        {shown.map((row, i) => {
+      <ItemList
+        columns={cols(['name', 4], ['state', 6])}
+        filters={[
+          { tag: 'stale', label: g('staleBadge') },
+          { tag: 'published', label: g('live') },
+          { tag: 'draft', label: g('draft') },
+        ]}
+        selected={selected}
+        items={guides.map((row) => {
           const stale = isStale(row, now);
-          return (
-            <StaggerRow key={row._id} index={i}>
-              <ListRow
-                leading={<ThumbIcon icon="list" />}
-                title={row.title}
-                subtitle={dots(row.authorName, row.status === 'draft' ? g('entryCount', { count: row.itemCount }) : g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) }))}
-                trailing={stale ? <Badge label={g('staleBadge')} family="orange" /> : row.status === 'published' ? <Badge label={g('live')} family="green" /> : <Badge label={g('draft')} />}
-                accessory={null}
-                selected={row._id === selected}
-                onPress={() => open(row._id)}
-              />
-            </StaggerRow>
-          );
+          return {
+            key: row._id,
+            lead: (small) => <ThumbIcon icon="list" light={stale ? 'act' : row.status === 'draft' ? 'wait' : undefined} small={small} />,
+            title: row.title,
+            line: dots(row.authorName, row.status === 'draft' ? g('entryCount', { count: row.itemCount }) : g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) })),
+            badge: stale ? { label: g('staleBadge'), tone: 'alert' } : row.status === 'published' ? { label: g('live'), tone: 'live' } : { label: g('draft'), tone: 'default' },
+            tags: [stale ? 'stale' : row.status],
+            onPress: () => open(row._id),
+          };
         })}
-        {/* Only while rows wait: an empty child would still get the section's hairline. */}
-        {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-      </Section>
+      />
     </Block>
   );
 }

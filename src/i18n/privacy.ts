@@ -2,16 +2,22 @@
 // counting switch in Einstellungen, and "Meine Daten" in Konto.
 export const de = {
   terms: {
-    title: 'Neue Nutzungs­bedingungen.',
-    // `changed`: the newest version's own line (convex/legal.ts).
-    body: '%{changed}\n\nDas gilt ab dem %{date}. Bitte stimm vorher zu. Sonst kündigen wir den Vertrag zu deinem Konto zu diesem Tag, und es pausiert. Gelöscht wird nichts.',
+    // `name`: ", Lena", or nothing (convex/lib/terms.ts `comma`).
+    title: 'Kurz dein Okay%{name}.',
+    body: 'Wir haben unsere Nutzungsbedingungen geändert.',
+    lastTitle: 'Dein Okay fehlt noch%{name}.',
+    lastBody: 'Am %{date} ist es so weit.',
+    new: 'Neu in den Nutzungsbedingungen',
+    agree: 'Gib uns dein Okay, dann läuft dein Konto einfach weiter.',
+    // It ends the contract: never soften or drop it (docs/tech/LEGAL.md "Consent to changed terms").
+    without: 'Fehlt es dann noch, kündigen wir den Vertrag zu deinem Konto zu diesem Tag, und es pausiert. Gelöscht wird nichts.',
     accept: 'Zustimmen',
-    done: 'Danke. Gespeichert.',
+    done: 'Danke%{name}. Weiter geht’s.',
     row: 'Neue Nutzungsbedingungen',
     rowHint: 'Ansehen und zustimmen',
     // /terms-due: the notice period ended without a yes.
-    dueTitle: 'Dein Konto macht Pause',
-    dueBody: 'Unsere Nutzungsbedingungen haben sich geändert, und dein Okay fehlt noch. %{changed}\n\nStimm zu, und alles ist da wie vorher.',
+    dueTitle: 'Kurz Pause%{name}.',
+    dueBody: 'Dein Konto wartet auf dein Okay zu den neuen Nutzungsbedingungen. Deine Crew und was du dir gemerkt hast, sind noch da.',
     dueWays: 'Lieber nicht?',
     dueHint: 'Gelöscht wird nichts, solange du es nicht selbst tust.',
     dueGuest: 'Ohne Konto weiter',
@@ -35,14 +41,19 @@ export const de = {
 
 export const en: typeof de = {
   terms: {
-    title: 'New terms of use.',
-    body: '%{changed}\n\nThis applies from %{date}. Please agree before that. Otherwise we end the contract for your account on that day, and it pauses. Nothing gets deleted.',
+    title: 'Your quick okay%{name}.',
+    body: 'We changed our terms of use.',
+    lastTitle: 'We still need your okay%{name}.',
+    lastBody: 'The new terms apply from %{date}.',
+    new: 'New in the terms of use',
+    agree: 'Give us your okay, and your account simply goes on.',
+    without: 'Without it by then, we end the contract for your account on that day, and it pauses. Nothing gets deleted.',
     accept: 'Agree',
-    done: 'Thanks. Saved.',
+    done: 'Thanks%{name}. On we go.',
     row: 'New terms of use',
     rowHint: 'Read and agree',
-    dueTitle: 'Your account is paused',
-    dueBody: 'Our terms of use have changed, and we still need your okay. %{changed}\n\nAgree, and everything is back as it was.',
+    dueTitle: 'A quick break%{name}.',
+    dueBody: 'Your account is waiting for your okay to the new terms of use. Your crew and what you saved are still there.',
     dueWays: 'Rather not?',
     dueHint: 'Nothing gets deleted unless you do it yourself.',
     dueGuest: 'Go on without an account',

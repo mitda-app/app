@@ -6,10 +6,8 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { BODY_MAX, fill as fillReply } from '@convex/lib/reply';
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
-import { Card } from '@/components/card';
 import { ChoiceChips, Field, Section, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
@@ -19,9 +17,10 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { Actions, DangerButton, NotFound } from '../page';
+import { DangerButton, NotFound } from '../page';
 import { useRowAction } from './actions';
-import { AdminScreen, ListOrDetail, ListSkeleton, StaggerRow, Submit, useSelection, type PaneProps } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, ListOrDetail, ListSkeleton, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 
 type Kind = 'return' | 'message';
 type Reply = FunctionReturnType<typeof api.replies.list>[number];
@@ -131,35 +130,31 @@ function List({ initial }: { initial?: string }) {
       add={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }}
       detail={selected ? <ReplyPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!all ? (
-        <ListSkeleton rows={4} thumb={false} />
-      ) : all.length === 0 ? (
-        <Message icon="calm-blob" title={t('manage.threads.replies.emptyTitle')} body={t('manage.threads.replies.empty')} action={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }} />
+        <ListSkeleton rows={4} />
       ) : (
-        // By kind, so the replies for the same moment sit together; the badge names the kind on each card.
-        KINDS.flatMap((k) => all.filter((r) => r.kind === k)).map((r, i) => (
-          <StaggerRow key={r._id} index={i}>
-            <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
-                <ThemedText variant="headline" accessibilityRole="header" aria-level={3} style={{ flex: 1 }}>
-                  {r.title}
-                </ThemedText>
-                <Badge label={kindLabel(r.kind)} muted={r.kind === 'message'} />
-              </View>
-              <ThemedText selectable>{r.body}</ThemedText>
-              <Actions>
-                <Button variant="tonal" icon="edit" label={t('manage.more.replies.edit')} disabled={r._id === selected} onPress={() => open(r._id)} />
-              </Actions>
-            </Card>
-          </StaggerRow>
-        ))
+        <ItemList
+          columns={cols(['name', 3], ['text', 8])}
+          filters={KINDS.map((k) => ({ tag: k, label: kindLabel(k) }))}
+          selected={selected}
+          empty={<Message icon="calm-blob" title={t('manage.threads.replies.emptyTitle')} body={t('manage.threads.replies.empty')} action={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }} />}
+          items={KINDS.flatMap((k) => all.filter((r) => r.kind === k)).map((r) => ({
+            key: r._id,
+            lead: (small) => <ThumbIcon icon={r.kind === 'return' ? 'undo' : 'feedback'} small={small} />,
+            title: r.title,
+            line: r.body,
+            tags: [r.kind],
+            group: kindLabel(r.kind),
+            onPress: () => open(r._id),
+          }))}
+        />
       )}
     </AdminScreen>
   );
 }
 
 /**
- * /manage/admin/replies (+ `?id=<id|new>`): the saved replies as cards with their whole text, so the right one is found
- * by reading it. A card only shows; "Bearbeiten" and "Neu" open the editor on its own surface (`ReplyPane`).
+ * /manage/admin/replies (+ `?id=<id|new>`): the saved replies by the moment they are for, each with its text to read; the
+ * search reads the text too. A row and "Neu" open the editor on its own surface (`ReplyPane`).
  */
 export function AdminReplies({ selected }: { selected?: string }) {
   return (

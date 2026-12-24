@@ -2,10 +2,12 @@
 // before opening it (what it lacks, what they wrote), how long it waits or when it is due, and who has it.
 import { memo } from 'react';
 
-import type { BadgeSpec } from '@/components/form';
+import { ListRow, type BadgeSpec } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { SwipeAction } from '@/components/swipe-action';
 import type { icons } from '@/constants/theme';
 import { t } from '@/i18n';
+import { formatDayMonth } from '@/utils/format';
 
 import { dots, ItemRow, Thumb, ThumbIcon, type Line } from '../panes';
 import { datesOf, type Entry } from './decide';
@@ -102,17 +104,19 @@ export function rowLines(e: Entry, clock: number) {
   return [
     dots(rowKind(e), e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }), (e.lane === 'look' || e.kind === 'foundPlace' || e.kind === 'category' || (e.kind === 'moderation' && e.card.live)) && t('manage.inbox.live')),
     detail(e),
-    dots(w && t(`manage.inbox.waited.${w.key}`, { count: w.count }), due(e, clock)),
+    dots(w && t(`manage.inbox.waited.${w.key}`, { count: w.count }), due(e, clock), 'publishAt' in e.card && e.card.publishAt != null && t('manage.inbox.publishes', { date: formatDayMonth(e.card.publishAt) })),
   ]
     .filter(Boolean)
     .join('\n');
 }
 
-function thumb(e: Entry) {
+/** An entry's picture, or the tile of its kind. */
+export function EntryThumb({ entry: e }: { entry: Entry }) {
   if (e.kind === 'event') return <Thumb image={e.card.image} kind="event" seed={e.card._id} categories={e.card.categories} />;
   if (e.kind === 'placeChange' || e.kind === 'place') return <Thumb image={e.card.image} kind="place" seed={e.card._id} />;
   if (e.kind === 'foundPlace') return <Thumb image={e.card.image} kind="place" seed={e.card._id} categories={e.card.categories} />;
   if (e.kind === 'category') return <Thumb image={e.card.event.image} kind="event" seed={e.card.event._id} categories={e.card.event.categories} />;
+  if ((e.kind === 'join' || e.kind === 'claim') && !e.card.noPlace) return <Thumb image={null} kind="place" seed={e.card._id} categories={e.card.category ? [e.card.category] : []} />;
   if (e.kind === 'moderation' && e.card.image) return <Thumb image={e.card.image} kind={e.card.of === 'place' ? 'place' : 'event'} seed={e.card.targetId} />;
   if (e.kind === 'repair' && e.card.image) return <Thumb image={e.card.image} kind="place" seed={e.card.sourceId} />;
   return <ThumbIcon icon={e.kind === 'ask' && e.card.ask === 'duplicate' ? 'same' : ICON[e.kind]} />;
@@ -128,6 +132,7 @@ export const InboxRow = memo(function InboxRow({
   lines,
   held,
   selected,
+  ticked,
   onOpen,
   onSwipe,
 }: {
@@ -135,6 +140,8 @@ export const InboxRow = memo(function InboxRow({
   lines: string;
   held?: string | null;
   selected?: boolean;
+  /** "Mehrere freigeben": ticked or not; a tap (`onOpen`) ticks. */
+  ticked?: boolean;
   onOpen: (key: string) => void;
   /** Phone: swipe right = the tile's main button (Freigeben / Gesehen / Passt). A shortcut only; the button is in the tile. */
   onSwipe?: (entry: Entry) => void;
@@ -146,7 +153,21 @@ export const InboxRow = memo(function InboxRow({
     // One found event on several dates is one row (convex/lib/dates.ts).
     datesOf(entry).length > 1 && { label: t('manage.inbox.dates', { count: datesOf(entry).length }), tone: 'default' },
   ];
-  const row = <ItemRow thumb={thumb(entry)} title={entry.title} subtitle={lines} badges={badges} selected={selected} onPress={() => onOpen(entry.key)} />;
+  if (ticked !== undefined) {
+    return (
+      <ListRow
+        leading={<EntryThumb entry={entry} />}
+        title={entry.title}
+        subtitle={lines}
+        accessibilityRole="checkbox"
+        checked={ticked}
+        accessory={null}
+        trailing={<Icon name={ticked ? 'checked' : 'unchecked'} size="button" />}
+        onPress={() => onOpen(entry.key)}
+      />
+    );
+  }
+  const row = <ItemRow thumb={<EntryThumb entry={entry} />} title={entry.title} subtitle={lines} badges={badges} selected={selected} onPress={() => onOpen(entry.key)} />;
   if (!onSwipe || held !== undefined) return row;
   const label = entry.kind === 'foundPlace' ? t('manage.admin.finds.osmPlace.ok') : t(entry.lane === 'look' ? 'manage.inbox.swipeSeen' : 'manage.inbox.swipeApprove');
   return (

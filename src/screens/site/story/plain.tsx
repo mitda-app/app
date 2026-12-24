@@ -83,6 +83,8 @@ export function Places() {
       faq={['bound', 'staff', 'bargain', 'age', 'plain']}
       more={
         <Band style={{ gap: space.xxl }}>
+          <Pitch>{t(`${p}.link.title`)}</Pitch>
+          <P lead>{t(`${p}.link.body`)}</P>
           <VenueCost onJoin={() => router.push('/for-places/start')} />
         </Band>
       }>

@@ -56,14 +56,8 @@ export function marks(journey: Record<JourneyKey, boolean>): { key: JourneyKey; 
   return JOURNEY.map((key) => ({ key, mark: journey[key] ? 'done' : key === open ? 'open' : 'todo' }));
 }
 
-export type Filter = 'us' | 'stuck' | 'all';
-
-/**
- * The list by whose move it is: ours first, then the venue's, then the rest; inside each the server's order (stuck
- * longest first). `us`: waiting on us. `stuck`: not through yet and not waiting on us.
- */
-export function byMove<T extends StepInput>(rows: readonly T[]): Record<Filter, T[]> {
+/** The list by whose move it is: ours first, then the venue's, then the rest; inside each the server's order (stuck longest first). */
+export function byMove<T extends StepInput>(rows: readonly T[]): T[] {
   const rank = (r: T) => ({ us: 0, venue: 1, none: 2 })[nextStep(r).who ?? 'none'];
-  const all = rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
-  return { all, us: all.filter((r) => rank(r) === 0), stuck: all.filter((r) => rank(r) !== 0 && r.stage !== 'live') };
+  return [...rows].sort((a, b) => rank(a) - rank(b));
 }

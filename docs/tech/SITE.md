@@ -20,6 +20,8 @@ Most visitors never see the start page: vote links, share cards and event pages 
 | `/partners` | `Partners` (`story/partners.web.tsx`) | The door for everyone who is not a guest: Place, event or brand, and who pays what | One of the three pages |
 | `/for-organizers` | `Organizers` (`story/organizers.web.tsx`) | People who run events, with or without a Place of their own | Five questions → `requests.organizer` |
 | `/for-brands` | `Brands` (`story/brands.web.tsx`) | What a brand gains by buying groups a round ([CAMPAIGNS.md](CAMPAIGNS.md)) | Six questions → `enquiries.brand` |
+| `/help`, `/help/<slug>` | `HelpHome`, `HelpPage` (`help/index.tsx`) | The help centre for guests and Places ("Help" below) | Search, or a topic; at the end one mail address |
+| `/press` | `Press` (`press.web.tsx`, app: `press.tsx`) | What an editor needs ("Press" below) | Copy a text, download a logo |
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
 | `/lists`, `/lists/<slug>`, `/by/<slug>` | `guides.tsx` | Curated lists and their authors ([GUIDES.md](GUIDES.md#web-sitemd-seomd)) | "Abstimmung starten" with the list's entries; before launch the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
@@ -186,6 +188,35 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 - **The leads**: the form is below ("The form"). A brand's enquiry waits in the admin inbox's mail lane, "Antworten" opens its conversation ([ADMIN.md](ADMIN.md)). An organizer's is a request without a Place ([MANAGE.md](MANAGE.md)).
 - **No price**, as on /for-places. Every number on the pages is marked "Beispiel".
 - **Before the web goes live with them**: the backend first (`enquiries.brand`, `requests.organizer`, `requests.start` with their new arguments: an older backend refuses them), and campaigns seen once on a device, since `/for-brands` sells them.
+
+- **`/for-places`: the Place's own link** (`PlaceLinkBand` in `story/link.web.tsx`, owner, 2026-12-24): the address is made of the typed name with the backend's own `suggestHandle`, the phone shows the page behind it ([PLACE_LINK.md](PLACE_LINK.md)), and the section wears its colour, which changes by itself. It does not ask whether the name is free; the line under it says so.
+
+## The header
+
+`SiteNav` in `shell.tsx`, its menu in `nav.web.tsx` (owner, 2026-12-24: all the pages have to fit). Wide windows: "Für Partner" (overview, Places, organizers, brands), "Hilfe", "Über uns" (about, press), after launch "App holen"; the two groups open under their word. Below 720 px one button, "Menü", opens all pages over the whole window. The page you are on is marked, also from a page below it (`/help/deals`). A new page of the site gets one line in `nav.web.tsx` and its words in `site.menu`.
+
+The panels are browser popovers (`popover`), so no section can clip them; Escape and a press beside them close them.
+
+## Help
+
+`/help` (owner, 2026-12-24: "make it a real helpdesk, in our design. no tickets needed"). The same pages on the web and in the app (Konto → Hilfe).
+
+- **The articles are data**: `src/screens/site/help/articles.ts`, German and English side by side, in six topics. An article is a question, the answer in one or two sentences, the steps, and "Gut zu wissen". `*…*` marks a button as the app names it.
+- **Change the app, change the article.** Labels, limits and times in them were read from the code on 2026-12-24. Nothing checks them automatically.
+- **Address**: guests are "du". Articles about Mein Place are "du" too, since the reader has an account; the ones read before that (listing, costs, leaving) say "Sie". Never both in one article.
+- **A new article**: one entry in `HELP`. Route, search, sitemap and preview follow. Slugs are English and stay. `help.test.ts` checks both languages, the marks and that every button leads to a page.
+- **Search** (`search.ts`) runs in the browser: whole questions, umlauts either way, `words` for what people type but the text does not say. It stores nothing.
+- **No tickets, no form**: the end of every page is our address, with the question as the subject.
+- "Gleich dahin" opens the place in the app, only once the app is out (always in the app).
+- `/help` is the support URL for the stores, `/help/delete-account` the account deletion URL Google Play asks for.
+
+## Press
+
+`/press` (owner, 2026-12-24), in "Sie". Three texts to copy, the facts, the logos as SVG and PNG, two pictures, one address. The status line follows `launched`.
+
+- Logos: `public/press-kit/`, written by `scripts/brand-assets.mjs`.
+- **Only pictures we may give away.** The capture of Entdecken shows a Place's own photo and is left out on purpose. The event is our house Place's (`store/README.md`) and is named an example.
+- The app shows the texts and facts; the files are on the web only.
 
 ## Personal links
 

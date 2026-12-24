@@ -11,6 +11,10 @@ export const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.lite
 // Editorial quality (docs/tech/RANKING.md). Unset = 'normal' on places, "like its place" on events. Admins only.
 export const tier = v.optional(v.union(v.literal('highlight'), v.literal('normal'), v.literal('listed')));
 // Venue dashboard (docs/tech/MANAGE.md). 'pending' = waits for admin review, 'rejected' = admin said no.
+/** What an event's Place says about its tickets, by hand (convex/manage.ts `setTickets`): none left, or only at the door. */
+export const tickets = v.optional(v.union(v.literal('soldOut'), v.literal('door')));
+/** "Später veröffentlichen" (convex/manage.ts `publishDue`): a draft that goes live by itself then. `publishOk`: an admin approved or saved it, so nobody looks again. */
+const publishLater = { publishAt: v.optional(v.number()), publishOk: v.optional(v.literal(true)) };
 const review = v.optional(v.union(v.literal('pending'), v.literal('rejected')));
 // A brand's look on a deal it pays for (docs/tech/CAMPAIGNS.md): its colours are data, checked for contrast when saved (lib/campaign.ts).
 export const brandLook = v.object({ name: v.string(), color: v.string(), onColor: v.string(), accent: v.string(), logoUrl: v.optional(v.string()), line: v.optional(v.string()) });
@@ -306,6 +310,7 @@ export default defineSchema({
     fitAgeMin: v.optional(v.number()), // soft: the ages it suits best, ranking only (docs/tech/RANKING.md)
     fitAgeMax: v.optional(v.number()),
     ticketUrl: v.optional(v.string()),
+    tickets, // unset = there are some, or nobody said
     source: v.string(), // 'sample' | 'manual' | 'organizer' | feed name
     sourceUrl: v.optional(v.string()),
     verifiedAt: v.number(),
@@ -338,6 +343,7 @@ export default defineSchema({
     changeKnown: v.optional(v.object({ startsAt: v.number(), placeId: v.optional(v.id('places')), cancelled: v.boolean() })), // what people last knew; set while a notice is due
     changed: v.optional(v.object({ at: v.number(), time: v.boolean(), place: v.boolean() })), // the last announced move, for the vote page
     unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
+    ...publishLater,
     origins,
   })
     .index('by_unseen', ['unseen'])
@@ -427,6 +433,7 @@ export default defineSchema({
     reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
     announcedAt: v.optional(v.number()), // followers of the place were told once (convex/follows.ts)
     unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
+    ...publishLater,
     // A round a brand pays for (docs/tech/CAMPAIGNS.md): made by joining a campaign, its terms are the campaign's and
     // the venue can't edit them. `brand` is the campaign's look, copied so a card needs no second read.
     campaignId: v.optional(v.id('campaigns')),
@@ -1214,6 +1221,16 @@ export default defineSchema({
   // A place's description as a vector (convex/embed.ts). Its own table: the feed never reads it. `hash`: of the text it was made from.
   placeVectors: defineTable({ placeId: v.id('places'), hash: v.string(), vector: v.array(v.float64()) }).index('by_place', ['placeId']),
 
+  // The background jobs' last success and error (convex/jobs.ts, docs/tech/ERRORS.md "Jobs"). `toldAt`: admins heard that it stands still.
+  jobRuns: defineTable({ name: v.string(), okAt: v.number(), error: v.optional(v.string()), toldAt: v.optional(v.number()) }).index('by_name', ['name']),
+  // One row: how far the backend's function log was read for errors (convex/serverErrors.ts).
+  errorLog: defineTable({ cursor: v.number() }),
+  // Searches that found nothing (convex/search.ts `missed`): the words and how often per week (its Monday, YYYY-MM-DD).
+  // No user, no device, no IP, no time of day.
+  searchMisses: defineTable({ cityId: v.id('cities'), week: v.string(), text: v.string(), count: v.number() })
+    .index('by_city_week_text', ['cityId', 'week', 'text'])
+    .index('by_week', ['week']),
+
   // Scans of a Place's printed sign (convex/scans.ts, docs/tech/MANAGE.md "The sign"): how often per day (YYYY-MM-DD, UTC)
   // and sign (door or table). No user, no device, no IP, no time of day.
   signScans: defineTable({ placeId: v.id('places'), source: v.union(v.literal('door'), v.literal('table')), day: v.string(), count: v.number() }).index('by_place_day', ['placeId', 'day']),
@@ -1334,6 +1351,7 @@ export default defineSchema({
       v.object({ step: v.string(), name: v.optional(v.string()), done: v.optional(v.number()), total: v.optional(v.number()), failed: v.optional(v.number()), at: v.number() }),
     ),
     later: v.optional(v.number()), // events of the last good read further out than the window (`AHEAD` in finder.ts): they come when nearer
+    nextAt: v.optional(v.number()), // the start of the first of them: once it is in the window the page is read again, changed or not
     dropped: v.optional(v.number()), // events of the last good read the model reported but the page did not back
     count: v.optional(v.number()), // events (places) on the last good read
     reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm' | 'maps': how the last good read went

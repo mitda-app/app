@@ -1,6 +1,6 @@
 # Admin area v3: inbox, venues, conversations
 
-Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This file wins over the admin parts of MANAGE.md "Rework v2".
+Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This file wins over the admin parts of MANAGE.md "Rework v2". The frame, the start page and the lists are described in [Rework v5](#rework-v5-heute-every-page-in-reach-one-list-2026-12-24); it wins over the text before it.
 
 **Goal:** an admin clears about 50 items a day in no time, on a phone or at a desk, alone or with colleagues; guides a venue through every step (opening, first event, changes, deals); finds anything from one field; and the admin area wears the same brand as the venue home. Breaking the admin API is fine: only admins call it.
 
@@ -8,7 +8,8 @@ Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This f
 
 | Section | Route | What |
 |---|---|---|
-| **Inbox** | `/manage/admin` | Everything that needs a decision, one stream by urgency. The landing page |
+| **Heute** | `/manage/admin` | What broke, what waits, thin days, what is due. The landing page (Rework v5) |
+| **Inbox** | `/manage/admin/inbox` | Everything that needs a decision, one stream by urgency |
 | **Place-Konten** (in code: organizers, `venues/`) | `/manage/admin/organizers`, `…/organizer/[id]` | Every venue by "stuck longest"; a venue's page is its journey, its waiting items, its conversation, its notes, its trust level |
 | **Inhalte** | `/manage/admin/content` (+ finds, drop, links, stale under it) | All places, events, deals, series |
 | **Leute** | `/manage/admin/users` | Users, bans |
@@ -44,6 +45,7 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 - *Anpassen & freigeben*: the item's own venue form opens (act as venue). An admin's save publishes it; the venue gets `item.approvedEdited` with the changed fields named.
 - *Zurückgeben*: a saved reply or free text. It is stored as the item's `reviewNote` and posted as a message in the venue's conversation with the item attached, so the venue can answer.
 - "Alle von diesem Venue freigeben" stays, on the card.
+- *Mehrere freigeben* (2026-12-24): ticks on the rows and one button. Only what a swipe would approve (`bulkable` in `inbox/logic.ts`: no gap, no doubt, no flag, one date) and only rows on screen; a Place's new name or address never. The decisions go out one after the other, so one that fails leaves the rest alone and stays in the list.
 - Clearing the last entry (lanes other than `look`) is a brand moment.
 
 **Join in one card:** the request carries the position of the picked address suggestion (`requests.lat/lng`). *Annehmen* shows the pin (pre-set from it, else the city centre, movable) and one switch "gleich veröffentlichen" (on when there is a position). One call creates venue, place and owner, and publishes.
@@ -190,7 +192,8 @@ Origins are stored per fact (`places.origins`, `events.origins`) from now on and
 
 | Destination | Route | Screen (file) |
 |---|---|---|
-| Eingang | `/manage/admin` (`?venue=`, `?lane=`) | `AdminInbox` (`admin/index.tsx`, `admin/inbox/`); the Funde lane holds what the sources ask, found places and found events |
+| Heute | `/manage/admin` | `AdminToday` (`admin/today.tsx`, `admin/signals.ts`) |
+| Eingang | `/manage/admin/inbox` (`?venue=`, `?lane=`; the old address with one of them leads here) | `AdminInbox` (`admin/index.tsx`, `admin/inbox/`); the Funde lane holds what the sources ask, found places and found events |
 | Programm | `/manage/admin/program` (`?view=events\|deals\|places`), `/manage/admin/event/[id]` | `AdminProgram`, `AdminEvent`, `EventPane` (`admin/program/`), queries in `convex/program.ts` |
 | Place-Konten | `/manage/admin/organizers`, `…/organizer/[id]`, `/manage/admin/place/[id]` | `AdminOrganizers` (`admin/organizers.tsx`, `admin/venues/`), `AdminPlace`, `PlacePane` (`admin/place.tsx`) |
 | Zahlen | `/manage/admin/numbers` | `AdminNumbers` |
@@ -211,6 +214,20 @@ Old addresses redirect: `content` → `program`, `finds` → `/manage/admin?lane
 - **Programm** (`admin/program/`, `convex/program.ts`): `program.week` gives a city's week as day summaries (thin = the digest's rule); `?day=YYYY-MM-DD` opens a week on a day (Zahlen links it). Series, deals and places are summary lists; an event opens `EventPane` (tile, decisions, ranking, links).
 - **Venues** (`admin/organizers.tsx`, `admin/venues/`): `nextStep` (`venues/status.ts`, tested) decides whose move it is and the tile's button; "Erinnern" posts a message about the profile gaps into the venue's conversation. The venue page is `VenuePane` (phone: Überblick, Programm, Gespräch, Intern; desk: two columns from about 1160 px). The place page (`admin/place.tsx`) is `PlaceTile` plus what only we set; only a new place has a short form.
 - **Zahlen and the pages under Mehr** (`numbers.tsx`, `users.tsx`, `drop.tsx`, `links.tsx`, `replies.tsx`, `log.tsx`): reworked in the same language; the log shows a change as before / after.
+
+### Rework v5: Heute, every page in reach, one list (2026-12-24)
+
+Why: 14 pages sat behind Mehr as identical rows, a broken source or a stuck job showed only once its page was open, tiles coloured by kind left no colour for "problem", and half the lists had no search. Mock-up: [admin-rework-4.html](../design/mockups/admin-rework-4.html), agreed on 2026-12-24 with one addition: pictures and icons wherever possible.
+
+- **Heute** (`admin/today.tsx`): what broke on ink, what waits per lane with the pictures of the things themselves, the next seven days, what happens by itself in the next 30 days, tonight's events, and one quiet line of what runs. Existing queries only.
+- **Signals** (`admin/signals.ts` `useSignals`): what broke (jobs, sources, the KI's cap) and how much waits, per page. The sidebar, Mehr, the phone's tab badges and Heute read the same hook. A new kind of trouble is one entry in `problems`.
+- **Pages** (`admin/pages.ts` `PAGES`): every page once, with its group, icon, title and routes. The sidebar (`admin/side.tsx`), Mehr and the search are drawn from it: a new page is one line there and its route file.
+- **One list** (`admin/list.tsx` `ItemList`, rules in `list-model.ts`, tested): search, filter chips with counts, sort by a column's head, groups with what needs somebody first. With nothing picked at the desk it is a table (`useRoomy`), beside a picked thing and on a phone it is `ListRow`s. A row always leads with a picture, a face or an icon (`lead`), says its state in words (`line`) and may carry one badge and its own control. `onSearch`: the server searches (venues, users).
+- **Colour is a state** (`ThumbIcon` / `Badge` `light`): red broke, yellow waits, green only for "just went well". Kinds have no colour in the admin area any more. What runs is grey.
+- **The pane** closes with its ×; the list then has the whole width again. A form with unsaved changes asks first, also when another row is picked (`leaving` in `components/form.tsx`; the navigation guard never hears of a pick).
+- **Search everywhere** also finds pages, actions ("Neue Quelle"), sources and switches, without the server; events and places carry their picture (`adminSearch.find` `image`; a backend without it: icons).
+- **Programm** at the desk is a calendar of seven columns; **Zahlen** has one view per question; **Einrichtung** is its own page.
+- **Sidebar and stacks:** pages that are no tab live in Mehr's stack. Within one stack a sidebar row uses `dismissTo` (the open page makes room, nothing piles up), into another tab `navigate`: `dismissTo` does nothing across tabs.
 
 ### Known limits
 

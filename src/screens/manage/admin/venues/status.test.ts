@@ -52,8 +52,5 @@ test('the list: our move first, then the venue, the order of the server inside',
     { n: 4, ...venue({ places: [place({ status: 'hidden' })] }) },
     { n: 5, ...venue() },
   ];
-  const lists = byMove(rows);
-  assert.deepEqual(lists.all.map((r) => r.n), [3, 4, 2, 1, 5]);
-  assert.deepEqual(lists.us.map((r) => r.n), [3, 4]);
-  assert.deepEqual(lists.stuck.map((r) => r.n), [2, 5]);
+  assert.deepEqual(byMove(rows).map((r) => r.n), [3, 4, 2, 1, 5]);
 });

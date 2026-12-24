@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { deDate, deDateTime, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, nightDay, nightOf } from './time.ts';
+import { deDate, deDateTime, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, mondayOf, nightDay, nightOf } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -78,4 +78,10 @@ test('endOf, hhmm and the German formatters', () => {
   assert.equal(deDate(sat20, TZ), 'Sa., 5.12.');
   assert.equal(deDateTime(sat20, TZ), 'Sa., 5.12., 20:00');
   assert.equal(deWhen(sat20, TZ), 'Sa., 20:00');
+});
+
+test('mondayOf: the city’s week, also right after midnight', () => {
+  assert.equal(mondayOf(Date.parse('2026-12-24T12:00:00Z'), TZ), '2026-12-21');
+  assert.equal(mondayOf(Date.parse('2026-12-20T23:30:00Z'), TZ), '2026-12-21'); // Monday 00:30 in Chemnitz
+  assert.equal(mondayOf(Date.parse('2026-12-20T22:30:00Z'), TZ), '2026-12-14');
 });

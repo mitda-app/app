@@ -40,6 +40,7 @@ const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: '
   'terms.soon': { key: 'termsSoon', icon: 'partnerTerms', fallback: 'venue', detail: true },
   'campaign.low': { key: 'campaignLow', icon: 'deal', fallback: 'item' },
   'message.new': { key: 'messageNew', icon: 'mail', fallback: 'venue' },
+  'item.scheduled': { key: 'itemScheduled', icon: 'checked', fallback: 'item' },
   'item.approvedEdited': { key: 'itemApprovedEdited', icon: 'checked', fallback: 'item', detail: true },
   'trust.changed': { key: 'trustChanged', icon: 'shield', fallback: 'venue' },
   'admin.message': { key: 'adminMessage', icon: 'mail', fallback: 'venue' },

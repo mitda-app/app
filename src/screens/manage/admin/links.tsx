@@ -2,46 +2,58 @@ import { useQuery } from 'convex/react';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
-import { Section } from '@/components/form';
+import { sourceText } from '@/components/link-card';
 import { Message } from '@/components/screen-state';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 
-import { LinkRow, LinkSheet, LinksSection } from '../links';
-import { AdminScreen, ListSkeleton, MoreRow, StaggerRow, useShown } from './panes';
+import { AddLinkSheet, LinkSheet, linkTitle } from '../links';
+import { cols, ItemList } from './list';
+import { AdminScreen, ListSkeleton, Thumb, ThumbIcon } from './panes';
 
 /**
- * /manage/admin/links: the links about the city on top (with the row that adds one), then every link of the city as a
- * row that says whose it is and whether it is in Discover. A tap opens the link's settings on a sheet.
+ * /manage/admin/links: every link of the city with its picture, whose it is and whether it is in Discover. "Neu" adds one
+ * about the city itself; a tap opens the link's settings on a sheet.
  */
 export function AdminLinks() {
   // The admin's current region (Account).
   const { slug, city } = useCity();
   const links = useQuery(api.links.adminList, { citySlug: slug });
-  const { shown, rest, more } = useShown(links ?? []);
   const [openId, setOpenId] = useState<string>();
+  const [adding, setAdding] = useState(false);
   const open = links?.find((l) => l._id === openId);
+  const add = { label: t('manage.shell.links.add'), onPress: () => setAdding(true) };
+  const cityName = city?.name ?? DEFAULT_CITY_NAME;
 
   return (
-    <AdminScreen title={t('links.edit.admin')} section="links">
-      <LinksSection citySlug={slug} />
+    <AdminScreen title={t('links.edit.admin')} section="links" broad add={add} line={links?.length ? t('manage.more.links.all', { count: links.length, shown: links.filter((l) => l.inFeed).length }) : undefined}>
       {!links ? (
         <ListSkeleton />
-      ) : links.length === 0 ? (
-        <Message icon="calm-blob" title={t('manage.more.links.emptyTitle')} body={t('links.edit.empty')} />
       ) : (
-        <Section title={t('manage.more.links.all', { count: links.length, shown: links.filter((l) => l.inFeed).length })} footer={t('links.edit.adminHint', { city: city?.name ?? DEFAULT_CITY_NAME })}>
-          {shown.map((l, i) => (
-            <StaggerRow key={l._id} index={i}>
-              <LinkRow link={l} asAdmin about={l.about?.name ?? t('links.edit.city')} onPress={() => setOpenId(l._id)} />
-            </StaggerRow>
-          ))}
-          {/* Only while rows wait: an empty child would still get the section's hairline. */}
-          {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-        </Section>
+        <ItemList
+          columns={cols(['name', 6], ['who', 3], ['about', 3])}
+          filters={[
+            { tag: 'feed', label: t('manage.shell.links.inFeed') },
+            { tag: 'city', label: cityName },
+          ]}
+          footer={t('links.edit.adminHint', { city: cityName })}
+          empty={<Message icon="calm-blob" title={t('manage.more.links.emptyTitle')} body={t('links.edit.empty')} action={add} />}
+          items={links.map((l) => ({
+            key: l._id,
+            lead: (small) => (l.image ? <Thumb image={l.image} kind="place" seed={l._id} small={small} /> : <ThumbIcon icon="link" small={small} />),
+            title: linkTitle(l),
+            line: l.pending ? t('links.edit.reading') : sourceText(l),
+            cells: [l.about?.name ?? t('links.edit.city')],
+            find: l.about?.name,
+            badge: l.inFeed ? { label: t('manage.shell.links.inFeed'), tone: 'live' } : null,
+            tags: [l.inFeed ? 'feed' : '', l.about ? '' : 'city'],
+            onPress: () => setOpenId(l._id),
+          }))}
+        />
       )}
       {open ? <LinkSheet key={open._id} link={open} asAdmin onClose={() => setOpenId(undefined)} /> : null}
+      {adding ? <AddLinkSheet target={{ citySlug: slug }} onClose={() => setAdding(false)} /> : null}
     </AdminScreen>
   );
 }

@@ -117,7 +117,7 @@ export const build = query({
           : [];
       }),
       ...events
-        .filter((e) => fitsAge(e, age) && (!e.placeId || published.has(e.placeId)))
+        .filter((e) => (e.tickets !== 'soldOut' || own.has(e._id)) && fitsAge(e, age) && (!e.placeId || published.has(e.placeId)))
         .filter((e) => own.has(e._id) || !(muted(e.placeId) || (e.seriesId && less?.series.includes(e.seriesId))))
         .map((e): Candidate => {
           const p = e.placeId ? published.get(e.placeId) : undefined;

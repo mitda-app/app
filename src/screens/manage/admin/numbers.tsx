@@ -6,19 +6,23 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { DAY } from '@convex/lib/time';
+import { cardSurface } from '@/components/card';
+import { Chip } from '@/components/chip';
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { StatTile, StatTiles } from '@/components/stat-tile';
+import { Swap } from '@/components/motion';
+import { pageContent } from '@/components/page';
+import { RollingNumber } from '@/components/rolling-number';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, manageLayout, radius, space, touchTarget } from '@/constants/theme';
+import { categoryColors, colors, manageLayout, radius, space, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { formatDay, formatDayMonth } from '@/utils/format';
 
 import { Block, Columns, ListSkeleton, PageSkeleton } from '../page';
-import { AdminScreen } from './panes';
+import { AdminScreen, Thumb, ThumbIcon, useWide } from './panes';
 
 type Overview = FunctionReturnType<typeof api.adminContent.overview>;
 type Pulse = FunctionReturnType<typeof api.pulse.adminStats>;
@@ -52,7 +56,7 @@ function Coverage({ days, onOpen }: { days: Overview['coverage'][number]['days']
           {formatDay(d.from)}
         </ThemedText>
         <View style={{ flex: 1, height: space.sm, borderRadius: radius.xs, backgroundColor: colors.fill, overflow: 'hidden' }}>
-          <View style={{ width: `${(d.count / max) * 100}%`, height: '100%', borderRadius: radius.xs, backgroundColor: thin ? colors.destructive : colors.label }} />
+          <View style={{ width: `${(d.count / max) * 100}%`, height: '100%', borderRadius: radius.xs, backgroundColor: thin ? categoryColors.yellow.strong : colors.label }} />
         </View>
         <ThemedText variant="label" style={[tabular, { minWidth: space.xl, textAlign: 'right' }]}>
           {d.count}
@@ -61,7 +65,7 @@ function Coverage({ days, onOpen }: { days: Overview['coverage'][number]['days']
         <View style={{ flexBasis: '18%', flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
           {thin ? (
             <>
-              <Icon name="warning" size="inline" color={colors.destructive} />
+              <Icon name="warning" size="inline" color={categoryColors.yellow.strong} />
               <ThemedText variant="caption">{t('manage.more.numbers.thin')}</ThemedText>
             </>
           ) : null}
@@ -82,7 +86,8 @@ function thinLine(days: Overview['coverage'][number]['days']) {
  * A dense bar row (one bar per day, 30 of them): too narrow for a number each, so the peak gives the scale and every
  * bar says its value to screen readers. A day with nothing keeps a stub (lower and paler, never colour alone).
  */
-function Bars({ title, values, label, height = manageLayout.bar.height }: { title: string; values: number[]; label: (i: number) => string; height?: number }) {
+function Bars({ title, values, label, marked, height = manageLayout.bar.height }: { title: string; values: number[]; label: (i: number) => string; /** Bars to set off in ink: Friday and Saturday, when people go out. */ marked?: (i: number) => boolean; height?: number }) {
+  const brand = useBrand();
   const max = Math.max(1, ...values);
   return (
     <View style={{ gap: space.xs }}>
@@ -106,7 +111,7 @@ function Bars({ title, values, label, height = manageLayout.bar.height }: { titl
               height: v ? Math.max(space.xs, (v / max) * height) : space.xxs,
               borderTopLeftRadius: radius.xs,
               borderTopRightRadius: radius.xs,
-              backgroundColor: v ? colors.secondaryLabel : colors.fill,
+              backgroundColor: !v ? colors.fill : marked?.(i) ? brand.selected : colors.tertiaryLabel,
             }}
           />
         ))}
@@ -118,9 +123,12 @@ function Bars({ title, values, label, height = manageLayout.bar.height }: { titl
 /** Active and new installs per day, one row each over the same days, with a few dates under them. */
 function Daily({ days }: { days: Pulse['days'] }) {
   const last = days.length - 1;
+  const weekend = (i: number) => [5, 6].includes(new Date(days[i].day).getUTCDay());
   return (
-    <View style={{ padding: space.lg, gap: space.lg }}>
+    <View style={[cardSurface, { padding: space.lg, gap: space.lg }]}>
       <Bars
+        height={manageLayout.bar.height * 1.5}
+        marked={weekend}
         title={t('manage.admin.pulse.active')}
         values={days.map((d) => d.active)}
         label={(i) => t('manage.admin.pulse.dayActive', { day: dayText(days[i].day), count: days[i].active })}
@@ -130,6 +138,7 @@ function Daily({ days }: { days: Pulse['days'] }) {
           title={t('manage.admin.pulse.fresh')}
           values={days.map((d) => d.fresh)}
           height={manageLayout.bar.height / 2}
+          marked={weekend}
           label={(i) => t('manage.admin.pulse.dayFresh', { day: dayText(days[i].day), count: days[i].fresh })}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -225,19 +234,49 @@ function Week({ week, now }: { week: Pulse['weeks'][number]; now: number }) {
   );
 }
 
-/** A headline number's label with what it is compared to: "Heute aktiv · gestern 12". */
-const versus = (label: string, key: 'yesterday' | 'lastWeek' | 'lastMonth', before: number | undefined) =>
-  before === undefined ? label : `${label} · ${t(`manage.more.numbers.${key}`, { n: count(before) })}`;
+type Tile = { icon: keyof typeof icons; value: number; label: string; before?: number; than?: 'yesterday' | 'lastWeek' | 'lastMonth' };
+
+/** The four numbers that matter on one surface, each with its mark and what it was the span before. */
+function Headline({ tiles }: { tiles: readonly Tile[] }) {
+  const wide = useWide();
+  return (
+    <View style={[cardSurface, { flexDirection: 'row', flexWrap: 'wrap' }]}>
+      {tiles.map((x) => (
+        <View key={x.label} accessible style={{ flexGrow: 1, flexBasis: wide ? manageLayout.end : '45%', gap: space.xs, padding: space.lg }}>
+          <Icon name={x.icon} color={colors.secondaryLabel} />
+          <RollingNumber value={x.value} variant="displayMedium">
+            {count(x.value)}
+          </RollingNumber>
+          <ThemedText variant="label">{x.label}</ThemedText>
+          {x.than && x.before !== undefined ? (
+            <ThemedText variant="caption" tone="secondaryLabel" style={tabular}>
+              {t(`manage.more.numbers.${x.than}`, { n: count(x.before) })}
+            </ThemedText>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// One question per view, so no number is a screen of scrolling away.
+const VIEWS = ['people', 'plans', 'programme', 'deals', 'app'] as const;
+const TOP = 10;
+const NUMBER_ICON = { users: 'person', organizers: 'store', places: 'place', publishedEvents: 'calendar', activeDeals: 'deal', plans7d: 'plans' } as const;
+const ACTION_ICON: Partial<Record<string, keyof typeof icons>> = { accounts: 'account', plans: 'plans', votes: 'vote', rounds: 'group', follows: 'following', redemptions: 'deal', visits: 'rate', evenings: 'shuffle', reports: 'flag', push: 'bell', opens: 'eye' };
+const USE_ICON: Partial<Record<string, keyof typeof icons>> = { tabFeed: 'explore', tabMap: 'map', tabSearch: 'search', tabPlans: 'plans', tabAccount: 'account', search: 'search', filter: 'filter', mapPin: 'place', shareItem: 'share', calendar: 'calendar', route: 'directions', surprise: 'shuffle', dealOpen: 'deal', shareStory: 'story', storyOpen: 'story', reviewAsk: 'rate', rateRow: 'rate', feedback: 'feedback' };
+const ASK_ICON: Partial<Record<string, keyof typeof icons>> = { vote: 'vote', deal: 'deal', plan: 'plans', round: 'group', save: 'saved', follow: 'following', less: 'thumbDown', visit: 'rate', push: 'bell', gather: 'mail' };
 
 /**
- * /manage/admin/numbers ("Zahlen"): how it is going (four numbers, each beside the span before it), where the programme
- * is thin (the next 7 days, each leading to its day in Programm), how use moves over time, then the long tail in groups.
+ * /manage/admin/numbers ("Zahlen"), one view per question: how many people and do they come back, what they do with
+ * plans, how full the programme is, what the deals bring, and how the app itself is used.
  */
 export function AdminNumbers() {
   const router = useRouter();
   // The people numbers move with the clock ("online" is the last 15 minutes of it), so theirs ticks; the last answer
   // stays up while the next one loads.
   const [clock, setClock] = useState(() => queryClock());
+  const [view, setView] = useState<(typeof VIEWS)[number]>('people');
   useEffect(() => {
     const id = setInterval(() => setClock(queryClock()), 60_000);
     return () => clearInterval(id);
@@ -253,122 +292,180 @@ export function AdminNumbers() {
   const today = pulse?.days.at(-1);
   const go = (path: string) => () => router.push(path as Href);
 
+  const icon = (name: keyof typeof icons) => <ThumbIcon icon={name} />;
+  const tiles = pulse
+    ? ([
+        { icon: 'live', value: pulse.online, label: t('manage.admin.pulse.tile.online') },
+        { icon: 'person', value: today?.active ?? 0, label: t('manage.admin.pulse.tile.today'), before: pulse.days.at(-2)?.active, than: 'yesterday' },
+        { icon: 'group', value: pulse.weeks.at(-1)?.active ?? 0, label: t('manage.admin.pulse.tile.week'), before: pulse.weeks.at(-2)?.active, than: 'lastWeek' },
+        { icon: 'calendar', value: pulse.months.at(-1)?.active ?? 0, label: t('manage.admin.pulse.tile.month'), before: pulse.months.at(-2)?.active, than: 'lastMonth' },
+      ] as const)
+    : [];
+
   return (
     <AdminScreen title={t('manage.admin.nav.numbers')} section="numbers" broad>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {VIEWS.map((v) => (
+          <Chip key={v} label={t(`manage.more.numbers.view.${v}`)} selected={v === view} onPress={() => setView(v)} />
+        ))}
+      </View>
       {!overview || !pulse ? (
         <PageSkeleton />
       ) : (
-        <>
-          <Block title={t('manage.more.numbers.people')} hint={empty ? t('manage.admin.pulse.empty') : pulse.truncated ? t('manage.admin.pulse.truncated') : undefined}>
-            <StatTiles>
-              <StatTile value={pulse.online} label={t('manage.admin.pulse.tile.online')} />
-              <StatTile value={today?.active ?? 0} label={versus(t('manage.admin.pulse.tile.today'), 'yesterday', pulse.days.at(-2)?.active)} />
-              <StatTile value={pulse.weeks.at(-1)?.active ?? 0} label={versus(t('manage.admin.pulse.tile.week'), 'lastWeek', pulse.weeks.at(-2)?.active)} />
-              <StatTile value={pulse.months.at(-1)?.active ?? 0} label={versus(t('manage.admin.pulse.tile.month'), 'lastMonth', pulse.months.at(-2)?.active)} />
-            </StatTiles>
-          </Block>
-
-          {overview.coverage.map((city) => (
-            <Block key={city.cityId} title={overview.coverage.length > 1 ? `${t('manage.more.numbers.programme')}: ${city.cityName}` : t('manage.more.numbers.programme')} hint={thinLine(city.days)}>
-              <Section footer={t('manage.more.numbers.programmeHint', { count: THIN })}>
-                <Coverage days={city.days} onOpen={(date) => router.push(`/manage/admin/program?day=${date}` as Href)} />
-              </Section>
-            </Block>
-          ))}
-
-          <Columns
-            left={
-              <>
-                {empty ? null : (
-                  <Block title={t('manage.admin.pulse.daily')}>
-                    <Section footer={t('manage.admin.pulse.dailyHint')}>
-                      <Daily days={pulse.days} />
-                    </Section>
+        <Swap id={view} style={{ gap: pageContent.gap }}>
+          {view === 'people' ? (
+            <>
+              <Block title={t('manage.more.numbers.people')} hint={empty ? t('manage.admin.pulse.empty') : pulse.truncated ? t('manage.admin.pulse.truncated') : undefined}>
+                <Headline tiles={tiles} />
+              </Block>
+              {empty ? null : (
+                <>
+                  <Block title={t('manage.admin.pulse.daily')} hint={t('manage.admin.pulse.dailyHint')}>
+                    <Daily days={pulse.days} />
                   </Block>
-                )}
-
-                {empty ? null : (
-                  <Block title={t('manage.admin.pulse.back')}>
-                    <Section footer={t('manage.admin.pulse.backHint')}>
+                  <Block title={t('manage.admin.pulse.back')} hint={t('manage.admin.pulse.backHint')}>
+                    <Section>
                       {/* Newest week first: that is the one being watched. */}
                       {pulse.weeks.toReversed().map((week) => (
                         <Week key={week.from} week={week} now={clock} />
                       ))}
                     </Section>
                   </Block>
-                )}
-
-                {/* Counted on their own, so they show before the first install is: which way plans go out, and what the page does with them. */}
-                <Block title={t('manage.admin.pulse.voting')}>
-                  <Section title={t('manage.admin.pulse.shared')}>
+                </>
+              )}
+            </>
+          ) : view === 'plans' ? (
+            // Counted on their own, so they show before the first install is: which way plans go out, and what the page does with them.
+            <Columns
+              left={
+                <>
+                  <Block title={t('manage.admin.pulse.funnel')} hint={t('manage.admin.pulse.funnelHint')}>
+                    <Section>
+                      {pulse.funnel.map((step, i) => (
+                        <Step key={step.step} step={step} before={pulse.funnel[i - 1]} />
+                      ))}
+                    </Section>
+                  </Block>
+                  <Block title={t('manage.admin.pulse.made')}>
+                    <Section>
+                      {pulse.actions.map((a) => (
+                        <ListRow key={a.key} leading={icon(ACTION_ICON[a.key] ?? 'checked')} title={t(`manage.admin.pulse.action.${a.key}`)} trailing={<Spans week={a.week} month={a.month} />} />
+                      ))}
+                    </Section>
+                  </Block>
+                </>
+              }
+              right={
+                <Block title={t('manage.admin.pulse.shared')}>
+                  <Section>
                     {pulse.shares.map((s) => (
-                      <ListRow key={s.step} title={t(`manage.admin.pulse.share.${s.step}`)} trailing={<Spans week={s.week} month={s.month} />} />
-                    ))}
-                  </Section>
-                  <Section title={t('manage.admin.pulse.funnel')} footer={t('manage.admin.pulse.funnelHint')}>
-                    {pulse.funnel.map((step, i) => (
-                      <Step key={step.step} step={step} before={pulse.funnel[i - 1]} />
+                      <ListRow key={s.step} leading={icon(s.step === 'planImage' ? 'image' : 'link')} title={t(`manage.admin.pulse.share.${s.step}`)} trailing={<Spans week={s.week} month={s.month} />} />
                     ))}
                   </Section>
                 </Block>
-
-                <Block title={t('manage.admin.pulse.doing')}>
-                  <Section title={t('manage.admin.pulse.made')}>
-                    {pulse.actions.map((a) => (
-                      <ListRow key={a.key} title={t(`manage.admin.pulse.action.${a.key}`)} trailing={<Spans week={a.week} month={a.month} />} />
-                    ))}
+              }
+            />
+          ) : view === 'programme' ? (
+            <>
+              {overview.coverage.map((city) => (
+                <Block key={city.cityId} title={overview.coverage.length > 1 ? `${t('manage.more.numbers.programme')}: ${city.cityName}` : t('manage.more.numbers.programme')} hint={thinLine(city.days)}>
+                  <Section footer={t('manage.more.numbers.programmeHint', { count: THIN })}>
+                    <Coverage days={city.days} onOpen={(date) => router.push(`/manage/admin/program?day=${date}` as Href)} />
                   </Section>
-                  <Section title={t('manage.admin.pulse.used')} footer={t('manage.admin.pulse.usedHint')}>
-                    {pulse.uses.map((u) => (
-                      <ListRow key={u.step} title={t(`manage.admin.pulse.use.${u.step}`)} trailing={<Spans week={u.week} month={u.month} />} />
-                    ))}
-                  </Section>
+                </Block>
+              ))}
+              <Block title={t('manage.admin.numbers')}>
+                <Section>
+                  {(Object.keys(NUMBER_ICON) as (keyof typeof NUMBER_ICON)[]).map((key) => (
+                    <ListRow key={key} leading={icon(NUMBER_ICON[key])} title={t(`manage.admin.number.${key}`)} trailing={<Count value={overview.numbers[key]} />} />
+                  ))}
+                </Section>
+              </Block>
+            </>
+          ) : view === 'deals' ? (
+            <Block title={t('manage.admin.redemptions')} hint={stats?.truncated ? t('manage.admin.truncated') : undefined}>
+              {stats ? (
+                <Section>
+                  <ListRow leading={icon('deal')} title={t('manage.admin.red.week')} trailing={<Count value={stats.total.week} />} />
+                  <ListRow leading={icon('calendar')} title={t('manage.admin.red.month')} trailing={<Count value={stats.total.month} />} />
+                  <ListRow leading={icon('group')} title={t('manage.admin.red.guestsMonth')} trailing={<Count value={stats.total.guestsMonth} />} />
+                </Section>
+              ) : (
+                <ListSkeleton rows={3} />
+              )}
+              {stats && stats.organizers.length > 0 ? (
+                <Section title={t('manage.more.numbers.topVenues')}>
+                  {stats.organizers.slice(0, TOP).map((o) => (
+                    <ListRow
+                      key={o.organizerId ?? 'none'}
+                      leading={<Thumb image={null} kind="place" seed={o.organizerId ?? ''} />}
+                      title={o.name ?? t('manage.admin.noVenue')}
+                      trailing={<Spans week={o.week} month={o.month} />}
+                      onPress={o.organizerId ? go(`/manage/admin/organizer/${o.organizerId}`) : undefined}
+                    />
+                  ))}
+                </Section>
+              ) : null}
+            </Block>
+          ) : (
+            <Columns
+              left={
+                <>
+                  <Block title={t('manage.admin.pulse.used')} hint={t('manage.admin.pulse.usedHint')}>
+                    <Section>
+                      {pulse.uses.map((u) => (
+                        <ListRow key={u.step} leading={icon(USE_ICON[u.step] ?? 'phone')} title={t(`manage.admin.pulse.use.${u.step}`)} trailing={<Spans week={u.week} month={u.month} />} />
+                      ))}
+                    </Section>
+                  </Block>
                   {/* The sign-in sheet per reason: shown, a way in tapped, an account out of it. Then the first start's poster. */}
-                  <Section title={t('manage.admin.pulse.asks')} footer={t('manage.admin.pulse.asksHint')}>
-                    {pulse.asks.map((a) => (
+                  <Block title={t('manage.admin.pulse.asks')} hint={t('manage.admin.pulse.asksHint')}>
+                    <Section>
+                      {pulse.asks.map((a) => (
+                        <ListRow
+                          key={a.trigger}
+                          leading={icon(ASK_ICON[a.trigger] ?? 'account')}
+                          title={t(`manage.admin.pulse.ask.${a.trigger}`)}
+                          trailing={
+                            <Figures
+                              label={t('manage.admin.pulse.askFigures', { shown: a.shown, go: a.go, account: a.account })}
+                              items={[
+                                { value: count(a.shown), caption: t('manage.admin.pulse.askShown') },
+                                { value: count(a.go), caption: t('manage.admin.pulse.askGo') },
+                                { value: count(a.account), caption: t('manage.admin.pulse.askAccount') },
+                              ]}
+                            />
+                          }
+                        />
+                      ))}
                       <ListRow
-                        key={a.trigger}
-                        title={t(`manage.admin.pulse.ask.${a.trigger}`)}
+                        leading={icon('thanks')}
+                        title={t('manage.admin.pulse.first')}
                         trailing={
                           <Figures
-                            label={t('manage.admin.pulse.askFigures', { shown: a.shown, go: a.go, account: a.account })}
+                            label={t('manage.admin.pulse.firstFigures', { shown: pulse.first.shown, picked: pulse.first.picked })}
                             items={[
-                              { value: count(a.shown), caption: t('manage.admin.pulse.askShown') },
-                              { value: count(a.go), caption: t('manage.admin.pulse.askGo') },
-                              { value: count(a.account), caption: t('manage.admin.pulse.askAccount') },
+                              { value: count(pulse.first.shown), caption: t('manage.admin.pulse.askShown') },
+                              { value: count(pulse.first.picked), caption: t('manage.admin.pulse.firstPicked') },
                             ]}
                           />
                         }
                       />
-                    ))}
-                    <ListRow
-                      title={t('manage.admin.pulse.first')}
-                      trailing={
-                        <Figures
-                          label={t('manage.admin.pulse.firstFigures', { shown: pulse.first.shown, picked: pulse.first.picked })}
-                          items={[
-                            { value: count(pulse.first.shown), caption: t('manage.admin.pulse.askShown') },
-                            { value: count(pulse.first.picked), caption: t('manage.admin.pulse.firstPicked') },
-                          ]}
-                        />
-                      }
-                    />
-                  </Section>
-                </Block>
-              </>
-            }
-            right={
-              <>
-                {empty ? null : (
+                    </Section>
+                  </Block>
+                </>
+              }
+              right={
+                empty ? null : (
                   <Block title={t('manage.admin.pulse.where')} hint={t('manage.admin.pulse.whereHint')}>
                     <Section title={t('manage.more.numbers.devices')}>
-                      <ListRow title={t('manage.admin.pulse.tile.installs')} trailing={<Count value={pulse.installs} />} />
-                      <ListRow title={t('manage.admin.pulse.tile.account')} trailing={<Count value={today?.account ?? 0} />} />
-                      <ListRow title={t('manage.admin.pulse.tile.guest')} trailing={<Count value={today ? Math.max(0, today.active - today.account) : 0} />} />
+                      <ListRow leading={icon('phone')} title={t('manage.admin.pulse.tile.installs')} trailing={<Count value={pulse.installs} />} />
+                      <ListRow leading={icon('account')} title={t('manage.admin.pulse.tile.account')} trailing={<Count value={today?.account ?? 0} />} />
+                      <ListRow leading={icon('person')} title={t('manage.admin.pulse.tile.guest')} trailing={<Count value={today ? Math.max(0, today.active - today.account) : 0} />} />
                     </Section>
                     <Section title={t('manage.admin.pulse.platforms')}>
                       {(['ios', 'android', 'web'] as const).map((key) => (
-                        <ListRow key={key} title={t(`manage.admin.pulse.platform.${key}`)} trailing={<Count value={pulse.platforms[key]} />} />
+                        <ListRow key={key} leading={icon(key === 'web' ? 'language' : 'phone')} title={t(`manage.admin.pulse.platform.${key}`)} trailing={<Count value={pulse.platforms[key]} />} />
                       ))}
                     </Section>
                     {pulse.versions.length > 0 ? (
@@ -381,48 +478,16 @@ export function AdminNumbers() {
                     {pulse.cities.length > 1 ? (
                       <Section title={t('manage.admin.pulse.cities')}>
                         {pulse.cities.map((c) => (
-                          <ListRow key={c.slug} title={c.name} trailing={<Count value={c.count} />} />
+                          <ListRow key={c.slug} leading={icon('place')} title={c.name} trailing={<Count value={c.count} />} />
                         ))}
                       </Section>
                     ) : null}
                   </Block>
-                )}
-
-                <Block title={t('manage.admin.numbers')}>
-                  <Section>
-                    {(['users', 'organizers', 'places', 'publishedEvents', 'activeDeals', 'plans7d'] as const).map((key) => (
-                      <ListRow key={key} title={t(`manage.admin.number.${key}`)} trailing={<Count value={overview.numbers[key]} />} />
-                    ))}
-                  </Section>
-                </Block>
-
-                <Block title={t('manage.admin.redemptions')} hint={stats?.truncated ? t('manage.admin.truncated') : undefined}>
-                  {stats ? (
-                    <Section>
-                      <ListRow title={t('manage.admin.red.week')} trailing={<Count value={stats.total.week} />} />
-                      <ListRow title={t('manage.admin.red.month')} trailing={<Count value={stats.total.month} />} />
-                      <ListRow title={t('manage.admin.red.guestsMonth')} trailing={<Count value={stats.total.guestsMonth} />} />
-                    </Section>
-                  ) : (
-                    <ListSkeleton rows={3} thumb={false} />
-                  )}
-                  {stats && stats.organizers.length > 0 ? (
-                    <Section title={t('manage.more.numbers.topVenues')}>
-                      {stats.organizers.slice(0, 5).map((o) => (
-                        <ListRow
-                          key={o.organizerId ?? 'none'}
-                          title={o.name ?? t('manage.admin.noVenue')}
-                          trailing={<Spans week={o.week} month={o.month} />}
-                          onPress={o.organizerId ? go(`/manage/admin/organizer/${o.organizerId}`) : undefined}
-                        />
-                      ))}
-                    </Section>
-                  ) : null}
-                </Block>
-              </>
-            }
-          />
-        </>
+                )
+              }
+            />
+          )}
+        </Swap>
       )}
     </AdminScreen>
   );

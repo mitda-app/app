@@ -21,14 +21,14 @@ test('readPage: code reads iCal and JSON-LD without the model', async () => {
 test('readPage: an unchanged page with the same brief is not sent to the model', async () => {
   const html = '<p>Sa 5. Dezember 22 Uhr Karaoke</p>';
   // The hash is the reader's version, the brief and the text: changing its shape would read every page once more.
-  const hash = createHash('sha256').update(`v7:EDITORS' NOTES about this page (from us, follow them):\nnur Partys${pageText(html)}`).digest('hex');
+  const hash = createHash('sha256').update(`v8:EDITORS' NOTES about this page (from us, follow them):\nnur Partys${pageText(html)}`).digest('hex');
   const r = await readPage(html, 'https://bar.example/', { today, notes: 'nur Partys', last: hash });
   assert.deepEqual([r.reader, r.unchanged, r.facts, r.hash], ['llm', true, [], hash]);
 });
 
 test('readPage: only the memory of its own source has a page read again', async () => {
   const html = '<p>Sa 5. Dezember 22 Uhr Karaoke</p>';
-  const hash = (own: string) => createHash('sha256').update(`v7:${own}${pageText(html)}`).digest('hex');
+  const hash = (own: string) => createHash('sha256').update(`v8:${own}${pageText(html)}`).digest('hex');
   const read = (key: string, last: string) => readPage(html, 'https://bar.example/', { today, last, memory: { rules: 'RULES', seen: 'SEEN', key } });
   assert.equal((await read('', hash(''))).unchanged, true); // rules for everywhere: the hash of a page without any
   assert.equal((await read('- Hier.', hash('- Hier.'))).unchanged, true);

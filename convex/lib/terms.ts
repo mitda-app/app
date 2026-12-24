@@ -124,5 +124,10 @@ export function longDate(ms: number, lang: Lang) {
   const { y, m, d } = wallClock(ms, CITY_TZ);
   return `${d}${lang === 'de' ? '.' : ''} ${MONTHS[lang][m - 1]} ${y}`;
 }
+/** ", Lena": the first name at the end of a headline, or nothing. */
+export const comma = (name: unknown) => {
+  const first = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';
+  return first ? `, ${first}` : '';
+};
 /** A version as people read it; the first ones know only their month: "Dezember 2026". */
 export const versionDate = (version: string, lang: Lang) => (version.length > 7 ? longDate(startOf(version), lang) : longDate(startOf(version), lang).replace(/^\S+ /, ''));

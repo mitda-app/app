@@ -24,7 +24,7 @@ const SNOOZE = 14 * DAY;
 // Below this window height the strip would take too much of the page (a laptop with a short browser, a phone in landscape).
 const SHORT = 560;
 // Pages with their own way to the app or no room for one: vote page offer, /get, sign-in, setup, the site, the dashboard, redeeming.
-const QUIET = /^\/(v|get|welcome|setup|auth|hello|about|partners|for-places|for-organizers|for-brands|claim|waitlist|banned|blocked|terms-due|manage|redeem|legal|nudge|age|confirm)(\/|$)|^\/@/;
+const QUIET = /^\/(v|get|welcome|setup|auth|hello|about|partners|for-places|for-organizers|for-brands|help|press|claim|waitlist|banned|blocked|terms-due|manage|redeem|legal|nudge|age|confirm)(\/|$)|^\/@/;
 
 // Every scaffold on the stack mounts its own strip (the screens under the top one stay mounted): closing one closes all.
 let closed = false;

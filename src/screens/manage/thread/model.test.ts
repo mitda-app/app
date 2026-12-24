@@ -62,7 +62,7 @@ test('an attached item opens the right form on each side', () => {
   assert.equal(aboutPath({ kind: 'place', id: 'p1' }, { admin: true }), '/manage/admin/place/p1');
   assert.equal(aboutPath({ kind: 'series', id: 's1' }, { admin: true, org: 'o1' }), '/manage/o1/series/s1');
   assert.equal(aboutPath({ kind: 'deal', id: 'd1' }, { admin: true }), null);
-  assert.equal(aboutPath({ kind: 'request', id: 'r1' }, { admin: true }), '/manage/admin');
+  assert.equal(aboutPath({ kind: 'request', id: 'r1' }, { admin: true }), '/manage/admin/inbox');
 });
 
 test('runs: one person in a row, close together; system lines and mail alone', async () => {

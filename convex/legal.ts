@@ -11,7 +11,7 @@ import { mailOf } from './lib/address';
 import { checkAnnouncement, sourceOf } from './lib/announce';
 import { env } from './lib/env';
 import { newestText, publishedOf } from './lib/legal';
-import { GIST_SCHEMA, gistProblem, gistPrompt, readGist, type Gist } from './lib/legalGist';
+import { GIST_SCHEMA, gistProblem, gistPrompt, newsOf, readGist, type Gist } from './lib/legalGist';
 import { accountTermsMail, termsMail } from './lib/mail';
 import { langOf, notifyUser, pushTo, type Lang } from './lib/notify';
 import { mailTo } from './lib/send';
@@ -39,12 +39,12 @@ export const page = query({
   },
 });
 
-/** The newest version without its text: what the app asks consent to. */
+/** The newest version without its text: what the app asks consent to. `since`: the version the reader agreed to, so everything they missed is named. */
 export const newest = query({
-  args: { doc: legalDoc },
-  handler: async (ctx, { doc }) => {
-    const { version, de, en, sections } = await newestText(ctx, doc);
-    return { version, de, en, sections };
+  args: { doc: legalDoc, since: v.optional(v.string()) },
+  handler: async (ctx, { doc, since }) => {
+    const all = await publishedOf(ctx, doc);
+    return newsOf(all, since ?? all[1]?.version);
   },
 });
 
@@ -214,22 +214,25 @@ export const publish = mutation({
 
 type Venue = Doc<'organizers'>;
 
-/** The venue's owners with the language each reads. */
+/** The venue's owners with their name and the language each reads. */
 async function ownersOf(ctx: QueryCtx, organizerId: Id<'organizers'>) {
   const members = await ctx.db
     .query('memberships')
     .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
     .take(200); // a team's cap (lib/team.ts)
-  return Promise.all(members.filter((m) => m.role === 'owner').map(async ({ userId }) => ({ userId, lang: langOf((await ctx.db.get(userId))?.lang) })));
+  return Promise.all(members.filter((m) => m.role === 'owner').map(async ({ userId }) => {
+    const u = await ctx.db.get(userId);
+    return { userId, name: u?.name, lang: langOf(u?.lang) };
+  }));
 }
 
 /** Mails the owners who have an address; how many went. The whole text goes along: what the mail says must stay with them (P2B regulation, "durable medium"). */
-async function mailOwners(ctx: MutationCtx, o: Venue, news: { version: string; de: string; en: string; text: string }, from: number, soon: boolean) {
+async function mailOwners(ctx: MutationCtx, o: Venue, news: ReturnType<typeof newsOf>, text: string, from: number, soon: boolean) {
   let sent = 0;
-  for (const { userId, lang } of await ownersOf(ctx, o._id)) {
+  for (const { userId, name, lang } of await ownersOf(ctx, o._id)) {
     const email = await mailOf(ctx, userId);
     if (!email) continue;
-    const { subject, mail } = termsMail({ venue: o.name, changed: news[lang], from, url: `${env.SITE_URL}/manage/${o._id}/terms`, text: news.text, soon }, lang);
+    const { subject, mail } = termsMail({ name, venue: o.name, changed: news[lang], kept: news.kept[lang], from, url: `${env.SITE_URL}/manage/${o._id}/terms`, text, soon }, lang);
     await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { who: o._id, version: news.version } });
     sent += 1;
   }
@@ -246,7 +249,8 @@ export const tell = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now();
-    const news = await newestText(ctx, 'partners');
+    const all = await publishedOf(ctx, 'partners');
+    const news = all[0];
     let mails = 0;
     for (const o of await partnersOf(ctx)) {
       // At the gate already (an older change): it reads the newest there.
@@ -266,7 +270,7 @@ export const tell = internalMutation({
         await ctx.db.patch(o._id, { termsNotice: { ...n, warned: true } });
         await push('terms.soon', (lang) => longDate(from, lang));
       }
-      if (!n.bounced && (soon || (mails < MAILS && !n.mails.length))) mails += await mailOwners(ctx, o, news, from, soon);
+      if (!n.bounced && (soon || (mails < MAILS && !n.mails.length))) mails += await mailOwners(ctx, o, newsOf(all, o.terms.version), news.text, from, soon);
     }
     return null;
   },
@@ -282,34 +286,34 @@ export const tellAccounts = internalMutation({
   returns: v.null(),
   handler: async (ctx, { cursor, mails = 0 }) => {
     const now = Date.now();
-    const news = await newestText(ctx, 'terms');
+    const all = await publishedOf(ctx, 'terms');
+    const news = all[0];
     if (news.version === FIRST.version) return null; // nothing ever changed
     const page = await ctx.db.query('users').paginate({ cursor: cursor ?? null, numItems: ACCOUNTS });
-    const fresh: Id<'users'>[] = [];
-    for (const u of page.page) {
+        for (const u of page.page) {
       if (u.bannedAt || partnerState(asParty(u), news.version, now) === 'yes' || termsBlock(asParty(u), now)) continue;
       const known = u.termsNotice?.version === news.version ? u.termsNotice : undefined;
       if (!known) {
         await ctx.db.patch(u._id, { termsNotice: { version: news.version, since: now, mails: [] } });
-        fresh.push(u._id);
+        await pushTo(ctx, [u._id], 'account.terms', { name: u.name }, '/terms-update');
         continue;
       }
       const from = appliesFrom(news.version, known.at ?? now);
       const soon = known.at !== undefined && !known.warned && from - now <= WARN;
       if (soon) {
         await ctx.db.patch(u._id, { termsNotice: { ...known, warned: true } });
-        await pushTo(ctx, [u._id], 'account.termsSoon', { from }, '/terms-update');
+        await pushTo(ctx, [u._id], 'account.termsSoon', { from, name: u.name }, '/terms-update');
       }
       const unseen = known.at === undefined && !known.mails.length && now - (known.since ?? 0) >= MAIL_AFTER;
       if (mails >= MAILS || known.bounced || !(unseen || (soon && known.how === 'mail'))) continue;
       const email = await mailOf(ctx, u._id);
       if (!email) continue;
       const lang = langOf(u.lang);
-      const { subject, mail } = accountTermsMail({ changed: news[lang], from, url: `${env.SITE_URL}/terms-update`, text: news.text, soon }, lang);
+      const told = newsOf(all, u.terms?.version);
+      const { subject, mail } = accountTermsMail({ name: u.name, changed: told[lang], kept: told.kept[lang], from, url: `${env.SITE_URL}/terms-update`, text: news.text, soon }, lang);
       await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { who: u._id, version: news.version } });
       mails += 1;
     }
-    await pushTo(ctx, fresh, 'account.terms', {}, '/terms-update');
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.legal.tellAccounts, { cursor: page.continueCursor, mails });
     return null;
   },

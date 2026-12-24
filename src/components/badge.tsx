@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { View } from 'react-native';
 
 import { OnSoft, ThemedText } from '@/components/themed-text';
-import { categoryColors, colors, onSoft, radius, space, type CategoryFamily } from '@/constants/theme';
+import { categoryColors, colors, lightColors, onSoft, radius, space, type CategoryFamily, type Light } from '@/constants/theme';
 
 /**
  * Small factual tag (price, age, category). Not interactive.
@@ -10,8 +10,9 @@ import { categoryColors, colors, onSoft, radius, space, type CategoryFamily } fr
  * @not Anything pressable or a filter (`Chip`). A sticker on a picture (`ProofSticker`). A deal (`DealHem`, `DealMark`). A live signal ("Heute was los"): it takes a line that is already there, never a new badge.
  * @limit Not interactive. `family`: a state that should be seen at a glance in a list of the dashboard (live, waiting, sent back) takes one of the category colours, soft with ink on it; the word still says it. On a title block's soft colour it takes the translucent ink fill by itself (`OnSoft`).
  */
-export function Badge({ label, muted, family }: { label: string; muted?: boolean; family?: CategoryFamily }) {
+export function Badge({ label, muted, family, light }: { label: string; muted?: boolean; family?: CategoryFamily; /** The state as a traffic light, like the tile beside it (`ThumbIcon`): the admin's lists. */ light?: Light }) {
   const soft = useContext(OnSoft);
+  const bg = light ? lightColors[light] : family ? categoryColors[family].soft : undefined;
   return (
     <View
       style={{
@@ -19,13 +20,13 @@ export function Badge({ label, muted, family }: { label: string; muted?: boolean
         borderCurve: 'continuous',
         paddingHorizontal: space.sm,
         paddingVertical: space.xxs,
-        backgroundColor: family ? categoryColors[family].soft : muted ? 'transparent' : soft ? onSoft.fill : colors.fill,
-        borderWidth: muted && !family ? 1 : 0,
+        backgroundColor: bg ?? (muted ? 'transparent' : soft ? onSoft.fill : colors.fill),
+        borderWidth: muted && !bg ? 1 : 0,
         borderColor: soft ? onSoft.fill : colors.separator,
       }}>
       {/* On a fixed soft colour the words are ink in light and dark. */}
-      <OnSoft.Provider value={family ? true : soft}>
-        <ThemedText variant="caption" tone={muted && !family ? 'secondaryLabel' : 'label'}>
+      <OnSoft.Provider value={bg ? true : soft}>
+        <ThemedText variant="caption" tone={muted && !bg ? 'secondaryLabel' : 'label'}>
           {label}
         </ThemedText>
       </OnSoft.Provider>

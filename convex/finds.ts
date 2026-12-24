@@ -1227,7 +1227,7 @@ export const saveSource = mutation({
     };
     // Another address is another page: what was read before says nothing about it.
     const id = old
-      ? (await ctx.db.patch(old._id, { ...doc, ...(old.url !== url && { hash: undefined, fails: 0, error: undefined }) }), old._id)
+      ? (await ctx.db.patch(old._id, { ...doc, ...(old.url !== url && { hash: undefined, nextAt: undefined, fails: 0, error: undefined }) }), old._id)
       : await ctx.db.insert('sources', { ...doc, cityId, kind, auto: false, fails: 0 });
     // A link that no longer worked, replaced by hand: what a repair would have to find.
     if (old?.url && url && old.url !== url && old.fails > 0) await note(ctx, { task: 'repair', by: user._id, title: doc.name, fields: [{ field: 'url', was: old.url, now: url }], sourceId: id });

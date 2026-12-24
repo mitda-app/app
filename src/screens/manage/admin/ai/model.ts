@@ -16,10 +16,8 @@ export const TASK_ICON = {
   duplicates: 'same', categories: 'deal', places: 'place', photos: 'story', hours: 'time',
   draft: 'edit', post: 'share', guides: 'list', translate: 'translate', legal: 'terms', gate: 'shield', moderation: 'approachable', audience: 'group', rules: 'student',
 } as const satisfies Record<(typeof GROUPS)[Group][number], keyof typeof icons>;
-export const GROUP_COLOR = { read: 'violet', sort: 'green', write: 'blue', guard: 'orange' } as const satisfies Record<Group, string>;
 export type Known = keyof typeof TASK_ICON;
 export const isKnown = (task: string): task is Known => Object.hasOwn(TASK_ICON, task);
-export const groupOf = (task: string) => (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly string[]).includes(task));
 
 /** What a rule is mostly about, as its icon among the rules of one source. */
 const FIELD_ICON = {

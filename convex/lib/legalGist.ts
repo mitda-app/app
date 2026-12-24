@@ -1,6 +1,6 @@
 // "Kurz gesagt" on top of every legal text, in our words (docs/tech/LEGAL.md "Kurz gesagt"): what the model is told when a
 // text changes, and the check of its answer. An admin reads it before it goes online. Pure: node:test and the app load it.
-import { SUMMARY_MAX, type LegalDoc } from './terms.ts';
+import { FIRST, SUMMARY_MAX, type LegalDoc, type LegalVersion } from './terms.ts';
 
 /** `gistDe`, `gistEn`: one point a line, "Title: sentence". */
 export type Gist = { gistDe: string; gistEn: string };
@@ -16,6 +16,28 @@ export const pointsOf = (gist: string) =>
       const at = l.indexOf(': ');
       return at < 0 ? { title: l, text: undefined } : { title: l.slice(0, at), text: l.slice(at + 2).trim() };
     });
+
+const KEPT_MAX = 3;
+/**
+ * The newest version as told to someone who agreed to `since` (unset: the first). `de`, `en`: what changed, a line per
+ * version they missed, oldest first. `kept`: the points of "Kurz gesagt" that stand word for word in both, what their
+ * version said and the newest still says. `all`: every version, newest first.
+ */
+export function newsOf(all: (LegalVersion & Gist)[], since: string = FIRST.version) {
+  const missed = all.filter((v) => v.version > since).reverse();
+  const told = missed.length ? missed : [all[0]];
+  const had = all.find((v) => v.version <= since);
+  const lines = (gist: string) => gist.split('\n').map((l) => l.trim()).filter(Boolean);
+  const [de, en, oldDe, oldEn] = [all[0].gistDe, all[0].gistEn, had?.gistDe ?? '', had?.gistEn ?? ''].map(lines);
+  const same = de.flatMap((l, i) => (oldDe.includes(l) && oldEn.includes(en[i]) ? [i] : [])).slice(0, KEPT_MAX);
+  return {
+    version: all[0].version,
+    de: told.map((v) => v.de).join('\n'),
+    en: told.map((v) => v.en).join('\n'),
+    sections: [...new Set(told.flatMap((v) => v.sections))],
+    kept: { de: same.map((i) => de[i]), en: same.map((i) => en[i]) },
+  };
+}
 
 /** The gists of the first versions. Each line must hold against its text (lib/legalTexts.ts). */
 export const FIRST_GISTS: Record<LegalDoc, Gist> = {

@@ -40,6 +40,8 @@ const app = defineApp({
     // Mail replies into conversations (docs/tech/ADMIN.md "Setup after deploy"); unset = mails say "answer in the app".
     RESEND_WEBHOOK_SECRET: v.optional(v.string()), // whsec_… of the Resend webhook for email.received
     REPLY_DOMAIN: v.optional(v.string()), // receiving domain, e.g. reply.mitda.de
+    SENTRY_DSN: v.optional(v.string()), // our GlitchTip project: the backend's own errors (docs/tech/ERRORS.md "The backend")
+    CONVEX_LOG_KEY: v.optional(v.string()), // the backend's admin key, only to read its function log
     FEES_ANNOUNCED_AT: v.optional(v.string()), // ms since epoch: venues accepted after it are no founding partners (docs/PRODUCT.md §12.1); unset = not announced
   },
 });

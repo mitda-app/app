@@ -23,6 +23,16 @@ export function matches(query: string, fields: (string | undefined)[]) {
   return wordsOf(query).every((word) => holds(hay, word));
 }
 
+const MAX_MISS = 40;
+/**
+ * A search without a result as it may be kept (convex/search.ts `missed`): short words in lower case. Null for what is
+ * no search for a thing: a fragment, a pasted text, a link, a mail address, a number.
+ */
+export function missOf(raw: string) {
+  const text = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  return text.length < 3 || text.length > MAX_MISS || /[@/\\<>]|\d{5}|www\./.test(text) || !/\p{L}{3}/u.test(text) ? null : text;
+}
+
 /** One typo apart at most: a letter missing, extra or wrong, or two neighbours swapped. */
 export function near(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1) return false;

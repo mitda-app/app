@@ -1,23 +1,25 @@
 // What the legal texts promise, as sheets (docs/tech/LEGAL.md): consent to changed Nutzungsbedingungen and "Meine Daten".
 import { useMutation, useQuery } from 'convex/react';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
-import { appliesFrom, asParty, longDate, termsDue, termsFrom, WARN } from '@convex/lib/terms';
+import { appliesFrom, asParty, comma, FIRST, longDate, termsDue, termsFrom, WARN } from '@convex/lib/terms';
+import { LiveBlob } from '@/components/blob';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
 import { pageContent } from '@/components/page';
-import { Message } from '@/components/screen-state';
 import { useHeldOpen } from '@/components/setup-gate';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
+import { TermsDates, TermsNew, TermsPoints } from '@/components/terms-news';
+import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
-import { space } from '@/constants/theme';
+import { iconSize, space } from '@/constants/theme';
 import { useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
@@ -43,7 +45,7 @@ export function useTermsDue() {
 
 // Where the gate lets go on: reading the texts, the ways out, signing in, what other screens hold open, a team's own
 // work, a deal already secured, and pages that work without an account anyway.
-const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|claim|waitlist)(\/|$)/;
+const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|help|press|claim|waitlist)(\/|$)/;
 
 /**
  * Changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"). While the notice period runs it opens the
@@ -85,51 +87,82 @@ export function TermsAsk() {
 
 const lang = () => (i18n.locale === 'en' ? 'en' : 'de');
 
-/** "Zustimmen" to the newest version, on the sheet and at the gate. */
+/** "Zustimmen" to the newest version, on the sheet and at the gate; `newest`: told since the version they agreed to. */
 function useAccept() {
   const accept = useMutation(api.users.acceptTerms);
+  const me = useMe();
   // Asked for by itself: the sheet can be the first thing on screen, before the account is known.
-  const newest = useQuery(api.legal.newest, { doc: 'terms' });
+  const newest = useQuery(api.legal.newest, me === undefined ? 'skip' : { doc: 'terms', since: me ? (me.terms?.version ?? FIRST.version) : undefined });
   const { busy, error, run } = useRun();
-  return { newest, error, button: { label: t('privacy.terms.accept'), busy, disabled: !newest }, agree: () => run(() => accept({ version: newest!.version }), t('privacy.terms.done')) };
+  const name = comma(me?.name);
+  return {
+    newest,
+    name,
+    error,
+    button: { label: t('privacy.terms.accept'), busy, disabled: !newest },
+    agree: () => run(() => accept({ version: newest!.version }), t('privacy.terms.done', { name }), { hand: true }),
+  };
 }
 
-/** "Neue Nutzungsbedingungen": what changed, until when to agree and what happens otherwise; the text one tap away, one button. */
+/** The notice (docs/tech/LEGAL.md "The notices"): what is new, what stays, until when and what happens otherwise, one button. In the last week it says so. */
 export function TermsSheet() {
   const close = useGoBack();
   const due = useTermsDue();
   const now = useNow();
-  const { newest, error, button, agree } = useAccept();
+  const { newest, name, error, button, agree } = useAccept();
   const seen = useMutation(api.legal.seenByMe);
   // Read here first: the 30 days start now (convex/legal.ts).
   const fresh = due && due.from === null ? due.version : null;
   useEffect(() => {
     if (fresh) seen({ version: fresh }).catch(() => {});
   }, [fresh, seen]);
+  // The yes empties `due` and `newest` while the sheet is still on its way out: it keeps what it showed.
+  const [held, setHeld] = useState<{ news: NonNullable<typeof newest>; from: number | null }>();
+  if (due && newest && (held?.news !== newest || held.from !== due.from)) setHeld({ news: newest, from: due.from });
+  const news = held?.news ?? newest;
+  const from = news && (held?.from ?? appliesFrom(news.version, now));
+  const last = held?.from != null && held.from - now <= WARN;
   return (
     <Sheet
-      title={t('privacy.terms.title')}
-      body={due ? t('privacy.terms.body', { changed: due[lang()], date: longDate(due.from ?? appliesFrom(due.version, now), lang()) }) : newest?.[lang()]}
+      title={t(last ? 'privacy.terms.lastTitle' : 'privacy.terms.title', { name })}
+      body={last ? t('privacy.terms.lastBody', { date: longDate(held.from!, lang()) }) : t('privacy.terms.body')}
       status={{ text: error, error: true }}
       actions={
         <>
           <Button {...button} onPress={async () => (await agree()) && close()} />
           <LegalNote note="userTerms" />
         </>
-      }
-    />
+      }>
+      {news && from ? (
+        <>
+          <TermsNew label={t('privacy.terms.new')} changed={news[lang()]} href={'/legal/terms' as Href} />
+          <TermsPoints title={t('legal.stays')} lines={news.kept[lang()]} titles />
+          <TermsDates from={from} last={last} agree={t('privacy.terms.agree')} without={t('privacy.terms.without')} />
+        </>
+      ) : null}
+    </Sheet>
   );
 }
 
 /** /terms-due: the notice period is over without a yes, so the account pauses. Agree, or one of the ways out; `TermsAsk` holds it open and closes it. */
 export function TermsDueScreen() {
   useHeldOpen();
-  const { newest, error, button, agree } = useAccept();
+  const { newest, name, error, button, agree } = useAccept();
   return (
     <ThemedView style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[pageContent, { flexGrow: 1, justifyContent: 'center' }]}>
-          <Message icon="treasure-map" title={t('privacy.terms.dueTitle')} body={t('privacy.terms.dueBody', { changed: newest?.[lang()] ?? '' })} />
+          <View style={{ alignItems: 'center', gap: space.sm }}>
+            {/* Calm, never sad: he keeps the seat, he does not reproach. */}
+            <LiveBlob size={iconSize.illustration} friend="teal" />
+            <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={1} style={{ textAlign: 'center' }}>
+              {t('privacy.terms.dueTitle', { name })}
+            </ThemedText>
+            <ThemedText tone="secondaryLabel" style={{ textAlign: 'center' }}>
+              {t('privacy.terms.dueBody')}
+            </ThemedText>
+          </View>
+          {newest ? <TermsNew label={t('privacy.terms.new')} changed={newest[lang()]} href={'/legal/terms' as Href} /> : null}
           <View style={{ gap: space.sm }}>
             <StatusLine text={error} error />
             <Button {...button} onPress={() => void agree()} />

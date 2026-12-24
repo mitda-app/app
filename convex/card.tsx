@@ -250,6 +250,8 @@ const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
   '/partners': { kicker: 'Für Partner', title: 'Womit sind Sie mitda?', line: 'Mit einem Place, einem Event oder einer Marke.' },
   '/for-organizers': { kicker: 'Für Veranstalter', title: 'Eine entdeckt es. Alle kommen mit.', line: 'Events in mitda eintragen, kostenlos und ohne eigenen Place.' },
   '/for-brands': { kicker: 'Für Marken', title: 'Eine Runde geht auf Sie.', line: 'Ihr Produkt in der Hand ganzer Gruppen, statt im Feed.' },
+  '/help': { kicker: 'Hilfe', title: 'Wo hängt’s?', line: 'Antworten zu Abstimmungen, Deals, Heimweg und Konto.' },
+  '/press': { kicker: 'Presse', title: 'Alles für Ihren Artikel.', line: 'Texte, Fakten, Logos und Bilder zu mitda.' },
   '/get': { kicker: 'Die App', title: 'Hol dir mitda.', line: 'Was heute in Chemnitz geht, auf deinem Handy.' },
 };
 

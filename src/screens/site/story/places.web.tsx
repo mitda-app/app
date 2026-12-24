@@ -12,6 +12,7 @@ import { Band, CONTACT, SiteLink, SitePage } from '../shell';
 import { VenueCost } from '../venue-cost';
 import { VenueSearch } from '../venue-search';
 import { Product, TableTop, vars } from './art';
+import { PlaceLinkBand } from './link.web';
 import { Ending } from './mark.web';
 import { Push, Rows, Why } from './why.web';
 import { art, FEED, Film, Friend, Hero, Line, Marked, Opening, Phone, Questions, shot, Story } from './kit.web';
@@ -322,6 +323,8 @@ export function Places() {
             { key: 'again', ground: categoryColors.blue.soft, art: <Push from={place} text={k('why.push')} /> },
           ]}
         />
+
+        <PlaceLinkBand place={place} />
 
         <section className="cost sheet canvas">
           <Band>

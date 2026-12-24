@@ -129,6 +129,12 @@ The search tab ranks by fit, not by taste (`convex/search.ts`, pure part in `con
 - **Before typing:** "Zuletzt gesucht" (five at most, on the device only, kept once a result was opened, emptied on sign-out) and "Probier mal": a fixed set of words of which `search.ideas` returns those that find something upcoming. The set lives on the server (`IDEAS`); the query answers only a clock on the full hour and that exact set, and nothing else before it reads, so a region shares one cached answer per hour. A word marked `drinks` is never shown to a known under-18.
 - **Limit:** each search scans the region in memory (up to 1000 upcoming events, places, organizers, and the active deals of the region's places). Past that it needs a search index. Deals carry no region: past 1000 active deals overall they are read place by place, until deals get a `cityId`.
 
+### Searches without a result (2026-12-24)
+
+A text searched in the whole region (no category, no town) that finds nothing is counted once it has rested for two seconds: `search.missed` keeps the words and how often per week (`searchMisses`), no person, no device, no time of day. `missOf` drops fragments, numbers, links and addresses. Each text counts once per app session, never while "Nutzung mitzählen" is off, and goes after 13 weeks. Admins read them under Mehr → Nicht gefunden.
+
+**Off** until the flag `searchMisses` is on, and that waits for the privacy text ([LEGAL.md](LEGAL.md#open-before-launch)).
+
 ## Not built yet
 
 | Step | What |

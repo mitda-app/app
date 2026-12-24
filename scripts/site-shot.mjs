@@ -3,11 +3,12 @@
 //   --scale device pixels per CSS pixel (393 × 852 at 3 is an iPhone's 1179 × 2556 screenshot)
 //   The path has no leading slash: Git Bash would turn "/hello" into a Windows path.
 //   --y     scroll the page's scroller to this offset first (sticky and scroll-linked motion show their real state)
+//   --at    scroll to the first element of this CSS selector instead (a section of a long page): --at .bio
 //   --ua    pose as that phone (pages that read the visitor's platform: /hello/testflight)
 //   --click press the first button or link with this text before the shot (a later step of a flow)
 //   --after ms to wait after that click (default 2500; less to catch a transition on its way)
 //   --press press the nth..th controls with this accessible name, one after the other: --press "Zum Plan:0,2;Dein Plan" (an app flow; `;` between names)
-//           a control without an accessible name is found by its exact text (a button's label)
+//           a control without an accessible name is found by a part of its text (a button's label, a row's words)
 //   --full  one tall picture of the whole page (the viewport grows to the page; sticky things sit where they start)
 // One run at a time (a lock in the temp folder): two Chromes at once make Metro answer "Requiring unknown module".
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,7 +75,7 @@ try {
       const [name, picks = '0'] = step.split(':');
       for (const n of picks.split(',')) {
         // A real pointer press at the control's middle (not `click()`): the app reads where it was tapped.
-        const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = [...document.querySelectorAll('[aria-label]')].filter((e) => e.getAttribute('aria-label').includes(${JSON.stringify(name)}))[${Number(n)}] ?? [...document.querySelectorAll('[role=button], a')].filter((e) => e.textContent.trim() === ${JSON.stringify(name)})[${Number(n)}]; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()` });
+        const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = [...document.querySelectorAll('[aria-label]')].filter((e) => e.getAttribute('aria-label').includes(${JSON.stringify(name)}))[${Number(n)}] ?? [...document.querySelectorAll('[role=button], [role=checkbox], button, a')].filter((e) => e.textContent.includes(${JSON.stringify(name)}))[${Number(n)}]; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()` });
         if (result.value) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...result.value, button: 'left', clickCount: 1 });
         await sleep(settle);
       }
@@ -88,6 +89,9 @@ try {
     const { result } = await send('Runtime.evaluate', { expression: `(${scroller})?.scrollHeight ?? document.documentElement.scrollHeight`, returnByValue: true });
     await metrics(Math.min(result.value, 12000), 1);
     await sleep(1500);
+  } else if (rest.includes('--at')) {
+    await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(rest[rest.indexOf('--at') + 1])})?.scrollIntoView()` });
+    await sleep(2500);
   } else if (y) {
     await send('Runtime.evaluate', { expression: `(${scroller}).scrollTop = ${y}` });
     await sleep(1500);

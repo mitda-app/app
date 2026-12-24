@@ -47,6 +47,7 @@ export const get = query({
       isFree: event.isFree,
       priceMin: event.priceMin ?? null,
       priceMax: event.priceMax ?? null,
+      tickets: event.tickets ?? null, // the Place says: none left, or only at the door
       ageMin: event.ageMin ?? null,
       ageMax: event.ageMax ?? null,
       solo: isSolo(event, visiblePlace),

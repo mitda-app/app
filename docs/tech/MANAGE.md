@@ -160,6 +160,27 @@ A tap opens one sheet: what we think and why, one field, "Vergessen". Learned, c
 - **Where:** the one card on "Heute", last in line (setting up, sent back, a brand's offer, a free evening), two to five days before the day, so at most once a week and with time to act; and first in the deal form's quick start for as long as it holds. "Übernehmen" opens the deal form filled in. Too little counted: nothing, and nothing is said about it.
 - **"Nicht für mich":** the day (never again a tip for it) or the deal (another one next time), kept in `dealTips` with "Zurück" in the toast. An answer means no card for a week. The size a taken tip was saved with is where the next one starts.
 
+## Tonight is different (2026-12-24)
+
+Block "Öffnungszeiten heute" on "Heute" (`today-hours.tsx`): a row per public Place with tonight's hours; a tap opens one sheet: Wie immer · Heute zu · Andere Zeiten.
+
+- `manage.setToday` writes tonight's date (the 06:00 rule) as an exception of the hours (`withDate`, `convex/lib/hours.ts`, tested). It leaves the week, its origin and its OpenStreetMap credit alone, and works on a Place whose hours nobody knows.
+- **Heute zu** lists tonight's events there (absagen) and running deals (pausieren until the morning), all ticked, each can be left on. The button says how many events it cancels. All or nothing in one mutation; people hear of a cancelled event as ever (`convex/changes.ts`, ten minutes later).
+- The toast has "Zurück" only when nothing was cancelled or paused with it.
+
+## Publish later (2026-12-24)
+
+The switch "Später veröffentlichen" with a moment, in the event and deal forms, for what is not out yet. Series and "Deal für heute" have none.
+
+- **State:** a `draft` without `review` and with `publishAt`. `manage.publishDue`, set with the scheduler for that moment, makes it live, tells the followers and lets the moderation look. A changed moment leaves the old run with nothing to do. The badge in the lists says "Live ab 3.1.".
+- **At trust level Neu** it goes to review as ever. An approval before the moment keeps the moment (`publishOk`; notice `item.scheduled`); an approval after it puts it live at once. An edit after the approval goes back to review.
+- **A Place that lost its trust in between:** the item waits for review at its moment, unless an admin approved or saved it.
+- The moment lies before the event's start or the deal's last day, and within a year. "Als Entwurf speichern" takes it off.
+
+## Tickets: sold out (2026-12-24)
+
+Above a live event's form, saved with the tap (`manage.setTickets`): "Es gibt noch welche" · "Nur Abendkasse" · "Ausverkauft"; a free event only "Voll". No review: it only ever says less. `formatPrice` puts it in the price's place wherever guests see one, the event page drops the shop's tile, Google gets `SoldOut`, and Überrasch mich leaves a sold-out event out. A series date stays the series'. Why this and not other states: [HYPE.md](HYPE.md#live-signals).
+
 ## Not in v1 (and why)
 
 - **Code redemption / staff scanner:** its own P1 piece; the role exists, so no migration later.

@@ -274,6 +274,20 @@ export function checkDeal(d: DealInput) {
 }
 
 /**
+ * "Später veröffentlichen": when an item goes live by itself, undefined = now (a moment that has passed counts as now).
+ * `before`: the event's start or the deal's last date; after that there is nothing to announce.
+ */
+export function checkPublishAt(at: number | undefined, now: number, before: number | undefined) {
+  if (at === undefined || at <= now) return undefined;
+  if (!Number.isSafeInteger(at) || at > now + 366 * DAY || (before !== undefined && at >= before)) throw new ConvexError('bad publish time');
+  return at;
+}
+
+/** A save's state with a later moment: what would be live now waits as a draft that nobody has to review. */
+export const holdBack = <S extends string>(state: { status: S; review: 'pending' | 'rejected' | undefined }, publishAt: number | undefined) =>
+  publishAt === undefined || state.status === 'draft' ? state : { status: 'draft' as const, review: undefined };
+
+/**
  * Status after "publish" (create, edit of a draft, activate). Admins and trusted venues go live;
  * anything still or again under review (pending / rejected) and every item of an untrusted venue waits for an admin.
  */

@@ -68,6 +68,10 @@ export const de = {
     error: 'Entdecken lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
     free: 'Kostenlos',
     priceFrom: 'ab %{price}',
+    // What its Place says about the tickets (convex/manage.ts `setTickets`), in the price's place.
+    soldOut: 'Ausverkauft',
+    full: 'Voll', // a free event
+    doorOnly: 'Abendkasse',
     deal: 'ab %{count} Personen: %{perk}',
     age: 'ab %{age}',
     ageMax: 'bis %{age}',
@@ -604,6 +608,14 @@ export const de = {
     versions: 'Alle Fassungen',
     versionsHint: 'Tipp auf eine Fassung, um sie ganz zu lesen.',
     changed: 'Geändert: %{sections}',
+    // The parts of a notice about changed terms (components/terms-news.tsx).
+    whole: 'Im ganzen Text ansehen',
+    stays: 'Das bleibt',
+    untilDay: 'Bis %{date}',
+    untilLast: 'Noch bis %{date}',
+    fromDay: 'Ab %{date}',
+    disagree: 'Nicht einverstanden?',
+    write: 'Schreib uns.',
     gone: 'Diese Fassung gibt es nicht',
     toNewest: 'Zur neuesten Fassung',
     germanOnly: 'Der deutsche Text ist verbindlich.',
@@ -611,7 +623,7 @@ export const de = {
     footerWeb: '%{privacy} · %{terms} · %{ai} · %{imprint}',
     signIn: 'Mit der Anmeldung akzeptierst du die %{terms}. Wie wir mit deinen Daten umgehen, steht im %{privacy}.',
     partnerRequest: 'Mit dem Absenden akzeptierst du die %{partners} und den %{privacy}.',
-    partnerTerms: 'Mit „Zustimmen“ akzeptierst du die %{partners} für euren Place.',
+    partnerTerms: 'Mit „Zustimmen“ akzeptierst du die %{partners} für deinen Place.',
     userTerms: 'Mit „Zustimmen“ akzeptierst du die neuen %{terms}.',
   },
   settings: {

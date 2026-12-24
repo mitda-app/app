@@ -3,20 +3,58 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { MIN_QUERY } from '@convex/lib/search';
+import { FLAG_KEYS, specOf } from '@convex/lib/flags';
+import { matches, MIN_QUERY } from '@convex/lib/search';
 import { Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { space } from '@/constants/theme';
+import { ThemedText } from '@/components/themed-text';
+import { space, type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 
-import { ListSkeleton } from '../../page';
-import { ThumbIcon } from '../thumb';
-import { ItemRow } from '../panes';
+import { ListSkeleton, Thumb } from '../../page';
+import { PAGES } from '../pages';
+import { ItemRow, ThumbIcon } from '../panes';
 import { groupHits, hitBadge, KIND_ICON, type Hit } from './hits';
+
+// What an admin starts from anywhere: a new thing opens its own page.
+const ACTIONS = [
+  { icon: 'calendar', label: 'manage.admin.finds.addEvent', path: '/manage/admin/event/new' },
+  { icon: 'store', label: 'manage.admin.newVenue', path: '/manage/admin/organizer/new' },
+  { icon: 'place', label: 'manage.admin.newPlace', path: '/manage/admin/place/new' },
+  { icon: 'mail', label: 'manage.talk.newMail.title', path: '/manage/admin/mail' },
+  { icon: 'language', label: 'manage.admin.finds.addSource', path: '/manage/admin/source/new' },
+  { icon: 'drop', label: 'manage.admin.newDrop', path: '/manage/admin/drop/new' },
+] as const;
+const PER_KIND = 6;
+
+/** What the app knows without asking the server: pages and actions (all actions while nothing is typed), sources, switches. */
+function localHits(text: string, sources: readonly { _id: string; name: string; url?: string | null; image?: string | null }[]): Hit[] {
+  const hit = (kind: Hit['kind'], id: string, title: string, more: Partial<Hit> = {}): Hit => ({ kind, id, title, subtitle: null, organizerId: null, status: null, ...more });
+  const actions = ACTIONS.map((x) => hit('action', x.path, t(x.label), { icon: x.icon, path: x.path }));
+  if (!text) return actions;
+  const found = (hits: Hit[]) => hits.filter((x) => matches(text, [x.title, x.subtitle ?? undefined])).slice(0, PER_KIND);
+  return [
+    ...found(PAGES.map((p) => hit('page', p.key, t(p.label), { icon: p.icon, path: p.path }))),
+    ...found(actions),
+    ...(text.length < MIN_QUERY
+      ? []
+      : [
+          ...found(sources.map((s) => hit('source', s._id, s.name, { subtitle: s.url ?? null, image: s.image }))),
+          ...found(FLAG_KEYS.map((key) => hit('flag', key, key, { subtitle: specOf(key).about }))),
+        ]),
+  ];
+}
+
+/** A hit's picture where it has one (or its brand art), else its icon. */
+function HitThumb({ hit }: { hit: Hit }) {
+  if ((hit.kind === 'place' || hit.kind === 'event') && hit.image !== undefined) return <Thumb image={hit.image} kind={hit.kind} seed={hit.id} categories={hit.categories} />;
+  if (hit.kind === 'venue' || (hit.kind === 'source' && hit.image)) return <Thumb image={hit.image ?? null} kind="place" seed={hit.id} />;
+  return <ThumbIcon icon={(hit.icon as keyof typeof icons | undefined) ?? KIND_ICON[hit.kind]} />;
+}
 
 /**
  * The search of the admin frame: `text` is the field's settled text (after the typing pause). The last hits stay while
@@ -26,10 +64,12 @@ export function useAdminSearch(text: string) {
   const now = queryClock(useNow());
   const active = text.length >= MIN_QUERY;
   const hits = useKept(useQuery(api.adminSearch.find, active ? { text, now } : 'skip'), active);
+  const sources = useQuery(api.finds.sources, {});
   return useMemo(() => {
-    const groups = hits ? groupHits(hits) : [];
-    return { text, state: !active ? 'idle' : !hits ? 'loading' : groups.length === 0 ? 'none' : 'hits', groups, flat: groups.flatMap((g) => g.hits) } as const;
-  }, [text, active, hits]);
+    // The pages and actions answer at once; what the server finds joins them under its own heads.
+    const groups = groupHits([...localHits(text, sources ?? []), ...(active && hits ? hits : [])]);
+    return { text, state: groups.length > 0 ? 'hits' : active && !hits ? 'loading' : 'none', groups, flat: groups.flatMap((g) => g.hits) } as const;
+  }, [text, active, hits, sources]);
 }
 
 /**
@@ -51,11 +91,9 @@ export function SearchResults({
   const { state, groups, text } = result;
   let index = 0;
   return (
-    // idle ↔ loading ↔ nothing ↔ hits: a cross-fade in place.
+    // loading ↔ nothing ↔ hits: a cross-fade in place.
     <Swap id={state}>
-      {state === 'idle' ? (
-        <Message icon="calm-blob" title={t('manage.search.idleTitle')} body={keys ? `${t('manage.search.idle')} ${t('manage.search.idleKeys')}` : t('manage.search.idle')} />
-      ) : state === 'loading' ? (
+      {state === 'loading' ? (
         <ListSkeleton rows={4} />
       ) : state === 'none' ? (
         <Message icon="cheeky-blob" title={t('manage.search.noneTitle')} body={t('manage.search.none', { text })} />
@@ -69,7 +107,7 @@ export function SearchResults({
                 return (
                   <ItemRow
                     key={hit.id}
-                    thumb={<ThumbIcon icon={KIND_ICON[hit.kind]} />}
+                    thumb={<HitThumb hit={hit} />}
                     title={hit.title}
                     subtitle={hit.subtitle ?? undefined}
                     badges={[badge && { label: t(badge.key), tone: badge.muted ? 'muted' : 'default' }]}
@@ -80,6 +118,11 @@ export function SearchResults({
               })}
             </Section>
           ))}
+          {text ? null : (
+            <ThemedText variant="caption" tone="secondaryLabel">
+              {keys ? `${t('manage.search.idle')} ${t('manage.search.idleKeys')}` : t('manage.search.idle')}
+            </ThemedText>
+          )}
         </View>
       )}
     </Swap>

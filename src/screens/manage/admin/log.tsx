@@ -2,25 +2,20 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { Badge } from '@/components/badge';
-import { Button } from '@/components/button';
+import { AvatarStack } from '@/components/avatar-stack';
 import { Chip } from '@/components/chip';
-import { Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
-import { Appear, Swap } from '@/components/motion';
+import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatStamp } from '@/utils/format';
 
-import { Actions } from '../page';
-import { Diff } from '../tile';
-import { AdminScreen, ListSkeleton, MoreRow, StaggerRow, useShown, VenueFilter } from './panes';
+import { cols, ItemList } from './list';
+import { AdminScreen, dots, ListSkeleton, useWide, VenueFilter } from './panes';
 
 type LogRow = FunctionReturnType<typeof api.admin.auditLog>[number];
 
@@ -46,64 +41,14 @@ function targetPath({ action, target, organizerId }: LogRow) {
 
 /**
  * What a row's `detail` says, in the shape it has: "old>new" is a before / after, the field names of a patch
- * ("name,hours") are one badge each, anything else (a reason, a title) is its text.
+ * ("name,hours") are their words, anything else (a reason, a title) is its text.
  */
-function Detail({ action, detail }: { action: string; detail: string }) {
+function detailText({ action, detail }: LogRow) {
+  if (!detail) return undefined;
   const change = /^([^>]+)>([^>]+)$/.exec(detail);
-  if (change) return <Diff rows={[{ label: t('manage.more.log.change'), from: change[1], to: change[2] }]} />;
-  if (/\.(update|approve)$/.test(action) && /^\w+(,\s?\w+)*$/.test(detail)) {
-    return (
-      <View accessible accessibilityLabel={`${t('manage.more.log.fields')}: ${detail}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs }}>
-        <ThemedText variant="caption" tone="secondaryLabel">
-          {t('manage.more.log.fields')}
-        </ThemedText>
-        {detail.split(/,\s?/).map((field) => (
-          <Badge key={field} muted label={t(`manage.more.log.field.${field}`, { defaultValue: field })} />
-        ))}
-      </View>
-    );
-  }
-  return (
-    <ThemedText variant="subhead" tone="secondaryLabel">
-      {detail}
-    </ThemedText>
-  );
-}
-
-/**
- * Audit rows to scan (an array, so a `Section` draws its hairlines): who and when on the first line, what they did in
- * words, what changed, and the way to the thing it was done to.
- */
-export function logRows(rows: readonly LogRow[], open: (path: string) => void) {
-  return rows.map((row, i) => {
-    const path = targetPath(row);
-    return (
-      <StaggerRow key={row._id} index={i}>
-        <View style={{ padding: space.lg, gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            <ThemedText variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {row.actorName ?? t('manage.admin.unknown')}
-            </ThemedText>
-            {row.asAdmin ? <Badge muted label={t('manage.admin.asAdmin')} /> : null}
-            <ThemedText variant="caption" tone="secondaryLabel" style={{ flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
-              {formatStamp(row._creationTime)}
-            </ThemedText>
-          </View>
-          <ThemedText>{actionName(row.action)}</ThemedText>
-          {row.detail ? <Detail action={row.action} detail={row.detail} /> : null}
-          {path ? (
-            <Button
-              variant="plain"
-              icon="external"
-              label={t(`manage.more.log.open.${kindOf(row.action)}`, { defaultValue: t('manage.more.log.open.other') })}
-              onPress={() => open(path)}
-              style={{ alignSelf: 'flex-start' }}
-            />
-          ) : null}
-        </View>
-      </StaggerRow>
-    );
-  });
+  if (change) return `${change[1]} → ${change[2]}`;
+  if (/\.(update|approve)$/.test(action) && /^\w+(,\s?\w+)*$/.test(detail)) return `${t('manage.more.log.fields')} ${detail.split(/,\s?/).map((x) => t(`manage.more.log.field.${x}`, { defaultValue: x })).join(', ')}`;
+  return detail;
 }
 
 /** /manage/admin/log: who did what, newest first. Filters: venue, actor; `target` (from a row menu) = one item's history. */
@@ -119,57 +64,51 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
   const actors = new Map<string, string>(actor ? [[actor.id, actor.name]] : []);
   for (const row of rows ?? []) actors.set(row.actorId, row.actorName ?? t('manage.admin.unknown'));
   const filtered = !!(organizerId || actor || item);
-  // Up to 100 rows come back: the first ones are mounted, the rest on demand.
-  const { shown, rest, more } = useShown(rows ?? []);
+  const roomy = useWide(); // no pane here: at the desk it is always the table
 
   return (
-    <AdminScreen title={t('manage.admin.nav.log')} section="log">
-      <Actions>
-        <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
-        <MenuPill
-          label={actor?.name ?? t('manage.admin.filter.actor')}
-          active={!!actor}
-          sections={[{ options: [...actors].map(([value, label]) => ({ value, label })) }]}
-          selected={actor ? [actor.id] : []}
-          onSelect={(value) => setActor(value === actor?.id ? undefined : { id: value as Id<'users'>, name: actors.get(value) ?? '' })}
-        />
-        {item ? (
-          <Appear>
-            <Chip label={t('manage.admin.filter.item')} selected onPress={() => setItem(undefined)} />
-          </Appear>
-        ) : null}
-      </Actions>
+    <AdminScreen title={t('manage.admin.nav.log')} section="log" broad>
       {!rows ? (
-        <ListSkeleton thumb={false} />
+        <ListSkeleton />
       ) : (
-        // Rows ↔ "nothing found": a cross-fade, not a jump.
-        <Swap id={rows.length === 0 ? 'empty' : 'rows'}>
-          {rows.length === 0 ? (
-            <Message
-              icon="history"
-              title={t(filtered ? 'manage.admin.noResults' : 'manage.admin.logEmpty')}
-              body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.logEmptyBody')}
-              action={
-                filtered
-                  ? {
-                      label: t('manage.admin.resetFilters'),
-                      onPress: () => {
-                        setOrganizerId(undefined);
-                        setActor(undefined);
-                        setItem(undefined);
-                      },
-                    }
-                  : undefined
-              }
-            />
-          ) : (
-            <Section footer={rows.length >= 100 ? t('manage.admin.logCapped') : undefined}>
-              {logRows(shown, (path) => router.push(path as Href))}
-              {/* Only while rows wait: an empty child would still get the section's hairline. */}
-              {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-            </Section>
-          )}
-        </Swap>
+        <ItemList
+          columns={cols(['what', 5], ['text', 5], ['who', 2], ['when', 2])}
+          footer={rows.length >= 100 ? t('manage.admin.logCapped') : undefined}
+          tools={
+            <>
+              <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
+              <MenuPill
+                label={actor?.name ?? t('manage.admin.filter.actor')}
+                active={!!actor}
+                sections={[{ options: [...actors].map(([value, label]) => ({ value, label })) }]}
+                selected={actor ? [actor.id] : []}
+                onSelect={(value) => setActor(value === actor?.id ? undefined : { id: value as Id<'users'>, name: actors.get(value) ?? '' })}
+              />
+              {item ? (
+                <Appear>
+                  <Chip label={t('manage.admin.filter.item')} selected onPress={() => setItem(undefined)} />
+                </Appear>
+              ) : null}
+            </>
+          }
+          empty={filtered ? undefined : <Message icon="history" title={t('manage.admin.logEmpty')} body={t('manage.admin.logEmptyBody')} />}
+          items={rows.map((row) => {
+            const to = targetPath(row);
+            const who: string = row.actorName ?? t('manage.admin.unknown');
+            const what = detailText(row);
+            const when = formatStamp(row._creationTime);
+            return {
+              key: row._id,
+              // Who did it, as everywhere people are listed.
+              lead: (small) => <AvatarStack names={[who]} size={small ? 'md' : 'lg'} />,
+              title: actionName(row.action),
+              line: roomy ? what : dots(who, row.asAdmin && t('manage.admin.asAdmin'), when, what),
+              cells: [dots(who, row.asAdmin && t('manage.admin.asAdmin')), when],
+              sort: [undefined, undefined, undefined, -row._creationTime],
+              onPress: to ? () => router.push(to as Href) : undefined,
+            };
+          })}
+        />
       )}
     </AdminScreen>
   );

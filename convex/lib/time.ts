@@ -81,6 +81,12 @@ export function nightOf(ms: number, tz: string) {
   return w.h < NIGHT_CUT_H ? localDate(fromWallClock(w.y, w.m, w.d - 1, 12, tz), tz) : localDate(ms, tz);
 }
 
+/** The Monday of the city-local week `ms` is in, 'YYYY-MM-DD'. */
+export function mondayOf(ms: number, tz: string) {
+  const w = wallClock(ms, tz);
+  return localDate(fromWallClock(w.y, w.m, w.d + 1 - w.weekday, 12, tz), tz);
+}
+
 /** Same night in `tz` (the 06:00 rule). */
 export const sameNight = (a: number, b: number, tz: string) => nightOf(a, tz) === nightOf(b, tz);
 

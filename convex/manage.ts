@@ -21,19 +21,20 @@ import { eventChanged } from './changes';
 import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
 import { placesNamed } from './requests';
-import { canHost, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkUrl, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
+import { canHost, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkPublishAt, checkReason, checkUrl, holdBack, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { noteOrigins } from './lib/facts';
 import { noteWritten } from './lib/note';
-import { validHours } from './lib/hours';
+import { dayRanges, formatRanges, validHours, withDate } from './lib/hours';
 import { changedFields } from './lib/inbox';
 import { trustOf } from './lib/trust';
 import { placeGaps } from './lib/placeGaps';
 import { hit } from './lib/rateLimit';
-import { newestText } from './lib/legal';
+import { publishedOf } from './lib/legal';
+import { newsOf } from './lib/legalGist';
 import { termsFrom } from './lib/terms';
-import { CITY_TZ, DAY, feedWindow, fromWallClock, HOUR, nightOf } from './lib/time';
+import { CITY_TZ, DAY, feedWindow, fromWallClock, HOUR, nightOf, wallClock } from './lib/time';
 import schema, { hours as hoursValidator, imageCrop, imageFields, setting, slot } from './schema';
 
 const MAX_PLACES = 50;
@@ -114,6 +115,8 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
     program: e.program ?? [],
     description: e.description ?? null,
     status: e.status,
+    publishAt: e.publishAt ?? null, // a draft that goes live by itself then
+    tickets: e.tickets ?? null,
     review: e.review ?? null,
     reviewNote: e.reviewNote ?? null,
     ...formState(e),
@@ -135,6 +138,7 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
     validFromDate: d.validFromDate ?? null,
     validToDate: d.validToDate ?? null,
     status: d.status,
+    publishAt: d.publishAt ?? null, // a draft that goes live by itself then
     resumeAt: d.resumeAt ?? null, // "Pause bis morgen": it switches itself back on then
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
@@ -214,18 +218,31 @@ export const myOrganizers = query({
       .query('memberships')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .take(50);
-    const news = await newestText(ctx, 'partners');
+    const all = await publishedOf(ctx, 'partners');
+    const news = all[0];
     const organizers = await Promise.all(
       memberships.map(async (m) => {
         const o = await ctx.db.get(m.organizerId);
-        // terms: the Partnerbedingungen an owner has yet to accept, null = none. `from`: when the venue area waits for that (0 = now, null = no date yet).
+        // terms: the Partnerbedingungen an owner has yet to accept, null = none. What changed is told since the version they accepted. `from`: when the venue area waits for that (0 = now, null = no date yet).
         const due = o && !o.isHouse && (o.terms?.version ?? '') < news.version;
-        return o && { _id: o._id, name: o.name, role: m.role, trusted: isTrusted(o), status: o.status, terms: due ? { version: news.version, de: news.de, en: news.en, sections: news.sections, gistDe: news.gistDe, gistEn: news.gistEn, from: termsFrom(o) } : null };
+        return o && { _id: o._id, name: o.name, role: m.role, trusted: isTrusted(o), status: o.status, terms: due ? { ...newsOf(all, o.terms?.version), gistDe: news.gistDe, gistEn: news.gistEn, from: termsFrom(o) } : null };
       }),
     );
     return { isAdmin: user.isAdmin ?? false, organizers: organizers.filter((o) => o !== null) };
   },
 });
+
+/**
+ * A place's hours tonight, for "Nur heute anders": `own` = said for this date alone, `usual` = its weekday's (null:
+ * nobody knows, or a public holiday nobody confirmed), [] = closed.
+ */
+function todayOf(p: Doc<'places'>, now: number, tz: string) {
+  const date = nightOf(now, tz);
+  const [y, m, d] = date.split('-').map(Number);
+  const own = p.hours?.exceptions?.find((e) => e.date === date)?.ranges ?? null;
+  const week = withDate(p.hours, date, null);
+  return { own, usual: week ? dayRanges(week, wallClock(fromWallClock(y, m, d, 12, tz), tz)) : null };
+}
 
 /** "Heute": the organizer, its places, the events of today + 7 days, and all deals. */
 export const home = query({
@@ -275,7 +292,7 @@ export const home = query({
         role: access.role,
         asAdmin: access.asAdmin,
       },
-      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null, gaps: placeGaps(p), hasLink: !!p.handle })),
+      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null, gaps: placeGaps(p), hasLink: !!p.handle, today: todayOf(p, now, tz) })),
       events: events.map((e) => eventOut(e, placeNames)),
       deals: deals.flat(),
     };
@@ -473,6 +490,7 @@ const eventFields = {
   awareness: v.optional(v.array(v.string())), // every ticked signal; unset = leave them alone
   ...imageArgs,
   draft: v.optional(v.boolean()), // save privately, no review yet
+  publishAt: v.optional(v.number()), // "Später veröffentlichen": live by itself then; unset = now
 };
 
 /**
@@ -528,18 +546,21 @@ export const createEvent = mutation({
   handler: async (ctx, args) => {
     const access = await gate(ctx, args.organizerId);
     await limitCreates(ctx, access);
-    const state = args.draft ? { status: 'draft' as const, review: undefined } : publishState(who(access), undefined, 'published');
+    const publishAt = args.draft ? undefined : checkPublishAt(args.publishAt, Date.now(), args.startsAt);
+    const state = args.draft ? { status: 'draft' as const, review: undefined } : holdBack(publishState(who(access), undefined, 'published'), publishAt);
     const eventId = await ctx.db.insert('events', {
       ...(await eventDoc(ctx, access, args)),
       ...(await imageDoc(ctx, args)),
       ...(await eventAwareness(ctx, access, args)),
       ...state,
+      ...later(access, publishAt),
       ...unseen(access, state.status === 'published'),
       cityId: access.organizer.cityId,
       organizerId: access.organizer._id,
       source: 'organizer',
       verifiedAt: Date.now(),
     });
+    await publishThen(ctx, 'events', eventId, publishAt);
     await markLongRun(ctx, eventId);
     if (args.description?.trim()) await translateLater(ctx, 'events', eventId);
     await noteWritten(ctx, access.user._id, 'draft', args.title, args.description, {});
@@ -549,7 +570,7 @@ export const createEvent = mutation({
     await announce(ctx, 'events', eventId);
     await flagDuplicate(ctx, 'events', eventId);
     await audit(ctx, access, 'event.create', { organizerId: access.organizer._id, target: eventId });
-    return { eventId, status: state.status, review: state.review ?? null };
+    return { eventId, status: state.status, review: state.review ?? null, publishAt: publishAt ?? null };
   },
 });
 
@@ -562,7 +583,9 @@ export const updateEvent = mutation({
     // A live event of a venue that is not trusted yet goes back to review when edited (else approval of one harmless
     // item, or a claim, would let it rewrite live content unseen).
     const publish = e.status === 'draft' ? !(args.draft && !e.review) : e.status === 'published' && needsReview(access);
-    const state = publish ? publishState(who(access), e.review, 'published') : { status: e.status, review: e.review };
+    // Only what is not out yet can still wait for its moment.
+    const publishAt = e.status === 'draft' && publish ? checkPublishAt(args.publishAt, Date.now(), args.startsAt) : undefined;
+    const state = publish ? holdBack(publishState(who(access), e.review, 'published'), publishAt) : { status: e.status, review: e.review };
     // An admin saving a waiting event ("Anpassen & freigeben") approves it.
     const approving = access.asAdmin && e.review === 'pending';
     const doc = { ...(await eventDoc(ctx, access, args, e.placeId)), ...(await imageDoc(ctx, args, e)) };
@@ -572,12 +595,14 @@ export const updateEvent = mutation({
       ...(described && { descriptionAlt: undefined }),
       ...(await eventAwareness(ctx, access, args, e)),
       ...state,
+      ...later(access, publishAt),
       ...(publish && { reviewNote: undefined }), // resubmitted: the rejection reason is done
       ...(e.seriesId && { detached: true }), // "only this date": series edits no longer touch it
       ...unseen(access, state.status === 'published'),
       ...(approving && { unseen: undefined }),
       verifiedAt: Date.now(),
     });
+    await publishThen(ctx, 'events', e._id, publishAt);
     await markLongRun(ctx, e._id);
     if (described) await translateLater(ctx, 'events', e._id);
     if (access.asAdmin) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
@@ -588,8 +613,8 @@ export const updateEvent = mutation({
     await eventChanged(ctx, e);
     await audit(ctx, access, 'event.update', { organizerId: access.organizer._id, target: e._id });
     // The finder's events are not the venue's submission (as in admin.ts decide): no trust point, no notice.
-    if (approving) await approvedEdit(ctx, access.user, 'event', e._id, e.source === 'organizer' ? e.organizerId : undefined, doc.title, changedFields(e, doc));
-    return { status: state.status, review: state.review ?? null };
+    if (approving) await approvedEdit(ctx, access.user, 'event', e._id, e.source === 'organizer' ? e.organizerId : undefined, doc.title, changedFields(e, doc), publishAt);
+    return { status: state.status, review: state.review ?? null, publishAt: publishAt ?? null };
   },
 });
 
@@ -598,23 +623,113 @@ export const setEventStatus = mutation({
   args: { organizerId: v.string(), eventId: v.string(), status: v.union(v.literal('cancelled'), v.literal('published')), reason: v.optional(v.string()) },
   handler: async (ctx, { organizerId, eventId, status, reason }) => {
     const access = await gate(ctx, organizerId);
+    return switchEvent(ctx, access, need(await findEvent(ctx, access, eventId)), status, reason);
+  },
+});
+
+/** `setEventStatus` for an event that is known (`setToday` cancels with it too). */
+async function switchEvent(ctx: MutationCtx, access: Access, e: Doc<'events'>, status: 'cancelled' | 'published', reason?: string) {
+  let state: { status: Doc<'events'>['status']; review: Doc<'events'>['review'] };
+  if (e.status === status) state = { status: e.status, review: e.review };
+  else if (status === 'cancelled' && e.status === 'published') state = { status, review: undefined };
+  // Approved and waiting for its moment: out now, nobody looks twice.
+  else if (status === 'published' && e.status === 'draft' && e.publishOk && !e.review) state = { status, review: undefined };
+  // Un-cancelling goes through the same gate as publishing: a cancelled event can be edited without review.
+  else if (status === 'published' && (e.status === 'cancelled' || e.status === 'draft')) state = publishState(who(access), e.review, 'published');
+  else throw new ConvexError('bad status'); // hidden by an admin, or cancelling a draft
+  await ctx.db.patch(e._id, {
+    ...state,
+    publishAt: undefined,
+    publishOk: undefined,
+    ...(e.status !== status && { reviewNote: undefined, cancelReason: status === 'cancelled' ? checkReason(reason) : undefined }),
+    ...unseen(access, e.status === 'draft' && state.status === 'published'),
+  });
+  await lookAt(ctx, saver(access), 'event', e, e._id);
+  await announce(ctx, 'events', e._id);
+  await eventChanged(ctx, e);
+  await audit(ctx, access, 'event.status', { organizerId: access.organizer._id, target: e._id, detail: state.status });
+  return { status: state.status, review: state.review ?? null };
+}
+
+/** "Ausverkauft" / "Nur noch Abendkasse" (null: there are tickets again). Live at once and without a review: it only ever says less. A series date stays the series'. */
+export const setTickets = mutation({
+  args: { organizerId: v.string(), eventId: v.string(), tickets: v.union(v.literal('soldOut'), v.literal('door'), v.null()) },
+  handler: async (ctx, { organizerId, eventId, tickets }) => {
+    const access = await gate(ctx, organizerId);
     const e = need(await findEvent(ctx, access, eventId));
-    let state: { status: Doc<'events'>['status']; review: Doc<'events'>['review'] };
-    if (e.status === status) state = { status: e.status, review: e.review };
-    else if (status === 'cancelled' && e.status === 'published') state = { status, review: undefined };
-    // Un-cancelling goes through the same gate as publishing: a cancelled event can be edited without review.
-    else if (status === 'published' && (e.status === 'cancelled' || e.status === 'draft')) state = publishState(who(access), e.review, 'published');
-    else throw new ConvexError('bad status'); // hidden by an admin, or cancelling a draft
-    await ctx.db.patch(e._id, {
-      ...state,
-      ...(e.status !== status && { reviewNote: undefined, cancelReason: status === 'cancelled' ? checkReason(reason) : undefined }),
-      ...unseen(access, e.status === 'draft' && state.status === 'published'),
+    await ctx.db.patch(e._id, { tickets: tickets ?? undefined });
+    await audit(ctx, access, 'event.tickets', { organizerId: access.organizer._id, target: e._id, detail: tickets ?? 'open' });
+  },
+});
+
+// --- "Später veröffentlichen" (docs/tech/MANAGE.md "Publish later") ---
+
+/** The two fields of a save with a later moment; both are cleared by any other save. */
+const later = (access: Access, publishAt: number | undefined) => ({ publishAt, publishOk: publishAt !== undefined && access.asAdmin ? (true as const) : undefined });
+
+/** Wakes `publishDue` at that moment. A moment that was changed since leaves its old run with nothing to do. */
+export async function publishThen(ctx: MutationCtx, table: 'events' | 'deals', id: Id<'events'> | Id<'deals'>, at: number | undefined) {
+  if (at !== undefined) await ctx.scheduler.runAt(at, internal.manage.publishDue, { table, id });
+}
+
+/**
+ * The moment is there: the draft goes live, unless it was changed, taken back or is still in review (then the approval
+ * puts it out). A venue that lost its trust since has it looked at first, unless an admin already did.
+ */
+export const publishDue = internalMutation({
+  args: { table: v.union(v.literal('events'), v.literal('deals')), id: v.union(v.id('events'), v.id('deals')) },
+  returns: v.null(),
+  handler: async (ctx, { table, id }) => {
+    const x = await ctx.db.get(id);
+    if (!x || x.status !== 'draft' || x.review || x.publishAt === undefined || x.publishAt > Date.now()) return null;
+    const event = table === 'events' ? (x as Doc<'events'>) : null;
+    const organizerId = event ? event.organizerId : (await ctx.db.get((x as Doc<'deals'>).placeId))?.organizerId;
+    const organizer = organizerId ? await ctx.db.get(organizerId) : null;
+    const level = !x.publishOk && organizer ? trustOf(organizer) : 'partner';
+    const waits = level === 'new' || organizer?.status === 'suspended';
+    await ctx.db.patch(id, {
+      ...(waits ? { review: 'pending' as const } : { status: event ? ('published' as const) : ('active' as const) }),
+      publishAt: undefined,
+      publishOk: undefined,
+      ...(level === 'trusted' && !waits && { unseen: true as const }),
     });
-    await lookAt(ctx, saver(access), 'event', e, e._id);
-    await announce(ctx, 'events', e._id);
-    await eventChanged(ctx, e);
-    await audit(ctx, access, 'event.status', { organizerId: access.organizer._id, target: e._id, detail: state.status });
-    return { status: state.status, review: state.review ?? null };
+    if (waits) return null;
+    // What an admin approved was looked at then.
+    if (!x.publishOk) await lookAt(ctx, { asAdmin: false }, event ? 'event' : 'deal', x, id);
+    await announce(ctx, table, id);
+    return null;
+  },
+});
+
+/**
+ * "Nur heute anders": tonight's hours of one place (`ranges`, [] = closed, null = as usual again), and with them what
+ * can't happen then: `cancel`, tonight's events there, and `pause`, its deals, which come back by themselves in the
+ * morning. All or nothing. Live at once like every change of the hours, and it leaves the rest of the week alone (its
+ * source too: one evening is no answer to the week). Returns what stood for tonight before, for the undo.
+ */
+export const setToday = mutation({
+  args: { organizerId: v.string(), placeId: v.string(), ranges: v.union(v.array(v.object({ from: v.number(), to: v.number() })), v.null()), cancel: v.optional(v.array(v.string())), pause: v.optional(v.array(v.string())), reason: v.optional(v.string()) },
+  handler: async (ctx, { organizerId, placeId, ranges, cancel = [], pause = [], reason }) => {
+    const access = await gate(ctx, organizerId);
+    const p = need(await findPlace(ctx, access, placeId));
+    const tz = (await ctx.db.get(p.cityId))?.timezone ?? CITY_TZ;
+    const date = nightOf(Date.now(), tz);
+    const before = p.hours?.exceptions?.find((e) => e.date === date)?.ranges ?? null;
+    const hours = withDate(p.hours, date, ranges);
+    if (hours && !validHours(hours)) throw new ConvexError('bad hours');
+    await ctx.db.patch(p._id, { hours });
+    for (const id of cancel) {
+      const e = need(await findEvent(ctx, access, id));
+      if (e.placeId !== p._id || nightOf(e.startsAt, tz) !== date) throw new ConvexError('bad status');
+      await switchEvent(ctx, access, e, 'cancelled', reason);
+    }
+    for (const id of pause) {
+      const d = need(await findDeal(ctx, access, id));
+      if (d.placeId !== p._id) throw new ConvexError('bad status');
+      await switchDeal(ctx, access, d, 'paused', true);
+    }
+    await audit(ctx, access, 'place.today', { organizerId: access.organizer._id, target: p._id, detail: ranges === null ? 'usual' : formatRanges(ranges) || 'closed' });
+    return { before };
   },
 });
 
@@ -637,7 +752,7 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
-  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'campaignId', 'brand', 'stockAt', 'stockOutAt').fields,
+  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'publishOk', 'campaignId', 'brand', 'stockAt', 'stockOutAt').fields,
   // A venue's own limit: 'ever' is a campaign's (convex/campaigns.ts).
   cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
   placeId: v.string(),
@@ -665,12 +780,14 @@ export const createDeal = mutation({
   handler: async (ctx, args) => {
     const access = await gate(ctx, args.organizerId);
     await limitCreates(ctx, access);
-    const state = args.draft ? { status: 'draft' as const, review: undefined } : publishState(who(access), undefined, 'active');
-    const dealId = await ctx.db.insert('deals', { ...(await dealDoc(ctx, access, args)), ...state, ...unseen(access, state.status === 'active') });
+    const publishAt = args.draft ? undefined : checkPublishAt(args.publishAt, Date.now(), args.validToDate);
+    const state = args.draft ? { status: 'draft' as const, review: undefined } : holdBack(publishState(who(access), undefined, 'active'), publishAt);
+    const dealId = await ctx.db.insert('deals', { ...(await dealDoc(ctx, access, args)), ...state, ...later(access, publishAt), ...unseen(access, state.status === 'active') });
+    await publishThen(ctx, 'deals', dealId, publishAt);
     await lookAt(ctx, saver(access), 'deal', null, dealId);
     await announce(ctx, 'deals', dealId);
     await audit(ctx, access, 'deal.create', { organizerId: access.organizer._id, target: dealId });
-    return { dealId, status: state.status, review: state.review ?? null };
+    return { dealId, status: state.status, review: state.review ?? null, publishAt: publishAt ?? null };
   },
 });
 
@@ -681,15 +798,17 @@ export const updateDeal = mutation({
     const d = need(await findDeal(ctx, access, args.dealId));
     if (d.campaignId) throw new ConvexError('campaign deal'); // its terms are the campaign's (convex/campaigns.ts)
     const publish = d.status === 'draft' ? !(args.draft && !d.review) : needsReview(access); // same rule as updateEvent
-    const state = publish ? publishState(who(access), d.review, 'active') : { status: d.status, review: d.review };
+    const publishAt = d.status === 'draft' && publish ? checkPublishAt(args.publishAt, Date.now(), args.validToDate) : undefined;
+    const state = publish ? holdBack(publishState(who(access), d.review, 'active'), publishAt) : { status: d.status, review: d.review };
     const approving = access.asAdmin && d.review === 'pending'; // "Anpassen & freigeben", as in updateEvent
     const doc = await dealDoc(ctx, access, args);
-    await ctx.db.patch(d._id, { ...doc, ...state, ...clearNote(state), ...unseen(access, state.status === 'active'), ...(approving && { unseen: undefined }) });
+    await ctx.db.patch(d._id, { ...doc, ...state, ...later(access, publishAt), ...clearNote(state), ...unseen(access, state.status === 'active'), ...(approving && { unseen: undefined }) });
+    await publishThen(ctx, 'deals', d._id, publishAt);
     await lookAt(ctx, saver(access), 'deal', d, d._id);
     await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.update', { organizerId: access.organizer._id, target: d._id });
-    if (approving) await approvedEdit(ctx, access.user, 'deal', d._id, access.organizer._id, doc.title, changedFields(d, doc));
-    return { status: state.status, review: state.review ?? null };
+    if (approving) await approvedEdit(ctx, access.user, 'deal', d._id, access.organizer._id, doc.title, changedFields(d, doc), publishAt);
+    return { status: state.status, review: state.review ?? null, publishAt: publishAt ?? null };
   },
 });
 
@@ -707,29 +826,33 @@ export const setDealStatus = mutation({
   args: { organizerId: v.string(), dealId: v.string(), status: v.union(v.literal('active'), v.literal('paused')), untilMorning: v.optional(v.boolean()) },
   handler: async (ctx, { organizerId, dealId, status, untilMorning }) => {
     const access = await gate(ctx, organizerId);
-    const d = need(await findDeal(ctx, access, dealId));
-    const now = Date.now();
-    const tz = await dealTz(ctx, d);
-    if (status === 'active' && d.status !== 'active' && dealPhase(d, now, tz) === 'ended') throw new ConvexError('deal ended');
-    // A brand's round runs only while its goods are at the venue (convex/campaigns.ts `stock`).
-    if (status === 'active' && d.campaignId && (!d.stockAt || d.stockOutAt)) throw new ConvexError('no stock');
-    let state: { status: Doc<'deals'>['status']; review: Doc<'deals'>['review'] };
-    if (d.status === status) state = { status: d.status, review: d.review };
-    else if (d.status === 'draft') {
-      if (status === 'paused') throw new ConvexError('bad status');
-      state = publishState(who(access), d.review, 'active');
-    } else if (status === 'active' && d.review) state = publishState(who(access), d.review, 'active'); // hidden by an admin: back to review
-    else state = { status, review: d.review }; // the pause switch
-    // Any other change of the switch forgets the timer (its job then finds nothing to do).
-    const resumeAt = state.status === 'paused' && !state.review && untilMorning ? feedWindow('tonight', now, tz)[1] : undefined;
-    await ctx.db.patch(d._id, { ...state, resumeAt, ...clearNote(state), ...unseen(access, d.status === 'draft' && state.status === 'active') });
-    if (resumeAt) await ctx.scheduler.runAt(resumeAt, internal.manage.resumeDeal, { dealId: d._id });
-    await lookAt(ctx, saver(access), 'deal', d, d._id);
-    await announce(ctx, 'deals', d._id);
-    await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: resumeAt ? 'paused until morning' : state.status });
-    return { status: state.status, review: state.review ?? null, resumeAt: resumeAt ?? null };
+    return switchDeal(ctx, access, need(await findDeal(ctx, access, dealId)), status, untilMorning);
   },
 });
+
+/** `setDealStatus` for a deal that is known. */
+async function switchDeal(ctx: MutationCtx, access: Access, d: Doc<'deals'>, status: 'active' | 'paused', untilMorning?: boolean) {
+  const now = Date.now();
+  const tz = await dealTz(ctx, d);
+  if (status === 'active' && d.status !== 'active' && dealPhase(d, now, tz) === 'ended') throw new ConvexError('deal ended');
+  // A brand's round runs only while its goods are at the venue (convex/campaigns.ts `stock`).
+  if (status === 'active' && d.campaignId && (!d.stockAt || d.stockOutAt)) throw new ConvexError('no stock');
+  let state: { status: Doc<'deals'>['status']; review: Doc<'deals'>['review'] };
+  if (d.status === status) state = { status: d.status, review: d.review };
+  else if (d.status === 'draft') {
+    if (status === 'paused') throw new ConvexError('bad status');
+    state = d.publishOk && !d.review ? { status, review: undefined } : publishState(who(access), d.review, 'active');
+  } else if (status === 'active' && d.review) state = publishState(who(access), d.review, 'active'); // hidden by an admin: back to review
+  else state = { status, review: d.review }; // the pause switch
+  // Any other change of the switch forgets the timer (its job then finds nothing to do).
+  const resumeAt = state.status === 'paused' && !state.review && untilMorning ? feedWindow('tonight', now, tz)[1] : undefined;
+  await ctx.db.patch(d._id, { ...state, resumeAt, publishAt: undefined, publishOk: undefined, ...clearNote(state), ...unseen(access, d.status === 'draft' && state.status === 'active') });
+  if (resumeAt) await ctx.scheduler.runAt(resumeAt, internal.manage.resumeDeal, { dealId: d._id });
+  await lookAt(ctx, saver(access), 'deal', d, d._id);
+  await announce(ctx, 'deals', d._id);
+  await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: resumeAt ? 'paused until morning' : state.status });
+  return { status: state.status, review: state.review ?? null, resumeAt: resumeAt ?? null };
+}
 
 /** "Pause bis morgen" is over: the deal runs again, unless the venue or an admin touched the switch since. */
 export const resumeDeal = internalMutation({
