@@ -84,7 +84,7 @@ export const translate = patient(
 export const allowDraft = internalMutation({
   args: { placeId: v.optional(v.string()) },
   handler: async (ctx, { placeId }): Promise<Id<'places'> | undefined> => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const id = placeId ? ctx.db.normalizeId('places', placeId) : null;
     const place = id ? ((await ctx.db.get(id)) ?? undefined) : undefined;
     if (user.isAdmin) return place?._id;
@@ -102,7 +102,7 @@ export const allowDraft = internalMutation({
 /** What the model just wrote into a form, until the form is saved (lib/note.ts). */
 export const keepWritten = internalMutation({
   args: { task: v.union(v.literal('draft'), v.literal('hours')), title: v.string(), text: v.string() },
-  handler: async (ctx, { task, title, text }) => wrote(ctx, (await requireUser(ctx))._id, task, title, text),
+  handler: async (ctx, { task, title, text }) => wrote(ctx, (await requireUser(ctx, true))._id, task, title, text),
 });
 
 // Someone waits for the answer: the cap or a switch says so in its own words, everything else is `code`.

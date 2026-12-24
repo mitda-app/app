@@ -106,6 +106,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
         'Abgeschaltete Arten von Tipps': user.less.kinds ?? [],
       },
       'Nutzungsbedingungen zugestimmt': user.terms && { Version: user.terms.version, Am: iso(user.terms.at) },
+      'Über neue Nutzungsbedingungen informiert': user.termsNotice?.at && { Version: user.termsNotice.version, Am: iso(user.termsNotice.at), Wie: user.termsNotice.how === 'app' ? 'in der App' : 'per E-Mail' },
       'Aus meiner Crew entfernt': user.crewRemoved?.length ? `${user.crewRemoved.length} Personen` : undefined,
       'Gesperrt seit': iso(user.bannedAt),
     },

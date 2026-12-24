@@ -152,7 +152,7 @@ export const seen = mutation({
 export const remove = mutation({
   args: { userId: v.id('users') },
   handler: async (ctx, { userId }) => {
-    const me = await requireUser(ctx);
+    const me = await requireUser(ctx, true);
     const removed = me.crewRemoved ?? [];
     if (userId === me._id || removed.includes(userId)) return;
     if (removed.length >= 500) throw new ConvexError('too many');

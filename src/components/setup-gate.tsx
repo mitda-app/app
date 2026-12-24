@@ -17,7 +17,7 @@ const SIGN_IN = ['/nudge', '/welcome'];
  * Renders nothing.
  * @use Mounted once in the root layout (`src/app/_layout.tsx`), inside the auth provider.
  * @not Anywhere else. A screen that routes to /setup, /blocked or /banned by itself after sign-in: this is the one place that does. Returning to an invite (`ResumeInvite`).
- * @limit The screens it holds open (/setup, /blocked) call `useHeldOpen`.
+ * @limit The screens it holds open (/setup, /blocked) call `useHeldOpen`, as does /terms-due, which `TermsAsk` holds open.
  */
 export function SetupGate() {
   const me = useMe();

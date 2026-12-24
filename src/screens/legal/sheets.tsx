@@ -2,14 +2,24 @@
 import { useMutation, useQuery } from 'convex/react';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
+import { ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
-import { termsDue } from '@convex/lib/terms';
+import { appliesFrom, asParty, longDate, termsDue, termsFrom, WARN } from '@convex/lib/terms';
 import { Button } from '@/components/button';
+import { ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
+import { pageContent } from '@/components/page';
+import { Message } from '@/components/screen-state';
+import { useHeldOpen } from '@/components/setup-gate';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { StatusLine } from '@/components/status-line';
+import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
+import { space } from '@/constants/theme';
 import { useMe } from '@/hooks/use-me';
+import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { openedBefore } from '@/hooks/use-seen';
 import { i18n, t } from '@/i18n';
@@ -20,52 +30,119 @@ import { saveJson } from '@/utils/save-json';
 
 const ASKED = 'mitda.termsAsked';
 
-/** The newest Nutzungsbedingungen while the signed-in account has yet to agree to them, else null. Never for guests or banned accounts. */
+/**
+ * The newest Nutzungsbedingungen while the signed-in account has yet to agree to them, else null. `from`: when its
+ * notice period ends, null = it runs from the moment it sees them. Never for guests or banned accounts.
+ */
 export function useTermsDue() {
   const me = useMe();
   const asked = !!me && !me.bannedAt && !!me.setupDoneAt;
   const newest = useQuery(api.legal.newest, asked ? { doc: 'terms' } : 'skip');
-  return asked && newest && termsDue(me, newest.version) ? newest : null;
+  return asked && newest && termsDue(me, newest.version) ? { ...newest, from: termsFrom(asParty(me)) } : null;
 }
 
+// Where the gate lets go on: reading the texts, the ways out, signing in, what other screens hold open, a team's own
+// work, a deal already secured, and pages that work without an account anyway.
+const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|claim|waitlist)(\/|$)/;
+
 /**
- * Opens the consent sheet once per version on this device, on the feed only: never over a deal at the door or a
- * round. Closing it without agreeing is fine (terms § 13: the old version keeps applying); Konto then keeps a row.
+ * Changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"). While the notice period runs it opens the
+ * sheet on the feed, once per device and again in the last week; never over a deal at the door or a round. Once it is
+ * over it holds /terms-due open until they agree or sign out; the server refuses the account's changes either way.
  * Renders nothing.
  * @use Mounted once in the root layout (`src/app/_layout.tsx`), inside the auth provider.
  * @not Anywhere else: the way back to the sheet is Konto's row.
  */
 export function TermsAsk() {
-  const due = useTermsDue()?.version;
+  const me = useMe();
+  const due = useTermsDue();
+  const now = useNow(60_000, !!due);
   const path = usePathname();
   const router = useRouter();
+  const newest = useQuery(api.legal.newest, me ? { doc: 'terms' } : 'skip');
+  const version = due?.version;
+  const gate = !me?.isAdmin && due?.from != null && due.from <= now;
+  const last = due?.from != null && due.from - now <= WARN;
   useEffect(() => {
-    if (!due || path !== '/' || store.get(ASKED) === due) return;
-    store.set(ASKED, due);
+    if (gate) {
+      if (!OPEN.test(path)) router.push('/terms-due' as Href);
+      return;
+    }
+    if (path === '/terms-due') {
+      if (me === undefined || (me && newest === undefined)) return; // not known yet
+      // Agreed or signed out. Opened by its address there is nothing under it.
+      if (router.canGoBack()) router.back();
+      else router.replace('/' as Href);
+      return;
+    }
+    const ask = version && `${version}${last ? ':last' : ''}`;
+    if (!ask || path !== '/' || store.get(ASKED) === ask) return;
+    store.set(ASKED, ask);
     router.push('/terms-update' as Href);
-  }, [due, path, router]);
+  }, [gate, last, version, me, newest, path, router]);
   return null;
 }
 
-/** "Neue Nutzungsbedingungen": what changed in one line, the text one tap away, one button to agree. */
-export function TermsSheet() {
-  const close = useGoBack();
+const lang = () => (i18n.locale === 'en' ? 'en' : 'de');
+
+/** "Zustimmen" to the newest version, on the sheet and at the gate. */
+function useAccept() {
   const accept = useMutation(api.users.acceptTerms);
   // Asked for by itself: the sheet can be the first thing on screen, before the account is known.
   const newest = useQuery(api.legal.newest, { doc: 'terms' });
   const { busy, error, run } = useRun();
+  return { newest, error, button: { label: t('privacy.terms.accept'), busy, disabled: !newest }, agree: () => run(() => accept({ version: newest!.version }), t('privacy.terms.done')) };
+}
+
+/** "Neue Nutzungsbedingungen": what changed, until when to agree and what happens otherwise; the text one tap away, one button. */
+export function TermsSheet() {
+  const close = useGoBack();
+  const due = useTermsDue();
+  const now = useNow();
+  const { newest, error, button, agree } = useAccept();
+  const seen = useMutation(api.legal.seenByMe);
+  // Read here first: the 30 days start now (convex/legal.ts).
+  const fresh = due && due.from === null ? due.version : null;
+  useEffect(() => {
+    if (fresh) seen({ version: fresh }).catch(() => {});
+  }, [fresh, seen]);
   return (
     <Sheet
       title={t('privacy.terms.title')}
-      body={t('privacy.terms.body', { changed: newest?.[i18n.locale === 'en' ? 'en' : 'de'] ?? '' })}
+      body={due ? t('privacy.terms.body', { changed: due[lang()], date: longDate(due.from ?? appliesFrom(due.version, now), lang()) }) : newest?.[lang()]}
       status={{ text: error, error: true }}
       actions={
         <>
-          <Button label={t('privacy.terms.accept')} busy={busy} disabled={!newest} onPress={async () => (await run(() => accept({ version: newest!.version }), t('privacy.terms.done'))) && close()} />
+          <Button {...button} onPress={async () => (await agree()) && close()} />
           <LegalNote note="userTerms" />
         </>
       }
     />
+  );
+}
+
+/** /terms-due: the notice period is over without a yes, so the account pauses. Agree, or one of the ways out; `TermsAsk` holds it open and closes it. */
+export function TermsDueScreen() {
+  useHeldOpen();
+  const { newest, error, button, agree } = useAccept();
+  return (
+    <ThemedView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={[pageContent, { flexGrow: 1, justifyContent: 'center' }]}>
+          <Message icon="treasure-map" title={t('privacy.terms.dueTitle')} body={t('privacy.terms.dueBody', { changed: newest?.[lang()] ?? '' })} />
+          <View style={{ gap: space.sm }}>
+            <StatusLine text={error} error />
+            <Button {...button} onPress={() => void agree()} />
+            <LegalNote note="userTerms" />
+          </View>
+          <Section tiles title={t('privacy.terms.dueWays')} footer={t('privacy.terms.dueHint')}>
+            <ListRow icon="signOut" title={t('privacy.terms.dueGuest')} subtitle={t('privacy.terms.dueGuestHint')} href={'/sign-out' as Href} />
+            <ListRow icon="file" title={t('privacy.data.row')} subtitle={t('privacy.data.rowHint')} href={'/my-data' as Href} />
+            <ListRow icon="trash" title={t('account.delete')} href={'/delete-account' as Href} />
+          </Section>
+        </ScrollView>
+      </SafeAreaView>
+    </ThemedView>
   );
 }
 

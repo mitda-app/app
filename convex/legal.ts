@@ -1,26 +1,29 @@
 // The legal texts' versions (docs/tech/LEGAL.md "Changing a text"): the public pages, the admin's editor, and telling
-// partners about changed Partnerbedingungen until every one has heard. Rules: lib/terms.ts.
+// partners and accounts about changed terms until every one has heard. Rules: lib/terms.ts.
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { ask } from './ai';
-import { audit, requireAdmin, requireRole } from './lib/access';
+import { audit, requireAdmin, requireRole, requireUser } from './lib/access';
 import { mailOf } from './lib/address';
 import { checkAnnouncement, sourceOf } from './lib/announce';
 import { env } from './lib/env';
 import { newestText, publishedOf } from './lib/legal';
 import { GIST_SCHEMA, gistProblem, gistPrompt, readGist, type Gist } from './lib/legalGist';
-import { termsMail } from './lib/mail';
-import { langOf, notifyUser, type Lang } from './lib/notify';
+import { accountTermsMail, termsMail } from './lib/mail';
+import { langOf, notifyUser, pushTo, type Lang } from './lib/notify';
 import { mailTo } from './lib/send';
+import { emailKey } from './lib/signIns';
 import { isPaused } from './lib/sourceProblem';
-import { afterBounce, appliesFrom, blocksOf, changedSections, LEGAL_DOCS, longDate, partnerState, publishProblem, termsBlock, termsFrom, textOf, WARN, type LegalDoc, type PartnerState, type TermsNotice } from './lib/terms';
+import { afterBounce, appliesFrom, asParty, blocksOf, changedSections, LEGAL_DOCS, longDate, MAIL_AFTER, partnerState, publishProblem, termsBlock, termsFrom, textOf, FIRST, WARN, type LegalDoc, type PartnerState, type TermsNotice } from './lib/terms';
 import { legalDoc } from './schema';
 
 const VENUES = 2000; // shortcut: venues read in one go; page through them when there are more
-const MAILS = 40; // a run: they share the day's stand-in mails (lib/send.ts); the rest go the next day, each venue with its own 30 days
+const MAILS = 40; // a run: they share the day's stand-in mails (lib/send.ts); the rest go the next day, each with their own 30 days
+const ACCOUNTS = 100; // accounts per step of `tellAccounts`
+const COUNTED = 2000;
 
 const fields = { doc: legalDoc, version: v.string(), text: v.string(), de: v.string(), en: v.string(), gistDe: v.string(), gistEn: v.string() };
 
@@ -100,6 +103,20 @@ export const partners = query({
   },
 });
 
+/** How many accounts agreed to the newest Nutzungsbedingungen, and where the rest stands. `more`: counted up to the cap only. */
+export const accounts = query({
+  args: { now: v.number() },
+  handler: async (ctx, { now }) => {
+    await requireAdmin(ctx);
+    const { version } = await newestText(ctx, 'terms');
+    // shortcut: the first COUNTED accounts; keep counters once there are more
+    const users = await ctx.db.query('users').take(COUNTED);
+    const states = users.filter((u) => !u.bannedAt).map((u) => partnerState(asParty(u), version, now));
+    const count = (s: PartnerState) => states.filter((x) => x === s).length;
+    return { all: states.length, yes: count('yes'), told: count('told'), gate: count('gate'), open: count('open'), more: users.length === COUNTED };
+  },
+});
+
 /** One draft per text: saving again replaces it. */
 export const saveDraft = mutation({
   args: fields,
@@ -153,7 +170,7 @@ export const dropDraft = mutation({
 
 /**
  * Puts a version online for good: nothing changes or removes it afterwards. `after`: the version the editor started
- * from, so two admins can't publish past each other. Partners are told at once; guests by an announcement (`announce`
+ * from, so two admins can't publish past each other. Partners and accounts are told at once; guests by an announcement (`announce`
  * for the privacy text; the terms always, to who has no account to be asked on).
  */
 export const publish = mutation({
@@ -171,6 +188,7 @@ export const publish = mutation({
     await ctx.db.insert('legalTexts', { ...o, text: textOf(blocksOf(o.text)), de, en, status: 'published', sections: changedSections(before.text, o.text), publishedAt: now });
     await audit(ctx, { user }, 'legal.publish', { detail: `${o.doc} ${o.version}` });
     if (o.doc === 'partners') await ctx.scheduler.runAfter(0, internal.legal.tell, {});
+    if (o.doc === 'terms') await ctx.scheduler.runAfter(0, internal.legal.tellAccounts, {});
     const terms = o.doc === 'terms';
     if (!terms && !(o.doc === 'privacy' && announce)) return;
     const card = checkAnnouncement({
@@ -184,10 +202,11 @@ export const publish = mutation({
       startsAt: now,
       endsAt: appliesFrom(o.version, now), // 30 days, and until it applies
       closable: true,
-      push: false,
+      push: !terms, // accounts get their own about the terms
     });
     if (typeof card === 'string') throw new ConvexError(card);
-    await ctx.db.insert('announcements', { ...card, status: 'published', en: { of: sourceOf(card), title: terms ? 'New terms of use.' : 'News on privacy.', body: en.replace(/\s+/g, ' '), button: 'Take a look' } });
+    const id = await ctx.db.insert('announcements', { ...card, status: 'published', en: { of: sourceOf(card), title: terms ? 'New terms of use.' : 'News on privacy.', body: en.replace(/\s+/g, ' '), button: 'Take a look' } });
+    if (card.push) await ctx.scheduler.runAfter(0, internal.announcements.send, { id, cursor: null });
   },
 });
 
@@ -211,7 +230,7 @@ async function mailOwners(ctx: MutationCtx, o: Venue, news: { version: string; d
     const email = await mailOf(ctx, userId);
     if (!email) continue;
     const { subject, mail } = termsMail({ venue: o.name, changed: news[lang], from, url: `${env.SITE_URL}/manage/${o._id}/terms`, text: news.text, soon }, lang);
-    await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { organizerId: o._id, version: news.version } });
+    await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { who: o._id, version: news.version } });
     sent += 1;
   }
   return sent;
@@ -253,24 +272,77 @@ export const tell = internalMutation({
   },
 });
 
-/** The sender took the mail (email.deliver): the venue's 30 days start, if they have not. */
-export const mailed = internalMutation({
-  args: { organizerId: v.id('organizers'), version: v.string(), mailId: v.string() },
+/**
+ * The same for accounts and the Nutzungsbedingungen: a push at once, the mail to who has not had it on screen three days
+ * later (most open the app, and the day's mails are few), and both again a week before the gate. A batch of accounts per
+ * run, each scheduling the next.
+ */
+export const tellAccounts = internalMutation({
+  args: { cursor: v.optional(v.string()), mails: v.optional(v.number()) },
   returns: v.null(),
-  handler: async (ctx, { organizerId, version, mailId }) => {
-    const n = (await ctx.db.get(organizerId))?.termsNotice;
-    if (n?.version === version) await ctx.db.patch(organizerId, { termsNotice: { ...n, at: n.at ?? Date.now(), how: n.how ?? 'mail', mails: [...n.mails, mailId].slice(-50) } });
+  handler: async (ctx, { cursor, mails = 0 }) => {
+    const now = Date.now();
+    const news = await newestText(ctx, 'terms');
+    if (news.version === FIRST.version) return null; // nothing ever changed
+    const page = await ctx.db.query('users').paginate({ cursor: cursor ?? null, numItems: ACCOUNTS });
+    const fresh: Id<'users'>[] = [];
+    for (const u of page.page) {
+      if (u.bannedAt || partnerState(asParty(u), news.version, now) === 'yes' || termsBlock(asParty(u), now)) continue;
+      const known = u.termsNotice?.version === news.version ? u.termsNotice : undefined;
+      if (!known) {
+        await ctx.db.patch(u._id, { termsNotice: { version: news.version, since: now, mails: [] } });
+        fresh.push(u._id);
+        continue;
+      }
+      const from = appliesFrom(news.version, known.at ?? now);
+      const soon = known.at !== undefined && !known.warned && from - now <= WARN;
+      if (soon) {
+        await ctx.db.patch(u._id, { termsNotice: { ...known, warned: true } });
+        await pushTo(ctx, [u._id], 'account.termsSoon', { from }, '/terms-update');
+      }
+      const unseen = known.at === undefined && !known.mails.length && now - (known.since ?? 0) >= MAIL_AFTER;
+      if (mails >= MAILS || known.bounced || !(unseen || (soon && known.how === 'mail'))) continue;
+      const email = await mailOf(ctx, u._id);
+      if (!email) continue;
+      const lang = langOf(u.lang);
+      const { subject, mail } = accountTermsMail({ changed: news[lang], from, url: `${env.SITE_URL}/terms-update`, text: news.text, soon }, lang);
+      await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { who: u._id, version: news.version } });
+      mails += 1;
+    }
+    await pushTo(ctx, fresh, 'account.terms', {}, '/terms-update');
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.legal.tellAccounts, { cursor: page.continueCursor, mails });
     return null;
   },
 });
 
-/** A mail came back (http.ts, the sender's webhook): it told nobody. */
-export const bounced = internalMutation({
-  args: { mailId: v.string() },
+/** The sender took the mail (email.deliver): the 30 days of the venue or account start, if they have not. */
+export const mailed = internalMutation({
+  args: { who: v.union(v.id('organizers'), v.id('users')), version: v.string(), mailId: v.string() },
   returns: v.null(),
-  handler: async (ctx, { mailId }) => {
+  handler: async (ctx, { who, version, mailId }) => {
+    const n = (await ctx.db.get(who))?.termsNotice;
+    if (n?.version === version) await ctx.db.patch(who, { termsNotice: { ...n, at: n.at ?? Date.now(), how: n.how ?? 'mail', mails: [...n.mails, mailId].slice(-50) } });
+    return null;
+  },
+});
+
+/** A mail came back (http.ts, the sender's webhook): it told nobody. `to`: its address, which leads to the account. */
+export const bounced = internalMutation({
+  args: { mailId: v.string(), to: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { mailId, to }) => {
     const o = (await ctx.db.query('organizers').take(VENUES)).find((x) => x.termsNotice?.mails.includes(mailId));
     if (o?.termsNotice) await ctx.db.patch(o._id, { termsNotice: afterBounce(o.termsNotice, mailId) });
+    for (const email of to) {
+      const ways = await ctx.db
+        .query('signIns')
+        .withIndex('by_email', (q) => q.eq('emailKey', emailKey(email)))
+        .take(5);
+      for (const { userId } of ways) {
+        const n = (await ctx.db.get(userId))?.termsNotice;
+        if (n?.mails.includes(mailId)) await ctx.db.patch(userId, { termsNotice: afterBounce(n, mailId) });
+      }
+    }
     return null;
   },
 });
@@ -283,5 +355,16 @@ export const seen = mutation({
     if (asAdmin || !o.terms || o.terms.version >= version || termsBlock(o, Date.now()) || version !== (await newestText(ctx, 'partners')).version) return;
     const n: TermsNotice = o.termsNotice?.version === version ? o.termsNotice : { version, mails: [] };
     if (n.at === undefined) await ctx.db.patch(organizerId, { termsNotice: { ...n, at: Date.now(), how: 'app' } });
+  },
+});
+
+/** The account has the changed Nutzungsbedingungen on screen: its 30 days start here when no mail started them. */
+export const seenByMe = mutation({
+  args: { version: v.string() },
+  handler: async (ctx, { version }) => {
+    const me = await requireUser(ctx, true);
+    if (partnerState(asParty(me), version, Date.now()) !== 'open' || version !== (await newestText(ctx, 'terms')).version) return;
+    const n: TermsNotice = me.termsNotice?.version === version ? me.termsNotice : { version, mails: [] };
+    await ctx.db.patch(me._id, { termsNotice: { ...n, at: Date.now(), how: 'app' } });
   },
 });

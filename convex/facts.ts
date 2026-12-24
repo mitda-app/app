@@ -54,7 +54,7 @@ const unknownFact = (facts: readonly string[], known: readonly string[]) => fact
 export const place = query({
   args: { placeId: v.string() },
   handler: async (ctx, { placeId }): Promise<PlaceCard | null> => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const id = ctx.db.normalizeId('places', placeId);
     const p = id && (await ctx.db.get(id));
     if (!p) return null;
@@ -88,7 +88,7 @@ export const place = query({
 export const event = query({
   args: { eventId: v.string() },
   handler: async (ctx, { eventId }): Promise<EventCard | null> => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const id = ctx.db.normalizeId('events', eventId);
     const e = id && (await ctx.db.get(id));
     if (!e) return null;
@@ -150,7 +150,7 @@ export const patchPlace = mutation({
     image: v.optional(v.object(imageArgs)), // the picture group's state, whole
   },
   handler: async (ctx, { placeId, expect, confirm = [], ...sent }): Promise<{ waiting: boolean }> => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const id = ctx.db.normalizeId('places', placeId);
     const p = id && (await ctx.db.get(id));
     const { side, access } = await sideOf(ctx, user, p?.organizerId);
@@ -204,7 +204,7 @@ export const patchEvent = mutation({
     image: v.optional(v.object(imageArgs)),
   },
   handler: async (ctx, { eventId, expect, confirm = [], ...sent }): Promise<{ review: boolean }> => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const id = ctx.db.normalizeId('events', eventId);
     const e = id && (await ctx.db.get(id));
     const { side, access } = await sideOf(ctx, user, e?.organizerId);

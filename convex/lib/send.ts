@@ -74,7 +74,7 @@ export async function mailTo(
   subject: string,
   mail: Mail,
   backoffMs = 2000,
-  { standIn, ...extra }: { replyTo?: string; headers?: Record<string, string>; standIn?: boolean; termsNotice?: { organizerId: Id<'organizers'>; version: string } } = {},
+  { standIn, ...extra }: { replyTo?: string; headers?: Record<string, string>; standIn?: boolean; termsNotice?: { who: Id<'organizers'> | Id<'users'>; version: string } } = {},
 ) {
   if (!env.RESEND_API_KEY) return;
   await ctx.scheduler.runAfter(0, internal.email.out, {

@@ -23,7 +23,7 @@ export const registerPushToken = mutation({
   returns: v.null(),
   handler: async (ctx, { token, platform, ...sent }) => {
     const channels = sent.channels?.slice(0, 20).map((c) => c.slice(0, 40));
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     if (!isPushToken(token)) throw new ConvexError('bad token');
     const row = await ctx.db
       .query('pushTokens')
@@ -125,7 +125,7 @@ export const markRead = mutation({
   args: { ids: v.optional(v.array(v.id('notifications'))) },
   returns: v.null(),
   handler: async (ctx, { ids }) => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const rows = ids
       ? await Promise.all(ids.slice(0, 200).map((id) => ctx.db.get(id)))
       : await unread(ctx, user._id, 500); // shortcut: one pass of 500; loop if anyone ever has more unread

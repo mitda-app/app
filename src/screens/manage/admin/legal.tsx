@@ -1,5 +1,5 @@
 // Admin → Mehr → Rechtstexte (docs/tech/LEGAL.md "Changing a text"): the four texts, a new version of each, and which
-// partners know about the changed Partnerbedingungen and agreed.
+// partners and accounts know about changed terms and agreed.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import type { Href } from 'expo-router';
@@ -54,6 +54,23 @@ function Partners() {
       {waiting.map((p) => (
         <ListRow key={p._id} icon={p.state === 'open' ? 'warning' : p.state === 'gate' ? 'block' : 'time'} title={p.name} subtitle={partnerLine(p)} href={`/manage/admin/organizer/${p._id}` as Href} />
       ))}
+    </Section>
+  );
+}
+
+/** How the accounts stand with the newest Nutzungsbedingungen: counts only, nobody is called about it. */
+function Accounts() {
+  const n = useQuery(api.legal.accounts, { now: useClock() });
+  if (!n) return <ListSkeleton rows={3} thumb={false} />;
+  const rows = [
+    ['told', 'time'],
+    ['open', 'warning'],
+    ['gate', 'block'],
+  ] as const;
+  return (
+    <Section title={a('partners')} footer={[a('accountsHint'), n.more ? a('accountsMore', { count: n.all }) : null].filter(Boolean).join(' ')}>
+      <ListRow icon="checked" title={a('account.yes', { count: n.yes, all: n.all })} />
+      {rows.map(([state, icon]) => (n[state] ? <ListRow key={state} icon={icon} title={a(`account.${state}`, { count: n[state] })} /> : null))}
     </Section>
   );
 }
@@ -117,7 +134,7 @@ function Editor({ doc, stored, onClose }: { doc: LegalDoc; stored: Stored; onClo
         <Field label={a('de')} value={form.de} onChangeText={(de) => set({ de })} multiline maxLength={SUMMARY_MAX} />
         <Field label={a('en')} value={form.en} onChangeText={(en) => set({ en })} multiline maxLength={SUMMARY_MAX} />
       </Section>
-      <Section footer={doc === 'partners' ? a('startHint') : undefined}>
+      <Section footer={doc === 'partners' || doc === 'terms' ? a('startHint') : undefined}>
         <DateTimeField label={a('start')} value={form.at} min={first} onChange={(at) => set({ at })} mode="date" />
         {doc === 'privacy' ? <SwitchRow icon="bell" label={a('announce')} hint={a('announceHint')} value={announce} onValueChange={setAnnounce} /> : null}
       </Section>
@@ -160,7 +177,7 @@ function Doc({ doc }: { doc: LegalDoc }) {
   return (
     <>
       <PaneHead title={heading(doc)} line={a(startOf(version) > now ? 'from' : 'since', { date: versionDate(version, 'de') })} badge={stored.draft ? { label: a('draft'), tone: 'wait' } : undefined} />
-      {doc === 'partners' ? <Partners /> : null}
+      {doc === 'partners' ? <Partners /> : doc === 'terms' ? <Accounts /> : null}
       <Section title={t('legal.versions')}>
         {stored.versions.map((x) => (
           <ListRow key={x.version} icon="file" title={versionDate(x.version, 'de')} subtitle={[x.de, x.sections.length ? t('legal.changed', { sections: x.sections.join(', ') }) : null].filter(Boolean).join('\n')} href={`/legal/${doc}?v=${x.version}` as Href} />

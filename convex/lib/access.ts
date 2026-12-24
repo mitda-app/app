@@ -9,7 +9,7 @@ import { notifyOrganizer } from './notify.ts';
 import { hit } from './rateLimit.ts';
 import { roleCovers, type Role } from './roles.ts';
 import { post, threadFor } from './thread.ts';
-import { termsBlock } from './terms.ts';
+import { asParty, termsBlock } from './terms.ts';
 import { HOUR } from './time.ts';
 import { demotion, LEVEL_LINE, promotion, trustOf, type Trust } from './trust.ts';
 
@@ -80,11 +80,18 @@ export function membershipOf(ctx: QueryCtx, userId: Id<'users'>, organizerId: Id
     .first();
 }
 
-export async function requireUser(ctx: QueryCtx) {
+/**
+ * The signed-in account. Throws 'account terms due' for a change (never a read) while it has yet to accept the
+ * Nutzungsbedingungen and the notice period is over (docs/tech/LEGAL.md "Consent to changed terms"). `anyway`: what must
+ * go on: a team's work, getting home safely, reports, leaving, a deal already secured, and being told.
+ */
+export async function requireUser(ctx: QueryCtx, anyway = false) {
   const userId = await getAuthUserId(ctx);
   const user = userId ? await ctx.db.get(userId) : null;
   if (!user) throw new ConvexError('not signed in');
   if (user.bannedAt) throw new ConvexError('banned');
+  // Only a mutation's ctx has a scheduler; a query must not read the clock.
+  if (!anyway && !user.isAdmin && 'scheduler' in ctx && termsBlock(asParty(user), Date.now())) throw new ConvexError('account terms due');
   return user;
 }
 
@@ -101,7 +108,7 @@ export async function requireAdmin(ctx: QueryCtx) {
  * do goes on. `anyway`: accepting them, and hearing about them.
  */
 export async function requireRole(ctx: QueryCtx, organizerId: Id<'organizers'>, need: Role, anyway = false) {
-  const user = await requireUser(ctx);
+  const user = await requireUser(ctx, true);
   const organizer = await ctx.db.get(organizerId);
   if (!organizer) throw new ConvexError('forbidden');
   const membership = await membershipOf(ctx, user._id, organizerId);

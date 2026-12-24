@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { ART, conversationMail, guessLang, loginMail, noticeMail, render, termsMail, waitlistMail } from './mail.ts';
+import { accountTermsMail, ART, conversationMail, guessLang, loginMail, noticeMail, render, termsMail, waitlistMail } from './mail.ts';
 
 test('render: user text is escaped, only http(s) links', () => {
   const { html } = render({ preheader: 'p', title: '<b>Bar & Co</b>', lines: ['"x"'], cta: { label: 'Go', url: 'javascript:alert(1)' }, footer: 'f' });
@@ -124,6 +124,11 @@ test('termsMail: says what changes, from when, what happens then, and carries th
   assert.ok(text.includes('Was sich ändert: Neue Regel.') && text.includes('Neu ab: 1. März 2027') && text.includes('kündigen') && text.includes('1. Eins\n\nA & <b>'));
   assert.ok(html.includes('<b>1. Eins</b>') && html.includes('A &amp; &lt;b&gt;'));
   assert.equal(termsMail({ ...o, soon: true }, 'en').subject, 'Still open: new partner terms from 1 March 2027');
+});
+
+test('accountTermsMail: says plainly that the contract ends without a yes', () => {
+  const { text } = render(accountTermsMail({ changed: 'Neu.', from: Date.UTC(2027, 2, 1, 12), url: 'https://mitda.de/terms-update', text: 'Alles', soon: false }, 'de').mail, 'https://mitda.de');
+  assert.ok(text.includes('Ab dem 1. März 2027') && text.includes('kündigen wir den Nutzungsvertrag') && text.includes('Alles'));
 });
 
 test('noticeMail: a short headline per kind, the entry named in the first line', () => {

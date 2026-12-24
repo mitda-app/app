@@ -58,6 +58,16 @@ const awarenessFields = {
   awarenessPending: v.optional(v.array(v.string())),
   awarenessNote: v.optional(v.string()), // why the last claim was rejected; gone with the next save
 };
+/** lib/terms.ts TermsNotice */
+const termsNotice = v.object({
+  version: v.string(),
+  since: v.optional(v.number()),
+  at: v.optional(v.number()),
+  how: v.optional(v.union(v.literal('mail'), v.literal('app'))),
+  mails: v.array(v.string()),
+  bounced: v.optional(v.boolean()),
+  warned: v.optional(v.boolean()),
+});
 export const legalDoc = v.union(v.literal('partners'), v.literal('terms'), v.literal('privacy'), v.literal('imprint'));
 export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal('staff'));
 // Opening hours of a place (convex/lib/hours.ts): city-local minutes of the day, `to <= from` = ends the next day.
@@ -588,6 +598,7 @@ export default defineSchema({
     bannedAt: v.optional(v.number()), // set by an admin ban (docs/tech/SECURITY.md); requireUser refuses the account
     banFull: v.optional(v.boolean()), // full ban: the app shows only src/app/blocked.tsx; unset = account functions only
     terms: v.optional(v.object({ version: v.string(), at: v.number() })), // the Nutzungsbedingungen this account agreed to (convex/lib/terms.ts); unset = the first version
+    termsNotice: v.optional(termsNotice), // changed Nutzungsbedingungen: how and when this account was told (convex/legal.ts)
   })
     .index('by_admin', ['isAdmin'])
     .index('by_drop', ['dropOptIn']) // the Drop's push reads only who wants it (convex/drop.ts)
@@ -743,9 +754,7 @@ export default defineSchema({
     awarenessApproved: v.optional(v.array(v.string())), // signals an admin approved on one of its events: later events need no new check
     terms: v.optional(v.object({ version: v.string(), at: v.number(), by: v.id('users') })), // the Partnerbedingungen an owner accepted (lib/terms.ts)
     // Changed Partnerbedingungen: how and when this venue was told (lib/terms.ts TermsNotice); the 30 days run from `at`.
-    termsNotice: v.optional(
-      v.object({ version: v.string(), at: v.optional(v.number()), how: v.optional(v.union(v.literal('mail'), v.literal('app'))), mails: v.array(v.string()), bounced: v.optional(v.boolean()), warned: v.optional(v.boolean()) }),
-    ),
+    termsNotice: v.optional(termsNotice),
   }).index('by_city', ['cityId']),
 
   memberships: defineTable({ userId: v.id('users'), organizerId: v.id('organizers'), role })

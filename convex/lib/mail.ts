@@ -404,6 +404,43 @@ export const termsMail = ({ venue, changed, from, url, text, soon }: { venue: st
   };
 };
 
+/**
+ * Changed Nutzungsbedingungen (convex/legal.ts `tellAccounts`), to an account that did not open the app since the push.
+ * It ends the contract for who does not agree (§§ 10 and 13), so it says that first and plainly.
+ */
+export const accountTermsMail = ({ changed, from, url, text, soon }: { changed: string; from: number; url: string; text: string; soon: boolean }, lang: Lang): Out => {
+  const day = longDate(from, lang);
+  return {
+    subject: soon ? by(lang, `Noch offen: neue Nutzungsbedingungen ab ${day}`, `Still open: new terms of use from ${day}`) : by(lang, `Neue Nutzungsbedingungen ab ${day}`, `New terms of use from ${day}`),
+    mail: {
+      lang,
+      preheader: changed,
+      title: soon ? by(lang, 'Dein Okay fehlt noch.', 'Still needs your okay.') : by(lang, 'Neue Bedingungen.', 'New terms.'),
+      lines: [
+        by(lang, `Ab dem ${day} gelten bei mitda neue Nutzungsbedingungen. Bitte stimm ihnen vorher zu.`, `From ${day} on, mitda has new terms of use. Please agree to them before that.`),
+        by(lang, 'Stimmst du nicht zu, kündigen wir den Nutzungsvertrag zu deinem Konto zu diesem Tag.', 'If you don’t agree, we end the contract for your account on that day.'),
+      ],
+      facts: {
+        rows: [
+          [by(lang, 'Was sich ändert', 'What changes'), changed],
+          [by(lang, 'Neu ab', 'New from'), day],
+        ],
+      },
+      cta: { label: by(lang, 'Ansehen und zustimmen ›', 'Read and agree ›'), url },
+      after: [
+        by(
+          lang,
+          'Gelöscht wird dabei nichts: Dein Konto pausiert, und du kannst auch später noch zustimmen, deine Daten holen oder es löschen. Ohne Konto geht mitda weiter wie immer.',
+          'Nothing gets deleted: your account pauses, and you can still agree later, get your data or delete it. Without an account mitda works as ever.',
+        ),
+        by(lang, 'Der ganze Text steht unten in dieser Mail.', 'The full text is at the end of this mail, in German.'),
+      ],
+      appendix: { title: `Nutzungsbedingungen, neu ab ${longDate(from, 'de')}`, text },
+      footer: by(lang, 'Du bekommst diese Mail, weil du ein Konto bei mitda hast.', 'You get this mail because you have an account with mitda.'),
+    },
+  };
+};
+
 // A venue's request (convex/requests.ts, convex/admin.ts). German says Sie: the venue has no account yet (BRAND.md "Address").
 /** `venue` empty: an organizer who has not named an event yet (`requests.organizer`). */
 export const requestReceivedMail = (venue: string, site: string, lang: Lang): Out => ({

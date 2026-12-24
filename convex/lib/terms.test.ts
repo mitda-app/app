@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FIRST_TEXTS } from './legalTexts.ts';
-import { afterBounce, blocksOf, changedSections, FIRST, firstDay, longDate, NOTICE, partnerState, publishProblem, startOf, termsBlock, termsDue, termsFrom, textOf, versionDate } from './terms.ts';
+import { afterBounce, asParty, blocksOf, changedSections, FIRST, firstDay, longDate, NOTICE, partnerState, publishProblem, startOf, termsBlock, termsDue, termsFrom, textOf, versionDate } from './terms.ts';
 import { DAY } from './time.ts';
 
 const v = '2027-03-01';
@@ -28,9 +28,19 @@ test('a partner has 30 days from being told, and never less than until the versi
   assert.equal(termsBlock(told(), start + 900 * DAY), false);
   assert.equal(termsFrom(told(start - 40 * DAY)), start);
   assert.equal(termsFrom(told(start - 3 * DAY)), start - 3 * DAY + NOTICE, 'told late');
+  assert.equal(termsFrom(told(start - 3 * DAY + 1)), startOf('2027-03-29'), 'a midnight, never less than 30 days');
   assert.equal(termsBlock(told(start - 40 * DAY), start - 1), false);
   assert.equal(termsBlock(told(start - 40 * DAY), start), true);
   assert.equal(termsFrom({ ...told(1), terms: { version: v } }), null, 'accepted');
+});
+
+test('an account: the same notice, but one without a stored version has the first', () => {
+  assert.equal(termsFrom(asParty({})), null, 'signing in was the yes');
+  const told = asParty({ termsNotice: { version: v, at: start - 40 * DAY, mails: [] } });
+  assert.equal(termsFrom(told), start);
+  assert.equal(termsBlock(told, start), true);
+  assert.equal(termsBlock(asParty({ terms: { version: v }, termsNotice: told.termsNotice }), start), false);
+  assert.ok(startOf(firstDay('terms', FIRST.version, start)) >= start + NOTICE);
 });
 
 test('the state in the dashboard', () => {
@@ -46,7 +56,7 @@ test('the state in the dashboard', () => {
 });
 
 test('a mail that came back stops the clock only when nothing else told them', () => {
-  assert.deepEqual(afterBounce({ version: v, at: 5, how: 'mail', mails: ['a'] }, 'a'), { version: v, mails: [], bounced: true });
+  assert.deepEqual(afterBounce({ version: v, at: 5, how: 'mail', mails: ['a'] }, 'a'), { version: v, since: undefined, mails: [], bounced: true });
   assert.equal(afterBounce({ version: v, at: 5, how: 'mail', mails: ['a', 'b'] }, 'a').at, 5);
   assert.equal(afterBounce({ version: v, at: 5, how: 'app', mails: ['a'] }, 'a').at, 5);
 });

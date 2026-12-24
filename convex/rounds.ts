@@ -562,7 +562,7 @@ export const answer = mutation({
 export const leave = mutation({
   args: { roundId: v.id('rounds') },
   handler: async (ctx, { roundId }) => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const round = await ctx.db.get(roundId);
     if (!round) return;
     if (round.hostId === user._id) {
@@ -706,7 +706,7 @@ export async function homeRounds(ctx: QueryCtx, me: Doc<'users'>, now: number) {
 export const report = mutation({
   args: { roundId: v.id('rounds'), userId: v.optional(v.id('users')), reason: v.optional(v.string()), note: v.optional(v.string()) },
   handler: async (ctx, { roundId, userId, reason, note }) => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const round = await ctx.db.get(roundId);
     if (!round) throw new ConvexError('unknown round');
     const why = reason ?? ROUND_REASON_DEFAULT;

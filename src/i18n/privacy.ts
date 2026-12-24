@@ -2,13 +2,20 @@
 // counting switch in Einstellungen, and "Meine Daten" in Konto.
 export const de = {
   terms: {
-    title: 'Neue Nutzungsbedingungen.',
+    title: 'Neue Nutzungs­bedingungen.',
     // `changed`: the newest version's own line (convex/legal.ts).
-    body: '%{changed} Stimmst du nicht zu, gelten für dich die bisherigen weiter. Wir können dein Konto dann aber mit zwei Wochen Frist kündigen.',
+    body: '%{changed}\n\nDas gilt ab dem %{date}. Bitte stimm vorher zu. Sonst kündigen wir den Vertrag zu deinem Konto zu diesem Tag, und es pausiert. Gelöscht wird nichts.',
     accept: 'Zustimmen',
     done: 'Danke. Gespeichert.',
     row: 'Neue Nutzungsbedingungen',
     rowHint: 'Ansehen und zustimmen',
+    // /terms-due: the notice period ended without a yes.
+    dueTitle: 'Dein Konto macht Pause',
+    dueBody: 'Unsere Nutzungsbedingungen haben sich geändert, und dein Okay fehlt noch. %{changed}\n\nStimm zu, und alles ist da wie vorher.',
+    dueWays: 'Lieber nicht?',
+    dueHint: 'Gelöscht wird nichts, solange du es nicht selbst tust.',
+    dueGuest: 'Ohne Konto weiter',
+    dueGuestHint: 'Stöbern und abstimmen geht auch so',
   },
   counting: {
     label: 'Nutzung mitzählen',
@@ -29,11 +36,17 @@ export const de = {
 export const en: typeof de = {
   terms: {
     title: 'New terms of use.',
-    body: '%{changed} If you don’t agree, the previous ones keep applying to you. We may then close your account with two weeks’ notice.',
+    body: '%{changed}\n\nThis applies from %{date}. Please agree before that. Otherwise we end the contract for your account on that day, and it pauses. Nothing gets deleted.',
     accept: 'Agree',
     done: 'Thanks. Saved.',
     row: 'New terms of use',
     rowHint: 'Read and agree',
+    dueTitle: 'Your account is paused',
+    dueBody: 'Our terms of use have changed, and we still need your okay. %{changed}\n\nAgree, and everything is back as it was.',
+    dueWays: 'Rather not?',
+    dueHint: 'Nothing gets deleted unless you do it yourself.',
+    dueGuest: 'Go on without an account',
+    dueGuestHint: 'Looking around and voting works like that too',
   },
   counting: {
     label: 'Count my usage',

@@ -14,10 +14,12 @@ export const FIRST: LegalVersion = { version: '2026-12', sections: [], de: 'Die 
 /** What changed, in words: it is also the body of an announcement, which holds this much. */
 export const SUMMARY_MAX = 200;
 
-/** Partnerbedingungen § 12: "mindestens 30 Tage vorher". */
+/** Partnerbedingungen § 12: "mindestens 30 Tage vorher". The same for accounts, whose contract the notice ends (Nutzungsbedingungen §§ 10, 13: two weeks at least). */
 export const NOTICE = 30 * DAY;
-/** A partner who has not answered hears it once more this long before the gate. */
+/** Who has not answered hears it once more this long before the gate. */
 export const WARN = 7 * DAY;
+/** An account that has not seen the change in the app this long after the push gets the mail. */
+export const MAIL_AFTER = 3 * DAY;
 
 /** Whether this account has yet to agree to `current`, the newest version. */
 export const termsDue = (user: { terms?: { version: string } }, current: string) => (user.terms?.version ?? FIRST.version) < current;
@@ -28,29 +30,36 @@ export function startOf(version: string) {
   return fromWallClock(y, m, d, 0, CITY_TZ);
 }
 
-/** When a version applies to a partner told at `at`: its own day, and never before the notice period is over. */
-export const appliesFrom = (version: string, at: number) => Math.max(startOf(version), at + NOTICE);
+/** When a version applies to who was told at `at`: its own day, and never before the notice period is over. Always a midnight: the day we name is the first one it applies on. */
+export function appliesFrom(version: string, at: number) {
+  const { y, m, d } = wallClock(at + NOTICE - 1, CITY_TZ);
+  return Math.max(startOf(version), fromWallClock(y, m, d + 1, 0, CITY_TZ));
+}
 
 /**
- * How a venue was told about changed Partnerbedingungen. `at`: when the 30 days began, with the first mail the sender
- * took (`mail`) or when an owner had it on screen (`app`). `mails`: the sender's ids, to know a bounce. `bounced`: no
+ * How a venue was told about changed Partnerbedingungen, or an account about changed Nutzungsbedingungen. `since`: when
+ * the push went out (accounts). `at`: when the 30 days began, with the first mail the sender
+ * took (`mail`) or when an owner or the account had it on screen (`app`). `mails`: the sender's ids, to know a bounce. `bounced`: no
  * address works. `warned`: the reminder went out.
  */
-export type TermsNotice = { version: string; at?: number; how?: 'mail' | 'app'; mails: string[]; bounced?: boolean; warned?: boolean };
-type Partner = { isHouse?: boolean; terms?: { version: string }; termsNotice?: TermsNotice };
+export type TermsNotice = { version: string; since?: number; at?: number; how?: 'mail' | 'app'; mails: string[]; bounced?: boolean; warned?: boolean };
+type Party = { isHouse?: boolean; terms?: { version: string }; termsNotice?: TermsNotice };
 
-/** From when a venue waits for an owner's yes: 0 = now (it never gave one), a time (told of a change), null = no date yet or nothing to do. */
-export function termsFrom({ isHouse, terms, termsNotice: n }: Partner): number | null {
+/** An account as the rules below read it: signing in accepted the version of that day, unset is the first. */
+export const asParty = (user: { terms?: { version: string }; termsNotice?: TermsNotice }): Party => ({ terms: user.terms ?? { version: FIRST.version }, termsNotice: user.termsNotice });
+
+/** From when a venue (or an account) waits for an owner's yes: 0 = now (it never gave one), a time (told of a change), null = no date yet or nothing to do. */
+export function termsFrom({ isHouse, terms, termsNotice: n }: Party): number | null {
   if (isHouse) return null;
   if (!terms) return 0;
   return n?.at === undefined || n.version <= terms.version ? null : appliesFrom(n.version, n.at);
 }
-/** The gate: the server refuses its changes, Mein Place shows the terms instead of the tabs. */
-export const termsBlock = (o: Partner, now: number) => (termsFrom(o) ?? Infinity) <= now;
+/** The gate: the server refuses its changes, Mein Place (or the app) shows the terms instead. */
+export const termsBlock = (o: Party, now: number) => (termsFrom(o) ?? Infinity) <= now;
 
-/** Where a venue stands with the newest version, for the dashboard. `open`: nobody there knows yet. */
+/** Where a venue or an account stands with the newest version, for the dashboard. `open`: nobody there knows yet. */
 export type PartnerState = 'yes' | 'gate' | 'told' | 'open' | 'new';
-export function partnerState(o: Partner, current: string, now: number): PartnerState {
+export function partnerState(o: Party, current: string, now: number): PartnerState {
   if (!o.terms) return 'new';
   if (o.terms.version >= current) return 'yes';
   if (termsBlock(o, now)) return 'gate';
@@ -61,7 +70,7 @@ export function partnerState(o: Partner, current: string, now: number): PartnerS
 export function afterBounce(n: TermsNotice, mailId: string): TermsNotice {
   const mails = n.mails.filter((id) => id !== mailId);
   if (mails.length) return { ...n, mails };
-  return n.how === 'app' ? { ...n, mails, bounced: true } : { version: n.version, mails, bounced: true };
+  return n.how === 'app' ? { ...n, mails, bounced: true } : { version: n.version, since: n.since, mails, bounced: true };
 }
 
 // --- The text as the dashboard edits it: "## " starts a section, an empty line a paragraph ---
@@ -87,9 +96,9 @@ export function changedSections(before: string, after: string): string[] {
   return [...[...now].filter(([h, body]) => old.get(h) !== body), ...[...old].filter(([h]) => !now.has(h))].map(([h]) => h || 'Einleitung');
 }
 
-/** The first day a new version may start: after the notice period for partners, and always after the version before. */
+/** The first day a new version may start: after the notice period where a yes is needed, and always after the version before. */
 export function firstDay(doc: LegalDoc, newest: string, now: number) {
-  const soonest = localDate(doc === 'partners' ? now + NOTICE + DAY : now, CITY_TZ);
+  const soonest = localDate(doc === 'partners' || doc === 'terms' ? now + NOTICE + DAY : now, CITY_TZ);
   if (newest < soonest) return soonest;
   const [y, m, d] = newest.split('-').map(Number);
   return localDate(fromWallClock(y, m, d + 1, 12, CITY_TZ), CITY_TZ);

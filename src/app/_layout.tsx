@@ -153,6 +153,7 @@ function RootLayout() {
           <Stack.Screen name="region" options={{ title: t('account.region'), ...sheetScreenOptions }} />
           {/* What the legal texts promise (docs/tech/LEGAL.md): consent to changed terms, the account's data as a file. */}
           <Stack.Screen name="terms-update" options={{ title: t('privacy.terms.row'), ...sheetScreenOptions }} />
+          <Stack.Screen name="terms-due" options={{ title: t('privacy.terms.row'), headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="my-data" options={{ title: t('privacy.data.row'), ...sheetScreenOptions }} />
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />

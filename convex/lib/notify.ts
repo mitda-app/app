@@ -5,6 +5,7 @@ import type { MutationCtx } from '../_generated/server';
 import { DEBOUNCE_MS, whenLabel } from './changes.ts';
 import type { Mail } from './mail.ts';
 import { CHANNEL, PUSH_KINDS, wants, type PushKind, type SendKind } from './pushKinds.ts';
+import { longDate } from './terms.ts';
 import { CITY_TZ, fromWallClock, wallClock } from './time.ts';
 
 /** What can land in a venue member's activity list. The client builds the copy from kind + title + detail. */
@@ -371,6 +372,15 @@ const TEXT = {
   },
   // An announcement (convex/announcements.ts): the caller wrote both languages (lib/announce.ts `pushCopy`). To venues it goes as `default`.
   'news.out': { kind: 'news', text: (a, l) => ({ title: by(l, str(a.title), str(a.titleEn) ?? str(a.title)) ?? 'mitda', body: by(l, str(a.body), str(a.bodyEn) ?? str(a.body)) ?? '' }) },
+  // Changed Nutzungsbedingungen (convex/legal.ts `tellAccounts`). No switch: it is about their contract.
+  'account.terms': { kind: 'default', text: (_, l) => ({ title: by(l, 'Neue Nutzungsbedingungen', 'New terms of use'), body: by(l, 'Schau kurz, was sich ändert, und stimm zu.', 'See what changes and agree.') }) },
+  'account.termsSoon': {
+    kind: 'default',
+    text: (a, l) => {
+      const day = num(a.from) ? longDate(num(a.from), l) : '';
+      return { title: by(l, 'Dein Okay fehlt noch', 'Still needs your okay'), body: by(l, `Neue Nutzungsbedingungen ab ${day}. Ohne dein Okay pausiert dein Konto.`, `New terms of use from ${day}. Without your okay your account pauses.`) };
+    },
+  },
   // To admins, written by the caller in German (owner decision: admin alerts stay German).
   admin: { kind: 'default', text: (a) => ({ title: adminTitle(str(a.title) ?? 'mitda'), body: str(a.body) ?? '' }) },
 } satisfies Record<string, Text>;

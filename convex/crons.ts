@@ -43,6 +43,7 @@ crons.daily('delete old reports', { hourUTC: 3, minuteUTC: 45 }, internal.report
 
 // Changed Partnerbedingungen (LEGAL.md "Changing a text"): tells who has not heard yet, and reminds a week before the gate.
 crons.daily('announce changed partner terms', { hourUTC: 9, minuteUTC: 15 }, internal.legal.tell, {});
+crons.daily('announce changed terms of use', { hourUTC: 9, minuteUTC: 45 }, internal.legal.tellAccounts, {});
 
 // "Wie war's?" (VISITS.md): hourly, acts per city at 05:00 and 11:00 local time; visits go after 3 years.
 crons.hourly('ask how last night was', { minuteUTC: 0 }, internal.visits.morning, {});

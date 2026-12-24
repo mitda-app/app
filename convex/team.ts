@@ -166,7 +166,7 @@ export const setRole = mutation({
 export const removeMember = mutation({
   args: { organizerId: v.id('organizers'), membershipId: v.id('memberships') },
   handler: async (ctx, { organizerId, membershipId }) => {
-    const user = await requireUser(ctx);
+    const user = await requireUser(ctx, true);
     const all = await membersOf(ctx, organizerId);
     const target = all.find((m) => m._id === membershipId);
     const access = target?.userId === user._id ? { user } : await requireRole(ctx, organizerId, 'owner');

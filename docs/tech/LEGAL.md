@@ -27,8 +27,8 @@ Since 1.99.0 everything happens in the admin area: **Mehr → Rechtstexte** (`/m
 | Text | Earliest start | What happens by itself |
 |---|---|---|
 | Partnerbedingungen | after 30 days (`NOTICE`; the P2B regulation wants at least 15) | [bell, push, mail, card, reminder, gate](#accepting-the-terms) |
-| Nutzungsbedingungen | today; better about 30 days ahead, for guests it applies from that day | [the consent sheet](#consent-to-changed-terms) for accounts, a card in Entdecken for everyone else |
-| Datenschutz | today; an important change before the new processing starts, better 14 days | a card in Entdecken (§ 20), unless switched off for a typo |
+| Nutzungsbedingungen | after 30 days | [push, sheet, mail, reminder, gate](#consent-to-changed-terms) for accounts, a card in Entdecken for everyone else |
+| Datenschutz | today; an important change before the new processing starts, better 14 days | a card in Entdecken and a push (§ 20), unless switched off for a typo; [no gate, on purpose](#consent-to-changed-terms) |
 | Impressum | today | the history |
 
 Fees for partners stay by hand: 2 months and a separate yes ([draft](#fees-for-places-draft)). One version a day per text. The newest text is on the page before its start day too (it says "Gilt ab …"); someone new accepts the newest at once. A shorter notice because a law demands it (§ 12) is not built.
@@ -54,15 +54,24 @@ A few points in our words on top of all four pages, and above the accept button 
 
 ## Consent to changed terms
 
-Nutzungsbedingungen § 13 promises that we ask in the app before changed terms apply. Built in 1.45, as the venues' gate but not blocking:
+The Nutzungsbedingungen work as the Partnerbedingungen do (owner, 2026-12-23: "do it for all terms, so for the normal users, too"): notice, reminder, then a gate until they agree. Since 1.100.0; before, a sheet asked once and nothing followed.
 
-- **The newest version** of the Nutzungsbedingungen ([Changing a text](#changing-a-text)) is what the sheet asks for, with that version's own line.
-- **The yes names its version:** the server refuses any but the newest ('terms outdated').
-- **Stored:** `users.terms` = version and time. A new account starts on the version in force (signing in shows "Mit der Anmeldung akzeptierst du die Nutzungsbedingungen"); an account from before 1.45 has no field and counts as `FIRST_TERMS`.
-- **Asked once:** `TermsAsk` (root layout) opens the sheet `/terms-update` when the account's version is older, once per version and device, and only on the feed (never over a deal at the door). The sheet says what changed in one line, links the text and has one button, "Zustimmen" (`users.acceptTerms`).
-- **Not agreeing** (what § 13 itself says): nothing is forced and nothing is switched off; the old version keeps applying, and the sheet says we may then end the contract with two weeks' notice. Konto shows the row "Neue Nutzungsbedingungen" until they agree. Ending such contracts is a decision by hand, not code.
-- **Guests** are never asked: for them the terms apply by use (§ 1), and there is no account to store an answer on. Banned accounts and accounts still in setup are not asked either.
-- **Older builds** know nothing of it and keep working; they are asked after updating.
+- **Why the notice is also a termination.** § 13 lets who does not agree go on under the old version *until we end the contract*, which § 10 allows with two weeks' notice. So the sheet and the mail say: agree by the date, or we end the contract on that day. 30 days is more than the two weeks. Without that sentence the gate would break our own terms: **never take it out of `privacy.terms.body` or `accountTermsMail`.**
+- **Told by** `legal.tellAccounts` (right after publishing, then daily at 09:45 UTC): a push at once; the mail to who has not had the change on screen three days later (`MAIL_AFTER`, the day's mails are few, at most 40 a run); push and, if it was the mail that told them, mail again a week before. The sheet `/terms-update` opens on the feed once per device and again in the last week.
+- **The 30 days are per account** (`users.termsNotice`): from the first of the sheet on screen (`legal.seenByMe`) and a mail the sender took. A push alone starts nothing, a mail that comes back stops the clock.
+- **The gate** `/terms-due`: the account pauses. Agree, go on without an account (sign out), get the data, delete the account. Nothing is deleted by us. `TermsAsk` holds it open, except over the legal pages, the ways out, Mein Place, a secured deal and pages that work without an account.
+- **On the server** `requireUser` refuses a paused account's changes ('account terms due'). What goes on (`anyway`): a team's work, "Bin daheim", leaving and reporting a round, removing someone from the crew, showing a deal already secured, push tokens. Functions a guest may use too (votes, plans, lists by link) stay open, as they are without an account.
+- **Stored:** `users.terms` = version and time. A new account starts on the newest version (signing in shows "Mit der Anmeldung akzeptierst du die Nutzungsbedingungen"); one without the field counts as the first version. **The yes names its version:** the server refuses any but the newest ('terms outdated').
+- **Guests** are never asked: for them the terms apply by use (§ 1); they see a card in Entdecken. Banned accounts and accounts still in setup are not asked, admins never locked out.
+- **Datenschutz has no gate on purpose.** It informs, nobody agrees to it: asking for a yes would turn it into consent (Art. 6 Abs. 1 lit. a DSGVO), which people could take back and which under 16 needs the parents. A change is announced with a card and a push.
+
+Draft of a clearer § 13 for the lawyer (not in the text yet):
+
+> **13. Änderungen dieser Bedingungen**
+> Wollen wir diese Bedingungen ändern, sagen wir dir mindestens 30 Tage vorher in der App oder per E-Mail, was sich ändert, und bitten dich um deine Zustimmung. Schweigen ist keine Zustimmung. Bis zum Stichtag gelten für dich die bisherigen Bedingungen.
+> Stimmst du bis dahin nicht zu, endet der Nutzungsvertrag zu deinem Konto am Stichtag; darauf weisen wir dich in der Nachricht hin. Dein Konto pausiert dann. Du kannst später noch zustimmen, deine Daten holen oder dein Konto löschen. Ohne Konto kannst du mitda weiter nutzen.
+
+Ask the lawyer: whether ending the contract in the same message is clear enough (§ 305c, § 307 BGB), for minors too, and how long a paused account may be kept.
 
 ## Data access ("Meine Daten")
 

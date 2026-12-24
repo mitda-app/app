@@ -101,6 +101,7 @@ test('every venue notice has an English text', () => {
 
 test('pushText: one text per language, names fall back, times follow the language', () => {
   assert.deepEqual(pushText('crew.joined', { name: 'Lena' }, 'de'), { title: 'Lena ist jetzt in deiner Crew', body: 'Über deinen Crew-Link dazugekommen.', kind: 'plans', mail: undefined });
+  assert.match(pushText('account.termsSoon', { from: Date.UTC(2027, 2, 1, 12) }, 'de').body, /ab 1\. März 2027/);
   assert.equal(pushText('crew.joined', {}, 'en').title, 'Someone is in your crew now');
   const fixed = { title: 'Quiznacht', place: 'Weltecho', at: at('2026-12-11T20:00:00Z'), tz: TZ };
   assert.equal(pushText('plan.fixed', fixed, 'de').body, 'Fr., 21:00 · Weltecho');

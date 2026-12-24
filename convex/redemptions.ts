@@ -224,7 +224,7 @@ export const claim = mutation({
 });
 
 async function ownClaim(ctx: MutationCtx, redemptionId: Id<'redemptions'>) {
-  const user = await requireUser(ctx);
+  const user = await requireUser(ctx, true);
   const r = await ctx.db.get(redemptionId);
   if (!r || r.userId !== user._id) throw new ConvexError('not found');
   return r;

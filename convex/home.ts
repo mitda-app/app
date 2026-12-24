@@ -46,7 +46,7 @@ export const who = query({
 export const say = mutation({
   args: {},
   handler: async (ctx) => {
-    const me = await requireUser(ctx);
+    const me = await requireUser(ctx, true);
     const now = Date.now();
     const night = await tonightOf(ctx, me, now);
     await Promise.all(night.rounds.map((r) => tell(ctx, me, r.round, r.event, 'home', false)));

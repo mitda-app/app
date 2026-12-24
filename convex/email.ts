@@ -83,7 +83,7 @@ const vMail = {
   html: v.optional(v.string()),
   replyTo: v.optional(v.string()), // conversations: t-<token>@REPLY_DOMAIN (docs/tech/ADMIN.md)
   headers: v.optional(v.record(v.string(), v.string())),
-  termsNotice: v.optional(v.object({ organizerId: v.id('organizers'), version: v.string() })), // changed partner terms: noted on the venue once the mail is out
+  termsNotice: v.optional(v.object({ who: v.union(v.id('organizers'), v.id('users')), version: v.string() })), // changed terms: noted on the venue or account once the mail is out
   attempt: v.number(),
   maxAttempts: v.number(),
   backoffMs: v.number(),
@@ -141,7 +141,7 @@ export const deliver = internalAction({
       signal: AbortSignal.timeout(10_000),
     }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message, json: async () => null }));
     if (res.ok) {
-      // Its id tells a bounce later which venue was not reached.
+      // Its id tells a bounce later who was not reached.
       if (termsNotice) await ctx.runMutation(internal.legal.mailed, { ...termsNotice, mailId: String(((await res.json().catch(() => null)) as { id?: string } | null)?.id ?? '') });
       return;
     }

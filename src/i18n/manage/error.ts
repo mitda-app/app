@@ -2,8 +2,9 @@
 export const de = {
   generic: 'Das hat nicht geklappt. Versuch es noch mal.',
   termsOutdated: 'Gerade ist eine neuere Fassung erschienen. Geh kurz zurück und öffne die Seite noch mal.',
+  accountTermsDue: 'Dein Konto pausiert, bis du den neuen Nutzungsbedingungen zustimmst. Du findest sie in Konto.',
   termsDue: 'Erst muss ein:e Inhaber:in den neuen Partnerbedingungen zustimmen. Öffne Mein Place, dann siehst du sie.',
-  termsTooSoon: 'Der Tag ist zu früh. Bei Partnerbedingungen müssen 30 Tage dazwischen liegen, und pro Tag geht nur eine Fassung.',
+  termsTooSoon: 'Der Tag ist zu früh. Bei Partner- und Nutzungsbedingungen müssen 30 Tage dazwischen liegen, und pro Tag geht nur eine Fassung.',
   termsNoSummary: 'Es fehlt, was sich ändert: auf Deutsch und Englisch, höchstens 200 Zeichen.',
   termsEmptySection: 'Unter einer Überschrift steht noch nichts.',
   termsSameHeading: 'Zwei Abschnitte heißen gleich.',
@@ -118,8 +119,9 @@ export const de = {
 
 export const en: typeof de = {
   termsOutdated: 'A newer version has just come out. Go back and open the page again.',
+  accountTermsDue: 'Your account is paused until you agree to the new terms of use. You find them in Account.',
   termsDue: 'First someone with owner rights has to accept the new partner terms. Open My Place to see them.',
-  termsTooSoon: 'That day is too early. Partner terms need 30 days in between, and there can be one version a day.',
+  termsTooSoon: 'That day is too early. Partner terms and terms of use need 30 days in between, and there can be one version a day.',
   termsNoSummary: 'What changes is missing: in German and English, 200 characters at most.',
   termsEmptySection: 'There is nothing under one of the headings yet.',
   termsSameHeading: 'Two sections have the same name.',
