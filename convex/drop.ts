@@ -6,6 +6,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
 import { ask, nextDay } from './ai';
 import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
+import { firstItems } from './relations';
 import { audit, requireAdmin } from './lib/access';
 import { cityBySlug, requireCity } from './lib/city';
 import { activeDeal } from './lib/deals';
@@ -54,11 +55,13 @@ export const adminList = query({
     if (citySlug && !city) return [];
     // shortcut: reads the latest 200 drops and sorts in memory; one drop a week per city keeps that small for years
     const all = await ctx.db.query('drops').order('desc').take(LIST_CAP);
-    return all
-      .filter((d) => !city || d.cityId === city._id)
-      .sort((a, b) => b.publishAt - a.publishAt)
-      .slice(0, 50)
-      .map((d) => ({ _id: d._id, title: d.title, status: d.status, publishAt: d.publishAt, itemCount: d.items.length }));
+    return Promise.all(
+      all
+        .filter((d) => !city || d.cityId === city._id)
+        .sort((a, b) => b.publishAt - a.publishAt)
+        .slice(0, 50)
+        .map(async (d) => ({ _id: d._id, title: d.title, status: d.status, publishAt: d.publishAt, itemCount: d.items.length, first: await firstItems(ctx, d.items) })),
+    );
   },
 });
 

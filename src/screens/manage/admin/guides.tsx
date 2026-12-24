@@ -29,17 +29,16 @@ import { errorCode, errorKey, errorText } from '@/utils/manage-error';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
-import { AddRow, Block, DangerButton, NotFound, Submit as InlineSubmit } from '../page';
+import { DangerButton, NotFound, Submit as InlineSubmit } from '../page';
 import { useRowAction } from './actions';
-import { IdeaPane, IdeaRows, ThinPane } from './guide-ideas';
-import { authorPath, isStale, moved, paneOf } from './guides-model';
-import { cols, ItemList } from './list';
+import { IdeaPane, ThinPane } from './guide-ideas';
+import { authorPath, ideaPath, isStale, moved, paneOf, thinPath } from './guides-model';
+import { ItemList, type Item } from './list';
 import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
 import { Candidates, keyOf, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Lists = FunctionReturnType<typeof api.guides.adminList>;
 type Author = Lists['authors'][number];
-type Row = Lists['guides'][number];
 type Guide = NonNullable<FunctionReturnType<typeof api.guides.adminGet>>;
 type Entry = Picked & { why: string };
 type Status = Guide['status'];
@@ -51,14 +50,14 @@ const g = (key: string, options?: Record<string, unknown>) => t(`manage.more.gui
 /** The backend's codes in this page's words ('bad items' means something else for a Drop), else the dashboard's. */
 const errorOf = (e: unknown) => g(`error.${errorKey(errorCode(e))}`, { defaultValue: errorText(e) });
 
-const STATE_ICON = { draft: 'edit', published: 'check' } as const;
 const padded = { padding: space.lg, gap: space.md } as const;
 
 /** An author's portrait at a row's leading size, the shape of `ThumbIcon` (which stands in when there is none). */
-function Portrait({ uri }: { uri: string | null }) {
-  if (!uri) return <ThumbIcon icon="person" />;
+function Portrait({ uri, small }: { uri: string | null; small?: boolean }) {
+  if (!uri) return <ThumbIcon icon="person" small={small} />;
+  const size = small ? control.sm : control.lg;
   return (
-    <View style={{ width: control.lg, height: control.lg, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
+    <View style={{ width: size, height: size, borderRadius: small ? radius.sm : radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
       <Photo uri={uri} frame={1} />
     </View>
   );
@@ -119,16 +118,16 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
 
   return (
     <>
-      <PaneHead title={guide?.title || g('new')} />
+      <PaneHead
+        leading={<ThumbIcon icon="list" />}
+        title={guide?.title || g('new')}
+        line={guide ? undefined : g('state.new')}
+        badge={!guide ? null : stale ? { label: g('staleBadge'), tone: 'alert' } : { label: g(published ? 'live' : 'draft'), tone: published ? 'live' : 'default' }}
+        note={guide ? { text: dots(g(`state.${status}`), g(stale ? 'lastCheckedStale' : 'lastChecked', { date: formatDate(guide.checkedAt) })), light: stale ? 'act' : published ? 'ok' : undefined } : null}
+      />
       {guide && address ? (
         // What saves at once stands apart from the form below, which waits for its Save.
         <Section footer={published ? undefined : g('draftAddress')}>
-          <ListRow
-            icon={stale ? 'warning' : STATE_ICON[status]}
-            title={g(`state.${status}`)}
-            subtitle={g(stale ? 'lastCheckedStale' : 'lastChecked', { date: formatDate(guide.checkedAt) })}
-            badge={stale ? { label: g('staleBadge'), tone: 'default' } : undefined}
-          />
           {published ? <ListRow icon="shield" title={g('check')} subtitle={g('checkHint')} accessory={null} onPress={() => void act(() => check({ guideId: guide._id }), g('checkDone'))} /> : null}
           <ListRow
             icon="copy"
@@ -140,11 +139,7 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
             }}
           />
         </Section>
-      ) : (
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {g('state.new')}
-        </ThemedText>
-      )}
+      ) : null}
       <Section>
         <Field label={g('listTitle')} value={title} onChangeText={setTitle} maxLength={80} />
         <Field label={g('intro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
@@ -272,7 +267,7 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
 
   return (
     <>
-      <PaneHead title={author?.name || g('newAuthor')} />
+      <PaneHead leading={<Portrait uri={author?.image ?? null} />} title={author?.name || g('newAuthor')} line={author ? (house ? g('houseRole') : (author.role ?? undefined)) : undefined} />
       <Section footer={house ? g('author.houseHint') : undefined}>
         {house ? <ListRow icon="group" title={stored.name} subtitle={g('houseRole')} /> : <Field label={g('author.name')} value={name} onChangeText={setName} maxLength={60} />}
         {house ? null : <Field label={g('author.role')} hint={g('author.roleHint')} value={role} onChangeText={setRole} maxLength={60} />}
@@ -331,7 +326,7 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
 
 // --- The page ---
 
-function GuidesPane({ id, swap, done }: PaneProps) {
+export function GuidesPane({ id, swap, done }: PaneProps) {
   const [now] = useState(() => Date.now());
   const pane = paneOf(id);
   const isNew = pane.id === 'new';
@@ -354,63 +349,79 @@ function GuidesPane({ id, swap, done }: PaneProps) {
   return <GuideEditor key={guide ? `${guide._id}:${guide.status}` : 'new'} guide={guide ?? undefined} authors={lists.authors} swap={swap} done={done} />;
 }
 
-function GuideRows({ guides, selected, open }: { guides: Row[]; selected?: string; open: (id: string) => void }) {
-  const [now] = useState(() => Date.now());
-  return (
-    <Block title={g('ours')}>
-      <ItemList
-        columns={cols(['name', 4], ['state', 6])}
-        filters={[
-          { tag: 'stale', label: g('staleBadge') },
-          { tag: 'published', label: g('live') },
-          { tag: 'draft', label: g('draft') },
-        ]}
-        selected={selected}
-        items={guides.map((row) => {
-          const stale = isStale(row, now);
-          return {
-            key: row._id,
-            lead: (small) => <ThumbIcon icon="list" light={stale ? 'act' : row.status === 'draft' ? 'wait' : undefined} small={small} />,
-            title: row.title,
-            line: dots(row.authorName, row.status === 'draft' ? g('entryCount', { count: row.itemCount }) : g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) })),
-            badge: stale ? { label: g('staleBadge'), tone: 'alert' } : row.status === 'published' ? { label: g('live'), tone: 'live' } : { label: g('draft'), tone: 'default' },
-            tags: [stale ? 'stale' : row.status],
-            onPress: () => open(row._id),
-          };
-        })}
-      />
-    </Block>
-  );
-}
-
+/** Suggestions, our lists and who writes them: one list, told apart by its chips. */
 function List({ initial }: { initial?: string }) {
   const { selected, open, swap, done } = useSelection(initial, path);
   const { slug } = useCity();
   const [now] = useState(() => queryClock());
   const lists = useQuery(api.guides.adminList, { citySlug: slug });
   const ideas = useKept(useQuery(api.guideIdeas.list, { citySlug: slug, now }), slug);
+  const add = { label: g('new'), onPress: () => open('new') };
+  const items: Item[] =
+    lists && ideas
+      ? [
+          ...ideas.ideas.map((idea) => ({
+            key: ideaPath(idea._id),
+            lead: (small: boolean) => <ThumbIcon icon="list" light="wait" small={small} />,
+            title: idea.title,
+            line: [idea.places > 0 && g('idea.places', { count: idea.places }), idea.events > 0 && g('idea.events', { count: idea.events })].filter(Boolean).join(', '),
+            badge: { label: g('idea.badge'), tone: 'wait' as const },
+            tags: ['idea'],
+          })),
+          ...lists.guides.map((row) => {
+            const stale = isStale(row, now);
+            return {
+              key: row._id as string,
+              lead: (small: boolean) => <ThumbIcon icon="list" light={stale ? 'act' : undefined} small={small} />,
+              title: row.title,
+              line: dots(row.authorName, g('entryCount', { count: row.itemCount })),
+              with: row.first,
+              more: row.itemCount - row.first.length,
+              when: row.status === 'draft' ? undefined : g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) }),
+              at: row.checkedAt,
+              badge: stale ? { label: g('staleBadge'), tone: 'alert' as const } : row.status === 'published' ? { label: g('live'), tone: 'live' as const } : { label: g('draft'), tone: 'default' as const },
+              tags: [row.status],
+            };
+          }),
+          ...ideas.thin.map((x) => ({
+            key: thinPath(x.key),
+            lead: (small: boolean) => <ThumbIcon icon="help" small={small} />,
+            title: g(`thin.name.${x.key}`),
+            line: g('thin.row'),
+            tags: ['idea'],
+          })),
+          ...lists.authors.map((a) => ({
+            key: authorPath(a._id),
+            lead: (small: boolean) => <Portrait uri={a.image} small={small} />,
+            title: a.name,
+            line: a.house ? g('houseRole') : (a.role ?? undefined),
+            tags: ['author'],
+          })),
+        ].map((item) => ({ ...item, onPress: () => open(item.key) }))
+      : [];
   return (
     <AdminScreen
       title={g('title')}
       section="guides"
-      line={ideas?.ideas.length ? g('suggestedLine', { count: ideas.ideas.length }) : undefined}
-      add={{ label: g('new'), onPress: () => open('new') }}
+      add={add}
+      thing={selected && paneOf(selected).kind === 'guide' ? { kind: 'guide', id: selected } : undefined}
       detail={selected ? <GuidesPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!lists || !ideas ? (
         <ListSkeleton rows={4} />
       ) : (
-        <>
-          <IdeaRows data={ideas} selected={selected} open={open} />
-          {lists.guides.length === 0 ? <Message icon="calm-blob" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} /> : <GuideRows guides={lists.guides} selected={selected} open={open} />}
-          <Block title={g('authors')}>
-            <Section footer={lists.authors.some((a) => a.house) ? undefined : g('houseLater')}>
-              {lists.authors.map((a) => (
-                <ListRow key={a._id} leading={<Portrait uri={a.image} />} title={a.name} subtitle={a.house ? g('houseRole') : a.role} selected={selected === authorPath(a._id)} onPress={() => open(authorPath(a._id))} />
-              ))}
-              <AddRow label={g('newAuthor')} onPress={() => open(authorPath('new'))} />
-            </Section>
-          </Block>
-        </>
+        <ItemList
+          filters={[
+            { tag: 'idea', label: g('suggested') },
+            { tag: 'published', label: g('live') },
+            { tag: 'draft', label: g('draft') },
+            { tag: 'author', label: g('authors') },
+          ]}
+          tools={<Button variant="plain" icon="add" label={t('manage.thing.newAuthor')} onPress={() => open(authorPath('new'))} />}
+          selected={selected}
+          footer={lists.authors.some((a) => a.house) ? undefined : g('houseLater')}
+          empty={<Message icon="calm-blob" title={g('empty')} body={g('emptyBody')} action={add} />}
+          items={items}
+        />
       )}
     </AdminScreen>
   );
@@ -420,5 +431,5 @@ function List({ initial }: { initial?: string }) {
 export function AdminGuides({ selected }: { selected?: string }) {
   const pane = selected ? paneOf(selected) : undefined;
   const title = pane?.kind === 'idea' || pane?.kind === 'thin' ? g('idea.title') : pane?.kind === 'author' ? g(pane.id === 'new' ? 'newAuthor' : 'editAuthor') : g(selected === 'new' ? 'new' : 'edit');
-  return <ListOrDetail selected={selected} path={path} section="guides" title={title} pane={GuidesPane} list={<List initial={selected} />} />;
+  return <ListOrDetail selected={selected} path={path} section="guides" kind={pane?.kind === 'guide' ? 'guide' : undefined} title={title} pane={GuidesPane} list={<List initial={selected} />} />;
 }

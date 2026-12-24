@@ -14,9 +14,8 @@ import { formatDayDate } from '@/utils/format';
 
 import { Block } from '../page';
 import { dollars } from './ai/kit';
-import { StateBadge } from './list';
 import { GROUPS, PAGES, type PageKey } from './pages';
-import { AdminScreen, ThumbIcon } from './panes';
+import { AdminScreen, StateBadge, ThumbIcon } from './panes';
 import { signalText, useSignals } from './signals';
 import { useMisses } from './watch';
 

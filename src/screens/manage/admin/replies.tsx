@@ -19,8 +19,8 @@ import { confirm } from '@/utils/confirm';
 
 import { DangerButton, NotFound } from '../page';
 import { useRowAction } from './actions';
-import { cols, ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { ItemList } from './list';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 
 type Kind = 'return' | 'message';
 type Reply = FunctionReturnType<typeof api.replies.list>[number];
@@ -85,7 +85,8 @@ function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {
 
   return (
     <>
-      <Section title={t(reply ? 'manage.threads.replies.edit' : 'manage.threads.replies.new')} footer={t(kind === 'return' ? 'manage.threads.replies.kindReturnHint' : 'manage.threads.replies.kindMessageHint')}>
+      <PaneHead leading={<ThumbIcon icon={kind === 'return' ? 'undo' : 'feedback'} />} title={reply?.title || t('manage.threads.replies.new')} line={kindLabel(kind)} />
+      <Section footer={t(kind === 'return' ? 'manage.threads.replies.kindReturnHint' : 'manage.threads.replies.kindMessageHint')}>
         <ChoiceChips single options={KINDS.map((k) => ({ value: k, label: kindLabel(k) }))} value={[kind]} onChange={([k]) => k && setKind(k)} />
       </Section>
       <Section footer={t('manage.threads.replies.placeholders')}>
@@ -125,7 +126,7 @@ function List({ initial }: { initial?: string }) {
   const all = useQuery(api.replies.list, {});
   return (
     <AdminScreen
-      title={t('manage.threads.replies.title')}
+      title={t('manage.frame.more.repliesShort')}
       section="replies"
       add={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }}
       detail={selected ? <ReplyPane key={selected} id={selected} swap={swap} done={done} /> : null}>
@@ -133,7 +134,6 @@ function List({ initial }: { initial?: string }) {
         <ListSkeleton rows={4} />
       ) : (
         <ItemList
-          columns={cols(['name', 3], ['text', 8])}
           filters={KINDS.map((k) => ({ tag: k, label: kindLabel(k) }))}
           selected={selected}
           empty={<Message icon="calm-blob" title={t('manage.threads.replies.emptyTitle')} body={t('manage.threads.replies.empty')} action={{ label: t('manage.threads.replies.new'), onPress: () => open('new') }} />}
@@ -143,7 +143,6 @@ function List({ initial }: { initial?: string }) {
             title: r.title,
             line: r.body,
             tags: [r.kind],
-            group: kindLabel(r.kind),
             onPress: () => open(r._id),
           }))}
         />

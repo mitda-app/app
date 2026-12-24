@@ -268,7 +268,7 @@ export const STORY_CSS = `
 .st .wires .wid{display:none}
 .st .wires .nar{display:inline}
 }
-.st .hero>.top{position:absolute;z-index:6;top:0;left:0;right:0;padding:16px clamp(16px,2.6vw,32px)}
+.st .hero>.top{position:absolute;z-index:6;top:0;left:0;right:0}
 .st .hero.canvas,.st .sheet.canvas{background:var(--st-canvas);color:var(--st-label);--mut:var(--st-quiet)}
 .st .act{width:min(520px,100%);text-align:left}
 .st .col{color:var(--ink);--mut:color-mix(in srgb,var(--ink) 72%,transparent)}
@@ -694,6 +694,5 @@ export const STORY_CSS = `
 .st .seg button{padding:0 18px}
 }
 @media (max-width:${s.narrow}px){.st{--scene:230px;--hall:225px;--nights:clamp(200px,34svh,300px)}.st .mate.top{width:240px;height:240px;margin:-120px 0 0 -120px}.st .solo img{width:150px;height:143px;margin-left:-118px}.st .nights button{font-size:15px}.st .tube{padding:6px 4px 10px;gap:4px}.st .tube i{width:min(30px,80%)}.st .duo{grid-template-columns:1fr;gap:44px}.st .trio .ob{width:104px;height:143px}}
-@media (max-width:${s.narrow}px){.st .hero>.top{padding:8px 16px}}
 @media (prefers-reduced-motion:reduce){.st *,.st *::before,.st *::after{animation:none!important;transition:none!important}.st .seatc{opacity:1!important}}
 `;

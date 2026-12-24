@@ -193,6 +193,8 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 
 ## The header
 
+**The whole window wide on every page** (owner, 2026-12-24), with one set of margins (`data-m=nav` in `motion.tsx`): a page's first `Band` takes `nav`, the story pages' `Hero` brings its own. Never put `SiteNav` inside a column. The splash's wordmark lands on it and turns into its colours on the way (`curtain.tsx`).
+
 `SiteNav` in `shell.tsx`, its menu in `nav.web.tsx` (owner, 2026-12-24: all the pages have to fit). Wide windows: "Für Partner" (overview, Places, organizers, brands), "Hilfe", "Über uns" (about, press), after launch "App holen"; the two groups open under their word. Below 720 px one button, "Menü", opens all pages over the whole window. The page you are on is marked, also from a page below it (`/help/deals`). A new page of the site gets one line in `nav.web.tsx` and its words in `site.menu`.
 
 The panels are browser popovers (`popover`), so no section can clip them; Escape and a press beside them close them.

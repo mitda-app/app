@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import type { Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -19,6 +19,7 @@ import { Attached, ChatFrame, DraftBar, ThreadView, useDraft, useThreadPages } f
 import { useRowAction } from './actions';
 import { openChatSheet } from './chat-sheet';
 import { VenueFilter } from './panes';
+import { useOpenThing } from './thing';
 
 /** Which conversation: a venue's, a requester's (not a venue yet), or one by id. Exactly one. */
 export type ThreadTarget = { organizerId: string } | { requestId: string } | { threadId: string };
@@ -206,6 +207,8 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
  * it, where it is answered. Reads nothing.
  */
 export function ThreadPeek({ target, wait }: { target: ThreadTarget; wait?: boolean }) {
+  const router = useRouter();
+  const open = useOpenThing();
   const pages = useThreadPages<AdminPage>(api.threads.adminGet, target);
   const now = useNow();
   const data = pages.first;
@@ -225,7 +228,7 @@ export function ThreadPeek({ target, wait }: { target: ThreadTarget; wait?: bool
           </ThemedText>
         }
       />
-      <Button variant="tonal" icon="replies" label={t('manage.threads.open')} href={threadHref(target)} style={{ alignSelf: 'flex-start' }} />
+      <Button variant="tonal" icon="replies" label={t('manage.threads.open')} onPress={() => (data.thread ? open({ kind: 'thread', id: data.thread._id, title: data.name }) : router.push(threadHref(target)))} style={{ alignSelf: 'flex-start' }} />
     </View>
   );
 }

@@ -28,7 +28,7 @@ import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
 
 import { Lost } from './lost';
-import { Band, CONTACT, onInk, SiteLink, SiteNav, SitePage } from './shell';
+import { Band, CONTACT, onInk, SiteLink, SitePage } from './shell';
 import { Pill, pillWidth } from './venue-search';
 import { SERVER } from './ask';
 import { CARD, Field, GAP_ICONS, Line, Note, Plain, Step, Way } from './venue-start';
@@ -112,8 +112,7 @@ export function ClaimView({ page, onAnswer, onStart, onMore, sent: sentAtFirst }
 
   return (
     <SitePage curtain>
-      <Band tone="poster" grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
-        <SiteNav />
+      <Band nav tone="poster" grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
         {page ? (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space.xxl }}>

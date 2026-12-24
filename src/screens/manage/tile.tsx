@@ -1,25 +1,77 @@
 // The dashboard's tile (docs/design/mockups/admin-rework.html): a thing with its facts as cells, so what is there, what
 // is missing and what is only a guess shows at a glance. A tile only shows: a tap on one fact opens that fact's editor
 // on its own surface (the route /fact), nothing that asks for input ever sits between the cells.
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Badge } from '@/components/badge';
-import { Card } from '@/components/card';
+import { Card, SectionHeader } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, manageLayout, radius, space, touchTarget, useBrand, type icons } from '@/constants/theme';
+import { colors, lightColors, manageLayout, onSoft, radius, space, touchTarget, useBrand, type icons, type Light } from '@/constants/theme';
 import { t } from '@/i18n';
+
+import { InPane } from './page';
 
 /** `ok`: we have it. `missing`: nobody gave it. `guess`: a source or the model said so, nobody checked. `waiting`: a venue's change waits for review. */
 export type FactState = 'ok' | 'missing' | 'guess' | 'waiting';
 // The state is a mark and a border, never colour alone.
 const MARK = { ok: 'check', missing: 'add', guess: 'help', waiting: 'time' } as const;
 
+const NOTE_ICON = { act: 'warning', wait: 'time', ok: 'checked' } as const;
+/** What is going on with an opened thing, in a sentence: red it broke, yellow it waits for us, quiet it runs. */
+export type Note = { text: string; light?: Light };
+export function NoteBox({ text, light }: Note) {
+  const loud = light === 'act' || light === 'wait';
+  return (
+    <Swap id={text}>
+      <View style={{ flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: loud ? lightColors[light] : colors.surface }}>
+        <Icon name={light ? NOTE_ICON[light] : 'info'} size="body" color={loud ? onSoft.label : colors.secondaryLabel} />
+        <ThemedText variant="subhead" style={[{ flex: 1 }, loud ? { color: onSoft.label } : null]}>
+          {text}
+        </ThemedText>
+      </View>
+    </Swap>
+  );
+}
+
+/** The head of every opened thing in the admin area: its picture, name, one line, its state, then what is going on. */
+export function ThingHead({ leading, title, line, badge, menu, note }: { leading?: ReactNode; title: string; line?: string; badge?: ReactNode; menu?: ReactNode; note?: Note | null }) {
+  return (
+    <View style={{ gap: space.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        {leading}
+        <View style={{ flex: 1, gap: space.xxs }}>
+          <SectionHeader title={title} level="editorial" />
+          {line ? (
+            <Swap id={line}>
+              <ThemedText variant="subhead" tone="secondaryLabel">
+                {line}
+              </ThemedText>
+            </Swap>
+          ) : null}
+        </View>
+        {badge}
+        {menu}
+      </View>
+      {note ? <NoteBox {...note} /> : null}
+    </View>
+  );
+}
+
 /** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts and actions. `menu`: its ··· button, last in the head. */
-export function Tile({ leading, title, subtitle, kind, menu, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; menu?: ReactNode; children?: ReactNode }) {
+export function Tile({ leading, title, subtitle, kind, menu, note, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; menu?: ReactNode; /** In the admin's panel: what is going on with it. */ note?: Note | null; children?: ReactNode }) {
+  // Opened in the admin area there is no card around it: the panel is the thing.
+  if (useContext(InPane)) {
+    return (
+      <View style={{ gap: space.lg }}>
+        <ThingHead leading={leading} title={title} line={subtitle} badge={kind ? <Badge label={kind} /> : null} menu={menu} note={note} />
+        {children}
+      </View>
+    );
+  }
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>

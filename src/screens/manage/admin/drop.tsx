@@ -13,12 +13,12 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { enArg, englishShown, NO_EDITS, type EnEdits } from '@/utils/drop-english';
-import { formatLong, formatStamp } from '@/utils/format';
+import { formatDayDate, formatLong, formatStamp } from '@/utils/format';
 
 import { Columns, DangerButton, NotFound, SegmentedRow } from '../page';
-import { cols, ItemList } from './list';
+import { ItemList } from './list';
 import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
-import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
+import { Candidates, keyOf, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
 type DropPick = Picked & { blurb: string };
@@ -106,7 +106,13 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
 
   return (
     <>
-      <PaneHead title={drop?.title || t('manage.admin.newDrop')} line={drop ? stateLine(status, drop.publishAt) : t('manage.more.drop.state.new')} />
+      <PaneHead
+        leading={<ThumbIcon icon="drop" />}
+        title={drop?.title || t('manage.admin.newDrop')}
+        line={drop ? undefined : t('manage.more.drop.state.new')}
+        badge={drop ? statusBadge(status) : null}
+        note={drop ? { text: stateLine(status, drop.publishAt), light: published ? 'ok' : undefined } : null}
+      />
       {/* The desk has the room: the two languages side by side. */}
       <Columns
         left={
@@ -213,7 +219,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   );
 }
 
-function DropPane({ id, swap, done }: PaneProps) {
+export function DropPane({ id, swap, done }: PaneProps) {
   const [now] = useState(() => Date.now());
   const isNew = id === 'new';
   const { slug } = useCity();
@@ -234,12 +240,12 @@ function List({ initial }: { initial?: string }) {
       title={t('manage.frame.more.drop')}
       section="drop"
       add={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }}
+      thing={selected ? { kind: 'drop', id: selected } : undefined}
       detail={selected ? <DropPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!drops ? (
         <ListSkeleton rows={4} />
       ) : (
         <ItemList
-          columns={cols(['name', 5], ['state', 5])}
           filters={(['draft', 'scheduled', 'published'] as const).map((s) => ({ tag: s, label: statusBadge(s).label }))}
           selected={selected}
           empty={<Message icon="calm-blob" title={t('manage.admin.noDrops')} body={t('manage.admin.noDropsBody')} action={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }} />}
@@ -247,11 +253,13 @@ function List({ initial }: { initial?: string }) {
             key: d._id,
             lead: (small) => <ThumbIcon icon={STATE_ICON[d.status]} light={d.status === 'published' ? undefined : d.status === 'scheduled' ? 'ok' : 'wait'} small={small} />,
             title: d.title,
-            line: stateLine(d.status, d.publishAt),
-            sort: [undefined, d.publishAt],
+            line: t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_PICKS }),
+            with: d.first,
+            more: d.itemCount - d.first.length,
+            when: formatDayDate(d.publishAt),
+            at: d.publishAt,
             badge: statusBadge(d.status),
             tags: [d.status],
-            trailing: <PickCount count={d.itemCount} max={MAX_PICKS} label={t('manage.more.drop.picks')} spoken={t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_PICKS })} />,
             onPress: () => open(d._id),
           }))}
         />
@@ -267,6 +275,7 @@ export function AdminDrop({ selected }: { selected?: string }) {
       selected={selected}
       path={(id) => `/manage/admin/drop/${id}`}
       section="drop"
+      kind="drop"
       title={t(selected === 'new' ? 'manage.admin.newDrop' : 'manage.admin.editDrop')}
       pane={DropPane}
       list={<List initial={selected} />}

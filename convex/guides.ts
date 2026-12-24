@@ -5,6 +5,7 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { eventCard, placeRow } from './feed';
+import { firstItems } from './relations';
 import { audit, HOUSE_NAME, requireAdmin } from './lib/access';
 import { cached } from './lib/cache';
 import { cityBySlug, requireCity } from './lib/city';
@@ -180,7 +181,9 @@ export const adminList = query({
       authors: await Promise.all(
         authors.map(async (a) => ({ _id: a._id, ...(await byline(ctx, a)), bio: a.bio ?? null, link: a.link ?? null, guideCount: guides.filter((g) => g.authorId === a._id).length })),
       ),
-      guides: guides.map((g) => ({ _id: g._id, slug: g.slug, title: g.title, status: g.status, authorId: g.authorId, authorName: name.get(g.authorId) ?? '', itemCount: g.items.length, checkedAt: g.checkedAt })),
+      guides: await Promise.all(
+        guides.map(async (g) => ({ _id: g._id, slug: g.slug, title: g.title, status: g.status, authorId: g.authorId, authorName: name.get(g.authorId) ?? '', itemCount: g.items.length, checkedAt: g.checkedAt, first: await firstItems(ctx, g.items) })),
+      ),
     };
   },
 });

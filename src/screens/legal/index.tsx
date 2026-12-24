@@ -8,7 +8,7 @@ import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, space } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
-import { Band, SiteNav, SitePage } from '@/screens/site/shell';
+import { Band, SitePage } from '@/screens/site/shell';
 
 
 const web = process.env.EXPO_OS === 'web';
@@ -94,8 +94,7 @@ export function LegalPage({ title, blocks, line, before, after }: { title: strin
     return (
       <SitePage>
         <Stack.Screen options={{ title, headerShown: false }} />
-        <Band style={{ paddingTop: space.lg, gap: space.xl }}>
-          <SiteNav />
+        <Band nav style={{ paddingTop: space.lg, gap: space.xl }}>
           <View style={{ gap: space.xl, maxWidth: MaxContentWidth }}>
             <PageTitle title={title} subtitle={line || undefined} />
             {before}

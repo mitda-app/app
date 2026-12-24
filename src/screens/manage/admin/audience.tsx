@@ -281,7 +281,6 @@ export function AdminAudience() {
     <AdminScreen
       title={wide ? `${p('title')}.` : p('title')}
       section="audience"
-      broad
       line={p('line', { time: formatTime(at) })}
       accessory={<Button variant="tonal" icon="refresh" label={busy ? p('asking') : p('ask')} busy={busy} disabled={!people} onPress={() => void run(() => look({ citySlug: slug, at: queryClock(), change: change ?? undefined }))} />}>
       {error ? <StatusLine text={error} error /> : null}

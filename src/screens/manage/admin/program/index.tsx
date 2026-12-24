@@ -12,6 +12,7 @@ import { Chip } from '@/components/chip';
 import { ListRow, Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
 import { Appear, slide, Swap } from '@/components/motion';
+import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
 import { useToast } from '@/components/toast';
 import { manageLayout, space } from '@/constants/theme';
@@ -19,7 +20,10 @@ import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 
 import { SheetHost } from '../actions';
+import { Filters } from '../list';
+import { DealPane, SeriesPane } from '../panels';
 import { AdminScreen, ListOrDetail, SearchField, useSelection, VenueFilter } from '../panes';
+import { thingKey, type RelKind } from '../thing';
 import { PlacePane } from '../place';
 import { Week } from './days';
 import { Rows, type Kind } from './lists';
@@ -34,10 +38,13 @@ const STATUSES: Record<Kind, readonly string[]> = {
 };
 const NO_FLAGS = { noImage: false, stale: false, review: false, gaps: false };
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.program.${key}`, options);
+const KIND = { events: 'event', series: 'series', deals: 'deal', places: 'place' } as const satisfies Record<Kind, RelKind>;
+const PANE = { events: EventPane, series: SeriesPane, deals: DealPane, places: PlacePane };
 const viewOf = (view?: string): Kind => VIEWS.find((v) => v === view) ?? 'events';
-const pathOf = (view: Kind) => (id: string) => (view === 'places' ? `/manage/admin/place/${id}` : `/manage/admin/event/${id}`);
+const pathOf = (view: Kind) => (id: string) => (view === 'events' ? `/manage/admin/event/${id}` : `/manage/admin/thing?at=${encodeURIComponent(thingKey({ kind: KIND[view], id }))}`);
 
 function Program({ initial, view, day }: { initial?: string; view: Kind; day?: string }) {
+  const Pane = PANE[view];
   const router = useRouter();
   const toast = useToast();
   // On the desk an event's own address shows this list too: from there another view is the list's address.
@@ -98,11 +105,18 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
     () => ({ search, status, organizerId, noImage: pictures && flags.noImage, stale: view === 'places' && flags.stale, review: flags.review, gaps: view === 'places' && flags.gaps }),
     [search, status, organizerId, pictures, flags, view],
   );
-  const week = view === 'events' && !search;
+  // The coming events as the one list every other page has, or the week they fall in: a calendar shows what a list hides.
+  const [asList, setAsList] = useState(false);
+  const week = view === 'events' && !search && !asList;
   const views = VIEWS.map((v) => <Chip key={v} label={t(`manage.admin.tab.${v}`)} selected={v === view} onPress={() => show(v)} />);
   const field = <SearchField label={p('search')} onSearch={setSearch} autoFocus={false} />;
   const filters = (
     <>
+      {view === 'events' && !search ? (
+        <View style={{ width: manageLayout.day }}>
+          <Segmented options={[{ value: 'week', label: t('manage.thing.view.week') }, { value: 'list', label: t('manage.thing.view.list') }]} value={asList ? 'list' : 'week'} onChange={(v) => setAsList(v === 'list')} />
+        </View>
+      ) : null}
       {view === 'places' ? flag('stale') : null}
       {view === 'places' ? flag('gaps') : null}
       {flag('review')}
@@ -123,20 +137,20 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
       title={p('title')}
       section="program"
       add={{ label: t('manage.admin.newEntry'), onPress: () => setAsking(true) }}
-      detail={view === 'events' ? (selected ? <EventPane key={selected} id={selected} swap={swap} done={done} /> : null) : view === 'places' ? (selected ? <PlacePane key={selected} id={selected} swap={swap} done={done} /> : null) : undefined}
-      broad>
+      thing={selected ? { kind: KIND[view], id: selected } : undefined}
+      detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}
+    >
       {wide ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+        <Filters field={field}>
           {views}
-          <View style={{ width: manageLayout.search }}>{field}</View>
           {filters}
-        </View>
+        </Filters>
       ) : (
         <View style={{ gap: space.md }}>
+          {field}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
             {views}
           </ScrollView>
-          {field}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
             {filters}
           </ScrollView>
@@ -183,8 +197,9 @@ export function AdminProgram({ view, selected, day }: { view?: string; selected?
       selected={selected}
       path={pathOf(start)}
       section="program"
+      kind={KIND[start]}
       title={start === 'places' ? t(selected === 'new' ? 'manage.admin.newPlace' : 'manage.admin.editPlace') : p('event')}
-      pane={start === 'places' ? PlacePane : EventPane}
+      pane={PANE[start]}
       list={<Program initial={selected} view={start} day={day} />}
     />
   );

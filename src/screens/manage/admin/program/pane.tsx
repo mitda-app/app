@@ -10,16 +10,14 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { openLink } from '@/components/link-card';
-import { Appear } from '@/components/motion';
-import { StatusLine } from '@/components/status-line';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { RankSection } from '../../content/rank';
 import { EventTile } from '../../facts/event';
-import { Actions, NotFound, PageSkeleton } from '../../page';
+import { DangerButton, NotFound, PageSkeleton } from '../../page';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
-import { AdminScreen, DetailTitle, dots, type PaneProps } from '../panes';
+import { AdminScreen, DetailTitle, Dock, dots, type Note, type PaneProps } from '../panes';
 import { TipSection } from '../tip';
 
 type Extra = NonNullable<FunctionReturnType<typeof api.program.event>>;
@@ -28,7 +26,6 @@ const p = (key: string, options?: Record<string, unknown>) => t(`manage.program.
 const reasons = (keys: readonly string[]) => keys.map((k) => t(`manage.admin.reasons.${k}`));
 const RETURN_REASONS = reasons(['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed']);
 const HIDE_REASONS = reasons(['wrongInfo', 'outdated', 'duplicate', 'notAllowed']);
-const grow = { flexGrow: 1 } as const;
 
 /** The decisions under the tile's cells. `dirty`: an editor holds unsaved changes, so nothing is decided yet (contract rule 6). */
 function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; missing: string[]; done: PaneProps['done'] }) {
@@ -58,23 +55,23 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
 
   return (
     <>
-      <Actions>
-        {waiting ? <Button variant="tonal" icon="check" label={t('manage.admin.approve')} style={grow} disabled={dirty} onPress={approve} /> : null}
-        {/* What a source found is discarded, not returned: nobody sent it (docs/tech/FINDS.md "Discarding a find"). */}
-        {e.found && e.status === 'draft' ? (
-          <Button variant="plain" tone="destructive" label={t('manage.admin.finds.discard.action')} style={grow} disabled={dirty} onPress={() => setAsking('discard')} />
-        ) : waiting ? (
-          <Button variant="plain" tone="destructive" label={t('manage.inbox.return')} style={grow} disabled={dirty} onPress={() => setAsking('return')} />
-        ) : null}
-        {e.status === 'published' && !waiting && organizerId ? <Button variant="plain" tone="destructive" icon="cancelled" label={t('manage.content.cancelEvent')} style={grow} disabled={dirty} onPress={() => setAsking('cancel')} /> : null}
-        {e.status === 'cancelled' && organizerId ? <Button variant="tonal" label={t('manage.content.uncancel')} style={grow} disabled={dirty} onPress={uncancel} /> : null}
-        {e.status === 'published' || e.status === 'cancelled' ? <Button variant="plain" tone="destructive" icon="eyeOff" label={t('manage.admin.hide')} style={grow} disabled={dirty} onPress={() => setAsking('hide')} /> : null}
-      </Actions>
-      {dirty ? (
-        <Appear>
-          <StatusLine text={t('manage.inbox.saveFirst')} />
-        </Appear>
+      {waiting || (e.status === 'cancelled' && organizerId) ? (
+        <Dock
+          state={dirty ? t('manage.inbox.saveFirst') : undefined}
+          main={
+            waiting ? <Button icon="check" label={t('manage.admin.approve')} disabled={dirty} onPress={approve} /> : <Button variant="tonal" label={t('manage.content.uncancel')} disabled={dirty} onPress={uncancel} />
+          }>
+          {/* What a source found is discarded, not returned: nobody sent it (docs/tech/FINDS.md "Discarding a find"). */}
+          {waiting ? <Button variant="tonal" label={t(e.found && e.status === 'draft' ? 'manage.admin.finds.discard.action' : 'manage.inbox.return')} disabled={dirty} onPress={() => setAsking(e.found && e.status === 'draft' ? 'discard' : 'return')} /> : null}
+        </Dock>
       ) : null}
+      {dirty ? null : (
+        <>
+          {e.found && e.status === 'draft' && !waiting ? <DangerButton label={t('manage.admin.finds.discard.action')} onPress={() => setAsking('discard')} /> : null}
+          {e.status === 'published' && !waiting && organizerId ? <DangerButton icon="cancelled" label={t('manage.content.cancelEvent')} onPress={() => setAsking('cancel')} /> : null}
+          {e.status === 'published' || e.status === 'cancelled' ? <DangerButton icon="eyeOff" label={t('manage.admin.hide')} onPress={() => setAsking('hide')} /> : null}
+        </>
+      )}
       {asking === 'discard' ? <DiscardSheet eventId={e._id} onClose={close} onDone={() => done(true)} /> : null}
       {asking === 'return' ? (
         <ReasonSheet
@@ -117,6 +114,10 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
   );
 }
 
+/** What is going on with it; a live one needs no word. */
+const noteOf = (e: Extra): Note | null =>
+  e.review === 'pending' ? { text: t('manage.thing.deal.waits'), light: 'wait' } : e.review === 'rejected' ? { text: t('manage.shell.rejected') } : e.status === 'published' ? null : { text: t(`manage.admin.status.${e.status}`) };
+
 /** The ages an event suits best, in words; nothing when none are set. */
 const fitAge = (from: number | null, to: number | null) =>
   from !== null && to !== null ? p('fitRange', { from, to }) : from !== null ? p('fitFrom', { age: from }) : to !== null ? p('fitTo', { age: to }) : undefined;
@@ -131,7 +132,7 @@ export function EventPane({ id, done }: PaneProps) {
   const sourceUrl = e.sourceUrl;
   return (
     <>
-      <EventTile eventId={id} kind={e.found && e.review === 'pending' ? p('found') : undefined}>
+      <EventTile eventId={id} kind={e.found && e.review === 'pending' ? p('found') : undefined} note={noteOf(e)}>
         {({ dirty, missing }) => <Decisions e={e} dirty={dirty} missing={missing} done={done} />}
       </EventTile>
       {/* What is set, as a row: its fields (a choice, two ages, the label) are a page of their own. */}
@@ -146,11 +147,8 @@ export function EventPane({ id, done }: PaneProps) {
       </Section>
       <TipSection kind="event" id={e._id} />
       <Section title={p('links')}>
-        {e.placeId ? <ListRow icon="place" title={p('place')} onPress={go(`/manage/admin/place/${e.placeId}`)} /> : null}
-        {e.organizerId ? <ListRow icon="store" title={t('manage.admin.openVenue')} onPress={go(`/manage/admin/organizer/${e.organizerId}`)} /> : null}
         <ListRow icon="external" title={t('manage.admin.openPage')} onPress={go(`/e/${e._id}`)} />
         {sourceUrl ? <ListRow icon="link" title={t('manage.admin.finds.openSource')} onPress={() => openLink({ url: sourceUrl, platform: 'web' })} /> : null}
-        <ListRow icon="history" title={t('manage.admin.history')} onPress={go(`/manage/admin/log?target=${e._id}`)} />
         {/* shortcut: the programme and the series settings have no cells yet; they stay in the venue's form until the tile edits them. */}
         {e.organizerId ? <ListRow icon="edit" title={t('manage.admin.finds.fullForm')} subtitle={p('fullFormHint')} onPress={go(`/manage/${e.organizerId}/event/${e._id}`)} /> : null}
       </Section>

@@ -35,7 +35,7 @@ import { authorLd, guideLd } from '@/utils/structured-data';
 import { JoinBar } from './join-bar';
 import { Lost } from './lost';
 import { m } from './motion';
-import { Band, Closing, P, Pitch, SiteLink, SiteNav, SitePage } from './shell';
+import { Band, Closing, P, Pitch, SiteLink, SitePage } from './shell';
 import { Waitlist } from './waitlist';
 
 const web = process.env.EXPO_OS === 'web';
@@ -166,8 +166,7 @@ export function GuidesSite({ initial }: { initial?: Lists | null }) {
   return (
     <SitePage top="canvas">
       <Stack.Screen options={{ title: t('site.lists.meta.indexTitle', { city: DEFAULT_CITY_NAME }) }} />
-      <Band style={first}>
-        <SiteNav />
+      <Band nav style={first}>
         <View style={{ gap: space.lg }}>
           <Pitch level={1} enter={0}>
             {t('site.lists.indexTitle', { city: DEFAULT_CITY_NAME })}
@@ -263,8 +262,7 @@ export function GuideSite({ slug, initial }: { slug: string; initial?: Guide | n
     <SitePage top="canvas" overlay={bar}>
       {guide ? <Stack.Screen options={{ title: guide.title }} /> : null}
       <JsonLd data={guide && guideLd(guide)} />
-      <Band style={first}>
-        <SiteNav />
+      <Band nav style={first}>
         {guide ? (
           <>
             <View style={{ gap: space.lg }}>
@@ -383,8 +381,7 @@ export function AuthorSite({ slug, initial }: { slug: string; initial?: Author |
     <SitePage top="canvas">
       {author ? <Stack.Screen options={{ title: byTitle(author) }} /> : null}
       <JsonLd data={author && authorLd(author)} />
-      <Band style={first}>
-        <SiteNav />
+      <Band nav style={first}>
         {author ? (
           <>
             <View style={{ gap: space.lg, alignItems: 'flex-start' }}>

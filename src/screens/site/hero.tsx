@@ -13,7 +13,7 @@ import { t } from '@/i18n';
 
 import { SiteImg } from './img';
 import { Css, m } from './motion';
-import { Band, Cta, P, SiteLink, SiteNav } from './shell';
+import { Band, Cta, P, SiteLink } from './shell';
 import { Waitlist } from './waitlist';
 
 const web = process.env.EXPO_OS === 'web';
@@ -131,11 +131,8 @@ export function Hero({ onGo }: { /** Into the feed; none before launch: the wait
   const last = lines.length - 1;
   let word = 0;
   return (
-    <Band style={{ maxWidth: sh.column, paddingTop: space.lg, paddingBottom: 0, gap: space.xl, alignItems: 'center' }}>
+    <Band nav style={{ maxWidth: sh.column, paddingTop: space.lg, paddingBottom: 0, gap: space.xl, alignItems: 'center' }}>
       <Css css={CSS} />
-      <View style={{ alignSelf: 'stretch' }}>
-        <SiteNav />
-      </View>
       <View style={{ alignItems: 'center', gap: space.lg, paddingTop: space.lg }}>
         <ThemedText variant="display" accessibilityRole="header" aria-level={1} aria-label={t('site.hero.title').replace('\n', ' ')} style={[sh.title, { textAlign: 'center' }]}>
           {lines.map((words, l) => (

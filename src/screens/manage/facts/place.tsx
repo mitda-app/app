@@ -21,7 +21,7 @@ import { PinField } from '../admin/pin';
 import { useHours } from '../hours';
 import { SegmentedRow, Thumb } from '../page';
 import { options, SETTINGS } from '../place';
-import { Tile } from '../tile';
+import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
 import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
@@ -306,7 +306,7 @@ export function SpotFactEditor({ findId, fact: name }: { findId: string; fact: s
  * caller's actions. `children` as a function gets the state: list `missing` (the labels of missing facts) before
  * approving.
  */
-export function PlaceTile({ placeId, kind, children }: { placeId: string; kind?: string; children?: ReactNode | ((state: PlaceTileState) => ReactNode) }): ReactNode {
+export function PlaceTile({ placeId, kind, note, children }: { placeId: string; kind?: string; note?: Note | null; children?: ReactNode | ((state: PlaceTileState) => ReactNode) }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.place, { placeId });
   const [state, setState] = useState<PlaceTileState>({ card: undefined, dirty: false, missing: [] });
@@ -323,7 +323,7 @@ export function PlaceTile({ placeId, kind, children }: { placeId: string; kind?:
     );
   }
   return (
-    <Tile leading={<Thumb image={card.image} kind="place" seed={card._id} categories={card.categories} />} title={card.name} subtitle={card.address || undefined} kind={kind}>
+    <Tile leading={<Thumb image={card.image} kind="place" seed={card._id} categories={card.categories} />} title={card.name} subtitle={card.address || undefined} kind={kind} note={note}>
       {facts}
       {actions}
     </Tile>

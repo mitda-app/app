@@ -63,7 +63,7 @@ function List({ initial }: { initial?: string }) {
   const { wide, selected, open, swap, done } = useSelection(initial, path);
   const { data, now } = useOutreach();
   return (
-    <AdminScreen title={t('manage.outreach.title')} section="outreach" line={data && t('manage.outreach.line', { yes: data.counts.yes + data.counts.account, all: data.places.length, account: data.counts.account })} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
+    <AdminScreen title={t('manage.outreach.title')} section="outreach" line={data && t('manage.outreach.line', { yes: data.counts.yes + data.counts.account, all: data.places.length, account: data.counts.account })} thing={selected ? { kind: 'place', id: selected } : undefined} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!data ? <ListSkeleton rows={5} /> : <OutreachListView data={data} selected={wide ? selected : undefined} onOpen={open} now={now} />}
     </AdminScreen>
   );
@@ -71,5 +71,5 @@ function List({ initial }: { initial?: string }) {
 
 /** /manage/admin/outreach (+ /manage/admin/outreach/<placeId>): who stands where, and the Place with its next step. */
 export function AdminOutreach({ selected }: { selected?: string }) {
-  return <ListOrDetail selected={selected} path={path} section="outreach" title={t('manage.outreach.title')} pane={Pane} list={<List initial={selected} />} />;
+  return <ListOrDetail selected={selected} path={path} section="outreach" kind="place" title={t('manage.outreach.title')} pane={Pane} list={<List initial={selected} />} />;
 }

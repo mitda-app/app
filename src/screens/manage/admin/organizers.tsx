@@ -11,8 +11,8 @@ import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 
-import { cols, ItemList } from './list';
-import { AdminScreen, dots, ListOrDetail, ListSkeleton, Thumb, useSelection, type PaneProps } from './panes';
+import { ItemList } from './list';
+import { AdminScreen, ListOrDetail, ListSkeleton, Thumb, useSelection, type PaneProps } from './panes';
 import { CreateVenue } from './venues/create';
 import { byMove, nextStep, stuckFor } from './venues/status';
 import { stepWhat } from './venues/step';
@@ -40,15 +40,15 @@ function List({ initial }: { initial?: string }) {
   const add = { label: t('manage.admin.newVenue'), onPress: () => open('new') };
 
   return (
-    <AdminScreen title={t('manage.venues.title')} section="organizers" add={add} detail={selected ? <OrganizerPane key={selected} id={selected} swap={swap} done={done} /> : null}>
+    <AdminScreen title={t('manage.venues.title')} section="organizers" add={add} thing={selected ? { kind: 'venue', id: selected } : undefined} detail={selected ? <OrganizerPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!venues ? (
         <ListSkeleton />
       ) : (
         <ItemList
-          columns={cols(['name', 4], ['next', 5], ['since', 2], ['steps', 2])}
+          names={{ line: t('manage.frame.col.next'), with: t('manage.frame.col.steps'), when: t('manage.frame.col.since') }}
           search={t('manage.venues.search')}
           onSearch={setSearch}
-          filters={(['us', 'venue', 'none'] as const).map((tag) => ({ tag, label: t(`manage.venues.move.${tag}`) }))}
+          filters={(['venue', 'none'] as const).map((tag) => ({ tag, label: t(`manage.venues.move.${tag}`) }))}
           tools={
             cities && cities.length > 1 ? (
               <MenuPill
@@ -72,12 +72,13 @@ function List({ initial }: { initial?: string }) {
               key: v._id,
               lead: (small) => <Thumb image={v.image} kind="place" seed={v._id} small={small} />,
               title: v.name,
-              line: wide && !selected ? stepWhat(v) : dots(stepWhat(v), since),
-              cells: [since ?? '', <Journey key="steps" journey={v.journey} />],
-              sort: [undefined, undefined, stuck ? -v.stuckDays : undefined, Object.values(v.journey).filter(Boolean).length],
+              line: stepWhat(v),
+              // What it hangs together with is its own Place, which it already looks like; how far it has come says more.
+              aside: <Journey journey={v.journey} />,
+              when: since || undefined,
+              at: stuck ? v.stageAt : undefined,
               badge: v.status === 'suspended' ? { label: t('manage.venues.suspended'), tone: 'alert' } : move === 'us' ? { label: t('manage.venues.ours'), tone: 'wait' } : { label: t(`manage.venues.level.${v.trust}`), tone: 'muted' },
               tags: [move],
-              group: t(`manage.venues.move.${move}`),
               onPress: () => open(v._id),
             };
           })}
@@ -94,6 +95,7 @@ export function AdminOrganizers({ selected }: { selected?: string }) {
       selected={selected}
       path={path}
       section="organizers"
+      kind="venue"
       title={t(selected === 'new' ? 'manage.admin.newVenue' : 'manage.venues.venue')}
       pane={OrganizerPane}
       list={<List initial={selected} />}

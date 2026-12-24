@@ -1,13 +1,15 @@
 // The curtain over the brand's pages (/hello and under it, /about, /for-places and under it), web only.
 // A document's first page opens behind the splash: the poster and the hand alone (in the server's HTML, so it stands
 // from the first paint). Once the script and the pictures are there the hand hops onto the i and the letters spring out
-// (one second); then the poster fades and the wordmark flies onto the nav's own, where it stays. Nothing cuts.
+// (one second); then the poster fades and the wordmark flies onto the nav's own, where it stays, turning into that one's
+// colours on the way (the poster goes by the clock, the page under it may be light or dark). Nothing cuts.
 // A later page of the same visit opens behind a short one: a waving hand, and up it goes. Going back shows none: that
 // page is still mounted. CSS does the moving (motion.tsx) and fades the splash if the script never comes.
 // Reduce Motion: no curtain at all.
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { BrandMark } from '@/components/brand-mark';
 import { useHydrated } from '@/components/motion';
 import { WavingHand } from '@/components/waving-hand';
 import { muteHello, WavingWordmark } from '@/components/waving-wordmark';
@@ -31,14 +33,15 @@ function ByPhase({ children }: { children: (scheme: 'light' | 'dark') => ReactNo
   );
 }
 
-/** Where the splash's wordmark has to go to lie exactly on the nav's: a CSS transform, or nothing if there is no nav mark. */
+/** Where the splash's wordmark has to go to lie exactly on the nav's (a CSS transform), and that one's colours. Nothing if there is no nav mark. */
 function ontoNav(el: HTMLElement) {
-  const home = [...document.querySelectorAll<HTMLElement>('[data-mark=home]')].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0);
-  if (!home) return undefined;
+  const nav = [...document.querySelectorAll<HTMLElement>('[data-mark=home]')].find((e) => e.getBoundingClientRect().width > 0);
+  if (!nav) return {};
+  const home = nav.getBoundingClientRect();
   const from = el.getBoundingClientRect();
   const grown = new DOMMatrix(getComputedStyle(el).transform).a; // the window's own scale of the mark (wide screens)
   const [dx, dy] = [home.left + home.width / 2 - (from.left + from.width / 2), home.top + home.height / 2 - (from.top + from.height / 2)];
-  return `translate(${dx}px, ${dy}px) scale(${(grown * home.width) / from.width})`;
+  return { to: `translate(${dx}px, ${dy}px) scale(${(grown * home.width) / from.width})`, scheme: nav.dataset.scheme };
 }
 
 export function Curtain() {
@@ -47,7 +50,7 @@ export function Curtain() {
   // Still in the server's HTML and while it hydrates; it plays from the first client render.
   const play = useHydrated() ? 1 : 0;
   // The splash leaving: its wordmark flying onto the nav's (`to`), or, tapped away mid-move, the whole of it fading.
-  const [leave, setLeave] = useState<{ to?: string } | null>(null);
+  const [leave, setLeave] = useState<{ to?: string; scheme?: string } | null>(null);
   const [gone, setGone] = useState(false);
   const flying = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
@@ -88,13 +91,19 @@ export function Curtain() {
       </View>
     );
   }
-  const land = () => setLeave((was) => was ?? { to: ontoNav(flying.current as unknown as HTMLElement) });
+  const land = () => setLeave((was) => was ?? ontoNav(flying.current as unknown as HTMLElement));
   return (
     // A tap fades it at once: nobody has to watch it.
     <View aria-hidden onPointerDown={() => setLeave((was) => was ?? {})} {...m('splash', leave ? (leave.to ? 1 : 2) : 0)}>
       <View {...m('splash-bg')} />
       <View ref={flying} {...m('splash-mark')} style={leave?.to ? ({ transform: leave.to } as object) : null}>
         <ByPhase>{(scheme) => <WavingWordmark size={mark} wave={play} kind="splash" scheme={scheme} onDone={land} />}</ByPhase>
+        {/* The nav's version comes up over it while it flies. There from the start, so its picture is loaded by then. */}
+        {(['light', 'dark'] as const).map((scheme) => (
+          <View key={scheme} {...m('splash-to', leave?.scheme === scheme ? 1 : 0)}>
+            <BrandMark kind="wordmark" size={mark} scheme={scheme} />
+          </View>
+        ))}
       </View>
     </View>
   );

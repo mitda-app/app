@@ -1,15 +1,14 @@
 // A row of the inbox stream, read at a glance: what it is and whose (venue + level), the one thing worth knowing
 // before opening it (what it lacks, what they wrote), how long it waits or when it is due, and who has it.
-import { memo } from 'react';
-
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { SwipeAction } from '@/components/swipe-action';
 import type { icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDayMonth } from '@/utils/format';
 
-import { dots, ItemRow, Thumb, ThumbIcon, type Line } from '../panes';
+import type { Item } from '../list';
+import { dots, Thumb, ThumbIcon, type Line } from '../panes';
+import type { Rel } from '../thing';
 import { datesOf, type Entry } from './decide';
 import { category } from './kit';
 import { doubtOf, dueIn, flagOf, isFound, lacks, waited } from './logic';
@@ -98,11 +97,13 @@ function detail(e: Entry): Line {
   }
 }
 
+const liveNow = (e: Entry) => e.lane === 'look' || e.kind === 'foundPlace' || e.kind === 'category' || (e.kind === 'moderation' && e.card.live);
+
 /** The row's lines: kind · venue (level), the detail, then how long it waits · when it is due. */
 export function rowLines(e: Entry, clock: number) {
   const w = e.waitingSince == null ? null : waited(e.waitingSince, clock);
   return [
-    dots(rowKind(e), e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }), (e.lane === 'look' || e.kind === 'foundPlace' || e.kind === 'category' || (e.kind === 'moderation' && e.card.live)) && t('manage.inbox.live')),
+    dots(rowKind(e), e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }), liveNow(e) && t('manage.inbox.live')),
     detail(e),
     dots(w && t(`manage.inbox.waited.${w.key}`, { count: w.count }), due(e, clock), 'publishAt' in e.card && e.card.publishAt != null && t('manage.inbox.publishes', { date: formatDayMonth(e.card.publishAt) })),
   ]
@@ -111,68 +112,88 @@ export function rowLines(e: Entry, clock: number) {
 }
 
 /** An entry's picture, or the tile of its kind. */
-export function EntryThumb({ entry: e }: { entry: Entry }) {
-  if (e.kind === 'event') return <Thumb image={e.card.image} kind="event" seed={e.card._id} categories={e.card.categories} />;
-  if (e.kind === 'placeChange' || e.kind === 'place') return <Thumb image={e.card.image} kind="place" seed={e.card._id} />;
-  if (e.kind === 'foundPlace') return <Thumb image={e.card.image} kind="place" seed={e.card._id} categories={e.card.categories} />;
-  if (e.kind === 'category') return <Thumb image={e.card.event.image} kind="event" seed={e.card.event._id} categories={e.card.event.categories} />;
-  if ((e.kind === 'join' || e.kind === 'claim') && !e.card.noPlace) return <Thumb image={null} kind="place" seed={e.card._id} categories={e.card.category ? [e.card.category] : []} />;
-  if (e.kind === 'moderation' && e.card.image) return <Thumb image={e.card.image} kind={e.card.of === 'place' ? 'place' : 'event'} seed={e.card.targetId} />;
-  if (e.kind === 'repair' && e.card.image) return <Thumb image={e.card.image} kind="place" seed={e.card.sourceId} />;
-  return <ThumbIcon icon={e.kind === 'ask' && e.card.ask === 'duplicate' ? 'same' : ICON[e.kind]} />;
+export function EntryThumb({ entry: e, small }: { entry: Entry; small?: boolean }) {
+  if (e.kind === 'event') return <Thumb image={e.card.image} kind="event" seed={e.card._id} categories={e.card.categories} small={small} />;
+  if (e.kind === 'placeChange' || e.kind === 'place') return <Thumb image={e.card.image} kind="place" seed={e.card._id} small={small} />;
+  if (e.kind === 'foundPlace') return <Thumb image={e.card.image} kind="place" seed={e.card._id} categories={e.card.categories} small={small} />;
+  if (e.kind === 'category') return <Thumb image={e.card.event.image} kind="event" seed={e.card.event._id} categories={e.card.event.categories} small={small} />;
+  if ((e.kind === 'join' || e.kind === 'claim') && !e.card.noPlace) return <Thumb image={null} kind="place" seed={e.card._id} categories={e.card.category ? [e.card.category] : []} small={small} />;
+  if (e.kind === 'moderation' && e.card.image) return <Thumb image={e.card.image} kind={e.card.of === 'place' ? 'place' : 'event'} seed={e.card.targetId} small={small} />;
+  if (e.kind === 'repair' && e.card.image) return <Thumb image={e.card.image} kind="place" seed={e.card.sourceId} small={small} />;
+  return <ThumbIcon icon={e.kind === 'ask' && e.card.ask === 'duplicate' ? 'same' : ICON[e.kind]} small={small} />;
 }
 
 /**
- * Memoized, and every prop is a value or a callback that stays the same: moving the selection, a claim or the minute
- * re-renders the rows whose words changed, not the list. `lines`: `rowLines` (the screen holds the clock).
- * `held`: another admin has it open (their name; null when unknown).
+ * What the entry is about, for its relations and history: the event, deal or Place itself, the thing a report or a
+ * question means. `other`: it is not what the card shows, so the card offers the way to it. Undefined: nothing of ours yet.
  */
-export const InboxRow = memo(function InboxRow({
-  entry,
-  lines,
-  held,
-  selected,
-  ticked,
-  onOpen,
-  onSwipe,
-}: {
-  entry: Entry;
-  lines: string;
-  held?: string | null;
-  selected?: boolean;
-  /** "Mehrere freigeben": ticked or not; a tap (`onOpen`) ticks. */
-  ticked?: boolean;
-  onOpen: (key: string) => void;
-  /** Phone: swipe right = the tile's main button (Freigeben / Gesehen / Passt). A shortcut only; the button is in the tile. */
-  onSwipe?: (entry: Entry) => void;
-}) {
-  const badges: (BadgeSpec | false)[] = [
-    held !== undefined && { label: t('manage.inbox.heldBy', { name: held ?? t('manage.inbox.someone') }), tone: 'default' },
-    // Urgent is a word, never a colour.
-    entry.kind === 'ask' && entry.card.urgent && { label: t('manage.inbox.urgent'), tone: 'default' },
-    // One found event on several dates is one row (convex/lib/dates.ts).
-    datesOf(entry).length > 1 && { label: t('manage.inbox.dates', { count: datesOf(entry).length }), tone: 'default' },
-  ];
-  if (ticked !== undefined) {
-    return (
-      <ListRow
-        leading={<EntryThumb entry={entry} />}
-        title={entry.title}
-        subtitle={lines}
-        accessibilityRole="checkbox"
-        checked={ticked}
-        accessory={null}
-        trailing={<Icon name={ticked ? 'checked' : 'unchecked'} size="button" />}
-        onPress={() => onOpen(entry.key)}
-      />
-    );
+export function aboutOf(e: Entry): (Rel & { other?: boolean }) | undefined {
+  const { title } = e;
+  switch (e.kind) {
+    case 'event':
+    case 'deal':
+    case 'series':
+      return { kind: e.kind, id: e.id, title };
+    case 'place':
+    case 'placeChange':
+    case 'page':
+      return { kind: 'place', id: e.id, title };
+    case 'foundPlace':
+      return { kind: 'place', id: e.card._id, title };
+    case 'awareness':
+      return { kind: e.card.kind, id: e.card._id, title: e.card.title };
+    case 'moderation':
+      return { kind: e.card.of, id: e.card.targetId, title, other: true };
+    case 'report':
+      return (e.card.kind === 'event' || e.card.kind === 'place') && e.card.title ? { kind: e.card.kind, id: e.card.targetId, title: e.card.title, other: true } : undefined;
+    case 'category':
+      return { kind: 'event', id: e.card.event._id, title };
+    case 'repair':
+      return { kind: 'source', id: e.card.sourceId, title, other: true };
+    case 'ask':
+      return e.card.event ? { kind: 'event', id: e.card.event._id, title: e.card.event.title, other: true } : e.card.place ? { kind: 'place', id: e.card.place._id, title: e.card.place.name, other: true } : undefined;
+    default:
+      return undefined;
   }
-  const row = <ItemRow thumb={<EntryThumb entry={entry} />} title={entry.title} subtitle={lines} badges={badges} selected={selected} onPress={() => onOpen(entry.key)} />;
-  if (!onSwipe || held !== undefined) return row;
-  const label = entry.kind === 'foundPlace' ? t('manage.admin.finds.osmPlace.ok') : t(entry.lane === 'look' ? 'manage.inbox.swipeSeen' : 'manage.inbox.swipeApprove');
+}
+
+/** The entry's badge: who has it, that it is urgent, or that it stands for several dates (convex/lib/dates.ts). */
+function badgeOf(entry: Entry, held: string | null | undefined): BadgeSpec | null {
+  if (held !== undefined) return { label: t('manage.inbox.heldBy', { name: held ?? t('manage.inbox.someone') }), tone: 'default' };
+  if (entry.kind === 'report' || (entry.kind === 'ask' && entry.card.urgent)) return { label: t('manage.inbox.urgent'), tone: 'alert' };
+  const dates = datesOf(entry).length;
+  return dates > 1 ? { label: t('manage.inbox.dates', { count: dates }), tone: 'default' } : null;
+}
+
+/** An entry as a row of the one list: what it is and what is up with it, whose, how long it waits or when it is due. */
+export function entryItem(e: Entry, clock: number, held: string | null | undefined): Pick<Item, 'key' | 'lead' | 'title' | 'line' | 'with' | 'when' | 'badge'> {
+  const w = e.waitingSince == null ? null : waited(e.waitingSince, clock);
+  return {
+    key: e.key,
+    lead: (small) => <EntryThumb entry={e} small={small} />,
+    title: e.title,
+    line: dots(rowKind(e), detail(e), liveNow(e) && t('manage.inbox.live')),
+    with: [e.venue && { kind: 'venue', id: e.venue.id, title: e.venue.name }],
+    when: dots(due(e, clock), w && t(`manage.inbox.waited.${w.key}`, { count: w.count })) || undefined,
+    badge: badgeOf(e, held),
+  };
+}
+
+/** "Mehrere freigeben": an entry with its tick; a tap (`onOpen`) ticks. */
+export function TickRow({ entry, lines, ticked, onOpen }: { entry: Entry; lines: string; ticked: boolean; onOpen: (key: string) => void }) {
   return (
-    <SwipeAction edge="start" icon="check" label={label} onAction={() => onSwipe(entry)}>
-      {row}
-    </SwipeAction>
+    <ListRow
+      leading={<EntryThumb entry={entry} />}
+      title={entry.title}
+      subtitle={lines}
+      accessibilityRole="checkbox"
+      checked={ticked}
+      accessory={null}
+      trailing={<Icon name={ticked ? 'checked' : 'unchecked'} size="button" />}
+      onPress={() => onOpen(entry.key)}
+    />
   );
-});
+}
+
+/** Phone: swipe right on a row is the card's main button (Freigeben / Gesehen / Passt). A shortcut only; the button is on the card. */
+export const swipeLabel = (e: Entry) => (e.kind === 'foundPlace' ? t('manage.admin.finds.osmPlace.ok') : t(e.lane === 'look' ? 'manage.inbox.swipeSeen' : 'manage.inbox.swipeApprove'));

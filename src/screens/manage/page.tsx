@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 
@@ -114,9 +114,17 @@ export function Hero({ title, line, children }: { title: string; line?: string; 
 export { Block } from '@/components/card';
 export { ThumbIcon } from '@/components/form';
 
-/** Two columns on wide web, one after the other on a phone (left first). */
+/**
+ * Inside an opened thing of the admin area (its panel at the desk, its page on a phone): what is there wears the panel's
+ * shape. `tail` takes what belongs at its very end (`DangerButton`). Null everywhere else, Mein Place included.
+ */
+export type PaneFrame = { tail: (key: string, node: ReactNode) => void };
+export const InPane = createContext<PaneFrame | null>(null);
+
+/** Two columns on wide web, one after the other on a phone and in the admin's panel (left first). */
 export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) {
-  const wide = useWide();
+  const inPane = !!useContext(InPane);
+  const wide = useWide() && !inPane;
   if (!wide) {
     return (
       <>
@@ -153,10 +161,21 @@ export function Submit({ error, note, busyLabel, children, ...button }: Componen
 /** A destructive action of a form (remove, leave), set apart at the start of its row. */
 export function DangerButton({ icon = 'trash', label, onPress }: { icon?: keyof typeof icons; label: string; onPress: () => void }) {
   return (
-    <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
-      <Button variant="plain" tone="destructive" icon={icon} label={label} onPress={onPress} />
-    </View>
+    <Tail>
+      <View style={{ paddingHorizontal: space.sm, alignItems: 'flex-start' }}>
+        <Button variant="plain" tone="destructive" icon={icon} label={label} onPress={onPress} />
+      </View>
+    </Tail>
   );
+}
+
+/** In the admin's panel its children are the last things there, under the relations and the history; elsewhere they stand in place. */
+export function Tail({ children }: { children: ReactNode }) {
+  const pane = useContext(InPane);
+  const key = useId();
+  useLayoutEffect(() => pane?.tail(key, children));
+  useLayoutEffect(() => () => pane?.tail(key, null), [pane, key]);
+  return pane ? null : children;
 }
 
 /** `Segmented` as a row of a `Section`, with the row's padding. */

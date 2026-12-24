@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
-import { Field, Section, useLeaveGuard } from '@/components/form';
+import { Field, useLeaveGuard } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { space } from '@/constants/theme';
@@ -46,7 +46,7 @@ export function AdminNewMail() {
     }, t('manage.talk.newMail.sent'));
     if (!ok) return;
     allow();
-    router.replace(wide ? (`/manage/admin/talk?c=${id}` as Href) : threadHref({ threadId: id }));
+    router.replace(wide ? (`/manage/admin/talk?id=${id}` as Href) : threadHref({ threadId: id }));
   };
 
   const letter = (
@@ -70,7 +70,7 @@ export function AdminNewMail() {
   );
 
   return (
-    <AdminScreen title={t('manage.talk.newMail.title')} broad>
+    <AdminScreen title={t('manage.talk.newMail.title')}>
       {wide ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xl }}>
           <View style={{ flex: 3 }}>{letter}</View>

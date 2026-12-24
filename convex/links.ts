@@ -134,7 +134,7 @@ export const forEditor = query({
     return {
       asAdmin: editor.user.isAdmin === true,
       links: await Promise.all(
-        rows.map(async (l) => ({ ...(await cardOf(ctx, l)), pending: !!l.pending, customTitle: l.customTitle ?? null, imageHidden: !!l.imageHidden, inFeed: !!l.inFeed })),
+        rows.map(async (l) => ({ ...(await cardOf(ctx, l)), at: l._creationTime, pending: !!l.pending, customTitle: l.customTitle ?? null, imageHidden: !!l.imageHidden, inFeed: !!l.inFeed })),
       ),
     };
   },
@@ -149,7 +149,7 @@ export const adminList = query({
     if (!city) return [];
     const rows = await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS);
     return Promise.all(
-      rows.map(async (l) => ({ ...(await cardOf(ctx, l)), pending: !!l.pending, inFeed: !!l.inFeed, imageHidden: !!l.imageHidden, about: (await aboutOf(ctx, l)) ?? null })),
+      rows.map(async (l) => ({ ...(await cardOf(ctx, l)), at: l._creationTime, pending: !!l.pending, inFeed: !!l.inFeed, imageHidden: !!l.imageHidden, about: (await aboutOf(ctx, l)) ?? null })),
     );
   },
 });

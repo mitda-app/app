@@ -20,7 +20,7 @@ import { AdminChat, type ThreadAbout } from '../thread';
 import { accepted, InboxCard } from './cards';
 import { heldNow, inView, useDecisions, useInbox, waitingFrom, type Entry, type EntryOf } from './decide';
 import { nextKey, viewLane } from './logic';
-import { kindOf } from './row';
+import { aboutOf, kindOf } from './row';
 
 const LIST = '/manage/admin/inbox' as Href;
 const noKeys = () => {};
@@ -58,6 +58,7 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
   // The key this page decided: its tile stays while the next page comes in.
   const [left, setLeft] = useState<string>();
   const entry = found ?? (left === entryKey ? kept : undefined);
+  const about = entry && aboutOf(entry);
   const held = heldNow(claims, clock);
   const free = all.filter((e) => inView(e, lane, venue) && (!held.has(e.key) || e.key === entryKey)).map((e) => e.key);
   const next = entryKey ? nextKey(free, entryKey) : free[0];
@@ -66,7 +67,7 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
   const bulk = entry?.venue ? waitingFrom(all, entry.venue.id) : 0;
 
   return (
-    <AdminScreen title={entry ? kindOf(entry) : t('manage.inbox.title')} section="inbox">
+    <AdminScreen title={entry ? kindOf(entry) : t('manage.inbox.title')} section="inbox" opened thing={about && { kind: about.kind, id: about.id }}>
       {entry ? (
         <InboxCard
           key={entry.key}

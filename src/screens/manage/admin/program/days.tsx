@@ -26,7 +26,7 @@ import { haptic } from '@/utils/haptics';
 
 import { Actions, ListSkeleton, Stub, Thumb } from '../../page';
 import { useRowAction } from '../actions';
-import { dots, StaggerRow } from '../panes';
+import { dots, PageLine, StaggerRow } from '../panes';
 import { atDay, dayIndex, density, weekStart } from './week';
 
 type Data = FunctionReturnType<typeof api.program.week>;
@@ -326,6 +326,7 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
 
   return (
     <View style={{ gap: space.lg }}>
+      <PageLine text={dots(start === current ? p('thisWeek') : p('weekOf', { date: formatDayMonth(start) }), p('live', { count: counts.reduce((a, b) => a + b, 0) }), thin.length > 0 && p('thinDays', { count: thin.length, days: thin.join(', ') }))} />
       <View style={{ gap: space.xs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
           {/* The theme has one chevron: mirrored for "back". On a wrapper, because Touchable owns its own transform. */}
@@ -339,11 +340,6 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
           </Swap>
           <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.nextWeek')} onPress={() => move(1)} />
         </View>
-        <Swap id={`${start} ${thin.join()}`}>
-          <ThemedText variant="subhead" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-            {dots(start === current ? p('thisWeek') : p('weekOf', { date: formatDayMonth(start) }), p('live', { count: counts.reduce((a, b) => a + b, 0) }), thin.length > 0 && p('thinDays', { count: thin.length, days: thin.join(', ') }))}
-          </ThemedText>
-        </Swap>
         {from !== current ? (
           <Appear style={{ alignItems: 'center' }}>
             <Button

@@ -1,11 +1,9 @@
 // /manage/admin/flags: Schalter (docs/tech/FLAGS.md §6–§8). The admin's one list (../list.tsx): a row per flag with its
-// state in a sentence; a kill switch carries its native switch. Editing is the route /flag-edit; the row's menu (with
-// "Auf diesem Gerät" in it), its history and an experiment's result are short sheets here. Each is its own sheet,
-// mounted while it is open and never swapped for another: a native sheet is sized to its content once, so new content in
-// an open one left it too tall (empty glass under the rows) or made it jump.
+// state in a sentence; a kill switch carries its native switch. A row opens its panel: what it does, for whom, the
+// result of an experiment, "Auf diesem Gerät", its changes. Its rule is edited on the route /flag-edit.
 import { useMutation, useQuery } from 'convex/react';
-import { useRouter, type Href } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useRef } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -13,10 +11,9 @@ import type { Id } from '@convex/_generated/dataModel';
 import type { FlagKey, FlagRule, FlagSpec, FlagValue } from '@convex/lib/flags';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, ListRow, Section, Toggle } from '@/components/form';
+import { ChoiceChips, ListRow, Section, SwitchRow, Toggle, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, useBrand } from '@/constants/theme';
@@ -28,14 +25,14 @@ import { formatDate, formatStamp } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
-import { ListSkeleton } from '../../page';
+import { Block, ListSkeleton, NotFound, Tail } from '../../page';
+import { Fact, Facts } from '../../tile';
 import { ThumbIcon } from '../thumb';
-import { SheetHost, useRowAction } from '../actions';
-import { cols, ItemList, type Item } from '../list';
-import { AdminScreen, dots, useWide } from '../panes';
+import { useRowAction } from '../actions';
+import { ItemList } from '../list';
+import { AdminScreen, Dock, dots, ListOrDetail, PaneHead, useSelection, type PaneProps } from '../panes';
+import { kindName } from '../thing';
 import { diffLine, diffRows, expiry, f, isOff, killRule, parse, ratePercent, shortText, stateText, variantName, verdict, type CityName, type FlagRow, type Results } from './model';
-
-type Open = { kind: 'menu' | 'log' | 'result'; key: string } | null;
 
 const KIND_ICON = { kill: 'power', release: 'flag', experiment: 'flask' } as const;
 /** The editor (src/app/flag-edit.tsx). `plan`: straight on to "Später umschalten"; `undo`: the review of setting a logged "before" again. */
@@ -76,70 +73,73 @@ function useSetFlag() {
   return run;
 }
 
-export function AdminFlags() {
+/** The clock, the flags and what their rows and panels say about them, from one subscription. */
+function useFlags() {
   const data = useQuery(api.flags.list, {});
   const options = useQuery(api.flags.audienceOptions, {});
-  const forced = useOverrides();
-  const [open, setOpen] = useState<Open>(null);
-  const now = useNow();
-  const wide = useWide();
-  const router = useRouter();
   const names = new Map(options?.cities.map((c) => [c.slug, c.name]));
   const city: CityName = (slug) => names.get(slug) ?? slug;
+  return { data, city, now: useNow() };
+}
 
+const isKilled = (x: FlagRow) => x.spec.kind === 'kill' && isOff(x.spec, x.rule);
+const stateOf = (x: FlagRow, city: CityName) => (isKilled(x) && x.updatedAt ? f('state.killOffSince', { when: formatStamp(x.updatedAt), who: x.updatedBy ?? f('someone') }) : stateText(x.spec, x.rule, city));
+const flagBadge = (x: FlagRow, now: number): BadgeSpec | null => (isKilled(x) ? { label: f('Off'), tone: 'alert' } : expiry(x.spec, now).soon ? { label: t('manage.frame.col.until'), tone: 'wait' } : null);
+const FlagIcon = ({ x, now, small }: { x: FlagRow; now: number; small?: boolean }) => <ThumbIcon icon={KIND_ICON[x.spec.kind]} light={isKilled(x) ? 'act' : expiry(x.spec, now).soon ? 'wait' : undefined} small={small} />;
+
+/** A kill switch's own switch. Off hits everyone: our sheet first; back on (the normal case) needs none. */
+function useKill() {
   const setFlag = useSetFlag();
   const once = useOnce();
-  // Off hits everyone: our sheet first; back on (the normal case) needs none.
-  const toggle = (x: FlagRow, on: boolean) => {
+  return (x: FlagRow, on: boolean) => {
     const set = (value: boolean, done: string) => void setFlag(x.key, killRule(x.spec, value), done, x.rule);
     if (on) return set(true, f('revived', { key: x.key }));
     once(() => confirm({ title: f('killAsk'), body: f('killBody', { key: x.key }), action: f('killAction'), onConfirm: () => set(false, f('killed', { key: x.key })) }));
   };
+}
 
+const path = (id: string) => `/manage/admin/flags?id=${id}`;
+
+function List({ initial }: { initial?: string }) {
+  const { selected, open, swap, done } = useSelection(initial, path);
+  const { data, city, now } = useFlags();
+  const forced = useOverrides();
+  const kill = useKill();
   // Kill switches first, then by last change (FLAGS.md §6).
   const flags = [...(data?.flags ?? [])].sort((a, b) => Number(b.spec.kind === 'kill') - Number(a.spec.kind === 'kill') || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
-  const flag = open && flags.find((x) => x.key === open.key);
-  const item = (x: FlagRow): Item => {
-    const { spec, rule, key } = x;
-    const kill = spec.kind === 'kill';
-    const killed = kill && isOff(spec, rule);
-    const state = killed && x.updatedAt ? f('state.killOffSince', { when: formatStamp(x.updatedAt), who: x.updatedBy ?? f('someone') }) : stateText(spec, rule, city);
-    const exp = expiry(spec, now);
-    const next = x.schedules[0];
-    const here = forced[key as FlagKey];
-    const running = spec.kind === 'experiment' && rule?.state === 'targeted';
-    const sheet = (kind: NonNullable<Open>['kind'], icon: 'history' | 'chart' | 'more', label: string) => (
-      <IconButton variant="plain" icon={icon} iconSize="body" color={colors.secondaryLabel} label={label} onPress={() => setOpen({ kind, key })} />
-    );
-    return {
-      key,
-      lead: (small) => <ThumbIcon icon={KIND_ICON[spec.kind]} light={killed ? 'act' : exp.soon ? 'wait' : undefined} small={small} />,
-      title: key,
-      line: dots(state, next && f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }), here !== undefined && f('device', { value: forcedText(here) }), !wide && spec.about),
-      find: spec.about,
-      cells: [spec.about, exp.text, x.updatedAt ? formatDate(x.updatedAt) : f('lastNever')],
-      sort: [undefined, undefined, undefined, spec.expires === 'never' ? undefined : spec.expires, x.updatedAt ? -x.updatedAt : undefined],
-      badge: killed ? { label: f('Off'), tone: 'alert' } : exp.soon ? { label: t('manage.frame.col.until'), tone: 'wait' } : null,
-      tags: [spec.kind, here === undefined ? '' : 'device'],
-      group: kill ? f('groupKill') : f('groupRest'),
-      trailing: (
-        <>
-          {kill ? <Toggle label={key} value={!killed} onValueChange={(on) => toggle(x, on)} /> : null}
-          {running ? sheet('result', 'chart', `${f('result')}: ${key}`) : x.log.length > 0 ? sheet('log', 'history', `${f('log')}: ${key}`) : null}
-          {/* A kill switch has nothing in the menu its editor does not have. */}
-          {kill ? null : sheet('menu', 'more', f('moreFor', { key }))}
-        </>
-      ),
-      onPress: () => once(() => router.push(editHref(key))),
-    };
-  };
-
   return (
-    <AdminScreen title={f('title')} section="flags" broad>
+    <AdminScreen title={f('title')} section="flags" thing={selected ? { kind: 'flag', id: selected } : undefined} detail={selected ? <FlagPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!data ? (
         <ListSkeleton rows={4} />
       ) : (
-        <ItemList columns={cols(['name', 3], ['state', 4], ['does', 5], ['until', 2], ['changed', 2])} filters={(['kill', 'release', 'experiment', 'device'] as const).map((tag) => ({ tag, label: f(`filter.${tag}`) }))} items={flags.map(item)} />
+        <ItemList
+          names={{ with: t('manage.frame.col.does'), when: t('manage.frame.col.changed') }}
+          filters={(['kill', 'release', 'experiment', 'device'] as const).map((tag) => ({ tag, label: f(`filter.${tag}`) }))}
+          selected={selected}
+          items={flags.map((x) => {
+            const next = x.schedules[0];
+            const here = forced[x.key as FlagKey];
+            return {
+              key: x.key,
+              lead: (small) => <FlagIcon x={x} now={now} small={small} />,
+              title: x.key,
+              line: dots(stateOf(x, city), next && f('plannedValue', { when: formatStamp(next.at), state: shortText(x.spec, next.rule) }), here !== undefined && f('device', { value: forcedText(here) })),
+              find: x.spec.about,
+              // A switch hangs together with nothing; what it does is what its name does not say.
+              aside: (
+                <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={2}>
+                  {x.spec.about}
+                </ThemedText>
+              ),
+              when: x.updatedAt ? formatDate(x.updatedAt) : f('lastNever'),
+              at: x.updatedAt,
+              badge: flagBadge(x, now),
+              tags: [x.spec.kind, here === undefined ? '' : 'device'],
+              trailing: x.spec.kind === 'kill' ? <Toggle label={x.key} value={!isKilled(x)} onValueChange={(on) => kill(x, on)} /> : undefined,
+              onPress: () => open(x.key),
+            };
+          })}
+        />
       )}
       {data?.unknown.length ? (
         <Section title={f('unknown')} footer={f('unknownHint')}>
@@ -148,10 +148,64 @@ export function AdminFlags() {
           ))}
         </Section>
       ) : null}
-      {flag && open?.kind === 'menu' ? <MenuSheet flag={flag} forced={forced[flag.key as FlagKey]} onClose={() => setOpen(null)} /> : null}
-      {flag && open?.kind === 'log' ? <LogSheet flag={flag} city={city} onClose={() => setOpen(null)} /> : null}
-      {flag && open?.kind === 'result' ? <ResultSheet flag={flag} now={now} onClose={() => setOpen(null)} /> : null}
     </AdminScreen>
+  );
+}
+
+/** /manage/admin/flags (+ `?id=<key>`) */
+export function AdminFlags() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return <ListOrDetail selected={id} path={path} section="flags" kind="flag" title={kindName('flag')} pane={FlagPane} list={<List initial={id} />} />;
+}
+
+/**
+ * One switch: what it does and for whom, an experiment's result, what this device is forced to, and its changes with
+ * their "Rückgängig". Its rule is changed on a page of its own (/flag-edit), step by step.
+ */
+export function FlagPane({ id, done }: PaneProps) {
+  const router = useRouter();
+  const once = useOnce();
+  const kill = useKill();
+  const { data, city, now } = useFlags();
+  const forced = useOverrides()[id as FlagKey];
+  const x = data?.flags.find((y) => y.key === id);
+  if (!data) return <ListSkeleton rows={4} />;
+  if (!x) return <NotFound back={f('title')} onBack={() => done(true)} />;
+  const { spec, key } = x;
+  const next = x.schedules[0];
+  const choices: { value: string; label: string; force: FlagValue | null }[] = [
+    { value: 'same', label: f('deviceSame'), force: null },
+    ...(spec.kind === 'experiment'
+      ? spec.variants.map((v) => ({ value: `variant:${v}`, label: f('deviceVariant', { variant: variantName(v) }), force: v }))
+      : [
+          { value: 'on', label: f('deviceOn'), force: true },
+          { value: 'off', label: f('deviceOff'), force: false },
+        ]),
+  ];
+  const current = choices.find((c) => c.force === (forced ?? null)) ?? choices[0];
+  const go = (href: Href) => once(() => router.push(href));
+  return (
+    <>
+      <PaneHead leading={<FlagIcon x={x} now={now} />} title={key} line={spec.about} badge={flagBadge(x, now)} note={{ text: stateOf(x, city), light: isKilled(x) ? 'act' : undefined }} />
+      {spec.kind === 'kill' ? (
+        <Section>
+          <SwitchRow icon="power" label={f('kind.kill')} value={!isKilled(x)} onValueChange={(on) => kill(x, on)} />
+        </Section>
+      ) : null}
+      <Facts>
+        <Fact label={t('manage.frame.col.until')} value={expiry(spec, now).text} state={expiry(spec, now).soon ? 'guess' : 'ok'} />
+        <Fact label={t('manage.thing.flag.planned')} value={next ? f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }) : t('manage.inbox.none')} state={next ? 'waiting' : 'missing'} onPress={() => go(editHref(key, { plan: true }))} />
+      </Facts>
+      {spec.kind === 'experiment' && x.rule?.state === 'targeted' ? <Result flag={x} now={now} /> : null}
+      {/* A kill switch is tested by switching it: forcing it on one device would hide what everyone sees. */}
+      {spec.kind === 'kill' ? null : (
+        <Section title={f('deviceTitle')} footer={f('deviceBody')}>
+          <ChoiceChips single options={choices} value={[current.value]} onChange={([value]) => value !== undefined && value !== current.value && setOverride(key as FlagKey, choices.find((c) => c.value === value)!.force)} />
+        </Section>
+      )}
+      <Changes flag={x} city={city} />
+      <Dock main={<Button icon="edit" label={t('manage.thing.flag.change')} onPress={() => go(editHref(key))} />} />
+    </>
   );
 }
 
@@ -170,72 +224,18 @@ function logChange(spec: FlagSpec, entry: FlagRow['log'][number], city: CityName
   return entry.action === 'flag.schedule' ? f('logPlanned', { when: formatStamp(d.at), state: shortText(spec, d.rule) }) : f('logUnplanned', { when: formatStamp(d.at) });
 }
 
-/**
- * The rare things behind ···: the editor, planning, the full history, and "Auf diesem Gerät" (FLAGS.md §6) as one choice
- * right here: a tap applies it and closes. In the menu and not in a sheet of its own, so no sheet opens out of another.
- */
-function MenuSheet({ flag, forced, onClose }: { flag: FlagRow; forced: FlagValue | undefined; onClose: () => void }) {
-  const router = useRouter();
-  const { spec, key } = flag;
-  const go = (href: Href) => () => {
-    onClose();
-    router.push(href);
-  };
-  const choices: { value: string; label: string; force: FlagValue | null }[] = [
-    { value: 'same', label: f('deviceSame'), force: null },
-    ...(spec.kind === 'experiment'
-      ? spec.variants.map((v) => ({ value: `variant:${v}`, label: f('deviceVariant', { variant: variantName(v) }), force: v }))
-      : [
-          { value: 'on', label: f('deviceOn'), force: true },
-          { value: 'off', label: f('deviceOff'), force: false },
-        ]),
-  ];
-  const current = choices.find((c) => c.force === (forced ?? null)) ?? choices[0];
-  // A kill switch is tested by switching it: forcing it on one device would hide what everyone sees.
-  const device = spec.kind !== 'kill';
-  return (
-    <SheetHost onClose={onClose}>
-      {/* The title is a word, never the key: a key is one long camelCase word, which the display font can only break mid-word. */}
-      <Sheet title={f(`kind.${spec.kind}`)} body={`${key} · ${spec.about}`} footnote={device ? f('deviceServer') : undefined} onClose={onClose}>
-        <Section>
-          <ListRow icon="edit" title={f('menu.edit')} onPress={go(editHref(key))} />
-          <ListRow icon="time" title={f('menu.plan')} onPress={go(editHref(key, { plan: true }))} />
-          <ListRow icon="history" title={f('logAll')} onPress={go(logHref(key))} />
-        </Section>
-        {device ? (
-          <Section title={f('deviceTitle')} footer={f('deviceBody')}>
-            <ChoiceChips
-              single
-              options={choices}
-              value={[current.value]}
-              onChange={([next]) => {
-                onClose();
-                if (next !== current.value) setOverride(key as FlagKey, choices.find((c) => c.value === next)!.force);
-              }}
-            />
-          </Section>
-        ) : null}
-      </Sheet>
-    </SheetHost>
-  );
-}
-
-/**
- * The newest changes, each with "Rückgängig": the newest at once, an older one through the review (it undoes what came
- * after too). Three of the five the query sends: a sheet does not scroll on iOS, and five rows of two or three lines
- * are taller than a small phone. The rest is one row away, in the admin log.
- */
-const LOG_ROWS = 3;
-function LogSheet({ flag, city, onClose }: { flag: FlagRow; city: CityName; onClose: () => void }) {
+/** Its newest changes, each with "Rückgängig": the newest at once, an older one through the review (it undoes what came after too). */
+function Changes({ flag, city }: { flag: FlagRow; city: CityName }) {
   const router = useRouter();
   const undo = useMutation(api.flags.undo);
   const act = useRowAction();
   const newest = flag.log.find((l) => l.action === 'flag.set')?.id;
+  if (flag.log.length === 0) return null;
   return (
-    <SheetHost onClose={onClose}>
-      <Sheet title={f('log')} body={flag.key} onClose={onClose}>
+    <Tail>
+      <Block title={t('manage.thing.history')}>
         <Section>
-          {flag.log.slice(0, LOG_ROWS).map((l) => {
+          {flag.log.map((l) => {
             const d = l.action === 'flag.set' ? parse<Logged>(l.detail) : null;
             const by = { who: l.by ?? f('someone'), when: formatStamp(l.at) };
             const line = d?.via === 'schedule' ? f('logSchedule', by) : d?.via === 'undo' ? f('logUndo', by) : f('logBy', by);
@@ -248,35 +248,14 @@ function LogSheet({ flag, city, onClose }: { flag: FlagRow; city: CityName; onCl
                 title={change}
                 subtitle={line}
                 // Only the glyph: a labelled button here took half the row and broke the change onto five lines.
-                trailing={
-                  d ? (
-                    <IconButton
-                      icon="undo"
-                      label={`${f('undo')}: ${change}`}
-                      onPress={() => {
-                        onClose();
-                        if (l.id === newest) void act(() => undo({ logId: l.id as Id<'auditLog'> }), f('undone'));
-                        else router.push(editHref(flag.key, { undo: l.id }));
-                      }}
-                    />
-                  ) : undefined
-                }
+                trailing={d ? <IconButton icon="undo" label={`${f('undo')}: ${change}`} onPress={() => (l.id === newest ? void act(() => undo({ logId: l.id as Id<'auditLog'> }), f('undone')) : router.push(editHref(flag.key, { undo: l.id })))} /> : undefined}
               />
             );
           })}
+          <ListRow key="all" icon="history" title={f('logAll')} onPress={() => router.push(logHref(flag.key))} />
         </Section>
-        <Section>
-          <ListRow
-            icon="history"
-            title={f('logAll')}
-            onPress={() => {
-              onClose();
-              router.push(logHref(flag.key));
-            }}
-          />
-        </Section>
-      </Sheet>
-    </SheetHost>
+      </Block>
+    </Tail>
   );
 }
 
@@ -314,7 +293,7 @@ function Variant({ v, top, win, few }: { v: Results['variants'][number]; top: nu
 }
 
 /** An experiment's result (FLAGS.md §7): per variant, the verdict in words, then "Gewinner übernehmen" or ending it. */
-function ResultSheet({ flag, now, onClose }: { flag: FlagRow; now: number; onClose: () => void }) {
+function Result({ flag, now }: { flag: FlagRow; now: number }) {
   const results = useQuery(api.flags.results, { key: flag.key });
   const setFlag = useSetFlag();
   const spec = flag.spec;
@@ -322,7 +301,6 @@ function ResultSheet({ flag, now, onClose }: { flag: FlagRow; now: number; onClo
   const goals = spec.goals.map((g) => t(`manage.admin.pulse.use.${g}`)).join(', ');
   const since = flag.rule?.state === 'targeted' && flag.updatedAt ? flag.updatedAt : null;
   const body = since ? f('resultBody', { since: formatDate(since), goals }) : f('resultBodyNew', { goals });
-  // Until it is there, no sheet: one that opens empty and then grows is a jump.
   if (!results) return null;
   const v = verdict(spec, results);
   const top = Math.max(...results.variants.map((x) => x.rate), 0);
@@ -334,47 +312,37 @@ function ResultSheet({ flag, now, onClose }: { flag: FlagRow; now: number; onClo
   const winner = v?.kind === 'done' ? v.best.variant : null;
   const expires = spec.expires === 'never' ? '' : formatDate(Date.parse(`${spec.expires}T00:00:00Z`));
   return (
-    <SheetHost onClose={onClose}>
-      <Sheet
-        title={f('result')}
-        body={`${flag.key} · ${body}`}
-        onClose={onClose}
-        actions={
-          winner ? (
-            // No glyph: the trophy already marks the winning variant above.
-            <Button
-              label={f('winnerAction', { variant: variantName(winner) })}
-              onPress={() => {
-                onClose();
-                void setFlag(flag.key, { state: 'everyone', value: winner, audience: {}, percent: 100 }, f('winnerDone', { variant: variantName(winner) }), flag.rule);
-              }}
-            />
-          ) : (
-            <Button
-              variant="plain"
-              label={f('endAction')}
-              onPress={() => {
-                onClose();
-                confirm({ title: f('endAsk'), body: f('endBody', { variant: variantName(spec.default) }), action: f('endConfirm'), onConfirm: () => void setFlag(flag.key, null, f('ended'), flag.rule) });
-              }}
-            />
-          )
-        }
-        footnote={winner ? f('winnerNote', { variant: variantName(winner), expires }) : undefined}>
-        <View style={{ gap: space.sm }}>
-          {results.variants.map((x) => (
-            <Variant key={x.variant} v={x} top={top} win={x.variant === winner} few={few} />
-          ))}
-        </View>
-        <View style={{ gap: space.xs, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: few ? colors.tertiaryLabel : colors.label }}>
-          <ThemedText variant="headline">{v?.kind === 'done' ? v.line : f('few')}</ThemedText>
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {v?.kind === 'done'
-              ? v.body
-              : [v ? f('fewBody', { seen: v.seen, min: v.min }) : '', eta ? f('fewEta', { when: `${formatDate(eta)}` }) : ''].filter(Boolean).join(' ')}
+    <Block title={f('result')} hint={body}>
+      <View style={{ gap: space.sm }}>
+        {results.variants.map((x) => (
+          <Variant key={x.variant} v={x} top={top} win={x.variant === winner} few={few} />
+        ))}
+      </View>
+      <View style={{ gap: space.xs, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: few ? colors.tertiaryLabel : colors.label }}>
+        <ThemedText variant="headline">{v?.kind === 'done' ? v.line : f('few')}</ThemedText>
+        <ThemedText variant="subhead" tone="secondaryLabel">
+          {v?.kind === 'done' ? v.body : [v ? f('fewBody', { seen: v.seen, min: v.min }) : '', eta ? f('fewEta', { when: `${formatDate(eta)}` }) : ''].filter(Boolean).join(' ')}
+        </ThemedText>
+        {winner ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {f('winnerNote', { variant: variantName(winner), expires })}
           </ThemedText>
-        </View>
-      </Sheet>
-    </SheetHost>
+        ) : null}
+      </View>
+      {winner ? (
+        // No glyph: the trophy already marks the winning variant above.
+        <Button
+          variant="tonal"
+          label={f('winnerAction', { variant: variantName(winner) })}
+          onPress={() => void setFlag(flag.key, { state: 'everyone', value: winner, audience: {}, percent: 100 }, f('winnerDone', { variant: variantName(winner) }), flag.rule)}
+        />
+      ) : (
+        <Button
+          variant="plain"
+          label={f('endAction')}
+          onPress={() => confirm({ title: f('endAsk'), body: f('endBody', { variant: variantName(spec.default) }), action: f('endConfirm'), onConfirm: () => void setFlag(flag.key, null, f('ended'), flag.rule) })}
+        />
+      )}
+    </Block>
   );
 }

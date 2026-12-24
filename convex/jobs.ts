@@ -1,11 +1,12 @@
 // The watch over the background jobs (docs/tech/ERRORS.md "Jobs"): every cron runs through `run`, which notes its last
 // success or its error; `check` tells the admins about what stands still, once, and again when it runs.
 import { makeFunctionReference } from 'convex/server';
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import { internalAction, internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { requireAdmin } from './lib/access';
+import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import crons from './crons';
+import { audit, requireAdmin } from './lib/access';
 import { isBroken, isJob, JOB_NAMES, JOBS, jobsPush, type JobName } from './lib/jobs';
 import { pushTo } from './lib/notify';
 import { errorLine } from './lib/serverErrors';
@@ -40,6 +41,22 @@ export const run = internalAction({
       throw e;
     }
     await ctx.runMutation(internal.jobs.note, { name });
+    return null;
+  },
+});
+
+/** An admin starts a job that failed or hangs, now instead of at its next turn: exactly the call its cron makes. */
+export const again = mutation({
+  args: { name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { name }) => {
+    const user = await requireAdmin(ctx);
+    const row = isJob(name) ? await rowOf(ctx, name) : null;
+    // Only one that stands still: a second digest or drop beside a good one helps nobody.
+    if (!row || !isJob(name) || !(row.error || isBroken(name, row, Date.now()))) throw new ConvexError('not found');
+    const [args] = crons.crons[name].args as [{ name: string; kind: 'mutation' | 'action'; fn: string }];
+    await ctx.scheduler.runAfter(0, internal.jobs.run, args);
+    await audit(ctx, { user, asAdmin: true }, 'admin.job.again', { target: name });
     return null;
   },
 });

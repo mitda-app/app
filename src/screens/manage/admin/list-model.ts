@@ -15,10 +15,11 @@ function compare(a: Sortable, b: Sortable, dir: 1 | -1) {
   return dir * (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'de', { numeric: true }));
 }
 
-/** The rows to show: those with every word of `text` and the `tag`, in their own order or by a column. */
-export function arrange<T extends Arranged>(items: readonly T[], { text = '', tag, sort }: { text?: string; tag?: string; sort?: Sort }): T[] {
+/** The rows to show: those with every word of `text` and the `tag`, in their own order (the group `first` on top) or by a column. */
+export function arrange<T extends Arranged>(items: readonly T[], { text = '', tag, sort, first }: { text?: string; tag?: string; sort?: Sort; first?: string }): T[] {
   const rows = items.filter((i) => (!tag || i.tags?.includes(tag)) && matches(text, [i.title, i.line, i.find]));
-  return sort ? rows.sort((a, b) => compare(valueOf(a, sort.col), valueOf(b, sort.col), sort.dir)) : rows;
+  if (sort) return rows.sort((a, b) => compare(valueOf(a, sort.col), valueOf(b, sort.col), sort.dir));
+  return first ? rows.sort((a, b) => Number(b.group === first) - Number(a.group === first)) : rows;
 }
 
 /** A tap on a column's head: up, down, back to the list's own order. */

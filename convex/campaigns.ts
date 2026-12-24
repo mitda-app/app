@@ -5,6 +5,7 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { announce } from './follows';
+import { placesOf } from './relations';
 import { audit, gateManager as gate, requireAdmin } from './lib/access';
 import { campaignDeal, checkCampaign, full, LOW, lookOf, placesMax, shareOk } from './lib/campaign';
 import { dealPhase } from './lib/deals';
@@ -170,7 +171,7 @@ export const adminList = query({
       all.map(async (c) => {
         const deals = await dealsOf(ctx, c._id);
         const rows = (await Promise.all(deals.map((d) => given(ctx, d._id)))).flat();
-        return { ...terms(c), status: c.status, rounds: c.rounds, joined: deals.length, placesMax: placesMax(c), given: rows.length };
+        return { ...terms(c), status: c.status, rounds: c.rounds, joined: deals.length, placesMax: placesMax(c), given: rows.length, first: await placesOf(ctx, deals) };
       }),
     );
   },

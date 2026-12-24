@@ -20,8 +20,9 @@ import { confirm } from '@/utils/confirm';
 import { toYmd } from '@/utils/manage-dates';
 
 import { DangerButton, NotFound } from '../page';
-import { cols, ItemList } from './list';
+import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
+import { useOpenThing } from './thing';
 import { ThumbIcon } from './thumb';
 
 type Stored = FunctionReturnType<typeof api.legal.adminGet>;
@@ -30,6 +31,7 @@ type Partner = FunctionReturnType<typeof api.legal.partners>[number];
 const a = (key: string, options?: Record<string, unknown>) => t(`manage.legal.${key}`, options);
 const path = (id: string) => `/manage/admin/legal/${id}`;
 const isDoc = (id: string): id is LegalDoc => (LEGAL_DOCS as readonly string[]).includes(id);
+const iconOf = (doc: LegalDoc) => (doc === 'partners' ? 'partnerTerms' : 'terms');
 const useClock = () => queryClock(useNow(MIN), MIN);
 /** With a soft hyphen: on a phone the long names break into words, never mid-syllable. */
 const heading = (doc: LegalDoc) => a(`docs.${doc}`).replace('bedingungen', '­bedingungen');
@@ -45,6 +47,7 @@ const partnerLine = (p: Partner) =>
 
 /** Who has yet to agree to the newest Partnerbedingungen, who nobody reached first; the rest as a count. */
 function Partners() {
+  const open = useOpenThing();
   const rows = useQuery(api.legal.partners, { now: useClock() });
   if (!rows) return <ListSkeleton rows={3} thumb={false} />;
   const waiting = rows.filter((p) => p.state !== 'yes' && p.state !== 'new');
@@ -53,7 +56,7 @@ function Partners() {
     <Section title={a('partners')} footer={a('partnersHint')}>
       <ListRow icon="checked" title={a('partner.yes', { count: count('yes'), all: rows.length - count('new') })} subtitle={count('new') ? a('partner.new', { count: count('new') }) : undefined} />
       {waiting.map((p) => (
-        <ListRow key={p._id} icon={p.state === 'open' ? 'warning' : p.state === 'gate' ? 'block' : 'time'} title={p.name} subtitle={partnerLine(p)} href={`/manage/admin/organizer/${p._id}` as Href} />
+        <ListRow key={p._id} icon={p.state === 'open' ? 'warning' : p.state === 'gate' ? 'block' : 'time'} title={p.name} subtitle={partnerLine(p)} accessibilityRole="link" onPress={() => open({ kind: 'venue', id: p._id, title: p.name })} />
       ))}
     </Section>
   );
@@ -121,7 +124,7 @@ function Editor({ doc, stored, onClose }: { doc: LegalDoc; stored: Stored; onClo
 
   return (
     <>
-      <PaneHead title={heading(doc)} line={a('writing')} />
+      <PaneHead leading={<ThumbIcon icon={iconOf(doc)} />} title={heading(doc)} line={a('writing')} />
       <Section title={a('text')} footer={a('textHint')}>
         <Field label={a('text')} hideLabel value={form.text} onChangeText={(text) => set({ text })} multiline />
       </Section>
@@ -177,7 +180,7 @@ function Doc({ doc }: { doc: LegalDoc }) {
   const { version } = stored.newest;
   return (
     <>
-      <PaneHead title={heading(doc)} line={a(startOf(version) > now ? 'from' : 'since', { date: versionDate(version, 'de') })} badge={stored.draft ? { label: a('draft'), tone: 'wait' } : undefined} />
+      <PaneHead leading={<ThumbIcon icon={iconOf(doc)} />} title={heading(doc)} line={a(startOf(version) > now ? 'from' : 'since', { date: versionDate(version, 'de') })} badge={stored.draft ? { label: a('draft'), tone: 'wait' } : undefined} />
       {doc === 'partners' ? <Partners /> : doc === 'terms' ? <Accounts /> : null}
       <Section title={t('legal.versions')}>
         {stored.versions.map((x) => (
@@ -189,7 +192,7 @@ function Doc({ doc }: { doc: LegalDoc }) {
   );
 }
 
-function Pane({ id, done }: PaneProps) {
+export function LegalPane({ id, done }: PaneProps) {
   // Another text is another form.
   return isDoc(id) ? <Doc key={id} doc={id} /> : <NotFound back={a('title')} onBack={() => done(true)} />;
 }
@@ -198,20 +201,19 @@ function List({ initial }: { initial?: string }) {
   const { selected, open, swap, done } = useSelection(initial, path);
   const rows = useQuery(api.legal.adminList, { now: useClock() });
   return (
-    <AdminScreen title={a('title')} section="legal" detail={selected ? <Pane id={selected} swap={swap} done={done} /> : null}>
+    <AdminScreen title={a('title')} section="legal" thing={selected ? { kind: 'legal', id: selected } : undefined} detail={selected ? <LegalPane id={selected} swap={swap} done={done} /> : null}>
       {!rows ? (
         <ListSkeleton rows={4} />
       ) : (
         <ItemList
-          columns={cols(['name', 4], ['state', 5])}
-          search={false}
           selected={selected}
           items={rows.map((r) => ({
             key: r.doc,
-            lead: (small) => <ThumbIcon icon={r.doc === 'partners' ? 'partnerTerms' : 'terms'} light={r.open > 0 ? 'act' : r.draft ? 'wait' : undefined} small={small} />,
+            lead: (small) => <ThumbIcon icon={iconOf(r.doc)} light={r.open > 0 ? 'act' : r.draft ? 'wait' : undefined} small={small} />,
             title: a(`docs.${r.doc}`),
-            line: dots(versionDate(r.version, 'de'), r.waiting > 0 && a('waiting', { count: r.waiting }), r.draft && r.open > 0 && a('draft')),
-            sort: [undefined, r.version],
+            line: dots(r.waiting > 0 && a('waiting', { count: r.waiting }), r.draft && r.open > 0 && a('draft')) || a('current'),
+            when: versionDate(r.version, 'de'),
+            at: Date.parse(r.version),
             badge: r.open > 0 ? { label: a('unreached', { count: r.open }), tone: 'alert' } : r.draft ? { label: a('draft'), tone: 'wait' } : null,
             onPress: () => open(r.doc),
           }))}
@@ -223,5 +225,5 @@ function List({ initial }: { initial?: string }) {
 
 /** /manage/admin/legal (+ /<doc>): the legal texts and their versions. */
 export function AdminLegal({ selected }: { selected?: string }) {
-  return <ListOrDetail selected={selected} path={path} section="legal" title={a('title')} pane={Pane} list={<List initial={selected} />} />;
+  return <ListOrDetail selected={selected} path={path} section="legal" kind="legal" title={a('title')} pane={LegalPane} list={<List initial={selected} />} />;
 }

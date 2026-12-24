@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { planToken } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
-import { Band, P, Pitch, SiteLink, SiteNav, SitePage } from './shell';
+import { Band, P, Pitch, SiteLink, SitePage } from './shell';
 
 // `none`: a link without its token (cut off, mistyped): it never was one, so it did not run out either.
 type Result = 'ok' | 'left' | 'gone' | 'none';
@@ -40,8 +40,7 @@ export function WaitlistConfirm() {
 
   return (
     <SitePage>
-      <Band tone="poster" size="loose" grow style={{ paddingTop: space.lg, gap: space.xxxl }}>
-        <SiteNav />
+      <Band nav tone="poster" size="loose" grow style={{ paddingTop: space.lg, gap: space.xxxl }}>
         {result ? (
           <Appear key={result} style={{ gap: space.lg }}>
             <Pitch level={1}>{t(`site.wait.${result}Title`)}</Pitch>

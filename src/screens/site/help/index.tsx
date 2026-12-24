@@ -15,7 +15,7 @@ import { launched } from '@/utils/app-links';
 
 import { Lost } from '../lost';
 import { m } from '../motion';
-import { Band, CONTACT, onInk, P, Pitch, SiteLink, SiteNav, SitePage } from '../shell';
+import { Band, CONTACT, onInk, P, Pitch, SiteLink, SitePage } from '../shell';
 import { Pill, pillWidth } from '../venue-search';
 import { articleOf, HELP_TOP, HELP_TOPICS, helpPath, inTopic, isTopic, type HelpArticle, type HelpTopic } from './articles';
 import { searchHelp } from './search';
@@ -113,8 +113,7 @@ function Help({ head, subject, children }: { head?: ReactNode; subject?: string;
   const found = asked ? searchHelp(query, language()) : [];
   return (
     <SitePage foot={{ tone: 'ink' }}>
-      <Band tone="poster" size={head ? 'normal' : 'tight'} style={{ paddingTop: space.lg, gap: head ? space.xxl : space.xl }}>
-        <SiteNav />
+      <Band nav tone="poster" size={head ? 'normal' : 'tight'} style={{ paddingTop: space.lg, gap: head ? space.xxl : space.xl }}>
         {head}
         <View {...(head ? m('in', 2) : null)} {...({ role: 'search' } as object)} style={{ width: '100%', maxWidth: pillWidth }}>
           <Pill

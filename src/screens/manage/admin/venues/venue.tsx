@@ -1,13 +1,12 @@
 // A venue's page (docs/tech/ADMIN.md "Rework v4", mock-up admin-rework-2 sections 4 and 6): venue and place are one
 // page. Who it is, then what it needs next with its button, its profile as fact cells, its programme, the conversation;
-// what only we set sits under "Intern", as rows that open a sheet. Phone: a switch between the four. Desk: two columns,
-// the conversation alone in the second, so its composer grows into nothing.
+// what only we set sits under "Intern", as rows that open a sheet. A switch between the four.
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Linking, useWindowDimensions, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Stage } from '@convex/lib/journey';
@@ -25,7 +24,7 @@ import { Sheet } from '@/components/sheet';
 import { StoryCard, type BlobName } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { colors, manageLayout, MaxWideWidth, space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
@@ -33,9 +32,11 @@ import { queryClock } from '@/utils/clock';
 import { countText } from '@/utils/format';
 
 import { PlaceFacts } from '../../facts/place';
-import { Actions, Block, Columns, NotFound, PageSkeleton, Thumb } from '../../page';
+import { Actions, Block, NotFound, PageSkeleton, Thumb } from '../../page';
+import { ThingHead } from '../../tile';
 import { SheetHost } from '../actions';
-import { dots, useWide, type PaneProps } from '../panes';
+import { dots, StateBadge, type PaneProps } from '../panes';
+import { useOpenThing } from '../thing';
 import { ThreadPeek } from '../thread';
 import { Intern } from './intern';
 import { Program } from './program';
@@ -50,8 +51,6 @@ const TABS = ['overview', 'program', 'talk', 'intern'] as const;
 type Tab = (typeof TABS)[number];
 // The venue home's friend per step (home.tsx StatusCard), so both sides of a venue wear the same card.
 const CREW: Record<Exclude<Step['kind'], 'none'>, readonly BlobName[]> = { place: ['neon'], publish: ['neon'], review: ['cheeky'], answer: ['smiling'], profile: ['calm'], post: ['cheering'] };
-// shortcut: the pane's own breakpoint from the frame's numbers (no token for it); measure the pane when the frame's columns change.
-const TWO_COLUMNS = manageLayout.map * 2;
 
 /** The venue's status line for us: stage in words, since when it hangs, whose move it is. */
 export function statusLine(v: { stage: Stage; stuckDays: number; waitingOn: 'us' | 'venue' | null }) {
@@ -70,10 +69,8 @@ function Menu({ v, place, onClose }: { v: Venue; place?: Place; onClose: () => v
     <SheetHost onClose={onClose}>
       <Sheet title={v.name} onClose={onClose}>
         <Section>
-          {place ? <ListRow icon="place" title={t('manage.venues.menu.place')} onPress={go(`/manage/admin/place/${place._id}`)} /> : null}
           {place ? <ListRow icon="external" title={t('manage.venues.menu.guestPage')} onPress={go(`/p/${place._id}`)} /> : null}
           <ListRow icon="add" title={t('manage.venues.menu.newPlace')} onPress={go(`/manage/admin/place/new?venue=${v._id}`)} />
-          <ListRow icon="history" title={t('manage.venues.history')} onPress={go(`/manage/admin/log?organizer=${v._id}`)} />
         </Section>
       </Sheet>
     </SheetHost>
@@ -89,22 +86,16 @@ function Head({ v, place }: { v: Venue; place?: Place }) {
   const level = t(`manage.venues.level.${v.trust}`);
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <Thumb image={v.image} kind="place" seed={v._id} />
-        <View style={{ flex: 1, gap: space.xxs }}>
-          <ThemedText variant="title" accessibilityRole="header" aria-level={2}>
-            {v.name}
-          </ThemedText>
-          <ThemedText variant="subhead" tone="secondaryLabel" selectable>
-            {dots(place?.address, v.contactName, v.contact)}
-          </ThemedText>
-        </View>
-        <IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.venues.more', { name: v.name })} onPress={() => setMenu(true)} />
-      </View>
+      <ThingHead
+        leading={<Thumb image={v.image} kind="place" seed={v._id} />}
+        title={v.name}
+        line={dots(place?.address, v.contactName, v.contact)}
+        badge={v.status === 'suspended' ? <StateBadge badge={{ label: t('manage.venues.suspended'), tone: 'alert' }} /> : null}
+        menu={<IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.venues.more', { name: v.name })} onPress={() => setMenu(true)} />}
+      />
       <Actions>
         {/* On the way by the rule: how far. A set level just says itself. */}
         <Badge label={v.trust === 'new' && !v.trustSet ? t('manage.venues.pill.progress', { level, done: v.approvedCount, total: v.trustAfter }) : level} muted={v.trust === 'new'} />
-        {v.status === 'suspended' ? <Badge label={t('manage.venues.suspended')} /> : null}
         <Badge label={t(`manage.venues.pill.${place ? (place.status === 'published' ? 'visible' : 'hidden') : 'noPlace'}`)} muted />
         {v.liveEvents > 0 ? <Badge label={t('manage.venues.pill.events', { count: v.liveEvents })} muted /> : null}
         {v.activeDeals > 0 ? <Badge label={t('manage.venues.pill.deals', { count: v.activeDeals })} muted /> : null}
@@ -152,6 +143,7 @@ function Next({ v, onTalk }: { v: Venue; onTalk?: () => void }) {
 
 /** The profile as fact cells, each filled where it is. Several places: a chip each picks whose profile shows. */
 function Profile({ v, place, onPick }: { v: Venue; place?: Place; onPick: (id: Place['_id']) => void }) {
+  const open = useOpenThing();
   const router = useRouter();
   const go = (path: string) => () => router.push(path as Href);
   if (!place) {
@@ -174,12 +166,12 @@ function Profile({ v, place, onPick }: { v: Venue; place?: Place; onPick: (id: P
         <PlaceFacts key={place._id} placeId={place._id} />
       </Card>
       {/* What only we set (visible or hidden, the site's size, the ranking) is on the place's own page. */}
-      <Button variant="plain" icon="place" label={t('manage.venues.profile.place')} onPress={go(`/manage/admin/place/${place._id}`)} style={{ alignSelf: 'flex-start' }} />
+      <Button variant="plain" icon="place" label={t('manage.venues.profile.place')} onPress={() => open({ kind: 'place', id: place._id, title: place.name, image: v.image })} style={{ alignSelf: 'flex-start' }} />
     </Block>
   );
 }
 
-/** The end of the conversation, the composer one tap away (the phone's overview; the desk shows the conversation itself). */
+/** The end of the conversation, the composer one tap away. */
 function LastMessage({ v, onTalk }: { v: Venue; onTalk: () => void }) {
   const last = v.lastMessage;
   return (
@@ -196,9 +188,6 @@ function VenuePage({ v }: { v: Venue }) {
   const [tab, setTab] = useState<Tab>(TABS.find((x) => x === params.tab) ?? 'overview');
   const [placeId, setPlaceId] = useState(v.places[0]?._id);
   const place = v.places.find((p) => p._id === placeId) ?? v.places[0];
-  // Two columns need the room the frame leaves beside its sidebar and the list.
-  const room = Math.min(useWindowDimensions().width - manageLayout.nav, MaxWideWidth) - manageLayout.list;
-  const two = useWide() && room >= TWO_COLUMNS;
   const reach = v.members.length === 0 ? 'nobody' : v.members.some((m) => m.hasEmail) ? 'mail' : 'app';
   const talk = (
     <Block title={t('manage.venues.talk.title')} hint={t(`manage.venues.talk.${reach}`)}>
@@ -208,25 +197,6 @@ function VenuePage({ v }: { v: Venue }) {
   const profile = <Profile v={v} place={place} onPick={setPlaceId} />;
   const program = <Program v={v} placeId={place?._id} />;
 
-  if (two) {
-    return (
-      <>
-        <Head v={v} place={place} />
-        <Columns
-          left={
-            <>
-              {/* The conversation is beside it: no "Antworten" button. */}
-              <Next v={v} />
-              {profile}
-              {program}
-              <Intern v={v} />
-            </>
-          }
-          right={talk}
-        />
-      </>
-    );
-  }
   return (
     <>
       <Head v={v} place={place} />

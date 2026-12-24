@@ -38,6 +38,7 @@ import { ThumbIcon } from '../thumb';
 import { Diff, Tile } from '../../tile';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
 import { dots, VenueFilter } from '../panes';
+import { KIND_ICON, useOpenThing } from '../thing';
 import { ThreadView, useThreadPages } from '../../thread/view';
 import type { ThreadAbout, ThreadTarget } from '../thread';
 import { datesOf, setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
@@ -46,6 +47,7 @@ import { FlaggedText, GatheringCard, ModerationCard } from './flagged';
 import { Blocks, CategoryCard, FoundEvent, RepairCard } from './judged';
 import { category, Cells, Decide, grow, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
 import { isFound, originOf, waited } from './logic';
+import { aboutOf } from './row';
 
 export type { CardKeys } from './kit';
 
@@ -66,7 +68,7 @@ const quiet = (text: string) => (
 const words = (text: string) => <ThemedText selectable>{text}</ThemedText>;
 
 /** Everything a guest sees of a deal. Read-only: see `formOf`. */
-function dealCells(d: EntryOf<'deal'>['card']): Cell[] {
+export function dealCells(d: EntryOf<'deal'>['card']): Cell[] {
   const group = (tier: { minGroupSize: number }) => t('deal.tier', { count: tier.minGroupSize });
   const price = (tier: { price?: number; regularPrice?: number }) =>
     tier.price != null && (tier.regularPrice != null ? t('manage.inbox.insteadOf', { price: formatEuro(tier.price), regular: formatEuro(tier.regularPrice) }) : formatEuro(tier.price));
@@ -90,7 +92,7 @@ function dealCells(d: EntryOf<'deal'>['card']): Cell[] {
 }
 
 /** Everything a guest sees of a series. Read-only: see `formOf`. */
-function seriesCells(s: EntryOf<'series'>['card']): Cell[] {
+export function seriesCells(s: EntryOf<'series'>['card']): Cell[] {
   return [
     { label: c('rhythm'), value: dots(t(`manage.admin.freq.${s.freq}`), s.nth != null && (s.nth === -1 ? t('manage.admin.nthLast') : t('manage.admin.nth', { nth: s.nth })), formatWeekdays([s.weekday])) },
     { label: c('time'), value: dots(s.startTime, s.durationMin != null && t('manage.admin.minutes', { count: s.durationMin })) },
@@ -879,21 +881,20 @@ function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
   );
 }
 
-/** Whose it is and since when (the tile says what it is), where it comes from, and the quiet way to the venue, where its whole story is. */
+/** Whose it is and since when (the card says what it is), where it comes from, and the way to what it is about when the card shows something else. */
 function Head({ entry, clock }: { entry: Entry; clock: number }) {
-  const router = useRouter();
+  const open = useOpenThing();
   const w = entry.waitingSince == null ? null : waited(entry.waitingSince, clock);
   const line = dots(entry.venue && t('manage.inbox.venueLine', { name: entry.venue.name, trust: t(`manage.inbox.trust.${entry.venue.trust}`) }), w && t(`manage.inbox.waited.${w.key}`, { count: w.count }));
   const from = originOf(entry);
   const origin = from && t(`manage.inbox.origin.${from.key}`, { source: from.source });
-  if (!line && !origin) return null;
+  const about = aboutOf(entry);
+  if (!line && !origin && !about?.other) return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingHorizontal: space.xs }}>
-      <View style={{ flexShrink: 1, gap: space.xxs }}>
-        {line ? quiet(line) : null}
-        {origin ? quiet(origin) : null}
-      </View>
-      {entry.venue ? <Button variant="plain" icon="store" label={t('manage.inbox.toVenue')} onPress={() => router.push(`/manage/admin/organizer/${entry.venue!.id}` as Href)} /> : null}
+    <View style={{ gap: space.xs }}>
+      {line ? quiet(line) : null}
+      {origin ? quiet(origin) : null}
+      {about?.other ? <Button variant="tonal" icon={KIND_ICON[about.kind]} label={t('manage.inbox.toAbout', { name: about.title })} style={{ alignSelf: 'flex-start' }} onPress={() => open(about)} /> : null}
     </View>
   );
 }
@@ -957,7 +958,6 @@ export function InboxCard(props: Props & { clock: number }) {
   }
   return (
     <View style={stack}>
-      <Head entry={entry} clock={clock} />
       {locked ? (
         <Appear>
           <InfoCard
@@ -970,6 +970,8 @@ export function InboxCard(props: Props & { clock: number }) {
       ) : null}
       {/* The next one rises into the place of the one just decided. */}
       <StaggerIn index={0}>{body}</StaggerIn>
+      {/* Under the card, so every opened thing begins with its picture and name. */}
+      <Head entry={entry} clock={clock} />
     </View>
   );
 }

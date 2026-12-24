@@ -147,6 +147,12 @@ Mock-up: [mockups/admin-rework-4.html](mockups/admin-rework-4.html), built in 1.
 5. **Every page is in the desk's sidebar,** with a number only where something broke or waits. On the phone Zahlen is under Mehr, which lists what needs somebody first.
 6. **The pane beside a list has a ×,** and nothing picked means no pane.
 
+Round 5 the same day ([mockups/admin-rework-5.html](mockups/admin-rework-5.html), built in 1.106.0, [../tech/ADMIN.md](../tech/ADMIN.md) "Rework v6"). Where it differs from the points above, it wins.
+
+7. **Every page of the admin area has one shape and one click:** title, line, "Neu", search and chips, four columns (Name, Stand, Hängt zusammen, Zuletzt); a row always opens the thing in the panel. The Eingang too: nothing opens by itself.
+8. **Every thing opens the same way,** its editor included: picture, name, state, facts, Hängt zusammen, Verlauf, pinned actions. A relation opens in the same panel, with the way back on top.
+9. **Broken only where it makes sense.** A page that needs something else gets it, and the code says why.
+
 ## Owner decisions (2026-12-17, guest side)
 
 Mock-ups: `docs/design/mockups/guest-rework.html` (round 1) and `guest-rework-2.html` (round 2). Built in 1.60.0: the first three points below.

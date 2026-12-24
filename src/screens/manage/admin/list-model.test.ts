@@ -26,6 +26,11 @@ test('sorting: numbers as numbers, a row without a value last both ways, the giv
   assert.equal(rows[0].title, 'Café Süd');
 });
 
+test('the group that needs somebody comes first, the rest keeps its order; a column wins over it', () => {
+  assert.deepEqual(titles(arrange(rows, { first: 'b' })), ['Atomino', 'Zebra', 'Café Süd']);
+  assert.deepEqual(titles(arrange(rows, { first: 'b', sort: { col: 0, dir: -1 } })), ['Zebra', 'Café Süd', 'Atomino']);
+});
+
 test('a column goes up, down, off', () => {
   const up = nextSort(undefined, 1);
   assert.deepEqual(up, { col: 1, dir: 1 });

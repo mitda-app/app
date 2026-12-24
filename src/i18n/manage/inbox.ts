@@ -49,6 +49,8 @@ export const de = {
   heldBody: 'Damit ihr nichts doppelt macht: Übernimm erst, dann kannst du entscheiden.',
   takeOver: 'Übernehmen',
   toVenue: 'Zum Place-Konto',
+  toAbout: '%{name} öffnen',
+  since: 'Wartet seit',
 
   // An entry's own page (phone)
   goneTitle: 'Schon erledigt',
@@ -433,6 +435,8 @@ export const en: typeof de = {
   heldBody: 'So nothing gets done twice: take it over first, then you can decide.',
   takeOver: 'Take over',
   toVenue: 'Go to place account',
+  toAbout: 'Open %{name}',
+  since: 'Waiting since',
 
   goneTitle: 'Already done',
   goneBody: 'This entry is no longer in the inbox.',

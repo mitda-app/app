@@ -22,7 +22,7 @@ import { haptic } from '@/utils/haptics';
 import { Ask } from './ask';
 import { CONTACT as CONTACT_STEP, type AskStep } from './ask-note';
 import { SiteImg } from './img';
-import { Band, CONTACT, SiteLink, SiteNav, SitePage } from './shell';
+import { Band, CONTACT, SiteLink, SitePage } from './shell';
 import { Pill, pillWidth } from './venue-search';
 
 type Listing = FunctionReturnType<typeof api.requests.lookup>[number];
@@ -83,8 +83,7 @@ export function VenueStart() {
   return (
     <SitePage curtain>
       {/* The frame of /for-places' hero: the nav, the step on the left edge, what comes next beside it (under it on a phone). The band is as tall as the longest step, so the footer stays put from step to step; spare room falls below both blocks. */}
-      <Band tone="poster" grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
-        <SiteNav />
+      <Band nav tone="poster" grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space.xxl }}>
           <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide }}>
             {step === 'find' ? (

@@ -430,8 +430,8 @@ export const deals = query({
         .filter(({ d, place }) => matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
         .slice(0, ROWS)
         .map(async ({ d }) => {
-          const { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName } = await dealOut(get, d);
-          return { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName };
+          const { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName, tiers, validWeekdays } = await dealOut(get, d);
+          return { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName, perk: tiers[0]?.perk ?? null, validWeekdays };
         }),
     );
   },
@@ -458,8 +458,8 @@ export const series = query({
         )
         .slice(0, ROWS)
         .map(async ({ s }) => {
-          const { _id, title, freq, weekday, startTime, status, review, placeName, organizerId, organizerName } = await seriesOut(get, s);
-          return { _id, title, freq, weekday, startTime, status, review, placeName, organizerId, organizerName };
+          const { _id, title, freq, weekday, startTime, status, review, placeId, placeName, organizerId, organizerName } = await seriesOut(get, s);
+          return { _id, title, freq, weekday, startTime, status, review, placeId, placeName, organizerId, organizerName };
         }),
     );
   },
@@ -835,6 +835,64 @@ export const updateOrganizer = mutation({
 
 // --- Users ("Nutzer") ---
 
+/** An account as the list and its own panel show it. */
+async function userOut(ctx: QueryCtx, u: Doc<'users'>) {
+  const memberships = await ctx.db
+    .query('memberships')
+    .withIndex('by_user', (q) => q.eq('userId', u._id))
+    .take(50);
+  return {
+    _id: u._id,
+    _creationTime: u._creationTime,
+    name: u.name ?? null,
+    isAdmin: u.isAdmin ?? false,
+    bannedAt: u.bannedAt ?? null,
+    banFull: u.banFull ?? false,
+    // Verified email of the magic-link sign-in; null for accounts that only ever used Apple or Google.
+    email: await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: u._id }),
+    memberships: await Promise.all(
+      memberships.map(async (m) => ({
+        organizerId: m.organizerId,
+        organizerName: (await ctx.db.get(m.organizerId))?.name ?? null,
+        role: m.role,
+      })),
+    ),
+  };
+}
+
+/** One account, wherever it was opened from. Null for an unknown id. */
+export const user = query({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId('users', userId);
+    const u = id && (await ctx.db.get(id));
+    return u ? userOut(ctx, u) : null;
+  },
+});
+
+/** One deal with everything a guest sees of it. Null for an unknown id. */
+export const deal = query({
+  args: { dealId: v.string() },
+  handler: async (ctx, { dealId }) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId('deals', dealId);
+    const d = id && (await ctx.db.get(id));
+    return d ? dealOut(cached(ctx), d) : null;
+  },
+});
+
+/** One series with everything a guest sees of it. Null for an unknown id. */
+export const oneSeries = query({
+  args: { seriesId: v.string() },
+  handler: async (ctx, { seriesId }) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId('eventSeries', seriesId);
+    const s = id && (await ctx.db.get(id));
+    return s ? seriesOut(cached(ctx), s) : null;
+  },
+});
+
 export const users = query({
   args: { search: v.optional(v.string()) },
   handler: async (ctx, { search }) => {
@@ -846,29 +904,7 @@ export const users = query({
       all
         .filter((u) => matches(search, u.name))
         .slice(0, 50)
-        .map(async (u) => {
-          const memberships = await ctx.db
-            .query('memberships')
-            .withIndex('by_user', (q) => q.eq('userId', u._id))
-            .take(50);
-          return {
-            _id: u._id,
-            _creationTime: u._creationTime,
-            name: u.name ?? null,
-            isAdmin: u.isAdmin ?? false,
-            bannedAt: u.bannedAt ?? null,
-            banFull: u.banFull ?? false,
-            // Verified email of the magic-link sign-in; null for accounts that only ever used Apple or Google.
-            email: await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: u._id }),
-            memberships: await Promise.all(
-              memberships.map(async (m) => ({
-                organizerId: m.organizerId,
-                organizerName: (await ctx.db.get(m.organizerId))?.name ?? null,
-                role: m.role,
-              })),
-            ),
-          };
-        }),
+        .map((u) => userOut(ctx, u)),
     );
   },
 });

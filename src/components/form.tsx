@@ -22,7 +22,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { categoryColors, colors, control, iconSize, lightColors, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, unfitOpacity, useBrand, WideBreakpoint } from '@/constants/theme';
+import { categoryColors, colors, control, iconSize, lightColors, manageLayout, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, unfitOpacity, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDayMonth } from '@/utils/format';
@@ -121,6 +121,7 @@ export const tileFamily: Partial<Record<keyof typeof icons, CategoryFamily>> = {
 
 /** The square a row leads with (`ThumbIcon`, the dashboard's pictures and its add tile). */
 export const thumbTile = { width: control.lg, height: control.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous' } as const;
+const miniTile = { width: manageLayout.mini, height: manageLayout.mini, borderRadius: radius.sm } as const;
 const smallTile = { width: control.sm, height: control.sm, borderRadius: radius.sm } as const;
 
 /**
@@ -130,11 +131,11 @@ const smallTile = { width: control.sm, height: control.sm, borderRadius: radius.
  * @not A row that has a picture, a time or a face (`Thumb`, `Stub`, `AvatarStack`). A button (`IconButton`). A colour picked for looks: on the guest side a colour is a state, and the row's line says the same in words.
  * @limit One size (`control.lg`); `small` (`control.sm`) only in a table row at the desk. `light` only for a state that is true right now; `act` only while the person can do something about it.
  */
-export function ThumbIcon({ icon, family, light, small }: { icon: keyof typeof icons; family?: CategoryFamily; light?: Light; small?: boolean }) {
+export function ThumbIcon({ icon, family, light, small }: { icon: keyof typeof icons; family?: CategoryFamily; light?: Light; small?: boolean | 'mini' }) {
   const bg = light ? lightColors[light] : family ? categoryColors[family].soft : undefined;
   return (
-    <View style={[thumbTile, small ? smallTile : null, { backgroundColor: bg ?? colors.fill }]}>
-      <Icon name={icon} size={small ? 'body' : 'button'} color={bg ? categoryColors.on : colors.secondaryLabel} />
+    <View style={[thumbTile, small === 'mini' ? miniTile : small ? smallTile : null, { backgroundColor: bg ?? colors.fill }]}>
+      <Icon name={icon} size={small === 'mini' ? 'inline' : small ? 'body' : 'button'} color={bg ? categoryColors.on : colors.secondaryLabel} />
     </View>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { CITY_TZ } from '@convex/lib/time';
-import { brandSurface, colors, radius, siteMotion as sm, sitePhase, sitePoster, siteShell as sh, space, stickerTilt } from '@/constants/theme';
+import { brandSurface, colors, radius, siteMotion as sm, sitePhase, sitePoster, siteShell as sh, siteStory, space, stickerTilt } from '@/constants/theme';
 
 const web = process.env.EXPO_OS === 'web';
 
@@ -91,11 +91,15 @@ ${steps.map((d) => `[data-m=reveal][data-d="${d}"]{${range(d * sh.reveal.step, s
 @supports (animation-timeline:scroll()){[data-m=sink]{animation:mitda-sink linear both;animation-timeline:scroll(nearest);animation-range:0px ${sm.sinkOver}px}}
 @keyframes mitda-curtain-up{to{transform:translateY(-100%);visibility:hidden}}
 @keyframes mitda-curtain-out{to{opacity:0;visibility:hidden}}
+nav[data-m=nav]{padding:16px clamp(16px,2.6vw,32px)}
+@media (max-width:${siteStory.narrow}px){nav[data-m=nav]{padding:8px 16px}}
 [data-m=splash],[data-m=swap]{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center}
 [data-m=splash-bg],[data-m=swap]{background-color:var(--site-bg);background-image:var(--site-glow)}
 [data-m=splash]{transition:opacity ${sm.curtain.lift}ms ease;animation:mitda-curtain-out ${sm.curtain.lift}ms ease ${sm.curtain.giveUp}ms forwards}
 [data-m=splash-bg]{position:absolute;inset:0;transition:opacity ${sm.curtain.lift}ms ease}
 [data-m=splash-mark]{transition:transform ${sm.curtain.lift}ms ${sm.out}}
+[data-m=splash-to]{position:absolute;left:0;top:0;opacity:0;transition:opacity ${sm.curtain.lift}ms ease}
+[data-m=splash-to][data-d="1"]{opacity:1}
 [data-m=splash][data-d="1"]{pointer-events:none}
 :root[data-splash] [data-mark=home]{visibility:hidden}
 [data-m=splash][data-d="1"] [data-m=splash-bg],[data-m=splash][data-d="2"]{opacity:0}

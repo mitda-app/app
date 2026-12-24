@@ -1,6 +1,7 @@
 // Admin → Mehr → Rechtstexte (docs/tech/LEGAL.md "Changing a text").
 export const de = {
   title: 'Rechtstexte',
+  current: 'Gilt',
   hint: 'Fassungen, Fristen und wer zugestimmt hat',
   docs: { partners: 'Partnerbedingungen', terms: 'Nutzungsbedingungen', privacy: 'Datenschutz', imprint: 'Impressum' },
   draft: 'Entwurf',
@@ -66,6 +67,7 @@ export const de = {
 
 export const en: typeof de = {
   title: 'Legal texts',
+  current: 'In force',
   hint: 'Versions, notice periods and who agreed',
   docs: { partners: 'Partner terms', terms: 'Terms of use', privacy: 'Privacy', imprint: 'Imprint' },
   draft: 'Draft',

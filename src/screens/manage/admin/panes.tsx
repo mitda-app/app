@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useNavigation, usePathname, useRoute, useRouter, type Href } from 'expo-router';
-import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Children, createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Id } from '@convex/_generated/dataModel';
@@ -12,21 +12,24 @@ import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
 import { pageBottom, pageContent } from '@/components/page';
-import { Message } from '@/components/screen-state';
 import { Swap } from '@/components/motion';
 import { ScreenTitle } from '@/components/screen-title';
 import { StatusLine } from '@/components/status-line';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useBrand, useStackScreenOptions, type icons } from '@/constants/theme';
+import { Touchable } from '@/components/touchable';
+import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useStackScreenOptions, type icons, type Light } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { useWide as useWidePage } from '../page';
+import { InPane, useWide as useWidePage, type PaneFrame } from '../page';
+import { ThingHead, type Note } from '../tile';
 import { AdminBar } from './search/bar';
 import { PAGES, pageAt, type PageKey } from './pages';
+import { Connected, useNameOf, parseTrail, thingKey, type RelKind, type Thing } from './thing';
 
 // The row kit lives with the rest of the dashboard's page kit.
+export type { Note } from '../tile';
 export { ListSkeleton, Thumb } from '../page';
 export { ThumbIcon } from './thumb';
 
@@ -71,7 +74,7 @@ function useClearPick() {
   const router = useRouter();
   const pinned = useRoute().name.endsWith('[id]');
   const here = pageAt(usePathname());
-  return () => (pinned ? router.replace(PAGES.find((p) => p.key === here)!.path as Href) : router.setParams({ id: undefined, user: undefined } as object));
+  return () => (pinned ? router.replace(PAGES.find((p) => p.key === here)!.path as Href) : router.setParams({ id: undefined, user: undefined, via: undefined } as object));
 }
 
 /**
@@ -85,7 +88,7 @@ export function useSelection(initial: string | undefined, path: (id: string) => 
   const params = useLocalSearchParams<{ id?: string }>();
   const clear = useClearPick();
   // On `…/[id]` the address is the pick, so another one replaces it there too.
-  const pick = (id: string | undefined) => (id ? router.setParams({ id } as object) : clear());
+  const pick = (id: string | undefined) => (id ? router.setParams({ id, via: undefined } as object) : clear());
   return {
     wide,
     selected: wide ? (params.id ?? initial) : undefined,
@@ -99,23 +102,39 @@ export function useSelection(initial: string | undefined, path: (id: string) => 
 }
 
 // A column of the desk: the page's padding, section gap and room at the end, without its width cap.
-const scroll = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
-// A column that has the room to itself: no line of a form or a row runs wider than a page does (owner, 2026-12-15).
-const capped = { ...scroll, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' } as const;
+const column = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
 const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator } as const;
 
+/** The Heute, Zahlen … of the desk: the title's line is always there, so nothing under it stands higher or lower on another page. */
+const EMPTY_LINE = '\u00A0';
+const LineContext = createContext<((line: string) => void) | null>(null);
+/** A list says how many it holds and how many need somebody: the page's line, unless the page has its own. */
+export function useLine(line: string) {
+  const say = useContext(LineContext);
+  useLayoutEffect(() => say?.(line), [say, line]);
+}
+
+/** The page's line from where it is known, for a page without a list. */
+export const PageLine = ({ text }: { text: string }) => (useLine(text), null);
+
+/** A thing is open beside the list: its table shows name, state and badge (./list.tsx); too narrow for one, rows. */
+const Beside = createContext<false | 'table' | 'narrow'>(false);
+export const useBeside = () => useContext(Beside);
+
+/** What renders any thing by its kind (./things.tsx), handed in from the layout: the pages' panels import this file. */
+export type AnyThing = (props: { kind: RelKind; id: string; swap: (id: string) => void; done: (clear?: boolean) => void }) => ReactNode;
+export const ThingHost = createContext<AnyThing | null>(null);
+
 /**
- * Frame of every admin screen, inside the stack of its tab. Phone: one scrolling column under the native bar, whose
- * buttons search everything (`/manage/admin/search`) and, at a tab's first screen, lead out of the admin area.
- * Desk (wide web, beside `AdminSide`): no bar; the screen, and the picked thing (`detail`) beside it with its ×. Nothing
- * picked (null): the list has all the room and is a table (`useRoomy`, ./list.tsx); picked: it is the narrow column and
- * the pick gets the room. Programm keeps the room for its week. `pair`: always two columns (the Eingang, worked top to
- * bottom). The frame is centred, and a column alone is no wider than a page (`broad`: a table or figures take all of it).
+ * Frame of every admin screen, inside the stack of its tab (docs/tech/ADMIN.md "Rework v6": every page has one shape).
+ * Phone: one scrolling column under the native bar, whose buttons search everything (`/manage/admin/search`) and, at a
+ * tab's first screen, lead out of the admin area.
+ * Desk (wide web, beside `AdminSide`): title, line, "Neu", then the page; an opened thing (`detail`) in the panel at the
+ * right, always as wide, with the way it was reached on top. The list keeps its place and its columns.
  * `section`: the page this is, which says the tab it lives in (none: the search page).
- * A tab's first screen shows its title in the display font, as a sentence, with `line` (what is going on) under it, and
- * so does a list with its pane at the desk; a pushed screen keeps the bar title, over the `line` (docs/design/README.md, 2026-12-07 decision 2, 2026-12-15 decision 1).
- * `accessory`: the screen's own control, next to the title in the content or as the first row.
- * `add`: a list's "Neu", the one blue button: in the bar on a phone, by the title at the desk.
+ * `line`: what is going on, in place of what the list says by itself (`useLine`). Its room is always there.
+ * `add`: "Neu", the one blue button: in the bar on a phone, by the title at the desk. `accessory`: another control there.
+ * `thing`: what `detail` shows, or (`opened`) what this pushed page is: its relations and its history follow it.
  */
 export function AdminScreen({
   title,
@@ -124,8 +143,8 @@ export function AdminScreen({
   accessory: own,
   add,
   detail,
-  broad,
-  pair,
+  thing,
+  opened,
   fill,
   children,
 }: {
@@ -135,25 +154,26 @@ export function AdminScreen({
   accessory?: ReactNode;
   add?: { label: string; onPress: () => void };
   detail?: ReactNode;
-  broad?: boolean;
-  pair?: boolean;
+  thing?: Thing;
+  opened?: boolean;
   /** The content fills the screen and scrolls by itself (a conversation with its pinned bar): no page scroll, no title in the content. */
   fill?: boolean;
   children: ReactNode;
 }) {
   const wide = useWide();
-  // What the page and the picked thing pin under their column (`Dock`).
+  // What the page pins under its column (`Dock`), and what stands at the very end of a pushed thing.
   const [dock, setDock] = useState<ReactNode>(null);
-  const [paneDock, setPaneDock] = useState<ReactNode>(null);
+  const [listLine, setLine] = useState('');
   const router = useRouter();
   const route = useRoute();
   const navigation = useNavigation();
+  const { via } = useLocalSearchParams<{ via?: string }>();
+  const trail = wide ? parseTrail(via) : [];
   const home = DESTINATIONS.find((d) => d.key === (section && section !== 'more' ? tabOf(section) : 'more'))!;
-  const clear = useClearPick();
-  // Leaving an address asks by itself (`useLeaveGuard`).
-  const pinned = route.name.endsWith('[id]');
-  const beside = detail !== undefined && (!!detail || !!pair);
-  const roomy = wide && !beside && (detail === null || !!broad);
+  const beside = wide && (!!detail || trail.length > 0);
+  // What the open thing leaves the list. A small window has room for one of them: the thing, its × leads back.
+  const room = useWindowDimensions().width - manageLayout.nav - manageLayout.pane;
+  const only = beside && room < manageLayout.list;
   const root = ROOTS.has(route.name);
   // Reached from another tab or by a link: nothing below it in this tab's stack, so the bar would have no way back.
   const orphan = !root && navigation.getState()?.routes[0]?.key === route.key;
@@ -164,39 +184,39 @@ export function AdminScreen({
       ? { label: t(`manage.frame.nav.${home.key}`), onPress: up }
       : undefined;
   // A page of the sidebar has no way back: the sidebar is. Only what is opened from one has.
-  const main = !!section && detail !== undefined ? true : MAIN.has(route.name.replace(/\/index$/, ''));
-  // The desk has no bar: its "Neu" sits by the title. The page's one filled button.
-  const accessory = !add || !wide ? own : beside ? <AddButton {...add} /> : <Button icon="add" label={add.label} onPress={add.onPress} />;
+  const main = (!!section && detail !== undefined) || MAIN.has(route.name.replace(/\/index$/, ''));
+  // The desk has no bar: its "Neu" sits by the title, the same word on every page; what it makes is said to a screen reader.
+  const accessory = add && wide ? <Button icon="add" label={t('manage.frame.new')} accessibilityLabel={add.label} onPress={add.onPress} /> : own;
   const inContent = root || wide;
-  const status = line ? (
-    <Swap id={line}>
-      <ThemedText tone="secondaryLabel">{line}</ThemedText>
+  const said = line ?? listLine;
+  const status = (
+    <Swap id={said}>
+      <ThemedText tone="secondaryLabel">{said || EMPTY_LINE}</ThemedText>
     </Swap>
-  ) : null;
+  );
   const body = (
-    <>
+    <LineContext value={setLine}>
       {inContent ? (
         <View style={{ gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: control.lg }}>
             {/* The way back is part of the title's line, so it never pushes the page down. */}
             {wide && !root && !main ? <IconButton icon="back" variant="plain" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : up())} /> : null}
             <View style={{ flex: 1 }}>
               <ScreenTitle accessory={accessory}>{root || main ? sentence(title) : title}</ScreenTitle>
             </View>
           </View>
-          {status}
+          {root || main ? status : line ? status : null}
         </View>
-      ) : status || accessory ? (
+      ) : (said && !opened) || accessory ? (
         // Pushed on a phone: the bar has the title, the line leads the content, the page's own control at its end.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          {status ? <View style={{ flex: 1 }}>{status}</View> : null}
+          <View style={{ flex: 1 }}>{status}</View>
           {accessory}
         </View>
       ) : null}
       {children}
-    </>
+    </LineContext>
   );
-  const side = home.key === 'program';
   return (
     <ThemedView style={{ flex: 1 }}>
       {/* `title` still names the browser tab and the back entry. */}
@@ -205,33 +225,21 @@ export function AdminScreen({
       {fill ? (
         <View style={{ flex: 1, width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>{children}</View>
       ) : wide ? (
-        <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: side ? undefined : MaxWideWidth, alignSelf: 'center' }}>
-          <View style={!beside || side ? { flex: 1, minWidth: 0 } : { width: manageLayout.list }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={!beside && !roomy ? capped : scroll}>
-              <Roomy value={roomy}>
-                <DockContext value={setDock}>{body}</DockContext>
-              </Roomy>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <View style={{ flex: 1, minWidth: 0, display: only ? 'none' : 'flex' }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={opened ? [column, { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }] : column}>
+              <Beside value={beside && (room < manageLayout.list * 1.4 ? 'narrow' : 'table')}>
+                <DockContext value={setDock}>{opened ? <Opened thing={thing}>{body}</Opened> : body}</DockContext>
+              </Beside>
             </ScrollView>
-            <Pinned capped={!beside && !roomy}>{dock}</Pinned>
+            <Pinned>{dock}</Pinned>
           </View>
-          {!beside ? null : (
-            <View style={side ? [divider, { width: manageLayout.list }] : [divider, { flex: 1 }]}>
-              {pair ? null : (
-                <View style={{ alignItems: 'flex-end', paddingHorizontal: space.lg, paddingTop: space.md }}>
-                  <IconButton icon="close" variant="plain" label={t('common.close')} onPress={pinned ? clear : () => leaving(clear)} />
-                </View>
-              )}
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[side ? scroll : capped, pair ? null : { paddingTop: 0 }]}>
-                <DockContext value={setPaneDock}>{detail ?? <Message icon="calm-blob" title={t('manage.admin.pickTitle')} body={t('manage.admin.pick')} />}</DockContext>
-              </ScrollView>
-              <Pinned capped={!side}>{detail ? paneDock : null}</Pinned>
-            </View>
-          )}
+          {beside ? <Panel title={title} detail={detail} thing={thing} trail={trail} only={only} /> : null}
         </View>
       ) : (
         <>
           <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={pageContent}>
-            <DockContext value={setDock}>{body}</DockContext>
+            <DockContext value={setDock}>{opened ? <Opened thing={thing}>{body}</Opened> : body}</DockContext>
           </ScrollView>
           <Pinned phone>{dock}</Pinned>
         </>
@@ -240,15 +248,84 @@ export function AdminScreen({
   );
 }
 
-/** The blue "+" beside a title in the narrow list column, where a labelled button would break the title. */
-export function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const brand = useBrand();
-  return <IconButton icon="add" label={label} background={brand.accent} color={brand.onAccent} onPress={onPress} />;
+/** An opened thing: itself, then what it hangs together with, its history, and what removes it. */
+function Opened({ thing, children }: { thing?: Thing; children: ReactNode }) {
+  const [tail, setTail] = useState<Record<string, ReactNode>>({});
+  const [frame] = useState<PaneFrame>(() => ({ tail: (key, node) => setTail((x) => ({ ...x, [key]: node })) }));
+  return (
+    <InPane value={frame}>
+      {children}
+      {thing && thing.id !== 'new' ? <Connected key={thingKey(thing)} thing={thing} /> : null}
+      {Object.entries(tail).map(([key, node]) => (
+        <Fragment key={key}>{node}</Fragment>
+      ))}
+    </InPane>
+  );
 }
 
-/** The list has the desk's whole width: it is a table (./list.tsx). */
-const Roomy = createContext(false);
-export const useRoomy = () => useContext(Roomy);
+/**
+ * The panel of the desk: the way here (the page, then what was clicked through), the opened thing, its actions pinned.
+ * A relation opens in this same panel (`via` in the address), so a reload and a sent link keep it; the arrow on top goes back.
+ */
+function Panel({ title, detail, thing, trail, only }: { title: string; detail?: ReactNode; thing?: Thing; trail: Thing[]; only: boolean }) {
+  const router = useRouter();
+  const show = useContext(ThingHost);
+  const nameOf = useNameOf();
+  const clear = useClearPick();
+  const [dock, setDock] = useState<ReactNode>(null);
+  // Leaving an address asks by itself (`useLeaveGuard`).
+  const pinned = useRoute().name.endsWith('[id]');
+  const top = trail.at(-1);
+  const now = top ?? thing;
+  const to = (steps: Thing[]) => leaving(() => router.setParams({ via: steps.map(thingKey).join(',') || undefined } as object));
+  // The last two steps, the page's own thing first.
+  const steps = [...(thing ? [{ name: nameOf(thing), go: () => to([]) }] : []), ...trail.map((x, i) => ({ name: nameOf(x), go: () => to(trail.slice(0, i + 1)) }))].slice(0, -1).slice(-2);
+  const content = top ? show?.({ kind: top.kind, id: top.id, swap: (id) => to([...trail.slice(0, -1), { kind: top.kind, id }]), done: (gone) => gone && to(trail.slice(0, -1)) }) : detail;
+  return (
+    <View role="complementary" aria-label={title} style={only ? { flex: 1 } : [divider, { width: manageLayout.pane }]}>
+      <View style={{ minHeight: control.lg, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.lg, paddingRight: space.sm }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs, overflow: 'hidden' }}>
+          {steps.length === 0 ? (
+            <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1}>
+              {title}
+            </ThemedText>
+          ) : (
+            <>
+              <IconButton icon="back" variant="plain" size="sm" label={t('common.goBack')} onPress={steps.at(-1)!.go} />
+              {steps.map((s, i) => (
+                <Fragment key={i}>
+                  {i ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
+                  <Touchable accessibilityRole="link" onPress={s.go} style={{ minHeight: control.sm, justifyContent: 'center', flexShrink: 1 }}>
+                    <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1}>
+                      {s.name}
+                    </ThemedText>
+                  </Touchable>
+                </Fragment>
+              ))}
+            </>
+          )}
+        </View>
+        <IconButton icon="close" variant="plain" label={t('common.close')} onPress={pinned && !top ? clear : () => leaving(clear)} />
+      </View>
+      {now?.kind === 'thread' ? (
+        // A conversation scrolls by itself and pins its own bar (./talk.tsx).
+        <View style={{ flex: 1 }}>{content}</View>
+      ) : (
+        <>
+          <ScrollView key={now && thingKey(now)} keyboardShouldPersistTaps="handled" contentContainerStyle={[column, { paddingTop: space.xs }]}>
+            <DockContext value={setDock}>
+              <Opened thing={now}>{content}</Opened>
+            </DockContext>
+          </ScrollView>
+          <InPane value={NO_TAIL}>
+            <Pinned>{dock}</Pinned>
+          </InPane>
+        </>
+      )}
+    </View>
+  );
+}
+const NO_TAIL: PaneFrame = { tail: () => {} };
 
 const DockContext = createContext<((node: ReactNode) => void) | null>(null);
 
@@ -259,7 +336,9 @@ const DockContext = createContext<((node: ReactNode) => void) | null>(null);
  */
 export function Dock({ state, error, main, children }: { state?: string; error?: string; /** The one filled button. */ main?: ReactNode; /** Quiet actions beside it. */ children?: ReactNode }) {
   const pin = useContext(DockContext);
-  const wide = useWide();
+  // The panel is as narrow as a phone: the same bar.
+  const inPane = !!useContext(InPane);
+  const wide = useWide() && !inPane;
   const quiet = Children.toArray(children);
   const bar = wide ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -297,11 +376,11 @@ export function Dock({ state, error, main, children }: { state?: string; error?:
 }
 
 /** Where a `Dock` lands: under its column, above the tab bar and the home indicator on a phone. */
-function Pinned({ children, capped: narrow, phone }: { children: ReactNode; capped?: boolean; phone?: boolean }) {
+function Pinned({ children, phone }: { children: ReactNode; phone?: boolean }) {
   if (!children) return null;
   return (
     <SafeAreaView edges={phone ? ['bottom'] : []} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator, backgroundColor: colors.background, paddingBottom: phone && process.env.EXPO_OS === 'web' ? tabBarInset : 0 }}>
-      <View style={[{ paddingHorizontal: pageContent.padding, paddingVertical: space.md, width: '100%' }, narrow ? { maxWidth: MaxContentWidth, alignSelf: 'center' } : null]}>{children}</View>
+      <View style={{ paddingHorizontal: pageContent.padding, paddingVertical: space.md }}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -318,28 +397,14 @@ export function Submit({ error, note, busyLabel, children, ...button }: Componen
   );
 }
 
-/**
- * The head of an opened thing, in a pane and on its pushed page alike: its name, one line about it, its state.
- * The bar (phone) names the kind; this names the thing.
- */
-export function PaneHead({ title, line, badge, leading }: { title: string; line?: string; badge?: BadgeSpec; leading?: ReactNode }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-      {leading}
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <SectionHeader title={title} level="editorial" />
-        {line ? (
-          <Swap id={line}>
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {line}
-            </ThemedText>
-          </Swap>
-        ) : null}
-      </View>
-      {badge ? <Badge label={badge.label} muted={badge.tone === 'muted'} family={badge.tone === 'live' ? 'green' : badge.tone === 'wait' ? 'yellow' : badge.tone === 'alert' ? 'orange' : undefined} /> : null}
-    </View>
-  );
+/** The head of an opened thing, in the panel and on its pushed page alike. `note`: what is going on with it, in a sentence. */
+export function PaneHead({ badge, ...head }: { title: string; line?: string; badge?: BadgeSpec | null; leading?: ReactNode; menu?: ReactNode; note?: Note | null }) {
+  return <ThingHead {...head} badge={badge ? <StateBadge badge={badge} /> : null} />;
 }
+
+const LIGHT: Partial<Record<BadgeSpec['tone'], Light>> = { live: 'ok', wait: 'wait', alert: 'act' };
+/** The one badge of a list's row and of the thing it opens. */
+export const StateBadge = ({ badge }: { badge: BadgeSpec }) => <Badge label={badge.label} muted={badge.tone === 'muted'} light={LIGHT[badge.tone]} />;
 
 /** A tab root's title is a sentence: "Eingang." */
 const sentence = (title: string) => (/[.!?]$/.test(title) ? title : `${title}.`);
@@ -479,12 +544,15 @@ export function ListOrDetail({
   path,
   section,
   title,
+  kind,
   pane: Pane,
   list,
 }: {
   selected?: string;
   path: (id: string) => string;
   section: SectionKey;
+  /** What its things are, for their relations and history. */
+  kind?: RelKind;
   title: string;
   pane: ComponentType<PaneProps>;
   list: ReactNode;
@@ -494,7 +562,7 @@ export function ListOrDetail({
   const root = ROOTS.has(useRoute().name);
   if (!selected || wide || root) return list;
   return (
-    <AdminScreen title={title} section={section}>
+    <AdminScreen title={title} section={section} opened thing={kind && { kind, id: selected }}>
       <Pane id={selected} swap={swap} done={done} />
     </AdminScreen>
   );

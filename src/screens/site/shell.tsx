@@ -100,11 +100,12 @@ const mt = (name: string, d: number, wrap: 'balance' | 'pretty') => (web ? ({ da
  * blocks turn flamingo by themselves, plain `ThemedText` needs `onInk`. `size`: less or more room above and below than
  * the default, so a page is not one beat repeated. `grow`: it takes the room a short page leaves (native, `SitePage`).
  */
-export function Band({ tone = 'canvas', size = 'normal', grow, ink, children, style }: { tone?: Tone; /** On the ink tone: plain `ThemedText` takes ink's colours too. */ ink?: boolean; size?: keyof typeof rooms; grow?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Band({ tone = 'canvas', size = 'normal', nav, grow, ink, children, style }: { tone?: Tone; /** The page's first band: the header over its column, from edge to edge. */ nav?: boolean; /** On the ink tone: plain `ThemedText` takes ink's colours too. */ ink?: boolean; size?: keyof typeof rooms; grow?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     // `tone` on the node: the focus ring takes the band's text colour (motion.tsx).
     <View style={[fills[tone], grow ? { flexGrow: 1 } : null]} {...(web ? { dataSet: { tone } } : null)}>
       <BandTone.Provider value={tone}>
+        {nav ? <SiteNav /> : null}
         <OnSoft.Provider value={tone === 'poster' ? 'poster' : tone === 'paper' ? true : ink ? 'ink' : false}>
           <View
             style={[
@@ -325,7 +326,7 @@ export function SiteLink({ href, label, color, chevron }: { href: string; label:
 /** The menu in the colour of the band the header stands on. */
 const Menus = () => <NavMenus fg={useOn().fg} />;
 
-/** The top of every site page on the web: the wordmark (home) and the menu (nav.web.tsx), in the colours of the band it sits in (`tone`: outside a band). The app has its bar. */
+/** The top of every site page on the web: the wordmark (home) and the menu (nav.web.tsx), in the colours of the band it sits in (`tone`: outside a band). Always the whole window wide, so logo and menu stand in one place on every page: `Band nav`, never inside a column. The app has its bar. */
 export function SiteNav({ tone }: { tone?: Tone }) {
   const band = useContext(BandTone);
   if (!web) return null;
@@ -333,6 +334,7 @@ export function SiteNav({ tone }: { tone?: Tone }) {
     <BandTone.Provider value={tone ?? band}>
       <View
         role="navigation"
+        {...m('nav')}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -379,8 +381,7 @@ export function SiteHero({
   children: ReactNode;
 }) {
   return (
-    <Band tone={tone} size={size} style={hero ? { paddingTop: space.lg, gap: space.xxl } : undefined}>
-      {hero ? <SiteNav /> : null}
+    <Band tone={tone} size={size} nav={hero} style={hero ? { paddingTop: space.lg, gap: space.xxl } : undefined}>
       <View style={{ flexDirection: 'row', flexWrap: artFirst ? 'wrap-reverse' : 'wrap', alignItems: 'center', gap: space.xxl }}>
         <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide, gap: space.lg }}>
           <Eyebrow hero={hero}>{eyebrow}</Eyebrow>

@@ -313,15 +313,13 @@ function PlacePage({ place }: { place: Place }) {
   const org = place.organizerId;
   return (
     <>
-      <PlaceTile placeId={place._id}>{({ dirty }) => <Ours place={place} dirty={dirty} />}</PlaceTile>
+      <PlaceTile placeId={place._id} note={place.status === 'hidden' ? { text: t('manage.venues.place.hidden') } : place.stale ? { text: t('manage.venues.place.stale'), light: 'wait' } : null}>{({ dirty }) => <Ours place={place} dirty={dirty} />}</PlaceTile>
       <TipSection kind="place" id={place._id} />
       <LinksSection placeId={place._id} />
       <Campaigns place={place} />
       <Section>
         {org ? <ListRow icon="add" title={t('manage.admin.eventHere')} onPress={go(`/manage/${org}/event/new?place=${place._id}`)} /> : null}
-        {org ? <ListRow icon="store" title={t('manage.venues.place.venue')} subtitle={place.organizerName ?? undefined} onPress={go(`/manage/admin/organizer/${org}`)} /> : null}
         <ListRow icon="external" title={t('manage.venues.place.guestPage')} onPress={go(`/p/${place._id}`)} />
-        <ListRow icon="history" title={t('manage.admin.history')} onPress={go(`/manage/admin/log?target=${place._id}`)} />
       </Section>
     </>
   );
@@ -343,7 +341,7 @@ export function AdminPlace({ id }: { id: string }) {
   const router = useRouter();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/manage/admin/organizers' as Href));
   return (
-    <AdminScreen title={t(id === 'new' ? 'manage.admin.newPlace' : 'manage.venues.place.title')} section="organizers">
+    <AdminScreen title={t(id === 'new' ? 'manage.admin.newPlace' : 'manage.venues.place.title')} section="organizers" opened thing={{ kind: 'place', id }}>
       <PlacePane key={id} id={id} swap={(next) => router.replace(`/manage/admin/place/${next}` as Href)} done={back} />
     </AdminScreen>
   );

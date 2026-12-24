@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import type { Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -18,8 +18,8 @@ import { EVENT_PRESETS } from '@/utils/presets';
 
 import { PlacePicker } from '../admin/quick-event';
 import { usePlaces } from '../content/shared';
-import { Stub } from '../page';
-import { Tile } from '../tile';
+import { InPane, Stub, Thumb } from '../page';
+import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
 import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
@@ -252,6 +252,7 @@ export function EventTile({
   kind,
   subtitle,
   top,
+  note,
   children,
 }: {
   eventId: string;
@@ -260,11 +261,13 @@ export function EventTile({
   subtitle?: string;
   /** A cell of the caller's before the facts (the inbox's dates). */
   top?: ReactNode;
+  note?: Note | null;
   children?: ReactNode | ((state: EventTileState) => ReactNode);
 }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.event, { eventId });
   const [state, setState] = useState<EventTileState>({ card: undefined, dirty: false, missing: [] });
+  const inPane = !!useContext(InPane);
   const facts = <EventFacts eventId={eventId} onState={setState} />;
   // Plain actions wait for the card; a function is told there is none.
   const actions = typeof children === 'function' ? children({ ...state, card }) : card ? children : null;
@@ -278,7 +281,11 @@ export function EventTile({
     );
   }
   return (
-    <Tile leading={<Stub time={card.startsAt} day />} title={card.title} subtitle={subtitle ?? [card.placeName, formatDate(card.startsAt)].filter(Boolean).join(' · ')} kind={kind}>
+    <Tile
+      // In the admin's panel it wears the picture its row has; elsewhere its time.
+      leading={inPane ? <Thumb image={card.image} kind="event" seed={card._id} categories={card.categories} /> : <Stub time={card.startsAt} day />}
+      title={card.title}
+      subtitle={subtitle ?? [card.placeName, inPane ? formatDateTime(card.startsAt) : formatDate(card.startsAt)].filter(Boolean).join(' · ')} kind={kind} note={note}>
       {top}
       {facts}
       {actions}

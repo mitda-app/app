@@ -1,45 +1,33 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { CITY_TZ, DAY, localDate } from '@convex/lib/time';
-import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
-import { ListRow, Section, type BadgeSpec } from '@/components/form';
-import { Media } from '@/components/media';
-import { Appear, useFadeThrough } from '@/components/motion';
-import { pageBottom, pageContent } from '@/components/page';
+import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/screen-state';
-import { ScreenTitle } from '@/components/screen-title';
-import { Segmented } from '@/components/segmented';
 import { SwipeAction } from '@/components/swipe-action';
-import { ThemedText } from '@/components/themed-text';
-import { colors, manageLayout, radius, space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
-import { countText, formatDay, formatDayMonth, formatTime } from '@/utils/format';
+import { formatDay, formatDayMonth, formatTime } from '@/utils/format';
 
 import { dayName } from '../thread/model';
 import { useRowAction } from './actions';
 import { itemPage } from './inbox/pages';
-import { AddButton, AdminScreen, ListSkeleton, MoreRow, StaggerRow, Thumb, ThumbIcon, useShown, useWide } from './panes';
-import { AdminChat, threadHref, type ThreadTarget } from './thread';
+import { ItemList, type Item } from './list';
+import { AdminScreen, ListSkeleton, PaneHead, Thumb, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
+import { Connected } from './thing';
+import { AdminChat } from './thread';
 
-type Filter = 'open' | 'all' | 'mail';
 type Row = FunctionReturnType<typeof api.threads.adminList>[number];
 type Talk = FunctionReturnType<typeof api.threads.adminGet>;
 
-const FILTERS: readonly Filter[] = ['open', 'all', 'mail'];
 // A snippet is two lines or so of a phone's row: the rest is in the chat.
 const SNIPPET = 70;
-// A column of the desk, as in ./panes.tsx: the page's padding and room at the end, without its width cap.
-const column = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
-const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator } as const;
 
 /** When the last message came: the clock today, "Gestern", the weekday within the week, else the date. */
 function stamp(ms: number, now: number) {
@@ -56,254 +44,107 @@ function snippet(last: Row['last']) {
   return line.length > SNIPPET ? `${line.slice(0, SNIPPET - 1).trimEnd()}…` : line;
 }
 
-function tags(row: Row): BadgeSpec[] {
-  return [
-    row.last?.via === 'mail' && t('manage.talk.tag.mail'),
-    !!row.last?.files && t('manage.talk.tag.files', { count: row.last.files }),
-    row.email && t('manage.talk.tag.noPlace'),
-    row.requestId && t('manage.talk.tag.request'),
-  ]
-    .filter((l): l is string => !!l)
-    .map((label) => ({ label, tone: 'muted' }));
+function Picture({ image, seed, email, request, small }: { image: string | null; seed: string; email?: string; request?: boolean; small?: boolean }) {
+  if (email) return <ThumbIcon icon="mail" small={small} />;
+  if (request && !image) return <ThumbIcon icon="store" small={small} />;
+  return <Thumb image={image} kind="place" seed={seed} small={small} />;
 }
 
-/** The phone's chat page opens a venue's or a request's conversation by what it belongs to, a mail contact's by its id. */
-const targetOf = (row: Row): ThreadTarget => (row.organizerId ? { organizerId: row.organizerId } : row.requestId ? { requestId: row.requestId } : { threadId: row._id });
-
-function Picture({ image, seed, email, request }: { image: string | null; seed: string; email?: string; request?: boolean }) {
-  if (email) return <ThumbIcon icon="mail" />;
-  if (request && !image) return <ThumbIcon icon="store" />;
-  return <Thumb image={image} kind="place" seed={seed} />;
-}
-
-/**
- * One conversation: picture, the name with when beside it (as Messages and the mock-up), who wrote what, tags. Open ones carry the dot. Phone: swipe left is
- * "Erledigt" on an open one, swipe right "Ungelesen" on a read one; a long press (and screen readers' action) does the
- * same, so the swipe is never the only way.
- */
-function TalkRow({ row, now, selected, onOpen, onDone, onUnread }: { row: Row; now: number; selected?: boolean; onOpen: (row: Row) => void; onDone: (row: Row) => void; onUnread: (row: Row) => void }) {
-  const open = row.adminUnread > 0;
-  const when = stamp(row.lastAt, now);
-  const text = snippet(row.last);
-  const item = (
-    <ListRow
-      accessibilityLabel={[open && t('manage.talk.unreadLabel'), row.name, when, text].filter(Boolean).join(', ')}
-      leading={
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          {/* The dot keeps its place on a read row, so the pictures line up (as ../activity.tsx). */}
-          <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: open ? colors.label : 'transparent' }} />
-          <Picture image={row.image} seed={row.organizerId ?? row._id} email={row.email} request={!!row.requestId} />
-        </View>
-      }
-      above={
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
-          <ThemedText variant="headline" numberOfLines={1} style={{ flex: 1 }}>
-            {row.name}
-          </ThemedText>
-          <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-            {when}
-          </ThemedText>
-        </View>
-      }
-      subtitle={text}
-      badges={tags(row)}
-      selected={selected}
-      // At the desk the open row is filled: no chevron, the chat is beside it.
-      accessory={selected === undefined ? undefined : null}
-      onPress={() => onOpen(row)}
-      longPress={open ? { label: t('manage.talk.done'), onPress: () => onDone(row) } : { label: t('manage.talk.markUnread'), onPress: () => onUnread(row) }}
-    />
-  );
-  return open ? (
-    <SwipeAction edge="end" icon="checked" label={t('manage.talk.done')} onAction={() => onDone(row)}>
-      {item}
-    </SwipeAction>
-  ) : (
-    <SwipeAction edge="start" icon="undo" label={t('manage.talk.markUnread')} onAction={() => onUnread(row)}>
-      {item}
-    </SwipeAction>
-  );
-}
-
-/** The rows of one filter, the first `LIST_STEP` mounted. Keyed by the filter, so another one starts at the top. */
-function Rows({ rows, now, selected, ...on }: { rows: Row[]; now: number; selected?: string; onOpen: (row: Row) => void; onDone: (row: Row) => void; onUnread: (row: Row) => void }) {
-  const { shown, rest, more } = useShown(rows);
-  return (
-    <Section>
-      {shown.map((r, i) => (
-        <StaggerRow key={r._id} index={i}>
-          <TalkRow row={r} now={now} selected={selected === undefined ? undefined : r._id === selected} {...on} />
-        </StaggerRow>
-      ))}
-      {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-    </Section>
-  );
-}
-
-/** Desk: the chat's title row: the picture, the name, who our answer reaches, and "Erledigt" (or "Ungelesen" once read). */
-function Head({ data, open, done, onUnread }: { data: Talk; open: boolean; done: () => void; onUnread: () => void }) {
+/** The head of an opened conversation: the picture, the name, who our answer reaches, "Erledigt" (or "Wieder offen"), and what it hangs together with. */
+function Head({ data, onDone, onUnread }: { data: Talk; onDone: () => void; onUnread: () => void }) {
   const reach = data.email
     ? t('manage.talk.reach.contact', { email: data.email })
     : [data.requestId && t('manage.talk.reach.request'), t(`manage.talk.reach.${data.reach}`)].filter(Boolean).join(' · ');
+  const open = (data.thread?.unread ?? 0) > 0;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }}>
-      <Picture image={data.venue?.image ?? null} seed={data.organizerId ?? data.thread?._id ?? ''} email={data.email} request={!!data.requestId} />
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant="headline" numberOfLines={1}>
-          {data.name}
-        </ThemedText>
-        <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1}>
-          {reach}
-        </ThemedText>
+    <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator, gap: space.md, paddingBottom: space.md }}>
+      <View style={{ paddingHorizontal: space.lg }}>
+        <PaneHead
+          leading={<Picture image={data.venue?.image ?? null} seed={data.organizerId ?? data.thread?._id ?? ''} email={data.email} request={!!data.requestId} />}
+          title={data.name}
+          line={reach}
+          menu={open ? <Button variant="tonal" icon="checked" label={t('manage.talk.done')} onPress={onDone} /> : <IconButton icon="undo" variant="plain" label={t('manage.talk.markUnread')} onPress={onUnread} />}
+        />
       </View>
-      {open ? <Button variant="tonal" icon="checked" label={t('manage.talk.done')} onPress={done} /> : <Button variant="plain" icon="undo" label={t('manage.talk.markUnread')} onPress={onUnread} />}
+      {data.thread ? <Connected thing={{ kind: 'thread', id: data.thread._id }} strip /> : null}
+      {/* A request is no thing of ours yet: it is decided in the Eingang. */}
+      {data.requestId ? <Button variant="plain" icon="inbox" label={t('manage.talk.openRequest')} href={itemPage(`request:${data.requestId}`)} style={{ alignSelf: 'flex-start', marginHorizontal: space.sm }} /> : null}
     </View>
   );
 }
 
-/** Desk: what we need while answering, beside the chat: the place, its team and how each is reached, the way to its page. */
-function Side({ threadId }: { threadId: string }) {
-  // The chat's own subscription (the same arguments): nothing is asked twice.
-  const data = useQuery(api.threads.adminGet, { threadId });
-  if (!data) return <ListSkeleton rows={3} />;
-  return (
-    <Appear style={{ gap: pageContent.gap }}>
-      {data.email ? null : (
-        <View style={{ borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
-          <Media image={data.venue?.image ?? null} kind="place" seed={data.organizerId ?? threadId} categories={[]} />
-        </View>
-      )}
-      <ThemedText variant="title" accessibilityRole="header" aria-level={2}>
-        {data.name}
-      </ThemedText>
-      {data.members.length > 0 ? (
-        <Section title={t('manage.talk.team')}>
-          {data.members.map((m, i) => {
-            const name = m.name || t<string>('manage.talk.noName');
-            return (
-              <ListRow
-                key={m.userId ?? String(i)}
-                leading={<AvatarStack names={[name]} />}
-                title={name}
-                subtitle={[t(`manage.talk.role.${m.role}`, { defaultValue: m.role }), t(`manage.talk.member.${m.mail ? 'mail' : 'app'}`)].join(' · ')}
-              />
-            );
-          })}
-        </Section>
-      ) : data.organizerId ? (
-        <Section title={t('manage.talk.team')}>
-          <ListRow icon="group" title={t('manage.talk.noTeam')} />
-        </Section>
-      ) : null}
-      {data.organizerId ? (
-        <Button variant="tonal" icon="store" label={t('manage.talk.openPlace')} href={`/manage/admin/organizer/${data.organizerId}` as Href} style={{ alignSelf: 'flex-start' }} />
-      ) : data.requestId ? (
-        <Button variant="tonal" icon="inbox" label={t('manage.talk.openRequest')} href={itemPage(`request:${data.requestId}`)} style={{ alignSelf: 'flex-start' }} />
-      ) : null}
-    </Appear>
-  );
-}
-
-/**
- * "Gespräche" (docs/design/mockups/chat-rework.html, desk and phone): every conversation, newest first, filtered to the
- * open ones (a venue wrote and nobody answered or marked it done), all, or the mails of people without a place.
- * Phone: the list; a row pushes the chat page (./thread.tsx `threadHref`). Wide web: list | chat | the place, the open
- * conversation in the address (`?c=<threadId>`), so reload and back keep it; "Erledigt" on the open filter moves on.
- */
-export function AdminTalk() {
-  const router = useRouter();
+/** One conversation: its head, the messages, the bar to answer. It scrolls by itself (./panes.tsx `Panel`, ./things.tsx). */
+export function TalkPane({ id, done, onDone }: PaneProps & { onDone?: () => void }) {
   const wide = useWide();
   const run = useRowAction();
   const read = useMutation(api.threads.adminRead);
-  const { c } = useLocalSearchParams<{ c?: string }>();
-  const [filter, setFilter] = useState<Filter>('open');
-  const now = useNow();
-  const rows = useQuery(api.threads.adminList, { filter });
-  // The count on "Offen" while another filter is showing.
-  const openRows = useQuery(api.threads.adminList, filter === 'open' ? 'skip' : { filter: 'open' });
-  const openCount = (filter === 'open' ? rows : openRows)?.length;
-  // Another filter fades through; a fast answer shows no skeleton.
-  const { shown, pageStyle, skeletonStyle } = useFadeThrough(rows, filter);
-
-  // Without `?c=` the desk opens the top conversation and keeps it: a new message from another venue moves the list, and
-  // a chat keyed by whatever is on top would remount and lose the draft.
-  const [first, setFirst] = useState<{ filter: Filter; id: string }>();
-  const pinned = first?.filter === filter && rows?.some((r) => r._id === first.id) ? first.id : undefined;
-  if (wide && !c && rows?.[0] && !pinned) setFirst({ filter, id: rows[0]._id });
-  const selected = wide ? (c ?? pinned ?? shown?.[0]?._id) : undefined;
-  const pick = (id: string | undefined) => router.setParams({ c: id });
-  const onOpen = (row: Row) => (wide ? pick(row._id) : router.push(threadHref(targetOf(row))));
-  const onDone = (row: Row) => void run(() => read({ threadId: row._id, done: true }), t('manage.talk.doneToast'));
-  const unread = (id: Id<'threads'>) => void run(() => read({ threadId: id, unread: true }), t('manage.talk.unreadToast'));
-  const onUnread = (row: Row) => unread(row._id);
-  /** After "Erledigt" at the desk: on the open filter the conversation leaves the list, so the next one opens. */
-  const next = (id: string) => {
-    if (filter !== 'open' || !shown) return;
-    const at = shown.findIndex((r) => r._id === id);
-    pick((shown[at + 1] ?? shown[at - 1])?._id);
-  };
-  const openRow = shown?.find((r) => r._id === selected);
-  const newMail = { label: t('manage.talk.newMail.open'), onPress: () => router.push('/manage/admin/mail' as Href) };
-
-  const list = (
-    <>
-      <Segmented
-        options={FILTERS.map((f) => ({ value: f, label: f === 'open' && openCount ? t('manage.talk.filter.openCount', { n: countText(openCount) }) : t(`manage.talk.filter.${f}`) }))}
-        value={filter}
-        onChange={setFilter}
-      />
-      {shown ? (
-        <Animated.View style={pageStyle}>
-          {shown.length === 0 ? (
-            <Message icon={filter === 'open' ? 'cheering-blob' : 'calm-blob'} title={t(`manage.talk.empty.${filter}.title`)} body={t(`manage.talk.empty.${filter}.body`)} />
-          ) : (
-            <Rows key={filter} rows={shown} now={now} selected={selected} onOpen={onOpen} onDone={onDone} onUnread={onUnread} />
-          )}
-        </Animated.View>
-      ) : (
-        <Animated.View style={skeletonStyle}>
-          <ListSkeleton rows={6} />
-        </Animated.View>
-      )}
-    </>
-  );
-
-  if (!wide) {
-    return (
-      <AdminScreen title={t('manage.talk.title')} section="talk" add={newMail}>
-        {list}
-      </AdminScreen>
-    );
-  }
   return (
-    <AdminScreen title={t('manage.talk.title')} section="talk" fill>
-      <View style={{ flex: 1, flexDirection: 'row' }}>
-        <ScrollView style={{ width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={column}>
-          {/* `fill` draws no title of its own, so the desk's "Neue Mail" sits here, where `add` would put it. */}
-          <ScreenTitle accessory={<AddButton {...newMail} />}>{`${t('manage.talk.title')}.`}</ScreenTitle>
-          {list}
-        </ScrollView>
-        <View style={[divider, { flex: 1 }]}>
-          {selected ? (
-            <AdminChat
-              key={selected}
-              target={{ threadId: selected }}
-              wide
-              head={(data, done) => <Head data={data} open={openRow ? openRow.adminUnread > 0 : true} done={done} onUnread={() => data.thread && unread(data.thread._id)} />}
-              onDone={() => next(selected)}
-            />
-          ) : shown ? (
-            <View style={column}>
-              <Message icon="calm-blob" title={t('manage.talk.pickTitle')} body={t('manage.talk.pick')} />
-            </View>
-          ) : null}
-        </View>
-        {selected ? (
-          <ScrollView style={[divider, { width: manageLayout.list, flexGrow: 0 }]} contentContainerStyle={column}>
-            <Side key={selected} threadId={selected} />
-          </ScrollView>
-        ) : null}
-      </View>
+    <AdminChat
+      target={{ threadId: id }}
+      wide={wide}
+      head={(data, finish) => <Head data={data} onDone={finish} onUnread={() => void run(() => read({ threadId: id as Id<'threads'>, unread: true }), t('manage.talk.unreadToast'))} />}
+      onDone={onDone ?? (() => done(true))}
+    />
+  );
+}
+
+const path = (id: string) => `/manage/admin/thing?at=${encodeURIComponent(`thread:${id}`)}`;
+
+/**
+ * "Nachrichten" (docs/design/mockups/admin-rework-5.html): every conversation, the open ones first (somebody wrote and
+ * nobody answered or marked it done). A row opens the chat, beside the list at the desk; "Erledigt" goes on to the next
+ * open one. Phone: swipe left is "Erledigt" on an open one, swipe right "Wieder offen" on a read one; both are buttons in
+ * the chat too.
+ */
+export function AdminTalk() {
+  const router = useRouter();
+  const run = useRowAction();
+  const read = useMutation(api.threads.adminRead);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { wide, selected, open, swap, done } = useSelection(id, path);
+  const now = useNow();
+  const rows = useQuery(api.threads.adminList, { filter: 'all' });
+  // A read answer to an old mail can fall out of the newest 200; an open one never does.
+  const waiting = useQuery(api.threads.adminList, { filter: 'open' });
+  const all = rows && waiting && [...waiting, ...rows.filter((r) => !waiting.some((w) => w._id === r._id))];
+  const next = () => {
+    const to = waiting?.find((r) => r._id !== selected);
+    return to ? swap(to._id) : done(true);
+  };
+  const item = (row: Row): Item => {
+    const isOpen = row.adminUnread > 0;
+    const finish = () => void run(() => read({ threadId: row._id, done: true }), t('manage.talk.doneToast'));
+    const reopen = () => void run(() => read({ threadId: row._id, unread: true }), t('manage.talk.unreadToast'));
+    return {
+      key: row._id,
+      lead: (small) => <Picture image={row.image} seed={row.organizerId ?? row._id} email={row.email} request={!!row.requestId} small={small} />,
+      title: row.name,
+      line: snippet(row.last),
+      with: [row.organizerId && { kind: 'venue', id: row.organizerId, title: row.name, image: row.image }],
+      when: stamp(row.lastAt, now),
+      at: row.lastAt,
+      badge: isOpen ? { label: t('manage.talk.filter.open'), tone: 'wait' } : row.requestId || row.email ? { label: t(row.email ? 'manage.talk.tag.noPlace' : 'manage.talk.tag.request'), tone: 'muted' } : null,
+      tags: [row.email ? 'mail' : '', row.last?.files ? 'files' : ''],
+      onPress: () => open(row._id),
+      wrap: (content) => (
+        <SwipeAction edge={isOpen ? 'end' : 'start'} icon={isOpen ? 'checked' : 'undo'} label={t(isOpen ? 'manage.talk.done' : 'manage.talk.markUnread')} onAction={isOpen ? finish : reopen}>
+          {content}
+        </SwipeAction>
+      ),
+    };
+  };
+  return (
+    <AdminScreen
+      title={t('manage.talk.title')}
+      section="talk"
+      add={{ label: t('manage.talk.newMail.open'), onPress: () => router.push('/manage/admin/mail' as Href) }}
+      thing={selected ? { kind: 'thread', id: selected } : undefined}
+      detail={wide && selected ? <TalkPane key={selected} id={selected} swap={swap} done={done} onDone={next} /> : null}>
+      {!all ? (
+        <ListSkeleton rows={6} />
+      ) : (
+        <ItemList filters={[{ tag: 'mail', label: t('manage.talk.filter.mail') }, { tag: 'files', label: t('manage.thing.files') }]} selected={selected} empty={<Message icon="calm-blob" title={t('manage.talk.empty.all.title')} body={t('manage.talk.empty.all.body')} />} items={all.map(item)} />
+      )}
     </AdminScreen>
   );
 }

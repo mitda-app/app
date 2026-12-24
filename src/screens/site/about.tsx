@@ -11,7 +11,7 @@ import { launched } from '@/utils/app-links';
 import { CityPhoto } from './city';
 import { TileCard, type Tile } from './features';
 import { m } from './motion';
-import { Band, Closing, CONTACT, onInk, P, Pitch, SiteLink, SiteNav, SitePage } from './shell';
+import { Band, Closing, CONTACT, onInk, P, Pitch, SiteLink, SitePage } from './shell';
 import { Waitlist } from './waitlist';
 
 const web = process.env.EXPO_OS === 'web';
@@ -69,8 +69,7 @@ export function About() {
   const cut = why1.indexOf('. ') + 1 || why1.length;
   return (
     <SitePage curtain>
-      <Band tone="poster" style={{ paddingTop: space.lg, gap: space.xxl }}>
-        <SiteNav />
+      <Band nav tone="poster" style={{ paddingTop: space.lg, gap: space.xxl }}>
         <CityPhoto top>
           <Pitch level={1} enter={0} color={onInk.fg} style={siteShell.type.statement}>
             {t('site.about.title')}

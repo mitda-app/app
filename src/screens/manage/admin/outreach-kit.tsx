@@ -6,7 +6,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import type { BadgeSpec } from '@/components/form';
 import { colors, radius, space, spring, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
-import { formatAgo } from '@/utils/format';
 import { publicUrl } from '@/utils/share';
 
 import { badgeOf, type OutreachPlace } from './outreach-model';
@@ -24,13 +23,12 @@ export function stageBadge(place: Pick<OutreachPlace, 'stage' | 'due'>): BadgeSp
   return { label: o(`badge.${key}`), tone };
 }
 
-/** What happened last, on one line: "Karte · vor 6 Tagen · nicht geöffnet", "Ja von Jonas Kramer · vor 2 Tagen". */
-export function lastLine(p: OutreachPlace, now: number) {
-  const when = (at: number | null) => (at ? formatAgo(at, now) : null);
+/** What happened last, on one line: "Karte · nicht geöffnet", "Ja von Jonas Kramer"; when is the list's own column. */
+export function lastLine(p: OutreachPlace) {
   if (p.stage === 'account') return o('last.account');
-  if (p.stage === 'yes') return dots(p.signer ? o('last.yes', { name: p.signer }) : o('last.yesPlain'), when(p.answeredAt));
-  if (p.stage === 'no') return dots(o('last.no'), when(p.answeredAt));
-  if (p.stage === 'asked') return dots(p.channel && o(`way.${p.channel}`), when(p.askedAt), o(p.openedAt ? 'last.opened' : 'last.unopened'));
+  if (p.stage === 'yes') return p.signer ? o('last.yes', { name: p.signer }) : o('last.yesPlain');
+  if (p.stage === 'no') return o('last.no');
+  if (p.stage === 'asked') return dots(p.channel && o(`way.${p.channel}`), o(p.openedAt ? 'last.opened' : 'last.unopened'));
   return dots(o('events', { count: p.events }), o('last.untouched'));
 }
 

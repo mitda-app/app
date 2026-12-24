@@ -149,6 +149,7 @@ let greeted = 0;
  */
 export function HelloWordmark({ size = markSize.wordmarkNav, scheme }: { size?: number; scheme?: 'light' | 'dark' }) {
   const [wave, setWave] = useState(0);
+  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const busyUntil = useRef(0);
   const hello = () => {
     if (Date.now() < busyUntil.current) return; // a second wave would cut the first one off
@@ -162,7 +163,7 @@ export function HelloWordmark({ size = markSize.wordmarkNav, scheme }: { size?: 
     return () => clearTimeout(soon);
   }, []);
   return (
-    <View onPointerEnter={hello} onPointerDown={hello} {...(web ? { dataSet: { mark: 'home' } } : null)}>
+    <View onPointerEnter={hello} onPointerDown={hello} {...(web ? { dataSet: { mark: 'home', scheme: scheme ?? system } } : null)}>
       <WavingWordmark size={size} wave={wave} scheme={scheme} />
     </View>
   );

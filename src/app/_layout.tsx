@@ -270,6 +270,8 @@ function RootLayout() {
           <Stack.Screen name="author" options={{ title: t('guides.author.title'), ...sheetScreenOptions }} />
           <Stack.Screen name="by/[slug]" options={{ title: t('site.lists.writes'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The address on a Place's printed sign: it only passes through to the Place's page (or the 404). */}
+          {/* A Place's link page, and on the web every unknown one-word address: the 404, which brings the site's own header. */}
+          <Stack.Screen name="[handle]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />
           <Stack.Screen name="g/[token]" options={{ title: t('gather.page.title'), ...linkPage }} />

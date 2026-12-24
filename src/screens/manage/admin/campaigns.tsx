@@ -8,8 +8,8 @@ import { CampaignLogo } from '@/components/campaign';
 import { Message } from '@/components/screen-state';
 
 import { CampaignPane, g, roundText, statusBadge } from './campaign-editor';
-import { cols, ItemList } from './list';
-import { AdminScreen, dots, ListOrDetail, ListSkeleton, useRoomy, useSelection } from './panes';
+import { ItemList } from './list';
+import { AdminScreen, dots, ListOrDetail, ListSkeleton, useSelection } from './panes';
 
 const path = (id: string) => `/manage/admin/campaigns/${id}`;
 
@@ -21,6 +21,7 @@ function List({ initial }: { initial?: string }) {
       title={g('title')}
       section="campaigns"
       add={{ label: g('new'), onPress: () => open('new') }}
+      thing={selected ? { kind: 'campaign', id: selected } : undefined}
       detail={selected ? <CampaignPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!campaigns ? (
         <ListSkeleton rows={4} />
@@ -34,31 +35,27 @@ function List({ initial }: { initial?: string }) {
 type Row = FunctionReturnType<typeof api.campaigns.adminList>[number];
 
 function Rows({ campaigns, selected, open }: { campaigns: Row[]; selected?: string; open: (id: string) => void }) {
-  const roomy = useRoomy();
   return (
     <ItemList
-      columns={cols(['name', 3], ['what', 4], ['places', 2], ['rounds', 2])}
+      filters={(['open', 'draft', 'closed'] as const).map((s) => ({ tag: s, label: statusBadge(s).label }))}
       selected={selected}
       empty={<Message icon="calm-blob" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} />}
-      items={campaigns.map((c) => {
-        const [places, rounds] = [g('places', { count: c.joined, max: c.placesMax }), g('rounds', { count: c.given, max: c.rounds })];
-        return {
-          key: c._id,
-          lead: () => <CampaignLogo look={c.look} size="lg" />,
-          title: c.look.name,
-          // The table has its own columns for the two counts.
-          line: roomy ? roundText(c) : dots(roundText(c), places, rounds),
-          cells: [places, rounds],
-          sort: [undefined, undefined, c.joined, c.given],
-          badge: statusBadge(c.status),
-          onPress: () => open(c._id),
-        };
-      })}
+      items={campaigns.map((c) => ({
+        key: c._id,
+        lead: () => <CampaignLogo look={c.look} size="lg" />,
+        title: c.look.name,
+        line: dots(roundText(c), g('places', { count: c.joined, max: c.placesMax }), g('rounds', { count: c.given, max: c.rounds })),
+        with: c.first,
+        more: c.joined - c.first.length,
+        badge: statusBadge(c.status),
+        tags: [c.status],
+        onPress: () => open(c._id),
+      }))}
     />
   );
 }
 
 /** /manage/admin/campaigns (+ /manage/admin/campaigns/<id|new>): the campaigns and their editor. */
 export function AdminCampaigns({ selected }: { selected?: string }) {
-  return <ListOrDetail selected={selected} path={path} section="campaigns" title={g(selected === 'new' ? 'new' : 'edit')} pane={CampaignPane} list={<List initial={selected} />} />;
+  return <ListOrDetail selected={selected} path={path} section="campaigns" kind="campaign" title={g(selected === 'new' ? 'new' : 'edit')} pane={CampaignPane} list={<List initial={selected} />} />;
 }

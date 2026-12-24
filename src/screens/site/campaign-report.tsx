@@ -14,7 +14,7 @@ import { i18n, t } from '@/i18n';
 import { formatDate, weekdayName } from '@/utils/format';
 
 import { Lost } from './lost';
-import { Band, SiteNav, SitePage } from './shell';
+import { Band, SitePage } from './shell';
 
 type Report = NonNullable<FunctionReturnType<typeof api.campaigns.report>>;
 
@@ -34,8 +34,7 @@ export function CampaignReportView({ report }: { report: Report | null | undefin
   if (report === null) return <Lost kind="missing" />;
   return (
     <SitePage top="canvas">
-      <Band grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
-        <SiteNav />
+      <Band nav grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
         {report ? (
           <Appear style={{ gap: space.xxl }}>
             <Head report={report} />

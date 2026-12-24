@@ -29,7 +29,8 @@ import { formatEuro, parseEuro } from '@/utils/money';
 import { AddRow, Block, NotFound } from '../../page';
 import { useRowAction } from '../actions';
 import { Meter } from '../outreach-kit';
-import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, PaneHead, StaggerRow, ThumbIcon, useSelection, useShown, type Line, type PaneProps } from '../panes';
+import { ItemList, type Item } from '../list';
+import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, PaneHead, ThumbIcon, useSelection, useShown, type Line, type PaneProps } from '../panes';
 import { a, CorrectionRow, dollars, Dots, RuleRow, RuleSheet, taskName, useAnswerColors, type Rule, type Scope } from './kit';
 import { GROUPS, isKnown, quoted, TASK_ICON, weakest, type Group, type Known } from './model';
 
@@ -126,50 +127,27 @@ function CapSheet({ cap, onClose }: { cap: number; onClose: () => void }) {
   );
 }
 
-/** A task: its last ten decisions as dots, then what it did today. One nobody has judged yet says why it is quiet. */
-function TaskLine({ row, group, selected, onPress }: { row: TaskRow; group: Group; selected?: boolean; onPress: () => void }) {
+const KEYS = Object.keys(GROUPS) as Group[];
+const toItem = (row: TaskRow, group: Group, open: (id: string) => void): Item => {
   const task = row.task as Known;
-  const line = commas(
-    row.on === false && a('switchedOff'),
-    row.calls > 0 && a('calls', { count: row.calls }),
-    row.up > 0 && a('up', { count: row.up }),
-    row.last.length === 0 && row.calls === 0 && row.on !== false && a(`tasks.${task}.quiet`),
-  );
-  return (
-    <ListRow
-      leading={<ThumbIcon icon={TASK_ICON[task]} />}
-      // The day's cost ends the title's line, where a list has its amounts: the dots keep the row's whole width.
-      above={
-        <View style={{ flexDirection: 'row', gap: space.md }}>
-          <ThemedText variant="headline" style={{ flex: 1 }}>
-            {taskName(task)}
-          </ThemedText>
-          {row.cost > 0 ? (
-            <ThemedText variant="label" style={tabular}>
-              {dollars(row.cost)}
-            </ThemedText>
-          ) : null}
-        </View>
-      }
-      below={
-        <View style={{ flex: 1, gap: space.xxs }}>
-          {row.last.length > 0 ? <Dots last={row.last} /> : null}
-          {line ? (
-            <ThemedText variant="subhead" tone="secondaryLabel" style={tabular}>
-              {line}
-            </ThemedText>
-          ) : null}
-        </View>
-      }
-      accessory={null}
-      selected={selected}
-      onPress={onPress}
-    />
-  );
-}
+  return {
+    key: task,
+    lead: (small) => <ThumbIcon icon={TASK_ICON[task]} small={small} />,
+    title: taskName(task),
+    // One nobody has judged yet says why it is quiet.
+    line: commas(row.calls > 0 && a('calls', { count: row.calls }), row.up > 0 && a('up', { count: row.up }), row.last.length === 0 && row.calls === 0 && row.on !== false && a(`tasks.${task}.quiet`)),
+    // Not what it hangs together with but how good it is: its last ten decisions as dots are why this page is read.
+    aside: row.last.length > 0 ? <Dots last={row.last} /> : undefined,
+    when: row.cost > 0 ? dollars(row.cost) : undefined,
+    at: row.cost,
+    badge: row.on === false ? { label: a('switchedOff'), tone: 'muted' } : null,
+    tags: [group],
+    onPress: () => open(task),
+  };
+};
 
 function List({ initial }: { initial?: string }) {
-  const { wide, selected, open, swap, done } = useSelection(initial, path);
+  const { selected, open, swap, done } = useSelection(initial, path);
   const now = useHour();
   const data = useKept(useQuery(api.ai.overview, { now }));
   const known = data?.tasks.filter((x) => isKnown(x.task)) ?? [];
@@ -182,18 +160,12 @@ function List({ initial }: { initial?: string }) {
       ) : (
         <>
           <Bill data={data} now={now} />
-          {(Object.keys(GROUPS) as Group[]).map((g, i) => (
-            <Block key={g} title={a(`group.${g}`)}>
-              <StaggerRow index={i}>
-                <Section>
-                  {GROUPS[g].flatMap((task) => {
-                    const row = known.find((x) => x.task === task);
-                    return row ? [<TaskLine key={task} row={row} group={g} selected={wide ? selected === task : undefined} onPress={() => open(task)} />] : [];
-                  })}
-                </Section>
-              </StaggerRow>
-            </Block>
-          ))}
+          <ItemList
+            names={{ with: a('lastTen'), when: t('manage.today.today') }}
+            filters={KEYS.map((g) => ({ tag: g, label: a(`group.${g}`) }))}
+            selected={selected}
+            items={KEYS.flatMap((g) => GROUPS[g].flatMap((task) => known.filter((x) => x.task === task).map((row) => toItem(row, g, open))))}
+          />
         </>
       )}
     </AdminScreen>

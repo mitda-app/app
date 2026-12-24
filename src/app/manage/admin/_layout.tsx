@@ -4,9 +4,10 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { WebTabs } from '@/components/web-tabs';
 import { icons, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
-import { DESTINATIONS, useWide } from '@/screens/manage/admin/panes';
+import { DESTINATIONS, ThingHost, useWide } from '@/screens/manage/admin/panes';
 import { AdminSide } from '@/screens/manage/admin/side';
 import { useDigest, useSignals } from '@/screens/manage/admin/signals';
+import { showThing } from '@/screens/manage/admin/things';
 import { countText } from '@/utils/format';
 
 // The admin area opens on Heute.
@@ -17,6 +18,14 @@ export const unstable_settings = { anchor: '(today)' };
  * built like the app's own (app/(tabs)/_layout.tsx); on wide web the sidebar takes the bar's place.
  */
 export default function AdminLayout() {
+  return (
+    <ThingHost value={showThing}>
+      <Tabs />
+    </ThingHost>
+  );
+}
+
+function Tabs() {
   const brand = useBrand();
   const waiting = useDigest()?.total ?? 0;
   const broken = useSignals().problems.length;

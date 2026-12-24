@@ -1,6 +1,6 @@
 # Admin area v3: inbox, venues, conversations
 
-Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This file wins over the admin parts of MANAGE.md "Rework v2". The frame, the start page and the lists are described in [Rework v5](#rework-v5-heute-every-page-in-reach-one-list-2026-12-24); it wins over the text before it.
+Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This file wins over the admin parts of MANAGE.md "Rework v2". The frame, the lists and every opened thing are described in [Rework v6](#rework-v6-every-page-one-shape-everything-connected-2026-12-24), the start page and the sidebar in [Rework v5](#rework-v5-heute-every-page-in-reach-one-list-2026-12-24); the later one wins over the text before it.
 
 **Goal:** an admin clears about 50 items a day in no time, on a phone or at a desk, alone or with colleagues; guides a venue through every step (opening, first event, changes, deals); finds anything from one field; and the admin area wears the same brand as the venue home. Breaking the admin API is fine: only admins call it.
 
@@ -222,14 +222,40 @@ Why: 14 pages sat behind Mehr as identical rows, a broken source or a stuck job 
 - **Heute** (`admin/today.tsx`): what broke on ink, what waits per lane with the pictures of the things themselves, the next seven days, what happens by itself in the next 30 days, tonight's events, and one quiet line of what runs. Existing queries only.
 - **Signals** (`admin/signals.ts` `useSignals`): what broke (jobs, sources, the KI's cap) and how much waits, per page. The sidebar, Mehr, the phone's tab badges and Heute read the same hook. A new kind of trouble is one entry in `problems`.
 - **Pages** (`admin/pages.ts` `PAGES`): every page once, with its group, icon, title and routes. The sidebar (`admin/side.tsx`), Mehr and the search are drawn from it: a new page is one line there and its route file.
-- **One list** (`admin/list.tsx` `ItemList`, rules in `list-model.ts`, tested): search, filter chips with counts, sort by a column's head, groups with what needs somebody first. With nothing picked at the desk it is a table (`useRoomy`), beside a picked thing and on a phone it is `ListRow`s. A row always leads with a picture, a face or an icon (`lead`), says its state in words (`line`) and may carry one badge and its own control. `onSearch`: the server searches (venues, users).
+- **One list** (columns, panel and groups since: v6) (`admin/list.tsx` `ItemList`, rules in `list-model.ts`, tested): search, filter chips with counts, sort by a column's head, groups with what needs somebody first. With nothing picked at the desk it is a table (`useRoomy`), beside a picked thing and on a phone it is `ListRow`s. A row always leads with a picture, a face or an icon (`lead`), says its state in words (`line`) and may carry one badge and its own control. `onSearch`: the server searches (venues, users).
 - **Colour is a state** (`ThumbIcon` / `Badge` `light`): red broke, yellow waits, green only for "just went well". Kinds have no colour in the admin area any more. What runs is grey.
 - **The pane** closes with its ×; the list then has the whole width again. A form with unsaved changes asks first, also when another row is picked (`leaving` in `components/form.tsx`; the navigation guard never hears of a pick).
 - **Search everywhere** also finds pages, actions ("Neue Quelle"), sources and switches, without the server; events and places carry their picture (`adminSearch.find` `image`; a backend without it: icons).
 - **Programm** at the desk is a calendar of seven columns; **Zahlen** has one view per question; **Einrichtung** is its own page.
 - **Sidebar and stacks:** pages that are no tab live in Mehr's stack. Within one stack a sidebar row uses `dismissTo` (the open page makes room, nothing piles up), into another tab `navigate`: `dismissTo` does nothing across tabs.
 
+### Rework v6: every page one shape, everything connected (2026-12-24)
+
+Why: after v5 pages still differed (a status line here and not there, five words for "Neu", a click that opened a pane, a sheet, another page or nothing), and nothing said what it belongs to. Mock-up: [admin-rework-5.html](../design/mockups/admin-rework-5.html), agreed on 2026-12-24. The owner's rule for it: **the same everywhere, but where the pattern makes no sense, it is broken.** A break is written down where it happens (`aside`, `names` in the code).
+
+**A page** (`AdminScreen` + `ItemList`), top to bottom:
+
+1. Title, and under it one line that is always there: "12 Einträge, 3 brauchen dich" by itself (`useLine`), or the page's own (`line`, `PageLine`).
+2. "Neu", the one blue button, the same word on every page; what it makes is said to a screen reader.
+3. Search, then the chips (Alle, Braucht dich, the page's own), then further pills. Beside an opened thing they scroll sideways, so no row moves.
+4. Four columns: **Name, Stand, Hängt zusammen, Zuletzt**, then one badge or the row's own control. A column nobody fills is not drawn. Beside an opened thing only name, state and badge stay.
+5. What waits or alarms by its badge stands under "Braucht dich", the rest under "Alles andere". One group alone has no name.
+
+Broken on purpose: the KI's bill stands over its tasks, and its third column is the last ten decisions; a Place-Konto shows how far it has come; a switch says what it does; the Eingang is in order of urgency only (its keys follow the order); Programm shows the week as a calendar (the list is one tap away); Heute, Zahlen, Testpublikum and Einrichtung are no lists and share the head only.
+
+**Nothing opens by itself**, the Eingang included. After a decision there, and after "Erledigt" in Nachrichten, the next one opens.
+
+**An opened thing** is one panel at the desk (`manageLayout.pane` wide, on every page) and one pushed page on a phone. Always: picture, name, one line, badge (`PaneHead`, or `Tile` which draws the same there), what is going on with it (`note`: red broke, yellow waits), its facts or its form, **Hängt zusammen**, **Verlauf**, what removes it as the last line (`DangerButton`, `Tail`), its actions pinned (`Dock`). Relations and history come from the frame: a page only says what is open (`thing={{ kind, id }}`, `kind` on `ListOrDetail`). Every editor lives in it. Under `InPane` the shared parts wear the panel's shape (no card, one column, the phone's dock). A window too small for both shows the thing alone.
+
+**Relations** (`convex/relations.ts` `of`): everything one step away, by kind. It reads what is stored; nothing is kept twice. A click opens the thing in the same panel: the way is in the address (`via=place:…,source:…`, `admin/trail.ts`, tested), so a reload and a sent link keep it, and the path on top leads back. On a phone it is `/manage/admin/thing?at=<kind>:<id>`, which exists in every tab's stack. `admin/things.tsx` says which panel a kind has.
+
+A new kind of thing: a case in `relations.of`, its icon in `admin/thing.tsx`, its panel in `admin/things.tsx`, its word in `i18n/manage/thing.ts`.
+
+New with it: a job that hangs or failed can be started by hand (`jobs.again`, only then, logged); a search nobody got an answer to shows what of ours might fit; deals, series and links have panels; what the sources put live by themselves is in the Verlauf (chip "Automatisch"), no longer under Quellen.
+
 ### Known limits
+
+- Rework v6: relations of a list or a drop are read from the city's newest 200 (`SCAN`); a series' next dates from its last 100. A step in the panel is not a step of the browser's back button, which leaves the page: the panel has its own arrow.
 
 - Rework v4: no patch API for deals and series yet (their tiles are read-only and open the form). The next-step button for a profile gap opens the profile, not the missing cell. A found place's and a source question's row does not say who has it. Zahlen's day link carries no city. The log cannot name its target (`admin.auditLog` returns no title).
 - Nothing here has run against real inbound mail or been looked at on a device yet.

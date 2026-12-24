@@ -220,6 +220,7 @@ import type * as pulse from "../pulse.js";
 import type * as pushNative from "../pushNative.js";
 import type * as recap from "../recap.js";
 import type * as redemptions from "../redemptions.js";
+import type * as relations from "../relations.js";
 import type * as repair from "../repair.js";
 import type * as replies from "../replies.js";
 import type * as reports from "../reports.js";
@@ -464,6 +465,7 @@ declare const fullApi: ApiFromModules<{
   pushNative: typeof pushNative;
   recap: typeof recap;
   redemptions: typeof redemptions;
+  relations: typeof relations;
   repair: typeof repair;
   replies: typeof replies;
   reports: typeof reports;

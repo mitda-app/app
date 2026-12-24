@@ -12,7 +12,7 @@ import { DAY, MIN } from '@convex/lib/time';
 import { AnnouncementCard, crewOf } from '@/components/announcement';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, useLeaveGuard, type BadgeSpec } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { BlobPicture } from '@/components/story-card';
@@ -27,12 +27,12 @@ import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { deviceValue } from '@/utils/device-value';
-import { formatShort, formatStamp } from '@/utils/format';
+import { formatDayDate, formatShort, formatStamp } from '@/utils/format';
 
 import { DangerButton, NotFound, SegmentedRow } from '../page';
 import { copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
-import { cols, ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, SearchField, Submit, useSelection, type PaneProps } from './panes';
+import { ItemList } from './list';
+import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, SearchField, Submit, useSelection, type PaneProps } from './panes';
 
 type Stored = NonNullable<FunctionReturnType<typeof api.announcements.adminGet>>;
 type Row = FunctionReturnType<typeof api.announcements.adminList>[number];
@@ -531,7 +531,7 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
 
   return (
     <>
-      <PaneHead title={stored?.title || a('new')} />
+      <PaneHead leading={<ArtThumb art={draft.art} />} title={stored?.title || a('new')} badge={stored ? groupBadge(stateOf(stored, now)) : null} note={stored ? { text: stateLine(stored, now), light: stateOf(stored, now) === 'on' ? 'ok' : undefined } : null} />
       {moments.length > 1 ? <ChoiceChips single options={moments.map((value) => ({ value, label: a(`preview.${value}`) }))} value={[moment]} onChange={([next]) => next && change({ moment: next })} /> : null}
       {/* The card as people get it. A tap on the drawing, the words or the button opens what changes that part. It never ends here. */}
       <AnnouncementCard a={{ ...shown, title: shown.title.trim() || a('titleEmpty'), endsAt: Infinity }} at={at} lang={moment === 'en' ? 'en' : 'de'} onEdit={open} />
@@ -623,7 +623,7 @@ function Start({ onPick }: { onPick: (seed: { draft: Draft } | { copy: Id<'annou
   );
 }
 
-function Pane({ id, swap, done }: PaneProps) {
+export function AdminAnnouncementPane({ id, swap, done }: PaneProps) {
   const now = useNow();
   const isNew = id === 'new';
   const [seed, setSeed] = useState<{ draft: Draft } | { copy: Id<'announcements'> }>();
@@ -640,6 +640,7 @@ function Pane({ id, swap, done }: PaneProps) {
   return <Editor key={`${stored._id}:${stored.status}`} stored={stored} initial={draftOf(stored)} now={now} swap={swap} done={done} />;
 }
 
+const groupBadge = (s: RowState): BadgeSpec => ({ label: s === 'draft' ? t('manage.shell.draft') : a(`groups.${s}`), tone: s === 'on' ? 'live' : s === 'soon' ? 'default' : 'muted' });
 const GROUPS: RowState[] = ['on', 'soon', 'draft', 'over'];
 
 function List({ initial }: { initial?: string }) {
@@ -647,12 +648,11 @@ function List({ initial }: { initial?: string }) {
   const now = useNow();
   const rows = useQuery(api.announcements.adminList, {});
   return (
-    <AdminScreen title={a('title')} section="announcements" add={{ label: a('new'), onPress: () => open('new') }} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
+    <AdminScreen title={a('title')} section="announcements" add={{ label: a('new'), onPress: () => open('new') }} thing={selected ? { kind: 'announcement', id: selected } : undefined} detail={selected ? <AdminAnnouncementPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!rows ? (
         <ListSkeleton rows={4} />
       ) : (
         <ItemList
-          columns={cols(['name', 5], ['state', 4], ['who', 2])}
           filters={GROUPS.map((group) => ({ tag: group, label: a(`groups.${group}`) }))}
           selected={selected}
           empty={<Message icon="calm-blob" title={a('none')} body={a('noneBody')} action={{ label: a('new'), onPress: () => open('new') }} />}
@@ -661,11 +661,11 @@ function List({ initial }: { initial?: string }) {
             key: row._id,
             lead: (small) => <ArtThumb art={row.art} small={small} />,
             title: row.title,
-            line: stateLine(row, now),
-            cells: [a(`audience.${row.audience}`)],
-            sort: [undefined, row.startsAt],
+            line: dots(stateLine(row, now), a(`audience.${row.audience}`)),
+            when: formatDayDate(row.startsAt),
+            at: row.startsAt,
+            badge: groupBadge(group),
             tags: [group],
-            group: a(`groups.${group}`),
             onPress: () => open(row._id),
           }))}
         />
@@ -676,5 +676,5 @@ function List({ initial }: { initial?: string }) {
 
 /** /manage/admin/announcements (+ /<id|new>): the announcements and their builder (docs/tech/ANNOUNCEMENTS.md). */
 export function AdminAnnouncements({ selected }: { selected?: string }) {
-  return <ListOrDetail selected={selected} path={path} section="announcements" title={a(selected === 'new' ? 'new' : 'edit')} pane={Pane} list={<List initial={selected} />} />;
+  return <ListOrDetail selected={selected} path={path} section="announcements" kind="announcement" title={a(selected === 'new' ? 'new' : 'edit')} pane={AdminAnnouncementPane} list={<List initial={selected} />} />;
 }

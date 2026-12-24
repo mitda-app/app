@@ -1,7 +1,6 @@
 // An opened Place in Akquise (docs/tech/OUTREACH.md "The admin: Akquise", mock-up outreach-2 section 3): where it
 // stands as cells, its link and QR code, its mail, our note and the log, and the one next step in the pinned bar. A view: the
 // data and what a tap does come in as props (outreach.tsx holds the queries and mutations).
-import type { Href } from 'expo-router';
 import { useState } from 'react';
 
 import { Button } from '@/components/button';
@@ -21,8 +20,8 @@ import { TextSheet, useRowAction } from './actions';
 import { claimPath, shownLink, stageBadge } from './outreach-kit';
 import { actionOf, type OutreachDetail, type OutreachPlace, type Way } from './outreach-model';
 import { ApproachSheet, QrSheet, RecordSheet, type OutreachMail } from './outreach-sheets';
-import { Dock, dots, PaneHead, ThumbIcon, useWide } from './panes';
-import { threadHref } from './thread';
+import { Dock, dots, PaneHead, ThumbIcon } from './panes';
+import { useOpenThing } from './thing';
 
 const o = (key: string, options?: Record<string, unknown>) => t(`manage.outreach.${key}`, options);
 // The stub of a log row wears what happened: an answer its colour, everything else ours.
@@ -47,7 +46,7 @@ export type OutreachPaneProps = {
 export function OutreachPaneView({ place, detail, me, onAsked, onMail, onRecord, onKeep }: OutreachPaneProps) {
   const toast = useToast();
   const act = useRowAction();
-  const wide = useWide();
+  const open = useOpenThing();
   const [sheet, setSheet] = useState<'approach' | 'qr' | 'yes' | 'no' | 'person' | 'note' | 'email'>();
   const close = () => setSheet(undefined);
   const { code } = detail;
@@ -125,7 +124,8 @@ export function OutreachPaneView({ place, detail, me, onAsked, onMail, onRecord,
               titleLines={2}
               subtitle={dots(o(detail.mail.fromThem ? 'mail.theirs' : 'mail.ours'), formatStamp(detail.mail.at))}
               badge={detail.mail.unread > 0 ? { label: o('mail.fresh'), tone: 'alert' } : undefined}
-              href={wide ? (`/manage/admin/talk?c=${detail.mail.threadId}` as Href) : threadHref({ threadId: detail.mail.threadId })}
+              accessibilityRole="link"
+              onPress={() => open({ kind: 'thread', id: detail.mail!.threadId, title: place.name })}
             />
           </Section>
         </Block>

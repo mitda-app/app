@@ -224,7 +224,7 @@ Off for every new source. *Quelle → "Ab jetzt automatisch veröffentlichen"* (
 - **cancellations and starts that move by 30 minutes or more still ask**, because a wrong one sends real people a false notice;
 - what already waits stays in the queue. Switching it off takes effect with the next read.
 
-*Funde → "Automatisch veröffentlicht"* (`finds.autoLog`) lists the newest 100 entries that went live or were corrected that way, with the source, for the occasional look. Places are never listed unseen.
+*Verlauf → "Automatisch"* (`finds.autoLog`) lists the newest 100 entries that went live or were corrected that way, with the source, for the occasional look. Places are never listed unseen.
 
 ## How right a source is (`sources.stats`, `convex/lib/findStats.ts`)
 

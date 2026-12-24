@@ -10,7 +10,6 @@ import { StyleSheet, View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { GUIDE_MIN_LIVE } from '@convex/lib/guides';
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ListRow, Section, tileIndent } from '@/components/form';
@@ -34,43 +33,15 @@ import { factHref } from '../facts/model';
 import { Block, NotFound } from '../page';
 import { Fact, Facts } from '../tile';
 import { useAnswerColors } from './ai/kit';
-import { ideaPath, thinPath } from './guides-model';
 import { category } from './inbox/kit';
 import { typing } from './inbox/logic';
 import { Verdict } from './inbox/verdict';
 import { Meter } from './outreach-kit';
-import { Dock, dots, ListSkeleton, MoreRow, PaneHead, StaggerRow, ThumbIcon, useShown, useWide, type PaneProps } from './panes';
+import { Dock, dots, ListSkeleton, MoreRow, PaneHead, ThumbIcon, useShown, useWide, type PaneProps } from './panes';
 
 const g = (key: string, options?: Record<string, unknown>) => t(`manage.more.guides.${key}`, options);
 export type Ideas = FunctionReturnType<typeof api.guideIdeas.list>;
 type Item = NonNullable<FunctionReturnType<typeof api.guideIdeas.get>>['items'][number];
-
-/** The block over our own lists; nothing while there is nothing to say. */
-export function IdeaRows({ data, selected, open }: { data: Ideas; selected?: string; open: (id: string) => void }) {
-  if (data.ideas.length + data.thin.length === 0) return null;
-  return (
-    <Block title={g('suggested')}>
-      <Section>
-        {data.ideas.map((idea, i) => (
-          <StaggerRow key={idea._id} index={i}>
-            <ListRow
-              leading={<ThumbIcon icon="list" />}
-              title={idea.title}
-              subtitle={[idea.places > 0 && g('idea.places', { count: idea.places }), idea.events > 0 && g('idea.events', { count: idea.events })].filter(Boolean).join(', ')}
-              trailing={<Badge label={g('idea.badge')} family="yellow" />}
-              accessory={null}
-              selected={selected === ideaPath(idea._id)}
-              onPress={() => open(ideaPath(idea._id))}
-            />
-          </StaggerRow>
-        ))}
-        {data.thin.map((x) => (
-          <ListRow key={x.key} leading={<ThumbIcon icon="list" />} title={g(`thin.name.${x.key}`)} subtitle={g('thin.row')} selected={selected === thinPath(x.key)} onPress={() => open(thinPath(x.key))} />
-        ))}
-      </Section>
-    </Block>
-  );
-}
 
 /** Where we know it from is part of the line: "Café · Sonntag ab 9 Uhr offen, laut Website". */
 const lineOf = (i: Item) => {

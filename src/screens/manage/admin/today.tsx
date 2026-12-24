@@ -275,7 +275,7 @@ export function AdminToday() {
   // The page waits for all of it, so nothing pushes in above what is already read.
   if (!ready || !read || !inbox || !talks || !week || !coming || !pulse || !sources || !jobs || !ai) {
     return (
-      <AdminScreen title={h('title')} section="today" broad>
+      <AdminScreen title={h('title')} section="today">
         <PageSkeleton />
       </AdminScreen>
     );
@@ -294,7 +294,7 @@ export function AdminToday() {
   ];
 
   return (
-    <AdminScreen title={h('title')} section="today" broad line={formatDayLong(now)} add={{ label: t('manage.admin.finds.addEvent'), onPress: () => router.push('/manage/admin/event/new' as Href) }}>
+    <AdminScreen title={h('title')} section="today" line={formatDayLong(now)} add={{ label: t('manage.admin.finds.addEvent'), onPress: () => router.push('/manage/admin/event/new' as Href) }}>
       <Problems problems={problems} waits={lanes.length > 0} />
 
       {lanes.length > 0 ? (

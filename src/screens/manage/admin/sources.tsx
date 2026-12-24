@@ -16,7 +16,6 @@ import { CITY_TZ, DAY, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ChoiceChips, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
-import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Message } from '@/components/screen-state';
@@ -24,21 +23,21 @@ import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Thumb } from '@/components/thumb';
 import { Working } from '@/components/working';
-import { colors, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
-import { formatAgo, formatDate, formatDayMonth, formatShort, formatStamp, formatTime } from '@/utils/format';
+import { formatAgo, formatDate, formatDayMonth, formatShort, formatTime } from '@/utils/format';
 
 import { AddRow, Block, DangerButton, NotFound } from '../page';
 import { Diff, Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
 import { a, RuleRow, RuleSheet, type Rule } from './ai/kit';
 import { shortValue } from './ai/model';
-import { cols, ItemList } from './list';
-import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, MoreRow, PaneHead, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
+import { ItemList } from './list';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
@@ -46,7 +45,6 @@ type Source = FunctionReturnType<typeof api.finds.sources>[number];
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const g = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.sources.${key}`, options);
 const category = (c: string) => t(`category.${c}`, { defaultValue: c });
-const field = (k: string) => f(`field.${k}`, { defaultValue: k });
 const saved = () => t('manage.admin.saved');
 /** An address as a person says it: "klangkeller.de/kalender". */
 const shown = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -55,9 +53,6 @@ const shown = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/
 const readAgo = (s: Source, now: number) => (s.checkedAt == null ? undefined : formatAgo(s.checkedAt, now));
 
 const found = (s: Source) => (s.count == null ? undefined : f(s.kind === 'web' ? 'events' : 'places', { count: s.count }));
-
-/** "14 Events, vor 20 Min.": a source that runs, in its row. */
-const readLine = (s: Source, now: number) => [found(s), readAgo(s, now) ?? (s.active ? f('reading') : g('never'))].filter(Boolean).join(', ');
 
 /**
  * When a source is read next, as a time: the sources are read at minute 35 of every hour (convex/crons.ts),
@@ -161,36 +156,28 @@ function Health({ s, now }: { s: Source; now: number }) {
 
 const path = (id: string) => `/manage/admin/source/${id}`;
 
-/** The list: who needs a person first, then who runs, then who rests; under it what went live by itself. */
+/** The list: who needs a person first, then who runs, then who rests. What went live by itself is in the Verlauf. */
 function List({ initial }: { initial?: string }) {
-  const router = useRouter();
   const { selected, open, swap, done } = useSelection(initial, path);
   const sources = useQuery(api.finds.sources, {});
-  const log = useQuery(api.finds.autoLog, {});
   // shortcut: "vor 20 Min." counts from when the screen opened; tick it when admins keep this screen open for hours.
   const [now] = useState(() => Date.now());
-  // The log holds up to 100 rows: the first ones are mounted.
-  const { shown: logged, rest, more } = useShown(log ?? [], 10);
   const rank = (s: Source) => (!s.active ? 3 : s.repair ? 0 : troubled(s) ? 1 : 2);
   const rows = [...(sources ?? [])].sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
-  const waiting = rows.filter((s) => s.repair).length;
   const add = { label: f('addSource'), onPress: () => open('new') };
   return (
     <AdminScreen
       title={g('title')}
       section="sources"
-      line={waiting > 0 ? a('source.waiting', { count: waiting }) : undefined}
       add={sources?.length ? { ...add, label: a('source.add') } : undefined}
+      thing={selected ? { kind: 'source', id: selected } : undefined}
       detail={selected ? <SourcePane key={selected} id={selected} swap={swap} done={done} /> : null}>
-      {/* The log belongs to the page: it waits with the sources, so it does not push in under them. */}
-      {!sources || !log ? (
+      {!sources ? (
         <ListSkeleton />
       ) : (
-        <>
           <ItemList
-            columns={cols(['name', 4], ['state', 5], ['read', 2], ['same', 2])}
+            names={{ when: t('manage.frame.col.read') }}
             filters={[
-              { tag: 'needs', label: a('source.needs') },
               { tag: 'runs', label: a('source.runs') },
               { tag: 'resting', label: a('source.resting') },
             ]}
@@ -203,41 +190,24 @@ function List({ initial }: { initial?: string }) {
                 key: s._id,
                 lead: (small) => <Lead s={s} small={small} />,
                 title: s.name,
-                line: workLine(s) ?? (tag === 'needs' ? (s.repair ? a('source.newPage') : sourceCause(s)) : (dots(found(s), sourceCause(s)) || readLine(s, now))),
+                line: workLine(s) ?? (tag === 'needs' ? (s.repair ? a('source.newPage') : sourceCause(s)) : dots(found(s), sourceCause(s), same && `${a('source.unchanged')}: ${same}`)),
                 find: s.url ? shown(s.url) : undefined,
-                cells: [read ?? g('never'), same],
-                sort: [undefined, undefined, s.checkedAt == null ? undefined : -s.checkedAt, s.stats?.live ? (s.stats.live - s.stats.fixed) / s.stats.live : undefined],
+                with: [s.placeId && { kind: 'place', id: s.placeId, title: s.placeName ?? '', image: s.image, categories: s.categories }],
+                when: read ?? g('never'),
+                at: s.checkedAt,
                 badge: s.repair ? { label: a('source.inInbox'), tone: 'wait' } : tag === 'needs' ? { label: a('source.stuck'), tone: 'alert' } : tag === 'runs' && fresh(s, now) ? { label: a('source.repaired'), tone: 'live' } : null,
                 tags: [tag],
-                group: a(`source.${tag}`),
                 faded: tag === 'resting' ? true : undefined,
                 onPress: () => open(s._id),
               };
             })}
           />
-          {log.length > 0 ? (
-            <Block title={f('autoLog')} hint={f('autoLogHint')}>
-              <Section>
-                {logged.map((x) => (
-                  <ListRow
-                    key={x._id}
-                    leading={<Thumb image={null} kind="event" seed={x.event._id} />}
-                    title={x.event.title}
-                    subtitle={dots(x.sourceName, formatStamp(x.at), x.what === 'new' ? f('new') : f('fixed', { fields: x.what.split(',').map(field).join(', ') }))}
-                    onPress={() => router.push(`/manage/admin/event/${x.event._id}` as Href)}
-                  />
-                ))}
-                {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
-              </Section>
-            </Block>
-          ) : null}
-        </>
       )}
     </AdminScreen>
   );
 }
 
-function SourcePane({ id, swap, done }: PaneProps) {
+export function SourcePane({ id, swap, done }: PaneProps) {
   const sources = useQuery(api.finds.sources, {});
   const rules = useQuery(api.ai.sourceRules, id === 'new' ? 'skip' : { sourceId: id as Id<'sources'> });
   const { city } = useCity(); // the admin's current region (Account): where a new source reads
@@ -275,7 +245,7 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
   };
   return (
     <>
-      <PaneHead leading={<Lead s={s} />} title={s.name} line={dots(s.url ? shown(s.url) : f(`kind.${s.kind}`), web && s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }))} badge={s.active ? (s.auto ? { label: f('auto'), tone: 'default' } : undefined) : { label: g('paused'), tone: 'muted' }} />
+      <PaneHead leading={<Lead s={s} />} title={s.name} line={dots(s.url ? shown(s.url) : f(`kind.${s.kind}`), web && s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }))} badge={!s.active ? { label: g('paused'), tone: 'muted' } : s.repair ? { label: a('source.inInbox'), tone: 'wait' } : warn ? { label: a('source.stuck'), tone: 'alert' } : s.auto ? { label: f('auto'), tone: 'default' } : null} note={issue ? { text: issue, light: warn ? 'act' : undefined } : null} />
       <View style={{ gap: space.sm }}>
         <Health s={s} now={now} />
         {fixed ? (
@@ -287,15 +257,6 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
           <Appear>
             <Working label={work} />
           </Appear>
-        ) : null}
-        {issue ? (
-          // A problem is an icon and words, never a colour.
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
-            <Icon name={warn ? 'warning' : 'info'} size="inline" color={colors.secondaryLabel} />
-            <ThemedText variant="subhead" tone={warn ? 'label' : 'secondaryLabel'} style={{ flex: 1 }}>
-              {issue}
-            </ThemedText>
-          </View>
         ) : null}
       </View>
       {s.repair ? (
@@ -485,5 +446,5 @@ function NewSource({ cityId, swap }: { cityId: Id<'cities'>; swap: (id: string) 
 
 /** /manage/admin/sources (+ /manage/admin/source/<id|new>) */
 export function AdminSources({ selected }: { selected?: string }) {
-  return <ListOrDetail selected={selected} path={path} section="sources" title={selected === 'new' ? f('addSource') : a('source.source')} pane={SourcePane} list={<List initial={selected} />} />;
+  return <ListOrDetail selected={selected} path={path} section="sources" kind="source" title={selected === 'new' ? f('addSource') : a('source.source')} pane={SourcePane} list={<List initial={selected} />} />;
 }

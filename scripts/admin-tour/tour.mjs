@@ -2,7 +2,7 @@
 // connection and every call, so nothing reaches the backend). One browser clicks through it and takes pictures.
 // Run: node scripts/admin-tour/tour.mjs steps.json
 //   steps.json: [{ "go": "manage/admin", "shot": "a.png" }, { "press": ["Quellen"], "shot": "b.png" }, { "go": "manage/admin/more", "w": 390, "h": 844 }]
-//   A step: go (address), press (accessible names, in order), type, scroll, w and h (default 1440 x 900), dark, wait, shot.
+//   A step: go (address), press (accessible names, in order), keys ("ja": J, then A), type, scroll, w and h (default 1440 x 900), dark, wait, shot.
 //   It prints the address after each step and what the console complained about. A query without an answer in fake.js gets null.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,11 +33,12 @@ try {
     const ready = async () => { for (let i = 0; i < 150; i++) { if (await ev(`(() => { const x = document.body?.innerText ?? ''; return !/Bundling|Refreshing/.test(x) && x.length > 40 && [...document.querySelectorAll('h1,h2,[role=heading]')].some((e) => e.getBoundingClientRect().width > 0 && !['Rausgeben','Reinholen','Betrieb'].includes(e.innerText.trim())); })()`)) return true; await sleep(700); } return false; };
     let ok = await ready(); if (s.go !== undefined) await sleep(1500);
     for (const name of s.press ?? []) {
-      const at = await ev(`(() => { const n = ${JSON.stringify(name)}; const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }; const all = [...document.querySelectorAll('[aria-label],[role=button],[role=link],a,[role=tab]')].filter(vis); const e = all.find((e) => e.getAttribute('aria-label') === n) ?? all.find((e) => (e.getAttribute('aria-label') ?? '').startsWith(n)) ?? all.find((e) => e.innerText.trim().split(String.fromCharCode(10))[0] === n) ?? all.find((e) => e.innerText.includes(n)); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + Math.min(r.width / 2, 200), y: r.y + r.height / 2 }; })()`);
+      const at = await ev(`(() => { const n = ${JSON.stringify(name)}; const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }; const all = [...document.querySelectorAll('[aria-label],[role=button],[role=link],a,[role=tab]')].filter(vis); const e = all.find((e) => e.getAttribute('aria-label') === n) ?? all.find((e) => (e.getAttribute('aria-label') ?? '').startsWith(n)) ?? all.find((e) => e.innerText.trim().split(String.fromCharCode(10))[0] === n) ?? all.filter((e) => e.innerText.includes(n)).at(-1); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + Math.min(r.width / 2, 200), y: r.y + r.height / 2 }; })()`);
       if (!at) console.log('  !! not found:', name);
       else for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
       await sleep(900); ok = await ready(); await sleep(500);
     }
+    for (const k of s.keys ?? '') { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, text: type === 'keyDown' ? k : undefined }); await sleep(900); }
     if (s.type) { await send('Input.insertText', { text: s.type }); await sleep(900); }
     if (s.scroll) { await ev(`[...document.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.getBoundingClientRect().width>300).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0]?.scrollTo(0,${s.scroll})`); await sleep(500); }
     await sleep(s.wait ?? 700);

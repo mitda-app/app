@@ -303,7 +303,7 @@ export function AdminNumbers() {
     : [];
 
   return (
-    <AdminScreen title={t('manage.admin.nav.numbers')} section="numbers" broad>
+    <AdminScreen title={t('manage.admin.nav.numbers')} section="numbers">
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {VIEWS.map((v) => (
           <Chip key={v} label={t(`manage.more.numbers.view.${v}`)} selected={v === view} onPress={() => setView(v)} />
