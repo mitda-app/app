@@ -33,6 +33,17 @@ test('dealFor: full, alcohol-free variant, or nothing', () => {
   assert.equal(dealFor({ ageMin: null, alcoholFree: null }, 12)?.kind, 'full');
 });
 
+test('dealFor: a round of a brand with alcohol only goes to a known 18+', () => {
+  const variant = { title: 'Limo' };
+  const round = { title: 'Bier', ageMin: 16, alcoholFree: variant, brand: { name: 'Brauerei' } };
+  assert.equal(dealFor(round, 18)?.kind, 'full');
+  for (const age of [undefined, 14, 16, 17]) assert.equal(dealFor(round, age)?.kind, 'alcoholFree');
+  assert.equal(dealFor({ ...round, alcoholFree: null }, undefined), null);
+  // Without alcohol the brand's round is for everyone; a Place's own beer stays from 16 and on show.
+  assert.equal(dealFor({ ...round, ageMin: null }, undefined)?.kind, 'full');
+  assert.equal(dealFor({ ...round, brand: null }, 16)?.kind, 'full');
+});
+
 test('dealAgeMin: old rows with requiresAge18 read as 18', () => {
   assert.equal(dealAgeMin({ requiresAge18: true }), 18);
   assert.equal(dealAgeMin({ requiresAge18: false }), undefined);

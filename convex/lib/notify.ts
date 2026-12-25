@@ -231,6 +231,21 @@ const TEXT = {
     kind: 'plans',
     text: (a, l) => by(l, { title: `Du und ${str(a.name) ?? 'jemand'} seid jetzt Crew`, body: 'Ihr wolltet beide wieder zusammen los.' }, { title: `You and ${str(a.name) ?? 'someone'} are crew now`, body: 'You both wanted to go out together again.' }),
   },
+  'crew.ask': {
+    kind: 'plans',
+    text: (a, l) => {
+      const title = str(a.title);
+      return by(
+        l,
+        { title: `${str(a.name) ?? 'Jemand'} will dich in der Crew`, body: title ? `Ihr habt zusammen über ${title} abgestimmt.` : 'Ihr habt zusammen abgestimmt.' },
+        { title: `${str(a.name) ?? 'Someone'} wants you in the crew`, body: title ? `You both voted on ${title}.` : 'You voted on the same plan.' },
+      );
+    },
+  },
+  'crew.yes': {
+    kind: 'plans',
+    text: (a, l) => by(l, { title: `Du und ${str(a.name) ?? 'jemand'} seid jetzt Crew`, body: `${str(a.name) ?? 'Jemand'} hat Ja gesagt.` }, { title: `You and ${str(a.name) ?? 'someone'} are crew now`, body: `${str(a.name) ?? 'Someone'} said yes.` }),
+  },
   'crew.home': {
     kind: 'plans',
     text: (a, l) => by(l, { title: `${str(a.name) ?? 'Jemand'} ist daheim`, body: 'Gut heimgekommen. Gute Nacht.' }, { title: `${str(a.name) ?? 'Someone'} is home`, body: 'Got home fine. Good night.' }),
@@ -326,6 +341,36 @@ const TEXT = {
   'gathering.declined': {
     kind: 'plans',
     text: (a, l) => ({ title: by(l, 'Bleibt eine Einladung per Link', 'Stays an invitation by link'), body: by(l, `„${str(a.title) ?? ''}“ zeigen wir nicht öffentlich. Dein Link gilt weiter.`, `We are not listing “${str(a.title) ?? ''}” publicly. Your link still works.`) }),
+  },
+  // Verlosungen (convex/giveaways.ts). `n`: how many the entry won, `prize` the thing in the plural, `at` the deadline.
+  'giveaway.joined': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, `${str(a.name) ?? 'Jemand'} ist mit im Topf`, `${str(a.name) ?? 'Someone'} is in the draw with you`), body: str(a.title) ?? '' }),
+  },
+  'giveaway.won': {
+    kind: 'plans',
+    text: (a, l) => {
+      const one = num(a.n) === 1;
+      return {
+        title: one ? by(l, 'Du hast gewonnen!', 'You won!') : by(l, 'Ihr habt gewonnen!', 'You all won!'),
+        body: by(l, `${str(a.title) ?? ''}. Sag bis ${moment(a, l) ?? 'morgen'} zu, sonst rückt jemand nach.`, `${str(a.title) ?? ''}. Say yes by ${moment(a, l) ?? 'tomorrow'}, or somebody else moves up.`),
+      };
+    },
+    mail: (a, l, c) => ({
+      title: c.title,
+      art: 'blob',
+      lines: [c.body],
+      cta: by(l, 'Zusagen ›', 'Say yes ›'),
+      footer: noPush(l, { de: 'Du machst bei dieser Verlosung mit.', en: 'You are taking part in this giveaway.' }),
+    }),
+  },
+  'giveaway.lost': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, 'Diesmal nicht gezogen', 'Not drawn this time'), body: str(a.extra) ? by(l, `${str(a.title) ?? ''}. Trotzdem für dich: ${str(a.extra)}`, `${str(a.title) ?? ''}. Still yours: ${str(a.extra)}`) : (str(a.title) ?? '') }),
+  },
+  'giveaway.off': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, 'Die Verlosung fällt aus', 'The giveaway is off'), body: str(a.title) ?? '' }),
   },
   // `news`: the deal line or who is in front, built by the caller in both languages (lib/plan.ts dealNews).
   'plan.vote': {

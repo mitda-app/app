@@ -17,6 +17,7 @@ export const errorOptions: ReactNativeOptions = {
   beforeBreadcrumb: (b) => (b.category === 'navigation' || b.category === 'fetch' || b.category === 'xhr' ? null : b),
   beforeSend: (event) => {
     if (event.request?.url) event.request.url = scrubUrl(event.request.url);
+    delete event.request?.headers?.Referer; // the page before may be a vote link, token and all
     return event;
   },
 };

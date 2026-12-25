@@ -27,6 +27,7 @@ export const ICON: Record<NudgeTrigger, keyof typeof icons> = {
   push: 'bell',
   less: 'thumbDown',
   visit: 'thanks', gather: 'group',
+  giveaway: 'tickets',
 };
 
 /** What was tapped, in the hero's place: the sheet is about this thing, and it is one tap from being theirs. */
@@ -62,6 +63,7 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
   const { isAuthenticated } = useConvexAuth();
   const toEmail = useRef(false);
   const signedIn = useRef(isAuthenticated);
+  const started = () => track(`askGo_${from}`);
   // Read once: the ask is cleared when it is finished, while this sheet is still closing.
   const [thing] = useState(() => pendingAsk()?.thing);
   useEffect(() => {
@@ -87,7 +89,7 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
       footnote={t('next.trust')}>
       <ProviderButtons
         reserve
-        onStart={() => track(`askGo_${from}`)}
+        onStart={started}
         more={
           <Button
             // The accent, not grey: a real way in for people without Apple or Google, not small print.
@@ -95,7 +97,7 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
             label={t('auth.emailToggle')}
             onPress={() => {
               toEmail.current = true;
-              track(`askGo_${from}`);
+              started();
               router.replace('/welcome?email=1' as Href);
             }}
           />

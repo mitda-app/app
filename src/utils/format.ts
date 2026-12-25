@@ -55,6 +55,10 @@ export const formatDayMonth = (ms: number) => dayMonthFmt.format(ms);
 export const formatDayDate = (ms: number) => `${formatDay(ms)}, ${formatDayMonth(ms)}`;
 /** "Sa., 5.12., 20:00" */
 export const formatDateTime = (ms: number) => `${formatDayDate(ms)}, ${formatTime(ms)}`;
+/** The day of a deadline: "Mi.", and with its date from a week ahead on ("Mi. 7.1."), where the weekday alone would mean another one. */
+export const formatDeadlineDay = (ms: number, now: number) => (ms - now < 6 * DAY ? formatDay(ms) : `${formatDay(ms)} ${formatDayMonth(ms)}`);
+/** A deadline on one line: "Mi. 18:00", "Mi. 7.1. 18:00". */
+export const formatDeadline = (ms: number, now: number) => `${formatDeadlineDay(ms, now)} ${formatTime(ms)}`;
 /** "Samstag, 5. Dezember" */
 export const formatDayLong = (ms: number) => dayLongFmt.format(ms);
 const dateNumFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, day: 'numeric' });

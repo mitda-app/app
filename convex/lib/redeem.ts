@@ -1,6 +1,6 @@
 // Redemption rules (docs/tech/MANAGE.md "Redemption", docs/tech/AGE.md). Pure: no server imports.
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
-import { dealAgeMin } from './age.ts';
+import { dealAgeMin, dealFits } from './age.ts';
 import { addDays } from './series.ts';
 import { DAY, MIN, nightOf } from './time.ts';
 
@@ -16,7 +16,7 @@ export const NEAR_M = 150;
 const ACCURACY_MAX = 100;
 
 type Tier = { minGroupSize: number; perk: string; perkAlcoholFree?: string; condition?: string };
-type DealRules = { tiers: Tier[]; ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string };
+type DealRules = { tiers: Tier[]; ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string; brand?: object };
 
 /** The highest tier the group reaches, or null when it is smaller than the lowest tier. */
 export function pickTier<T extends { minGroupSize: number }>(tiers: T[], groupSize: number): T | null {
@@ -37,7 +37,7 @@ export function redeemPerk(
   if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > MAX_GROUP) return 'bad group size';
   const ageMin = dealAgeMin(deal);
   if (ageMin !== undefined && age === undefined) return 'age needed';
-  if (ageMin === undefined || age! >= ageMin) {
+  if (dealFits({ ageMin, brand: deal.brand }, age)) {
     const tier = pickTier(deal.tiers, groupSize);
     return tier ? { perk: tier.perk, alcoholFree: false, ...(tier.condition && { condition: tier.condition }) } : 'group too small';
   }

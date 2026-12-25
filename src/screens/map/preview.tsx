@@ -5,9 +5,10 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
-import { dealFor, fitsAge } from '@convex/lib/age';
+import { fitsAge } from '@convex/lib/age';
 import { Button } from '@/components/button';
-import { SectionHeader } from '@/components/card';
+import { cardSurface, SectionHeader } from '@/components/card';
+import { GiveawayHem } from '@/components/card-frame';
 import { DealTiers } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { hoursLabel } from '@/components/hours';
@@ -15,14 +16,17 @@ import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
 import { categoryColor, space, unfitOpacity } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
+import { useOpenGiveaway } from '@/hooks/use-giveaway';
 import { useKept } from '@/hooks/use-kept';
 import { useNearText } from '@/hooks/use-near';
 import { useNow } from '@/hooks/use-now';
 import { useDealState } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
+import { teaserFor } from '@/screens/feed/event-card';
 import { dayOptions, useWhen } from '@/screens/feed/filters';
 import { alsoLine, formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
 import type { Pin } from '@/utils/map-pins';
@@ -47,11 +51,12 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
   // Another day keeps the last answer for this Place until the new one is there; another Place starts empty.
   const place = useKept(useQuery(api.map.place, { id: pin.id, range, now }), pin.id);
   const near = useNearText(place ?? pin);
+  const win = useOpenGiveaway(pin);
   const route = useRoute(place);
   const insets = useSafeAreaInsets();
   // "Läuft jetzt" / "Heute ab 21:00" speak of today: another day's deal stands without it.
   const state = useDealState(place?.deal, pin.id);
-  const tier = place?.deal ? dealFor(place.deal, age)?.deal.firstTier : null;
+  const tier = teaserFor(place?.deal ?? null, age)?.firstTier;
 
   // A moving clock (the day's `now` stays put): "Offen bis 2" turns over while the preview is open.
   const clock = useNow();
@@ -87,10 +92,16 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
             <Button variant="plain" icon="directions" label={t('action.route')} accessibilityRole="link" onPress={place ? route.open : () => void openInMaps(pin.name, pin)} />
           </View>
         }>
+        {win && pin.giveaway ? (
+          // What there is to win here that day, leading to the event it is for.
+          <Touchable accessibilityRole="link" style={cardSurface} onPress={() => go({ pathname: '/e/[id]', params: { id: pin.giveaway!.eventId } })}>
+            <GiveawayHem title={win.title} line={win.line} />
+          </Touchable>
+        ) : null}
         {tier ? (
           // The deal as its page and the claim sheet show it (owner, 2026-12-14): the first tier's row, its state under it.
           <Appear style={{ gap: space.sm }}>
-            <DealTiers tiers={[tier]} />
+            <DealTiers tiers={[{ ...tier, condition: tier.note ?? null }]} />
             {range === 'tonight' && state ? (
               <Swap id={state}>
                 <ThemedText variant="label" tone="dealText">

@@ -59,10 +59,19 @@ export async function fitTitle(title: string, max: number, lines: (text: string,
   return { text: cutAt(title, ends[lo]), small: true };
 }
 
+/** A small file can unpack to gigabytes: what the card renderer still opens (12000 × 12000 at 17 KB took 0.8 GB). */
+const MAX_PIXELS = 25_000_000;
+export function drawable(b: Uint8Array) {
+  const size = imageSize(b);
+  const pixels = size ? size.width * size.height : 0;
+  return pixels > 0 && pixels <= MAX_PIXELS;
+}
+
 /** Width and height of a PNG or JPEG from its first bytes, or null (story sticker: the frame needs the photo's shape). */
 export function imageSize(b: Uint8Array) {
   const u16 = (i: number) => (b[i] << 8) | b[i + 1];
-  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) return { width: u16(18), height: u16(22) }; // IHDR; no picture here is wider than 65535
+  // IHDR. Sides are 32 bits wide; past 65535 it is no picture of ours.
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) return u16(16) || u16(20) ? null : { width: u16(18), height: u16(22) };
   if (b[0] !== 0xff || b[1] !== 0xd8) return null;
   for (let i = 2; i + 9 < b.length; ) {
     if (b[i] !== 0xff) return null;

@@ -4,7 +4,7 @@
 // fill the gaps, places start on the quarter hour, deals pull a start to their first quarter. Each leg is walk or transit;
 // the best route wins (stops minus leg minutes minus sameness), one evening.
 import { metersBetween, walkMinutes as walkMin } from '../../src/utils/near.ts';
-import { dealAgeMin, fitsAge } from './age.ts';
+import { dealAgeMin, dealFits } from './age.ts';
 import { EATS, PUBS } from './categories.ts';
 import { EVENT_MS, MIN } from './time.ts';
 import type { Mode } from './transit.ts';
@@ -382,11 +382,11 @@ export const placeAgeMin = (categories: readonly string[]) => (categories.includ
  * `publicDeal`); without one the deal is not theirs.
  */
 export function dealCounts(
-  deal: { ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string; tiers: readonly { minGroupSize: number; perkAlcoholFree?: string }[] },
+  deal: { ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string; brand?: object; tiers: readonly { minGroupSize: number; perkAlcoholFree?: string }[] },
   groupSize: number,
   age: number | undefined,
 ) {
-  const tiers = fitsAge({ ageMin: dealAgeMin(deal) }, age) ? deal.tiers : deal.titleAlcoholFree ? deal.tiers.filter((t) => t.perkAlcoholFree) : [];
+  const tiers = dealFits({ ageMin: dealAgeMin(deal), brand: deal.brand }, age) ? deal.tiers : deal.titleAlcoholFree ? deal.tiers.filter((t) => t.perkAlcoholFree) : [];
   return tiers.some((t) => t.minGroupSize <= groupSize);
 }
 

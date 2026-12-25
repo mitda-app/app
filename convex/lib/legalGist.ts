@@ -41,6 +41,22 @@ export function newsOf(all: (LegalVersion & Gist)[], since: string = FIRST.versi
 
 /** The gists of the first versions. Each line must hold against its text (lib/legalTexts.ts). */
 export const FIRST_GISTS: Record<LegalDoc, Gist> = {
+  giveaways: {
+    gistDe: [
+      'Kostenlos: Mitmachen kostet nichts, und du musst nichts kaufen.',
+      'Allein oder zusammen: Wir gleichen die Lose nach Gruppengröße aus, damit die Chance möglichst gleich ist.',
+      'Einmal gelost: Niemand kann neu losen, auch wir nicht und auch nicht der Veranstalter.',
+      'Zusagen nicht vergessen: Sagst du nicht rechtzeitig zu, rücken die Nächsten nach.',
+      'Ab 14: Unter 18 brauchst du das Ja deiner Eltern. Manche Verlosungen sind erst ab einem höheren Alter.',
+    ].join('\n'),
+    gistEn: [
+      'Free: Entering costs nothing, and you don’t have to buy anything.',
+      'Alone or together: We balance the lots by group size, so the chance is as equal as possible.',
+      'Drawn once: Nobody can draw again, not us and not the organizer.',
+      'Remember to say yes: If you don’t in time, the next in line move up.',
+      'From 14: Under 18 you need your parents’ yes. Some giveaways have a higher limit.',
+    ].join('\n'),
+  },
   partners: {
     gistDe: [
       'Kostenlos: Place, Events, Bilder und Follower kosten nichts. Gebühren gibt’s nur, wenn du extra zustimmst.',
@@ -96,6 +112,7 @@ export const FIRST_GISTS: Record<LegalDoc, Gist> = {
 };
 
 const WHO: Record<LegalDoc, string> = {
+  giveaways: 'the rules of the giveaways, read by a guest between 14 and 30 ("du") before they enter',
   partners: 'the partner terms, read by the owner of a bar, club or other venue ("du")',
   terms: 'the terms of use, read by a guest between 18 and 30 ("du")',
   privacy: 'the privacy policy, read by a guest between 18 and 30 ("du")',

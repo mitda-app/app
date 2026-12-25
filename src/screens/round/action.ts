@@ -11,8 +11,9 @@ import { errorCode, errorKey } from '@/utils/manage-error';
  * sheet that fixes it; every other failure becomes one line (`error`). `run` resolves to whether it worked.
  * `done`: the toast on success. `quiet`: no success haptic, for a pick from a `Chip`, which brings its own.
  * Not `useRun`: the two redirects are no errors (no haptic), and the codes have their own texts.
+ * `texts`: where they are, `age`: which opener the age sheet speaks for (a giveaway brings its own).
  */
-export function useRoundAction() {
+export function useRoundAction(texts = 'social.rounds.error', age = '/age?from=round') {
   const router = useRouter();
   const toast = useToast();
   const running = useRef(false);
@@ -38,10 +39,10 @@ export function useRoundAction() {
     } else {
       const code = errorCode(failed);
       if (code === 'no name') router.push('/profile-name' as Href);
-      else if (code === 'no age') router.push('/age?from=round' as Href);
+      else if (code === 'no age') router.push(age as Href);
       else {
         haptic.error();
-        setError(t(`social.rounds.error.${errorKey(code) || 'generic'}`, { defaultValue: t('common.error') }));
+        setError(t(`${texts}.${errorKey(code) || 'generic'}`, { defaultValue: t('common.error') }));
       }
     }
     running.current = false;

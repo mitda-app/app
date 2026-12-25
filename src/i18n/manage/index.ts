@@ -11,6 +11,7 @@ import * as error from './error';
 import * as facts from './facts';
 import * as flags from './flags';
 import * as frame from './frame';
+import * as giveaway from './giveaway';
 import * as guide from './guide';
 import * as inbox from './inbox';
 import * as link from './link';
@@ -30,5 +31,5 @@ import * as today from './today';
 import * as venues from './venues';
 import * as watch from './watch';
 
-export const de = { shell: shell.de, error: error.de, requests: requests.de, admin: admin.de, content: content.de, team: team.de, awareness: awareness.de, guide: guide.de, inbox: inbox.de, venues: venues.de, threads: threads.de, search: search.de, facts: facts.de, frame: frame.de, more: more.de, program: program.de, costs: costs.de, suggest: suggest.de, talk: talk.de, flags: flags.de, sign: sign.de, announce: announce.de, legal: legal.de, link: link.de, outreach: outreach.de, ai: ai.de, audience: audience.de, watch: watch.de, today: today.de, thing: thing.de };
-export const en: typeof de = { shell: shell.en, error: error.en, requests: requests.en, admin: admin.en, content: content.en, team: team.en, awareness: awareness.en, guide: guide.en, inbox: inbox.en, venues: venues.en, threads: threads.en, search: search.en, facts: facts.en, frame: frame.en, more: more.en, program: program.en, costs: costs.en, suggest: suggest.en, talk: talk.en, flags: flags.en, sign: sign.en, announce: announce.en, legal: legal.en, link: link.en, outreach: outreach.en, ai: ai.en, audience: audience.en, watch: watch.en, today: today.en, thing: thing.en };
+export const de = { shell: shell.de, error: error.de, requests: requests.de, admin: admin.de, content: content.de, team: team.de, awareness: awareness.de, guide: guide.de, inbox: inbox.de, venues: venues.de, threads: threads.de, search: search.de, facts: facts.de, frame: frame.de, more: more.de, program: program.de, costs: costs.de, suggest: suggest.de, talk: talk.de, flags: flags.de, sign: sign.de, announce: announce.de, legal: legal.de, link: link.de, outreach: outreach.de, ai: ai.de, audience: audience.de, watch: watch.de, today: today.de, thing: thing.de, giveaway: giveaway.de };
+export const en: typeof de = { shell: shell.en, error: error.en, requests: requests.en, admin: admin.en, content: content.en, team: team.en, awareness: awareness.en, guide: guide.en, inbox: inbox.en, venues: venues.en, threads: threads.en, search: search.en, facts: facts.en, frame: frame.en, more: more.en, program: program.en, costs: costs.en, suggest: suggest.en, talk: talk.en, flags: flags.en, sign: sign.en, announce: announce.en, legal: legal.en, link: link.en, outreach: outreach.en, ai: ai.en, audience: audience.en, watch: watch.en, today: today.en, thing: thing.en, giveaway: giveaway.en };

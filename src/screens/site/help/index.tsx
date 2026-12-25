@@ -18,6 +18,8 @@ import { m } from '../motion';
 import { Band, CONTACT, onInk, P, Pitch, SiteLink, SitePage } from '../shell';
 import { Pill, pillWidth } from '../venue-search';
 import { articleOf, HELP_TOP, HELP_TOPICS, helpPath, inTopic, isTopic, type HelpArticle, type HelpTopic } from './articles';
+import { HELP_GROUND } from './ground';
+import { HelpHero } from './hero';
 import { searchHelp } from './search';
 
 const web = process.env.EXPO_OS === 'web';
@@ -104,32 +106,40 @@ function Contact({ subject }: { subject?: string }) {
 }
 
 /**
- * Every help page: the poster with the search, then the page. What is typed replaces the page below with what was
- * found, as it is typed; an emptied field brings the page back. `head`: what stands over the field.
+ * Every help page: the search, then the page. What is typed replaces the page below with what was
+ * found, as it is typed; an emptied field brings the page back. `home`: under the big question (hero.web.tsx), else in a slim band.
  */
-function Help({ head, subject, children }: { head?: ReactNode; subject?: string; children: ReactNode }) {
+function Help({ home, subject, children }: { home?: boolean; subject?: string; children: ReactNode }) {
   const [query, setQuery] = useState('');
   const asked = query.trim().length > 1;
   const found = asked ? searchHelp(query, language()) : [];
+  const field = (
+    <View {...({ role: 'search' } as object)} style={{ width: '100%', maxWidth: pillWidth }}>
+      <Pill
+        tone={web ? 'paper' : 'poster'}
+        icon="search"
+        label={k('search')}
+        placeholder={k('search')}
+        value={query}
+        onChangeText={setQuery}
+        autoCorrect={false}
+        autoCapitalize="none"
+        enterKeyHint="search"
+        clearButtonMode="while-editing"
+      />
+    </View>
+  );
   return (
     <SitePage foot={{ tone: 'ink' }}>
-      <Band nav tone="poster" size={head ? 'normal' : 'tight'} style={{ paddingTop: space.lg, gap: head ? space.xxl : space.xl }}>
-        {head}
-        <View {...(head ? m('in', 2) : null)} {...({ role: 'search' } as object)} style={{ width: '100%', maxWidth: pillWidth }}>
-          <Pill
-            tone="poster"
-            icon="search"
-            label={k('search')}
-            placeholder={k('search')}
-            value={query}
-            onChangeText={setQuery}
-            autoCorrect={false}
-            autoCapitalize="none"
-            enterKeyHint="search"
-            clearButtonMode="while-editing"
-          />
-        </View>
-      </Band>
+      {home ? (
+        <HelpHero title={k('title')} lead={k('lead')} asked={asked}>
+          {field}
+        </HelpHero>
+      ) : (
+        <Band nav tone={web ? 'paper' : 'poster'} ground={web ? HELP_GROUND : undefined} size="tight" style={{ paddingTop: space.lg }}>
+          {field}
+        </Band>
+      )}
       <Swap id={asked ? 'found' : 'page'}>
         {asked ? (
           <Band>
@@ -153,17 +163,7 @@ function Help({ head, subject, children }: { head?: ReactNode; subject?: string;
 /** /help: the search, the six topics, and what is asked most. */
 export function HelpHome() {
   return (
-    <Help
-      head={
-        <View style={{ gap: space.md }}>
-          <Pitch level={1} enter={0} style={siteShell.type.statement}>
-            {k('title')}
-          </Pitch>
-          <P lead enter={1}>
-            {k('lead')}
-          </P>
-        </View>
-      }>
+    <Help home>
       <Band>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.lg }}>
           {HELP_TOPICS.map((topic, i) => (

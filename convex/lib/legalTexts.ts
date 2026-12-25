@@ -436,4 +436,52 @@ const PARTNERS: Block[] = [
   },
 ];
 
-export const FIRST_TEXTS = { imprint: IMPRINT, privacy: PRIVACY, terms: TERMS, partners: PARTNERS };
+// The rules of the giveaways (docs/tech/GIVEAWAYS.md), what convex/giveaways.ts does in words. Unlike the others this is
+// only what the editor starts from: nobody sees it until an admin publishes it (lib/terms.ts `neverOnline`).
+const GIVEAWAYS: Block[] = [
+  {
+    heading: 'Wer verlost',
+    body: [
+      `Die Ziehung macht mitda, also die ${OPERATOR.name}. Den Preis stellt der Place oder Veranstalter, der beim Event steht, und er löst ihn auch ein.`,
+      'Apple und Google sind keine Sponsoren und haben mit der Verlosung nichts zu tun.',
+    ],
+  },
+  {
+    heading: 'Wer mitmachen kann',
+    body: [
+      '• Du brauchst ein Konto bei mitda, mit deinem Namen. Am Einlass vergleichen sie ihn mit deinem Ausweis.\n• Du bist mindestens 14. Manche Verlosungen sind erst ab einem höheren Alter, das steht dann dabei.\n• Bist du unter 18, brauchst du das Ja deiner Eltern oder Erziehungsberechtigten.\n• Wer zum Team des Veranstalters oder von mitda gehört, macht nicht mit.\n• Mitmachen kostet nichts, und du musst nichts kaufen.\n• Jede Person macht einmal mit, von einem eigenen Gerät. Allein oder in einer Gruppe, nicht beides.',
+    ],
+  },
+  {
+    heading: 'Wie wir losen',
+    body: [
+      'Zur angegebenen Zeit losen wir automatisch eine Reihenfolge aus, einmal für alle. Dann geht es der Reihe nach, bis alles vergeben ist. Niemand kann neu losen, auch wir nicht und auch nicht der Veranstalter.',
+      'Eine Gruppe gewinnt zusammen oder gar nicht. Damit Gruppen dadurch nicht schlechter dastehen, gleichen wir die Lose vor der Ziehung nach Gruppengröße aus: Allein oder zusammen soll die Chance möglichst gleich sein. Ganz gleich ist sie nicht immer, zum Beispiel wenn am Ende weniger übrig ist, als eine Gruppe braucht. Es zählt, wer bis zur Ziehung in der Gruppe ist.',
+      'Bleiben Plätze übrig, die für die nächste Gruppe nicht reichen, gehen sie an die nächsten in der Reihe, für die sie reichen.',
+    ],
+  },
+  {
+    heading: 'Wenn du gewinnst',
+    body: [
+      'Wir sagen dir Bescheid. Dann sagst du in mitda bis zur angegebenen Zeit zu, jede Person für sich. Eine Gruppe behält ihren Gewinn, wenn mindestens zwei zusagen. Nachträglich dazukommen oder tauschen geht nicht.',
+      'Sagst du ab oder meldest dich nicht rechtzeitig, rücken die Nächsten nach. Eine Absage gilt: Zurücknehmen kannst du sie nicht.',
+      `Nachrücken geht bis 4 Stunden vor Beginn. Danach wird nichts mehr vergeben.`,
+    ],
+  },
+  {
+    heading: 'Der Gewinn',
+    body: ['Den Gewinn gibt es nicht in bar, und du kannst ihn nicht weitergeben. Fällt das Event aus, gibt es nichts zu vergeben, und die Verlosung endet. Sonst beenden wir eine laufende Verlosung nur aus wichtigem Grund, zum Beispiel bei Betrug oder einem technischen Fehler, der eine faire Ziehung unmöglich macht. Dann sagen wir dir Bescheid.', 'Bekommst du deinen Gewinn vor Ort nicht, schreib uns. Dann kümmern wir uns darum.'],
+  },
+  {
+    heading: 'Deine Daten',
+    body: [
+      'Der Veranstalter sieht nur, wer gewonnen und zugesagt hat, mit dem Namen aus dem Konto. Er braucht ihn für den Einlass. Wer sonst mitgemacht hat, erfährt er nicht.',
+      'In deiner Gruppe seht ihr eure Vornamen und wer zugesagt hat. Solange die Verlosung läuft, sieht die Vornamen auch, wer den Link hat.',
+      '30 Tage nach dem Event löschen wir, wer mitgemacht hat. Alles Weitere steht in der Datenschutzerklärung von mitda.',
+    ],
+  },
+  { heading: 'Welche Fassung gilt', body: ['Für dich gilt die Fassung, die online war, als du mitgemacht hast. Alle Fassungen stehen unten auf dieser Seite.'] },
+  { heading: 'Fragen?', body: [`Schreib uns: ${OPERATOR.email}`] },
+];
+
+export const FIRST_TEXTS = { imprint: IMPRINT, privacy: PRIVACY, terms: TERMS, partners: PARTNERS, giveaways: GIVEAWAYS };

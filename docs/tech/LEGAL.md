@@ -1,6 +1,6 @@
 # Legal texts
 
-Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Texts: `/manage/admin/legal`, the first versions in `convex/lib/legalTexts.ts` (German only, binding; pages: `src/screens/legal/doc.tsx`), routes `/legal/imprint|privacy|terms|partners`. `/legal/credits` (Einstellungen → "Danke") shares the page layout but is thanks, not a legal text (its own title "Danke", no "Stand:" line): Kitbitz, fonts, map data and React only. It must never name our stack (backend, framework, tooling), which competitors could copy (owner, 2026-11-29); add a line only for a visible asset source. `/legal/ai` ("KI bei mitda", German and English, since 1.95) says how and why we use AI and what people decide: no legal text either, no provider named, a link to the privacy text for the rest. Every sentence must hold against [AI.md](AI.md) and privacy §§ 7 and 14: change it with them. Status: drafted with the owner 2026-11-26, **not yet checked by a lawyer**.
+Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Texts: `/manage/admin/legal`, the first versions in `convex/lib/legalTexts.ts` (German only, binding; pages: `src/screens/legal/doc.tsx`), routes `/legal/imprint|privacy|terms|partners|giveaways`. `/legal/credits` (Einstellungen → "Danke") shares the page layout but is thanks, not a legal text (its own title "Danke", no "Stand:" line): Kitbitz, fonts, map data and React only. It must never name our stack (backend, framework, tooling), which competitors could copy (owner, 2026-11-29); add a line only for a visible asset source. `/legal/ai` ("KI bei mitda", German and English, since 1.95) says how and why we use AI and what people decide: no legal text either, no provider named, a link to the privacy text for the rest. Every sentence must hold against [AI.md](AI.md) and privacy §§ 7 and 14: change it with them. Status: drafted with the owner 2026-11-26, **not yet checked by a lawyer**.
 
 ## Decisions (owner, 2026-11-26)
 
@@ -32,6 +32,10 @@ Since 1.99.0 everything happens in the admin area: **Mehr → Rechtstexte** (`/m
 | Impressum | today | the history |
 
 Fees for partners stay by hand: 2 months and a separate yes ([draft](#fees-for-places-draft)). One version a day per text. The newest text is on the page before its start day too (it says "Gilt ab …"); someone new accepts the newest at once. A shorter notice because a law demands it (§ 12) is not built.
+
+### Suggestions
+
+Owner, 2026-12-25: legal texts change only through the dashboard, also when an agent wrote the wording. So **never edit a first text that is online, never write to `legalTexts`, and don't hand over paragraphs to paste** (a pasted one left "1. >" in the privacy text of 2026-12-25). Add the wording to `PROPOSALS` in `src/screens/manage/admin/legal-proposals.ts`: old words, new words, and why. The editor lists what fits and is not in yet; "Übernehmen" puts it into the open version, nothing else. The admin reads, sums up and publishes. Check it against the text that is live (`legal:page` is public), not only the first one in the code. Take a proposal out once it is published.
 
 ### The notices
 
@@ -191,6 +195,7 @@ The first draft, kept for the record:
 
 - [ ] **[Legal audit 2026-12-24](../audit/2026-12-24-legal-audit.md)**: what this list missed. First: Google Maps photos on 204 of 214 Places, usage counting without consent, unasked mails, the missing processing contracts. It doubts two lines above: "no Widerrufsbelehrung" and counting installs without consent.
 - [ ] **Searches without a result** (2026-12-24, built and off): before the flag `searchMisses` goes on, publish the privacy text with this sentence in § 6, after the one on counting areas and functions: „Findet eine Suche nichts, merken wir uns die gesuchten Wörter und wie oft sie in dieser Woche gesucht wurden, damit wir wissen, was in mitda fehlt: ohne dein Konto, ohne Kennung deines Geräts, ohne IP-Adresse und ohne Uhrzeit. Wir löschen sie nach 13 Wochen (Art. 6 Abs. 1 lit. f DSGVO). Schaltest du „Nutzung mitzählen“ aus, geschieht das nicht.“
+- [ ] **Verlosungen** (2026-12-25, built and off, [GIVEAWAYS.md](GIVEAWAYS.md)): have the lawyer check the [drafts and questions below](#verlosungen-drafts), then publish the three texts before the flag `giveaways` goes on.
 - [ ] **Pictures from sources** (owner, 2026-11-29, [FINDS.md](FINDS.md#pictures)): found events show the source's own event picture with an automatic credit. A credit is not a licence. Partners are covered by [picture rights](#picture-rights-owner-2026-12-02); venues we only read need the [Bildfreigabe](#bildfreigabe-for-venues-that-are-not-partners) before launch, or a lawyer's OK for the credit-and-takedown approach.
 - [ ] **Outreach** ([OUTREACH.md](OUTREACH.md)): ask the lawyer (1) whether the click on `mitda.de/claim/<code>` with a typed name is enough proof of the release, (2) whether the summary plus "Ganzen Text lesen" holds as inclusion of the full text (§ 305 Abs. 2 BGB), (3) whether a card by post with a QR code to a page that also invites to register is fine without consent (§ 7 Abs. 1 UWG), and whether a first message on Instagram to a business ever is, (4) what to do about pictures of identifiable people from sources (§ 22 KUG, Art. 6 DSGVO) beyond taking them down on request.
 - [ ] **Picture rights** ([below](#picture-rights-owner-2026-12-02)): have the lawyer check Partnerbedingungen § 5 (scope under § 31 Abs. 5 UrhG, § 307 BGB, the credit waiver under § 13 UrhG, passing rights to platforms) and the Bildfreigabe. Existing partners accept it through the [gate](#accepting-the-terms) (consent instead of the 30 days' notice of § 12).
@@ -222,3 +227,22 @@ The first draft, kept for the record:
 - [ ] Descriptions ([DESCRIPTIONS.md](DESCRIPTIONS.md), 2026-11-30): (1) found events get a summary the model wrote in its own words from the source (a run of 8 words from the source drops it); ask the lawyer whether that is safe under UrhG, or keep drafts to code-read facts only. (2) Partnerbedingungen: venues grant us the right to show, shorten, edit and machine-translate their text. (3) Privacy text: venue texts go to the model for drafts and translation (no personal data meant; a venue could still type a name).
 - [ ] Fees for places ([draft](#fees-for-places-draft)): ask the lawyer (1) whether "bleibt kostenlos" for the listing binds us for good and how to word it so it holds but stays fair to us, (2) the form of the separate fee agreement (in-app acceptance enough for a GbR's B2B customers?), (3) that 2 months' notice satisfies P2B Art. 3 (≥15 days) and the Partnerbedingungen. Then align the Partnerbedingungen ("zurzeit kostenlos") and `/for-places` copy ("Zurzeit nichts.") with the draft: that copy ships, so it needs a version bump.
 - [ ] Lawyer review of all four texts.
+
+## Verlosungen: drafts
+
+Drafts of 2026-12-25, **not checked by a lawyer and not published**. The rules people enter under are a managed text of their own (`/legal/giveaways`), the only one that is not online before an admin publishes it (`neverOnline`); until then no Place can offer a giveaway. What the code does is in [GIVEAWAYS.md](GIVEAWAYS.md).
+
+**What we know** (read on gesetze-im-internet.de, 2026-12-25): a promotional draw must be recognisable as one, with its conditions easy to find and clear (§ 6 Abs. 1 Nr. 4 DDG). Prizes that were advertised must be awarded, or a fair equivalent (Annex to § 3 Abs. 3 UWG, Nr. 19). Nobody may be told they won when they did not, or have to pay for the prize (Nr. 31). A business that sends a consumer the impression of having won owes the prize (§ 661a BGB). Apple: the app's developer is the sponsor, and the rules in the app say Apple is not involved (5.3.1, 5.3.2; read in quotes, not on Apple's own page).
+
+**The wording** for the privacy text, the Nutzungsbedingungen and the Partnerbedingungen is in [Suggestions](#suggestions) of the editor (`src/screens/manage/admin/legal-proposals.ts`), the rules themselves are the start text of "Verlosungen" there.
+
+### Questions for the lawyer
+
+1. We are the host for Apple's sake: do we owe the prize ourselves when a Place does not hand it over (§ 661a BGB, UWG Annex Nr. 19), and is the indemnity enough for a GbR whose partners are liable in person?
+2. "Du hast gewonnen" is sent before the winner says yes, and lapses if they don't. Does the push need "wenn du bis … zusagst", or is the page behind it enough?
+3. Under 18: the owner wants it open from 14, with the parents' consent named in the rules and in Nutzungsbedingungen § 2 and a higher limit where alcohol is named. Is that enough for a free draw, and may under-18s and adults be in one group?
+4. May we exclude passing the prize on, and any say about a refused entry?
+5. Does a giveaway need the label "Anzeige", with the Place giving the prize and paying us nothing? With a brand paying?
+6. Do the 30 days after the event leave us enough to answer a complaint, and who is responsible for the door list (the Place on its own, or on our behalf)?
+7. The balanced lots: is the explanation in the rules clear enough?
+8. Tax: do prizes given out by Places touch us?

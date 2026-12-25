@@ -34,6 +34,8 @@ import { errorText } from '@/utils/manage-error';
 import { CampaignJoin, type Offer } from './campaign-join';
 import { offerPauseUntilMorning } from './content/deal';
 import { gapLabel } from './gaps';
+import { DoorRow, StaffDoors } from './giveaway/row';
+import { useDoors } from './giveaway/use';
 import { profileDone, stageOf, type Stage } from './journey';
 import { Recap, type RecapData } from './recap';
 import { factHref } from './facts/model';
@@ -332,6 +334,7 @@ export function ManageHome({ org }: { org: string }) {
         {data ? (
           <>
             {red.live ? <Signs signs={red.live.signs} /> : null}
+            <StaffDoors org={org} now={now} />
             <Redeemed org={org} red={{ ...red, data }} how />
           </>
         ) : (
@@ -403,6 +406,8 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
 
   const today = night(now);
   const tonight = events.filter((e) => night(e.startsAt) === today);
+  // The winners of tonight's giveaway: whoever stands at the door gets to their list from the event's own row.
+  const doors = useDoors(org, now);
   const liveEvents = tonight.filter((e) => e.status === 'published' && !e.review).length;
   // Running = guests get it tonight: not past its last date, not before its first, not behind another deal of the place.
   const liveDeals = deals.filter((d) => d.status === 'active' && !d.review && !d.phase && !d.behind).length;
@@ -603,9 +608,13 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
       {tonight.length > 0 ? (
         <Block title={t('manage.shell.home.tonight')}>
           <Section>
-            {tonight.map((e) => (
-              <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status, true, e.publishAt)} onPress={go(`event/${e._id}`)} />
-            ))}
+            {tonight.flatMap((e) => {
+              const door = doors.get(e._id);
+              return [
+                <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status, true, e.publishAt)} onPress={go(`event/${e._id}`)} />,
+                ...(door ? [<DoorRow key={`door-${e._id}`} org={org} eventId={e._id} door={door} />] : []),
+              ];
+            })}
           </Section>
         </Block>
       ) : null}

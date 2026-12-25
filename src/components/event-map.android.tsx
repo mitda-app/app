@@ -11,8 +11,10 @@ import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome } from './map-chrome';
-import { fitPadding, MAP_STYLE, pinFeatures, pinLayers, quietSource, usePinBounds } from './map-layers';
+import { fitPadding, MAP_STYLE, pinFeatures, pinLayers, quietSource, usePinBounds, WIN_IMAGE } from './map-layers';
 import { MapLibre } from './maplibre-native';
+
+const images = { [WIN_IMAGE]: require('@/assets/images/map/win.png') };
 
 /**
  * Android: MapLibre + OpenFreeMap in the Apple Maps look (`MAP_STYLE`) instead of Google Maps, so pins carry their place name
@@ -53,7 +55,7 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
   }, [focus, bottom, left, topInset, reduced]);
 
   if (!MapLibre) return <View style={style} />;
-  const { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } = MapLibre;
+  const { Camera, GeoJSONSource, Images, Layer, Map, NativeUserLocation } = MapLibre;
   // A source's layers are its children here, so the spec's `source` is left out. The cast: the same spec, typed by
   // MapLibre native's own older copy of the style-spec package (map-layers types it with the web map's newer one).
   const layers = (of: 'pins' | 'quiet') =>
@@ -76,6 +78,7 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
         // A tap a source took (a pin, a cluster) bubbles up to the map too, unless the source stops it (below).
         onPress={onMapPress}
         onDidFinishLoadingMap={() => setReady(scheme)}>
+        <Images images={images} />
         <Camera ref={camera} initialViewState={{ center: [start.lng, start.lat], zoom: mapZoom.city }} />
         {/* MapLibre's own puck; only once the location permission is there (`me` is set). */}
         {me ? <NativeUserLocation /> : null}

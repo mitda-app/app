@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { MAPS_READ_HOURS } from '@convex/lib/maps';
+import { PLACE_CATEGORIES } from '@convex/lib/categories';
 import { isAlarm } from '@convex/lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
@@ -72,10 +73,15 @@ function nextRead(s: Source) {
 const PAUSED: Record<string, string> = { 'ai cap': 'aiCap', 'ai off': 'aiOff' };
 const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key': 'noKey', 'no events': 'noEvents', 'no places': 'noPlaces', 'no cinema': 'noCinema', 'cinema feed changed': 'cinemaFeed', 'no place': 'noPlace' };
 
+/** Google Maps: what was wrong with a read that worked otherwise (a search that failed, a kind without a place), in the backend's words. */
+const reportProblems = (s: Source) => [...(s.report?.problems ?? []), ...(s.report?.panels?.problems ?? [])];
+
 /** What went wrong with a source, in words; undefined when all is well. The backend sends codes (convex/finder.ts). */
 export function sourceCause(s: Source) {
   if (s.fails === 0) {
     if (PAUSED[s.error ?? '']) return f(`problem.${PAUSED[s.error ?? '']}`);
+    const told = reportProblems(s);
+    if (told.length > 0) return told.join(' ');
     if (s.later > 0) return f('later', { count: s.later }); // not a problem, but the answer to "why so few?"
     if (s.dropped > 0) return f('problem.dropped', { count: s.dropped });
     return s.okAt != null && s.count === 0 ? f('problem.nothing') : undefined; // read well, simply nothing on
@@ -105,7 +111,7 @@ function workLine(s: Source) {
  * Something an admin has to act on: a read that failed (a page that did not answer: twice in a row), or events the page did
  * not back. Not that nothing is on, that later events come when they are nearer, or that the model rests.
  */
-export const troubled = (s: Source) => s.active && (s.fails > 0 ? isAlarm(s.error ?? '', s.fails) : s.dropped > 0 && s.later === 0 && !PAUSED[s.error ?? '']);
+export const troubled = (s: Source) => s.active && (s.fails > 0 ? isAlarm(s.error ?? '', s.fails) : reportProblems(s).length > 0 || (s.dropped > 0 && s.later === 0 && !PAUSED[s.error ?? '']));
 
 const share = (s: Source) => (s.stats?.live ? g('share', { share: Math.round((100 * (s.stats.live - s.stats.fixed)) / s.stats.live) }) : undefined);
 
@@ -151,6 +157,39 @@ function Health({ s, now }: { s: Source; now: number }) {
       <Fact label={g('next')} value={next ?? g('paused')} state={next ? 'ok' : 'missing'} />
       {s.kind === 'web' ? <Fact label={a('source.unchanged')} value={same ?? g('noStats')} state={same ? 'ok' : 'missing'} /> : null}
     </Facts>
+  );
+}
+
+/** Google Maps: what the last read brought, kind by kind and search by search, and what the places read one by one had. */
+function MapsReport({ report }: { report: NonNullable<Source['report']> }) {
+  const r = (key: string, options?: Record<string, unknown>) => g(`report.${key}`, options);
+  const { searches, kinds, labels, minor, panels } = report;
+  const limited = searches.filter((x) => x.cut === 'limited').length;
+  const line = (x: (typeof searches)[number]) => `${x.q} ${x.error ? r('failed') : dots(String(x.found), x.cut === 'stuck' && r('stuck'))}`;
+  return (
+    <>
+      <Block title={r('kinds')} hint={minor > 0 ? r('kindsHint', { count: minor }) : undefined}>
+        <Facts>
+          {PLACE_CATEGORIES.map((c) => (
+            <Fact key={c} label={category(c)} value={String(kinds[c] ?? 0)} state={kinds[c] ? 'ok' : 'waiting'} icon={kinds[c] ? undefined : 'warning'} />
+          ))}
+          <Fact wide lines={12} label={r('searches')} value={searches.map(line).join(', ')} foot={limited > 0 ? r('limited', { count: limited }) : undefined} />
+          {labels.length > 0 ? <Fact wide lines={12} label={r('labels')} value={labels.map((l) => `${l.label} ${l.n}`).join(', ')} /> : null}
+        </Facts>
+      </Block>
+      {panels && panels.read + panels.lost + panels.failed > 0 ? (
+        <Block title={r('panels')}>
+          <Facts>
+            <Fact label={r('read')} value={String(panels.read)} />
+            <Fact label={r('failedPlaces')} value={String(panels.failed)} state={panels.failed > 0 ? 'waiting' : 'ok'} icon={panels.failed > 0 ? 'warning' : undefined} />
+            {(['address', 'hours', 'website', 'phone', 'photos'] as const).map((k) => (
+              <Fact key={k} label={r(k)} value={r('of', { n: panels[k], all: panels.read })} />
+            ))}
+            <Fact label={r('lost')} value={String(panels.lost)} foot={panels.names.join(', ') || undefined} />
+          </Facts>
+        </Block>
+      ) : null}
+    </>
   );
 }
 
@@ -259,6 +298,7 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
           </Appear>
         ) : null}
       </View>
+      {s.report ? <MapsReport report={s.report} /> : null}
       {s.repair ? (
         <Section>
           <ListRow leading={<ThumbIcon icon="repair" />} title={a('source.foundTitle')} subtitle={a('source.toInbox')} onPress={() => router.push('/manage/admin/inbox?lane=find' as Href)} />

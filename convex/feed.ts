@@ -133,6 +133,7 @@ export async function eventRow(
     place: place ? { _id: place._id, name: place.name, ...siteOf(place), town: await townName(ctx, place) } : null,
     organizerId: event.organizerId ?? null, // for "an event of an organizer you follow" (convex/lib/rank.ts); the id only
     deal: deal ? dealTeaser(deal) : null,
+    giveaway: event.giveaway ?? null, // the open Verlosung (since 1.109); the client hides it once `drawAt` is past
     weather,
   };
 }

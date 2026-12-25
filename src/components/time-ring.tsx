@@ -9,7 +9,7 @@ import { radius, timeRing } from '@/constants/theme';
  * timer"). It moves on its own, without a tick from JS, so a live screen never stands still and a screenshot of it does.
  * Built from views (two clipped half rings and two round caps): no drawing library. Still under Reduce Motion: the ring
  * is how the time is shown, not decoration, and it moves at a snail's pace.
- * @use The time left on a deal's claim and on its live screen (`/redeem/<id>`), with what it counts down in the middle.
+ * @use The time left on a deal's claim and on its live screen (`/redeem/<id>`), with what it counts down in the middle. `small` (its size is `timeRing.small`): beside a title, the time to answer a won giveaway.
  * @not A count of things (`RollingNumber`). Loading (`Skeleton`). A progress that a person drives (`HoldToConfirm`). A decorative circle: no decorative shapes.
  * @limit Decorative for screen readers: the words in or next to it say the time. `size` from `timeRing.max` down, as the screen allows. `still` only for a picture of it (the website's mock-ups).
  */
@@ -20,6 +20,7 @@ export function TimeRing({
   color,
   track,
   still,
+  small,
   children,
 }: {
   /** The deadline (ms since epoch). */
@@ -31,6 +32,8 @@ export function TimeRing({
   track: ColorValue;
   /** Stands at the share left now and doesn't run (a mock-up beside a fixed time). */
   still?: boolean;
+  /** The thin stroke of the ring beside a title. */
+  small?: boolean;
   children?: ReactNode;
 }) {
   const left = useSharedValue(share(until, total));
@@ -54,7 +57,7 @@ export function TimeRing({
   const end = useAnimatedStyle(() => ({ opacity: deg.get() > 0 ? 1 : 0, transform: [{ rotate: `${deg.get()}deg` }] }));
   const start = useAnimatedStyle(() => ({ opacity: deg.get() > 0 ? 1 : 0 }));
 
-  const w = timeRing.stroke;
+  const w = small ? timeRing.smallStroke : timeRing.stroke;
   const half = size / 2;
   const ring = { width: size, height: size, borderRadius: half, borderWidth: w, borderColor: color };
   const dot = { position: 'absolute', top: 0, left: half - w / 2, width: w, height: w, borderRadius: radius.full, backgroundColor: color } as const;
@@ -84,7 +87,7 @@ export function TimeRing({
           <View style={dot} />
         </Animated.View>
       </View>
-      <View style={[StyleSheet.absoluteFill, { padding: w * 2, alignItems: 'center', justifyContent: 'center' }]}>{children}</View>
+      <View style={[StyleSheet.absoluteFill, { padding: small ? w : w * 2, alignItems: 'center', justifyContent: 'center' }]}>{children}</View>
     </View>
   );
 }

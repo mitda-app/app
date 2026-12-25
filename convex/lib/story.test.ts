@@ -14,6 +14,9 @@ test('event sticker: when, place, the first tier', () => {
   assert.deepEqual(c.hem, { lead: '4+', text: 'Runde Kurze' });
   assert.deepEqual(c.lines, ['Kommt wer mit?']);
   assert.equal(c.seats, null);
+  // Alcohol says its age; a brand's round with alcohol only shows its alcohol-free side.
+  assert.equal(storyCopy({ ...event, deal: { ...deal, ageMin: 18 } }, null).hem?.text, 'Runde Kurze (ab 18)');
+  assert.equal(storyCopy({ ...event, deal: { ...deal, ageMin: 18, brand: {} } }, null).hem?.text, 'Runde Limo');
   assert.equal(storyCopy({ ...event, deal: null, place: null }, null).hem, null);
 });
 

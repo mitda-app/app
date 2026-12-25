@@ -23,6 +23,13 @@
     ...[5, 6, 7, 8].map((i) => entry(i, { lane: 'review', kind: 'event', title: titles[i], venue: null }, evCard(i, { source: 'Stadtmagazin' }))),
   ];
   const src = (i, over) => ({ _id: 's' + i, _creationTime: now, cityId: 'c1', name: ['Theater am Fluss', 'Kulturhaus Nord', 'Klangkeller', 'Stadtmagazin', 'CineStar', 'OpenStreetMap', 'Hofcafé', 'Uni-Kalender', 'Sommerkino'][i], kind: i === 5 ? 'osm' : 'web', url: 'https://www.beispiel.de/kalender', active: i !== 8, auto: i > 2, fails: 0, error: null, errorDetail: null, later: 0, dropped: 0, okAt: now - 20 * M, checkedAt: now - 20 * M, count: [0, 6, 14, 112, 64, 418, 3, 22, 0][i], stats: i > 0 && i < 8 && i !== 5 ? { live: 50, fixed: i, fields: {}, misread: 0, discarded: 0, since: now - 30 * D } : null, work: null, repaired: i === 2 ? { at: now - 3 * D, was: 'https://klangkeller.de/programm', now: 'https://klangkeller.de/kalender', by: 'Lena' } : null, repair: i === 1 ? { url: 'x' } : null, image: [0, 2, 4, 6].includes(i) ? pic('s' + i) : null, placeId: [0, 2, 4, 6].includes(i) ? 'p' + i : null, categories: [], ...over });
+  const mapsReport = {
+    at: now, minor: 41, problems: ['Suche fehlgeschlagen: „Kino“.'],
+    kinds: { restaurant: 131, snack: 48, cafe: 57, bar: 71, pub: 22, shisha: 9, beergarden: 14, club: 11, venue: 17, theater: 9, museum: 24, culture: 12, play: 13, sport: 15, park: 21 },
+    searches: ['Bar', 'Kneipe', 'Shisha Bar', 'Restaurant', 'Imbiss', 'Kino', 'Museum', 'Park'].map((q, i) => ({ q, found: 120 - i * 9, kept: 60, ...(q === 'Kino' ? { found: 0, kept: 0, error: 'x' } : i % 3 === 0 ? { cut: 'limited' } : {}) })),
+    labels: [['Verein', 27], ['Sehenswürdigkeit', 17], ['Fußballverein', 11], ['Bekleidungsgeschäft', 6], ['Hotel', 4]].map(([label, n]) => ({ label, n })),
+    panels: { round: now, read: 58, lost: 2, failed: 1, address: 58, hours: 44, website: 49, phone: 47, photos: 52, names: ['Hofcafé', 'Alte Post'], problems: [] },
+  };
   const jobNames = ['Wetter holen', 'Quellen lesen', 'Funde einschätzen', 'Geplante Schalter umlegen', '„Beliebt“ berechnen', 'Texte und Bilder prüfen', 'Zahlen des Tages sichern', 'Fußwege berechnen', 'Alte Runden löschen', 'Termine der Serien anlegen'];
   const days = Array.from({ length: 30 }, (_, i) => ({ day: new Date(now - (29 - i) * D).toISOString().slice(0, 10), active: [120, 131, 128, 160, 240, 262, 150][i % 7] + i * 3, fresh: 10 + (i % 7) * 4, account: 60 }));
   const span = (k, ks) => ks.map((x, i) => ({ [k]: x, week: 40 - i * 3, month: 160 - i * 12 }));
@@ -52,7 +59,7 @@
     'cities:list': cities,
     'manage:myOrganizers': { isAdmin: true, organizers: [] },
     'digest:today': { lanes: { requests: 2, review: 9, placeChanges: 0, awareness: 0, messages: 2, reports: 0, mail: 0, repairs: 1, guesses: 0, flags: 0 }, total: 14, stuck: [], thin: [], line: '' },
-    'finds:sources': Array.from({ length: 9 }, (_, i) => src(i, i === 0 ? { fails: 3, error: 'http 403', count: 0, checkedAt: now - 3 * D } : {})),
+    'finds:sources': Array.from({ length: 9 }, (_, i) => src(i, i === 0 ? { fails: 3, error: 'http 403', count: 0, checkedAt: now - 3 * D } : i === 5 ? { name: 'Google Maps', kind: 'maps', url: null, report: mapsReport } : {})),
     'finds:autoLog': [0, 1, 2, 3].map((i) => ({ _id: 'al' + i, at: now - i * H, sourceName: 'Stadtmagazin', what: i ? 'new' : 'price,time', event: { _id: 'ev0_' + i, title: titles[i] } })),
     'finds:queue': [], 'finds:foundPlaces': { total: 0, places: [] }, 'judge:unsorted': [], 'repair:open': [], 'inbox:claims': [],
     'jobs:list': jobNames.map((label, i) => ({ name: ['weather sync', 'read sources', 'judge what waits', 'apply flag schedules', 'hype', 'moderation', 'numbers snapshot', 'refresh walking times', 'delete old rounds', 'materialize event series'][i], label, okAt: now - (i ? i * 20 * M : 4 * H), error: i ? null : 'Error: fetch failed 503', broken: i === 0 })),
@@ -67,7 +74,7 @@
     'flags:list': { flags: [flagRow('dealClaims', { kind: 'kill', default: true, owner: 'felix', expires: 'never', about: 'Deals einlösen, überhaupt' }, null, 0), flagRow('googleSheet', { kind: 'release', default: false, owner: 'felix', expires: '2027-01-04', about: 'Google-Anmeldung auf Android im Konten-Fenster des Systems' }, { state: 'targeted', value: true, audience: { admins: true }, percent: 100 }, 4), flagRow('searchMisses', { kind: 'release', default: false, owner: 'felix', expires: '2027-06-01', about: 'Suchen ohne Treffer zählen' }, null, 0)], unknown: [] },
     'flags:audienceOptions': { cities: [{ slug: 'chemnitz', name: 'Chemnitz' }], versions: [] },
     'flags:mine': {}, 'flags:rules': {},
-    'legal:adminList': [{ doc: 'partners', version: new Date(now + 10 * D).toISOString().slice(0, 10), draft: false, waiting: 3, open: 1 }, { doc: 'terms', version: '2026-11-25', draft: true, waiting: 0, open: 0 }, { doc: 'privacy', version: '2026-12-01', draft: false, waiting: 0, open: 0 }, { doc: 'imprint', version: '2026-11-25', draft: false, waiting: 0, open: 0 }],
+    'legal:adminList': [{ doc: 'partners', version: new Date(now + 10 * D).toISOString().slice(0, 10), online: true, draft: false, waiting: 3, open: 1 }, { doc: 'terms', version: '2026-11-25', online: true, draft: true, waiting: 0, open: 0 }, { doc: 'privacy', version: '2026-12-01', online: true, draft: false, waiting: 0, open: 0 }, { doc: 'giveaways', version: '2026-12', online: false, draft: false, waiting: 0, open: 0 }, { doc: 'imprint', version: '2026-11-25', online: true, draft: false, waiting: 0, open: 0 }],
     'links:adminList': [0, 1, 2, 3].map((i) => ({ _id: 'li' + i, title: ['Neue Bar am Brühl', 'So war das Lichterfest', 'Zehn Tipps für den Winter', 'Quiz im Atomino'][i], platform: i % 2 ? 'instagram' : 'web', url: 'https://example.org', image: i % 3 ? null : pic('l' + i), imageHidden: false, inFeed: i < 2, pending: false, site: 'Stadtmagazin', author: null, about: i > 1 ? { kind: 'place', _id: 'p' + i, name: names[i] } : null, at: now - i * D, publishedAt: now })),
     'links:forEditor': { asAdmin: true, links: [] },
     'replies:list': [{ _id: 'r1', kind: 'return', title: 'Bild fehlt', body: 'Schick uns bitte noch ein Bild von {venue}, dann geht’s live.' }, { _id: 'r2', kind: 'message', title: 'Willkommen', body: 'Schön, dass ihr dabei seid!' }],

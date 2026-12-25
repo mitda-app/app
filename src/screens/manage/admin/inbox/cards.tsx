@@ -46,6 +46,7 @@ import { Ask, FoundPlace } from './finds';
 import { FlaggedText, GatheringCard, ModerationCard } from './flagged';
 import { Blocks, CategoryCard, FoundEvent, RepairCard } from './judged';
 import { category, Cells, Decide, grow, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
+import { GiveawayCard } from './giveaway';
 import { isFound, originOf, waited } from './logic';
 import { aboutOf } from './row';
 
@@ -589,7 +590,7 @@ function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim
           cells={[
             join && { label: c('kind'), value: r.category && category(r.category) },
             { label: c('contact'), value: dots(r.contactName, r.contact) },
-            { label: c('account'), value: r.userId ? dots(r.userName, r.email) : dots(r.email, val('noAccount')), wide: true },
+            { label: c('account'), value: r.unproven ? dots(r.userName, r.unproven, val('unproven')) : r.userId ? dots(r.userName, r.email) : dots(r.email, val('noAccount')), state: r.unproven ? 'missing' : undefined, wide: true },
             !join && { label: c('listing'), value: r.placeName },
             !join && { label: c('profile'), value: r.gaps.length > 0 ? r.gaps.map(gapLabel).join(' · ') : val('complete'), state: r.gaps.length > 0 ? 'missing' : 'ok', wide: true },
             r.match && { label: c('match'), value: `${r.match.name}, ${r.match.address}`, state: 'guess', wide: true },
@@ -923,6 +924,9 @@ export function InboxCard(props: Props & { clock: number }) {
       break;
     case 'gathering':
       body = <GatheringCard {...p} entry={entry} />;
+      break;
+    case 'giveaway':
+      body = <GiveawayCard {...p} entry={entry} clock={clock} />;
       break;
     case 'placeChange':
       body = <Review {...p} entry={entry} />;

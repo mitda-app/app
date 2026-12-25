@@ -102,6 +102,12 @@ export function atLimit(rows: { key: string; count: number; windowStart: number 
   });
 }
 
+/** The day's mails (`mailOut:<date>`, lib/send.ts) past the share that keeps sign-in codes going: a script on a public form, or a real rush. */
+export function mailBudget(sent: number, share: number, day: number): Alert[] {
+  if (sent < share) return [];
+  return [{ key: 'mail:day', title: `Auffällig: ${sent} von ${day} Mails heute raus`, body: 'Ab jetzt gehen nur noch Anmeldecodes und Antworten raus. Skript auf einem Formular?', url: '/manage/admin' }];
+}
+
 /** One push for a whole run: the alert itself, or a count with the first few titles. */
 export function bundle(alerts: Alert[]): { title: string; body: string; url: string } | null {
   if (alerts.length === 0) return null;

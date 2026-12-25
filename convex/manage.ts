@@ -7,7 +7,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { approvedEdit } from './admin';
 import { markLongRun } from './lib/longRun';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
-import { BLOCK_MAX, dealBlock } from './lib/redeem';
+import { BLOCK_MAX, counted, dealBlock } from './lib/redeem';
 import { claim, formState, signals } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
 import { noteEdit } from './lib/findStats';
@@ -579,6 +579,8 @@ export const updateEvent = mutation({
   handler: async (ctx, args) => {
     const access = await gate(ctx, args.organizerId);
     const e = need(await findEvent(ctx, access, args.eventId));
+    // Its page stays public and the notice about it goes out in minutes: nothing new goes on it that nobody looked at.
+    if (e.status === 'cancelled' && needsReview(access)) throw new ConvexError('event cancelled');
     // A draft is published (or sent / resubmitted to review) by saving it, unless it is a private draft saved as draft again.
     // A live event of a venue that is not trusted yet goes back to review when edited (else approval of one harmless
     // item, or a claim, would let it rewrite live content unseen).
@@ -629,6 +631,8 @@ export const setEventStatus = mutation({
 
 /** `setEventStatus` for an event that is known (`setToday` cancels with it too). */
 async function switchEvent(ctx: MutationCtx, access: Access, e: Doc<'events'>, status: 'cancelled' | 'published', reason?: string) {
+  // A series we hid, or still look at, must not come back date by date (as series.unskip).
+  if (status === 'published' && e.seriesId && !access.asAdmin && (await ctx.db.get(e.seriesId))?.review) throw new ConvexError('series in review');
   let state: { status: Doc<'events'>['status']; review: Doc<'events'>['review'] };
   if (e.status === status) state = { status: e.status, review: e.review };
   else if (status === 'cancelled' && e.status === 'published') state = { status, review: undefined };
@@ -896,6 +900,8 @@ export const deleteDeal = mutation({
     const access = await gate(ctx, organizerId);
     const d = need(await findDeal(ctx, access, dealId));
     if (d.status === 'active') throw new ConvexError('bad status'); // pause it first
+    // Rounds given are the brand's report and count against the campaign's total: such a deal is paused, not deleted.
+    if (d.campaignId && (await ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id)).take(2000)).some(counted)) throw new ConvexError('rounds given');
     await ctx.db.delete(d._id);
     await audit(ctx, access, 'deal.delete', { organizerId: access.organizer._id, target: d._id, detail: d.title });
   },

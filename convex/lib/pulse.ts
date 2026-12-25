@@ -31,7 +31,7 @@ export const SHARE_STEPS = ['planLink', 'planImage'] as const;
 export type ShareStep = (typeof SHARE_STEPS)[number];
 
 /** Why the app asked for an account (the sign-in sheet's triggers, src/utils/nudge.ts). */
-export const ASK_TRIGGERS = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit', 'push', 'gather'] as const;
+export const ASK_TRIGGERS = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit', 'push', 'gather', 'giveaway'] as const;
 export type AskTrigger = (typeof ASK_TRIGGERS)[number];
 /**
  * The sign-in sheet per trigger (docs/tech/AUTH.md "Counting the ask"): `ask_` it showed, `askGo_` a way in was tapped,

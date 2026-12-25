@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { emailKey, isRelay, linkTarget, methodOf, providerOf, verifiedEmail } from './signIns.ts';
+import { emailKey, isRelay, linkableEmail, linkTarget, methodOf, providerOf, verifiedEmail } from './signIns.ts';
 
 test('only a verified address counts', () => {
   assert.equal(verifiedEmail({ email: ' Lena@Example.com ', emailVerified: true }), 'Lena@Example.com');
@@ -13,6 +13,16 @@ test('only a verified address counts', () => {
   assert.equal(verifiedEmail({ email: 'no address', emailVerified: true }), undefined);
   assert.equal(verifiedEmail({}), undefined); // the mail link's sign-in carries no profile
   assert.equal(verifiedEmail(null), undefined);
+});
+
+test('Google links only on an address Google itself runs', () => {
+  const p = (email: string, hostedDomain?: string) => ({ email, emailVerified: true, hostedDomain });
+  assert.equal(linkableEmail('google', p('lena@gmail.com')), 'lena@gmail.com');
+  assert.equal(linkableEmail('googleNative', p('info@bar.de', 'bar.de')), 'info@bar.de');
+  assert.equal(linkableEmail('google', p('info@bar.de')), undefined); // whoever had this mailbox once
+  assert.equal(linkableEmail('googleNative', p('x@gmail.com.evil.de')), undefined);
+  assert.equal(linkableEmail('emailLink', p('info@bar.de')), 'info@bar.de'); // the mailbox was opened just now
+  assert.equal(linkableEmail('google', { email: 'lena@gmail.com', emailVerified: false }), undefined);
 });
 
 test('two spellings of one mailbox are one key', () => {

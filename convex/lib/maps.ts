@@ -1,36 +1,82 @@
 // What Google Maps shows, as scripts/maps-browser.mjs reports it, turned into our facts (docs/tech/FINDS.md "Google Maps").
 // Pure, so node:test loads it.
+import { PLACE_CATEGORIES, type CategoryKey } from './categories.ts';
 import type { Range } from './hours.ts';
 import { CITY_TZ, fromWallClock, HOUR, wallClock } from './time.ts';
 
 /** Google's place id ('0x…:0x…', the find's key) as a link that opens that place. */
 export const mapsPlaceUrl = (key: string) => `https://www.google.com/maps/place/data=!4m2!3m1!1s${encodeURIComponent(key)}`;
 
+/**
+ * What is searched for, by the kind it is there to find (a result's own kind is Google's label, `mapsCategory`). Every
+ * kind a place can be has at least one search (tested), so none stays empty for want of asking. Tried on 2026-12-25:
+ * "Club" brings sports clubs and "Konzerthalle" halls all over Saxony; "Nachtclub" and "Veranstaltungsort" do not. Google
+ * shows a guest only part of a long list, so the big kinds are asked for in more than one word.
+ */
+export const SEARCHES: Partial<Record<CategoryKey, string[]>> = {
+  bar: ['Bar', 'Cocktailbar'],
+  pub: ['Kneipe'],
+  shisha: ['Shisha Bar'],
+  beergarden: ['Biergarten'],
+  club: ['Nachtclub'],
+  restaurant: ['Restaurant', 'Pizzeria', 'Gasthaus'],
+  snack: ['Imbiss', 'Döner'],
+  cafe: ['Café', 'Eiscafé'],
+  venue: ['Veranstaltungsort'],
+  theater: ['Theater'],
+  film: ['Kino'],
+  museum: ['Museum', 'Kunstgalerie'],
+  culture: ['Kulturzentrum'],
+  play: ['Freizeitaktivitäten', 'Escape Room', 'Indoorspielplatz', 'Bowling', 'Minigolf', 'Lasertag', 'Billard'],
+  sport: ['Kletterhalle', 'Schwimmbad', 'Eishalle'],
+  park: ['Park', 'Tierpark'],
+};
+export const SEARCH_WORDS = Object.values(SEARCHES).flat();
+
+// Trades and shops around our kinds ("Veranstaltungsplaner", "Shishaladen", "Gastronomiebedarf"): never a place to go to.
+const TRADE = /(bedarf|planer|dienstleistung|lieferant|verleih|laden|geschäft|handel|hersteller|agentur|service)\b|getränkelieferdienst|^park(haus|platz)/i;
+
 // Google's category labels (German) → our place kinds, first hit wins. Anything else is no place of ours ("Hotel", "Supermarkt").
 const KINDS: [RegExp, string][] = [
   [/biergarten/i, 'beergarden'],
-  [/diskothek|nachtclub|tanzlokal|club\b/i, 'club'],
+  // Not every "…club": Automobilclub, Skiclub, Tauchclub, Cannabis-Club and Tanzclub (ballroom) all came as a club.
+  [/diskothek|nacht[ck]lub|tanzlokal|^[ck]lub$/i, 'club'],
+  [/(jazz|rock|musik)-?[ck]lub/i, 'venue'],
   [/shisha|hookah/i, 'shisha'],
   [/pub\b|kneipe|brauhaus|sportsbar/i, 'pub'],
   [/bar\b|lounge|weinstube/i, 'bar'],
-  [/café|cafe|kaffee|konditorei|teestube/i, 'cafe'],
+  [/café|cafe|kaffee|coffee|konditorei|teestube|eisdiele/i, 'cafe'],
   [/kino/i, 'film'],
-  [/theater|kabarett|varieté|oper\b/i, 'theater'],
+  [/theater|kabarett|varieté|oper\b|opernhaus|comedy/i, 'theater'],
   [/galerie|museum/i, 'museum'],
   [/kulturzentrum/i, 'culture'],
-  [/veranstaltungs|konzert|bühne/i, 'venue'],
+  [/veranstaltungs|konzert|kongresszentrum|bühne/i, 'venue'],
   [/imbiss|döner|burger|schnellrestaurant|fast.?food|takeaway|lieferdienst/i, 'snack'],
   [/restaurant|pizzeria|grill|bistro|küche|steakhaus|sushi|gaststätte|gasthaus|gasthof|wirtshaus/i, 'restaurant'],
   // Things to do (owner, 2026-12-21; labels seen that day). Not: "Spielplatz" (outdoors, for children), "Spielhalle"
   // (gambling), a "Kegelverein" or "Bowlingklub" (a club's own lanes).
-  [/kletter|boulder|schwimmbad|hallenbad|freibad|eisbahn|eislauf|hochseilgarten/i, 'sport'],
+  [/kletter|boulder|schwimmbad|hallenbad|freibad|erlebnisbad|thermalbad|eisbahn|eislauf|eissport|hochseilgarten/i, 'sport'],
   [/escape|freizeitzentrum|freizeitpark|indoorspielplatz|lasergame|lasertag|bowlingbahn|kegelbahn|minigolf|go-?kart|kartbahn|billardhalle|trampolin|paintball/i, 'play'],
-  [/^park$|stadtpark|parkanlage|botanischer garten/i, 'park'],
+  [/^(öffentlicher )?park$|stadtpark|parkanlage|botanischer garten|^zoo$|tierpark|wildpark|badesee/i, 'park'],
 ];
 
-export const mapsCategory = (label: string | undefined) => (label ? KINDS.find(([re]) => re.test(label))?.[1] : undefined);
+export const mapsCategory = (label: string | undefined) => (label && !TRADE.test(label) ? KINDS.find(([re]) => re.test(label))?.[1] : undefined);
+
+/** A kind a place can still have: finds from before a change of our kinds carry old ones ('activity', 'food'). */
+export const placeKind = (category: string | undefined) => (PLACE_CATEGORIES.includes(category as CategoryKey) ? category : undefined);
+
+// Anyone can add a "Park" or a "Museum" to Google Maps: a single tree, a stage door, a signal box (seen 2026-12-25). One
+// with fewer ratings than this is left out. Places to eat and drink are not: a new bar has none yet. The number is only
+// compared here, never kept.
+const MIN_RATINGS: Record<string, number> = { park: 20, museum: 5, culture: 5, venue: 5, theater: 5, film: 5, club: 5, play: 5, sport: 5 };
+
+/** Too little known to be a place of its kind. Without a readable number it is not judged. */
+export const isMinor = (category: string, ratings: number | undefined) => ratings !== undefined && ratings < (MIN_RATINGS[category] ?? 0);
 
 export type MapsItem = { key: string; name: string; lat: number; lng: number; lines: string[] };
+
+const STATUS = /^(Geöffnet|Geschlossen|Öffnet|Schließt|Vorübergehend|Dauerhaft|Rund um die Uhr)/;
+const RATING = /^(?:\d,\d\s*\(([\d.]+)\)|Keine Rezensionen)/; // "4,5(1.958)"
 
 /**
  * One entry of a result list: its category label and street from the line "Irish Pub ·  · Brückenstraße 17" (the
@@ -38,11 +84,15 @@ export type MapsItem = { key: string; name: string; lat: number; lng: number; li
  * search asked for when a place has several ("Heck-Art": Restaurant under "Bar", Biergarten under "Biergarten").
  */
 export function listItem(item: MapsItem) {
-  const line = item.lines.find((l) => l.includes('·') && !/^(Geöffnet|Geschlossen|Öffnet|Schließt|Vorübergehend|Dauerhaft)/.test(l));
+  const rating = item.lines.findIndex((l) => RATING.test(l));
+  // Without a street the label stands alone, under the rating ("Öffentlicher Park"); then no other line is one.
+  const alone = rating >= 0 ? item.lines.slice(rating + 1).find((l) => !STATUS.test(l) && !/\d/.test(l)) : undefined;
+  const line = item.lines.find((l) => l.includes('·') && !STATUS.test(l)) ?? alone;
   const parts = (line ?? '').split('·').map((s) => s.trim()).filter(Boolean);
   const street = parts.length > 1 ? parts[parts.length - 1] : undefined;
   return {
     label: parts[0],
+    ratings: rating < 0 ? undefined : Number(RATING.exec(item.lines[rating])![1]?.replace(/\./g, '') ?? 0),
     address: street && /\d/.test(street) && !/€/.test(street) ? street.slice(0, 200) : undefined,
     closed: item.lines.some((l) => /Dauerhaft geschlossen/.test(l)),
   };
@@ -74,21 +124,32 @@ function rangesOf(value: string): Range[] | null {
  * The week from the panel's rows (their aria-labels, German). A day that is missing, unreadable or carries a holiday's
  * own hours (they stand in for the usual ones) is left unset, not closed; more than two such days and nothing is taken.
  * A holiday row that only warns "Die Öffnungszeiten können abweichen." still shows the usual hours and is taken
- * (Christmas week 2026: three such rows per place, and no place got hours).
+ * (Christmas week 2026: three such rows per place, and no place got hours). Only the first table counts: a place with
+ * several (Peter Pane: its own, then delivery, pickup, kitchen) shows its own first, and each begins at the same day.
  */
 export function mapsWeek(rows: string[]): { week: Range[][]; unset?: number[] } | null {
   const week: (Range[] | null)[] = DAYS.map(() => null);
+  const seen = new Set<number>();
   for (const row of rows) {
     const m = ROW.exec(row.trim());
     if (!m) continue;
     const day = DAYS.indexOf(m[1]);
-    if (week[day] !== null || (m[2] && !MAY_DIFFER.test(m[3]))) continue;
+    if (seen.has(day)) break;
+    seen.add(day);
+    if (m[2] && !MAY_DIFFER.test(m[3])) continue;
     week[day] = rangesOf(m[3].replace(MAY_DIFFER, '').trim());
   }
   const unset = week.flatMap((d, i) => (d === null ? [i] : []));
   if (unset.length > MAX_UNSET) return null;
   return { week: week.map((d) => d ?? []), ...(unset.length > 0 && { unset }) };
 }
+
+/** Does a day carry a holiday's own hours? Then the usual ones show again after it, and the place is read again soon. */
+export const holidayWeek = (rows: string[]) =>
+  rows.some((r) => {
+    const m = ROW.exec(r.trim());
+    return !!m?.[2] && !MAY_DIFFER.test(m[3]);
+  });
 
 const OSM_DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -167,4 +228,44 @@ export function mapsLinkParts(href: string): { name?: string; at?: { lat: number
   const key = /!1s(0x[0-9a-f]+:0x[0-9a-f]+)/.exec(u.href)?.[1];
   if (!name && !key) return null;
   return { ...(name && { name }), ...(pin && { at: { lat: Number(pin[1]), lng: Number(pin[2]) } }), ...(key && { key }) };
+}
+
+// --- What a read brought, and what to tell the admins (`sources.report`) ---
+
+export type SearchReport = { q: string; found: number; kept: number; cut?: 'limited' | 'stuck'; error?: string };
+export type PanelReport = { round: number; read: number; lost: number; failed: number; hours: number; website: number; phone: number; photos: number; address: number; names: string[] };
+
+const FEWER_FROM = 20; // a list this long that comes back at less than half is broken, not the town
+const KIND_WORDS: Record<string, string> = { restaurant: 'Restaurant', snack: 'Imbiss', cafe: 'Café', bar: 'Bar', pub: 'Kneipe', shisha: 'Shisha', beergarden: 'Biergarten', club: 'Club', venue: 'Halle & Bühne', theater: 'Theater', film: 'Kino', museum: 'Museum & Ausstellung', culture: 'Kulturzentrum', play: 'Spiel & Spaß', sport: 'Sport', park: 'Draußen' };
+
+/** What was wrong with a read's searches, in words; empty when all is well. `before`: the last read's. */
+export function searchProblems(searches: SearchReport[], kinds: Record<string, number>, before: SearchReport[] = []): string[] {
+  const list = (some: SearchReport[]) => some.map((s) => `„${s.q}“`).join(', ');
+  const was = new Map(before.map((b) => [b.q, b.found]));
+  const failed = searches.filter((s) => s.error);
+  const stuck = searches.filter((s) => s.cut === 'stuck');
+  const fewer = searches.filter((s) => !s.error && s.cut !== 'stuck' && (was.get(s.q) ?? 0) >= FEWER_FROM && s.found * 2 < was.get(s.q)!);
+  // A kind whose search failed is not empty, only unasked: the failure says it already.
+  const empty = PLACE_CATEGORIES.filter((c) => !kinds[c] && !failed.some((s) => SEARCHES[c]?.includes(s.q)));
+  return [
+    ...(failed.length > 0 ? [`Suche fehlgeschlagen: ${list(failed)}.`] : []),
+    ...(stuck.length > 0 ? [`Liste nicht zu Ende geladen: ${list(stuck)}.`] : []),
+    ...(fewer.length > 0 ? [`Viel weniger Treffer als beim letzten Mal: ${list(fewer)}.`] : []),
+    ...(empty.length > 0 ? [`Kein einziger Place für: ${empty.map((c) => KIND_WORDS[c] ?? c).join(', ')}.`] : []),
+  ];
+}
+
+const PANELS_ENOUGH = 15; // so many places never all lack a website: Google changed its page
+
+/** What was wrong with a round of panels: a fact that came for no place any more, or many places not read or not found. */
+export function panelProblems(p: PanelReport): string[] {
+  const words = { address: 'Adresse', hours: 'Öffnungszeiten', website: 'Website', phone: 'Telefon', photos: 'Fotos' } as const;
+  const gone = p.read < PANELS_ENOUGH ? [] : (Object.keys(words) as (keyof typeof words)[]).filter((k) => p[k] === 0).map((k) => words[k]);
+  const all = p.read + p.lost + p.failed;
+  const many = (n: number) => all >= PANELS_ENOUGH && n * 3 > all;
+  return [
+    ...(gone.length > 0 ? [`Bei ${p.read} Places fehlte überall: ${gone.join(', ')}. Vielleicht hat Google die Seite umgebaut.`] : []),
+    ...(many(p.failed) ? [`${p.failed} von ${all} Places ließen sich nicht lesen.`] : []),
+    ...(many(p.lost) ? [`${p.lost} von ${all} Places nicht wiedergefunden.`] : []),
+  ];
 }

@@ -259,6 +259,7 @@ export const patchEvent = mutation({
       // stays what it is: one fact saved is not "publish".
       // One that was approved for later counts as live here.
       const held = e.status === 'draft' && !e.review && e.publishAt !== undefined;
+      if (access && e.status === 'cancelled' && needsReview(access)) throw new ConvexError('event cancelled'); // as manage.updateEvent
       const back = !!access && (e.status === 'published' || held) && needsReview(access);
       if (held && checked.startsAt <= e.publishAt!) throw new ConvexError('bad publish time');
       const described = newDescription(e, doc);

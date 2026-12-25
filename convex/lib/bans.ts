@@ -3,6 +3,7 @@
 import { components } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { leaveGiveaways } from '../giveaways';
 import { removeUserRounds } from '../rounds';
 import { normalEmail } from './loginCode';
 import { saltedHash } from './rateLimit';
@@ -40,6 +41,10 @@ export async function banUser(ctx: MutationCtx, userId: Id<'users'>, reason: str
   await addBan(ctx, 'user', userId, reason, by, full);
   // Out of every round, and the rounds they host close: nobody keeps a meeting point with someone we banned.
   await removeUserRounds(ctx, userId, true);
+  await leaveGiveaways(ctx, userId, 200);
+  // Their invitations leave Entdecken (and our inbox); among friends, by link, they go on.
+  const shown = await ctx.db.query('gatherings').withIndex('by_host', (q) => q.eq('hostId', userId)).order('desc').take(200);
+  await Promise.all(shown.filter((g) => g.publish === 'public' || g.publish === 'asked').map((g) => ctx.db.patch(g._id, { publish: 'declined', publishAskedAt: undefined })));
   if (spread) await spreadBan(ctx, userId, by, full);
   if (full) await revokeAllSessions(ctx, userId);
 }
@@ -60,7 +65,11 @@ async function spreadBan(ctx: MutationCtx, userId: Id<'users'>, by: Id<'users'> 
   for (const e of await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId })) {
     await addBan(ctx, 'email', await emailValue(e.email), from, by, full);
   }
-  // Apple/Google accounts can't be listed per user: users.onSignIn bans them at the account's next sign-in.
+  // Apple/Google accounts can't be listed per user: users.onSignIn bans them at the account's next sign-in. Until then
+  // the address they proved stands for them, or deleting the account first would lift the ban.
+  for (const s of await ctx.db.query('signIns').withIndex('by_user', (q) => q.eq('userId', userId)).take(5)) {
+    if (s.email) await addBan(ctx, 'email', await emailValue(s.email), from, by, full);
+  }
 }
 
 /** Lifts a ban: the account's own row and every row its ban spread to. */

@@ -5,6 +5,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/server';
+import { giveawayFollows, takingPart } from './giveaways';
 import { changeOf, DEBOUNCE_MS, type Known } from './lib/changes';
 import { eventReminders } from './homeReminders';
 import { pushTo } from './lib/notify';
@@ -34,6 +35,7 @@ export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
   await eventReminders(ctx, before, after);
   // Rounds keep a copy of the start (for their index): it moves with the event.
   if (after.startsAt !== before.startsAt) await syncRoundStarts(ctx, after);
+  if (after.startsAt !== before.startsAt || after.status !== before.status) await giveawayFollows(ctx, after);
   if (after.changeKnown) {
     // A notice is due. Its run is already scheduled unless the event was out of sight (back in review) until now.
     if (isPublic(before)) return;
@@ -110,7 +112,7 @@ export const flush = internalMutation({
     const tz = (await ctx.db.get(e.cityId))?.timezone ?? CITY_TZ;
     // The text is written per recipient (lib/notify.ts): a moved event names its place only when that changed too.
     const args = { title: e.title, place: change.kind === 'event.moved' && !change.place ? undefined : place, reason: e.cancelReason, at: e.startsAt, now, tz };
-    const planned = await planners(ctx, e._id);
+    const planned = [...new Set([...(await planners(ctx, e._id)), ...(await takingPart(ctx, e._id))])];
     // An account no push reaches (the web) gets the same as one mail.
     await pushTo(ctx, planned, change.kind, args, `/e/${e._id}`);
     const clean = Object.fromEntries(Object.entries(args).filter((a): a is [string, string | number] => a[1] !== undefined));

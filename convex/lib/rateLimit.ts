@@ -1,8 +1,7 @@
+import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError } from 'convex/values';
 
-import type { Auth } from 'convex/server';
-
-import type { MutationCtx } from '../_generated/server';
+import type { ActionCtx, MutationCtx, QueryCtx } from '../_generated/server';
 import { env } from './env.ts';
 
 /** Pure fixed-window step: the new counter, or null when the limit is hit. */
@@ -71,10 +70,11 @@ export function clientIp(headers: Headers) {
  * Who a limit in a public function counts against: the account when signed in, else the salted hash of the IP the
  * backend saw (ctx.meta: the first X-Forwarded-For hop, else the socket peer, so the proxy must overwrite that header,
  * docs/tech/SHARING.md). `user` lets callers give a shared IP (a café's Wi-Fi) the bigger limit.
+ * The account comes from `getAuthUserId`: the token's subject is the session, and a new sign-in would start every limit over.
  */
-export async function caller(ctx: { auth: Auth; meta: { getRequestMetadata(): Promise<{ ip: string | null }> } }) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (identity) return { key: identity.subject.split('|')[0], user: true }; // Convex Auth: `<userId>|<sessionId>`
+export async function caller(ctx: (Pick<QueryCtx, 'auth' | 'runQuery'> | Pick<ActionCtx, 'auth' | 'runQuery'>) & { meta: { getRequestMetadata(): Promise<{ ip: string | null }> } }) {
+  const userId = await getAuthUserId(ctx as unknown as QueryCtx);
+  if (userId) return { key: userId as string, user: true };
   const { ip } = await ctx.meta.getRequestMetadata();
   return { key: `ip:${await saltedHash(ip ?? 'unknown')}`, user: false };
 }

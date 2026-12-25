@@ -1,3 +1,4 @@
+import { Asset } from 'expo-asset';
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent, Marker } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
@@ -13,7 +14,7 @@ import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome, MapControl } from './map-chrome';
-import { CLUSTER_LAYER, fitPadding, MAP_STYLE, pinFeatures, pinLayers, PIN_LAYERS, quietSource, usePinBounds } from './map-layers';
+import { CLUSTER_LAYER, fitPadding, MAP_STYLE, pinFeatures, pinLayers, PIN_LAYERS, quietSource, usePinBounds, WIN_IMAGE } from './map-layers';
 import { loadMapLibre, mapLocale } from './maplibre-web';
 
 const none: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -79,6 +80,8 @@ export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topIn
         made.addLayer({ id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': mapArea.fill } });
         made.addLayer({ id: 'areas-line', type: 'line', source: 'areas', paint: { 'line-color': ['get', 'color'], 'line-width': mapArea.line } });
         for (const layer of pinLayers(scheme)) made.addLayer(layer);
+        // Until it is there (or if it never comes) the pin is its flamingo disc without the ticket.
+        made.loadImage(Asset.fromModule(require('@/assets/images/map/win.png')).uri).then(({ data }) => made.addImage(WIN_IMAGE, data)).catch(() => {});
         // A click on a pin's or cluster's button is the button's own (below): not twice.
         const onButton = (e: MapLayerMouseEvent) => !!(e.originalEvent.target as HTMLElement).closest('.maplibregl-marker');
         for (const layer of [...PIN_LAYERS, CLUSTER_LAYER]) {
@@ -172,10 +175,10 @@ export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topIn
         for (const f of styled.queryRenderedFeatures({ layers: ['quiet', 'pins', CLUSTER_LAYER] })) {
           if (f.geometry.type !== 'Point') continue;
           const at = f.geometry.coordinates as [number, number];
-          const { id, name, count, quiet, deal, cluster_id, point_count } = f.properties;
+          const { id, name, count, quiet, deal, win, cluster_id, point_count } = f.properties;
           if (typeof id === 'string') {
-            const r = id === focus ? mapPin.focusRadius + mapPin.focusStroke : quiet ? touchTarget / 2 : deal ? mapPin.dealRadius + mapPin.dealStroke : mapPin.radius + mapPin.stroke;
-            want.set(id, { at, label: count ? `${name}, ${t('map.events', { count })}` : name, size: 2 * r, act: () => press.current?.(id) });
+            const r = id === focus ? mapPin.focusRadius + mapPin.focusStroke : quiet ? touchTarget / 2 : win ? mapPin.winRadius + mapPin.winStroke : deal ? mapPin.dealRadius + mapPin.dealStroke : mapPin.radius + mapPin.stroke;
+            want.set(id, { at, label: [name, count ? t('map.events', { count }) : null, win ? t('giveaway.title') : null].filter(Boolean).join(', '), size: 2 * r, act: () => press.current?.(id) });
           } else {
             want.set(`cluster-${cluster_id}`, { at, label: t('map.cluster', { count: point_count }), size: 2 * mapCluster.radius, act: () => void openCluster(styled, cluster_id, at, still.current) });
           }

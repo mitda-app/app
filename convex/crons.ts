@@ -12,6 +12,9 @@ const watched = <K extends 'mutation' | 'action', A extends Record<string, unkno
 crons.daily('delete old plans', { hourUTC: 3, minuteUTC: 0 }, ...watched('mutation', 'delete old plans', internal.plans.cleanup));
 // Einladungen: a private address two days after the start, the invitation 90 days after (docs/tech/INVITATIONS.md).
 crons.daily('delete old invitations', { hourUTC: 3, minuteUTC: 2 }, ...watched('mutation', 'delete old invitations', internal.gatherings.cleanup));
+// Verlosungen (docs/tech/GIVEAWAYS.md): draws what is due, moves up who is next; who took part goes 30 days after the event.
+crons.interval('draw giveaways', { minutes: 1 }, ...watched('mutation', 'draw giveaways', internal.giveaways.tick));
+crons.daily('delete old giveaways', { hourUTC: 3, minuteUTC: 3 }, ...watched('mutation', 'delete old giveaways', internal.giveaways.cleanup));
 // Rate-limit windows after a day; audit log and redemptions after 3 years (convex/retention.ts).
 crons.daily('retention', { hourUTC: 3, minuteUTC: 5 }, ...watched('mutation', 'retention', internal.retention.cleanup));
 // Deal claims that ran out without activation (MANAGE.md "Redemption").

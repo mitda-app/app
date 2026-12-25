@@ -33,6 +33,7 @@ export type FlagSpec =
  */
 export const FLAGS = {
   dealClaims: { kind: 'kill', default: true, owner: 'felix', expires: 'never', about: 'Deals einlösen, überhaupt' },
+  giveaways: { kind: 'release', default: false, owner: 'felix', expires: '2027-09-01', about: 'Verlosungen anlegen und mitmachen (erst an, wenn die Teilnahmebedingungen geprüft sind)' },
   googleSheet: { kind: 'release', default: false, owner: 'felix', expires: '2027-04-01', about: 'Google-Anmeldung auf Android im Konten-Fenster des Systems statt im Browser' },
   searchMisses: { kind: 'release', default: false, owner: 'felix', expires: '2027-06-01', about: 'Suchen ohne Treffer zählen (erst an, wenn der Datenschutztext es sagt)' },
 } as const satisfies Record<string, FlagSpec>;

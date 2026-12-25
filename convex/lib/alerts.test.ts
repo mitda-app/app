@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atLimit, bundle, eventAlerts, hoppers, sharedDevice, spike } from './alerts.ts';
+import { atLimit, bundle, eventAlerts, hoppers, mailBudget, sharedDevice, spike } from './alerts.ts';
 
 const MIN = 60_000;
 
@@ -64,4 +64,9 @@ test('bundle: one alert as is, many as a count', () => {
   const many = bundle(Array.from({ length: 40 }, () => a))!;
   assert.equal(many.title, 'Auffällig: 40 Hinweise');
   assert.ok(many.body.length <= 160 && many.body.startsWith('X · X'));
+});
+
+test('mail budget: quiet below the share, one alert from there on', () => {
+  assert.deepEqual(mailBudget(59, 60, 100), []);
+  assert.deepEqual(mailBudget(60, 60, 100).map((a) => a.key), ['mail:day']);
 });

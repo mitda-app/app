@@ -4,13 +4,15 @@ import type { Block } from './legalTexts.ts';
 import { CITY_TZ, DAY, fromWallClock, localDate, wallClock } from './time.ts';
 
 type Lang = 'de' | 'en';
-export const LEGAL_DOCS = ['partners', 'terms', 'privacy', 'imprint'] as const;
+export const LEGAL_DOCS = ['partners', 'terms', 'privacy', 'giveaways', 'imprint'] as const;
 export type LegalDoc = (typeof LEGAL_DOCS)[number];
 /** `version`: the day it starts to apply, 'YYYY-MM-DD' (the first ones 'YYYY-MM'). `de`, `en`: what changed. `sections`: the headings of what did. */
 export type LegalVersion = { version: string; sections: string[] } & Record<Lang, string>;
 
 /** The version every text began with. Accounts from before versions were stored agreed to it. */
 export const FIRST: LegalVersion = { version: '2026-12', sections: [], de: 'Die erste Fassung.', en: 'The first version.' };
+/** The first text in the code went online with the app, except the giveaway rules: they are public once an admin publishes them. */
+export const neverOnline = (doc: LegalDoc, version: string) => doc === 'giveaways' && version === FIRST.version;
 /** What changed, in words: it is also the body of an announcement, which holds this much. */
 export const SUMMARY_MAX = 200;
 

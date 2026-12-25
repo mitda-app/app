@@ -108,7 +108,15 @@ up by themselves (§3).
 Android builds exclude `expo-maps` from autolinking (`expo.autolinking` in `package.json`; Android draws its map with MapLibre). The manifest, favicon and notification icons come from `scripts/brand-assets.mjs`; `postinstall` copies `maplibre-gl.css` and the worker into `public/` for the web map.
 
 `npm run deploy:backend` checks it first (`scripts/version-check.mjs`): both files agree, the version is semver, and
-nothing that ships changed since the last bump without a new one (a bump not committed yet counts).
+nothing that ships changed since the last bump without a new one (a bump not committed yet counts), and the version is in the changelog.
+
+**The changelog** (owner, 2026-12-25): every version has an entry in `src/screens/site/changelog/releases.ts`, which is
+the page `/changelog` ([SITE.md](SITE.md#changelog)). Without one the check fails in CI and before a backend deploy, and
+the Stop hook in `.claude/settings.json` hands a Claude Code turn back once.
+
+- **What a person notices**, in one or two sentences, German and English. Not what was built, no file, no tool, no names of ours for things.
+- `for`: `guests` or `places` (Places and organizers). `kind`: `new`, `better`, `fixed`.
+- `quiet: true`, and nothing more, when nobody notices anything: internal and admin changes, closed security holes (the file and the page are public), and features behind a switch that is off. When the switch goes on, the next version tells it.
 
 ## 5. The API check
 

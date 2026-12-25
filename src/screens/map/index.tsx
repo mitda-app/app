@@ -23,7 +23,9 @@ import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNear } from '@/hooks/use-near';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
+import { useFlag } from '@/utils/flags';
 import { trackUse } from '@/utils/funnel';
+import { openGiveaway, type EventGiveaway } from '@/utils/giveaway';
 import { pinsOf, withDeals, withQuiet } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
 
@@ -32,6 +34,11 @@ import { getSelection, selectPin, useSelection } from './selection';
 
 const inRow = process.env.EXPO_OS === 'ios';
 const web = process.env.EXPO_OS === 'web';
+
+const pinGiveaway = (i: { _id: string; giveaway?: EventGiveaway | null }, now: number) => {
+  const g = openGiveaway(i.giveaway, now);
+  return g && { ...g, eventId: i._id };
+};
 
 /**
  * Every Place of the region, one pin each (convex/map.ts `places`, one light read). A Place with events on the chosen
@@ -51,6 +58,7 @@ export function MapScreen() {
   // Another region (Account) is another map: it opens on that region's centre.
   const region = useCity();
   const { slug } = region;
+  const winnable = useFlag('giveaways');
   const found = useMemo(
     () =>
       // A deal pin only if this viewer gets the deal or its alcohol-free variant (docs/tech/AGE.md).
@@ -70,6 +78,7 @@ export function MapScreen() {
           withDeals(
             pinsOf(
               (events ?? []).map((i) => ({
+                giveaway: winnable ? pinGiveaway(i, now) : null,
                 place: i.place,
                 deal: i.deal && dealFor(i.deal, age),
                 categories: i.categories,
@@ -77,7 +86,7 @@ export function MapScreen() {
             ),
             (places ?? []).filter((p) => typeof p.lat === 'number' && p.deal && dealFor(p.deal, age)),
           ),
-    [filters.kind, events, places, age],
+    [filters.kind, events, places, age, winnable, now],
   );
   const router = useRouter();
   const tabFocused = useTabFocused();

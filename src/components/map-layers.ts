@@ -2,7 +2,7 @@
 import type { CircleLayerSpecification, ExpressionSpecification, FilterSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import { useState } from 'react';
 
-import { categoryColor, mapBase, mapCluster, mapFont, mapPalette, mapPin, mapQuiet, space, tabBarInset, touchTarget } from '@/constants/theme';
+import { brandSurface, categoryColor, mapBase, mapCluster, mapFont, mapPalette, mapPin, mapQuiet, space, tabBarInset, touchTarget } from '@/constants/theme';
 import { circleRing, pinBounds, type Pin } from '@/utils/map-pins';
 import { buildMapStyle } from '@/utils/map-style';
 
@@ -47,7 +47,7 @@ export function pinFeatures(pins: Pin[], focus: string | undefined, selected: st
         type: 'Feature',
         id: p.id,
         geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
-        properties: { id: p.id, name: p.name, count: p.count, deal: p.deal, focus: on, color, quiet, closed: quiet && !!p.closed },
+        properties: { id: p.id, name: p.name, count: p.count, deal: p.deal, win: !!p.giveaway && !on, focus: on, color, quiet, closed: quiet && !!p.closed },
       })),
   });
   const areas: GeoJSON.FeatureCollection = {
@@ -66,7 +66,7 @@ export function pinFeatures(pins: Pin[], focus: string | undefined, selected: st
 export const quietSource = { cluster: true, clusterRadius: mapCluster.reach, clusterMaxZoom: mapQuiet.zoom - 1 } as const;
 
 const single: FilterSpecification = ['!', ['has', 'point_count']];
-const is = (key: 'closed' | 'focus' | 'deal'): ExpressionSpecification => ['==', ['get', key], true];
+const is = (key: 'closed' | 'focus' | 'deal' | 'win'): ExpressionSpecification => ['==', ['get', key], true];
 const dimmed: ExpressionSpecification = ['case', is('closed'), mapQuiet.dim, 1];
 // Not `mapFont` (bold): a quiet Place's name is set like the base map's own minor labels.
 const quietFont = ['Noto Sans Regular'];
@@ -76,14 +76,19 @@ type PinLayer = { id: string; source: 'pins' | 'quiet'; filter?: FilterSpecifica
   | { type: 'symbol'; layout: SymbolLayerSpecification['layout']; paint: SymbolLayerSpecification['paint'] }
 );
 
+/** The picture of a pin with an open giveaway, added to the map under this name (assets/images/map/win.png, redrawn when flamingo or ink change). */
+export const WIN_IMAGE = 'win';
+/** Pixels per point of that file. */
+const WIN_SCALE = 3;
+
 /** The layers of `pinLayers` a tap on opens a Place, and the one a tap on zooms in. */
-export const PIN_LAYERS = ['quiet', 'quiet-label', 'pins', 'pins-label'];
+export const PIN_LAYERS = ['quiet', 'quiet-label', 'pins', 'pins-win', 'pins-label'];
 export const CLUSTER_LAYER = 'clusters';
 
 /**
  * The event map's pins as MapLibre layers, one look on Android and web, in drawing order: the quiet Places and their
  * clusters (source `quiet`, `quietSource`) under the day's pins (source `pins`). A Place with something on: a disc in the feature's `color` (its category, or `selected` when `focus`)
- * with its `name` under it; a deal is told by size and ring, not by plum. A quiet Place, from `mapQuiet.zoom`: a small
+ * with its `name` under it; a deal is told by size and ring, not by plum; an open giveaway (`win`) is the flamingo disc with the ticket. A quiet Place, from `mapQuiet.zoom`: a small
  * dot and name in the base map's label grey with a neutral ring, dimmed while closed. A cluster: a raised neutral disc
  * with the number of Places in the label colour (ink and flamingo stay the selected pin's).
  */
@@ -141,11 +146,20 @@ export const pinLayers = (scheme: Scheme): PinLayer[] => [
     source: 'pins',
     type: 'circle',
     paint: {
-      'circle-radius': ['case', is('focus'), mapPin.focusRadius, is('deal'), mapPin.dealRadius, mapPin.radius],
-      'circle-color': ['get', 'color'],
-      'circle-stroke-width': ['case', is('focus'), mapPin.focusStroke, is('deal'), mapPin.dealStroke, mapPin.stroke],
-      'circle-stroke-color': mapPalette[scheme].pinStroke,
+      'circle-radius': ['case', is('focus'), mapPin.focusRadius, is('win'), mapPin.winRadius, is('deal'), mapPin.dealRadius, mapPin.radius],
+      'circle-color': ['case', is('win'), brandSurface.flamingo, ['get', 'color']],
+      'circle-stroke-width': ['case', is('focus'), mapPin.focusStroke, is('win'), mapPin.winStroke, is('deal'), mapPin.dealStroke, mapPin.stroke],
+      'circle-stroke-color': ['case', is('win'), brandSurface.ink, mapPalette[scheme].pinStroke],
     },
+  },
+  {
+    // An open giveaway: the ticket on its flamingo disc, always drawn.
+    id: 'pins-win',
+    source: 'pins',
+    type: 'symbol',
+    filter: is('win'),
+    layout: { 'icon-image': WIN_IMAGE, 'icon-size': 1 / WIN_SCALE, 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    paint: {},
   },
   {
     id: 'pins-label',
@@ -157,7 +171,7 @@ export const pinLayers = (scheme: Scheme): PinLayer[] => [
       'text-size': 12,
       'text-anchor': 'top',
       // Clear of the bigger deal and focus pins. Optional: a label that would collide is left out, its pin stays.
-      'text-offset': ['case', is('focus'), ['literal', [0, 1.6]], is('deal'), ['literal', [0, 1.4]], ['literal', [0, 1]]],
+      'text-offset': ['case', is('focus'), ['literal', [0, 1.6]], is('win'), ['literal', [0, 1.8]], is('deal'), ['literal', [0, 1.4]], ['literal', [0, 1]]],
       'text-optional': true,
     },
     paint: { 'text-color': mapPalette[scheme].label, 'text-halo-color': mapPalette[scheme].halo, 'text-halo-width': 1.5 },

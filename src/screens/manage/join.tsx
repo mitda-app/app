@@ -91,6 +91,7 @@ export function useContact(initial?: { contactName: string; contact: string; mes
 
 /** Where a decided request stands and what happens next, as the row's lines. */
 function stateText(r: Mine) {
+  if (r.invited) return t('manage.requests.state.invited');
   if (r.status !== 'rejected') return t(`manage.requests.state.${r.status}`);
   const why = r.rejectReason ? t('manage.requests.reason', { reason: r.rejectReason }) : t('manage.requests.state.rejected');
   return `${why}\n${t(`manage.requests.rejectedNext.${r.kind}`)}`;
@@ -275,7 +276,7 @@ export function ManageJoin() {
                 tone: r.status === 'rejected' ? 'muted' : 'default',
               }}
               // Approved: the row is the way into the Place.
-              href={r.status === 'approved' ? ('/manage' as Href) : undefined}
+              href={r.status === 'approved' && !r.invited ? ('/manage' as Href) : undefined}
             />
           ))}
         </Section>

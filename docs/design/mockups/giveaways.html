@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>Giveaways, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=block" rel="stylesheet">
+<style>
+  /* Round 1, 2026-12-25. One pot of tickets; an entry is one person or one group, never bigger than the pot. Flamingo hem = to win, plum hem stays the deal. Names and events are invented. */
+  body{margin:0;font:15px/1.38 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  *{box-sizing:border-box} button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:inherit} button:focus-visible{outline:3px solid #3A67FF;outline-offset:2px}
+  .m{--bg:#FFFCFD;--grp:#F6F0F3;--sf:#fff;--fill:#EDE4E9;--l:#2A0A1E;--l2:rgba(42,10,30,.7);--sep:#E6DBE1;--blue:#004AFD;--link:#004AFD;--flam:#FAC7E1;--ink:#2A0A1E;--pick:#2A0A1E;--onpick:#FAC7E1}
+  .m.dark{--bg:#140810;--grp:#1F0F19;--sf:#241320;--fill:#35212D;--l:#FFF0F8;--l2:rgba(255,240,248,.72);--sep:#3A2532;--blue:#3A67FF;--link:#8FA8FF;--pick:#FAC7E1;--onpick:#2A0A1E}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.025em;line-height:1.15;text-wrap:balance}
+  .i{font-family:'Material Symbols Rounded';font-size:22px;line-height:1;font-style:normal;font-weight:500;flex:none;width:1em;height:1em;overflow:hidden}
+  .tg{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--border,#888);font-weight:600;font-size:13px}
+  h2{font:800 17px/1.25 Unbounded,system-ui;margin:36px 0 6px} .lead{margin:0 0 14px;font-size:14px;line-height:1.5;max-width:66ch;color:var(--muted-foreground,inherit)}
+  .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px 16px} .c{min-width:0} .cap{font-weight:600;font-size:13px;margin:0 0 8px}
+  .ph{background:var(--bg);color:var(--l);border:1px solid var(--sep);border-radius:36px;height:660px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .sb{height:42px;flex:none;padding:0 26px;display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:14px} .sb .i{font-size:17px}
+  .nav{height:44px;flex:none;display:flex;align-items:center;padding:0 16px;font-weight:600;position:relative;justify-content:center} .nav .i{position:absolute;left:14px}
+  .body{flex:1;min-height:0;overflow:auto;padding:4px 16px 20px;display:flex;flex-direction:column;gap:14px;scrollbar-width:none}
+  .t{font-size:28px;margin:2px 0} .t2{font-size:22px} .p{margin:0;color:var(--l2);font-size:14.5px}
+  .card{background:var(--sf);border:1px solid var(--sep);border-radius:22px;overflow:hidden;flex:none}
+  .im{height:128px;display:grid;place-items:center;color:var(--ink);background:#CFE0FF} .im .i{font-size:54px} .im.o{background:#FFE3BF}
+  .cb{padding:12px 14px} .cb b{display:block;font-size:17px;line-height:1.25} .cb span{color:var(--l2);font-size:14px}
+  .hem{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--flam);color:var(--ink);font-weight:600} .hem>span{flex:1} .hem small{display:block;font-size:13px;font-weight:500}
+  .hem.deal{background:#A5467C;color:#fff}
+  .rows{background:var(--grp);border-radius:18px;overflow:hidden;flex:none} .r{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:54px;width:100%} .r+.r{border-top:1px solid var(--sep)}
+  .w{flex:1;min-width:0} .w b{display:block;font-weight:600} .w small{display:block;font-size:13px;color:var(--l2)} .v{font-weight:600;white-space:nowrap}
+  .ti{width:36px;height:36px;border-radius:11px;background:var(--fill);display:grid;place-items:center;flex:none}
+  .a{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#2A0A1E;font-weight:700;font-size:14px;flex:none} .a1{background:#FFD9A8}.a2{background:#BDEBC8}.a3{background:#FFE88A}.a4{background:#CFE0FF}
+  .st{font-weight:600;font-size:13px;display:flex;gap:5px;align-items:center;white-space:nowrap} .st .i{font-size:18px}
+  .bt{min-height:52px;width:100%;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:16px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;flex:none} .bt.q{background:var(--fill);color:var(--l)} .ln{min-height:44px;font-weight:600;color:var(--link);text-align:center;width:100%}
+  .dock{flex:none;padding:10px 16px 20px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:6px}
+  .win{background:var(--flam);color:var(--ink);border-radius:24px;padding:18px 16px;flex:none;display:flex;flex-direction:column;gap:12px} .win .U{font-size:21px} .win p{margin:0;font-size:14.5px}
+  .fact{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:14.5px} .fact .i{font-size:20px}
+  .map{flex:1;position:relative;background:var(--grp);overflow:hidden} .map svg{position:absolute;inset:0;width:100%;height:100%}
+  .pin{position:absolute;width:40px;height:40px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);display:grid;place-items:center;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);background:#2F6BD8} .pin .i{transform:rotate(45deg)} .pin.w1{width:54px;height:54px;background:var(--flam);color:var(--ink);outline:3px solid var(--ink)} .pin.w1 .i{font-size:28px}
+  .peek{position:absolute;left:12px;right:12px;bottom:14px}
+  .dim{position:absolute;inset:0;background:rgba(20,5,14,.45)} .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:30px 30px 0 0;padding:10px 16px 22px;height:520px;display:flex;flex-direction:column}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--fill);margin:0 auto 14px;flex:none} .step{display:none;flex-direction:column;gap:14px;flex:1;min-height:0} .step.on{display:flex;animation:in .3s cubic-bezier(.2,.9,.3,1)} .step .bt:last-child,.push{margin-top:auto} @keyframes in{from{opacity:0;transform:translateX(12px)}}
+  .opt{display:flex;gap:12px;align-items:center;padding:14px;border-radius:18px;background:var(--grp);width:100%;transition:background .2s,color .2s} .opt[aria-pressed=true]{background:var(--pick);color:var(--onpick)} .opt[aria-pressed=true] small{color:inherit} .opt[aria-pressed=true] .ti{background:var(--onpick);color:var(--pick)}
+  .ring{width:58px;height:58px;border-radius:50%;background:conic-gradient(var(--ink) 0 83%,rgba(42,10,30,.16) 0);display:grid;place-items:center;flex:none} .ring span{width:46px;height:46px;border-radius:50%;background:var(--flam);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .stp{display:flex;align-items:center;gap:4px} .stp button{width:44px;height:44px;border-radius:50%;background:var(--fill);display:grid;place-items:center} .stp button:disabled{opacity:.35} .stp b{min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+  .hd{font-weight:600;font-size:13px;color:var(--l2);margin:4px 0 -8px 4px}
+  .ch{width:100%;max-width:560px} .ch div{display:grid;grid-template-columns:86px 1fr 56px;gap:10px;align-items:center;margin:8px 0;font-size:14px} .ch i{height:14px;border-radius:5px;background:var(--chart-1,#3A67FF);display:block} .ch b{text-align:right;font-variant-numeric:tabular-nums} .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 32px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="m" id="m">
+<button class="tg" onclick="m.classList.toggle('dark')">Hell / dunkel</button>
+
+<h2>1. Finding it</h2>
+<p class="lead">The mark is a flamingo hem with a ticket, so it never looks like a deal (plum). While a giveaway runs it takes the hem; the deal stays on the page.</p>
+<div class="g">
+ <div class="c"><p class="cap">Entdecken</p><div class="ph"><div class="sb"><span>19:12</span><i class="i">battery_full</i></div><div class="body">
+  <div class="U t">Freitag.</div>
+  <div class="card"><div class="im"><i class="i">music_note</i></div><div class="cb"><b>Nachtschicht mit Mila Voss</b><span>20:00 · Club Kessel</span></div><div class="hem"><i class="i">confirmation_number</i><span>10 Tickets zu gewinnen<small>Mitmachen bis Mi. 18:00</small></span></div></div>
+  <div class="card"><div class="im o"><i class="i">sports_bar</i></div><div class="cb"><b>Kneipenquiz</b><span>20:00 · Bar Nordlicht</span></div><div class="hem deal"><span class="U" style="flex:none">4+</span><span>Eine Runde aufs Haus</span></div></div>
+ </div></div></div>
+ <div class="c"><p class="cap">Karte</p><div class="ph"><div class="map"><svg viewBox="0 0 300 660" preserveAspectRatio="none" fill="none" stroke="var(--fill)" stroke-width="12"><path d="M-10 160 320 90M-10 400 320 330M70-10 120 670M230-10 200 670M-10 560 320 520"/></svg>
+  <div class="pin" style="left:18%;top:20%"><i class="i">sports_bar</i></div><div class="pin" style="left:68%;top:14%"><i class="i">restaurant</i></div><div class="pin" style="left:74%;top:46%"><i class="i">palette</i></div><div class="pin w1" style="left:40%;top:36%"><i class="i">confirmation_number</i></div>
+  <div class="card peek"><div class="cb"><b>Nachtschicht mit Mila Voss</b><span>Fr. 20:00 · Club Kessel</span></div><div class="hem"><i class="i">confirmation_number</i><span>10 Tickets zu gewinnen<small>Mitmachen bis Mi. 18:00</small></span></div></div></div></div></div>
+</div>
+
+<h2>2. Entering, alone or together</h2>
+<p class="lead">Everything that matters is on the event page before the button. The sheet asks one question. A group has no size to guess: whoever has joined by the draw counts. Press through the sheet.</p>
+<div class="g">
+ <div class="c"><p class="cap">On the event page</p><div class="ph"><div class="sb"><span>19:13</span><i class="i">battery_full</i></div><div class="nav"><i class="i">arrow_back</i>Nachtschicht</div><div class="body">
+  <div class="win"><div class="U">10 Tickets zu gewinnen.</div>
+   <div class="fact"><i class="i">groups</i><span>Allein oder als Gruppe bis 5. Gleiche Chance für alle.</span></div>
+   <div class="fact"><i class="i">schedule</i><span>Mitmachen bis Mi. 18:00, dann losen wir aus.</span></div>
+   <div class="fact"><i class="i">badge</i><span>Ab 18. Am Einlass brauchst du deinen Ausweis.</span></div>
+   <div class="fact"><i class="i">redeem</i><span>Nicht gezogen? Eintritt für 5 € statt 10 €.</span></div></div>
+  <div class="rows"><div class="r"><div class="ti"><i class="i">mic</i></div><div class="w"><b>Dazu: Soundcheck um 18:00</b><small>Für alle, die gewinnen</small></div></div><button class="r"><div class="ti"><i class="i">gavel</i></div><div class="w"><b>So läuft die Verlosung</b><small>Regeln und Ablauf. mitda verlost, Apple hat nichts damit zu tun.</small></div><i class="i">chevron_right</i></button></div>
+ </div><div class="dock"><button class="bt">Mitmachen</button></div></div></div>
+ <div class="c"><p class="cap">The sheet (press through)</p><div class="ph"><div class="sb"><span>19:13</span><i class="i">battery_full</i></div><div class="dim"></div><div class="sheet" id="sh"><div class="grab"></div>
+  <div class="step on"><div class="U t2">Wer kommt mit?</div><p class="p">Bei der Chance macht es keinen Unterschied.</p>
+   <button class="opt" aria-pressed="false" data-k="1"><div class="ti"><i class="i">person</i></div><div class="w"><b>Nur ich</b><small>Ein Ticket für dich</small></div></button>
+   <button class="opt" aria-pressed="true" data-k="2"><div class="ti"><i class="i">groups</i></div><div class="w"><b>Meine Gruppe</b><small>Alle gewinnen zusammen oder keiner</small></div></button>
+   <button class="bt" data-go>Weiter</button></div>
+  <div class="step" id="grp"><div class="U t2">Hol deine Leute dazu.</div><p class="p">Wer bis Mi. 18:00 über den Link dabei ist, gehört zur Gruppe. Bis zu 5 Leute.</p>
+   <div class="rows"><div class="r"><div class="a a1">L</div><div class="w"><b>Du</b></div><span class="st"><i class="i">check_circle</i>dabei</span></div><div class="r"><div class="a a2">M</div><div class="w"><b>Max</b></div><span class="st"><i class="i">check_circle</i>dabei</span></div></div>
+   <button class="bt push"><i class="i">ios_share</i>Link teilen</button><button class="ln" data-back>Zurück</button></div>
+  <div class="step" id="solo"><div class="U t2">Du bist im Topf.</div><p class="p">Am Mi. um 18:00 losen wir aus. Du bekommst so oder so Bescheid.</p><div class="rows"><div class="r"><div class="ti"><i class="i">groups</i></div><div class="w"><b>Doch mit Freunden?</b><small>Geht bis zur Ziehung</small></div></div></div><button class="bt push" data-back>Fertig</button></div>
+ </div></div></div>
+ <div class="c"><p class="cap">What a friend sees from the link</p><div class="ph"><div class="sb"><span>19:20</span><i class="i">battery_full</i></div><div class="body">
+  <div class="U t">Lena will mit dir hin.</div>
+  <div class="card"><div class="im"><i class="i">music_note</i></div><div class="cb"><b>Nachtschicht mit Mila Voss</b><span>Fr. 8.1. · 20:00 · Club Kessel</span></div><div class="hem"><i class="i">confirmation_number</i><span>10 Tickets zu gewinnen<small>Ziehung am Mi. 18:00</small></span></div></div>
+  <div class="rows"><div class="r"><div class="a a1">L</div><div class="a a2" style="margin-left:-20px">M</div><div class="w"><b>Lena und Max sind dabei</b><small>Ihr gewinnt zusammen oder gar nicht</small></div></div></div>
+  </div><div class="dock"><button class="bt">Ich bin dabei</button><p class="p" style="text-align:center">Dafür brauchst du ein Konto. Ab 18.</p></div></div></div>
+ <div class="c"><p class="cap">In Pläne until the draw</p><div class="ph"><div class="sb"><span>12:40</span><i class="i">battery_full</i></div><div class="body">
+  <div class="U t">Pläne.</div>
+  <div class="card"><div class="im"><i class="i">music_note</i></div><div class="cb"><b>Nachtschicht mit Mila Voss</b><span>Fr. 8.1. · 20:00 · Club Kessel</span></div><div class="hem"><i class="i">confirmation_number</i><span>Ihr seid im Topf<small>Ziehung am Mi. 18:00</small></span></div></div>
+  <div class="rows"><div class="r"><div class="a a1">L</div><div class="w"><b>Du</b></div></div><div class="r"><div class="a a2">M</div><div class="w"><b>Max</b></div></div><div class="r"><div class="a a3">J</div><div class="w"><b>Jule</b></div></div></div>
+  <button class="bt q"><i class="i">ios_share</i>Link teilen</button><button class="ln">Nicht mehr mitmachen</button></div></div></div>
+</div>
+
+<h2>3. After the draw</h2>
+<p class="lead">Each person confirms for themselves. The prize stays with a group as long as two confirm; tickets nobody confirms go to the next in line that fits. Nobody can be added or swapped now.</p>
+<div class="g">
+ <div class="c"><p class="cap">Won</p><div class="ph"><div class="sb"><span>22:04</span><i class="i">battery_full</i></div><div class="nav"><i class="i">arrow_back</i></div><div class="body">
+  <div class="win"><div style="display:flex;gap:12px;align-items:center"><div class="U w">Ihr habt gewonnen!</div><div class="ring"><span>20 Std.</span></div></div><p><b>3 Tickets für Nachtschicht.</b> Sag bis Do. 18:00 zu, sonst rückt jemand nach.</p></div>
+  <div class="rows"><div class="r"><div class="a a1">L</div><div class="w"><b>Du</b></div><span class="st">offen</span></div><div class="r"><div class="a a2">M</div><div class="w"><b>Max</b></div><span class="st"><i class="i">check_circle</i>kommt</span></div><div class="r"><div class="a a3">J</div><div class="w"><b>Jule</b></div><span class="st">offen</span></div></div>
+  <p class="p">Mindestens zwei von euch müssen zusagen.</p></div><div class="dock"><button class="bt">Ich komme</button><button class="ln">Ich kann nicht</button></div></div></div>
+ <div class="c"><p class="cap">Not drawn, with the organizer's extra</p><div class="ph"><div class="sb"><span>18:01</span><i class="i">battery_full</i></div><div class="nav"><i class="i">arrow_back</i></div><div class="body">
+  <div class="U t">Diesmal nicht.</div><p class="p">Falls jemand absagt, rückt ihr vielleicht nach. Dann melden wir uns bis Fr. 12:00.</p>
+  <div class="win"><p><b>Von Club Kessel für euch</b></p><div class="U">Eintritt für 5 € statt 10 €.</div><p>Für dich, Max und Jule. Fr. bis 23:00.</p></div>
+  <div class="card"><div class="im"><i class="i">music_note</i></div><div class="cb"><b>Nachtschicht mit Mila Voss</b><span>Fr. 8.1. · 20:00 · Club Kessel</span></div></div></div><div class="dock"><button class="bt">Trotzdem hingehen</button></div></div></div>
+</div>
+
+<h2>4. For the organizer</h2>
+<p class="lead">The largest group can never exceed the number of tickets (try it). Our own limits are built into the choices, so there is nothing to look up. Once live, the prize can grow but not shrink.</p>
+<div class="g">
+ <div class="c"><p class="cap">Setting it up</p><div class="ph"><div class="sb"><span>10:30</span><i class="i">battery_full</i></div><div class="nav"><i class="i">close</i>Verlosung</div><div class="body">
+  <div class="hd">Was gibt es zu gewinnen?</div><div class="rows"><div class="r"><div class="w"><b>Tickets</b><small>Freier Eintritt am Fr. 8.1.</small></div><i class="i">chevron_right</i></div><div class="r"><div class="w"><b>Anzahl</b></div><div class="stp" id="n"><button aria-label="Weniger"><i class="i">remove</i></button><b>10</b><button aria-label="Mehr"><i class="i">add</i></button></div></div><div class="r"><div class="w"><b>Dazu</b><small>Soundcheck um 18:00</small></div><i class="i">chevron_right</i></div></div>
+  <div class="hd">Wer kann mitmachen?</div><div class="rows"><div class="r"><div class="w"><b>Größte Gruppe</b><small id="hint"></small></div><div class="stp" id="g"><button aria-label="Weniger"><i class="i">remove</i></button><b>5</b><button aria-label="Mehr"><i class="i">add</i></button></div></div><div class="r"><div class="w"><b>Alter</b></div><span class="v">ab 18</span></div><div class="r"><div class="w"><b>Ziehung</b></div><span class="v">Mi. 18:00</span></div></div>
+  <div class="hd">Für alle, die nicht gewinnen</div><div class="rows"><div class="r"><div class="w"><b>Eintritt für 5 € statt 10 €</b><small>Freiwillig</small></div><i class="i">chevron_right</i></div></div></div><div class="dock"><button class="bt">Verlosung starten</button></div></div></div>
+ <div class="c"><p class="cap">At the door</p><div class="ph"><div class="sb"><span>20:14</span><i class="i">battery_full</i></div><div class="nav"><i class="i">arrow_back</i>Einlass</div><div class="body">
+  <div class="U t2">Nachtschicht</div><div class="rows"><div class="r"><i class="i">search</i><div class="w" style="color:var(--l2)">Name suchen</div></div></div>
+  <div class="hd">Gruppe von Lena</div><div class="rows"><div class="r"><div class="w"><b>Lena R.</b></div><span class="st"><i class="i">check_circle</i>drin</span></div><div class="r"><div class="w"><b>Max T.</b></div><span class="st"><i class="i">check_circle</i>drin</span></div><button class="r"><div class="w"><b>Jule K.</b></div><span class="v" style="color:var(--link)">Einlassen</span></button></div>
+  <div class="hd">Einzeln</div><div class="rows"><button class="r"><div class="w"><b>Amir S.</b></div><span class="v" style="color:var(--link)">Einlassen</span></button><button class="r"><div class="w"><b>Toni W.</b></div><span class="v" style="color:var(--link)">Einlassen</span></button></div>
+  <p class="p">Name mit dem Ausweis vergleichen. Du siehst nur, wer gewonnen und zugesagt hat.</p></div></div></div>
+</div>
+
+<h2>5. Why the draw needs balancing</h2>
+<p class="lead">Chance to win, simulated with 10 tickets and 39 entries (80 people). If leftovers simply move on, small entries fit into every gap and big groups lose out. Balanced, the lots are weighted before the draw until each size has the same chance. The order is still random, drawn once and kept.</p>
+<div class="two" id="ch"></div>
+</div>
+<script>
+const steps=[...sh.querySelectorAll('.step')],show=s=>steps.forEach(x=>x.classList.toggle('on',x===s));let k='2';
+sh.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{k=b.dataset.k;sh.querySelectorAll('.opt').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+sh.querySelector('[data-go]').onclick=()=>show(k==='1'?solo:grp);sh.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show(steps[0]));
+let N=10,G=5;const nB=n.querySelectorAll('button'),gB=g.querySelectorAll('button');
+function draw(){G=Math.min(G,N);n.querySelector('b').textContent=N;g.querySelector('b').textContent=G;nB[0].disabled=N<2;gB[0].disabled=G<2;gB[1].disabled=G>=N;hint.textContent=G===1?'Nur einzeln':G===N?'Eine Gruppe kann alles gewinnen':'Höchstens so viele wie Tickets'}
+nB[0].onclick=()=>{N--;draw()};nB[1].onclick=()=>{N++;draw()};gB[0].onclick=()=>{G--;draw()};gB[1].onclick=()=>{G++;draw()};draw();
+ch.innerHTML=[['Leftovers simply move on',[17.1,13.8,10.3,8.9]],['Balanced',[12.5,12.5,12.4,12.5]]].map(([t,v])=>`<div class="ch"><b style="text-align:left">${t}</b>${v.map((x,i)=>`<div><span>${['Alone','Group of 2','Group of 4','Group of 5'][i]}</span><i style="width:${x/18*100}%"></i><b>${x.toFixed(1)}%</b></div>`).join('')}</div>`).join('');
+</script>
+</html>

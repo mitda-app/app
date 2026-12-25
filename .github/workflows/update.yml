@@ -31,8 +31,6 @@ jobs:
     timeout-minutes: 30
     environment: ${{ inputs.channel }}
     env:
-      CONVEX_SELF_HOSTED_URL: ${{ secrets.CONVEX_SELF_HOSTED_URL }}
-      CONVEX_SELF_HOSTED_ADMIN_KEY: ${{ secrets.CONVEX_SELF_HOSTED_ADMIN_KEY }}
       EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
       EXPO_PUBLIC_CONVEX_SITE_URL: ${{ vars.EXPO_PUBLIC_CONVEX_SITE_URL }}
       EXPO_PUBLIC_CONVEX_HTTP_URL: ${{ vars.EXPO_PUBLIC_CONVEX_HTTP_URL }}
@@ -52,4 +50,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node scripts/publish-update.mjs --channel ${{ inputs.channel }} --platform ${{ inputs.platform }} ${{ inputs.rollback && '--rollback' || '--message "$MESSAGE"' }}
+      # The admin key only here: npm ci runs every package's install script.
+      - env:
+          CONVEX_SELF_HOSTED_URL: ${{ secrets.CONVEX_SELF_HOSTED_URL }}
+          CONVEX_SELF_HOSTED_ADMIN_KEY: ${{ secrets.CONVEX_SELF_HOSTED_ADMIN_KEY }}
+        run: node scripts/publish-update.mjs --channel ${{ inputs.channel }} --platform ${{ inputs.platform }} ${{ inputs.rollback && '--rollback' || '--message "$MESSAGE"' }}

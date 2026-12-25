@@ -26,6 +26,7 @@ import { en as partners } from './partners';
 import { en as site } from './site';
 import { en as social } from './social';
 import { en as gather } from './gather';
+import { en as giveaway } from './giveaway';
 import { en as tips } from './tips';
 import { en as placeLink } from './place-link';
 import { en as tonight } from './tonight';
@@ -335,6 +336,8 @@ export const en: Strings = {
     valid: 'Valid: %{days}',
     validTime: 'Valid: %{days}, %{from}–%{to}',
     ageMin: '%{age}+',
+    agePill: '%{age}+',
+    ageElse: 'otherwise %{perk}',
     show: 'See the deal',
     alcoholFree: 'Alcohol-free for you.',
     howTo: 'Claim it anywhere. Activate it on site, in front of the staff.',
@@ -563,6 +566,7 @@ export const en: Strings = {
     disagree: 'Don’t agree?',
     write: 'Write to us.',
     gone: 'There is no such version',
+    notYet: 'This text is still to come.',
     toNewest: 'To the newest version',
     germanOnly: 'This page is in German only. The German text is the binding one.',
     footer: '%{privacy} · %{terms}',
@@ -592,6 +596,7 @@ export const en: Strings = {
     privacy: 'Privacy',
     terms: 'Terms of use',
     partners: 'Partner terms',
+    giveaways: 'Giveaways',
     ai: 'AI at mitda',
     credits: 'Credits',
     contact: 'Contact',
@@ -654,6 +659,7 @@ export const en: Strings = {
     },
     less: less.nudge,
     visit: visits.nudge,
+    giveaway: giveaway.nudge,
     gather: { title: 'Invite your people.', body: 'With an account you see who is in, and your invitation stays, on every phone.' },
   },
   banned: {
@@ -914,6 +920,8 @@ export const en: Strings = {
   tips,
   // Einladungen (docs/tech/INVITATIONS.md): ./gather.ts
   gather,
+  // Verlosungen for guests: ./giveaway.ts
+  giveaway,
   live,
   evening,
   hours,

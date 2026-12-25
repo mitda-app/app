@@ -4,6 +4,7 @@ import { v } from 'convex/values';
 
 import { mutation } from './_generated/server';
 import { FORM_MAIL } from './inbound';
+import { hasLink } from './lib/description';
 import { enquiryReceivedMail } from './lib/mail';
 import { text } from './lib/manage';
 import { mailTo } from './lib/send';
@@ -44,8 +45,8 @@ export const brand = mutation({
         ...(note ? ['', note] : []),
       ].join('\n'),
     });
-    const receipt = enquiryReceivedMail(name);
-    await mailTo(ctx, sender, receipt.subject, receipt.mail);
+    const receipt = enquiryReceivedMail(hasLink(name) ? '' : name); // the address is anyone's: no links of the sender's in our mail
+    await mailTo(ctx, sender, receipt.subject, receipt.mail, 2000, { standIn: true });
     return null;
   },
 });

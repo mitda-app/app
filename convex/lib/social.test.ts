@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, parting, pushTooYoung, samePool, sayOpen, tagsFor, toggleItem, tooYoung } from './social.ts';
+import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, mayAsk, meetAtOf, missingFor, parting, pushTooYoung, samePool, sayOpen, tagsFor, toggleItem, tooYoung } from './social.ts';
 
 test('round v2 presets', () => {
   assert.deepEqual(checkTags(['dance', 'dance', 'chill'], false), ['dance', 'chill']);
@@ -139,4 +139,23 @@ test('removing someone from the crew parts the two in every round they share', (
 test('a list title goes through the name check', () => {
   assert.equal(checkListTitle(' Samstag  Abend '), 'Samstag Abend');
   assert.throws(() => checkListTitle('Hurensohn'), /bad words/);
+});
+
+test('who may ask whom into the crew after voting together', () => {
+  const now = Date.UTC(2026, 11, 25);
+  const adult = { _id: 'a', name: 'Lena', birthYear: 2000, birthMonth: 1 };
+  const minor = { _id: 'm', name: 'Max', birthYear: 2010, birthMonth: 1 };
+  const unknown = { _id: 'u', name: 'Tom' };
+  assert.equal(mayAsk(adult, { ...adult, _id: 'b' }, now), true);
+  assert.equal(mayAsk(minor, { ...minor, _id: 'n' }, now), true);
+  assert.equal(mayAsk(adult, unknown, now), true);
+  // Never across 18, and saying no age is no way around it, in either direction.
+  for (const [x, y] of [[adult, minor], [unknown, minor], [minor, unknown]]) assert.equal(mayAsk(x, y, now), false);
+  // An age once given still counts after it was taken out.
+  assert.equal(mayAsk(adult, { _id: 'm', name: 'Max', birthLocked: { year: 2010, month: 1 } }, now), false);
+  assert.equal(mayAsk(adult, adult, now), false);
+  assert.equal(mayAsk(adult, { ...unknown, bannedAt: 1 }, now), false);
+  assert.equal(mayAsk(adult, { ...unknown, crewRemoved: ['a'] }, now), false);
+  assert.equal(mayAsk(adult, { ...unknown, name: ' ' }, now), false);
+  assert.equal(mayAsk(minor, { ...minor, _id: 'k', birthYear: 2014 }, now), false); // 12
 });

@@ -61,5 +61,5 @@ test('the address counts only when Google calls it verified', () => {
   // Only the boolean: a string would be a claim Google does not send.
   assert.equal(verifiedEmail(googleProfile({ ...good, email_verified: 'true' } as unknown as GoogleClaims)), undefined);
   assert.equal(verifiedEmail(googleProfile({ ...good, email_verified: undefined })), undefined);
-  assert.deepEqual(googleProfile({ sub: '9', nonce: 'n' }), { id: '9', email: undefined, emailVerified: false, name: undefined });
+  assert.deepEqual(googleProfile({ sub: '9', nonce: 'n' }), { id: '9', email: undefined, emailVerified: false, name: undefined, hostedDomain: undefined });
 });

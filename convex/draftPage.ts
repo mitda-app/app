@@ -34,6 +34,7 @@ import { gatePlace, learnLine } from './profile';
 import { hours as hoursV } from './schema';
 
 const PER_HOUR = 6; // each read is up to five asks
+const PER_DAY = 10; // per Place: one alone must not use up the day's AI budget for everyone
 const GIVE_UP = 5 * MIN; // a read that died must not leave the sheet waiting
 const PICTURE_BYTES = 2 * 1024 * 1024;
 
@@ -83,7 +84,10 @@ export const start = mutation({
     const { user, place } = access;
     const source = sourceOf(raw.slice(0, 500));
     if (!source) throw new ConvexError('bad page');
-    if (!access.asAdmin) await hit(ctx, 'page:' + user._id, PER_HOUR, HOUR);
+    if (!access.asAdmin) {
+      await hit(ctx, 'page:' + user._id, PER_HOUR, HOUR);
+      await hit(ctx, 'pageDay:' + place._id, PER_DAY, DAY);
+    }
     const at = Date.now();
     const old = await draftOf(ctx, place._id);
     const fresh = { source, at, by: user._id, reading: source.label, error: undefined };

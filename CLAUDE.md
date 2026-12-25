@@ -25,6 +25,8 @@ Older app builds stay in use: backend changes must keep working for them, and th
 
 Every change to what ships (app code, `convex/`, assets, native config) bumps the version, semver, in the same change: `version` in both `app.json` and `package.json`, always equal. MAJOR: older builds stop working (`API_LEVEL` bumped, the update screen shows). MINOR: something new people can see or use. PATCH: fixes, polish, internal changes. Docs, scripts and the graph alone: no bump. Details: `docs/tech/RELEASE.md` §4.
 
+Every new version gets its entry in the public changelog in the same change: on top of `src/screens/site/changelog/releases.ts` (shown on `/changelog`), German and English, what a person notices and not what was built. Nothing to notice, behind a switch that is off, or a closed security hole: `quiet: true`. `scripts/version-check.mjs` fails without the entry, and a hook asks for it at the end of a turn.
+
 ## Design
 
 Before any UI work (screens, components, styling, motion, haptics, OS integrations), read `docs/design/README.md` (or load the `design-rules` skill). Native chrome per platform (Liquid Glass on iOS, Material 3 Expressive on Android), brand only in content, all values from the theme. `npm run design:check` is the rules as code (colour pairings, tokens, component usage cards) and must stay clean; it runs after every edit to a UI file.

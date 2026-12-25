@@ -45,7 +45,7 @@ export function useTermsDue() {
 
 // Where the gate lets go on: reading the texts, the ways out, signing in, what other screens hold open, a team's own
 // work, a deal already secured, and pages that work without an account anyway.
-const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|help|press|claim|waitlist)(\/|$)/;
+const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|help|press|changelog|claim|waitlist)(\/|$)/;
 
 /**
  * Changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"). While the notice period runs it opens the

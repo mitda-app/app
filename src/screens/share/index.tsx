@@ -26,6 +26,7 @@ import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
 import { PlanThumb } from '@/screens/plans/items';
 import { eveningDay, optionPrice } from '@/screens/vote/options';
+import { perkFrom } from '@/utils/deal-note';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName } from '@/utils/guest';
@@ -35,7 +36,6 @@ import { nightWeekday } from '@/utils/night';
 import { publicUrl, shareLink } from '@/utils/share';
 import { syncPushToken } from '@/utils/push';
 import { cardUrl } from '@/utils/site';
-import { perkText } from '@convex/lib/perk';
 
 type Plan = NonNullable<FunctionReturnType<typeof api.plans.get>>;
 // Plans whose "Wann?" was already lined up with their first event this session (ShareSheet).
@@ -49,8 +49,10 @@ function planText(plan: Plan, link: string, age: number | undefined) {
   // A yes/no on one evening is no poll: the stops and the link. The weekday, not "Heute": the text is read later too.
   if (plan.evening) return [t('ask.shareTitle'), ...eveningLines(plan.evening.stops, nightWeekday(plan.evening.stops[0].at)), `${t('share.textLink')} ${link}`].join('\n');
   const lines = plan.options.map((o, i) => {
-    const deal = o.deal && dealFor(o.deal, age)?.deal;
-    const detail = [formatShort(o.startsAt), optionPrice(o, true), deal ? t('feed.deal', { count: deal.minGroupSize, perk: perkText(deal.perk) }) : null]
+    const mine = o.deal && dealFor(o.deal, age);
+    const deal = mine?.deal;
+    const detail = [formatShort(o.startsAt), optionPrice(o, true), // The whole group reads it: alcohol says its age.
+      deal ? t('feed.deal', { count: deal.minGroupSize, perk: perkFrom(deal.perk, mine?.kind === 'full' ? mine.deal.ageMin : null) }) : null]
       .filter(Boolean)
       .join(', ');
     return `${i + 1}) ${o.title}${o.placeName ? ` @ ${o.placeName}` : ''} – ${detail}`;

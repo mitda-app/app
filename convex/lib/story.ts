@@ -1,10 +1,11 @@
 // The words on an Instagram story sticker (docs/tech/SHARING.md "Story"), drawn by convex/card.tsx `story`.
+import { dealFor } from './age.ts';
 import { missingFor } from './social.ts';
 import { CITY_TZ, deDateTime } from './time.ts';
 import { perkText } from './perk.ts';
 
 type Tier = { minGroupSize: number; perk: string };
-export type StoryEvent = { title: string; startsAt: number; place: { name: string } | null; deal: { tiers: Tier[]; alcoholFree: { tiers: Tier[] } | null } | null };
+export type StoryEvent = { title: string; startsAt: number; place: { name: string } | null; deal: { tiers: Tier[]; ageMin?: number | null; brand?: object | null; alcoholFree: { tiers: Tier[] } | null } | null };
 export type StoryRound = { adult: boolean; people: number; spotsLeft: number; meet: 'entrance' | 'bar' | null };
 export type StoryCopy = {
   kicker: string;
@@ -22,12 +23,15 @@ const seatsWord = (n: number) => `${n} ${n === 1 ? 'Platz' : 'Plätze'}`;
 export function storyCopy(e: StoryEvent, round: StoryRound | null, say?: string | null): StoryCopy {
   const kicker = [deDateTime(e.startsAt, CITY_TZ), e.place?.name].filter(Boolean).join(' · ');
   if (!round) {
-    const tier = e.deal?.tiers[0];
+    // Anyone may see a story: the deal as an unknown age gets it, with its age beside it (docs/tech/AGE.md).
+    const ageMin = e.deal?.ageMin ?? null;
+    const pick = e.deal && dealFor({ ...e.deal, ageMin }, undefined);
+    const tier = pick?.deal.tiers[0];
     return {
       kicker,
       title: e.title,
       lines: [say ?? 'Kommt wer mit?'],
-      hem: tier ? { lead: `${tier.minGroupSize}+`, text: perkText(tier.perk) } : null,
+      hem: tier ? { lead: `${tier.minGroupSize}+`, text: `${perkText(tier.perk)}${pick?.kind === 'full' && ageMin !== null ? ` (ab ${ageMin})` : ''}` } : null,
       seats: null,
       foot: 'mitda.de',
     };

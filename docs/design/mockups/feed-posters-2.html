@@ -1,0 +1,138 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Feed posters, round 2</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 2, 2026-12-25. Owner on round 1: the welcome is to be a how-to (what can I do here?); the age card must work for places, deals and events and convert, month and year stay in the sheet; Drop and announcement not liked. */
+  body{margin:0;padding:8px 0 40px;font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:var(--foreground,CanvasText)}
+  *{box-sizing:border-box} button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer} button:focus-visible{outline:3px solid #3A67FF;outline-offset:2px}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;font-variation-settings:'FILL' 1;font-style:normal;flex:none;display:inline-block}
+  h2{font:800 18px/1.2 Unbounded,system-ui;margin:44px 0 6px} h2:first-of-type{margin-top:0}
+  .lead{margin:0 0 16px;font-size:14px;line-height:1.5;max-width:680px;opacity:.85}
+  .rowx{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start} .col{width:340px;max-width:100%}
+  .cap{font-weight:600;font-size:13px;margin:0 0 8px} .cap span{opacity:.65;font-weight:400}
+  .fx{margin:10px 2px 0;font-size:13px;line-height:1.5;opacity:.85}
+  .tg{height:36px;padding:0 14px;border-radius:99px;border:1px solid currentColor;font-weight:600;font-size:13px;margin-bottom:28px}
+
+  .all{--bg:#FAC7E1;--gr:radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%);--fg:#2A0A1E;--mut:rgba(42,10,30,.72);--x:rgba(255,255,255,.55);--foot:#2A0A1E;--paper:#FFFAFC;--pt:#2A0A1E;--pm:rgba(42,10,30,.72);--pl:rgba(42,10,30,.08);
+    --cv:#FFFDFD;--sf:#F5EFF2;--l2:rgba(42,10,30,.7)}
+  .all.dk{--bg:#2A0A1E;--gr:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#5A1D42 40%,#2A0A1E 75%);--fg:#FAC7E1;--mut:rgba(255,240,248,.92);--x:rgba(255,255,255,.12);--foot:#140810;--paper:#40243A;--pt:#FFF0F8;--pm:rgba(255,240,248,.8);--pl:rgba(255,240,248,.12);
+    --cv:#0F0A0D;--sf:#1E171B;--l2:rgba(255,240,248,.7)}
+
+  .po{border-radius:28px;overflow:hidden;color:var(--fg);background:var(--bg) var(--gr);position:relative}
+  .top{padding:14px 20px 20px;position:relative}
+  .x{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;background:var(--x);display:grid;place-items:center;z-index:2}
+  .crew{display:flex;align-items:flex-end;height:74px;margin-left:-8px} .crew img{width:62px;height:62px;object-fit:contain;margin-right:-10px} .crew img.l{width:82px;height:82px} .crew.one{height:88px} .crew.one img{width:88px;height:88px;margin-left:-12px}
+  .h{font:800 25px/1.18 Unbounded,system-ui;letter-spacing:-.03em;margin:6px 0 0;text-wrap:balance}
+  .s{margin:6px 0 0;color:var(--mut);font-size:15px;line-height:1.4}
+  .foot{background:var(--foot);color:rgba(255,240,248,.85);display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px;font-size:14px;min-height:68px} .foot .sp{flex:1}
+  .b{height:44px;padding:0 20px;border-radius:99px;background:#3A67FF;color:#fff;font-weight:600;font-size:15px;white-space:nowrap}
+  .pa{background:var(--paper);color:var(--pt);border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,.18);padding:12px 14px;margin-top:16px;transform:rotate(-1.5deg)}
+  .r{display:flex;align-items:center;gap:10px;min-height:40px} .r+.r{border-top:1px solid var(--pl);padding-top:6px;margin-top:6px} .r b{font-size:15px;display:block;line-height:1.25} .r small{font-size:13px;color:var(--pm)} .r>div{flex:1;min-width:0}
+  .d{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;color:#2A0A1E}
+  .fa{display:flex} .fa i{width:28px;height:28px;border-radius:50%;border:2px solid var(--paper);margin-left:-8px;overflow:hidden;background:#FFD9A8;display:grid;place-items:center;font:700 11px system-ui;color:#2A0A1E} .fa i:nth-child(2){background:#BDEBC8} .fa i:nth-child(3){background:#FFE88A}
+  .pop{animation:pop .4s cubic-bezier(.34,1.56,.64,1) backwards} @keyframes pop{from{transform:scale(.4);opacity:0}}
+  #demo{min-height:150px;display:flex;flex-direction:column;justify-content:center;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+  .say{font-size:14px;line-height:1.4;margin:0 0 8px} .say b{font-weight:700}
+  .st{display:flex;flex-wrap:wrap;gap:8px 7px;margin-top:16px} .st>*{height:44px;padding:0 13px;border-radius:99px;background:var(--paper);color:var(--pt);box-shadow:0 2px 6px rgba(0,0,0,.18);font-weight:650;font-size:15px;display:inline-flex;align-items:center;gap:7px}
+  .st>*:nth-child(4n+1){transform:rotate(-3deg)}.st>*:nth-child(4n+2){transform:rotate(2deg)}.st>*:nth-child(4n+3){transform:rotate(-1.5deg)}.st>*:nth-child(4n){transform:rotate(3deg)}
+  .st.yr>*{padding:0;width:calc(25% - 6px);justify-content:center;font-variant-numeric:tabular-nums}
+  .fan{display:flex;justify-content:center;margin:18px 0 4px} .fan div{width:104px;padding:6px 6px 8px;border-radius:14px;background:var(--paper);color:var(--pt);box-shadow:0 2px 6px rgba(0,0,0,.18);font-weight:650;font-size:12px;line-height:1.25;margin:0 -2px} .fan div>span{display:grid;place-items:center;height:78px;border-radius:9px;margin-bottom:6px;color:#2A0A1E} .fan .ic{font-size:34px}
+  .fan div:nth-child(1){transform:rotate(-6deg) translateY(5px)} .fan div:nth-child(2){z-index:1;transform:rotate(1deg)} .fan div:nth-child(3){transform:rotate(6deg) translateY(6px)}
+  .leaf{position:absolute;left:126px;top:18px;width:84px;border-radius:14px;background:var(--paper);color:var(--pt);box-shadow:0 2px 6px rgba(0,0,0,.18);text-align:center;overflow:hidden;transform:rotate(4deg);padding-bottom:8px} .leaf i{display:block;height:20px;background:var(--foot);color:#FFF0F8;font:600 12px/20px system-ui} .leaf b{font:800 30px/1.15 Unbounded,system-ui;display:block} .leaf small{font-weight:600;font-size:13px}
+
+  .ph{width:340px;max-width:100%;height:640px;border-radius:38px;overflow:hidden;background:var(--cv);color:var(--fg);border:1px solid rgba(128,128,128,.35);padding:22px 12px 0;position:relative}
+  .all.dk .ph{color:#FFF5FA} .ph .t{font:800 29px/1.2 Unbounded,system-ui;margin:0 4px 12px} .ch{display:flex;gap:6px;margin-bottom:14px;font-weight:600;font-size:14px;color:var(--l2)} .ch span{padding:8px 13px;border-radius:99px} .ch span.on{background:var(--sf);color:inherit}
+  .ph .h{font-size:22.5px}
+  .now{width:340px;max-width:100%;height:640px;border-radius:38px;overflow:hidden;border:1px solid rgba(128,128,128,.35)} .now img{width:100%;display:block;margin-top:-62px}
+  .wx{display:flex;gap:6px;align-items:center;font-size:13.5px;font-weight:600;margin:12px 4px 10px}
+  .ev{border-radius:24px;overflow:hidden;background:var(--sf)} .ev .im{height:150px;background:#BFD2FF;display:grid;place-items:center;color:#2A0A1E} .ev .im .ic{font-size:56px} .ev p{margin:0;padding:12px 14px;font-weight:650;font-size:17px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  .pa.flat{transform:none;padding:4px 14px} .flat .r{min-height:58px;width:100%;text-align:left} .flat .r+.r{margin:0;padding:0} .ch2{opacity:.5}
+  .ey{margin:4px 0 0;font-weight:600;font-size:14px;color:var(--mut)}
+  .n{font:800 20px/1 Unbounded,system-ui;width:24px;flex:none;text-align:center} .plus{color:#3A67FF;font-size:30px}
+  .note{min-height:20px;font-weight:600}
+  .q{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--pl);font-weight:800;flex:none} .q.ok{background:#BDEBC8;color:#2A0A1E} .off{opacity:.5}
+  .sh{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--cv);border-radius:28px 28px 0 0;padding:22px 20px;box-shadow:0 -8px 40px rgba(0,0,0,.35);transform:translateY(110%);visibility:hidden;transition:transform .4s cubic-bezier(.3,1.1,.4,1),visibility .4s} .sh.on{transform:none;visibility:visible}
+  .sh b{font-size:19px} .sh p{margin:4px 0 14px;font-size:14px;color:var(--l2)} .sh div{display:flex;gap:10px} .sh select{flex:1;height:46px;border-radius:12px;border:0;background:var(--sf);color:inherit;font:inherit;padding:0 10px} .sh .b{width:100%;margin-top:14px} .sh .b:disabled{opacity:.4} .dk .sh option{color:#000}
+  .cv{position:relative;border-radius:28px;overflow:hidden;height:340px;color:#fff;background:#2A0A1E} .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover} .cv:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,rgba(42,10,30,.92) 78%)} .cv>div{position:absolute;left:20px;right:20px;bottom:20px;z-index:1} .cv .s{color:rgba(255,255,255,.88)}
+  .tag{position:absolute;left:16px;top:16px;z-index:1;background:#FAC7E1;color:#2A0A1E;font-weight:700;font-size:14px;padding:8px 13px;border-radius:99px;transform:rotate(-3deg)}
+  .ty{font:800 23px/1.32 Unbounded,system-ui;letter-spacing:-.03em;margin:12px 0 0} .ty span{display:block} .ty .m{color:var(--mut);font:600 15px/1.4 system-ui;letter-spacing:0;margin-top:8px}
+  .big{font:800 56px/1.1 Unbounded,system-ui;letter-spacing:-.05em;margin:4px 0 0}
+  .qc{background:var(--sf);border-radius:24px;padding:14px;display:flex;gap:12px;align-items:center;color:var(--fg)} .dk .qc{color:#FFF5FA} .qc img{width:64px;height:64px;object-fit:contain} .qc b{display:block;font-size:17px} .qc small{font-size:14px;color:var(--l2)} .qc>div{flex:1}
+</style>
+<div class="all" id="all">
+<button class="tg" onclick="all.classList.toggle('dk')">Light / dark</button>
+
+<h2>1 · Welcome: what can I do here?</h2>
+<p class="lead">No slogan any more. The app is open, so the card says what it is good for.</p>
+<div class="rowx">
+  <div class="col"><p class="cap">A · Four things to do <span>recommended, press a row</span></p>
+    <div class="po"><div class="top"><button class="x" aria-label="Schließen"><i class="ic">close</i></button><div class="crew"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/smiling-blob.png" alt=""><img class="l" src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""></div><div class="ey">Neu hier?</div><div class="h" style="margin-top:2px">Das geht mit mitda.</div>
+      <div class="pa flat"><button class="r go" data-n="Scrolls to the first event and points at its +."><span class="d" style="background:#C3D3FF"><i class="ic">add_circle</i></span><div><b>Zusammen entscheiden</b><small>Tipp auf +, schick den Link rum.</small></div><i class="ic ch2">chevron_right</i></button><button class="r go" data-n="Opens Entdecken with only deals."><span class="d" style="background:#FAC7E1"><i class="ic">local_offer</i></span><div><b>Gruppen-Deals holen</b><small>Zu mehreren hin, vor Ort zeigen.</small></div><i class="ic ch2">chevron_right</i></button><button class="r go" data-n="Opens Überrasch mich."><span class="d" style="background:#FFE88A"><i class="ic">shuffle</i></span><div><b>Dich überraschen lassen</b><small>Wir bauen dir einen Abend.</small></div><i class="ic ch2">chevron_right</i></button><button class="r go" data-n="Opens the invitation sheet."><span class="d" style="background:#BDEBC8"><i class="ic">celebration</i></span><div><b>Selbst einladen</b><small>WG-Party oder Kicken, per Link.</small></div><i class="ic ch2">chevron_right</i></button></div></div></div>
+    <p class="fx note" id="note" aria-live="polite">Press a row to see where it leads.</p>
+    <p class="fx">Every row says how it works and takes you there. Events and Places are not a row, because they start right under the card. On a day without any deal, that row leads to the next day that has one.</p></div>
+  <div class="col"><p class="cap">B · Three steps <span>one way through the app</span></p>
+    <div class="po"><div class="top"><button class="x" aria-label="Schließen"><i class="ic">close</i></button><div class="crew"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/smiling-blob.png" alt=""><img class="l" src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/cheering-blob.png" alt=""><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/calm-blob.png" alt=""></div><div class="ey">Neu hier?</div><div class="h" style="margin-top:2px">So geht’s.</div>
+      <div class="pa flat"><div class="r"><span class="n">1</span><div><b>Sammeln</b><small>Tipp auf +, was infrage kommt.</small></div><i class="ic plus">add_circle</i></div><div class="r"><span class="n">2</span><div><b>Link schicken</b><small>Alle stimmen ab, ohne App.</small></div><span class="fa"><i>L</i><i>M</i><i>J</i></span></div><div class="r"><span class="n">3</span><div><b>Hingehen</b><small>Deal holen, letzte Bahn kriegen.</small></div><i class="ic">tram</i></div></div></div>
+      <div class="foot"><span>Fang mit einem + an.</span><span class="sp"></span><button class="b">Zeig’s mir</button></div></div>
+    <p class="fx">A real how-to with one button: it scrolls to the first event and points at its +. It teaches planning with friends only. Überrasch mich and invitations stay undiscovered.</p></div>
+</div>
+
+<h2>2 · Age: one question, everything answered</h2>
+<p class="lead">Both cover events, Places and deals, whatever is on that day, and both open today’s sheet for month and year.</p>
+<div class="rowx">
+  <div class="col"><p class="cap">A · The open question <span>recommended, press "Rausfinden"</span></p>
+    <div class="ph" style="height:530px"><div class="t">Heute.</div>
+      <div class="po"><div class="top"><button class="x" aria-label="Schließen"><i class="ic">close</i></button><div class="crew one"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/bush-buddy.png" alt=""></div><div class="h">Was davon geht für dich?</div><div class="pa" id="ages"></div></div>
+      <div class="foot"><span id="hint">Nur Monat und Jahr. Sieht sonst niemand.</span><span class="sp"></span><button class="b" id="ask">Rausfinden</button></div></div>
+      <div class="sh" id="sheet"><b>Wann bist du geboren?</b><p>Sieht außer dir niemand.</p><div><select id="mo" aria-label="Monat"></select><select id="yr" aria-label="Jahr"></select></div><button class="b" id="ok" disabled>Passt</button></div></div>
+    <p class="fx">Three open question marks, and the only way to close them is your age. After "Passt" they turn into answers, then the card leaves. Try it as 15, 17 and 25. The three examples are always the same, so it never depends on the day.</p></div>
+  <div class="col"><p class="cap">B · The three gains <span>calmer</span></p>
+    <div class="po"><div class="top"><button class="x" aria-label="Schließen"><i class="ic">close</i></button><div class="crew one"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/bush-buddy.png" alt=""></div><div class="h">Einmal sagen, überall passend.</div>
+      <div class="pa"><div class="r"><i class="ic">confirmation_number</i><div><b>Events, in die du reinkommst</b></div></div><div class="r"><i class="ic">storefront</i><div><b>Places, die dich reinlassen</b></div></div><div class="r"><i class="ic">local_offer</i><div><b>Deals, die für dich gelten</b></div></div></div></div>
+      <div class="foot"><span>Nur Monat und Jahr. Sieht sonst niemand.</span><span class="sp"></span><button class="b">Alter angeben</button></div></div>
+    <p class="fx">Clear, with nothing to misread. It gives less of a reason to press now.</p></div>
+</div>
+
+<h2>3 · Wochenend-Drop, two new directions</h2>
+<p class="lead">Both give up the paper pictures and the dark foot.</p>
+<div class="rowx">
+  <div class="col"><p class="cap">A · A cover <span>recommended, example content</span></p>
+    <div class="cv"><img src="https://images.unsplash.com/photo-1630395822970-acd6a691d97e?w=900&q=70&auto=format&fit=crop" alt=""><span class="tag">Wochenend-Drop</span><div><div class="h">Drei Nächte, null Ausreden.</div><div class="s">5 Tipps fürs Wochenende</div></div></div>
+    <p class="fx">The photo of the first tip fills the card, like the evening on Pläne. It looks like going out, and pink is left to welcome and age. A tip without a photo falls back to its category’s drawing.</p></div>
+  <div class="col"><p class="cap">B · A line-up <span>example content</span></p>
+    <div class="po"><div class="top" style="padding-top:20px"><div class="ey" style="margin:0">Wochenend-Drop</div><div class="ty"><span>Ramen-Abend</span><span>Kellerkonzert</span><span>Offenes Atelier</span><span class="m">und 2 weitere Tipps fürs Wochenende</span></div></div></div>
+    <p class="fx">Set like a gig poster: the tips are the headline. Long event names would have to be cut.</p></div>
+</div>
+
+<h2>4 · Announcement, two new directions</h2>
+<div class="rowx">
+  <div class="col"><p class="cap">A · A quiet card <span>recommended, example content</span></p>
+    <div class="qc"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/clock.png" alt=""><div><b>Noch 6 Tage bis Silvester</b><small>Alle Partys an einem Ort.</small></div><i class="ic ch2">chevron_right</i></div>
+    <p class="fx">No poster at all: one row high, the whole card is the button, and a swipe closes it (on the web an ×). News never pushes the evening away.</p></div>
+  <div class="col"><p class="cap">B · The number <span>example content</span></p>
+    <div class="po"><div class="top" style="padding-bottom:24px"><button class="x" aria-label="Schließen"><i class="ic">close</i></button><img src="C:/Users/Felix/Coding Projects/chems/assets/images/illustrations/clock.png" alt="" style="position:absolute;right:-14px;bottom:-26px;width:122px"><div class="ey">Noch</div><div class="big">6 Tage</div><div class="h" style="max-width:210px;font-size:20px">bis Silvester.</div><button class="b" style="margin-top:18px">Partys ansehen</button></div></div>
+    <p class="fx">Loud, for the few big moments. Without a countdown the title takes the number’s place.</p></div>
+</div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  document.querySelectorAll('.go').forEach((r) => (r.onclick = () => ($('note').textContent = '→ ' + r.dataset.n)));
+  const things = [['#C3D3FF', 'music_note', 'Konzert', 'Event · ab 14', 14], ['#FAC7E1', 'nightlife', 'Club', 'Place · ab 18', 18], ['#FFE88A', 'local_offer', 'Gruppen-Deal', 'je nach Alter', 0]];
+  const draw = (age) => ($('ages').innerHTML = things.map(([bg, ic, b, s, min], i) => {
+    const ok = age >= min, end = age === undefined ? '<span class="q">?</span>' : `<span class="q pop ${ok ? 'ok' : ''}" style="animation-delay:${i * 160}ms"><i class="ic" style="font-size:18px">${ok ? 'check' : 'close'}</i></span>`;
+    const sub = min || age === undefined ? s : age < 16 ? 'für dich ohne Alkohol' : 'gilt für dich';
+    return `<div class="r ${age !== undefined && !ok ? 'off' : ''}"><span class="d" style="background:${bg}"><i class="ic">${ic}</i></span><div><b>${b}</b><small>${sub}</small></div>${end}</div>`;
+  }).join(''));
+  draw();
+  const now = new Date(), months = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  $('mo').innerHTML = '<option value="0">Monat</option>' + months.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+  $('yr').innerHTML = '<option value="0">Jahr</option>' + Array.from({ length: 80 }, (_, i) => now.getFullYear() - 10 - i).map((y) => `<option>${y}</option>`).join('');
+  $('mo').onchange = $('yr').onchange = () => ($('ok').disabled = !(+$('mo').value && +$('yr').value));
+  let done = false;
+  $('ask').onclick = () => { if (done) { done = false; draw(); $('ask').textContent = 'Rausfinden'; $('hint').textContent = 'Nur Monat und Jahr. Sieht sonst niemand.'; } else $('sheet').classList.add('on'); };
+  $('ok').onclick = () => { $('sheet').classList.remove('on'); done = true; setTimeout(() => draw(now.getFullYear() - $('yr').value - (now.getMonth() + 1 > +$('mo').value ? 0 : 1)), 350); $('ask').textContent = 'Noch mal'; $('hint').textContent = 'Entdecken passt sich an.'; };
+</script>

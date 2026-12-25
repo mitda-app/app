@@ -126,7 +126,7 @@ export const acceptInvite = mutation({
       ctx.db.get(row.createdBy),
       membershipOf(ctx, user._id, row.organizerId),
     ]);
-    if (creator?.role !== 'owner' && !creatorUser?.isAdmin) throw new ConvexError('invite invalid');
+    if (creatorUser?.bannedAt || (creator?.role !== 'owner' && !creatorUser?.isAdmin)) throw new ConvexError('invite invalid');
     // Already a member: an invite never lowers a role.
     if (mine && !roleCovers(mine.role, row.role)) await ctx.db.patch(mine._id, { role: row.role });
     const membershipId =

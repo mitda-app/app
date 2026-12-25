@@ -29,8 +29,8 @@ export function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
   if (!first) return null;
   const tiers = d.tiers.map(({ minGroupSize, perk }) => ({ minGroupSize, perk }));
   const free = d.alcoholFree && { ...d.alcoholFree.tiers[0], tiers: d.alcoholFree.tiers.map(({ minGroupSize, perk }) => ({ minGroupSize, perk })) };
-  const pick = dealFor({ minGroupSize: first.minGroupSize, perk: first.perk, tiers, ageMin: d.ageMin, alcoholFree: free || null }, plannerAge);
-  return pick && (pick.kind === 'full' ? pick.deal : { ...pick.deal, ageMin: null, alcoholFree: null });
+  const pick = dealFor({ minGroupSize: first.minGroupSize, perk: first.perk, tiers, ageMin: d.ageMin, alcoholFree: free || null, brand: d.brand }, plannerAge);
+  return pick && (pick.kind === 'full' ? pick.deal : { ...pick.deal, ageMin: null, alcoholFree: null, brand: null });
 }
 
 /**
@@ -121,7 +121,7 @@ async function mayPlan(ctx: MutationCtx, age: number | undefined, guestToken: st
   if (age !== undefined && !(Number.isInteger(age) && age >= 0 && age <= 120)) throw new ConvexError('bad age');
   // No account needed, so a script could mint plans (crew pushes, `changes.audience`): per account, else per device
   // with a big cap per IP hash (lib/rateLimit.ts countersOf).
-  if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 1000), HOUR))) throw new ConvexError('rate limited');
+  if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 300), HOUR))) throw new ConvexError('rate limited');
 }
 
 /** Stores a new open plan for this caller (account, else device) and returns its share token. */
@@ -509,6 +509,8 @@ export const vote = internalMutation({
     // guest and plan a day (the marker goes with the daily rate-limit cleanup).
     if (!first || !plan.creatorId || planner) return;
     if (!(await tryHit(ctx, `told:${plan._id}:${guestToken}`, 1, DAY))) return;
+    // A guest token costs nothing: per plan too, or one script with the link pushes the planner all evening.
+    if (!(await tryHit(ctx, `told:${plan._id}`, MAX_VOTERS, DAY))) return;
     const { options } = await view(ctx, plan, { userId: null });
     // The deal is the news when this vote moved it (a tier reached, one short); else who is in front.
     const front = leading(options);
@@ -519,7 +521,8 @@ export const vote = internalMutation({
       'plan.vote',
       { name: displayName, out: out ? 1 : undefined, news: dealNews(options, picks) ?? undefined, newsEn: dealNews(options, picks, 'en') ?? undefined, front: front && !plan.stops ? front.title : undefined },
       `/v/${args.token}`,
-      { mail: !before.some((row) => row.userId !== plan.creatorId && row.guestToken !== plan.creatorGuest) },
+      // Once a day per plan: votes taken back make it "the first answer" again.
+      { mail: !before.some((row) => row.userId !== plan.creatorId && row.guestToken !== plan.creatorGuest) && (await tryHit(ctx, `voteMail:${plan._id}`, 1, DAY)) },
     );
   },
 });

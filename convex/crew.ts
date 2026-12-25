@@ -15,7 +15,7 @@ import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { pushSend } from './lib/send';
-import { blocked, firstName, homeFrom, tooYoung } from './lib/social';
+import { ageOf, blocked, firstName, homeFrom, isAdult, mayAsk, tooYoung } from './lib/social';
 import { isToken, newToken } from './lib/token';
 import { CITY_TZ, DAY, HOUR, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
 import { partRounds } from './rounds';
@@ -28,6 +28,9 @@ const TZ = CITY_TZ;
 const AHEAD = 7 * DAY; // crew plans: the next week
 const UPCOMING_MAX = 8;
 const LINKS_MAX = 200; // people per person who came by the crew link
+const PLANNED_MAX = 12; // people from shared plans offered at once
+const ASKS_MAX = 20; // open asks to one person that are looked at
+const ASKS_KEEP = 365 * DAY;
 const SEEN_MAX = 500; // crew members a person was told about (`users.crewSeen`)
 
 /** The signed-in user for anything the crew does: 14 or older by what they said (`MEET_MIN_AGE`), else 'too young'. */
@@ -72,36 +75,16 @@ async function matesOf(ctx: QueryCtx, userId: Id<'users'>) {
 }
 
 /**
- * The user's crew, people who removed them (or were removed) left out. Names may be empty for accounts without one.
+ * The user's crew: people who said yes to each other (owner, 2026-12-25: voting on the same plan is not a yes, see
+ * `ask`). People who removed them (or were removed) left out. Names may be empty for accounts without one.
  * Nobody who says they are under 14 has a crew or is in one, and a banned account is in nobody's: every crew feature
  * (signals, nights out, crew plans, crew rounds, crew pushes) reads the crew here.
  */
 export async function crewOf(ctx: QueryCtx, me: Doc<'users'>, now = Date.now()) {
   if (tooYoung(me, now)) return [];
-  const mine = await ctx.db
-    .query('plans')
-    .withIndex('by_creator', (q) => q.eq('creatorId', me._id))
-    .order('desc')
-    .take(PLANS);
-  const myVotes = await ctx.db
-    .query('votes')
-    .withIndex('by_user', (q) => q.eq('userId', me._id))
-    .order('desc')
-    .take(PLANS);
-  const joined = (await Promise.all(myVotes.map((vote) => ctx.db.get(vote.planId)))).filter((p) => p !== null);
-  const plans = [...new Map([...mine, ...joined].map((p) => [p._id, p])).values()];
-
-  const ids = new Set<Id<'users'>>();
-  const [votes, mates, links] = await Promise.all([Promise.all(plans.map((plan) => votesOf(ctx, plan._id))), matesOf(ctx, me._id), linksOf(ctx, me._id)]);
-  // People chosen on purpose first, so the cut below drops a plan's passing voters before them.
-  // The crew link (2026-11-30): they opened mine or I opened theirs.
-  for (const link of links) ids.add(link.mateId);
-  // "Gerne wieder?" after a round (2026-11-29): both said yes = crew, with no plan between them.
-  for (const id of mates) ids.add(id);
-  plans.forEach((plan, i) => {
-    if (plan.creatorId) ids.add(plan.creatorId);
-    for (const vote of votes[i]) if (vote.userId) ids.add(vote.userId);
-  });
+  const [mates, links] = await Promise.all([matesOf(ctx, me._id), linksOf(ctx, me._id)]);
+  // A yes from both, whichever way: the crew link, an answered ask (`crewLinks`), "Gerne wieder?" after a round.
+  const ids = new Set<Id<'users'>>([...links.map((link) => link.mateId), ...mates]);
   ids.delete(me._id);
   const users = await Promise.all([...ids].slice(0, CREW_MAX * 2).map((id) => ctx.db.get(id)));
   return users
@@ -218,13 +201,169 @@ export const acceptInvite = mutation({
     const owner = await byCrewToken(ctx, token);
     // The same answer for a removed pair as for no link at all.
     if (!owner || owner._id === me._id || owner.bannedAt || tooYoung(owner, Date.now()) || blocked(me, owner)) throw new ConvexError('unknown link');
-    const [mine, theirs] = await Promise.all([linksOf(ctx, me._id), linksOf(ctx, owner._id)]);
-    if (mine.some((l) => l.mateId === owner._id)) return null;
-    if (mine.length >= LINKS_MAX || theirs.length >= LINKS_MAX) throw new ConvexError('too many');
     await hit(ctx, `crewLink:${me._id}`, 20, DAY);
-    await ctx.db.insert('crewLinks', { userId: me._id, mateId: owner._id });
-    await ctx.db.insert('crewLinks', { userId: owner._id, mateId: me._id });
-    await pushTo(ctx, [owner._id], 'crew.joined', { name: firstName(me.name) }, '/crew');
+    if (await connect(ctx, me._id, owner._id)) await pushTo(ctx, [owner._id], 'crew.joined', { name: firstName(me.name) }, '/crew');
+    return null;
+  },
+});
+
+/** Both said yes: crew from now on. False when they were linked already. An ask between the two is answered with it. */
+async function connect(ctx: MutationCtx, a: Id<'users'>, b: Id<'users'>) {
+  const asks = await Promise.all([askOf(ctx, a, b), askOf(ctx, b, a)]);
+  await Promise.all(asks.map((row) => row && ctx.db.delete(row._id)));
+  const [mine, theirs] = await Promise.all([linksOf(ctx, a), linksOf(ctx, b)]);
+  if (mine.some((l) => l.mateId === b)) return false;
+  if (mine.length >= LINKS_MAX || theirs.length >= LINKS_MAX) throw new ConvexError('too many');
+  await ctx.db.insert('crewLinks', { userId: a, mateId: b });
+  await ctx.db.insert('crewLinks', { userId: b, mateId: a });
+  return true;
+}
+
+// --- Asking someone from a shared plan (owner, 2026-12-25; docs/tech/SOCIAL.md "Crew") ---
+
+const askOf = (ctx: QueryCtx, from: Id<'users'>, to: Id<'users'>) =>
+  ctx.db
+    .query('crewAsks')
+    .withIndex('by_user', (q) => q.eq('userId', from).eq('mateId', to))
+    .unique();
+
+/** The accounts I share a plan with, each with the newest one: who made a plan I voted on, and everyone else who voted. */
+async function sharedPlans(ctx: QueryCtx, me: Doc<'users'>) {
+  const [mine, myVotes] = await Promise.all([
+    ctx.db
+      .query('plans')
+      .withIndex('by_creator', (q) => q.eq('creatorId', me._id))
+      .order('desc')
+      .take(PLANS),
+    ctx.db
+      .query('votes')
+      .withIndex('by_user', (q) => q.eq('userId', me._id))
+      .order('desc')
+      .take(PLANS),
+  ]);
+  const joined = (await Promise.all(myVotes.map((vote) => ctx.db.get(vote.planId)))).filter((p) => p !== null);
+  const plans = [...new Map([...mine, ...joined].map((p) => [p._id, p])).values()].sort((a, b) => b._creationTime - a._creationTime);
+  const votes = await Promise.all(plans.map((plan) => votesOf(ctx, plan._id)));
+  const with_ = new Map<Id<'users'>, Doc<'plans'>>();
+  plans.forEach((plan, i) => {
+    for (const id of [plan.creatorId, ...votes[i].map((vote) => vote.userId)]) if (id && id !== me._id && !with_.has(id)) with_.set(id, plan);
+  });
+  return with_;
+}
+
+/** What a plan is called in "Ihr habt zusammen über … abgestimmt": where it goes, else its first option. Null: gone. */
+async function planTitle(ctx: QueryCtx, plan: Doc<'plans'> | null) {
+  if (!plan) return null;
+  const eventId = plan.winnerId ?? (plan.winnerPlaceId ? undefined : plan.eventIds[0]);
+  if (eventId) return (await ctx.db.get(eventId))?.title ?? null;
+  const placeId = plan.winnerPlaceId ?? plan.placeIds?.[0];
+  return placeId ? ((await ctx.db.get(placeId))?.name ?? null) : null;
+}
+
+/** /crew "Mitgestimmt": people from shared plans who are not crew. `asked`: I asked; an answer of no looks the same. */
+export const planned = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await optionalUser(ctx);
+    const now = Date.now();
+    if (!me || tooYoung(me, now)) return [];
+    const [shared, crew] = await Promise.all([sharedPlans(ctx, me), crewOf(ctx, me, now)]);
+    const known = new Set<string>(crew.map((u) => u._id));
+    const out: { userId: Id<'users'>; name: string; title: string | null; asked: boolean }[] = [];
+    for (const [userId, plan] of shared) {
+      if (known.has(userId)) continue;
+      const [mate, mine, theirs] = await Promise.all([ctx.db.get(userId), askOf(ctx, me._id, userId), askOf(ctx, userId, me._id)]);
+      // Their ask to me shows as a request (`asks`), or I said no to it.
+      if (!mate || !mayAsk(me, mate, now) || mine?.state === 'hidden' || (theirs && theirs.state !== 'hidden')) continue;
+      out.push({ userId, name: firstName(mate.name), title: await planTitle(ctx, plan), asked: !!mine });
+      if (out.filter((p) => !p.asked).length >= PLANNED_MAX) break;
+    }
+    return out;
+  },
+});
+
+/** Who asked me and waits, the oldest first: the request on /crew and the row in Pläne's "Braucht dich". */
+export const asks = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await optionalUser(ctx);
+    const now = Date.now();
+    if (!me || tooYoung(me, now)) return [];
+    const rows = await ctx.db
+      .query('crewAsks')
+      .withIndex('by_mate', (q) => q.eq('mateId', me._id).eq('state', 'asked'))
+      .take(ASKS_MAX);
+    if (!rows.length) return [];
+    const known = new Set<string>((await crewOf(ctx, me, now)).map((u) => u._id));
+    const out = await Promise.all(
+      rows.map(async (row) => {
+        const from = await ctx.db.get(row.userId);
+        return from && !known.has(from._id) && mayAsk(me, from, now) ? { _id: row._id, name: firstName(from.name), title: await planTitle(ctx, await ctx.db.get(row.planId)) } : null;
+      }),
+    );
+    return out.filter((r) => r !== null);
+  },
+});
+
+/**
+ * "Fragen": asks someone from a shared plan into the crew. One ask per pair, so nobody is asked twice; they hear it by
+ * push, at most one such push a day whoever asks. `crew`: they had asked me, so this was the second yes.
+ */
+export const ask = mutation({
+  args: { userId: v.id('users') },
+  handler: async (ctx, { userId }): Promise<{ crew: boolean }> => {
+    const me = await requireCrew(ctx);
+    const mate = await ctx.db.get(userId);
+    const plan = (await sharedPlans(ctx, me)).get(userId);
+    if (!mate || !plan || !mayAsk(me, mate, Date.now())) throw new ConvexError('not found');
+    const [mine, theirs] = await Promise.all([askOf(ctx, me._id, userId), askOf(ctx, userId, me._id)]);
+    if (mine && mine.state !== 'hidden') return { crew: false };
+    await hit(ctx, `crewAsk:${me._id}`, 20, DAY);
+    if (theirs && theirs.state !== 'hidden') {
+      if (await connect(ctx, me._id, userId)) await pushTo(ctx, [userId], 'crew.yes', { name: firstName(me.name) }, '/crew');
+      return { crew: true };
+    }
+    if ((await crewOf(ctx, me)).some((u) => u._id === userId)) return { crew: true };
+    if (mine) await ctx.db.patch(mine._id, { state: 'asked', planId: plan._id });
+    else await ctx.db.insert('crewAsks', { userId: me._id, mateId: userId, planId: plan._id, state: 'asked' });
+    if (await tryHit(ctx, `crewAsked:${userId}`, 1, DAY)) {
+      await pushTo(ctx, [userId], 'crew.ask', { name: firstName(me.name), title: (await planTitle(ctx, plan)) ?? undefined }, '/crew');
+    }
+    return { crew: false };
+  },
+});
+
+/** The answer to someone's ask. No is never told: they go on seeing "Gefragt". `null` takes a no back (the toast's undo). */
+export const answer = mutation({
+  args: { askId: v.id('crewAsks'), yes: v.union(v.boolean(), v.null()) },
+  handler: async (ctx, { askId, yes }) => {
+    const me = await requireCrew(ctx);
+    const row = await ctx.db.get(askId);
+    if (!row || row.mateId !== me._id || row.state === 'hidden') throw new ConvexError('not found');
+    if (!yes) {
+      await ctx.db.patch(askId, { state: yes === null ? 'asked' : 'no' });
+      return null;
+    }
+    const from = await ctx.db.get(row.userId);
+    if (!from || !mayAsk(me, from, Date.now())) throw new ConvexError('not found');
+    if (await connect(ctx, me._id, from._id)) await pushTo(ctx, [from._id], 'crew.yes', { name: firstName(me.name) }, '/crew');
+    return null;
+  },
+});
+
+/** The cross beside "Fragen": this person is not offered to me again. They hear nothing and can still ask me. */
+export const hidePlanned = mutation({
+  args: { userId: v.id('users'), hidden: v.boolean() },
+  handler: async (ctx, { userId, hidden }) => {
+    const me = await requireCrew(ctx);
+    const mine = await askOf(ctx, me._id, userId);
+    if (!hidden) {
+      if (mine?.state === 'hidden') await ctx.db.delete(mine._id);
+      return null;
+    }
+    if (mine) return null;
+    const plan = (await sharedPlans(ctx, me)).get(userId);
+    if (plan) await ctx.db.insert('crewAsks', { userId: me._id, mateId: userId, planId: plan._id, state: 'hidden' });
     return null;
   },
 });
@@ -490,6 +629,9 @@ export const upcoming = query({
   handler: async (ctx, { now }) => {
     const me = await optionalUser(ctx);
     if (!me) return [];
+    // Rounds keep the two age pools apart (docs/tech/AGE.md), here too; without an age there are none to show.
+    const age = ageOf(me, Date.now()); // the server's clock: a caller's `now` must not pick the pool
+    const inPool = (r: Doc<'rounds'>) => age !== undefined && r.adult === isAdult(age);
     const get = cached(ctx); // members share plans, rounds and events: each is read once
     // shortcut: reads every visible member's newest votes, plans and rounds on each run; fine for crews of ~50.
     const members = (await crewOf(ctx, me, now)).filter((m) => firstName(m.name) && m.crewVisible !== false);
@@ -523,8 +665,8 @@ export const upcoming = query({
           ...made.flatMap((p) => (p.status === 'locked' && p.winnerId ? [p.winnerId] : [])),
           // Voted for the winner: going there. A vote for something else (or "can't come") says nothing.
           ...voted.flatMap((p, i) => (p?.status === 'locked' && p.winnerId && votes[i].eventId === p.winnerId ? [p.winnerId] : [])),
-          ...hosted.map((r) => r.eventId),
-          ...rounds.flatMap((r) => (r ? [r.eventId] : [])),
+          ...hosted.filter(inPool).map((r) => r.eventId),
+          ...rounds.flatMap((r) => (r && inPool(r) ? [r.eventId] : [])),
         ];
       }),
     );
@@ -612,7 +754,7 @@ export async function openMates(ctx: QueryCtx, userId: Id<'users'>, eventId: Id<
   return out;
 }
 
-/** Daily (convex/crons.ts): unanswered and "no" mates go after 14 days (a "yes" stays: it is the crew link); nights out and "Bin daheim" after two days. */
+/** Daily (convex/crons.ts): unanswered and "no" mates go after 14 days (a "yes" stays: it is the crew link); nights out and "Bin daheim" after two days; asks after a year. */
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -631,8 +773,12 @@ export const cleanup = internalMutation({
       .query('crewHome')
       .withIndex('by_day', (q) => q.lt('day', gone))
       .take(500);
-    await Promise.all([...old, ...outs, ...homes].map((r) => ctx.db.delete(r._id)));
-    if (old.length >= 250 || outs.length === 500 || homes.length === 500) await ctx.scheduler.runAfter(0, internal.crew.cleanup, {});
+    const asks = await ctx.db
+      .query('crewAsks')
+      .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - ASKS_KEEP))
+      .take(500);
+    await Promise.all([...old, ...outs, ...homes, ...asks].map((r) => ctx.db.delete(r._id)));
+    if (old.length >= 250 || asks.length === 500 || outs.length === 500 || homes.length === 500) await ctx.scheduler.runAfter(0, internal.crew.cleanup, {});
   },
 });
 
@@ -654,6 +800,14 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
     .query('crewHome')
     .withIndex('by_user_day', (q) => q.eq('userId', userId))
     .take(100);
+  const asked = await ctx.db
+    .query('crewAsks')
+    .withIndex('by_user', (q) => q.eq('userId', userId))
+    .take(1000);
+  const askedMe = await ctx.db
+    .query('crewAsks')
+    .withIndex('by_mate', (q) => q.eq('mateId', userId))
+    .take(1000);
   // Crew links: mine, and each one's row back to me.
   const links = await linksOf(ctx, userId);
   const back = await Promise.all(
@@ -664,7 +818,7 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
         .unique(),
     ),
   );
-  await Promise.all([...mine, ...theirs, ...outs, ...homes, ...links, ...back.filter((r) => r !== null)].map((r) => ctx.db.delete(r._id)));
+  await Promise.all([...mine, ...theirs, ...outs, ...homes, ...asked, ...askedMe, ...links, ...back.filter((r) => r !== null)].map((r) => ctx.db.delete(r._id)));
 }
 
 // --- The Crew widget (2026-11-30, docs/design/SYSTEM_INTEGRATION.md "Home-screen widgets") ---

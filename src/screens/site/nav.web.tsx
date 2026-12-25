@@ -23,6 +23,7 @@ const HELP: Page = { key: 'help', href: '/help', icon: 'help', family: 'green' }
 const ABOUT: Page[] = [
   { key: 'about', href: '/about', icon: 'person', family: 'blue' },
   { key: 'press', href: '/press', icon: 'terms', family: 'green' },
+  { key: 'changelog', href: '/changelog', icon: 'history', family: 'yellow' },
 ];
 const HOME: Page = { key: 'home', href: '/hello', icon: 'home', family: 'violet' };
 const GET: Page = { key: 'get', href: '/get', icon: 'phone', family: 'blue' };

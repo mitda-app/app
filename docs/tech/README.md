@@ -11,7 +11,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [SECURITY.md](SECURITY.md) | Fraud and abuse: devices, attestation, bans, fake-location checks, rate limits, admin alerts, server hardening | PRODUCT §9 |
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |
 | [MAIL.md](MAIL.md) | Every mail we send: one template, the logo in the mail and in the inbox (BIMI) | — |
-| [SITE.md](SITE.md) | The public site: start page (`/hello`), `/about`, `/for-places`, `/help`, `/press`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
+| [SITE.md](SITE.md) | The public site: start page (`/hello`), `/about`, `/for-places`, `/help`, `/press`, `/changelog`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
 | [PLACE_LINK.md](PLACE_LINK.md) | A Place's link page for its bio, `mitda.de/@name`: the page, handle, colour and links, counting, "Dein Link" in Mein Place | PRODUCT §13 |
 | [SEO.md](SEO.md) | Search index rules, link previews and branded preview pictures, structured data, sitemap and robots.txt | PRODUCT §13 |
 | [CONVERSION.md](CONVERSION.md) | After the vote: account, then app; store links, `/get`, link preview, funnel counts | PRODUCT §3 P2 |
@@ -38,6 +38,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [GUIDES.md](GUIDES.md) | Listen (curated lists), their authors with a public profile, and the tip line on a place or event | PRODUCT §3 P4, §7 |
 | [OUTREACH.md](OUTREACH.md) | Winning Places before launch: the Place's own page `/claim/<code>` (picture release, then the account), the admin's Akquise list, what the legal check changed | PRODUCT §8, §10, P5 |
 | [INVITATIONS.md](INVITATIONS.md) | Einladungen: what a person starts themselves and invites to by link; who reads the address and the names | PRODUCT §7 |
+| [GIVEAWAYS.md](GIVEAWAYS.md) | Verlosungen: one pot per event, entries alone or as a group, the balanced draw, confirming and moving up, the door list; off until the legal check | PRODUCT §7 |
 | [ANNOUNCEMENTS.md](ANNOUNCEMENTS.md) | Announcements: the poster card on Entdecken and on a venue's "Heute", countdowns, who sees it, the push, the editor | PRODUCT §3 P4, §12.1 |
 | [DESCRIPTIONS.md](DESCRIPTIONS.md) | "Worum geht's?": free text on events, series and places; review, drafts by the model, translation | PRODUCT §7, §8 |
 | [CINEMA.md](CINEMA.md) | Kino: the cinemas' programme from CineStar's feed, special screenings as found events, a showing as an event only once it is planned | PRODUCT §7 |

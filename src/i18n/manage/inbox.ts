@@ -16,7 +16,7 @@ export const de = {
   someVenue: 'dieser Place',
 
   // A row
-  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', page: 'Link-Seite', gathering: 'Einladung', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', category: 'Kategorie', repair: 'Quelle repariert?', foundPlace: 'Neuer Place', found: 'Neues Event', moderation: 'Moderation' },
+  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', page: 'Link-Seite', gathering: 'Einladung', giveaway: 'Verlosung', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', category: 'Kategorie', repair: 'Quelle repariert?', foundPlace: 'Neuer Place', found: 'Neues Event', moderation: 'Moderation' },
   trust: { new: 'neu', trusted: 'vertraut', partner: 'Partner' },
   venueLine: '%{name} (%{trust})',
   live: 'schon live',
@@ -28,6 +28,7 @@ export const de = {
   },
   starts: { today: 'startet heute', tomorrow: 'startet morgen', days: 'startet in %{count} Tagen' },
   valid: { today: 'gilt ab heute', tomorrow: 'gilt ab morgen', days: 'gilt in %{count} Tagen' },
+  draws: { today: 'Ziehung heute', tomorrow: 'Ziehung morgen', days: 'Ziehung in %{count} Tagen' },
   publishes: 'geht am %{date} live',
   // Several at once: only what a swipe would approve without a second look (inbox/logic.ts `bulkable`).
   many: {
@@ -91,6 +92,18 @@ export const de = {
     taken: 'Entfernt.',
   },
   seenDone: 'Gesehen.',
+  // A new Place's giveaway that waits for our yes
+  giveaway: {
+    prize: 'Gewinn',
+    plus: 'Dazu',
+    group: 'Größte Gruppe',
+    draw: 'Ziehung',
+    event: 'Event',
+    extra: 'Für alle, die nicht gewinnen',
+    moves: 'Die Ziehung ist zu nah. Gibst du frei, rückt sie auf morgen um diese Zeit.',
+    late: 'Das Event ist inzwischen zu nah für eine Ziehung. Du kannst sie nur noch zurückgeben.',
+    approved: 'Die Verlosung läuft.',
+  },
   // A person's invitation that asks to be shown in the app
   gathering: {
     title: 'Die Einladung',
@@ -245,6 +258,7 @@ export const de = {
   value: {
     complete: 'Vollständig',
     noAccount: 'Noch keins. Die Einladung geht per Mail raus.',
+    unproven: 'Adresse nicht bestätigt. Die Einladung geht per Mail dorthin.',
     pinAddress: 'Auf der Adresse',
     pinCentre: 'Stadtmitte: bitte setzen',
     pinListing: 'Wie im Eintrag',
@@ -366,6 +380,26 @@ export const de = {
     paused: 'Pausiert',
     noStats: 'Noch nichts freigegeben',
     share: '%{share} %',
+    // Google Maps: what the last read brought
+    report: {
+      kinds: 'Was gefunden wurde',
+      kindsHint: { one: '1 Place zu klein: kaum Bewertungen', other: '%{count} Places zu klein: kaum Bewertungen' },
+      searches: 'Treffer pro Suche',
+      limited: { one: '1 Liste zeigt Google nur zum Teil', other: '%{count} Listen zeigt Google nur zum Teil' },
+      failed: 'fehlgeschlagen',
+      stuck: 'nicht fertig geladen',
+      labels: 'Passt in keine Kategorie',
+      panels: 'Einzeln gelesen',
+      read: 'Gelesen',
+      failedPlaces: 'Nicht lesbar',
+      lost: 'Nicht wiedergefunden',
+      of: '%{n} von %{all}',
+      address: 'Mit Adresse',
+      hours: 'Mit Öffnungszeiten',
+      website: 'Mit Website',
+      phone: 'Mit Telefon',
+      photos: 'Mit Foto',
+    },
   },
 
   // Alles erledigt
@@ -404,7 +438,7 @@ export const en: typeof de = {
   venueChip: 'Only %{name}',
   someVenue: 'this place',
 
-  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', page: 'Link page', gathering: 'Invitation', awareness: 'Awareness', mail: 'Mail', ask: 'Question', category: 'Category', repair: 'Source repaired?', foundPlace: 'New place', found: 'New event', moderation: 'Moderation' },
+  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', page: 'Link page', gathering: 'Invitation', giveaway: 'Giveaway', awareness: 'Awareness', mail: 'Mail', ask: 'Question', category: 'Category', repair: 'Source repaired?', foundPlace: 'New place', found: 'New event', moderation: 'Moderation' },
   trust: { new: 'new', trusted: 'trusted', partner: 'partner' },
   venueLine: '%{name} (%{trust})',
   live: 'already live',
@@ -416,6 +450,7 @@ export const en: typeof de = {
   },
   starts: { today: 'starts today', tomorrow: 'starts tomorrow', days: 'starts in %{count} days' },
   valid: { today: 'valid from today', tomorrow: 'valid from tomorrow', days: 'valid in %{count} days' },
+  draws: { today: 'draw today', tomorrow: 'draw tomorrow', days: 'draw in %{count} days' },
   publishes: 'goes live on %{date}',
   many: {
     start: 'Approve several',
@@ -472,6 +507,17 @@ export const en: typeof de = {
     taken: 'Removed.',
   },
   seenDone: 'Seen.',
+  giveaway: {
+    prize: 'Prize',
+    plus: 'On top',
+    group: 'Largest group',
+    draw: 'Draw',
+    event: 'Event',
+    extra: 'For everyone who doesn’t win',
+    moves: 'The draw is too close. If you approve, it moves to this time tomorrow.',
+    late: 'The event is too close for a draw by now. You can only send it back.',
+    approved: 'The giveaway is on.',
+  },
   gathering: {
     title: 'The invitation',
     asks: 'Asks to be shown in mitda',
@@ -618,6 +664,7 @@ export const en: typeof de = {
   value: {
     complete: 'Complete',
     noAccount: 'None yet. The invite goes out by mail.',
+    unproven: 'Address not confirmed. The invite goes there by mail.',
     pinAddress: 'On the address',
     pinCentre: 'City centre: please set it',
     pinListing: 'As in the listing',
@@ -730,6 +777,25 @@ export const en: typeof de = {
     paused: 'Paused',
     noStats: 'Nothing approved yet',
     share: '%{share} %',
+    report: {
+      kinds: 'What was found',
+      kindsHint: { one: '1 place too small: hardly any ratings', other: '%{count} places too small: hardly any ratings' },
+      searches: 'Results per search',
+      limited: { one: 'Google shows only part of 1 list', other: 'Google shows only part of %{count} lists' },
+      failed: 'failed',
+      stuck: 'did not finish loading',
+      labels: 'Fits no category',
+      panels: 'Read one by one',
+      read: 'Read',
+      failedPlaces: 'Not readable',
+      lost: 'Not found again',
+      of: '%{n} of %{all}',
+      address: 'With address',
+      hours: 'With opening hours',
+      website: 'With website',
+      phone: 'With phone',
+      photos: 'With photo',
+    },
   },
 
   clearEyebrow: 'Inbox',

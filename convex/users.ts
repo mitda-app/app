@@ -9,15 +9,16 @@ import { removeUserFollows } from './follows';
 import { addBan, emailValue, identityValue, isBanned, revokeAllSessions, spreadFrom } from './lib/bans';
 import { cityBySlug } from './lib/city';
 import { labels, text } from './lib/manage';
-import { checkPersonName } from './lib/names';
+import { checkPersonName, personNameProblem } from './lib/names';
 import { hit } from './lib/rateLimit';
 import { newestText } from './lib/legal';
 import { FIRST } from './lib/terms';
 import { DAY } from './lib/time';
 import { checkToken } from './lib/plan';
-import { emailKey, isRelay, linkTarget, methodOf, providerOf, verifiedEmail } from './lib/signIns';
+import { emailKey, isRelay, linkableEmail, linkTarget, methodOf, providerOf, verifiedEmail } from './lib/signIns';
 import { samePool } from './lib/social';
 import { isLastOwner } from './lib/team';
+import { leaveGiveaways } from './giveaways';
 import { removeUserLists } from './lists';
 import { myData } from './myData';
 import { forget } from './moderation';
@@ -62,14 +63,14 @@ async function ownersOf(ctx: QueryCtx, email: string) {
 }
 
 /** Notes a way in and the address it proved: one row per account and way. A sign-in without an address keeps the one we know. */
-async function noteSignIn(ctx: MutationCtx, userId: Id<'users'>, method: 'apple' | 'google' | 'email', email: string | undefined) {
-  const fields = { email, emailKey: email && emailKey(email) };
+async function noteSignIn(ctx: MutationCtx, userId: Id<'users'>, method: 'apple' | 'google' | 'email', email: string | undefined, linkable = email) {
+  const fields = { email, emailKey: linkable && emailKey(linkable) }; // without a key nothing links on it (`linkableEmail`)
   const row = await ctx.db
     .query('signIns')
     .withIndex('by_user', (q) => q.eq('userId', userId).eq('method', method))
     .first();
   if (!row) await ctx.db.insert('signIns', { userId, method, ...fields });
-  else if (email && row.email !== email) await ctx.db.patch(row._id, fields);
+  else if (email && (row.email !== email || row.emailKey !== fields.emailKey)) await ctx.db.patch(row._id, fields);
 }
 
 /**
@@ -94,10 +95,12 @@ export const createUser = internalMutation({
       // Deleted in the meantime: an ordinary sign-in then.
       if (await ctx.db.get(intent.userId)) return intent.userId;
     }
-    const email = verifiedEmail(method.profile);
+    const email = linkableEmail(method.name, method.profile);
     const owner = email ? linkTarget(await ownersOf(ctx, email)) : null;
     if (owner) return owner as Id<'users'>;
-    const name = typeof method.profile?.name === 'string' ? method.profile.name.slice(0, 30) : undefined;
+    // Apple's native sheet: the name is the client's word. One that fails the name check is dropped, and setup asks for it.
+    const said = typeof method.profile?.name === 'string' ? method.profile.name.slice(0, 30) : undefined;
+    const name = said && !personNameProblem(said) ? said : undefined;
     // Signing in shows the line that accepts the Nutzungsbedingungen (`legal.signIn`): the account starts on the version in force.
     return ctx.db.insert('users', { name, terms: { version: (await newestText(ctx, 'terms')).version, at: Date.now() } });
   },
@@ -115,7 +118,7 @@ export const onSignIn = internalMutation({
     const way = methodOf(method.name);
     const email = verifiedEmail(method.profile);
     // The sign-in link without an address: an account that signed in with a second address of its own (auth.ts). Nothing to note.
-    if (way && (way !== 'email' || email)) await noteSignIn(ctx, userId, way, email);
+    if (way && (way !== 'email' || email)) await noteSignIn(ctx, userId, way, email, linkableEmail(method.name, method.profile));
     const user = await ctx.db.get(userId);
     if (!user?.bannedAt) return null;
     // A ban caught from a shared device stays on the account only (lib/bans.ts banUser `spread`).
@@ -324,6 +327,8 @@ const THEIRS = [
   ['roundMates', 'by_pair', 'userId'],
   ['roundMates', 'by_mate', 'mateId'],
   ['crewLinks', 'by_user', 'userId'],
+  ['crewAsks', 'by_user', 'userId'],
+  ['crewAsks', 'by_mate', 'mateId'],
   ['crewOut', 'by_user_day', 'userId'],
   ['crewHome', 'by_user_day', 'userId'],
   ['follows', 'by_user', 'userId'],
@@ -361,6 +366,7 @@ async function clearUser(ctx: MutationCtx, userId: Id<'users'>, threads: Id<'thr
     if (messages.length === BATCH) more = true;
     else if (await ctx.db.get(threadId)) await ctx.db.delete(threadId);
   }
+  if (await leaveGiveaways(ctx, userId, BATCH)) more = true;
   // Social (docs/tech/SOCIAL.md): rounds, crew, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
   await removeUserRounds(ctx, userId);
   await removeUserCrew(ctx, userId);

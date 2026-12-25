@@ -1,0 +1,151 @@
+// The changelog's data (/changelog, docs/tech/SITE.md "Changelog"). The newest version is first. Every version has an entry:
+// scripts/version-check.mjs fails without one, and so does the end of a Claude Code turn (.claude/settings.json).
+// Public the moment the web is deployed, so: what a person notices, in their words. A version nobody notices, one behind a
+// switch that is off, or a closed security hole is `quiet`, and says nothing more here either.
+
+export type Kind = 'new' | 'better' | 'fixed';
+export type Reader = 'guests' | 'places';
+export type Change = { kind: Kind; for: Reader; de: string; en: string };
+export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ quiet: true } | { de: string; en: string; changes: readonly Change[] });
+export type Told = Exclude<Release, { quiet: true }>;
+
+export const RELEASES: readonly Release[] = [
+  {
+    version: '1.112.0',
+    date: '2026-12-25',
+    de: 'Unser Logo, richtig benutzt',
+    en: 'Our logo, used right',
+    changes: [
+      { kind: 'new', for: 'places', de: 'Auf der Presseseite steht jetzt, wie Logo, Farben und Name aussehen sollen, mit Beispielen für richtig und falsch.', en: 'The press page now shows how our logo, colours and name should look, with examples of right and wrong.' },
+      { kind: 'new', for: 'places', de: 'Partner-Places dürfen das Logo auf Karte, Website und in Storys zeigen und „Bist du mitda?“ auf ihre Tafel schreiben, ohne zu fragen.', en: 'Partner Places may show the logo on their menu, website and stories, and write “Bist du mitda?” on their board, without asking.' },
+      { kind: 'new', for: 'places', de: 'Das Logo gibt es auch in Schwarz und in Weiß, für den Druck in einer Farbe.', en: 'The logo also comes in black and in white, for one-colour print.' },
+    ],
+  },
+  {
+    version: '1.111.0',
+    date: '2026-12-25',
+    de: 'Mehr zum Hingehen',
+    en: 'More places to go',
+    changes: [{ kind: 'better', for: 'guests', de: 'Wir suchen jetzt auch gezielt nach Parks, Museen, Imbissen und Shisha-Bars. Und mehr Places zeigen ihre Öffnungszeiten.', en: 'We now also look for parks, museums, snack bars and shisha bars. And more places show their opening hours.' }],
+  },
+  { version: '1.110.3', date: '2026-12-25', quiet: true },
+  { version: '1.110.2', date: '2026-12-25', quiet: true },
+  { version: '1.110.1', date: '2026-12-25', quiet: true },
+  {
+    version: '1.110.0',
+    date: '2026-12-25',
+    de: 'Zum Nachlesen',
+    en: 'All written down',
+    changes: [{ kind: 'new', for: 'guests', de: 'Diese Seite: was sich bei mitda ändert, Version für Version. In der App führt die Versionsnummer unten in Konto hierher.', en: 'This page: what changes in mitda, version by version. In the app, the version number at the bottom of Account leads here.' }],
+  },
+  { version: '1.109.0', date: '2026-12-25', quiet: true },
+  {
+    version: '1.108.0',
+    date: '2026-12-25',
+    de: 'Crew nur mit Ja',
+    en: 'Crew needs a yes',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Zusammen abstimmen macht niemanden mehr von selbst zur Crew. Ihr seid es erst, wenn beide Ja sagen.', en: 'Voting together no longer makes anyone crew by itself. You are crew once both say yes.' },
+      { kind: 'new', for: 'guests', de: 'Unter „Mitgestimmt“ stehen die Leute aus deinen Abstimmungen. Wen du dabeihaben willst, den fragst du mit einem Tipp.', en: 'People from your votes are listed in your crew page. One tap asks the ones you want in.' },
+    ],
+  },
+  {
+    version: '1.103.0',
+    date: '2026-12-24',
+    de: 'Hilfe mit Suche',
+    en: 'Help you can search',
+    changes: [{ kind: 'new', for: 'guests', de: 'Antworten zu Abstimmungen, Deals, Heimweg und Konto, im Web und in der App. Du kannst ganze Fragen eintippen.', en: 'Answers about votes, deals, the way home and your account, on the web and in the app. You can type whole questions.' }],
+  },
+  {
+    version: '1.102.0',
+    date: '2026-12-24',
+    de: 'Wenn der Abend anders läuft',
+    en: 'When the night goes differently',
+    changes: [
+      { kind: 'new', for: 'places', de: 'Heute doch zu oder länger offen: in Mein Place nur für diesen Tag ändern, die Wochenzeiten bleiben.', en: 'Closed after all, or open longer: change just today in My Place, the weekly hours stay.' },
+      { kind: 'new', for: 'places', de: 'Events zeigen „Abendkasse“, „Ausverkauft“ oder „Voll“, sobald es angetippt ist.', en: 'Events show “at the door”, “Sold out” or “Full” as soon as it is tapped.' },
+      { kind: 'new', for: 'places', de: 'Events jetzt schreiben und später von selbst live gehen lassen.', en: 'Write events now and let them go live by themselves later.' },
+    ],
+  },
+  {
+    version: '1.99.0',
+    date: '2026-12-23',
+    de: 'Das Kleingedruckte, kurz gesagt',
+    en: 'The small print, in short',
+    changes: [{ kind: 'better', for: 'guests', de: 'Über den Rechtstexten steht eine kurze Zusammenfassung, darunter jede frühere Fassung.', en: 'The legal texts start with a short summary and list every earlier version.' }],
+  },
+  {
+    version: '1.91.0',
+    date: '2026-12-21',
+    de: 'Events ohne eigenen Place',
+    en: 'Events without a Place of your own',
+    changes: [{ kind: 'new', for: 'places', de: 'Wer Events veranstaltet, trägt sie kostenlos ein, auch in einem Place, der jemand anderem gehört.', en: 'Organizers add their events free of charge, also at a Place that belongs to someone else.' }],
+  },
+  {
+    version: '1.88.0',
+    date: '2026-12-21',
+    de: 'Genauer sortiert',
+    en: 'Sorted more finely',
+    changes: [{ kind: 'better', for: 'guests', de: 'Kneipe, Imbiss, Theater, Museum oder Workshop haben jetzt eigene Kategorien. Beim Filtern reichen acht Gruppen.', en: 'Pubs, snack bars, theatre, museums and workshops have categories of their own. For filtering, eight groups are enough.' }],
+  },
+  {
+    version: '1.79.0',
+    date: '2026-12-21',
+    de: 'Ein Event, alle Termine',
+    en: 'One event, all its dates',
+    changes: [{ kind: 'better', for: 'guests', de: 'Läuft etwas an mehreren Tagen, steht es nur noch einmal in der Liste. Die weiteren Termine stehen gleich darunter.', en: 'Something on several days is in the list just once, with its other dates right below.' }],
+  },
+  {
+    version: '1.78.0',
+    date: '2026-12-20',
+    de: 'Das Kinoprogramm',
+    en: 'What’s on at the cinema',
+    changes: [{ kind: 'new', for: 'guests', de: 'Welche Filme laufen, wann und in welcher Fassung. Über die Uhrzeit stimmt ihr per Link ab.', en: 'Which films are on, when and in which version. You vote on the time by link.' }],
+  },
+  {
+    version: '1.60.0',
+    date: '2026-12-17',
+    de: 'Platz auf dem großen Bildschirm',
+    en: 'Room on the big screen',
+    changes: [{ kind: 'better', for: 'guests', de: 'Am Computer stehen Liste und Details nebeneinander.', en: 'On a computer, the list and the details stand side by side.' }],
+  },
+  {
+    version: '1.53.0',
+    date: '2026-12-15',
+    de: 'Ein Link für die Bio',
+    en: 'One link for the bio',
+    changes: [{ kind: 'new', for: 'places', de: 'Jeder Place hat eine eigene Seite unter mitda.de/@name: Programm, Deal, eigene Links und der Weg hin, in der eigenen Farbe.', en: 'Every Place has a page of its own at mitda.de/@name: programme, deal, own links and the way there, in its own colour.' }],
+  },
+  {
+    version: '1.51.0',
+    date: '2026-12-14',
+    de: 'Selbst einladen',
+    en: 'Invite people yourself',
+    changes: [{ kind: 'new', for: 'guests', de: 'Geburtstag, Kochabend, Fußball im Park: anlegen, Link schicken, fertig. Deine Adresse sieht nur, wer zugesagt hat.', en: 'A birthday, a cooking night, football in the park: set it up, send the link, done. Only people who said yes see your address.' }],
+  },
+  {
+    version: '1.48.0',
+    date: '2026-12-13',
+    de: 'Listen von der Redaktion',
+    en: 'Lists from the editors',
+    changes: [{ kind: 'new', for: 'guests', de: 'Von Hand zusammengestellte Listen, jede mit Namen, wer sie geschrieben hat.', en: 'Lists put together by hand, each with the name of who wrote it.' }],
+  },
+  {
+    version: '1.45.0',
+    date: '2026-12-07',
+    de: 'Entdecken, neu geordnet',
+    en: 'Discover, rearranged',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Reihen für Gruppen-Deals und alles, was heute nichts kostet.', en: 'Rows for group deals and for everything that is free today.' },
+      { kind: 'new', for: 'guests', de: '„Überrasch mich“ baut einen ganzen Abend, und mit „Das machen wir“ fragst du gleich deine Leute.', en: '“Surprise me” builds a whole evening, and “Let’s do this” asks your people right away.' },
+      { kind: 'better', for: 'guests', de: 'Ein Tipp auf die Karte zeigt erst eine Vorschau, bevor du den Place öffnest.', en: 'A tap on the map shows a preview before you open the Place.' },
+    ],
+  },
+];
+
+/** What /changelog shows, for everyone or for one kind of reader: a version with nothing for them is left out. */
+export function toldTo(reader: Reader | 'all'): Told[] {
+  return RELEASES.filter((r): r is Told => !('quiet' in r))
+    .map((r) => ({ ...r, changes: r.changes.filter((c) => reader === 'all' || c.for === reader) }))
+    .filter((r) => r.changes.length > 0);
+}

@@ -34,6 +34,8 @@ import { FORGET_AFTER } from './requests';
 import { requestApprovedMail, requestRejectedMail } from './lib/mail';
 import { mailTo } from './lib/send';
 import { sameName } from './lib/requests';
+import { isEmail } from './lib/loginCode';
+import { emailKey } from './lib/signIns';
 import { DAY } from './lib/time';
 import { claimKey, clearClaim } from './lib/inbox';
 import { post, threadFor, moveTo } from './lib/thread';
@@ -232,7 +234,7 @@ export const organizerText = (a: { name?: string; contactName?: string; contact?
 });
 
 /** A waiting join or claim request as the inbox shows it. `placesOf`: the city's places, read once per list. */
-export async function requestOut(get: Get, r: Doc<'requests'>, placesOf: (cityId: Id<'cities'>) => Promise<Doc<'places'>[]>) {
+export async function requestOut(ctx: QueryCtx, get: Get, r: Doc<'requests'>, placesOf: (cityId: Id<'cities'>) => Promise<Doc<'places'>[]>) {
   const claimed = await get(r.placeId);
   // The map pin starts at the claimed place, else where the picked address suggestion is, else the city centre.
   const at = claimed ?? (r.noPlace ? null : r.lat !== undefined && r.lng !== undefined ? r : await get(r.cityId));
@@ -244,6 +246,7 @@ export async function requestOut(get: Get, r: Doc<'requests'>, placesOf: (cityId
     userId: r.userId ?? null,
     userName: await nameOf(get, r.userId),
     email: r.email ?? null, // the public form's sender (no account yet)
+    unproven: r.userId ? await unprovenIn(ctx, r) : null, // the address an account typed and never proved: the invite goes there
     placeId: r.placeId ?? null,
     placeName: await nameOf(get, r.placeId),
     lat: at?.lat ?? null,
@@ -309,6 +312,18 @@ async function moveThread(ctx: MutationCtx, requestId: Id<'requests'>, organizer
   await moveTo(ctx, from, organizerId);
 }
 
+/**
+ * The first address a request names (its form's field, then its contact line) that its account has not proven by a
+ * sign-in, or null. Typed addresses are anyone's: the owner invite goes there instead of the role to the account.
+ */
+async function unprovenIn(ctx: QueryCtx, r: Doc<'requests'>) {
+  for (const email of [r.email ?? '', ...(r.contact.match(/[^\s@,;:<>()·]+@[^\s@,;:<>()·]+/g) ?? [])].filter(isEmail)) {
+    const rows = await ctx.db.query('signIns').withIndex('by_email', (q) => q.eq('emailKey', emailKey(email))).take(5);
+    if (!r.userId || !rows.some((s) => s.userId === r.userId)) return email;
+  }
+  return null;
+}
+
 export const approveRequest = mutation({
   // `placeId`: a join request for a place that is already listed (the inbox's `match`) takes that place over, as a claim would.
   // A join's pin: `lat`/`lng`, else the request's picked address, else the city centre. `publish`: the new place goes on the map now.
@@ -326,9 +341,11 @@ export const approveRequest = mutation({
     const request = await ctx.db.get(requestId);
     if (!request || request.status !== 'pending') throw new ConvexError('not pending');
     // No account: the public form's request; its owner comes through a mailed invite (below).
-    const requester = request.userId ? await ctx.db.get(request.userId) : null;
-    if (request.userId && !requester) throw new ConvexError('user gone');
-    if (!requester && !request.email) throw new ConvexError('no requester');
+    const sender = request.userId ? await ctx.db.get(request.userId) : null;
+    if (request.userId && !sender) throw new ConvexError('user gone');
+    const inviteTo = await unprovenIn(ctx, request);
+    const requester = inviteTo ? null : sender;
+    if (!requester && !inviteTo) throw new ConvexError('no requester');
     const kind = listed ? 'claim' : request.kind;
     const claimedId = listed ?? request.placeId;
     const now = Date.now();
@@ -439,6 +456,7 @@ export const approveRequest = mutation({
     }
     await ctx.db.patch(requestId, {
       status: 'approved',
+      ...(sender && inviteTo && { invited: true as const }),
       reviewedBy: user._id,
       reviewedAt: now,
       ...(listed && { placeId: listed }),
@@ -464,11 +482,11 @@ export const approveRequest = mutation({
         },
         organizerId,
       );
-    } else if (token && request.email) {
+    } else if (token && inviteTo) {
       const url = `${env.SITE_URL}/invite/${token}`;
       // No account yet: German (lib/mail.ts).
       const welcome = requestApprovedMail(request.venueName, url, 'de', !placeId);
-      await mailTo(ctx, request.email, welcome.subject, welcome.mail);
+      await mailTo(ctx, inviteTo, welcome.subject, welcome.mail);
     }
     return { organizerId, placeId, published };
   },

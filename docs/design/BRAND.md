@@ -230,6 +230,17 @@ Owner decision: **sign-in (`/welcome`) and setup (`/setup`) are the one exceptio
 - The **nudge** after a vote, a deal or a saved plan stays a native sheet with brand content inside, not a poster.
 - After setup the app speaks first-name: "Heute Abend, Lena.", "Lena ist mitda." on the account tab.
 
+## For others
+
+What the press and partner Places are told, on `/press` (owner, 2026-12-25; [SITE.md](../tech/SITE.md#press)). Change it here and there together.
+
+- **Logo:** the version that fits the ground; ink on light, flamingo on dark, black or white (the hand in the same colour) for one-colour print and on foreign colours. On a photo only on a calm spot.
+- **Room:** the hand's height on every side (10.4 % of the wordmark's width).
+- **Smallest:** wordmark 72 px / 20 mm wide, below that the hand alone, down to 20 px / 6 mm. The px were looked at on screen, the mm never printed.
+- **Name:** lowercase, one word, no genitive s ("die Karte von mitda").
+- **Without asking:** coverage; partner Places on menu, website and in stories, and "Bist du mitda?" on their board. **Not without asking:** advertising, anything sold, anything that looks like a partnership.
+- No ® and no word of a protected trademark until the search is done.
+
 ## Open
 
 - Logo: accepted for now, may still be refined ([logo/README.md](logo/README.md)). App icon, splash, favicon and in-app marks are rendered from `final/` by `scripts/brand-assets.mjs`; rerun it after a logo change.

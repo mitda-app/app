@@ -2,7 +2,7 @@
 // Tests: node --test convex/lib/googleToken.test.ts
 import { verifyToken } from './appleToken.ts';
 
-export type GoogleClaims = { sub: string; nonce: string; email?: string; email_verified?: boolean; name?: string };
+export type GoogleClaims = { sub: string; nonce: string; email?: string; email_verified?: boolean; name?: string; hd?: string };
 
 // Google signs with either spelling.
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
@@ -24,4 +24,5 @@ export const googleProfile = (claims: GoogleClaims) => ({
   email: typeof claims.email === 'string' ? claims.email : undefined,
   emailVerified: claims.email_verified === true,
   name: typeof claims.name === 'string' ? claims.name : undefined,
+  hostedDomain: typeof claims.hd === 'string' ? claims.hd : undefined,
 });

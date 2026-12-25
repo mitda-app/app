@@ -42,7 +42,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
   const learned = await tasteFor(ctx, userId);
   const item = (x: { eventId?: string; placeId?: string }) => (x.eventId ? named('events', x.eventId) : named('places', x.placeId));
   const all = <T>(rows: T[], out: (row: T) => Promise<Record<string, unknown>> | Record<string, unknown>) => Promise.all(rows.map(out));
-  const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks' | 'signIns' | 'messages'>(table: T, n: number) =>
+  const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks' | 'crewAsks' | 'signIns' | 'messages'>(table: T, n: number) =>
     // Each of these has a `by_user` index that starts with the user.
     (ctx.db.query(table) as any).withIndex('by_user', (q: any) => q.eq('userId', userId)).order('desc').take(n) as Promise<Doc<T>[]>;
 
@@ -154,6 +154,11 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
       Antwort: r.answer,
       Einladung: (await ctx.db.get(r.gatheringId))?.title,
     })),
+    // Verlosungen (convex/giveaways.ts): kept until 30 days after the event.
+    Verlosungen: await all(await ctx.db.query('giveawayMembers').withIndex('by_user', (q) => q.eq('userId', userId)).order('desc').take(500), async (m) => {
+      const [g, entry] = await Promise.all([ctx.db.get(m.giveawayId), ctx.db.get(m.entryId)]);
+      return { 'Mitgemacht am': iso(m._creationTime), Was: g && `${g.count} ${g.prize}`, Event: g && (await named('events', g.eventId)), Gezogen: !!entry && entry.state !== 'in', Zugesagt: m.answer, 'Am Einlass': iso(m.arrivedAt) };
+    }),
     'Heimweg begleiten': await all(await ctx.db.query('homeReminders').withIndex('by_user', (q) => q.eq('userId', userId)).take(20), (r) => ({ Für: r.title, Ab: iso(r.at ?? r.after), 'Zuhause (gerundet)': r.home })),
     'Gespeicherte Abende': await all(evenings, async (e) => ({
       'Erstellt am': iso(e._creationTime),
@@ -162,7 +167,10 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
     })),
     'Folge ich': await all(follows, async (f) => ({ Seit: iso(f._creationTime), Wem: await (f.placeId ? named('places', f.placeId) : named('organizers', f.organizerId)) })),
     Crew: {
-      'Per Link verbunden mit': await all(crewLinks, async (c) => ({ Seit: iso(c._creationTime), Vorname: await named('users', c.mateId) })),
+      'Verbunden mit': await all(crewLinks, async (c) => ({ Seit: iso(c._creationTime), Vorname: await named('users', c.mateId) })),
+      // A no from the other side is theirs, not in here: the app never shows it either.
+      'Von mir gefragt oder ausgeblendet': await all(await by('crewAsks', 500), async (c) => ({ Am: iso(c._creationTime), Vorname: await named('users', c.mateId), Was: c.state === 'hidden' ? 'ausgeblendet' : 'gefragt' })),
+      'Hat mich gefragt': await all(await ctx.db.query('crewAsks').withIndex('by_mate', (q) => q.eq('mateId', userId)).filter((q) => q.neq(q.field('state'), 'hidden')).take(500), async (c) => ({ Am: iso(c._creationTime), Vorname: await named('users', c.userId), 'Meine Antwort': c.state === 'no' ? 'nein' : 'offen' })),
       'Heute unterwegs': await all(crewOut, async (o) => ({ Nacht: o.day, Wo: await named('events', o.eventId), 'Dabei aus der Crew': o.joined.length })),
       'Bin daheim': crewHome.map((h) => ({ Nacht: h.day, Um: iso(h.at) })),
     },

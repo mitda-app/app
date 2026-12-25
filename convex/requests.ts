@@ -10,6 +10,7 @@ import { cityBySlug, requireCity } from './lib/city';
 import { isDisposable } from './lib/disposable';
 import { env } from './lib/env';
 import { isEmail, normalEmail } from './lib/loginCode';
+import { hasLink } from './lib/description';
 import { imageFor } from './lib/images';
 import { checkCoords, text } from './lib/manage';
 import { placeGaps } from './lib/placeGaps';
@@ -94,6 +95,7 @@ export const submitJoin = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    await hit(ctx, `join:${user._id}`, 20, DAY); // taking one back and sending it again must not be free
     const fields = {
       venueName: text(args.venueName, 2, 80, 'bad venue name'),
       address: text(args.address, 5, 200, 'bad address'),
@@ -144,8 +146,8 @@ export const apply = mutation({
     if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
     await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields });
     // Signed in: the account's language. Else German (the form's address has no account).
-    const receipt = requestReceivedMail(fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
-    await mailTo(ctx, email, receipt.subject, receipt.mail);
+    const receipt = requestReceivedMail(hasLink(fields.venueName) ? '' : fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
+    await mailTo(ctx, email, receipt.subject, receipt.mail, 2000, { standIn: true });
     return 'sent';
   },
 });
@@ -165,6 +167,7 @@ export const submitClaim = mutation({
   args: { placeId: v.string(), contactName: v.string(), contact: v.string(), message: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    await hit(ctx, `join:${user._id}`, 20, DAY);
     const fields = contactFields(args);
     const placeId = ctx.db.normalizeId('places', args.placeId);
     const place = placeId ? await ctx.db.get(placeId) : null;
@@ -281,6 +284,7 @@ export const mine = query({
       noPlace: r.noPlace ?? false,
       status: r.status,
       rejectReason: r.rejectReason ?? null,
+      invited: r.invited ?? false, // approved: the invite is in the mailbox it named
       category: r.category ?? null,
       reviewedAt: r.reviewedAt ?? null,
       // The sender's own words, so a waiting request can be changed.
@@ -400,8 +404,8 @@ async function lead(ctx: MutationCtx, cityId: Id<'cities'>, email: string, { nam
   if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
   const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId, status: 'pending', contactName: name, contact: phone ? `${email} · ${phone}` : email });
   // Not `named`: the stored name is only the address's first half, so the mail names nothing.
-  const receipt = requestReceivedMail(named ? fields.venueName : '', env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
-  await mailTo(ctx, email, receipt.subject, receipt.mail);
+  const receipt = requestReceivedMail(named && !hasLink(fields.venueName) ? fields.venueName : '', env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
+  await mailTo(ctx, email, receipt.subject, receipt.mail, 2000, { standIn: true });
   return id;
 }
 

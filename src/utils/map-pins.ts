@@ -1,12 +1,14 @@
 import type { api } from '@convex/_generated/api';
 import type { FunctionReturnType } from 'convex/server';
 
+import type { EventGiveaway } from '@/utils/giveaway';
 import type { LatLng } from '@/utils/near';
 
 type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
 /**
  * `categories`: of the place's first entry in the list; they give the pin its colour (`categoryColor`).
  * `radiusM`: a big site (festival ground): the map draws its area under the pin.
+ * `giveaway`: the open Verlosung of one of its events that day, the one drawn first: the pin is the ticket.
  * `quiet`: a Place with nothing on that day: a small dot in the map's own grey. `closed`: closed right now, drawn dimmed.
  */
 export type Pin = {
@@ -18,9 +20,12 @@ export type Pin = {
   count: number;
   deal: boolean;
   categories: readonly string[];
+  giveaway?: PinGiveaway;
   quiet?: boolean;
   closed?: boolean;
 };
+
+export type PinGiveaway = EventGiveaway & { eventId: string };
 
 /** Chemnitz's centre: only where a map opens while the regions are still loading. */
 export const FALLBACK_CENTER = { lat: 50.8322, lng: 12.9252 };
@@ -32,13 +37,14 @@ const fromCentre = (p: Pin, c: LatLng) => Math.hypot((p.lng - c.lng) * Math.cos(
 export const centreOut = (pins: Pin[], centre: LatLng) => [...pins].sort((a, b) => fromCentre(a, centre) - fromCentre(b, centre));
 
 /** One pin per place, counting its events. Events without a place can't be placed on the map. */
-export function pinsOf(items: { place: FeedItem['place']; deal: unknown; categories: readonly string[] }[]): Pin[] {
+export function pinsOf(items: { place: FeedItem['place']; deal: unknown; categories: readonly string[]; giveaway?: PinGiveaway | null }[]): Pin[] {
   const pins = new Map<string, Pin>();
-  for (const { place, deal, categories } of items) {
+  for (const { place, deal, categories, giveaway } of items) {
     if (!place) continue;
     const pin = pins.get(place._id) ?? { id: place._id, name: place.name, lat: place.lat, lng: place.lng, radiusM: place.radiusM, count: 0, deal: false, categories };
     pin.count++;
     pin.deal ||= !!deal;
+    if (giveaway && !(pin.giveaway && pin.giveaway.drawAt <= giveaway.drawAt)) pin.giveaway = giveaway;
     pins.set(place._id, pin);
   }
   return [...pins.values()];

@@ -2,6 +2,7 @@
 import { ConvexError } from 'convex/values';
 
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
+import { badAlcoholWords } from './alcohol.ts';
 import { checkDescription } from './description.ts';
 import type { Slot } from './program.ts';
 import { DAY, endOf, isHHMM } from './time.ts';
@@ -234,6 +235,7 @@ export function checkDeal(d: DealInput) {
   if (d.ageMin !== undefined && d.ageMin !== 16 && d.ageMin !== 18) throw new ConvexError('bad age');
   const titleAlcoholFree = d.titleAlcoholFree?.trim() ? text(d.titleAlcoholFree, 2, 80, 'bad alcohol-free') : undefined;
   if (titleAlcoholFree && d.ageMin === undefined) throw new ConvexError('bad alcohol-free');
+  if (d.ageMin !== undefined && badAlcoholWords([d.title, description, ...d.tiers.map((t) => t.perk)].join(' | '))) throw new ConvexError('bad alcohol words');
   if (d.tiers.length < 1 || d.tiers.length > 6) throw new ConvexError('bad tiers');
   const tiers = d.tiers
     .map((t) => {

@@ -8,6 +8,7 @@ import type { Id } from './_generated/dataModel';
 import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
 import { ask } from './ai';
 import { gateManager, membershipOf, optionalUser, roleCovers } from './lib/access';
+import { dealAgeMin } from './lib/age';
 import { dealAt, publicDeal } from './lib/deals';
 import { imageFor } from './lib/images';
 import { note } from './lib/note';
@@ -33,7 +34,8 @@ async function load(ctx: QueryCtx, eventId: string) {
   const own = place?.organizerId === event.organizerId ? place : null; // another Place's words are never told
   const at = place ? await dealAt(ctx, place._id, event.startsAt, CITY_TZ) : null;
   const deal = at && !at.brand ? publicDeal(at).tiers[0] : undefined;
-  return { ...access, event, place, own, deal: deal ? { minGroupSize: deal.minGroupSize, perk: deal.perk } : null };
+  const ageMin = at ? dealAgeMin(at) : undefined; // a post is for everyone: alcohol says its age (docs/tech/AGE.md)
+  return { ...access, event, place, own, deal: deal ? { minGroupSize: deal.minGroupSize, perk: ageMin === undefined ? deal.perk : `${deal.perk} (ab ${ageMin})` } : null };
 }
 
 const rowOf = (ctx: QueryCtx, eventId: Id<'events'>) =>

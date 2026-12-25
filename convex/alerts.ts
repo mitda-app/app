@@ -15,6 +15,7 @@ import {
   hoppers,
   HOP_MS,
   LOCATION_MS,
+  mailBudget,
   sharedDevice,
   spike,
   SPIKE_MIN,
@@ -22,6 +23,7 @@ import {
 } from './lib/alerts';
 import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
+import { MAIL_DAY, MAIL_KEPT, mailDayKey } from './lib/send';
 import { DAY, HOUR } from './lib/time';
 
 const WEEK = 7 * DAY;
@@ -101,6 +103,12 @@ export const check = internalMutation({
       .withIndex('by_window', (q) => q.gt('windowStart', now - HOUR))
       .take(CAP);
     alerts.push(...atLimit(limits, now));
+
+    const mails = await ctx.db
+      .query('rateLimits')
+      .withIndex('by_key', (q) => q.eq('key', mailDayKey(now)))
+      .unique();
+    alerts.push(...mailBudget(mails?.count ?? 0, MAIL_DAY - MAIL_KEPT, MAIL_DAY));
 
     const fresh6h: Alert[] = [];
     for (const a of alerts) if (await tryHit(ctx, 'alert:' + a.key, 1, DEDUPE_MS)) fresh6h.push(a);

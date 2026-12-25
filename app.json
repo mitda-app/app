@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.106.0",
+    "version": "1.112.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -117,6 +117,11 @@
               "scheme": "https",
               "host": "mitda.de",
               "pathPrefix": "/c/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/giveaway/"
             },
             {
               "scheme": "https",

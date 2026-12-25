@@ -107,7 +107,7 @@ export function RedeemSheet() {
       status={error ? { text: error, error: true } : { text: tier ? undefined : t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 }) }}
       actions={<Button label={t('redeem.action')} icon="deal" disabled={!tier} busy={busy} onPress={go} />}
       footnote={[t('redeem.hold'), offer.terms.join(' · '), offer.finePrint].filter(Boolean).join('\n')}>
-      <DealTiers tiers={offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} cheer={cheer} look={offer.brand} />
+      <DealTiers tiers={offer.ad ? offer.tiers.map((x) => ({ ...x, pill: t('campaign.guest.ad') })) : offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} cheer={cheer} look={offer.brand} />
       <Section>
         <ListRow
           title={t('redeem.group')}

@@ -260,7 +260,7 @@ export const forEvent = query({
     // An event with an age limit the viewer doesn't meet offers them no round to ask (`join` refuses it).
     const fits = !!event && fitsAge(event, age);
 
-    // crewOf reads the viewer's plans and votes: only when there is a round of their pool to badge or hide.
+    // crewOf reads every crew member: only when there is a round of their pool to badge or hide.
     const crew = rows.some((r) => r.round.adult === isAdult(age)) ? await crewIds(ctx, me) : new Set<string>();
     const user = usersOf(ctx);
     const name = async (m: Doc<'roundMembers'>) => firstName((await user(m.userId))?.name);

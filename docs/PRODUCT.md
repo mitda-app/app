@@ -85,7 +85,7 @@ Low numbers ("2 votes", "1 comment") make the app look dead. Rules:
 
 **P3 (getting home) is the first post-MVP feature**, or part of the MVP if transit data turns out easy to get.
 
-**Non-goals for MVP:** comments, ticket sales, paid visibility, launching a second region (the app supports it: §14 Regions), in-app chat, public profiles and followers between people, ML recommendations, user subscriptions (never). (The crew of §7.2 is not a friend graph: nobody adds anybody, and nothing but removals is stored.)
+**Non-goals for MVP:** comments, ticket sales, paid visibility, launching a second region (the app supports it: §14 Regions), in-app chat, public profiles and followers between people, ML recommendations, user subscriptions (never). (The crew of §7.2 is not a friend graph: nobody is in it without a yes, and only people you voted or went out with can be asked.)
 
 ## 7. Feature ideas — status after owner review (2026-11-25)
 
@@ -115,6 +115,7 @@ Low numbers ("2 votes", "1 comment") make the app look dead. Rules:
 | **Konto rework: "Dein Revier"** | ✅ Approved and v1 built 2026-12-10 (1.47) | Konto shows where you have been: the places with the last event you were at there, your nights out and group deals, private and from the "Wie war's?" answers ([tech/VISITS.md](tech/VISITS.md)). The name carries no city, so it holds for the towns around and for later regions. Einstellungen is gone: four doors with their state (Für dich, Mitteilungen, App, Konto & Daten), sign-out and delete behind the last. One question at a time instead of "Nicht angegeben" rows; feedback is a sheet in the app. Mock-ups: `docs/design/mockups/konto-rework.html`. |
 | **The Place's link** | ✅ Approved and v1 built 2026-12-14 (1.50) | A Place's own page at `mitda.de/@name` for its bio: its brand and colour in front, what is on, the deal, its links. Only this Place on it, mitda as the signature. Design: [tech/PLACE_LINK.md](tech/PLACE_LINK.md), mock-ups `docs/design/mockups/place-link.html`. |
 | **Everyday helpers for Places and us** | ✅ Approved and v1 built 2026-12-24 (1.102) | Places: "Heute zu" or longer tonight from the tab Heute, "Ausverkauft" and "Nur Abendkasse", publish later ([tech/MANAGE.md](tech/MANAGE.md)). Us: a push when a background job stands still, the backend's errors in GlitchTip ([tech/ERRORS.md](tech/ERRORS.md)), what people search for and don't find ([tech/RANKING.md](tech/RANKING.md)), approving several at once ([tech/ADMIN.md](tech/ADMIN.md)). |
+| **Verlosungen** | ✅ Approved 2026-12-25, v1 built (1.109), off until the legal check | A Place gives away tickets, goodies or something money can't buy for an event. People enter alone or as a group by link, with the same chance either way; a group wins together. Winners say yes or the next one moves up; the Place can give everyone else a small extra. mitda draws. Design: [tech/GIVEAWAYS.md](tech/GIVEAWAYS.md), mock-up `docs/design/mockups/giveaways.html`. |
 | **Venue Geheimwort** | 💡 Noted 2026-12-09, not building yet | A venue sets a password; saying it to the staff gets a secret extra. A B2B feature (P1, P5) that spreads by word of mouth. |
 | ~~Stammtisch mode~~ | ❌ Rejected | The owner doesn't expect it to work. |
 
@@ -138,7 +139,7 @@ Owner decision 2026-11-26. Six features, each useful to one person on day one an
 |---|---|
 | **Auch solo** | Badge and filter for things you can go to alone. Needs no other users. |
 | **Offene Runde** | A group at an event takes people in ("Wir sind 3, noch 2 Plätze"). Since 2026-11-30 Pläne lists the rounds in town that still have a seat. The group deal is the hook: "Noch 2 bis zur Freirunde". **Under-18s only meet under-18s, adults only adults.** No chat; the host answers each request. Since 2026-11-29 (round v2): its own page with who comes (preset tags), where and when to meet (spot, time, a sign), preset quick messages on the night ("Bin da", "10 Min später") and a live surface on the lock screen. |
-| **Crew** | The people you plan with, found by themselves from vote links, and since 2026-11-29 from rounds: two people who both say "Gerne wieder" the morning after are crew. Since 2026-11-30 also by a crew link or QR code that the other person accepts. No search, no friend requests. The crew's home is a group in Pläne: "Ich bin heute unterwegs" / "Bin dabei", the crew's plans of the week, and crew-only rounds. |
+| **Crew** | The people you plan with. Since 2026-12-25 both have to say yes: after voting on the same plan one asks the other. Since 2026-11-29 also from rounds: two people who both say "Gerne wieder" the morning after are crew. Since 2026-11-30 also by a crew link or QR code that the other person accepts. No search; only someone you planned with can ask. The crew's home is a group in Pläne: "Ich bin heute unterwegs" / "Bin dabei", the crew's plans of the week, and crew-only rounds. |
 | **Friend signals** | "Lena und Max haben’s auf dem Schirm" on cards, from the crew's saves and votes. Can be switched off. |
 | **Folgen** | Follow a place; one push per new event and deal there. |
 | **Listen** | Save events and places; share a list by link, readable without an account. |

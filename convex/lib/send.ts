@@ -63,6 +63,12 @@ export const MAIL_KEPT = 40;
 /** The counter of a UTC day's mails (`rateLimits`). */
 export const mailDayKey = (now: number) => `mailOut:${new Date(now).toISOString().slice(0, 10)}`;
 
+/** Whether a `standIn` mail still goes out today: for a form whose answer promises one. */
+export async function mailShareLeft(ctx: MutationCtx) {
+  const day = await ctx.db.query('rateLimits').withIndex('by_key', (q) => q.eq('key', mailDayKey(Date.now()))).unique();
+  return (day?.count ?? 0) < MAIL_DAY - MAIL_KEPT;
+}
+
 /**
  * One branded mail, delivered after the mutation commits (counted by email.out, retried by email.deliver). No key set
  * (dev): nothing is sent. `standIn`: the mail only stands in for a push (a venue's activity, a moved event, a first

@@ -41,7 +41,9 @@ if (opt.rollback) {
 if (!opt.message) fail('--message "what changed"');
 
 // Same env as the build, so app.config.js gives the same config and the fingerprint matches (UPDATE_CHANNEL is part of it).
-const env = { ...process.env, UPDATE_CHANNEL: opt.channel };
+// Without the admin key: the bundler runs code of many packages.
+const { CONVEX_SELF_HOSTED_ADMIN_KEY: _key, ...rest } = process.env;
+const env = { ...rest, UPDATE_CHANNEL: opt.channel };
 const npx = (...args) => execFileSync('npx', args, { env, encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'inherit'] });
 
 const out = mkdtempSync(join(tmpdir(), 'update-'));

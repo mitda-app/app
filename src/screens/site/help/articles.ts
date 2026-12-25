@@ -260,12 +260,12 @@ export const HELP: readonly HelpArticle[] = [
     de: {
       title: 'Warum fragt mitda nach meinem Alter?',
       short: 'Weil manche Deals Alkohol enthalten. mitda fragt erst, wenn du so einen Deal ansiehst, und nur nach Monat und Jahr.',
-      notes: ['Bist du zu jung, siehst du die alkoholfreie Variante, wenn der Place eine anbietet.', 'Auch offene Runden fragen danach: Unter 18 und ab 18 bleiben dort unter sich.', 'Dein Alter steht unter *Konto*, *Für dich*, *Alter*. Mit einem Konto kannst du danach nicht mehr zwischen unter 18 und ab 18 wechseln. Vertippt? Schreib uns.', 'Den Ausweis kann das Personal trotzdem sehen wollen.'],
+      notes: ['Auf der Karte steht schon, ab wann ein Deal gilt.', 'Bist du zu jung, siehst du die alkoholfreie Variante, wenn der Place eine anbietet.', 'Auch offene Runden fragen danach: Unter 18 und ab 18 bleiben dort unter sich.', 'Dein Alter steht unter *Konto*, *Für dich*, *Alter*. Mit einem Konto kannst du danach nicht mehr zwischen unter 18 und ab 18 wechseln. Vertippt? Schreib uns.', 'Den Ausweis kann das Personal trotzdem sehen wollen.'],
     },
     en: {
       title: 'Why does mitda ask for my age?',
       short: 'Because some deals include alcohol. mitda only asks when you look at one, and only for month and year.',
-      notes: ['If you’re too young, you see the alcohol-free version when the Place offers one.', 'Open rounds ask as well: under 18 and 18+ stay among themselves there.', 'Your age is under *Account*, *For you*, *Age*. With an account you can’t switch between under 18 and 18+ afterwards. Mistyped? Write to us.', 'The staff may still ask for your ID.'],
+      notes: ['The card already says from what age a deal is.', 'If you’re too young, you see the alcohol-free version when the Place offers one.', 'Open rounds ask as well: under 18 and 18+ stay among themselves there.', 'Your age is under *Account*, *For you*, *Age*. With an account you can’t switch between under 18 and 18+ afterwards. Mistyped? Write to us.', 'The staff may still ask for your ID.'],
     },
   },
 
@@ -312,15 +312,15 @@ export const HELP: readonly HelpArticle[] = [
     app: '/crew',
     de: {
       title: 'Was ist meine Crew, und wer kommt da rein?',
-      short: 'Die Leute, mit denen du wirklich losziehst. Suchen oder Anfragen gibt es nicht.',
-      steps: ['Stimmt ihr mit Konto über dieselben Pläne ab, findet sich die Crew von selbst.', 'Schneller geht’s mit *Jemanden dazuholen* unter *Pläne*, *Deine Crew*: QR-Code zeigen oder Link schicken.', 'Die andere Person tippt auf *Bin dabei*.'],
-      notes: ['*Ich bin heute unterwegs* sagt deiner Crew Bescheid, dass du draußen bist.', '*Bin daheim* sagt denen Bescheid, mit denen du unterwegs warst.', '*Entfernen* gilt für euch beide und für immer.', 'Ob deine Crew sieht, was du merkst, stellst du unter *Konto*, *Für dich* ein.'],
+      short: 'Die Leute, mit denen du wirklich losziehst. Rein kommt nur, wer Ja sagt.',
+      steps: ['Habt ihr mit Konto über denselben Plan abgestimmt, tipp unter *Pläne*, *Deine Crew* auf *Fragen*. Crew seid ihr, sobald die andere Person Ja sagt.', 'Schneller geht’s dort mit *Jemanden dazuholen*: QR-Code zeigen oder Link schicken.', 'Die andere Person tippt auf *Bin dabei*.'],
+      notes: ['Jemand fehlt unter *Mitgestimmt*? Unter 18 und ab 18 schlagen wir euch nicht gegenseitig vor. Mit QR-Code oder Link geht es trotzdem.', '*Ich bin heute unterwegs* sagt deiner Crew Bescheid, dass du draußen bist.', '*Bin daheim* sagt denen Bescheid, mit denen du unterwegs warst.', '*Entfernen* gilt für euch beide und für immer.', 'Ob deine Crew sieht, was du merkst, stellst du unter *Konto*, *Für dich* ein.'],
     },
     en: {
       title: 'What is my crew, and who gets in?',
-      short: 'The people you actually go out with. There’s no searching and no friend requests.',
-      steps: ['If you vote on the same plans with an account, the crew finds itself.', 'It’s quicker with *Bring someone in* under *Plans*, *Your crew*: show the QR code or send the link.', 'The other person taps *I’m in*.'],
-      notes: ['*I’m out tonight* tells your crew that you’re out.', '*I’m home* tells the people you were out with.', '*Remove* counts for both of you, for good.', 'Whether your crew sees what you save is set under *Account*, *For you*.'],
+      short: 'The people you actually go out with. Nobody gets in without a yes.',
+      steps: ['If you both voted on the same plan with an account, tap *Ask* under *Plans*, *Your crew*. You’re crew once the other person says yes.', 'It’s quicker with *Bring someone in* there: show the QR code or send the link.', 'The other person taps *I’m in*.'],
+      notes: ['Someone missing under *Voted together*? We don’t suggest under-18s and adults to each other. The QR code or link still works.', '*I’m out tonight* tells your crew that you’re out.', '*I’m home* tells the people you were out with.', '*Remove* counts for both of you, for good.', 'Whether your crew sees what you save is set under *Account*, *For you*.'],
     },
   },
   {

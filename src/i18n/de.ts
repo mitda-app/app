@@ -25,6 +25,7 @@ import { de as partners } from './partners';
 import { de as site } from './site';
 import { de as social } from './social';
 import { de as gather } from './gather';
+import { de as giveaway } from './giveaway';
 import { de as tips } from './tips';
 import { de as placeLink } from './place-link';
 import { de as tonight } from './tonight';
@@ -363,7 +364,10 @@ export const de = {
     daily: 'täglich',
     valid: 'Gültig: %{days}',
     validTime: 'Gültig: %{days}, %{from}–%{to}',
-    ageMin: 'ab %{age}',
+    ageMin: 'ab %{age}', // a hard space: "ab" and its number stay on one line
+    // An alcohol deal to someone whose age is unknown: the pill says who it is for, the line what the others get.
+    agePill: 'Ab %{age}',
+    ageElse: 'sonst %{perk}',
     show: 'Deal ansehen',
     alcoholFree: 'Für dich ohne Promille.',
     howTo: 'Sichern geht überall. Aktiviert wird vor Ort, vor dem Personal.',
@@ -617,6 +621,7 @@ export const de = {
     disagree: 'Nicht einverstanden?',
     write: 'Schreib uns.',
     gone: 'Diese Fassung gibt es nicht',
+    notYet: 'Der Text kommt noch.',
     toNewest: 'Zur neuesten Fassung',
     germanOnly: 'Der deutsche Text ist verbindlich.',
     footer: '%{privacy} · %{terms}',
@@ -646,6 +651,7 @@ export const de = {
     privacy: 'Datenschutz',
     terms: 'Nutzungsbedingungen',
     partners: 'Partnerbedingungen',
+    giveaways: 'Verlosungen',
     ai: 'KI bei mitda',
     credits: 'Danke',
     contact: 'Kontakt',
@@ -713,6 +719,7 @@ export const de = {
     },
     less: less.nudge,
     visit: visits.nudge,
+    giveaway: giveaway.nudge,
     // "Selbst was starten", tapped without an account.
     gather: { title: 'Lad deine Leute ein.', body: 'Mit Konto siehst du, wer zusagt, und deine Einladung bleibt, auf jedem Handy.' },
   },
@@ -998,6 +1005,8 @@ export const de = {
   tips,
   // Einladungen (docs/tech/INVITATIONS.md): ./gather.ts
   gather,
+  // Verlosungen for guests: ./giveaway.ts
+  giveaway,
   // Live Activity / Android Live Update for the way home: ./live.ts. Way home in plans and Überrasch mich: ./evening.ts
   live,
   evening,

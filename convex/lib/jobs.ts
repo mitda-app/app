@@ -6,6 +6,8 @@ import { DAY, HOUR, MIN } from './time.ts';
 export const JOBS = {
   'delete old plans': { every: DAY, label: 'Alte Abstimmungen löschen' },
   'delete old invitations': { every: DAY, label: 'Alte Einladungen löschen' },
+  'draw giveaways': { every: MIN, label: 'Verlosungen ziehen' },
+  'delete old giveaways': { every: DAY, label: 'Alte Verlosungen löschen' },
   retention: { every: DAY, label: 'Löschfristen einhalten' },
   'delete expired deal claims': { every: DAY, label: 'Abgelaufene Deal-Codes löschen' },
   'end deals past their last date': { every: DAY, label: 'Abgelaufene Deals beenden' },

@@ -1,5 +1,5 @@
 import type { FunctionReturnType } from 'convex/server';
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 // design-ok: SymbolView for a symbol effect, which Icon does not have; names still come from `icons`
 import { SymbolView } from 'expo-symbols';
 import { memo, useState } from 'react';
@@ -12,7 +12,7 @@ import type { Reason } from '@convex/lib/rank';
 import { endingSoon } from '@convex/lib/span';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
-import { CardFrame, DealHem, DealLine, EventMeta, stubLine, stubOf, useLargeText, type Teaser } from '@/components/card-frame';
+import { CardFrame, DealHem, DealLine, EventMeta, GiveawayHem, GiveawayLine, stubLine, stubOf, useLargeText, type GiveawayWords, type Teaser } from '@/components/card-frame';
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
 import { crewLine, CrewSignal } from '@/components/crew-signal';
 import { hoursLabel } from '@/components/hours';
@@ -23,6 +23,7 @@ import { RailCard } from '@/components/rail-card';
 import { Skeleton } from '@/components/skeleton';
 import { SwipeAction } from '@/components/swipe-action';
 import { TipSpot } from '@/components/tip';
+import { useOpenGiveaway } from '@/hooks/use-giveaway';
 import { useNearText } from '@/hooks/use-near';
 import { useNow } from '@/hooks/use-now';
 import { useShareLink } from '@/hooks/use-share-link';
@@ -34,6 +35,7 @@ import { t } from '@/i18n';
 import { addToPlan, tapOf } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
+import { ageNote } from '@/utils/deal-note';
 import { alsoLine, formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
 import { useInPlan, type PlanFace } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
@@ -53,11 +55,16 @@ export const inRail = (x: FeedItem, now: number) => !everyDay(x) || endingSoon(x
 
 /**
  * The teaser this viewer gets (docs/tech/AGE.md): the deal, its alcohol-free variant when too young, or none.
- * The perk is worded as everywhere (`perkText`).
+ * The perk is worded as everywhere (`perkText`). Unknown age: the deal with who it is for (`ageNote`). A brand's round
+ * wears the brand's look only for who may have it; its alcohol-free side is plum and says who pays.
  */
 export const teaserFor = (deal: FeedItem['deal'], age: number | undefined): Teaser => {
-  const tier = deal ? dealFor(deal, age)?.deal.firstTier : null;
-  return tier ? { firstTier: { ...tier, perk: perkText(tier.perk) }, brand: deal?.brand } : null;
+  const mine = deal && dealFor(deal, age);
+  const tier = mine?.deal.firstTier;
+  if (!mine || !tier) return null;
+  const full = mine.kind === 'full';
+  const extra = deal.brand ? { pill: t('campaign.guest.ad'), note: t('campaign.guest.by', { brand: deal.brand.name }) } : full ? ageNote(deal.ageMin, deal.alcoholFree?.firstTier?.perk, age) : {};
+  return { firstTier: { ...tier, perk: perkText(tier.perk), ...extra }, brand: full ? deal.brand : null };
 };
 
 /** "Regen erwartet" / "Perfektes Wetter" on outdoor cards (docs/tech/WEATHER.md). */
@@ -230,7 +237,24 @@ function PlanToggle({ item }: { item: FeedItem | FeedPlace }) {
  * Event card. The + puts it in the plan tray. iOS: long-press peeks the detail with quick actions.
  * `age` is the viewer's: an event outside it is greyed (the age badge says why) and still opens.
  */
-export const EventCard = memo(function EventCard({ item, age, signal, reason }: { item: FeedItem; age: number | undefined; signal?: string[]; reason?: string }) {
+export const EventCard = memo(function EventCard({
+  item,
+  age,
+  signal,
+  reason,
+  giveaway,
+  href,
+}: {
+  item: FeedItem;
+  age: number | undefined;
+  signal?: string[];
+  reason?: string;
+  /** The hem's words where the viewer is in the event's giveaway; default what is to win while it is open. */
+  giveaway?: GiveawayWords;
+  /** Where the card leads instead of the event's page (an entry of a giveaway on Pläne). */
+  href?: Href;
+}) {
+  const open = useOpenGiveaway(item);
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
   const price = formatPrice(item);
@@ -245,7 +269,7 @@ export const EventCard = memo(function EventCard({ item, age, signal, reason }: 
 
   return (
     <>
-      <Link href={eventHref(item._id)} asChild>
+      <Link href={href ?? eventHref(item._id)} asChild>
         <Link.Trigger>
           <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, signal)}>
             <CardFrame
@@ -261,6 +285,7 @@ export const EventCard = memo(function EventCard({ item, age, signal, reason }: 
               categories={item.categories}
               deal={teaserFor(item.deal, age)}
               dealState={dealState}
+              giveaway={giveaway ?? open}
               signal={signal}
               reason={live ?? reason ?? proofText(item.proof)}
               meta={<EventMeta time={stub.time} where={[stub.day, item.place?.name, item.place?.town, near].filter(Boolean).join(' · ')} />}
@@ -403,6 +428,8 @@ export const PickCard = memo(function PickCard({
   const live = useLiveLabel(item);
   const reason = live ?? reasonText(why) ?? proofText(item.proof);
   // "Tipp der Redaktion" is followed by the tip itself (docs/tech/GUIDES.md), unless a live label took the reason's line.
+  const teaser = teaserFor(item.deal, age);
+  const giveaway = useOpenGiveaway(event);
   const quote = !live && why?.kind === 'tier' && item.tip ? t('guides.quote', { tip: item.tip }) : undefined;
   return (
     <RailCard
@@ -439,8 +466,9 @@ export const PickCard = memo(function PickCard({
           </ThemedText>
         ) : null
       }
-      tier={teaserFor(item.deal, age)?.firstTier}
-      brand={item.deal?.brand}
+      tier={teaser?.firstTier}
+      brand={teaser?.brand}
+      giveaway={giveaway}
       signal={signal}
       dimmed={!fits}
       label={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
@@ -482,7 +510,9 @@ export const LeadCard = memo(function LeadCard({
   const fits = fitsAge(item, age);
   const near = useNearText(item.place);
   const dim = fits ? undefined : { opacity: unfitOpacity };
-  const tier = teaserFor(item.deal, age)?.firstTier;
+  const teaser = teaserFor(item.deal, age);
+  const tier = teaser?.firstTier;
+  const giveaway = useOpenGiveaway(item);
   const dealState = useDealState(item.deal, item.place?._id, item.startsAt);
   const reason = useLiveLabel(item) ?? reasonText(why) ?? proofText(item.proof);
   const stub = stubOf(item);
@@ -528,11 +558,7 @@ export const LeadCard = memo(function LeadCard({
                 </View>
                 <PlanToggle item={item} />
               </View>
-              {tier ? (
-                <View style={dim}>
-                  <DealHem tier={tier} dealState={dealState} brand={item.deal?.brand} />
-                </View>
-              ) : null}
+              {giveaway || tier ? <View style={dim}>{giveaway ? <GiveawayHem {...giveaway} /> : tier ? <DealHem tier={tier} dealState={dealState} brand={teaser?.brand} /> : null}</View> : null}
             </Touchable>
           </Link.Trigger>
           <Link.Preview />
@@ -586,6 +612,7 @@ export const FeedRow = memo(function FeedRow({
   const fits = fitsAge(item, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
   const tier = teaserFor(item.deal, age)?.firstTier;
+  const giveaway = useOpenGiveaway(event);
   const facts = event
     ? [
         // Greyed never goes without its reason (docs/tech/AGE.md).
@@ -656,7 +683,7 @@ export const FeedRow = memo(function FeedRow({
                   </Swap>
                 ) : null}
                 {why ? <ThemedText variant="subhead">{why}</ThemedText> : null}
-                {tier ? <DealLine compact tier={tier} dealState={dealState} /> : null}
+                {giveaway ? <GiveawayLine text={giveaway.short} /> : tier ? <DealLine compact tier={tier} dealState={dealState} /> : null}
               </View>
             </View>
             <PlanToggle item={item} />

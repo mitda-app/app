@@ -25,13 +25,13 @@ import { firstName, useMe } from '@/hooks/use-me';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
+import { perkFrom } from '@/utils/deal-note';
 import { formatPrice, formatPriceLevel, formatShort } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { nightWeekday } from '@/utils/night';
 import { postVote, type VoteError } from '@/utils/site';
-import { perkText } from '@convex/lib/perk';
 
 export type PlanView = NonNullable<FunctionReturnType<typeof api.plans.get>>;
 
@@ -68,9 +68,11 @@ export function leaders(plan: PlanView) {
 
 /** The plan's deal for this viewer: it follows its planner, and a guest known to be too young gets the alcohol-free variant. */
 export const dealOf = (o: Pick<PlanView['options'][number], 'deal'>, age: number | undefined) => {
-  const deal = o.deal && dealFor(o.deal, age)?.deal;
-  // Worded here once (`perkText`), for every line of the vote and the plans that names a perk.
-  return deal ? { ...deal, perk: perkText(deal.perk), tiers: deal.tiers.map((tier) => ({ ...tier, perk: perkText(tier.perk) })) } : null;
+  const mine = o.deal && dealFor(o.deal, age);
+  if (!mine) return null;
+  // Worded here once, for every line of the vote and the plans that names a perk; alcohol says its age to someone who gave none.
+  const word = (perk: string) => perkFrom(perk, mine.kind === 'full' && age === undefined ? mine.deal.ageMin : null);
+  return { ...mine.deal, perk: word(mine.deal.perk), tiers: mine.deal.tiers.map((tier) => ({ ...tier, perk: word(tier.perk) })) };
 };
 
 /** Why the server did not take an answer, one honest line each: "try again" only where trying again can work. */

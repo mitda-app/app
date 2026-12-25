@@ -17,7 +17,7 @@ import { langOf, notifyUser, pushTo, type Lang } from './lib/notify';
 import { mailTo } from './lib/send';
 import { emailKey } from './lib/signIns';
 import { isPaused } from './lib/sourceProblem';
-import { afterBounce, appliesFrom, asParty, blocksOf, changedSections, LEGAL_DOCS, longDate, MAIL_AFTER, partnerState, publishProblem, termsBlock, termsFrom, textOf, FIRST, WARN, type LegalDoc, type PartnerState, type TermsNotice } from './lib/terms';
+import { afterBounce, appliesFrom, asParty, blocksOf, changedSections, LEGAL_DOCS, longDate, MAIL_AFTER, neverOnline, partnerState, publishProblem, termsBlock, termsFrom, textOf, FIRST, WARN, type LegalDoc, type PartnerState, type TermsNotice } from './lib/terms';
 import { legalDoc } from './schema';
 
 const VENUES = 2000; // shortcut: venues read in one go; page through them when there are more
@@ -44,6 +44,7 @@ export const newest = query({
   args: { doc: legalDoc, since: v.optional(v.string()) },
   handler: async (ctx, { doc, since }) => {
     const all = await publishedOf(ctx, doc);
+    if (!all.length) throw new ConvexError('not found');
     return newsOf(all, since ?? all[1]?.version);
   },
 });
@@ -58,7 +59,7 @@ const draftOf = (ctx: QueryCtx, doc: LegalDoc) =>
 
 const partnersOf = async (ctx: QueryCtx) => (await ctx.db.query('organizers').take(VENUES)).filter((o) => !o.isHouse && o.status === 'active');
 
-/** The four texts: their newest version, whether a draft waits, and how many partners have yet to agree or to hear. */
+/** Every text: its newest version, whether it is online at all, whether a draft waits, and how many partners have yet to agree or to hear. */
 export const adminList = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
@@ -68,7 +69,7 @@ export const adminList = query({
       LEGAL_DOCS.map(async (doc) => {
         const { version } = await newestText(ctx, doc);
         const states = doc === 'partners' ? venues.map((o) => partnerState(o, version, now)) : [];
-        return { doc, version, draft: !!(await draftOf(ctx, doc)), waiting: states.filter((s) => s !== 'yes' && s !== 'new').length, open: states.filter((s) => s === 'open').length };
+        return { doc, version, online: !neverOnline(doc, version), draft: !!(await draftOf(ctx, doc)), waiting: states.filter((s) => s !== 'yes' && s !== 'new').length, open: states.filter((s) => s === 'open').length };
       }),
     );
   },
@@ -78,9 +79,11 @@ export const adminGet = query({
   args: { doc: legalDoc },
   handler: async (ctx, { doc }) => {
     await requireAdmin(ctx);
-    const [all, draft] = await Promise.all([publishedOf(ctx, doc), draftOf(ctx, doc)]);
+    const [all, draft, { version, text, de, en, gistDe, gistEn }] = await Promise.all([publishedOf(ctx, doc), draftOf(ctx, doc), newestText(ctx, doc)]);
     return {
-      newest: { version: all[0].version, text: all[0].text },
+      newest: { version, text, online: !neverOnline(doc, version) },
+      // Its first version is written already: the editor opens with it, short words included.
+      start: neverOnline(doc, version) ? { text, de, en, gistDe, gistEn } : null,
       draft: draft && { version: draft.version, text: draft.text, de: draft.de, en: draft.en, gistDe: draft.gistDe, gistEn: draft.gistEn },
       versions: all.map((x) => ({ version: x.version, de: x.de, sections: x.sections })),
     };
@@ -180,12 +183,14 @@ export const publish = mutation({
     const now = Date.now();
     const before = await newestText(ctx, o.doc);
     if (before.version !== after) throw new ConvexError('changed');
-    const problem = publishProblem(o, before, now) ?? gistProblem(o);
+    // The first one online is all new, also when it is published as it was written.
+    const was = neverOnline(o.doc, before.version) ? '' : before.text;
+    const problem = publishProblem(o, { version: before.version, text: was }, now) ?? gistProblem(o);
     if (problem) throw new ConvexError(problem);
     const [de, en] = [o.de.trim(), o.en.trim()];
     const draft = await draftOf(ctx, o.doc);
     if (draft) await ctx.db.delete(draft._id);
-    await ctx.db.insert('legalTexts', { ...o, text: textOf(blocksOf(o.text)), de, en, status: 'published', sections: changedSections(before.text, o.text), publishedAt: now });
+    await ctx.db.insert('legalTexts', { ...o, text: textOf(blocksOf(o.text)), de, en, status: 'published', sections: was ? changedSections(was, o.text) : [], publishedAt: now });
     await audit(ctx, { user }, 'legal.publish', { detail: `${o.doc} ${o.version}` });
     if (o.doc === 'partners') await ctx.scheduler.runAfter(0, internal.legal.tell, {});
     if (o.doc === 'terms') await ctx.scheduler.runAfter(0, internal.legal.tellAccounts, {});

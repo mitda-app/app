@@ -121,7 +121,7 @@ test('pushText: one text per language, names fall back, times follow the languag
 });
 
 test('every text has both languages, a kind, and no hole', () => {
-  const keys: PushKey[] = ['crew.joined', 'crew.plan', 'crew.out', 'crew.coming', 'crew.mutual', 'crew.home', 'round.no', 'round.out', 'round.crew', 'round.meet', 'round.ask', 'round.yes', 'round.cancelled', 'round.closed', 'round.say', 'plan.fixed', 'plan.vote', 'event.cancelled', 'event.moved', 'event.newPlace', 'follow.news', 'visit.ask', 'drop.out'];
+  const keys: PushKey[] = ['crew.joined', 'crew.plan', 'crew.out', 'crew.coming', 'crew.mutual', 'crew.ask', 'crew.yes', 'crew.home', 'round.no', 'round.out', 'round.crew', 'round.meet', 'round.ask', 'round.yes', 'round.cancelled', 'round.closed', 'round.say', 'plan.fixed', 'plan.vote', 'event.cancelled', 'event.moved', 'event.newPlace', 'follow.news', 'visit.ask', 'drop.out'];
   const args = { name: 'Lena', event: 'Quiznacht', title: 'Quiznacht', place: 'Weltecho', at: at('2026-12-11T20:00:00Z'), tz: TZ, say: 'here', one: 'event', titles: 'Quiznacht' };
   for (const key of keys) {
     for (const a of [args, {}]) {

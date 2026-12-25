@@ -72,7 +72,7 @@ const termsNotice = v.object({
   bounced: v.optional(v.boolean()),
   warned: v.optional(v.boolean()),
 });
-export const legalDoc = v.union(v.literal('partners'), v.literal('terms'), v.literal('privacy'), v.literal('imprint'));
+export const legalDoc = v.union(v.literal('partners'), v.literal('terms'), v.literal('privacy'), v.literal('imprint'), v.literal('giveaways'));
 export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal('staff'));
 // Opening hours of a place (convex/lib/hours.ts): city-local minutes of the day, `to <= from` = ends the next day.
 const hourRanges = v.array(v.object({ from: v.number(), to: v.number() }));
@@ -148,6 +148,33 @@ export const spot = v.object({
   image: v.optional(spotPhoto),
   // The photos the model found fit, best first, each copied: the admin picks `image` from them on the card (finds.ts `pickPhoto`).
   photos: v.optional(v.array(spotPhoto)),
+});
+
+// What a Google Maps read brought (convex/maps.ts; in words: lib/maps.ts `searchProblems`, `panelProblems`), for the source's page.
+export const searchReport = v.object({
+  q: v.string(),
+  found: v.number(), // entries in Google's list
+  kept: v.number(), // of those: our kinds, near enough, known enough
+  cut: v.optional(v.union(v.literal('limited'), v.literal('stuck'))), // Google showed only part of it; or it stopped loading
+  error: v.optional(v.string()),
+});
+const mapsReport = v.object({
+  at: v.number(), // the read it belongs to
+  searches: v.array(searchReport),
+  before: v.optional(v.array(searchReport)), // the read before, to notice a list that shrank
+  kinds: v.record(v.string(), v.number()), // places by kind, each counted once
+  labels: v.array(v.object({ label: v.string(), n: v.number() })), // Google's labels near us that are no kind of ours, most first
+  minor: v.number(), // left out for too few ratings
+  problems: v.array(v.string()), // in words, pushed when they change
+  panels: v.optional(
+    v.object({
+      round: v.number(), // when it was planned: a panel of an older round is not read
+      ...{ read: v.number(), lost: v.number(), failed: v.number() }, // lost: Maps shows no such place there
+      ...{ hours: v.number(), website: v.number(), phone: v.number(), photos: v.number(), address: v.number() }, // how many of the read ones had it
+      names: v.array(v.string()), // the lost ones, the first 20
+      problems: v.optional(v.array(v.string())),
+    }),
+  ),
 });
 
 // What an admin corrected on a "Neuer Place" card before taking the place in (finds.ts `fixSpot`): place fields as
@@ -343,6 +370,8 @@ export default defineSchema({
     changeKnown: v.optional(v.object({ startsAt: v.number(), placeId: v.optional(v.id('places')), cancelled: v.boolean() })), // what people last knew; set while a notice is due
     changed: v.optional(v.object({ at: v.number(), time: v.boolean(), place: v.boolean() })), // the last announced move, for the vote page
     unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
+    // The open Verlosung as the cards show it (convex/giveaways.ts), a copy so a list reads nothing more; gone with the draw.
+    giveaway: v.optional(v.object({ prize: v.string(), count: v.number(), drawAt: v.number() })),
     ...publishLater,
     origins,
   })
@@ -578,6 +607,57 @@ export default defineSchema({
     .index('by_guest', ['guestToken'])
     .index('by_user', ['userId']),
 
+  // Verlosungen (docs/tech/GIVEAWAYS.md): one pot per event, `count` of one thing. Rules: convex/lib/giveaway.ts.
+  giveaways: defineTable({
+    eventId: v.id('events'),
+    organizerId: v.id('organizers'),
+    prize: v.string(), // the thing in the plural: "Tickets"
+    detail: v.optional(v.string()), // "Freier Eintritt am Freitag"
+    plus: v.optional(v.string()), // what comes on top for winners: "Soundcheck um 18:00"
+    extra: v.optional(v.string()), // what everyone else gets
+    count: v.number(), // may grow, never shrink
+    maxGroup: v.number(),
+    ageMin: v.optional(v.number()),
+    drawAt: v.number(),
+    // 'review' waits for us. 'open', then 'drawn', then 'ended' (nobody moves up any more). 'off': stopped, or its event is.
+    status: v.union(v.literal('review'), v.literal('rejected'), v.literal('open'), v.literal('drawn'), v.literal('ended'), v.literal('off')),
+    note: v.optional(v.string()), // our reason for a no
+    confirmBy: v.optional(v.number()), // until when the winners of the running wave say yes
+    nextAt: v.optional(v.number()), // when `giveaways.tick` has something to do; unset = nothing any more
+  })
+    .index('by_event', ['eventId'])
+    .index('by_status', ['status'])
+    .index('by_next', ['nextAt']),
+
+  // One entry: somebody alone or a group, who win together. Its people are `giveawayMembers`; it has no owner.
+  giveawayEntries: defineTable({
+    giveawayId: v.id('giveaways'),
+    shareToken: v.string(),
+    state: v.union(v.literal('in'), v.literal('won'), v.literal('set'), v.literal('out')), // set = confirmed, out = lost it again
+  })
+    .index('by_token', ['shareToken'])
+    .index('by_giveaway_state', ['giveawayId', 'state']),
+
+  giveawayMembers: defineTable({
+    giveawayId: v.id('giveaways'),
+    entryId: v.id('giveawayEntries'),
+    userId: v.id('users'),
+    deviceKey: v.string(), // salted hash (lib/device.ts): one phone, one person
+    answer: v.optional(v.union(v.literal('yes'), v.literal('no'))), // a winner's
+    arrivedAt: v.optional(v.number()), // let in at the door
+  })
+    .index('by_entry', ['entryId'])
+    .index('by_giveaway_user', ['giveawayId', 'userId'])
+    .index('by_giveaway_device', ['giveawayId', 'deviceKey'])
+    .index('by_user', ['userId']),
+
+  // The draw as it was: the order everything goes by, and how heavy the lot of each size was. Written once, never changed.
+  giveawayDraws: defineTable({
+    giveawayId: v.id('giveaways'),
+    order: v.array(v.id('giveawayEntries')),
+    weights: v.array(v.object({ size: v.number(), entries: v.number(), weight: v.number() })),
+  }).index('by_giveaway', ['giveawayId']),
+
   // App users. Identities (email, Apple, Google) live in the auth components; we keep a display name and the setup
   // answers (docs/tech/AUTH.md "Setup"). isAdmin is set only by `npx convex run users:setAdmin` (docs/tech/MANAGE.md).
   users: defineTable({
@@ -697,6 +777,18 @@ export default defineSchema({
   // direction, so `crewOf` reads one index. Removing (users.crewRemoved) stays stronger.
   crewLinks: defineTable({ userId: v.id('users'), mateId: v.id('users') }).index('by_user', ['userId', 'mateId']),
 
+  // "Fragen" (convex/crew.ts `ask`): `userId` asked `mateId`, whom they shared `planId` with, into the crew. One row per
+  // direction; both yes = `crewLinks`, and the row goes. 'no' is never shown to who asked; 'hidden': `userId` does not
+  // want `mateId` offered. Rows go after a year.
+  crewAsks: defineTable({
+    userId: v.id('users'),
+    mateId: v.id('users'),
+    planId: v.id('plans'),
+    state: v.union(v.literal('asked'), v.literal('no'), v.literal('hidden')),
+  })
+    .index('by_user', ['userId', 'mateId'])
+    .index('by_mate', ['mateId', 'state']),
+
   // "Ich bin heute unterwegs" (convex/crew.ts): one row per person and night, with who of the crew said "Bin dabei".
   crewOut: defineTable({
     userId: v.id('users'),
@@ -802,6 +894,7 @@ export default defineSchema({
     reviewedBy: v.optional(v.id('users')),
     reviewedAt: v.optional(v.number()),
     rejectReason: v.optional(v.string()),
+    invited: v.optional(v.literal(true)), // approved, but the owner invite went to an address this account had not proven
   })
     .index('by_status', ['status'])
     .index('by_user', ['userId'])
@@ -1350,6 +1443,7 @@ export default defineSchema({
     work: v.optional(
       v.object({ step: v.string(), name: v.optional(v.string()), done: v.optional(v.number()), total: v.optional(v.number()), failed: v.optional(v.number()), at: v.number() }),
     ),
+    report: v.optional(mapsReport), // Google Maps only: what the last read brought (convex/maps.ts)
     later: v.optional(v.number()), // events of the last good read further out than the window (`AHEAD` in finder.ts): they come when nearer
     nextAt: v.optional(v.number()), // the start of the first of them: once it is in the window the page is read again, changed or not
     dropped: v.optional(v.number()), // events of the last good read the model reported but the page did not back

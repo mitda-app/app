@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { cardSurface } from '@/components/card';
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
 import type { CampaignLook } from '@/components/campaign';
-import { DealHem, useLargeText } from '@/components/card-frame';
+import { DealHem, GiveawayHem, useLargeText, type GiveawayWords } from '@/components/card-frame';
 import { CrewSignal } from '@/components/crew-signal';
 import { Media, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
@@ -38,6 +38,7 @@ export function RailCard({
   reason,
   tier,
   brand,
+  giveaway,
   signal,
   dimmed,
   label,
@@ -58,9 +59,11 @@ export function RailCard({
   /** The house's tip on the entry, under the title on two lines at most (a pick whose reason is "Tipp der Redaktion"). */
   quote?: string;
   reason?: ReactNode;
-  tier?: { minGroupSize: number; perk: string } | null;
+  tier?: { minGroupSize: number; perk: string; pill?: string; note?: string } | null;
   /** A brand pays for the deal's round: the hem takes its look. */
   brand?: CampaignLook | null;
+  /** An open giveaway: its hem takes the deal's place. */
+  giveaway?: GiveawayWords | null;
   signal?: string[];
   dimmed?: boolean;
   /** What a screen reader hears instead of the card's text (the greyed card says why). */
@@ -101,11 +104,7 @@ export function RailCard({
               ) : null}
               <CrewSignal names={signal} compact />
             </View>
-            {tier ? (
-              <View style={dim}>
-                <DealHem compact tier={tier} brand={brand} />
-              </View>
-            ) : null}
+            {giveaway || tier ? <View style={dim}>{giveaway ? <GiveawayHem compact {...giveaway} /> : tier ? <DealHem compact tier={tier} brand={brand} /> : null}</View> : null}
           </Touchable>
         </Link.Trigger>
         <Link.Preview />

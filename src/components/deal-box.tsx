@@ -9,6 +9,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSeque
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { dealLeft } from '@convex/lib/live';
+import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { CampaignLogo, type CampaignLook } from '@/components/campaign';
 import { cardSurface } from '@/components/card';
@@ -33,7 +34,7 @@ import { learn } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
 
 type Deal = NonNullable<NonNullable<FunctionReturnType<typeof api.places.get>>['deal']>;
-export type Tier = { minGroupSize: number; perk: string; condition?: string | null; price?: number | null; regularPrice?: number | null };
+export type Tier = { minGroupSize: number; perk: string; /** "Ab 18", "Anzeige": behind the perk. */ pill?: string; condition?: string | null; price?: number | null; regularPrice?: number | null };
 
 const web = process.env.EXPO_OS === 'web';
 // `again` is a night ('2026-12-01'): read as UTC so the date never shifts.
@@ -61,6 +62,9 @@ export function useDealClaim(deal: Deal | null | undefined) {
   if (!deal || !shown) return null;
 
   const tiers = shown.deal.tiers;
+  // A brand's look is for who may have its round; its alcohol-free side is an ordinary deal that says who pays (docs/tech/AGE.md).
+  const look = shown.kind === 'full' ? deal.brand : null;
+  const sponsor = !look && deal.brand ? t('campaign.guest.by', { brand: deal.brand.name }) : null;
   const terms = dealTerms(deal.rules, deal.perGuest, deal.block);
   const redeemable = validNow(deal, now);
   const wait = redeemable ? null : startsInMin(deal, now);
@@ -71,7 +75,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
   };
   const toSheet = () => {
     learn('deal');
-    setOffer({ dealId: deal._id, title: shown.deal.title, tiers, terms, finePrint: deal.finePrint, brand: deal.brand });
+    setOffer({ dealId: deal._id, title: [shown.deal.title, sponsor].filter(Boolean).join(' · '), tiers, terms, finePrint: deal.finePrint, brand: look, ad: !!deal.brand });
     // The page goes along: opened again without the deal (a reload), the sheet leads back to it.
     router.push({ pathname: '/redeem', params: { at: pathname } });
   };
@@ -111,6 +115,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
             : null;
   return {
     deal,
+    look,
     title: shown.deal.title,
     description: shown.kind === 'full' ? shown.deal.description : null,
     alcoholFree: shown.kind === 'alcoholFree',
@@ -120,7 +125,9 @@ export function useDealClaim(deal: Deal | null | undefined) {
     locked,
     open,
     // Live signals (docs/tech/HYPE.md): one state, in words, after "Gruppen-Deal".
-    heading: [t('deal.heading'), dealState(deal, dealLeft(deal.cap?.count, left), now)].filter(Boolean).join(' · '),
+    // The age stands there before the question is asked: who it is for is no surprise.
+    pill: sponsor ? t('campaign.guest.ad') : locked && shown.kind === 'full' ? t('deal.agePill', { age: deal.ageMin }) : undefined,
+    heading: [t('deal.heading'), sponsor, dealState(deal, dealLeft(deal.cap?.count, left), now)].filter(Boolean).join(' · '),
     validity: deal.validFromTime && deal.validToTime ? t('deal.validTime', { days, from: deal.validFromTime, to: deal.validToTime }) : t('deal.valid', { days }),
     action,
     status,
@@ -137,17 +144,22 @@ export type DealClaim = NonNullable<ReturnType<typeof useDealClaim>>;
  * The group deal on an event or place page (owner, 2026-12-01, "deals rework"): the deal's name as the section title,
  * what it is doing right now, the tiers as rows with the plum group-size mark, then the small print. The claim itself is
  * the page's bar button (`useDealClaim().action`); this only says why there is none right now.
- * @use The group deal on an event or place page, from `useDealClaim` (the page passes the same result to its bar): right after the quick actions (`DetailActions`) on both, before the first chapter.
+ * @use The group deal on an event or place page, from `useDealClaim` (the page passes the same result to its bar): right after the quick actions (`DetailActions`) on both, before the first chapter. `inline`: the page's bar belongs to something else right now (an open giveaway), so the claim is a tonal button in here.
  * @not A deal on a feed card or row (`DealHem`, `DealLine`). A deal shown without claiming, like the dashboard's preview (`DealSection` + `DealTiers`). A "Deal sichern" button of its own: that is the page's bar.
  * @limit Never glass. One per page. The page's bar takes `action`: don't render it twice.
  */
-export function DealBox({ claim }: { claim: DealClaim }) {
+export function DealBox({ claim, inline }: { claim: DealClaim; inline?: boolean }) {
   const note = [claim.terms.join(' · '), claim.ageMin != null ? t('deal.ageMin', { age: claim.ageMin }) : null].filter(Boolean).join(' · ');
-  const look = claim.deal.brand;
+  const look = claim.look;
   const id = claim.locked ? 'locked' : claim.alcoholFree ? 'free' : 'full';
   const show = <Button variant="tonal" icon="deal" label={t('deal.show')} onPress={claim.revealAge} style={{ alignSelf: 'flex-start' }} />;
   const rest = (
     <>
+      {inline && claim.action ? (
+        <Appear>
+          <Button variant="tonal" icon="deal" label={claim.action.label} onPress={claim.action.onPress} busy={!claim.action.onPress} style={{ alignSelf: 'flex-start' }} />
+        </Appear>
+      ) : null}
       {claim.status ? (
         <Appear>
           {/* "Noch 3 heute frei", "Deal verfügbar in 1 h 20 min": the clock and the count change it in place. */}
@@ -180,23 +192,14 @@ export function DealBox({ claim }: { claim: DealClaim }) {
     return (
       <Animated.View layout={slide} style={{ gap: space.md }}>
         <BrandPoster look={look} validity={claim.validity} until={claim.deal.validToDate} tip={claim.open}>
-          {/* The age answer opens the tiers inside the poster (or the alcohol-free ones). */}
-          {claim.locked ? null : (
-            <Appear>
-              <Swap id={id}>
-                <DealTiers tiers={claim.tiers} look={look} />
-              </Swap>
-            </Appear>
-          )}
+          <DealTiers tiers={claim.tiers} look={look} />
         </BrandPoster>
         {claim.description ? <ThemedText>{claim.description}</ThemedText> : null}
-        <Swap id={id} style={{ gap: space.md }}>
-          {claim.locked ? show : rest}
-        </Swap>
+        <View style={{ gap: space.md }}>{rest}</View>
       </Animated.View>
     );
   return (
-    <DealSection heading={claim.heading} title={claim.title} validity={claim.validity} description={claim.description} tip={claim.open}>
+    <DealSection heading={claim.heading} pill={claim.pill} title={claim.title} validity={claim.validity} description={claim.description} tip={claim.open}>
       {/* Answering the age question cross-fades the button into the tiers (or the alcohol-free ones). */}
       <Swap id={id} style={{ gap: space.md }}>
         {claim.locked ? (
@@ -245,11 +248,7 @@ function BrandPoster({ look, validity, until, tip, children }: { look: CampaignL
         <ThemedText variant="caption" style={[on, { flexShrink: 1 }]}>
           {until ? t('campaign.guest.until', { date: formatDayMonth(until) }) : t('campaign.guest.stock')}
         </ThemedText>
-        <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.sm, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, borderColor: look.onColor }}>
-          <ThemedText variant="captionStrong" style={on}>
-            {t('campaign.guest.ad')}
-          </ThemedText>
-        </View>
+        <Badge label={t('campaign.guest.ad')} on={look.onColor} />
       </View>
     </View>
   );
@@ -264,6 +263,7 @@ function BrandPoster({ look, validity, until, tip, children }: { look: CampaignL
  */
 export function DealSection({
   heading,
+  pill,
   title,
   validity,
   description,
@@ -271,6 +271,8 @@ export function DealSection({
   children,
 }: {
   heading: string;
+  /** Behind the heading: "Ab 18", "Anzeige". */
+  pill?: string;
   title: string;
   validity?: string | null;
   description?: string | null;
@@ -289,6 +291,11 @@ export function DealSection({
           {heading}
         </ThemedText>
       </Swap>
+      {pill ? (
+        <View style={{ marginLeft: space.xs }}>
+          <Badge label={pill} on={brand.onDeal} />
+        </View>
+      ) : null}
     </View>
   );
   return (
@@ -462,9 +469,12 @@ function TierContent({ tier, onDeal, cheer = 0, look }: { tier: Tier; onDeal?: b
         <DealMark minGroupSize={tier.minGroupSize} onDeal={onDeal} look={look} />
       </Pop>
       <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant="headline" style={on}>
-          {perkText(tier.perk)}
-        </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <ThemedText variant="headline" style={[{ flexShrink: 1 }, on]}>
+            {perkText(tier.perk)}
+          </ThemedText>
+          {tier.pill ? <Badge label={tier.pill} on={on?.color ?? brand.dealText} /> : null}
+        </View>
         {tier.condition ? (
           <ThemedText variant="subhead" tone="secondaryLabel" style={quiet}>
             {tier.condition}

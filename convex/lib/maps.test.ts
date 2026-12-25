@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { fullAddress, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelTimes } from './maps.ts';
+import { PLACE_CATEGORIES } from './categories.ts';
+import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, SEARCH_WORDS, SEARCHES, searchProblems } from './maps.ts';
 import { CITY_TZ, wallClock } from './time.ts';
 
 const item = (lines: string[]) => ({ key: '0x1:0x2', name: 'X', lat: 50.8, lng: 12.9, lines });
@@ -12,10 +13,15 @@ test('a list entry as Maps shows it (2026-12-17)', () => {
   assert.deepEqual(listItem(item(['4,5(958)', 'Irish Pub ·  · Brückenstraße 17/Terminal 3 / Stadthalle', 'Irish Pub mit Whiskey und Livemusik', 'Geöffnet · Schließt um 00:00'])), {
     label: 'Irish Pub',
     address: 'Brückenstraße 17/Terminal 3 / Stadthalle',
+    ratings: 958,
     closed: false,
   });
-  assert.deepEqual(listItem(item(['4,1(88)', 'Bar · 10–20 € · Hartmannstraße 7d', 'Dauerhaft geschlossen'])), { label: 'Bar', address: 'Hartmannstraße 7d', closed: true });
-  assert.deepEqual(listItem(item(['Kino', 'Geschlossen · Öffnet Fr um 18:00'])), { label: undefined, address: undefined, closed: false });
+  assert.deepEqual(listItem(item(['4,1(88)', 'Bar · 10–20 € · Hartmannstraße 7d', 'Dauerhaft geschlossen'])), { label: 'Bar', address: 'Hartmannstraße 7d', ratings: 88, closed: true });
+  assert.deepEqual(listItem(item(['Kino', 'Geschlossen · Öffnet Fr um 18:00'])), { label: undefined, address: undefined, ratings: undefined, closed: false });
+  // Without a street the label stands alone (2026-12-25).
+  assert.deepEqual(listItem(item(['4,5(2.445)', 'Öffentlicher Park', 'Rund um die Uhr geöffnet'])), { label: 'Öffentlicher Park', address: undefined, ratings: 2445, closed: false });
+  assert.deepEqual(listItem(item(['Keine Rezensionen', 'Park'])), { label: 'Park', address: undefined, ratings: 0, closed: false });
+  assert.equal(listItem(item(['4,5(846)', '4-Sterne-Hotel', '120 €'])).label, undefined);
 });
 
 test("Google's categories as ours", () => {
@@ -29,6 +35,10 @@ test("Google's categories as ours", () => {
     ['Bowlingbahn', 'play'], ['Minigolfplatz', 'play'], ['Go-Kart-Bahn', 'play'], ['Billardhalle', 'play'],
     ['Parkhaus', undefined], ['Spielplatz', undefined], ['Spielhalle', undefined], ['Kegelverein', undefined], ['Bowlingklub', undefined], ['Einkaufszentrum', undefined],
     ['Hotel', undefined], ['Supermarkt', undefined], ['Barbier', undefined],
+    // Seen in the lists of 2026-12-25.
+    ['Coffeeshop', 'cafe'], ['Eisdiele', 'cafe'], ['Öffentlicher Park', 'park'], ['Zoo', 'park'], ['Opernhaus', 'theater'], ['Kabarettklub', 'theater'], ['Eissporthalle', 'sport'], ['Kongresszentrum', 'venue'], ['Jazz-Club', 'venue'],
+    ['Automobilclub', undefined], ['Skiclub', undefined], ['Tauchclub', undefined], ['Cannabis-Club', undefined], ['Tanzclub', undefined], ['Stripklub', undefined],
+    ['Veranstaltungsplaner', undefined], ['Veranstaltungstechnik-Dienstleistung', undefined], ['Shishaladen', undefined], ['Kostenloser Parkplatz', undefined],
   ];
   for (const [label, kind] of cases) assert.equal(mapsCategory(label), kind, label);
 });
@@ -118,4 +128,52 @@ test('a Maps link: name, pin and id; anything else is none', () => {
   assert.equal(mapsLinkParts('https://www.google.com/maps/@50.1,12.2,15z'), null); // a map, no place
   assert.equal(mapsLinkParts('https://brauclub.de/maps/place/x'), null);
   assert.equal(mapsLinkParts('not a link'), null);
+});
+
+test('every kind a place can be is searched for, by a word of its own', () => {
+  for (const kind of PLACE_CATEGORIES) assert.ok(SEARCHES[kind]?.length, kind);
+  assert.equal(new Set(SEARCH_WORDS).size, SEARCH_WORDS.length);
+});
+
+test('a kind we no longer have is none', () => {
+  assert.deepEqual(['bar', 'food', 'activity', undefined].map(placeKind), ['bar', undefined, undefined, undefined]);
+});
+
+test('a park of three ratings is left out, a new bar is not', () => {
+  assert.equal(isMinor('park', 3), true);
+  assert.equal(isMinor('park', 885), false);
+  assert.equal(isMinor('bar', 0), false);
+  assert.equal(isMinor('park', undefined), false); // Google writes it another way now: rather too many than none
+});
+
+test('several tables of hours: only the first, also for a day it leaves open', () => {
+  // Peter Pane on 2026-12-25: its own hours, then the kitchen's, delivery's …
+  const holiday = (d: string, v: string) => `${d},${v},Öffnungszeiten an Feiertagen, Öffnungszeiten kopieren`;
+  const week = [holiday('Freitag (Erster Weihnachtstag)', 'Geschlossen'), ...['Samstag', 'Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag'].map((d) => row(d, '12:00 bis 22:30'))];
+  const kitchen = ['Freitag', 'Samstag', 'Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag'].map((d) => row(d, '12:00 bis 17:00'));
+  const got = mapsWeek([...week, ...kitchen]);
+  assert.deepEqual(got?.unset, [4]);
+  assert.deepEqual(got?.week[0], [{ from: 720, to: 1350 }]);
+  assert.equal(holidayWeek(week), true);
+  assert.equal(holidayWeek(kitchen), false);
+});
+
+test('what was wrong with a read, in words', () => {
+  const all = Object.fromEntries(PLACE_CATEGORIES.map((c) => [c, 3]));
+  const ok = SEARCH_WORDS.map((q) => ({ q, found: 60, kept: 40 }));
+  const but = (q: string, over: object) => ok.map((s) => (s.q === q ? { ...s, ...over } : s));
+  assert.deepEqual(searchProblems(ok, all, ok), []);
+  assert.deepEqual(searchProblems(but('Bar', { cut: 'limited' }), all, ok), []); // Google's own limit is no fault
+  assert.deepEqual(searchProblems(but('Bar', { cut: 'stuck' }), all, ok), ['Liste nicht zu Ende geladen: „Bar“.']);
+  assert.deepEqual(searchProblems(but('Bar', { found: 20 }), all, ok), ['Viel weniger Treffer als beim letzten Mal: „Bar“.']);
+  assert.deepEqual(searchProblems(ok, { ...all, shisha: 0 }, ok), ['Kein einziger Place für: Shisha.']);
+  assert.deepEqual(searchProblems(but('Shisha Bar', { found: 0, error: 'x' }), { ...all, shisha: 0 }, ok), ['Suche fehlgeschlagen: „Shisha Bar“.']);
+});
+
+test('what was wrong with a round of panels, in words', () => {
+  const round = { round: 1, read: 60, lost: 2, failed: 0, hours: 40, website: 50, phone: 50, photos: 55, address: 60, names: [] };
+  assert.deepEqual(panelProblems(round), []);
+  assert.deepEqual(panelProblems({ ...round, hours: 0 }), ['Bei 60 Places fehlte überall: Öffnungszeiten. Vielleicht hat Google die Seite umgebaut.']);
+  assert.deepEqual(panelProblems({ ...round, read: 3, hours: 0 }), []);
+  assert.deepEqual(panelProblems({ ...round, failed: 40 }), ['40 von 102 Places ließen sich nicht lesen.']);
 });

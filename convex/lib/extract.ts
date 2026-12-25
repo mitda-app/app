@@ -37,7 +37,8 @@ export type Fact = {
 /** What an event can be. The place kinds (bar, club, …) are for places. */
 export const EVENT_CATEGORIES: readonly string[] = EVENT_KEYS;
 const SETTINGS = ['indoor', 'outdoor', 'mixed'] as const;
-const picture = (s: unknown) => (/^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
+// Length first, here and in `link`: the patterns take the square of a long hostile string.
+const picture = (s: unknown) => (clean(s).length <= 500 && /^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(clean(s)) ? clean(s) : undefined);
 // schema.org's own event types say what it is; plain `Event` says nothing.
 const TYPE_CATEGORY: Record<string, string> = {
   ...{ MusicEvent: 'music', Festival: 'festival', DanceEvent: 'party', SportsEvent: 'sport', EducationEvent: 'workshop' },
@@ -48,7 +49,7 @@ const TYPE_CATEGORY: Record<string, string> = {
 // them, so a title with them would never be found on the page; out of everything we read and everything it says.
 const HIDDEN = /[­​‌⁠﻿]/g;
 const clean = (s: unknown) => (typeof s === 'string' ? s.replace(HIDDEN, '').replace(/\s+/g, ' ').trim() : '');
-const link = (s: unknown) => (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
+const link = (s: unknown) => (clean(s).length <= 500 && /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(clean(s)) ? clean(s) : undefined);
 const cents = (euros: unknown) => {
   const n = typeof euros === 'string' ? (euros.trim() ? Number(euros.replace(',', '.')) : NaN) : euros; // Number('') is 0: no price is not "free"
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 10_000 ? Math.round(n * 100) : undefined;
@@ -144,14 +145,15 @@ const unlink = (s: string) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\
  * picture that sits inside the link to an address (`inLink`). The first of each wins.
  */
 export function marks(markup: string) {
-  const PICTURE = /!\[([^\]]*)\]\(([^)]+)\)/g;
+  // Brackets end every part (`pageMarkup` writes none inside): linear on a page made of nothing but "![" or "](".
+  const PICTURE = /!\[([^[\]]*)\]\(([^()]+)\)/g;
   const first = (pairs: [string, string][]) => new Map(pairs.filter(([k]) => k).reverse());
   const pics = [...markup.matchAll(PICTURE)];
   const images = new Set(pics.map((m) => m[2]));
-  const links = new Set([...markup.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]).filter((u) => !images.has(u)));
+  const links = new Set([...markup.matchAll(/\]\(([^()]+)\)/g)].map((m) => m[1]).filter((u) => !images.has(u)));
   const byAlt = first(pics.map((m) => [squash(m[1]), m[2]]));
-  const byText = first([...markup.replace(PICTURE, ' ').matchAll(/\[([^[\]]*)\]\(([^)]+)\)/g)].map((m) => [squash(m[1]), m[2]]));
-  const inLink = first([...markup.matchAll(/\[[^[\]]*!\[[^\]]*\]\(([^)]+)\)[^[\]]*\]\(([^)]+)\)/g)].map((m) => [m[2], m[1]]));
+  const byText = first([...markup.replace(PICTURE, ' ').matchAll(/\[([^[\]]*)\]\(([^()]+)\)/g)].map((m) => [squash(m[1]), m[2]]));
+  const inLink = first([...markup.matchAll(/\[[^[\]]*!\[[^[\]]*\]\(([^()]+)\)[^[\]]*\]\(([^()]+)\)/g)].map((m) => [m[2], m[1]]));
   return { images, links, byAlt, byText, inLink };
 }
 

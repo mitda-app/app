@@ -25,6 +25,7 @@ import { Stub } from '@/screens/manage/page';
 import { Track } from '@/screens/plans/sheet';
 import { useShareBody } from '@/screens/share';
 import { queryClock } from '@/utils/clock';
+import { ageNote } from '@/utils/deal-note';
 import { formatDay, formatTime, nightKey } from '@/utils/format';
 import { guestToken } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
@@ -202,7 +203,7 @@ export function EveningSheet({ filmId, now: given }: { filmId?: string; now?: nu
                 leading={<Stub time={at + spot.min * MIN} />}
                 title={t('kino.afterAt', { name: spot.name })}
                 subtitle={[t('kino.afterWalk', { min: spot.min }), spot.until === null ? null : t('kino.openUntil', { time: closingText(spot.until) })].filter(Boolean).join(' · ')}
-                below={spot.deal ? <DealLine compact tier={{ minGroupSize: spot.deal.minGroupSize, perk: spot.deal.perk }} /> : undefined}
+                below={spot.deal ? <DealLine compact tier={{ minGroupSize: spot.deal.minGroupSize, perk: spot.deal.perk, ...ageNote(spot.deal.ageMin, spot.deal.alcoholFree?.perk, age) }} /> : undefined}
                 trailing={after && after.length > 1 ? <IconButton icon="shuffle" label={t('kino.swap')} onPress={() => setTurn((n) => n + 1)} /> : undefined}
               />
             ) : null}

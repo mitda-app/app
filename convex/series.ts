@@ -383,6 +383,8 @@ export const unskip = mutation({
     const access = await gate(ctx, organizerId);
     const s = await needActive(ctx, access.organizer._id, seriesId);
     if (!s.skipDates.includes(date)) throw new ConvexError('bad date');
+    // Hidden by an admin or waiting for one: a skipped date must not bring it back.
+    if (s.review && !access.asAdmin) throw new ConvexError('series in review');
     const skipDates = s.skipDates.filter((d) => d !== date);
     await ctx.db.patch(s._id, { skipDates });
     // The rule may have changed since the skip: only revive a date it still has.

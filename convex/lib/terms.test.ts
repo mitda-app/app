@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { KEEP_MS, LAST_CALL } from './giveaway.ts';
 import { FIRST_TEXTS } from './legalTexts.ts';
+import { MEET_MIN_AGE } from './social.ts';
 import { afterBounce, asParty, blocksOf, changedSections, FIRST, firstDay, longDate, NOTICE, partnerState, publishProblem, startOf, termsBlock, termsDue, termsFrom, textOf, versionDate } from './terms.ts';
-import { DAY } from './time.ts';
+import { DAY, HOUR } from './time.ts';
 
 const v = '2027-03-01';
 const old = { terms: { version: FIRST.version } };
@@ -92,4 +94,11 @@ test('dates', () => {
   assert.equal(versionDate('2026-12', 'de'), 'Dezember 2026');
   assert.equal(versionDate(v, 'de'), '1. März 2027');
   assert.equal(longDate(start, 'en'), '1 March 2027');
+});
+
+test('the giveaway rules say what the code does', () => {
+  const rules = textOf(FIRST_TEXTS.giveaways);
+  assert.ok(rules.includes(`bis ${LAST_CALL / HOUR} Stunden vor Beginn`));
+  assert.ok(rules.includes(`${KEEP_MS / DAY} Tage nach dem Event`));
+  assert.ok(rules.includes(`mindestens ${MEET_MIN_AGE}`));
 });

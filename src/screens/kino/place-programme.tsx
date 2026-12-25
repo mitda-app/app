@@ -15,6 +15,7 @@ import { pageContent } from '@/components/page';
 import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
+import { ageNote } from '@/utils/deal-note';
 
 import { QuietLine, closingText, FilmShelf, useNextProgramme } from './parts';
 
@@ -62,7 +63,7 @@ export function PlaceProgramme({ placeId }: { placeId: Id<'places'> }) {
                 noImage={p.noImage}
                 categories={p.categories}
                 line={[t('kino.afterWalk', { min: p.min }), p.until === null ? null : t('kino.openUntil', { time: closingText(p.until) })].filter(Boolean).join(' · ')}
-                tier={p.deal ? { minGroupSize: p.deal.minGroupSize, perk: p.deal.perk } : null}
+                tier={p.deal ? { minGroupSize: p.deal.minGroupSize, perk: p.deal.perk, ...ageNote(p.deal.ageMin, p.deal.alcoholFree?.perk, age) } : null}
               />
             ))}
           </Rail>

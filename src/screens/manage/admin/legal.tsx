@@ -1,4 +1,4 @@
-// Admin → Mehr → Rechtstexte (docs/tech/LEGAL.md "Changing a text"): the four texts, a new version of each, and which
+// Admin → Mehr → Rechtstexte (docs/tech/LEGAL.md "Changing a text"): every text, a new version of each, and which
 // partners and accounts know about changed terms and agreed.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
@@ -20,6 +20,7 @@ import { confirm } from '@/utils/confirm';
 import { toYmd } from '@/utils/manage-dates';
 
 import { DangerButton, NotFound } from '../page';
+import { apply, PROPOSALS } from './legal-proposals';
 import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 import { useOpenThing } from './thing';
@@ -80,9 +81,11 @@ function Accounts() {
 }
 
 function Editor({ doc, stored, onClose }: { doc: LegalDoc; stored: Stored; onClose: () => void }) {
-  const { newest, draft } = stored;
+  const { newest, start } = stored;
+  const draft = stored.draft;
+  const from = draft ?? start;
   const [first] = useState(() => localDay(firstDay(doc, newest.version, Date.now())));
-  const [initial] = useState(() => ({ text: draft?.text ?? newest.text, de: draft?.de ?? '', en: draft?.en ?? '', gistDe: draft?.gistDe ?? '', gistEn: draft?.gistEn ?? '', at: Math.max(first, draft ? localDay(draft.version) : 0) }));
+  const [initial] = useState(() => ({ text: from?.text ?? newest.text, de: from?.de ?? '', en: from?.en ?? '', gistDe: from?.gistDe ?? '', gistEn: from?.gistEn ?? '', at: Math.max(first, draft ? localDay(draft.version) : 0) }));
   const [form, setForm] = useState(initial);
   const [saved, setSaved] = useState(initial);
   // The text the short words were made for: changed since, they are worth another look.
@@ -97,7 +100,8 @@ function Editor({ doc, stored, onClose }: { doc: LegalDoc; stored: Stored; onClo
   const dropDraft = useMutation(api.legal.dropDraft);
   const publish = useMutation(api.legal.publish);
   const args = { doc, version: toYmd(form.at), text: form.text, de: form.de, en: form.en, gistDe: form.gistDe, gistEn: form.gistEn };
-  const sections = changedSections(newest.text, form.text);
+  const sections = changedSections(newest.online ? newest.text : '', form.text);
+  const proposals = PROPOSALS.filter((p) => p.doc === doc).map((p) => ({ ...p, next: apply(form.text, p) })).filter((p) => p.next !== form.text);
 
   const filled = !!form.de.trim() && !!form.en.trim() && !gistProblem(form);
   /** The model writes the short words; whoever publishes reads them first. Without it (switched off, no answer) they are typed. */
@@ -125,6 +129,19 @@ function Editor({ doc, stored, onClose }: { doc: LegalDoc; stored: Stored; onClo
   return (
     <>
       <PaneHead leading={<ThumbIcon icon={iconOf(doc)} />} title={heading(doc)} line={a('writing')} />
+      {proposals.length ? (
+        <Section title={a('suggestions')} footer={a('suggestionsHint')}>
+          {proposals.map(({ title, why, next }) => (
+            <ListRow
+              key={title}
+              icon="edit"
+              title={title}
+              subtitle={next === null ? a('unfit') : why}
+              trailing={next === null ? undefined : <Button variant="tonal" label={a('take')} disabled={busy} onPress={() => void run(async () => set({ text: next }), a('taken'))} />}
+            />
+          ))}
+        </Section>
+      ) : null}
       <Section title={a('text')} footer={a('textHint')}>
         <Field label={a('text')} hideLabel value={form.text} onChangeText={(text) => set({ text })} multiline />
       </Section>
@@ -180,9 +197,9 @@ function Doc({ doc }: { doc: LegalDoc }) {
   const { version } = stored.newest;
   return (
     <>
-      <PaneHead leading={<ThumbIcon icon={iconOf(doc)} />} title={heading(doc)} line={a(startOf(version) > now ? 'from' : 'since', { date: versionDate(version, 'de') })} badge={stored.draft ? { label: a('draft'), tone: 'wait' } : undefined} />
+      <PaneHead leading={<ThumbIcon icon={iconOf(doc)} />} title={heading(doc)} line={stored.newest.online ? a(startOf(version) > now ? 'from' : 'since', { date: versionDate(version, 'de') }) : a('offline')} badge={stored.draft ? { label: a('draft'), tone: 'wait' } : undefined} />
       {doc === 'partners' ? <Partners /> : doc === 'terms' ? <Accounts /> : null}
-      <Section title={t('legal.versions')}>
+      <Section title={stored.versions.length ? t('legal.versions') : undefined}>
         {stored.versions.map((x) => (
           <ListRow key={x.version} icon="file" title={versionDate(x.version, 'de')} subtitle={[x.de, x.sections.length ? t('legal.changed', { sections: x.sections.join(', ') }) : null].filter(Boolean).join('\n')} href={`/legal/${doc}?v=${x.version}` as Href} />
         ))}
@@ -211,8 +228,8 @@ function List({ initial }: { initial?: string }) {
             key: r.doc,
             lead: (small) => <ThumbIcon icon={iconOf(r.doc)} light={r.open > 0 ? 'act' : r.draft ? 'wait' : undefined} small={small} />,
             title: a(`docs.${r.doc}`),
-            line: dots(r.waiting > 0 && a('waiting', { count: r.waiting }), r.draft && r.open > 0 && a('draft')) || a('current'),
-            when: versionDate(r.version, 'de'),
+            line: dots(r.waiting > 0 && a('waiting', { count: r.waiting }), r.draft && r.open > 0 && a('draft')) || a(r.online ? 'current' : 'offline'),
+            when: r.online ? versionDate(r.version, 'de') : '',
             at: Date.parse(r.version),
             badge: r.open > 0 ? { label: a('unreached', { count: r.open }), tone: 'alert' } : r.draft ? { label: a('draft'), tone: 'wait' } : null,
             onPress: () => open(r.doc),

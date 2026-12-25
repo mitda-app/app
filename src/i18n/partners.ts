@@ -198,7 +198,7 @@ export const de = {
     faq: {
       cost: { q: 'Was kostet das?', a: 'Einen festen Preis.', d: 'Er hängt davon ab, wie viele Runden Sie ausgeben und wer liefert. Sie kennen ihn, bevor etwas startet. Kein Abo.' },
       goods: { q: 'Wie kommt die Ware in die Places?', a: 'Mit Ihrer Lieferung oder mit uns.', d: 'Sie legen fest, wie viele Runden es gibt, ab wie vielen Leuten und an welchen Abenden. Den Rest stimmen wir mit den Places ab.' },
-      age: { q: 'Und bei Alkohol?', a: 'Gern mit alkoholfreier Option.', d: 'Sie können zu Ihrer Runde eine alkoholfreie dazugeben. mitda fragt nach dem Alter: Wer zu jung ist, sieht dann die alkoholfreie. Die Ausweiskontrolle bleibt beim Place.' },
+      age: { q: 'Und bei Alkohol?', a: 'Gern mit alkoholfreier Option.', d: 'Eine Runde mit Alkohol zeigen wir nur Leuten, die ihr Alter mit 18 oder mehr angegeben haben. Geben Sie eine alkoholfreie dazu, sehen alle anderen diese, mit Ihrem Namen. Die Ausweiskontrolle bleibt beim Place.' },
       ad: { q: 'Steht „Anzeige“ dran?', a: 'Ja. Und sonst nur Ihre Marke.', d: 'Ihre Farbe, Ihr Logo, Ihr Satz: Der ganze Deal gehört Ihnen, auf der Karte in Entdecken, auf der Seite des Places und beim Sichern. Eine Anzeige, die man gern antippt, weil sie etwas ausgibt.' },
     },
     why: {
@@ -410,7 +410,7 @@ export const en: typeof de = {
     faq: {
       cost: { q: 'What does it cost?', a: 'A fixed price.', d: 'It depends on how many rounds you give away and who delivers. You know it before anything starts. No subscription.' },
       goods: { q: 'How do the goods reach the Places?', a: 'With your delivery or with us.', d: 'You set how many rounds there are, from how many people and on which evenings. We sort out the rest with the Places.' },
-      age: { q: 'What about alcohol?', a: 'With an alcohol-free option, if you like.', d: 'You can add an alcohol-free round to yours. mitda asks for people’s age: anyone too young then sees the alcohol-free one. Checking ID stays with the Place.' },
+      age: { q: 'What about alcohol?', a: 'With an alcohol-free option, if you like.', d: 'We only show a round with alcohol to people who told us they are 18 or older. Add an alcohol-free round and everyone else sees that one, with your name. Checking ID stays with the Place.' },
       ad: { q: 'Is it labelled as an ad?', a: 'Yes. And the rest is all your brand.', d: 'Your colour, your logo, your line: the whole deal is yours, on the card in the feed, on the Place’s page and when it is claimed. An ad people like to tap, because it buys them something.' },
     },
     why: {

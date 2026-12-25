@@ -7,6 +7,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
 import { dealOut, eventOut, hideItem, pendingChanges, pendingQueue, placeChangeOut, placeLookOut, placesByCity, requestOut, seriesOut } from './admin';
 import { awarenessQueue } from './awareness';
+import { giveawayOut, waitingGiveaways } from './giveaways';
 import { judgedOf } from './judge';
 import { openReports, reportOut } from './reports';
 import { audit, demote, requireAdmin } from './lib/access';
@@ -36,15 +37,16 @@ type LookKind = 'event' | 'deal' | 'series' | 'place';
 export const list = query({
   // `pages`: also the link pages to look at (kind 'page', since 1.50). Older builds have no card for them and send nothing.
   // `gatherings`: also people's invitations that ask to be shown in the app (kind 'gathering', since 1.51); as `pages`.
+  // `giveaways`: also a new venue's giveaway that waits for our yes (kind 'giveaway', since 1.109); as `pages`.
   // `dates`: the dates of one found event (convex/lib/dates.ts) as one entry, its first date, every date on its card
   // (since 1.79). Older builds get one entry per date, each with only its own date.
   // `flags`: also what the model flagged on a Place's live texts and pictures (kind 'moderation', since 1.94); as `pages`.
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()), flags: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates, flags: withFlags }) => {
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()), flags: v.optional(v.boolean()), giveaways: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates, flags: withFlags, giveaways: withGiveaways }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
-    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings, flags] = await Promise.all([
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings, flags, giveaways] = await Promise.all([
       pendingQueue(ctx, N),
       pendingChanges(ctx, N),
       awarenessQueue(ctx),
@@ -90,6 +92,7 @@ export const list = query({
             .take(N)
         : [],
       withFlags ? flagged(ctx, now) : [],
+      withGiveaways ? waitingGiveaways(ctx, N) : [],
     ]);
 
     // A flagged text on the card where its thing waits anyway; one that is live is a card of its own, not also "look".
@@ -184,7 +187,7 @@ export const list = query({
       // request
       Promise.all(
         requests.map(async (r) =>
-          entry('request', r.kind, r._id, { waitingSince: r._creationTime, nudged: !!r.nudgedAt, title: r.venueName, venue: null, card: await requestOut(get, r, placesOf) }),
+          entry('request', r.kind, r._id, { waitingSince: r._creationTime, nudged: !!r.nudgedAt, title: r.venueName, venue: null, card: await requestOut(ctx, get, r, placesOf) }),
         ),
       ),
       // review: items of venues at level `new`, name/address changes, awareness claims
@@ -298,6 +301,12 @@ export const list = query({
               },
             });
           }),
+      ),
+      // review: a new venue's giveaway. Due by its draw: after that a yes moves it back.
+      Promise.all(
+        giveaways.map(async ({ g, event }) =>
+          entry('review', 'giveaway', g._id, { waitingSince: g._creationTime, due: g.drawAt, title: event.title, venue: await venue(g.organizerId), card: { ...(await giveawayOut(ctx, g, event)), eventId: event._id, startsAt: event.startsAt } }),
+        ),
       ),
       // review: a Place's text or picture the model flagged (convex/moderation.ts). It is live: soon, like a valid deal.
       Promise.all(

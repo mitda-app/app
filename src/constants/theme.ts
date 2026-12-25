@@ -150,7 +150,7 @@ export const mapPalette = {
   dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF', raised: canvas.dark.surfaceRaised, onRaised: canvas.dark.label, raisedLine: canvas.dark.secondaryLabel },
 } as const;
 /** MapLibre pins (Android circles, web markers). A deal pin is bigger with a thicker ring: its colour is the category's. */
-export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dealScale: 1.3, focusRadius: 13, focusStroke: 3, focusScale: 1.6 } as const;
+export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dealScale: 1.3, focusRadius: 13, focusStroke: 3, focusScale: 1.6, winRadius: 17, winStroke: 3 } as const;
 /**
  * A Place with nothing on that day (EventMap): a small dot in the base map's own label grey (`mapBase.minorLabel`) with a
  * ring in `mapPalette.raised`, so it reads as tappable. `dim`: its opacity while the Place is closed. `zoom`: the
@@ -505,6 +505,9 @@ export const siteStory = {
   faces: [400, 381],
   turn: 3800,
   sheet: 56,
+  /** The marks of the brand rules on /press, white on them. */
+  right: '#17694A',
+  wrong: '#C4213A',
   narrow: 800,
 } as const;
 
@@ -626,7 +629,7 @@ export const stubMaxScale = 1.4;
 /** Dynamic Type cap of poster-size numbers and headings (the live screen, the stepper): big already, they must still fit the screen. */
 export const posterMaxScale = 1.6;
 /** The time ring of a deal's claim and live screen (`TimeRing`): its widest (pt), its widest on the claimed screen (the deal card and the position card share it), and the ring's width. */
-export const timeRing = { max: 248, claimed: 184, stroke: space.md } as const;
+export const timeRing = { max: 248, claimed: 184, stroke: space.md, small: 72, smallStroke: 6 } as const;
 /**
  * The monthly recap (screens/manage/recap.tsx): one dot per guest, a group's dots side by side; the weekday bars' height;
  * the founding seal's number disc; the track of "So läuft's" on the costs page (node, line).

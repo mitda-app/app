@@ -202,6 +202,13 @@ export const mine = query({
   },
 });
 
+/** The signed-in account told us an age under 18. */
+async function saysMinor(ctx: QueryCtx) {
+  const user = await optionalUser(ctx);
+  const age = user ? ageOf(user, Date.now()) : undefined;
+  return age !== undefined && !isAdult(age);
+}
+
 /**
  * A guest's answer; sending it again changes it. The host gets one push per guest and day (changes are silent). The
  * host's own device cannot answer: they are in. A guest the host took out is refused like a closed invitation.
@@ -217,6 +224,8 @@ export const reply = mutation({
     const g = isToken(args.token) ? await byToken(ctx, args.token) : null;
     if (!g || !takesReplies(g, Date.now()) || isRemoved(g, { userId, guestToken })) throw new ConvexError('invitation closed');
     if (hosts(g, { userId, guestToken })) throw new ConvexError('host');
+    // Guests say nothing about their age, but what an account told us counts: a home's address is behind this yes.
+    if (args.answer !== 'no' && g.publishRequest?.adultsOnly && (await saysMinor(ctx))) throw new ConvexError('adults only');
     const before = await repliesOf(ctx, g._id);
     const own = before.find((r) => isMine(r, { userId, guestToken }));
     // The seats the host set with the request: a yes more than that is refused, whoever it comes from.
@@ -228,7 +237,8 @@ export const reply = mutation({
     }
     if (before.length >= MAX_REPLIES) throw new ConvexError('invitation full');
     await ctx.db.insert('gatheringReplies', { gatheringId: g._id, guestToken, displayName, answer: args.answer, userId: userId ?? undefined });
-    if (!g.hostId || !(await tryHit(ctx, `gatherTold:${g._id}:${guestToken}`, 1, DAY))) return;
+    // Per invitation too: a guest token costs nothing.
+    if (!g.hostId || !(await tryHit(ctx, `gatherTold:${g._id}:${guestToken}`, 1, DAY)) || !(await tryHit(ctx, `gatherTold:${g._id}`, MAX_REPLIES, DAY))) return;
     await pushTo(ctx, [g.hostId], 'gathering.reply', { name: displayName, answer: args.answer, title: g.title }, `/g/${g.shareToken}`);
   },
 });
@@ -406,6 +416,7 @@ export const requestPublish = mutation({
     const now = Date.now();
     if (g.status !== 'open') throw new ConvexError('invitation closed');
     if (g.startsAt - now < PUBLISH_LEAD_MS) throw new ConvexError('too late');
+    if (await saysMinor(ctx)) throw new ConvexError('adults only');
     if (!(await tryHit(ctx, `gatherAsk:${g._id}`, 5, DAY))) throw new ConvexError('rate limited');
     await ctx.db.patch(g._id, {
       title: checkTitle(title),

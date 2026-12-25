@@ -447,6 +447,24 @@
         ],
         "createdAt": "2026-12-22T20:33:02.148Z",
         "reason": "agent decision: email template, web fonts are unreliable in mail clients, so a system font stack is needed"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/giveaways.html"
+        ],
+        "createdAt": "2026-12-25T15:44:34.697Z",
+        "reason": "Claude: checked all 11 in light and dark renders; they are icon glyphs centred in fixed-size tiles and full-bleed map/phone frames, no text touches an edge"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/crew-yes.html"
+        ],
+        "createdAt": "2026-12-25T15:44:35.015Z",
+        "reason": "Claude: false positive, list groups are full-bleed on purpose; each row inside carries its own 10-12px padding, seen in the rendered preview"
       }
     ]
   }

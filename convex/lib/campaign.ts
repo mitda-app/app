@@ -1,6 +1,7 @@
 // Brand-funded deals (docs/tech/CAMPAIGNS.md): what a campaign may hold, and the deal a venue gets by joining. Pure.
 import { ConvexError } from 'convex/values';
 
+import { badAlcoholWords } from './alcohol.ts';
 import { text } from './manage.ts';
 import { isHHMM } from './time.ts';
 
@@ -64,6 +65,7 @@ export function checkCampaign(c: CampaignInput) {
   if (c.ageMin !== undefined && c.ageMin !== 16 && c.ageMin !== 18) throw new ConvexError('bad age');
   const perkAlcoholFree = c.perkAlcoholFree?.trim() ? text(c.perkAlcoholFree, 2, 120, 'bad alcohol-free') : undefined;
   if (perkAlcoholFree && c.ageMin === undefined) throw new ConvexError('bad alcohol-free');
+  if (c.ageMin !== undefined && badAlcoholWords([c.title, c.line, c.perk].join(' | '))) throw new ConvexError('bad alcohol words');
   if (!count(c.rounds) || !count(c.perPlace) || c.perPlace > c.rounds) throw new ConvexError('bad limit');
   return {
     brand: text(c.brand, 2, 60, 'bad brand'),

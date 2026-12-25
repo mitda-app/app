@@ -18,6 +18,17 @@ export function verifiedEmail(profile: unknown): string | undefined {
   return /^[^@\s]+@[^@\s]+$/.test(email) ? email : undefined;
 }
 
+/**
+ * The verified address accounts may be linked on. Google checks an address outside Gmail and Workspace (`hostedDomain`)
+ * once, when the Google account is made: whoever loses that mailbox keeps the "verified" Google account, and would get
+ * into the account of whoever has the mailbox now. Such an address is shown and mailed, never linked on.
+ */
+export function linkableEmail(method: string, profile: unknown): string | undefined {
+  const email = verifiedEmail(profile);
+  if (!email || providerOf(method) !== 'google') return email;
+  return /@(gmail|googlemail)\.com$/i.test(email) || (profile as { hostedDomain?: unknown }).hostedDomain ? email : undefined;
+}
+
 /** The way in behind an auth method's name, as `signIns` files it. 'emailLink' is our own completion of the sign-in link (auth.ts). */
 export const methodOf = (method: string): Method | null => providerOf(method) ?? (method === 'emailLink' ? 'email' : null);
 

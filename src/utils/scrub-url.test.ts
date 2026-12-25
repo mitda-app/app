@@ -13,5 +13,6 @@ test('tokens and query go, the route stays', () => {
   assert.equal(scrubUrl('https://mitda.de/v/Ab3x9Qrs'), 'https://mitda.de/v/:id');
   assert.equal(scrubUrl('mitda://invite/k2m9p4q1'), 'mitda://invite/:id');
   assert.equal(scrubUrl('https://mitda.de/claim/AB12CD'), 'https://mitda.de/claim/:id');
+  assert.equal(scrubUrl('https://mitda.de/giveaway/Ab3x9Qrs'), 'https://mitda.de/giveaway/:id');
   assert.equal(scrubUrl('https://mitda.de/lists/sommer'), 'https://mitda.de/lists/sommer');
 });

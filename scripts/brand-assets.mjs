@@ -72,6 +72,19 @@ for (const [name, width] of [['mitda-wordmark', 2400], ['mitda-wordmark-dark', 2
   writeFileSync(`public/press-kit/${name}.svg`, src(name));
   png(src(name), `public/press-kit/${name}.png`, width);
 }
+// One colour for print and foreign grounds, the hand in the same colour; and what only the rules on /press show
+// (src/screens/site/brand-guide.web.tsx): the hand alone as a measure, and two logos as nobody should make them.
+const recolour = (svg, fill) => svg.replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${fill}"`);
+for (const [name, fill] of [['black', '#000000'], ['white', '#FFFFFF']]) {
+  const svg = recolour(src('mitda-wordmark'), fill);
+  writeFileSync(`public/press-kit/mitda-wordmark-${name}.svg`, svg);
+  png(svg, `public/press-kit/mitda-wordmark-${name}.png`, 2400);
+}
+mkdirSync(`${img}/brand/guide`, { recursive: true });
+const hand = new Resvg(src('mitda-symbol')).getBBox();
+writeFileSync(`${img}/brand/guide/hand.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${hand.x} ${hand.y} ${hand.width} ${hand.height}" width="${hand.width}" height="${hand.height}">${recolour(inner(src('mitda-symbol')), FLAMINGO)}</svg>`);
+writeFileSync(`${img}/brand/guide/no-hand.svg`, src('mitda-wordmark').replace(/<path[^>]*fill="#004AFD"[^>]*\/>/g, ''));
+writeFileSync(`${img}/brand/guide/recoloured.svg`, src('mitda-wordmark').replace(/#2A0A1E/g, '#1F8F5F').replace(/#004AFD/g, '#E8591C'));
 copyFileSync('scripts/google-g.svg', `${img}/brand/google-g-colour.svg`);
 console.log('wrote', `${img}/brand/google-g-colour.svg`);
 

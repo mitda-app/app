@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { OPERATOR } from '@convex/lib/legalTexts';
 import { Icon } from '@/components/icon';
@@ -6,6 +6,7 @@ import { brandSurface, categoryColors } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 
+import { BrandGuide } from './brand-guide.web';
 import { CONTACT, SitePage } from './shell';
 import { vars } from './story/art';
 import { glide, Hero, Story, uri, Words } from './story/kit.web';
@@ -15,18 +16,24 @@ const k = (key: string, v?: object) => t(`site.press.${key}`, v);
 const PARTS = ['texts', 'facts', 'logos', 'screens'] as const;
 const TEXTS = ['short', 'middle', 'long'] as const;
 const FACTS = ['name', 'what', 'stage', 'where', 'who', 'price', 'money', 'languages'] as const;
-/** The files scripts/brand-assets.mjs writes to public/press-kit. */
-const LOGOS = [
-  { key: 'wordmark', file: 'mitda-wordmark', ground: brandSurface.flamingo },
-  { key: 'dark', file: 'mitda-wordmark-dark', ground: brandSurface.ink },
-  { key: 'symbol', file: 'mitda-symbol', ground: categoryColors.yellow.soft },
-  { key: 'icon', file: 'mitda-icon', ground: categoryColors.blue.soft },
-] as const;
 /** Only pictures we may give away: the feed's capture shows a Place's own photo, so it is not among them. */
 const SCREENS = [
   { key: 'map', file: require('@/assets/images/site-hero-map.jpg') },
   { key: 'event', file: require('@/assets/images/site-hero-event.jpg') },
 ] as const;
+
+/** What the hero shows of each part: the real thing. */
+const IN_IT: Record<(typeof PARTS)[number], () => ReactNode> = {
+  texts: () => <q>{k('texts.short.text')}</q>,
+  facts: () => (
+    <>
+      <em>{k('deck.zero')}</em>
+      {k('deck.zeroLine')}
+    </>
+  ),
+  logos: () => <img src="/press-kit/mitda-wordmark-dark.svg" alt="" />,
+  screens: () => <img src={uri(SCREENS[0].file)} alt="" />,
+};
 
 /** Copies a text and says so on the button, where the eye already is. */
 function Copy({ text, name }: { text: string; name: string }) {
@@ -65,18 +72,22 @@ export function Press() {
   return (
     <SitePage curtain foot={{ tone: 'ink' }}>
       <Story>
-        <Hero own={brandSurface.flamingo}>
+        <Hero own={brandSurface.flamingo} pic="var(--deck)">
           <h1>
             <Words text={k('title')} />
           </h1>
           <p className="p late" style={vars({ '--d': '.45s' })}>
             {k('lead')}
           </p>
-          <div ref={root} className="jump late" style={vars({ '--d': '.6s' })}>
-            {PARTS.map((p) => (
-              <button key={p} type="button" onClick={() => glide(root.current, `.kit-${p}`)}>
-                {k(`jump.${p}`)}
-                <Icon name="moveDown" size="body" color={brandSurface.ink} />
+          <div ref={root} className="deck">
+            {PARTS.map((p, i) => (
+              <button key={p} type="button" className={p} style={vars({ '--i': i })} onClick={() => glide(root.current, `.kit-${p}`)}>
+                <b>
+                  {k(`jump.${p}`)}
+                  <Icon name="moveDown" size="body" color={p === 'logos' ? brandSurface.flamingo : brandSurface.ink} />
+                </b>
+                {/* What lies in it, as it is further down. The label says it to a screen reader. */}
+                <span aria-hidden="true">{IN_IT[p]()}</span>
               </button>
             ))}
           </div>
@@ -115,29 +126,7 @@ export function Press() {
           </dl>
         </section>
 
-        <section className="kit kit-logos sheet canvas">
-          <header>
-            <h2>{k('logos.title')}</h2>
-            <p className="p">{k('logos.lead')}</p>
-          </header>
-          <ul>
-            {LOGOS.map((l) => (
-              <li key={l.key}>
-                <div className={l.key} style={{ background: l.ground }}>
-                  <img src={`/press-kit/${l.file}.svg`} alt="" />
-                </div>
-                <b>{k(`logos.${l.key}`)}</b>
-                <span>
-                  {(['svg', 'png'] as const).map((type) => (
-                    <a key={type} href={`/press-kit/${l.file}.${type}`} download aria-label={k('logos.get', { name: k(`logos.${l.key}`), type: type.toUpperCase() })}>
-                      {type.toUpperCase()}
-                    </a>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <BrandGuide />
 
         <section className="kit kit-screens sheet" style={{ background: categoryColors.violet.soft }}>
           <header>

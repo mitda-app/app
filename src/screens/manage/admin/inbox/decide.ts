@@ -67,7 +67,7 @@ const CLOCK_STEP = 10 * MIN;
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const now = queryClock(useNow(), CLOCK_STEP);
   // `pages`: the link pages to look at too (this build has their card). The last list stays while the clock moves on.
-  const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true, flags: true }));
+  const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true, flags: true, giveaways: true }));
   const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
   const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
   const unsorted = useQuery(api.judge.unsorted, finds ? {} : 'skip');
@@ -154,6 +154,8 @@ export function useDecisions() {
     pageTake: useMutation(api.placePage.take),
     // A person's invitation that asks to be shown in the app (convex/gatherings.ts).
     gathering: useMutation(api.gatherings.reviewPublish).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id))),
+    // A new Place's giveaway (convex/giveaways.ts).
+    giveaway: useMutation(api.giveaways.review).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id))),
     resolve: useMutation(api.reports.resolve).withOptimisticUpdate((s, a) => dropKey(s, claimKey('report', a.id))),
     approveRequest: useMutation(api.admin.approveRequest).withOptimisticUpdate((s, a) => dropKey(s, claimKey('request', a.requestId))),
     rejectRequest: useMutation(api.admin.rejectRequest).withOptimisticUpdate((s, a) => dropKey(s, claimKey('request', a.requestId))),

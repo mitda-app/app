@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, nearestYear, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, marks, nearestYear, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -350,4 +350,11 @@ test('readFacts: the split of the title the model gives rides on the fact, the t
   assert.deepEqual([cut.title, cut.key, cut.name, cut.subtitle], [plain.title, plain.key, 'Keller', 'Techno']);
   assert.deepEqual([plain.name, plain.subtitle], [undefined, undefined]);
   assert.equal(one({ name: 'Keller', subtitle: 'Die beste Nacht' }).name, undefined); // words the title does not have
+});
+
+test('a hostile page costs no more than its length', () => {
+  const start = Date.now();
+  for (const s of ['![', '](', '[!', '[']) marks(s.repeat(50_000));
+  jsonLdEvents(`<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', name: 'Quiz', startDate: '2027-01-01T20:00', url: `https://${'.'.repeat(160_000)} x` })}</script>`, 'Europe/Berlin');
+  assert.ok(Date.now() - start < 2000, `${Date.now() - start} ms`); // took over 30 s before
 });

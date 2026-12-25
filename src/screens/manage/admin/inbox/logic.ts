@@ -67,6 +67,7 @@ export function originOf(e: Laned): Origin | null {
     case 'placeChange':
     case 'page':
     case 'awareness':
+    case 'giveaway':
     case 'moderation':
       return { key: 'venue' };
     case 'join':

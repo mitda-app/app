@@ -3,7 +3,7 @@
 import { HELP, HELP_TOPICS, helpPath } from '../screens/site/help/articles.ts';
 
 /** The public pages that are always in the index. */
-export const STATIC_PATHS = ['/hello', '/about', '/partners', '/for-places', '/for-organizers', '/for-brands', '/help', ...[...HELP_TOPICS, ...HELP.map((a) => a.slug)].map(helpPath), '/press', '/get', '/legal/imprint', '/legal/privacy', '/legal/terms', '/legal/partners', '/legal/ai'];
+export const STATIC_PATHS = ['/hello', '/about', '/partners', '/for-places', '/for-organizers', '/for-brands', '/help', ...[...HELP_TOPICS, ...HELP.map((a) => a.slug)].map(helpPath), '/press', '/changelog', '/get', '/legal/imprint', '/legal/privacy', '/legal/terms', '/legal/partners', '/legal/ai'];
 
 /** Crawl everything a link can reach (link-preview bots need /v/ and /e/), except the dashboard and sign-in. */
 export const robotsTxt = (origin: string) => `User-agent: *\nDisallow: /manage/\nDisallow: /auth/\n\nSitemap: ${origin}/sitemap.xml\n`;

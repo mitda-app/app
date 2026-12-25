@@ -53,8 +53,7 @@ async function decodePlay(token: string) {
 export const verify = action({
   args: { nonce: v.string(), token: v.string(), keyId: v.optional(v.string()) },
   handler: async (ctx, { nonce, token, keyId }) => {
-    // getAuthUserId's types don't accept an action ctx on this convex version; same parse: subject = "userId|sessionId".
-    const userId = (await ctx.auth.getUserIdentity())?.subject.split('|')[0] as Id<'users'> | undefined;
+    const userId: Id<'users'> | null = await ctx.runQuery(internal.devices.viewer, {});
     if (!userId || token.length > 20_000) return false;
     const c = await ctx.runMutation(internal.attest.consume, { nonce, userId });
     if (!c) return false;

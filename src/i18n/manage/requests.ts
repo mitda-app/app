@@ -55,6 +55,7 @@ export const de = {
     late: 'Wir schauen drauf. Dauert es dir zu lange, frag ruhig nach.',
     nudged: 'Du hast nachgefragt. Deine Anfrage liegt bei uns ganz oben.',
     approved: 'Angenommen. Öffne deinen Place und richte ihn ein.',
+    invited: 'Angenommen. Der Einladungslink ist in dem Postfach, das in der Anfrage steht.',
     rejected: 'Diesmal hat es nicht geklappt.',
   },
   rejectedNext: {
@@ -121,6 +122,7 @@ export const en: typeof de = {
     late: 'We are on it. If it takes too long for you, feel free to ask.',
     nudged: 'You asked. Your request is at the top of our list.',
     approved: 'Approved. Open your Place and set it up.',
+    invited: 'Approved. The invite link is in the mailbox named in the request.',
     rejected: 'It didn’t work out this time.',
   },
   rejectedNext: {

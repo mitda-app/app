@@ -22,6 +22,7 @@ Most visitors never see the start page: vote links, share cards and event pages 
 | `/for-brands` | `Brands` (`story/brands.web.tsx`) | What a brand gains by buying groups a round ([CAMPAIGNS.md](CAMPAIGNS.md)) | Six questions → `enquiries.brand` |
 | `/help`, `/help/<slug>` | `HelpHome`, `HelpPage` (`help/index.tsx`) | The help centre for guests and Places ("Help" below) | Search, or a topic; at the end one mail address |
 | `/press` | `Press` (`press.web.tsx`, app: `press.tsx`) | What an editor needs ("Press" below) | Copy a text, download a logo |
+| `/changelog` | `Changelog` (`changelog/index.tsx`) | What changed, version by version ("Changelog" below) | Narrow it to guests or Places |
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
 | `/lists`, `/lists/<slug>`, `/by/<slug>` | `guides.tsx` | Curated lists and their authors ([GUIDES.md](GUIDES.md#web-sitemd-seomd)) | "Abstimmung starten" with the list's entries; before launch the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
@@ -195,7 +196,7 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 
 **The whole window wide on every page** (owner, 2026-12-24), with one set of margins (`data-m=nav` in `motion.tsx`): a page's first `Band` takes `nav`, the story pages' `Hero` brings its own. Never put `SiteNav` inside a column. The splash's wordmark lands on it and turns into its colours on the way (`curtain.tsx`).
 
-`SiteNav` in `shell.tsx`, its menu in `nav.web.tsx` (owner, 2026-12-24: all the pages have to fit). Wide windows: "Für Partner" (overview, Places, organizers, brands), "Hilfe", "Über uns" (about, press), after launch "App holen"; the two groups open under their word. Below 720 px one button, "Menü", opens all pages over the whole window. The page you are on is marked, also from a page below it (`/help/deals`). A new page of the site gets one line in `nav.web.tsx` and its words in `site.menu`.
+`SiteNav` in `shell.tsx`, its menu in `nav.web.tsx` (owner, 2026-12-24: all the pages have to fit). Wide windows: "Für Partner" (overview, Places, organizers, brands), "Hilfe", "Über uns" (about, press, changelog), after launch "App holen"; the two groups open under their word. Below 720 px one button, "Menü", opens all pages over the whole window. The page you are on is marked, also from a page below it (`/help/deals`). A new page of the site gets one line in `nav.web.tsx` and its words in `site.menu`.
 
 The panels are browser popovers (`popover`), so no section can clip them; Escape and a press beside them close them.
 
@@ -207,6 +208,7 @@ The panels are browser popovers (`popover`), so no section can clip them; Escape
 - **Change the app, change the article.** Labels, limits and times in them were read from the code on 2026-12-24. Nothing checks them automatically.
 - **Address**: guests are "du". Articles about Mein Place are "du" too, since the reader has an account; the ones read before that (listing, costs, leaving) say "Sie". Never both in one article.
 - **A new article**: one entry in `HELP`. Route, search, sitemap and preview follow. Slugs are English and stay. `help.test.ts` checks both languages, the marks and that every button leads to a page.
+- **The hero** (`help/hero.web.tsx`; owner, 2026-12-25: the plain one "looks cheap"): on yellow, the last word of "Wo hängt's?" hangs from a pin. In the search it stands straight, left empty it drops again; once something is typed the hero shrinks for the answers. The pages below `/help` keep a slim band in the same yellow (`help/ground.ts`).
 - **Search** (`search.ts`) runs in the browser: whole questions, umlauts either way, `words` for what people type but the text does not say. It stores nothing.
 - **No tickets, no form**: the end of every page is our address, with the question as the subject.
 - "Gleich dahin" opens the place in the app, only once the app is out (always in the app).
@@ -216,9 +218,21 @@ The panels are browser popovers (`popover`), so no section can clip them; Escape
 
 `/press` (owner, 2026-12-24), in "Sie". Three texts to copy, the facts, the logos as SVG and PNG, two pictures, one address. The status line follows `launched`.
 
+- **The hero** is the open press folder: four sheets on the fold, each with the real thing on it (a text, a fact, the logo, a picture), each leads to its section (`.deck` in `story/css.ts`).
 - Logos: `public/press-kit/`, written by `scripts/brand-assets.mjs`.
+- **The brand rules** (`brand-guide.web.tsx`; owner, 2026-12-25, mock-up `docs/design/mockups/brand-guide-2.html`) are the logos' section and what follows it: logos, room, colours and type, the name, then **every example in one section** as pairs, right on the left, wrong on the right, and at the end who may use what. A check and a cross are the one sign for good and bad, everywhere on the page. Internal rules stay in [BRAND.md](../design/BRAND.md); its "For others" holds the values shown here.
 - **Only pictures we may give away.** The capture of Entdecken shows a Place's own photo and is left out on purpose. The event is our house Place's (`store/README.md`) and is named an example.
 - The app shows the texts and facts; the files are on the web only.
+
+## Changelog
+
+`/changelog` (owner, 2026-12-25: "there, we publish our version notices"). The same page on the web and in the app (Konto, the version number at the very bottom).
+
+- **The versions are data**: `src/screens/site/changelog/releases.ts`. What goes in, and what stays quiet: [RELEASE.md](RELEASE.md) §4.
+- **The hero** (`changelog/hero.web.tsx`): the newest version from edge to edge on ink, each digit in a colour of ours. It opens on the oldest version of the page and rolls to the newest.
+- **The counter** (`frame.web.tsx`, digits in `digits.web.tsx`) stands beside the list and rolls to the version being read; on a phone it is a bar on top. It is decoration: every version names itself.
+- The filter leaves out versions with nothing for that reader.
+- It starts at 1.45.0 with a selection. Before that nothing was written down for readers.
 
 ## Personal links
 

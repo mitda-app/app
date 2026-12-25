@@ -373,6 +373,8 @@ export const staffLive = query({
       .query('places')
       .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
       .take(50);
+    // Tonight's sign, give or take a day for a phone whose clock is off: nobody who leaves the team takes later ones along.
+    if (Math.abs(now - Date.now()) > DAY) return null;
     const night = nightOf(now, city.timezone);
     // showUntil is set on activation only, so these are exactly the activations still on a guest's screen.
     const liveRows = await ctx.db

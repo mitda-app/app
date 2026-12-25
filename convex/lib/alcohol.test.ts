@@ -1,9 +1,17 @@
 /// <reference types="node" />
-// Run: node --test src/screens/manage/content/alcohol.test.ts
+// Run: node --test convex/lib/alcohol.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { guessAgeMin } from './alcohol.ts';
+import { badAlcoholWords, guessAgeMin } from './alcohol.ts';
+
+test('badAlcoholWords: heavy drinking and minors are refused', () => {
+  for (const text of ['Cocktail-Flatrate', 'Getränkeflat bis 23 Uhr', 'Saufabend', 'Heute wird gesoffen? Besoffen!', 'All-you-can-drink', 'Trinkspiel-Runde', 'Schülerparty mit Shots', 'Abi-Party', 'Säuferrunde']) assert.equal(badAlcoholWords(text), true, text);
+});
+
+test('badAlcoholWords: ordinary deals pass', () => {
+  for (const text of ['1 Runde Shots aufs Haus', 'Pitcher zum halben Preis', 'Aufsaufend', 'Flatterband', 'Unter 18 gibt’s Limo', 'Happy Hour: 2 für 1', 'Abitur ist vorbei: Sekt für alle', 'Flat White und Eierlikör']) assert.equal(badAlcoholWords(text), false, text);
+});
 
 test('spirits words mean 18, and win over beer and wine', () => {
   assert.equal(guessAgeMin('Shots für alle'), 18);

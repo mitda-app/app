@@ -48,6 +48,21 @@ export const pushTooYoung = (user: { birthYear?: number; birthMonth?: number }, 
 export const blocked = (a: { _id: string; crewRemoved?: string[] }, b: { _id: string; crewRemoved?: string[] }) =>
   !!a.crewRemoved?.includes(b._id) || !!b.crewRemoved?.includes(a._id);
 
+/** Known to be under 18. Taking the birth date out again does not change it: the first one given still counts. */
+export function isMinor(user: { birthYear?: number; birthMonth?: number; birthLocked?: { year: number; month: number } }, now: number) {
+  const age = ageOf(user, now) ?? (user.birthLocked && ageAt(user.birthLocked, now));
+  return age !== undefined && !isAdult(age);
+}
+
+type Asker = { _id: string; name?: string; bannedAt?: number; crewRemoved?: string[] } & Parameters<typeof isMinor>[0];
+/**
+ * May one of the two ask the other into the crew after voting together (convex/crew.ts `ask`)? Under-18s and everyone
+ * else are not offered to each other (owner, 2026-12-25): whoever is on a forwarded vote link is a stranger. An unknown
+ * age is on the adults' side, or leaving it out would be the way around. The crew link, handed over in person, stays.
+ */
+export const mayAsk = (a: Asker, b: Asker, now: number) =>
+  a._id !== b._id && !blocked(a, b) && [a, b].every((u) => !u.bannedAt && !tooYoung(u, now) && !!firstName(u.name)) && isMinor(a, now) === isMinor(b, now);
+
 /** May a birth date be set, given the first one ever given? Only if both put the person in the same pool now. */
 export const samePool = (locked: { year: number; month: number } | undefined, next: { year: number; month: number }, now: number) =>
   !locked || isAdult(ageAt(locked, now)) === isAdult(ageAt(next, now));

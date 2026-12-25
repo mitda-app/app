@@ -29,6 +29,7 @@ import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
 
+import { CrewPlanned, CrewRequest, useCrewAsks } from './asks';
 import { CrewTonight, tonightOf, useCrewTonight } from './tonight';
 
 
@@ -77,7 +78,7 @@ export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
   );
 }
 
-/** /crew: tonight (my switch, who is out) and the crew's plans, who is in your crew, take someone out, the visibility switch. */
+/** /crew: who asked me, tonight (my switch, who is out) and the crew's plans, who I could ask, who is in your crew, take someone out, the visibility switch. */
 export function CrewScreen() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -98,6 +99,7 @@ export function CrewScreen() {
   const hour = queryClock(now, HOUR);
   const hasCrew = !!list?.members.length;
   const crewNow = useCrewTonight(hour, hasCrew);
+  const open = useCrewAsks(!!list && !list.young);
   // My event tonight (a fixed plan or a round), so the switch tells the crew where.
   const [mine] = useState(() => ({ tokens: rememberedPlans(), guestToken: guestToken() }));
   const plans = useQuery(api.plans.mine, hasCrew ? mine : 'skip');
@@ -119,7 +121,7 @@ export function CrewScreen() {
   return (
     <Page title={t('social.crew.strip')} subtitle={t('social.crew.intro')}>
 
-      {isLoading || (isAuthenticated && (!list || (hasCrew && (!crewNow.out || !crewNow.upcoming)))) ? (
+      {isLoading || (isAuthenticated && (!list || (hasCrew && (!crewNow.out || !crewNow.upcoming)) || !open.ready)) ? (
         <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
           <Skeleton height={touchTarget * 3} />
           <Skeleton height={touchTarget * 2} />
@@ -133,7 +135,9 @@ export function CrewScreen() {
         </VisibleCenter>
       ) : (
         <>
+          {open.asks?.length ? <CrewRequest asks={open.asks} /> : null}
           {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
+          {open.planned?.length ? <CrewPlanned people={open.planned} /> : null}
           {list.members.length === 0 ? (
             // Nobody yet. A crew is not set up, it comes about: first what it is good for and the one thing to do,
             // then the three ways someone gets in (owner, 2026-12-13: a tester looked for "create a crew").

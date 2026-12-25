@@ -9,6 +9,7 @@ import { isOverEvent, isTonight, leading, nextUp, planState } from '@convex/lib/
 import { rank } from '@convex/lib/rank';
 import { CLAIM_MS } from '@convex/lib/redeem';
 import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
+import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { Block, cardSurface } from '@/components/card';
 import { DetailFooter } from '@/components/detail';
@@ -28,6 +29,7 @@ import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColor, colors, control, duration, planCard, space, timelineRow, touchTarget, type } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useMyGiveaways } from '@/hooks/use-giveaway';
 import { useInterests } from '@/hooks/use-interests';
 import { useMe } from '@/hooks/use-me';
 import { useCity } from '@/hooks/use-city';
@@ -40,6 +42,7 @@ import { people, useSignals } from '@/screens/crew';
 import { whereLine } from '@/screens/gather/page';
 import { GatherStart } from '@/screens/gather/start';
 import { FeedRow } from '@/screens/feed/event-card';
+import { asksMe, GiveawayPlanCard, onPlans } from '@/screens/giveaway/plan-card';
 import { RAIL_MAX } from '@/screens/feed/use-feed';
 import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
 import { queryClock } from '@/utils/clock';
@@ -163,6 +166,10 @@ export function PlansScreen() {
   const lists = useQuery(api.lists.mine, account);
   const codes = useKept(useQuery(api.redemptions.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const crew = useQuery(api.crew.list, account);
+  // Who asked me into their crew and waits (convex/crew.ts `asks`): a row under "Braucht dich".
+  const crewAsks = useKept(useQuery(api.crew.asks, account), isAuthenticated);
+  // Verlosungen I am in (convex/giveaways.ts), until they or their event are over.
+  const giveaways = useKept(useMyGiveaways(isAuthenticated), isAuthenticated)?.filter((x) => onPlans(x, now));
   const { slug } = useCity();
   // Rounds in town with a seat left, for anyone (guests learn only that there are some): hidden when there is none.
   const open = useKept(useQuery(api.rounds.around, { citySlug: slug, now: hour }));
@@ -182,7 +189,7 @@ export function PlansScreen() {
   const [spot, setSpot] = useState(0);
   const { height } = useWindowDimensions();
 
-  const ready = plans !== undefined && evenings !== undefined && gatherings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
+  const ready = plans !== undefined && evenings !== undefined && gatherings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crewAsks !== undefined && giveaways !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
 
   // No connection and nothing to show for a while: the error with a retry instead of the skeleton (golden rule 12).
   const { offline, retry } = useOffline(!ready);
@@ -233,7 +240,7 @@ export function PlansScreen() {
 
   // Nothing planned or collected: the tab offers a start instead (PRODUCT: useful to one person alone). What is only
   // saved is no plan (owner, 2026-12-16: the tab stood nearly empty with one saved thing): it keeps its tile under the start.
-  const nothingOn = ready && fixed.length + asking.length + waiting.length + voting.length + (evenings?.length ?? 0) + (gatherings?.length ?? 0) === 0;
+  const nothingOn = ready && fixed.length + asking.length + waiting.length + voting.length + (evenings?.length ?? 0) + (gatherings?.length ?? 0) + (giveaways?.length ?? 0) === 0;
   const starter = nothingOn && trayCount === 0;
   // Tonight's best, each with its +: the way in (mock-up plaene-polish-2.html, B). They stay until a second thing is
   // collected, so the first + is not the end of them.
@@ -311,6 +318,12 @@ export function PlansScreen() {
         // Gone from the device's list too, so the card leaves without waiting for the next focus.
         onRemove={() => actions.remove(plan, () => setTokens(rememberedPlans()))}
       />
+    </Appear>
+  );
+
+  const giveawayCard = (x: NonNullable<typeof giveaways>[number]) => (
+    <Appear key={x._id}>
+      <GiveawayPlanCard item={x} now={now} />
     </Appear>
   );
 
@@ -470,12 +483,16 @@ export function PlansScreen() {
     </View>
   ));
 
-  // Everything that waits on me, and nothing else: my vote that is ready to fix, who wants into my rounds, a vote I
+  // Everything that waits on me, and nothing else: my vote that is ready to fix, who wants into my rounds, who wants me in their crew, a vote I
   // have not answered. No count and no "all done": answered, the group is simply gone on the next visit.
-  group('needs', toFix.length + asking.length + toAnswer.length > 0, () =>
+  const askers = crewAsks ?? [];
+  const wins = (giveaways ?? []).filter((x) => asksMe(x, now));
+  group('needs', wins.length + toFix.length + asking.length + askers.length + toAnswer.length > 0, () =>
     chapter(
       t('plans.needs'),
       <View style={{ gap: space.sm }}>
+        {/* A win runs out, a vote does not: it stands first. */}
+        {wins.map(giveawayCard)}
         {toFix.map(voteCard)}
         {asking.length > 0 ? (
           <Appear>
@@ -495,6 +512,19 @@ export function PlansScreen() {
                   onPress={() => router.push(roundHref(r._id))}
                 />
               ))}
+            </Section>
+          </Appear>
+        ) : null}
+        {askers.length > 0 ? (
+          <Appear>
+            <Section tiles>
+              <ListRow
+                accessibilityRole="link"
+                leading={<AvatarStack names={askers.map((a) => a.name)} max={2} />}
+                title={t('social.crew.askedBy', { who: people(askers.map((a) => a.name)), count: askers.length })}
+                subtitle={t('social.crew.requestFromPlan')}
+                onPress={() => router.push('/crew' as Href)}
+              />
             </Section>
           </Appear>
         ) : null}
@@ -526,6 +556,9 @@ export function PlansScreen() {
       </View>,
     ),
   );
+
+  const drawn = (giveaways ?? []).filter((x) => !asksMe(x, now));
+  group('giveaways', drawn.length > 0, () => chapter(t('giveaway.plans'), <View style={{ gap: space.lg }}>{drawn.map(giveawayCard)}</View>));
 
   group('week', dated.length > 0 || !!openAsk || (!!crewBlock && !crewWithHero), () =>
     chapter(

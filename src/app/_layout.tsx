@@ -244,6 +244,7 @@ function RootLayout() {
           <Stack.Screen name="legal/terms" options={{ title: t('settings.terms'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/ai" options={{ title: t('settings.ai'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/credits" options={{ title: t('settings.credits'), headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="legal/giveaways" options={{ title: t('settings.giveaways'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/partners" options={{ title: t('settings.partners'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
           <Stack.Screen name="hello" options={{ title: t('site.meta.startTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
@@ -260,6 +261,7 @@ function RootLayout() {
           <Stack.Screen name="help/index" options={{ title: t('site.help.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="help/[slug]" options={{ title: t('site.help.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="press" options={{ title: t('site.press.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="changelog" options={{ title: t('site.changelog.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />
@@ -275,6 +277,9 @@ function RootLayout() {
           <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />
           <Stack.Screen name="g/[token]" options={{ title: t('gather.page.title'), ...linkPage }} />
+          {/* A Verlosung (convex/giveaways.ts): "Wer kommt mit?", and one page for the friend's link and everything after it. */}
+          <Stack.Screen name="giveaway-enter" options={{ title: t('giveaway.who.title'), ...sheetScreenOptions }} />
+          <Stack.Screen name="giveaway/[token]" options={{ title: t('giveaway.title'), ...linkPage }} />
           <Stack.Screen name="a/[token]" options={{ title: t('eveningPage.title'), ...linkPage }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle'), ...linkPage }} />
           {/* The nested stack in manage/_layout owns the header. */}

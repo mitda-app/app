@@ -217,5 +217,6 @@ export function glide(root: Element | null, to: string, screens = 0) {
   const el = root?.closest('.st')?.querySelector<HTMLElement>(to);
   if (!el) return;
   const box = scrollerOf(el);
-  box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top + screens * box.clientHeight, behavior: calm() ? 'auto' : 'smooth' });
+  // Not `scrollTo`: the page's ScrollView puts its own on the node, which knows no `top`.
+  box.scroll({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top + screens * box.clientHeight, behavior: calm() ? 'auto' : 'smooth' });
 }

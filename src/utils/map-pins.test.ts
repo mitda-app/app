@@ -24,6 +24,13 @@ test('one pin per place, counting events, flagging any deal, with its first entr
   );
 });
 
+test('a pin carries the giveaway that is drawn first', () => {
+  const g = (eventId: string, drawAt: number) => ({ eventId, prize: 'Tickets', count: 2, drawAt });
+  const row = (id: string, giveaway: ReturnType<typeof g> | null) => ({ place: place(id), deal: null, categories: [], giveaway });
+  const pins = pinsOf([row('a', null), row('a', g('late', 9)), row('a', g('soon', 5)), row('a', g('later', 7)), row('b', null)]);
+  assert.deepEqual(pins.map((p) => p.giveaway?.eventId), ['soon', undefined]);
+});
+
 test('circleRing: a closed ring, every point the radius away', () => {
   const centre = { lat: 50.83, lng: 12.92 };
   const ring = circleRing(centre, 300, 12);

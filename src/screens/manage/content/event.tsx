@@ -22,6 +22,7 @@ import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/uti
 import { useRowAction } from '../admin/actions';
 import { AwarenessSection } from '../awareness';
 import { DescriptionField } from '../description';
+import { GiveawayRow } from '../giveaway/row';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
 import { LinksSection } from '../links';
 import { ExpandRow, ListSkeleton, PageState } from '../page';
@@ -258,6 +259,7 @@ function EventForm({
       }>
       <ReviewNotice review={existing?.review} note={existing?.reviewNote} />
       {existing?.status === 'published' && !existing.review ? <Tickets org={org} event={existing} /> : null}
+      {existing?.status === 'published' ? <GiveawayRow org={org} event={existing} /> : null}
       {!source ? <Templates org={org} now={now} /> : null}
       {existing?.seriesId ? (
         <Section>

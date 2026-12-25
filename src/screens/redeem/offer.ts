@@ -12,6 +12,8 @@ export type Offer = {
   finePrint: string | null;
   /** A brand pays for the round: its look, for the top of the sheet and the picked tier. */
   brand?: CampaignLook | null;
+  /** A brand pays, with or without its look: the sheet says "Anzeige". */
+  ad?: boolean;
 };
 
 /** The deal's rules, the per-guest limit and the place's blocker as short labels ("1× pro Tisch", "1× pro Woche"): ticket, claim sheet, live screen. */

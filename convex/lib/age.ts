@@ -12,12 +12,19 @@ export function fitsAge(item: { ageMin?: number | null; ageMax?: number | null }
   return age === undefined || (age >= (item.ageMin ?? 0) && age <= (item.ageMax ?? Infinity));
 }
 
+/**
+ * Does the full deal go to this age? A round with alcohol that a brand pays for (`brand`, docs/tech/CAMPAIGNS.md) is
+ * alcohol advertising: only for people known to be 18 or older. Every other deal is there for an unknown age too.
+ */
+export const dealFits = (deal: { ageMin?: number | null; brand?: object | null }, age: number | undefined) =>
+  deal.brand && deal.ageMin != null ? age !== undefined && age >= 18 : fitsAge({ ageMin: deal.ageMin }, age);
+
 /** What a viewer of this age gets: the deal, its alcohol-free variant, or nothing. */
-export function dealFor<D extends { ageMin: number | null; alcoholFree: object | null }>(
+export function dealFor<D extends { ageMin: number | null; alcoholFree: object | null; brand?: object | null }>(
   deal: D,
   age: number | undefined,
 ): { kind: 'full'; deal: D } | { kind: 'alcoholFree'; deal: NonNullable<D['alcoholFree']> } | null {
-  if (fitsAge({ ageMin: deal.ageMin }, age)) return { kind: 'full', deal };
+  if (dealFits(deal, age)) return { kind: 'full', deal };
   return deal.alcoholFree ? { kind: 'alcoholFree', deal: deal.alcoholFree } : null;
 }
 

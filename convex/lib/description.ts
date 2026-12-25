@@ -7,6 +7,8 @@ export type DescriptionLang = (typeof DESCRIPTION_LANGS)[number];
 
 // A link or a bare domain: websites and ticket links have their own fields, and links are where spam lives.
 const LINK = /(https?:\/\/|www\.)\S|\b[a-z0-9-]+\.(de|com|net|org|app|io|eu|info|shop|link|ly)\b/i;
+/** Anything a mail program may turn into a link, any ending: "evil.xyz". Too strict for a description ("z.B. heute" passes, "Dr.Müller" does not). */
+export const hasLink = (s: string) => LINK.test(s) || /[^\s.]\.\p{L}{2,}/u.test(s);
 
 /**
  * Plain text with paragraphs: spaces squeezed per line, at most one empty line in a row, no links. '' and blank = unset

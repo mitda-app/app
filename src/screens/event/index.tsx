@@ -29,6 +29,7 @@ import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColor, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useEventEntry } from '@/hooks/use-giveaway';
 import { useHomeStop } from '@/hooks/use-home';
 import { useShareLink } from '@/hooks/use-share-link';
 import { useNearText } from '@/hooks/use-near';
@@ -50,6 +51,7 @@ import { showOnMap } from '@/utils/share';
 import { sourceOf } from '@/utils/source';
 import { CrewSignal, EventFollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
+import { GiveawaySection, useEventGiveaway } from '@/screens/giveaway/event';
 import { SaveButton, useSave } from '@/screens/list';
 import { WayHome } from '@/screens/home';
 import { PostRow, PostSheet, usePostEvent } from '@/screens/manage/suggest/post';
@@ -69,6 +71,7 @@ export function EventDetail({ id }: { id: string }) {
   const event = useQuery(api.events.get, { id });
   // Asked with the page, not a round trip after it: `LinkRail` shares this subscription and has its answer on its first render.
   useQuery(api.links.forItem, { eventId: id });
+  useEventEntry(id); // the same for its giveaway
   useSeen(event?._id);
   // Counts events opened, for the long-press peek tip on the feed's lead card (`PEEK_AFTER`).
   useEffect(() => {
@@ -159,6 +162,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   const live = !event.cancelled;
   // The deal as this viewer sees it, and its claim: the page's bar and its deal section read the same one.
   const dealClaim = useDealClaim(live ? event.deal : null);
+  // An open giveaway ends before the deal does, so it has the bar until the viewer is in; the deal's claim then stands in its own section.
+  const giveaway = useEventGiveaway(event, live);
+  const main = giveaway.action ? { icon: 'tickets' as const, ...giveaway.action } : dealClaim?.action ? { icon: 'deal' as const, ...dealClaim.action, busy: !dealClaim.action.onPress } : null;
   const brand = useBrand();
   const shareLink = useShareLink();
   const toStory = useStoryShare(`/e/${event._id}`, live ? { kind: 'e', id: event._id } : undefined);
@@ -199,12 +205,12 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       bar={
         live ? (
           <>
-            {/* The one filled button of the page: the deal while it can be claimed (owner, 2026-12-01), else the plan,
-                which is what the group votes on (PRODUCT §3 P2). Under the deal the plan keeps its icon and sharing goes
+            {/* The one filled button of the page: an open giveaway, else the deal while it can be claimed (owner, 2026-12-01), else the plan,
+                which is what the group votes on (PRODUCT §3 P2). Under these the plan keeps its icon and sharing goes
                 into the menu: the bar holds one filled button and two icons. */}
-            {dealClaim?.action ? (
+            {main ? (
               <>
-                <Button icon="deal" label={dealClaim.action.label} style={{ flex: 1 }} onPress={dealClaim.action.onPress} busy={!dealClaim.action.onPress} />
+                <Button icon={main.icon} label={main.label} style={{ flex: 1 }} onPress={main.onPress} busy={main.busy} />
                 <IconButton
                   icon={inPlan ? 'inPlan' : 'addToPlan'}
                   label={inPlan ? t('plan.inPlan') : t('plan.add')}
@@ -224,8 +230,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
               />
             )}
             <SaveButton kind="event" id={event._id} name={event.title} />
-            {/* Sharing is a quick action; without that row it stays here (or in the menu under a deal). */}
-            {dealClaim?.action || acts.length ? null : <ShareButton compact path={`/e/${event._id}`} title={event.title} story={{ kind: 'e', id: event._id }} />}
+            {/* Sharing is a quick action; without that row it stays here (or in the menu under a deal or a giveaway). */}
+            {main || acts.length ? null : <ShareButton compact path={`/e/${event._id}`} title={event.title} story={{ kind: 'e', id: event._id }} />}
           </>
         ) : (
           <ShareButton path={`/e/${event._id}`} title={event.title} />
@@ -234,8 +240,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       // The title block wears the category's soft colour; the picture fades into it.
       tint={tint}
       menu={[
-        ...(dealClaim?.action && !acts.length ? [{ title: t('action.share'), icon: 'share' as const, onPress: share }] : []),
-        ...(dealClaim?.action && !acts.length && toStory ? [{ title: t('action.shareStory'), icon: 'story' as const, onPress: toStory }] : []),
+        ...(main && !acts.length ? [{ title: t('action.share'), icon: 'share' as const, onPress: share }] : []),
+        ...(main && !acts.length && toStory ? [{ title: t('action.shareStory'), icon: 'story' as const, onPress: toStory }] : []),
         ...(live && toCalendar && !acts.includes('calendar') ? [{ title: t('calendar.add'), icon: 'calendar' as const, onPress: toCalendar }] : []),
         ...(place ? [{ title: t('action.showOnMap'), icon: 'map' as const, onPress: () => showOnMap(place) }] : []),
         { title: t('less.mine'), icon: 'minus', onPress: () => openWhy({ item: event }) },
@@ -301,8 +307,11 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       {live ? <PostRow event={post} onPress={() => setPosting(true)} /> : null}
       {posting && post ? <PostSheet event={post} onClose={() => setPosting(false)} /> : null}
 
+      {/* Something to win, or how my own entry stands: it runs out first, so it stands first. */}
+      {giveaway.g ? <GiveawaySection g={giveaway.g} now={giveaway.now} /> : null}
+
       {/* The deal is the reason to go as a group: the page's one coloured block, before any chapter. */}
-      {dealClaim ? <DealBox claim={dealClaim} /> : null}
+      {dealClaim ? <DealBox claim={dealClaim} inline={!!giveaway.action} /> : null}
 
       {about ? <DetailChapter title={t('facts.chapter.evening')} /> : null}
 

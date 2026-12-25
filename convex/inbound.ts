@@ -169,7 +169,11 @@ export const file = internalMutation({
       const subject = a.subject?.trim() ? cap(a.subject.trim(), 300) : undefined;
       if (!/^[^@\s]+@[^@\s]+$/.test(email)) return set('unmatched', 'bad sender', { text: cut });
       if (!body) return set('skipped', 'empty');
+      // A forged sender must not speak in someone's conversation, which may be a venue's by now.
+      if (a.dmarc === 'fail') return set('unmatched', 'dmarc fail', { text: cut });
       const own = await threadFor(ctx, { email });
+      // Filed to a venue (lib/thread.ts `moveTo`): its team reads this as its own word, so the sender must be proven.
+      if (own.organizerId && a.dmarc !== 'pass') return set('unmatched', 'unproven sender', { text: cut });
       if (!(await tryHit(ctx, `mailin:${own._id}`, MAILS_PER_HOUR, HOUR))) return set('unmatched', 'rate limited', { threadId: own._id, text: cut });
       // Automated (owner, 2026-12-07): in the conversation, but quiet: no push, not open, no receipt.
       const posted = await post(ctx, own, { from: 'venue', via: 'mail', body, raw: cap(a.text, RAW_MAX), subject, sender: email, rich: richFor(a.html, auto ? a.text : cut) }, !!auto);
@@ -178,9 +182,8 @@ export const file = internalMutation({
         return set('posted', 'automated', { threadId: own._id }).then(() => posted);
       }
       await set('posted', 'contact', { threadId: own._id });
-      // A person's mail gets one receipt per sender a day. Not when DMARC fails: a forged sender would turn us into a
-      // mailer at someone else. Auto-Submitted keeps their autoresponder from answering the receipt.
-      if (a.dmarc !== 'fail' && (await tryHit(ctx, `mailack:${own._id}`, 1, DAY))) {
+      // A person's mail gets one receipt per sender a day. Auto-Submitted keeps their autoresponder from answering the receipt.
+      if (await tryHit(ctx, `mailack:${own._id}`, 1, DAY)) {
         const replyTo = env.REPLY_DOMAIN ? `t-${own.token}@${env.REPLY_DOMAIN}` : undefined;
         // In the language they wrote in (lib/mail.ts `guessLang`): the one mail to an address without an account that is not German by rule.
         const receipt = receivedMail(guessLang(body));

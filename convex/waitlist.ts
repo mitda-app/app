@@ -11,7 +11,7 @@ import { isEmail, normalEmail } from './lib/loginCode';
 import { caller, hit } from './lib/rateLimit';
 import { waitlistMail } from './lib/mail';
 import { langOf } from './lib/notify';
-import { mailTo } from './lib/send';
+import { mailShareLeft, mailTo } from './lib/send';
 import { DAY, HOUR } from './lib/time';
 import { newToken } from './lib/token';
 import { PENDING_TTL_MS } from './lib/waitlist';
@@ -23,6 +23,8 @@ export const join = mutation({
     const email = normalEmail(args.email);
     if (!isEmail(email)) throw new ConvexError('bad email');
     if (isDisposable(email)) throw new ConvexError('disposable email');
+    // The answer says "check your inbox": no mail left today is said, not swallowed.
+    if (!(await mailShareLeft(ctx))) throw new ConvexError('rate limited');
     const who = await caller(ctx);
     // Per IP: a crowd on one Wi-Fi signs up together. The mails per address below keep it from spamming anyone.
     await hit(ctx, `waitlist:${who.key}`, who.user ? 5 : 50, HOUR);
@@ -45,7 +47,7 @@ export const join = mutation({
     const link = `${env.SITE_URL}/waitlist?t=${token}`;
     // In the language of the page the address was typed on; German when it doesn't say (lib/mail.ts).
     const { subject, mail } = waitlistMail(link, langOf(args.lang));
-    await mailTo(ctx, email, subject, mail);
+    await mailTo(ctx, email, subject, mail, 2000, { standIn: true }); // anyone can trigger it: never out of the sign-in codes' share
     return 'sent';
   },
 });

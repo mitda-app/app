@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cardDay, fitTitle, imageSize, optionMeta, type CardOption } from './card.ts';
+import { cardDay, drawable, fitTitle, imageSize, optionMeta, type CardOption } from './card.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (d: number, h: number, min = 0) => Date.UTC(2026, 11, d, h - 1, min); // December: UTC+1
@@ -54,4 +54,19 @@ test('imageSize: PNG and JPEG headers, nothing else', () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x02, 0x58, 0x03, 0x20, 3, 0, 0, 0, 0]);
   assert.deepEqual(imageSize(jpeg), { width: 800, height: 600 });
   assert.equal(imageSize(new Uint8Array([1, 2, 3, 4])), null);
+});
+
+test('drawable: no picture that unpacks to gigabytes', () => {
+  const png = (w: number, h: number) => {
+    const b = new Uint8Array(33);
+    b.set([0x89, 0x50]);
+    new DataView(b.buffer).setUint32(16, w);
+    new DataView(b.buffer).setUint32(20, h);
+    return b;
+  };
+  assert.equal(drawable(png(4000, 3000)), true);
+  assert.equal(drawable(png(23000, 23000)), false);
+  assert.equal(drawable(png(65536 + 100, 100)), false); // the low 16 bits alone would read 100 × 100
+  assert.equal(drawable(png(100, 0)), false);
+  assert.equal(drawable(new Uint8Array(40)), false);
 });

@@ -25,7 +25,7 @@ import { note, noteChange, noteFacts, notePlace, noteWritten } from './lib/note'
 import { countFind, noteEdit } from './lib/findStats';
 import { validHours } from './lib/hours';
 import { checkCoords, checkEvent, checkPhone, checkUrl, labels, text } from './lib/manage';
-import { mapsPlaceUrl } from './lib/maps';
+import { mapsPlaceUrl, placeKind } from './lib/maps';
 import { parseOpeningHours } from './lib/osmHours';
 import { partsOf } from './lib/subtitle';
 import { applied, bestEvent, bestPlace, CLOSE_MS, differs, NEARBY_M, placeByName, placeMatch, wouldNotify, type Field } from './lib/match';
@@ -426,7 +426,7 @@ async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot,
     townId: await townIdFor(ctx, cityId, address),
     lat: spot.lat,
     lng: spot.lng,
-    categories: spot.category ? [spot.category] : [],
+    categories: placeKind(spot.category) ? [spot.category!] : [],
     setting: spot.category === 'beergarden' ? ('outdoor' as const) : ('indoor' as const),
     priceLevel: 2,
     tags: [],
@@ -1169,6 +1169,7 @@ export const sources = query({
         error: s.error ?? null, // a code: 'http 403', 'unreachable', 'ai 429', 'no key', 'no events', 'no places', 'overpass 504'
         errorDetail: s.errorDetail ?? null, // the error's own words: the Maps browser's message, the search it broke on
         work: s.work ?? null, // what a read does right now (schema `sources.work`)
+        report: s.report ? { ...s.report, before: undefined } : null, // Google Maps: what the last read brought
         notes: s.notes ?? '',
         skip: s.skip ?? [],
         later: s.later ?? 0,

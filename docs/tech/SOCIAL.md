@@ -10,7 +10,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §4 (no ghost town), §5 (audien
 |---|---|---|
 | **Auch solo** | A badge and an Extras filter for things you can go to alone | no |
 | **Offene Runde** | A group at an event takes people in: "Wir sind 3, noch 2 Plätze" | yes, plus name and age |
-| **Crew** | The people you plan with, found by themselves from vote links and from rounds ("Gerne wieder?"), or brought in with the crew link / QR code; "Heute unterwegs", crew plans, crew-only rounds | yes |
+| **Crew** | The people you plan with, asked after voting together, both said "Gerne wieder" after a round, or brought in with the crew link / QR code; "Heute unterwegs", crew plans, crew-only rounds | yes |
 | **Friend signals** | "Lena und Max haben’s auf dem Schirm" on cards and pages | yes |
 | **Folgen** | Follow a place or an organizer; one push for what is new there (events, series, a place's deals), bundled over ten minutes | yes |
 | **Listen** | Save events and places; share a list by link | yes to save, no to open a link |
@@ -84,10 +84,13 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 
 ### Crew
 
-- Nobody adds anybody without their yes. Your crew = people with an account who voted on your vote links, plus the creator and voters of links you voted on. Computed on read (`crewOf`), nothing stored. From 14 (AGE.md rule 11): someone who says they are younger has no crew and is in none; a banned account is in none either.
-- **"Neu in deiner Crew"** (2026-12-07): crew comes by itself, so each person is told once about everyone who is new. `users.crewSeen` holds whom a person was told about; `crew.out` returns the names not in it (`fresh`), and Pläne's crew group shows one row "Lena ist neu in deiner Crew" that opens `/crew`. There the new people lead the list with the mark "Neu", next to *Entfernen*, and opening the page stores them as known (`crew.seen`). In-app only, on purpose: a vote on a plan with eight people would otherwise be eight pushes each. The crew link's and "Gerne wieder?"'s own pushes stay. Guests are in no crew and are told nothing. On the first run everyone already in a crew is listed once: until now nobody was told.
+- **Crew needs a yes from both** (owner, 2026-12-25). Your crew = the pairs in `crewLinks` (the crew link, an answered ask) and both yeses of "Gerne wieder?"; `crewOf` reads them. Until then people became crew by voting on the same plan, so anyone with a forwarded vote link saw who was out tonight.
+- **Asking after a vote** (`src/screens/crew/asks.tsx`, mock-up [crew-yes.html](../design/mockups/crew-yes.html)): /crew lists the accounts of shared plans under *Mitgestimmt* (`crew.planned`, at most 12 not asked yet) with *Fragen*, which turns into "Gefragt", and a cross that hides the person. The other one gets the push "Max will dich in der Crew" (kind `plans`), a row under "Braucht dich" in Pläne and the request on top of /crew, one at a time: *Bin dabei* or *Nein danke* (undo in the toast). Yes: both are crew and the asker hears it. **A no is never told:** the asker goes on seeing "Gefragt". One ask per pair, 20 a day per person, at most one ask push a day to anyone. Rows (`crewAsks`) go after a year.
+- **Under 18 and everyone else are not offered to each other** there (`mayAsk`; owner, 2026-12-25). An unknown age counts as 18+, and an age taken out again still counts, so leaving it out is no way around. The crew link, handed over in person, works across.
+- From 14 (AGE.md rule 11): someone who says they are younger has no crew and is in none; a banned account is in none either.
+- **"Neu in deiner Crew"** (2026-12-07): the other one's yes comes at any time, so each person is told once about everyone who is new. `users.crewSeen` holds whom a person was told about; `crew.out` returns the names not in it (`fresh`), and Pläne's crew group shows one row "Lena ist neu in deiner Crew" that opens `/crew`. There the new people lead the list with the mark "Neu", next to *Entfernen*, and opening the page stores them as known (`crew.seen`). In-app; the yes itself has its own push. Guests are in no crew and are told nothing.
 - **Crew link** (owner, 2026-11-30: "a group link/QR is fine"): every account has one link `/c/<token>` (`users.crewToken`, made on first use by `crew.inviteLink`), shown as a QR code for the person next to you. Whoever opens it sees the owner's first name and says *Bin dabei* (`crew.acceptInvite`): the two are crew (`crewLinks`, one row per direction), and the owner gets one push. It links the opener with the owner only, not with the owner's other people. Up to 200 per person, 20 accepts a day. *Entfernen* deletes the link and stays stronger: for a removed pair the link "doesn't exist". **Known limit:** the link doesn't expire and can't be reset yet; a forwarded link lets a stranger in until the owner removes them.
-- Plans are deleted after 90 days, so a crew you stop planning with fades.
+- Plans are deleted after 90 days: until then their people are offered. A crew stays until someone removes the other.
 - *Entfernen* is stored (`users.crewRemoved`) and works in both directions for good.
 - "Crew Bescheid sagen": one push per plan to the planner's crew.
 - **"Gerne wieder?"** (2026-11-29): the morning job keeps who was in a round together (`roundMates`, one row per person and other person). After answering the "Wie war's?" card, the card asks "Gerne wieder mit Lena und Max?"; only a yes is sent (`crew.again`). Both yes = crew, and the one who said yes first gets a push. A no or a one-sided yes is never shown. Unanswered rows go after 14 days, a yes stays. Removing stays stronger.
@@ -152,7 +155,8 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 | `follows` | userId, placeId?, organizerId? | exactly one of the two; indexes `by_user`, `by_place`, `by_user_organizer`, `by_organizer` |
 | `lists` | ownerId, title, shareToken, items[] | |
 | `users` | `crewVisible?`, `crewRemoved?`, `crewToken?`, `crewSeen?` | index `by_crew_token`; `crewSeen`: crew members the person was told about |
-| `crewLinks` | userId, mateId | crew by link, one row per direction; index `by_user` |
+| `crewLinks` | userId, mateId | crew by link or by an answered ask, one row per direction; index `by_user` |
+| `crewAsks` | userId, mateId, planId, state (`asked` / `no` / `hidden`) | "Fragen" after a shared plan, one row per direction; indexes `by_user`, `by_mate` |
 | `plans` | `crewNotifiedAt?` | |
 | `votes` | index `by_user` | crew and account deletion |
 

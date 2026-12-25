@@ -28,7 +28,7 @@ import { leftOut, type Memory } from './lib/memory';
 import { tryHit } from './lib/rateLimit';
 import { mayRepair } from './lib/repair';
 import { errorParts, isAlarm, isPaused, problemText } from './lib/sourceProblem';
-import { CITY_TZ, DAY, HOUR, localDate, wallClock } from './lib/time';
+import { CITY_TZ, DAY, HOUR, localDate, MIN, wallClock } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
 import { fact as factV, gate as gateV, guess as guessV, hours as hoursV, spot as spotV } from './schema';
 
@@ -71,7 +71,9 @@ export const tick = internalMutation({
     // Google Maps only by day, like a person (lib/maps.ts `MAPS_READ_HOURS`); its panels follow in the afternoon and evening.
     const hour = wallClock(now, CITY_TZ).h;
     const daytime = hour >= MAPS_READ_HOURS[0] && hour < MAPS_READ_HOURS[1];
-    const due = active.filter((s) => s.kind === 'web' || ((s.kind !== 'maps' || daytime) && (!s.checkedAt || s.checkedAt < now - OSM_EVERY)));
+    // Its searches take half an hour or more: a read still at it is not begun again.
+    const searching = (s: Doc<'sources'>) => s.kind === 'maps' && s.work?.step === 'search' && s.work.at > now - 10 * MIN;
+    const due = active.filter((s) => !searching(s)).filter((s) => s.kind === 'web' || ((s.kind !== 'maps' || daytime) && (!s.checkedAt || s.checkedAt < now - OSM_EVERY)));
     for (const [i, s] of due.entries()) await ctx.scheduler.runAfter(i * GAP_MS, internal.finder.read, { sourceId: s._id });
   },
 });
@@ -526,7 +528,7 @@ export const working = internalMutation({
   args: { sourceId: v.id('sources'), step: v.optional(v.string()), name: v.optional(v.string()), done: v.optional(v.number()), total: v.optional(v.number()), keep: v.optional(v.boolean()) },
   handler: async (ctx, { sourceId, step, name, done, total, keep }) => {
     const s = await ctx.db.get(sourceId);
-    if (!s || (keep && !s.work?.total)) return; // a panel of a round the tile no longer counts (a new read began)
+    if (!s || (keep && (!s.work?.total || s.work.step === 'search'))) return; // a panel of a round the tile no longer counts (a new read began)
     const counts = keep && s.work ? { done: s.work.done, total: s.work.total, failed: s.work.failed } : { done, total };
     await ctx.db.patch(sourceId, { work: step ? { ...counts, step, ...(name && { name: name.slice(0, 80) }), at: Date.now() } : undefined });
   },

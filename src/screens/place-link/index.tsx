@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { dealFor } from '@convex/lib/age';
 import { softTone, type HitKind, type LinkKind } from '@convex/lib/placePage';
 import { siteName } from '@convex/lib/socials';
 import NotFound from '@/app/+not-found';
@@ -25,6 +26,7 @@ import { SocialLogo } from '@/components/social-links';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { avatar, brandSurface, categoryColor, type icons, onSoft, radius, space, useBrand } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
 import { useNow } from '@/hooks/use-now';
 import { busyLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
@@ -34,6 +36,7 @@ import { InfoCard } from '@/screens/manage/page';
 import { PlaceEvents, WhereSection } from '@/screens/place';
 import { queryClock } from '@/utils/clock';
 import { countingOn } from '@/utils/counting';
+import { perkFrom } from '@/utils/deal-note';
 import { formatRun, formatShort } from '@/utils/format';
 import { CONVEX_HTTP } from '@/utils/origins';
 import { useRoute } from '@/utils/place-route';
@@ -257,11 +260,13 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
  * about another Place.
  */
 function Foot({ name, deal, follow, onAbout }: { name: string; deal: LinkPlace['deal']; follow: ReactNode; onAbout: () => void }) {
-  const tier = deal?.tiers[0];
+  const { age } = useAge();
+  const mine = deal && dealFor(deal, age);
+  const tier = mine?.deal.tiers[0];
   const gains: { icon: keyof typeof icons; title: string; body: string }[] = [
     { icon: 'vote', title: t('placeLink.foot.vote.title'), body: t('placeLink.foot.vote.body') },
     // This Place's own deal when it has one: a gain the visitor can picture.
-    { icon: 'group', title: t('placeLink.foot.deal.title'), body: tier ? t('placeLink.foot.deal.here', { count: tier.minGroupSize, perk: tier.perk }) : t('placeLink.foot.deal.body') },
+    { icon: 'group', title: t('placeLink.foot.deal.title'), body: tier ? t('placeLink.foot.deal.here', { count: tier.minGroupSize, perk: perkFrom(tier.perk, mine?.kind === 'full' && age === undefined ? mine.deal.ageMin : null) }) : t('placeLink.foot.deal.body') },
     { icon: 'transit', title: t('placeLink.foot.home.title'), body: t('placeLink.foot.home.body') },
   ];
   const on = { color: brandSurface.onInk };

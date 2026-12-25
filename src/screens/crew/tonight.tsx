@@ -94,7 +94,7 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
       {block(
         t('social.crew.tonightTitle'),
       <Section tiles>
-        {/* Crew comes by itself (a vote on a plan is enough): Pläne says who is new, once, and where to take someone out. /crew marks them itself. */}
+        {/* The other one's yes can come any time: Pläne says who is new, once, and where to take someone out. /crew marks them itself. */}
         {!titled && out.fresh?.length ? (
           <ListRow
             key="fresh"

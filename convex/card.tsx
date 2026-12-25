@@ -9,7 +9,7 @@ import satori from 'satori';
 
 import { api, internal } from './_generated/api';
 import { internalAction } from './_generated/server';
-import { cardDay, cardPrice, cardWhere, fitTitle, imageSize, optionMeta, type CardOption } from './lib/card';
+import { cardDay, cardPrice, cardWhere, drawable, fitTitle, imageSize, optionMeta, type CardOption } from './lib/card';
 import { DM_SANS_600, UNBOUNDED_800 } from './lib/cardFonts.generated';
 import { env } from './lib/env';
 import { formatPriceLevel, priceText } from './lib/euro';
@@ -252,6 +252,7 @@ const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
   '/for-brands': { kicker: 'Für Marken', title: 'Eine Runde geht auf Sie.', line: 'Ihr Produkt in der Hand ganzer Gruppen, statt im Feed.' },
   '/help': { kicker: 'Hilfe', title: 'Wo hängt’s?', line: 'Antworten zu Abstimmungen, Deals, Heimweg und Konto.' },
   '/press': { kicker: 'Presse', title: 'Alles für Ihren Artikel.', line: 'Texte, Fakten, Logos und Bilder zu mitda.' },
+  '/changelog': { kicker: 'Was ist neu', title: 'Jede Version, kurz erklärt.', line: 'Was sich bei mitda ändert, für Gäste und Places.' },
   '/get': { kicker: 'Die App', title: 'Hol dir mitda.', line: 'Was heute in Chemnitz geht, auf deinem Handy.' },
 };
 
@@ -263,7 +264,7 @@ async function photo(url: string | null) {
     const type = res.headers.get('content-type')?.split(';')[0] ?? '';
     if (!res.ok || !['image/jpeg', 'image/png'].includes(type)) return null;
     const bytes = await res.arrayBuffer();
-    return bytes.byteLength > 5 * 1024 * 1024 ? null : `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
+    return bytes.byteLength > 5 * 1024 * 1024 || !drawable(new Uint8Array(bytes)) ? null : `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
   } catch {
     return null;
   }

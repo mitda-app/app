@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
+import type { Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -7,7 +8,8 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Swap } from '@/components/motion';
 import { SocialLinks } from '@/components/social-links';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColors, colors, duration, space, stagger } from '@/constants/theme';
+import { Touchable } from '@/components/touchable';
+import { categoryColors, colors, control, duration, space, stagger } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 
@@ -31,7 +33,7 @@ const UNLIT = 0.12;
 /**
  * The foot of Konto: the city drawn in the hand's flat style (the tram, the Roter Turm, the Nischel, the Rathaus, the
  * high-rise and the painted chimney), then a line, where it is made and which version this is. Found by scrolling to
- * the very end. The drawing stands still; the hotel's windows are the one thing that lives: `lit` of them are on, one
+ * the very end. The version leads to /changelog. The drawing stands still; the hotel's windows are the one thing that lives: `lit` of them are on, one
  * per place the person has been to, and they come on one after the other when the number is known (Reduce Motion: at
  * once). `line` says it in words.
  */
@@ -81,7 +83,7 @@ export function SignOff({ lit = 0, line }: { lit?: number; line?: string }) {
           );
         })}
       </View>
-      <View accessible style={{ alignItems: 'center', gap: space.xxs }}>
+      <View style={{ alignItems: 'center', gap: space.xxs }}>
         {line ? (
           <Swap id={line}>
             <ThemedText variant="subhead" tone="secondaryLabel" style={{ textAlign: 'center' }}>
@@ -94,9 +96,11 @@ export function SignOff({ lit = 0, line }: { lit?: number; line?: string }) {
           {t('settings.madeIn')}
         </ThemedText>
         {version ? (
-          <ThemedText variant="caption" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-            {t('settings.version', { version })}
-          </ThemedText>
+          <Touchable accessibilityRole="link" accessibilityHint={t('site.changelog.nav')} href={'/changelog' as Href} hitSlop={control.slop}>
+            <ThemedText variant="caption" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
+              {t('settings.version', { version })}
+            </ThemedText>
+          </Touchable>
         ) : null}
       </View>
     </View>

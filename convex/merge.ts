@@ -7,6 +7,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
+import { moveGiveaways } from './giveaways';
 import { markLongRun } from './lib/longRun';
 import { isClaimable } from './lib/access';
 import { MAX_VOTE_ROWS } from './lib/plan';
@@ -109,6 +110,7 @@ export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winne
   for (const link of await ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', loserId)).take(ROWS)) {
     await ctx.db.patch(link._id, { eventId: winnerId });
   }
+  await moveGiveaways(ctx, loser, winner);
   await moveInLists(ctx, 'event', loserId, winnerId);
   await moveInPlans(ctx, 'event', loserId, winnerId);
   await moveInEvenings(ctx, 'event', loserId, winnerId);

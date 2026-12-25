@@ -28,7 +28,7 @@ import { useRowAction } from '../admin/actions';
 import { nightsText } from '../campaign-join';
 import { AddRow, InfoCard, Page, PageState } from '../page';
 import { TipRow, tipHref } from '../suggest/tip';
-import { guessAgeMin } from './alcohol';
+import { guessAgeMin } from '@convex/lib/alcohol';
 import { tierProblems } from './program';
 import { Danger, outcomeOf, PickOne, PlaceChips, PublishLater, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
 
@@ -48,7 +48,7 @@ const PRESETS: readonly { key: string; sizes: number[]; alcohol?: Alcohol; weekd
   { key: 'stairs', sizes: [4, 8] },
   { key: 'entry', sizes: [4], alcohol: 0 },
   { key: 'shots', sizes: [4], alcohol: 18, free: true },
-  { key: 'pitcher', sizes: [6], alcohol: 16 },
+  { key: 'pitcher', sizes: [6], alcohol: 16, free: true },
   { key: 'tuesday', sizes: [4], weekdays: [2] },
   { key: 'snack', sizes: [5], alcohol: 0 },
   { key: 'sekt', sizes: [8], alcohol: 16, free: true },
@@ -419,7 +419,7 @@ function DealForm({
               key={x.key}
               leading={<DealMark minGroupSize={x.size} />}
               title={x.perk.trim() || t('manage.content.perk')}
-              subtitle={wrong ?? (x.condition.trim() || undefined)}
+              subtitle={wrong ?? ([x.condition.trim(), alcohol && titleFree.trim() ? x.perkFree.trim() : ''].filter(Boolean).join(' · ') || undefined)}
               badge={wrong ? { label: t('manage.content.tierFix'), tone: 'default' } : undefined}
               onPress={() => setOpenTier(x.key)}
             />
@@ -507,6 +507,20 @@ function DealForm({
               maxLength={80}
             />
           </Section>
+          {/* One tap for a Place that has not thought of it: a title and a perk on the smallest step, both to rewrite. */}
+          {titleFree.trim() ? null : (
+            <Button
+              variant="tonal"
+              icon="alcoholFree"
+              label={t('manage.content.alcoholFreeSuggest')}
+              style={{ alignSelf: 'flex-start', marginTop: space.md }}
+              onPress={() => {
+                // "Nur heute ohne Alkohol" would read as a rule of its own.
+                setTitleFree(title.trim() && title !== t('manage.content.tonightTitle') ? t('manage.content.alcoholFreeTitle', { title: title.trim() }).slice(0, 80) : t('manage.content.preset.shots.titleFree'));
+                if (tiers.every((x) => !x.perkFree.trim())) setTier(sorted[0].key, { perkFree: t('manage.content.alcoholFreePerk') });
+              }}
+            />
+          )}
         </Appear>
       ) : null}
 

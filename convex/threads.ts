@@ -6,7 +6,7 @@ import { components, internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, mutation, query } from './_generated/server';
-import { audit, gateManager, requireAdmin, requireUser } from './lib/access';
+import { audit, gateManager, membershipOf, requireAdmin, requireUser } from './lib/access';
 import { env } from './lib/env';
 import { conversationMail } from './lib/mail';
 import { langOf, notifyOrganizer, notifyUser, type Lang } from './lib/notify';
@@ -201,12 +201,20 @@ async function ownRequest(ctx: QueryCtx, requestId: string) {
   return { user, request };
 }
 
+/** Once approved, the conversation is the venue's: only its owners and managers go on, whoever sent the request. */
+async function stillTheirs(ctx: QueryCtx, user: Doc<'users'>, request: Doc<'requests'>, thread: Doc<'threads'> | null) {
+  if (request.status !== 'approved') return true;
+  const membership = thread?.organizerId && (await membershipOf(ctx, user._id, thread.organizerId));
+  return !!membership && membership.role !== 'staff';
+}
+
 /** A requester's conversation about its request, as `mine`. */
 export const forRequest = query({
   args: { requestId: v.string(), before: v.optional(v.number()) },
   handler: async (ctx, { requestId, before }) => {
-    const { request } = await ownRequest(ctx, requestId);
-    return page(ctx, await byRequest(ctx, request._id), before, false);
+    const { user, request } = await ownRequest(ctx, requestId);
+    const thread = await byRequest(ctx, request._id);
+    return page(ctx, (await stillTheirs(ctx, user, request, thread)) ? thread : null, before, false);
   },
 });
 
@@ -216,7 +224,8 @@ export const sendForRequest = mutation({
   handler: async (ctx, args): Promise<Id<'messages'>> => {
     const { user, request } = await ownRequest(ctx, args.requestId);
     const body = bodyOf(args.body);
-    await hit(ctx, `msg:${request._id}`, SENDS_PER_HOUR, HOUR);
+    if (!(await stillTheirs(ctx, user, request, await byRequest(ctx, request._id)))) throw new ConvexError('forbidden');
+    await hit(ctx, `msg:${user._id}`, SENDS_PER_HOUR, HOUR); // per person: a new request must not start it over
     return post(ctx, await threadFor(ctx, { requestId: request._id }), { from: 'venue', body, userId: user._id });
   },
 });

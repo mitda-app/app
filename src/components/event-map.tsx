@@ -68,6 +68,7 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
   const pins = useStaggeredPins(all, play);
   const brand = useBrand();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const win = useImage(require('@/assets/images/map/win.png'));
   const art = { quiet: useImage(ART[scheme].quiet), dim: useImage(ART[scheme].dim), cluster: useImage(ART[scheme].cluster) };
   // The colour says the category, so a deal is told by its glyph, not by plum.
   const tint = (p: Pin) => (p.id === focus ? brand.selected : categoryColor(p.categories).strong);
@@ -124,7 +125,10 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
   const latSpan = lngSpan * (height / width) * Math.cos((view.lat * Math.PI) / 180);
   const near = (p: LatLng) => Math.abs(p.lng - view.lng) <= lngSpan * (0.5 + AROUND) && Math.abs(p.lat - view.lat) <= latSpan * (0.5 + AROUND);
   const shown = drawn.pins.filter((p) => p.id === focus || near(p));
-  const full = shown.filter((p) => !p.quiet || p.id === focus);
+  // An open giveaway is a picture too: Apple's marker has a white glyph, which nobody could read on flamingo. Selected, it
+  // becomes the marker every selected Place is, as a quiet dot does.
+  const isWin = (p: Pin) => !!p.giveaway && !!win && p.id !== focus;
+  const full = shown.filter((p) => (!p.quiet && !isWin(p)) || p.id === focus);
 
   return (
     <AppleMaps.View
@@ -159,11 +163,12 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
         coordinates: { latitude: p.lat, longitude: p.lng },
         title: p.name,
         tintColor: tint(p),
-        systemImage: p.deal ? icons.deal.ios : undefined,
+        systemImage: p.giveaway ? icons.tickets.ios : p.deal ? icons.deal.ios : undefined,
       }))}
       annotations={[
         ...shown.flatMap((p) => {
           const icon = p.closed ? art.dim : art.quiet;
+          if (isWin(p) && win) return [{ id: p.id, coordinates: { latitude: p.lat, longitude: p.lng }, title: p.name, icon: win }];
           return p.quiet && p.id !== focus && icon ? [{ id: p.id, coordinates: { latitude: p.lat, longitude: p.lng }, title: p.name, icon }] : [];
         }),
         ...drawn.clusters.flatMap((c) =>
@@ -172,7 +177,7 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
       ]}
       // Overlays lie under the markers and come from the same staggered pins, so an area arrives with its pin. No
       // onCircleClick: a tap on it does nothing, and expo-maps hit-tests the markers first.
-      circles={full.flatMap((p) =>
+      circles={shown.filter((p) => !p.quiet || p.id === focus).flatMap((p) =>
         p.radiusM ? [{ id: `area-${p.id}`, center: { latitude: p.lat, longitude: p.lng }, radius: p.radiusM, color: tint(p) + AREA_ALPHA, lineColor: tint(p), lineWidth: mapArea.line }] : [],
       )}
     />

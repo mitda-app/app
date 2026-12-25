@@ -27,11 +27,15 @@ test('client ip takes the hop our proxy appended, not what the client sent', () 
 });
 
 test('caller is the account when signed in, else the hashed request ip', async () => {
+  // The token names the session; the auth component knows whose it is.
   const ctx = (subject: string | null, ip: string | null) => ({
     auth: { getUserIdentity: async () => (subject ? { subject } : null) },
+    runQuery: async (_: unknown, { sessionId }: { sessionId: string }) => (sessionId === 'ended' ? null : { userId: 'u1' }),
     meta: { getRequestMetadata: async () => ({ ip }) },
   }) as unknown as Parameters<typeof caller>[0];
-  assert.deepEqual(await caller(ctx('u1|s1', '1.2.3.4')), { key: 'u1', user: true });
+  assert.deepEqual(await caller(ctx('s1', '1.2.3.4')), { key: 'u1', user: true });
+  assert.deepEqual(await caller(ctx('s2', '1.2.3.4')), { key: 'u1', user: true }); // signing in again is the same caller
+  assert.equal((await caller(ctx('ended', '1.2.3.4'))).user, false);
   const a = await caller(ctx(null, '1.2.3.4'));
   assert.equal(a.user, false);
   assert.ok(a.key.startsWith('ip:') && !a.key.includes('1.2.3.4'));

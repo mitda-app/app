@@ -17,6 +17,7 @@ const ICON: Record<Entry['kind'], keyof typeof icons> = {
   report: 'flag',
   page: 'link',
   gathering: 'mail',
+  giveaway: 'tickets',
   thread: 'crew',
   join: 'store',
   claim: 'store',
@@ -34,11 +35,11 @@ const ICON: Record<Entry['kind'], keyof typeof icons> = {
   moderation: 'approachable',
 };
 
-/** "startet morgen" for events, "gilt ab morgen" for deals; nothing without a date soon. */
+/** "startet morgen" for events, "gilt ab morgen" for deals, "Ziehung morgen" for giveaways; nothing without a date soon. */
 function due(e: Entry, clock: number) {
   const d = dueIn(e.due, clock);
   if (!d) return null;
-  return t(`manage.inbox.${e.kind === 'deal' ? 'valid' : 'starts'}.${d.key}`, { count: d.count });
+  return t(`manage.inbox.${e.kind === 'deal' ? 'valid' : e.kind === 'giveaway' ? 'draws' : 'starts'}.${d.key}`, { count: d.count });
 }
 
 /** What kind of thing the row is: a source's question says which. */
@@ -92,6 +93,8 @@ function detail(e: Entry): Line {
       return e.card.handle && `@${e.card.handle}`;
     case 'moderation':
       return e.card.placeName;
+    case 'giveaway':
+      return `${e.card.count} ${e.card.prize}`;
     case 'gathering':
       return dots(t('manage.inbox.gathering.asks'), e.card.where === 'home' ? t('manage.inbox.gathering.where.home') : e.card.place);
   }
@@ -142,6 +145,8 @@ export function aboutOf(e: Entry): (Rel & { other?: boolean }) | undefined {
       return { kind: 'place', id: e.card._id, title };
     case 'awareness':
       return { kind: e.card.kind, id: e.card._id, title: e.card.title };
+    case 'giveaway':
+      return { kind: 'event', id: e.card.eventId, title, other: true };
     case 'moderation':
       return { kind: e.card.of, id: e.card.targetId, title, other: true };
     case 'report':

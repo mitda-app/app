@@ -1,4 +1,4 @@
-// The four legal texts as pages, each with all its versions (docs/tech/LEGAL.md "Changing a text").
+// The legal texts as pages, each with all its versions (docs/tech/LEGAL.md "Changing a text").
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useLoaderData, useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@convex/_generated/api';
 import { FIRST_GISTS, pointsOf } from '@convex/lib/legalGist';
 import { FIRST_TEXTS } from '@convex/lib/legalTexts';
-import { blocksOf, FIRST, startOf, versionDate, type LegalDoc } from '@convex/lib/terms';
+import { blocksOf, FIRST, neverOnline, startOf, versionDate, type LegalDoc } from '@convex/lib/terms';
 import { ListRow, Section } from '@/components/form';
 import { useHydrated } from '@/components/motion';
 import { Message } from '@/components/screen-state';
@@ -33,9 +33,10 @@ function View({ doc, initial }: { doc: LegalDoc; /** What the server put in the 
   // A soft hyphen, so the long German title breaks into two full-size lines ("Nutzungs-/bedingungen"), never mid-syllable.
   const title = t(`settings.${doc}`).replace('bedingungen', '­bedingungen');
   const data = live === undefined && !v ? (initial ?? undefined) : live;
+  if (data === null && !v) return <LegalPage title={title} blocks={[]} after={<Message icon="calm-blob" title={t('legal.notYet')} />} />;
   if (data === null) return <LegalPage title={title} blocks={[]} after={<Message icon="empty" title={t('legal.gone')} action={{ label: t('legal.toNewest'), onPress: () => router.replace(`/legal/${doc}` as Href) }} />} />;
   // The first version, from the app itself. Not under an address that asks for another one.
-  const own = !data && !v && (late || initial === null);
+  const own = !data && !v && !neverOnline(doc, FIRST.version) && (late || initial === null);
   const { version, versions } = data ?? { version: FIRST.version, versions: [] };
   const newest = versions[0]?.version ?? version;
   const date = versionDate(version, lang);
