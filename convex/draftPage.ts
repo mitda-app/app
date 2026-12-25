@@ -199,12 +199,12 @@ export const read = internalAction({
           return { ...kindOf(said.kind), ...voiceOf(said) };
         }
         const all = pages.map((p) => `PAGE ${p.url}\n${p.markup}`).join('\n\n').slice(0, MAX_MARKUP);
-        const said = await ask<{ openingHours?: string; eventsUrl?: string; kind?: string; address?: string; voice?: string }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${site.home.url}\n\nTEXT:\n${all}`, SITE_SCHEMA, { placeId });
+        const said = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; address?: string; voice?: string }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${site.home.url}\n\nTEXT:\n${all}`, SITE_SCHEMA, { placeId });
         const facts = websiteFacts(said, pages.map((p) => p.text).join('\n'), all, site.home.url);
         eventsUrl = facts.eventsUrl;
         // The page that states the hours, for the line above their editor.
-        const at = pages.find((p) => websiteFacts({ openingHours: said.openingHours }, p.text, p.markup, p.url).week);
-        return { ...(wants('hours') && facts.week && { hours: { week: facts.week } }), ...kindOf(said.kind), ...voiceOf(said), ...(at && { from: labelOf(at.url) }) };
+        const at = pages.find((p) => websiteFacts({ openingHours: said.openingHours, eventsOnly: said.eventsOnly }, p.text, p.markup, p.url).hours);
+        return { ...(wants('hours') && facts.hours && { hours: facts.hours }), ...kindOf(said.kind), ...voiceOf(said), ...(at && { from: labelOf(at.url) }) };
       };
       const kindOf = (kind?: string) => (wants('categories') && PLACE_KINDS.includes(kind ?? '') ? { categories: [kind!] } : {});
 

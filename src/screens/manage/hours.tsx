@@ -78,6 +78,7 @@ export function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]
 /**
  * Opening hours in the place form: a row per weekday and per special day (a dated exception). A tap opens it in the
  * dashboard's one editor sheet (open / closed, time pickers, copy to other days); nothing unfolds inside the list. A weekday nobody answered says so.
+ * A Place without regular hours turns on "Nur bei Events offen" and has no weekdays to fill in.
  * `value` is what `manage.updatePlace` takes: undefined while untouched (imported hours keep their OpenStreetMap
  * credit), null when nothing at all is answered (= unknown). `bad`: don't send (a special day is still being entered).
  */
@@ -93,7 +94,7 @@ export function useHours(initial: Hours | null) {
   const reading = useSuggestRun();
 
   const hours = toHours(form);
-  const missing = missingDays(form.week);
+  const missing = form.eventsOnly ? [] : missingDays(form.week);
   const setDay = (d: number, ranges: Range[]) => setForm({ ...form, week: form.week.map((old, i) => (i === d ? ranges : old)) });
   const copy = (d: number, only: 'all' | 'missing') => setForm({ ...form, week: copyDay(form.week, d, only) });
   const patch = (next: Partial<Draft>) => setDraft((old) => old && { ...old, ...next });
@@ -125,11 +126,12 @@ export function useHours(initial: Hours | null) {
         <Section
           title={t('hours.title')}
           footer={[missing.length > 0 && t('hours.missing', { count: missing.length, days: missing.map((d) => weekday(d)).join(', ') }), t('hours.live')].filter(Boolean).join(' ')}>
-          {DAYS.map((d) => {
+          <SwitchRow key="events" label={t('hours.eventsOnly')} hint={t('hours.eventsOnlyHint')} value={!!form.eventsOnly} onValueChange={(on) => setForm({ ...form, eventsOnly: on || undefined })} />
+          {(form.eventsOnly ? [] : DAYS).map((d) => {
             const ranges = form.week[d];
             return <ListRow key={d} title={weekday(d, 'long')} subtitle={ranges ? summary(ranges) : undefined} badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }} onPress={() => setOpen(d)} />;
           })}
-          <ListRow key="text" icon="edit" title={t('hours.fromText')} onPress={() => setPasted('')} />
+          {form.eventsOnly ? null : <ListRow key="text" icon="edit" title={t('hours.fromText')} onPress={() => setPasted('')} />}
         </Section>
         <Section title={t('hours.special')} footer={t('hours.specialHint')}>
           {groups.map((g) => (
@@ -177,7 +179,7 @@ export function useHours(initial: Hours | null) {
                     reading.run(
                       () => read({ text: pasted }),
                       // Only the days the text speaks of: the rest keep their answer.
-                      (r) => (setForm({ ...form, week: form.week.map((old, d) => r.week[d] ?? old) }), setPasted(undefined)),
+                      (r) => (setForm({ ...form, week: form.week.map((old, d) => r.week[d] ?? old), eventsOnly: r.eventsOnly }), setPasted(undefined)),
                     )
                   }
                 />

@@ -234,14 +234,14 @@ export const myOrganizers = query({
 
 /**
  * A place's hours tonight, for "Nur heute anders": `own` = said for this date alone, `usual` = its weekday's (null:
- * nobody knows, or a public holiday nobody confirmed), [] = closed.
+ * nobody knows, or a public holiday nobody confirmed), [] = closed. `eventsOnly`: it has no usual hours, on purpose.
  */
 function todayOf(p: Doc<'places'>, now: number, tz: string) {
   const date = nightOf(now, tz);
   const [y, m, d] = date.split('-').map(Number);
   const own = p.hours?.exceptions?.find((e) => e.date === date)?.ranges ?? null;
   const week = withDate(p.hours, date, null);
-  return { own, usual: week ? dayRanges(week, wallClock(fromWallClock(y, m, d, 12, tz), tz)) : null };
+  return { own, usual: week ? dayRanges(week, wallClock(fromWallClock(y, m, d, 12, tz), tz)) : null, eventsOnly: !!p.hours?.eventsOnly };
 }
 
 /** "Heute": the organizer, its places, the events of today + 7 days, and all deals. */
@@ -454,7 +454,7 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
     ...claimed,
     ...(args.image && (await imageDoc(ctx, args.image, p))),
     // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
-    ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.unset?.length && { unset: args.hours.unset }), ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
+    ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.unset?.length && { unset: args.hours.unset }), ...(args.hours.eventsOnly && { eventsOnly: true as const }), ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
     verifiedAt: Date.now(),
     ...identity,
   });

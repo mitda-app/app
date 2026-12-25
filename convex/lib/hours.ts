@@ -9,12 +9,16 @@ export type Range = { from: number; to: number };
 /**
  * `week`: Mon … Sun, [] = closed that day. `unset`: weekdays (0 = Mon) nobody has answered yet; their `week` entry is []
  * and counts as closed in the arithmetic, but nobody says "closed" for them. `exceptions`: these dates replace the
- * weekday, [] = closed. `source`: 'osm' / 'maps' (where they were imported from) until someone edits them.
+ * weekday, [] = closed. `eventsOnly`: no regular hours, open for its events only; all seven days are `unset` then, so
+ * nobody counts it as closed. `source`: 'osm' / 'maps' (where they were imported from) until someone edits them.
  */
-export type Hours = { week: Range[][]; unset?: number[]; exceptions?: { date: string; ranges: Range[] }[]; source?: 'osm' | 'maps' };
+export type Hours = { week: Range[][]; unset?: number[]; eventsOnly?: true; exceptions?: { date: string; ranges: Range[] }[]; source?: 'osm' | 'maps' };
 /** `wallClock()` of lib/time.ts. weekday: 1 = Mon … 7 = Sun. */
 export type Clock = { y: number; m: number; d: number; h: number; min: number; weekday: number };
 export type Span = [from: number, to: number];
+
+/** A place without regular hours that opens for its events only. */
+export const EVENTS_ONLY = { week: Array.from({ length: 7 }, (): Range[] => []), unset: [0, 1, 2, 3, 4, 5, 6], eventsOnly: true } satisfies Hours;
 
 const DAY = 1440;
 const DAYS = 8; // today + a week: far enough to find the next opening
@@ -57,6 +61,7 @@ const isoDate = (w: Clock, k = 0) => new Date(Date.UTC(w.y, w.m - 1, w.d + k)).t
  * says "Offen bis 2". The day is yesterday while that night still runs. A date of its own (an exception) is an answer.
  */
 export function unconfirmed(hours: Hours, w: Clock) {
+  if (hours.eventsOnly) return false; // no usual week a holiday could change
   // Yesterday's spans alone: merged with today's, a place open around the clock would run yesterday's night forever.
   const k = spans(hours, w, 0).some(([, to]) => minuteOf(w) < to) ? -1 : 0;
   const [y, m, d] = isoDate(w, k).split('-').map(Number);
@@ -138,7 +143,7 @@ export function withDate(hours: Hours | undefined, date: string, ranges: Range[]
   const rest = (hours?.exceptions ?? []).filter((e) => e.date !== date);
   const exceptions = (ranges ? [...rest, { date, ranges }] : rest).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-MAX_DATES);
   const { exceptions: _, ...week } = hours ?? { week: Array.from({ length: 7 }, (): Range[] => []), unset: [0, 1, 2, 3, 4, 5, 6] };
-  if (!exceptions.length && week.unset?.length === 7) return undefined; // nothing is known any more
+  if (!exceptions.length && week.unset?.length === 7 && !week.eventsOnly) return undefined; // nothing is known any more
   return { ...week, ...(exceptions.length > 0 && { exceptions }) };
 }
 
@@ -146,11 +151,12 @@ const MAX_DATES = 60;
 const validRanges = (ranges: Range[]) =>
   ranges.length <= 4 && ranges.every((r) => [r.from, r.to].every((n) => Number.isInteger(n) && n >= 0 && n < DAY));
 
-/** What a mutation accepts: 7 days, at most 4 ranges a day, unanswered days without times, at most 60 dated exceptions. */
+/** What a mutation accepts: 7 days, at most 4 ranges a day, unanswered days without times (all seven for `eventsOnly`), at most 60 dated exceptions. */
 export const validHours = (hours: Hours) =>
   hours.week.length === 7 &&
   hours.week.every(validRanges) &&
   (hours.unset ?? []).length <= 7 &&
   (hours.unset ?? []).every((d) => Number.isInteger(d) && d >= 0 && d < 7 && hours.week[d].length === 0) &&
+  (!hours.eventsOnly || new Set(hours.unset).size === 7) &&
   (hours.exceptions ?? []).length <= MAX_DATES &&
   (hours.exceptions ?? []).every((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validRanges(e.ranges));

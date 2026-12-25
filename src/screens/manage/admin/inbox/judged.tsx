@@ -7,8 +7,7 @@ import { View } from 'react-native';
 
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
-import { Section } from '@/components/form';
+import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { ThemedText } from '@/components/themed-text';
@@ -20,11 +19,10 @@ import { errorCode } from '@/utils/manage-error';
 
 import { EventFacts, type EventTileState } from '../../facts/event';
 import { factHref } from '../../facts/model';
-import { Actions, Block, Stub, StubRow } from '../../page';
+import { Actions, Block, StubRow } from '../../page';
 import { Diff } from '../../tile';
-import { useRowAction } from '../actions';
 import { dots, PaneHead, Thumb, ThumbIcon } from '../panes';
-import { useDecisions, type EntryOf } from './decide';
+import { countDone, useSettle, useDecisions, type EntryOf } from './decide';
 import { category, Cells, Decide, KeyLine, useKeys, web, type KindProps } from './kit';
 import { shortUrl } from './logic';
 import { CategoryPick, useSort, Verdict } from './verdict';
@@ -51,29 +49,25 @@ export function FoundEvent({ entry, subtitle, top, note, locked, actions }: { en
   const guess = 'guess' in e ? e.guess : null;
   return (
     <Blocks>
-      <PaneHead leading={<Stub time={e.startsAt} day />} title={e.title} line={subtitle ?? dots(e.placeName, formatDate(e.startsAt))} />
+      <PaneHead leading={<Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />} kind={t('manage.inbox.kind.found')} title={e.title} line={subtitle ?? dots(e.placeName, formatDateTime(e.startsAt))} />
       {gate ? (
-        <Block title={v(gate.doubt ? 'whyAsk' : 'thinks')}>
-          <Verdict say={v(gate.doubt ? 'holdBack' : 'goAhead')} {...gate} />
-        </Block>
+        <Verdict light={gate.doubt ? 'act' : 'ok'} say={gate.doubt ? t(`manage.inbox.doubt.${gate.doubt}`, { defaultValue: t('manage.inbox.doubt.unclear') }) : v('goAhead')} {...gate} />
       ) : null}
       {guess ? (
         <Appear>
           <Question guess={guess} eventId={e._id} locked={locked} />
         </Appear>
       ) : null}
-      <Block title={v('read')}>
-        <Card>
-          {top}
-          <EventFacts eventId={entry.id} onState={setState} />
-          {note ? quiet(note) : null}
-          <Actions>
-            {/* Which source: the card's origin line. Here: how it was read. */}
-            <View style={{ flexShrink: 1 }}>{state.card?.reader ? quiet(t(`manage.admin.finds.reader.${state.card.reader}`, { defaultValue: state.card.reader })) : null}</View>
-            {e.sourceUrl ? <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} onPress={web(e.sourceUrl)} /> : null}
-          </Actions>
-        </Card>
-      </Block>
+      {top}
+      {/* The gate's word is the verdict; its facts only say what they lack. */}
+      <EventFacts eventId={entry.id} onState={setState} title={v('read')} calm={!!gate} />
+      {note ? quiet(note) : null}
+      {e.sourceUrl ? (
+        <Section>
+          {/* Which source: the card's origin line. Here: how it was read. */}
+          <ListRow icon="external" title={t('manage.admin.finds.openSource')} subtitle={state.card?.reader ? t(`manage.admin.finds.reader.${state.card.reader}`, { defaultValue: state.card.reader }) : undefined} onPress={web(e.sourceUrl)} />
+        </Section>
+      ) : null}
       {actions(state)}
     </Blocks>
   );
@@ -93,21 +87,18 @@ function Question({ guess, eventId, locked }: { guess: NonNullable<EntryOf<'cate
 export function CategoryCard({ entry, onDecided, onKeys, wide, locked }: KindProps<'category'>) {
   const router = useRouter();
   const { guess, event: e } = entry.card;
-  const { picked, choose } = useSort(guess, onDecided);
+  const { picked, choose } = useSort(guess, () => (countDone(), onDecided()));
   const [first, second] = [category(guess.first), category(guess.second)];
   const other = () => router.push(factHref('event', e._id, 'categories'));
   useKeys(onKeys, locked || picked ? null : { first: () => choose(guess.first), second: () => choose(guess.second), edit: other });
   return (
     <Blocks>
-      <PaneHead leading={<Stub time={e.startsAt} day />} title={e.title} line={dots(e.placeName, formatDate(e.startsAt), t('manage.inbox.live'))} />
+      <PaneHead leading={<Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />} kind={t('manage.inbox.kind.category')} title={e.title} line={dots(e.placeName, formatDate(e.startsAt), t('manage.inbox.live'))} />
+      <Verdict light="ki" say={v('rather', { first, second })} sure="unsure" why={guess.why || null} />
       <Block title={v('whatIsIt')}>
         <CategoryPick guess={guess} eventId={e._id} picked={picked} onPick={choose} locked={locked} />
       </Block>
-      <Block title={v('whyAsk')}>
-        <Verdict say={v('rather', { first, second })} sure="unsure" why={guess.why || null} />
-      </Block>
       <Block title={v('event')}>
-        <Card>
           <Cells
             cells={[
               { label: c('starts'), value: formatDateTime(e.startsAt) },
@@ -119,7 +110,6 @@ export function CategoryCard({ entry, onDecided, onKeys, wide, locked }: KindPro
             <Button variant="plain" label={t('manage.inbox.view')} onPress={() => router.push(`/manage/admin/event/${e._id}` as Href)} />
             {e.sourceUrl ? <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} onPress={web(e.sourceUrl)} /> : null}
           </Actions>
-        </Card>
       </Block>
       {locked ? null : <KeyLine wide={wide} keys={[['first', first], ['second', second], ['edit', v('otherCategory')]]} />}
     </Blocks>
@@ -127,33 +117,27 @@ export function CategoryCard({ entry, onDecided, onKeys, wide, locked }: KindPro
 }
 
 /** "Quelle repariert?" (convex/repair.ts): the new page of a source that broke, with real events from it as the proof. */
-export function RepairCard({ entry, onDecided, onKeys, wide, locked }: KindProps<'repair'>) {
-  const run = useRowAction();
+export function RepairCard({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'repair'>) {
+  const settle = useSettle({ entry, onDecided, onBack });
   const { acceptRepair, dismissRepair } = useDecisions();
   const now = useNow();
   const r = entry.card;
   const days = Math.floor((now - r.failingSince) / DAY);
-  const decide = (yes: boolean) => () => {
-    onDecided();
-    run(
-      async () => {
-        try {
-          await (yes ? acceptRepair : dismissRepair)({ sourceId: r.sourceId });
-        } catch (e) {
+  const decide = (yes: boolean) => () =>
+    settle(
+      v(yes ? 'repairDone' : 'repairDropped'),
+      () =>
+        (yes ? acceptRepair : dismissRepair)({ sourceId: r.sourceId }).catch((e) => {
           // It reads again by itself: nothing left to decide, and nothing went wrong.
           if (errorCode(e) !== 'not found') throw e;
-          return 'repairOver';
-        }
-        return yes ? 'repairDone' : 'repairDropped';
-      },
-      (done) => v(done),
+        }),
+      yes,
     );
-  };
   return (
     <Blocks>
-      <PaneHead leading={r.image ? <Thumb image={r.image} kind="place" seed={r.sourceId} /> : <ThumbIcon icon="language" />} title={r.name} line={v('failing', { count: days })} />
+      <PaneHead leading={r.image ? <Thumb image={r.image} kind="place" seed={r.sourceId} /> : <ThumbIcon icon="language" />} kind={t('manage.inbox.kind.repair')} title={r.name} line={v('failing', { count: days })} />
       <Block title={v('foundOut')}>
-        <Verdict say={v('moved')} sure={r.sure} why={r.reason || null} />
+        <Verdict light="ki" say={v('moved')} sure={r.sure} why={r.reason || null} />
         <Section>
           <View style={{ padding: space.lg }}>
             <Diff rows={[{ label: v('link'), from: shortUrl(r.was), to: shortUrl(r.now, r.was) }]} />

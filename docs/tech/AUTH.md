@@ -87,6 +87,8 @@ The library (`@convex-dev/auth` 2.1) has no linking: each method keeps its own i
 - **Not built:** adding a sign-in-link address on purpose (Apple and Google cover every platform; a typed address is added by signing in with it when it matches), and removing a way in.
 - **Mail to a hidden address** only arrives once our sending domain is registered with Apple ([LAUNCH.md](../LAUNCH.md)). `mailOf` prefers a real address.
 
+**An admin helping someone in** never touches these identities: they mail the ways in, or move a member's seat at a Place to another account ([ADMIN.md](ADMIN.md) "Helping a team in").
+
 ## Nudge
 
 A native sheet offering Apple/Google in one tap (`src/screens/nudge`). Two ways in (`src/hooks/use-nudge.ts`):

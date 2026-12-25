@@ -107,6 +107,7 @@ test('a row names what the feed would lack', () => {
 
 test('the address names a lane, anything else is all of them', () => {
   assert.equal(viewLane('find'), 'find');
+  assert.equal(viewLane('complete'), 'complete');
   assert.equal(viewLane('nope'), 'all');
   assert.equal(viewLane(undefined), 'all');
 });

@@ -12,12 +12,14 @@ import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 
 import { Actions, DangerButton, NotFound } from '../page';
-import { Fact, Facts } from '../tile';
+import { Fact, Facts, NoteBox } from '../tile';
 import { ReasonSheet, useRowAction } from './actions';
 import { ItemList } from './list';
 import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { waysText } from './venues/team';
 
 type User = FunctionReturnType<typeof api.adminContent.users>[number];
+type Opened = NonNullable<FunctionReturnType<typeof api.adminContent.user>>;
 
 const BAN_REASONS = (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
 
@@ -31,9 +33,9 @@ function BanReason({ userId }: { userId: Id<'users'> }) {
   const rows = useQuery(api.admin.auditLog, { target: userId, limit: 20 });
   const ban = rows?.find((row) => row.action === 'admin.user.ban');
   const reason = ban?.detail?.replace(/^(full|account):\s*/, '');
-  // While it loads the cell is not there: a banned account is rare, and a placeholder would only flash.
+  // While it loads it is not there: a banned account is rare, and a placeholder would only flash.
   if (!rows) return null;
-  return <Fact wide label={t('manage.more.users.reason')} value={reason || t('manage.more.users.noReason')} state={reason ? 'ok' : 'missing'} />;
+  return <NoteBox light="act" icon="shield" text={reason || t('manage.more.users.noReason')} />;
 }
 
 /**
@@ -41,26 +43,25 @@ function BanReason({ userId }: { userId: Id<'users'> }) {
  * give or take the admin flag, ban, unban, delete. The pane beside the list on the desk, a pushed page on the phone;
  * the list itself only has rows, so the history of a ban is asked for the one account that is open.
  */
-function Person({ u, done }: { u: User; done: (clear?: boolean) => void }) {
+function Person({ u, done }: { u: Opened; done: (clear?: boolean) => void }) {
   const run = useRowAction();
   const setAdmin = useMutation(api.adminContent.setAdmin);
   const deleteUser = useMutation(api.adminContent.deleteUser);
   const banUser = useMutation(api.adminContent.banUser);
   const unbanUser = useMutation(api.adminContent.unbanUser);
+  const help = useMutation(api.adminContent.mailSignInHelp);
+  const signOut = useMutation(api.adminContent.signOutUser);
   // undefined: no sheet; otherwise whether the devices are blocked too.
   const [banning, setBanning] = useState<boolean>();
   const name = nameOf(u);
   return (
     <>
       <PaneHead leading={<Face u={u} />} title={name} line={u.email ?? t('manage.admin.noEmail')} badge={kindOf(u) ? { label: kindOf(u)!, tone: u.bannedAt ? 'alert' : 'muted' } : null} />
+        {u.bannedAt ? <BanReason userId={u._id} /> : null}
         <Facts>
           <Fact label={t('manage.more.users.since')} value={formatDate(u._creationTime)} />
-          {u.bannedAt ? (
-            <>
-              <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} />
-              <BanReason userId={u._id} />
-            </>
-          ) : null}
+          <Fact wide label={t('manage.venues.members.ways')} value={waysText(u.ways)} />
+          {u.bannedAt ? <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} /> : null}
         </Facts>
         <Actions>
           {/* A banned account: lifting the ban is what an admin came for. */}
@@ -80,6 +81,21 @@ function Person({ u, done }: { u: User; done: (clear?: boolean) => void }) {
               }
             />
           ) : null}
+          {u.ways.some((w) => w.email || w.hidden) ? <Button variant="tonal" icon="mail" label={t('manage.venues.members.help')} onPress={() => run(() => help({ userId: u._id }), t('manage.venues.members.helped', { name }))} /> : null}
+          <Button
+            variant="tonal"
+            icon="signOut"
+            label={t('manage.venues.members.signOut')}
+            onPress={() =>
+              confirm({
+                title: t('manage.venues.members.signOutTitle', { name }),
+                body: t('manage.venues.members.signOutBody'),
+                action: t('manage.venues.members.signOut'),
+                destructive: false,
+                onConfirm: () => run(() => signOut({ userId: u._id }), t('manage.venues.members.signedOut', { name })),
+              })
+            }
+          />
           <Button
             variant="tonal"
             icon="admin"

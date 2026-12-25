@@ -73,7 +73,7 @@ type Row = {
 };
 const when = (ms: number | undefined) => (ms === undefined ? '' : `${localDate(ms, CITY_TZ)} ${deTime(ms, CITY_TZ)}`);
 const span = (a: number | undefined, b: number | undefined) => (a === undefined && b === undefined ? '' : b === undefined ? `ab ${a}` : a === undefined ? `bis ${b}` : `${a}–${b}`);
-export const hoursText = (h: Hours | null | undefined) => (h ? osmHoursOf(h.week, h.unset) : '');
+export const hoursText = (h: Hours | null | undefined) => (!h ? '' : h.eventsOnly ? 'nur bei Events' : osmHoursOf(h.week, h.unset));
 
 /** A fact of an event or a place (lib/facts.ts) as one short text, ready to show and to send. */
 export function factText(fact: string, d: Row): string {

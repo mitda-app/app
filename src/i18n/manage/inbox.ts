@@ -9,7 +9,7 @@ export const de = {
 
   // Lanes and filters
   all: 'Alle',
-  lane: { report: 'Meldungen', message: 'Nachrichten', request: 'Anfragen', review: 'Prüfen', find: 'Funde', look: 'Anschauen', mail: 'Mails' },
+  lane: { report: 'Meldungen', message: 'Nachrichten', request: 'Anfragen', review: 'Prüfen', find: 'Funde', look: 'Anschauen', mail: 'Mails', complete: 'Vollständige Places' },
   laneEmpty: 'Hier wartet gerade nichts.',
   laneEmptyBody: 'Schau in den anderen Spuren oder unter „Alle“.',
   venueChip: 'Nur %{name}',
@@ -192,7 +192,37 @@ export const de = {
 
   // A row, at a glance
   lacks: 'Fehlt: %{list}',
-  lack: { place: 'Place', categories: 'Kategorie', price: 'Preis', picture: 'Bild' },
+  lack: { place: 'Place', categories: 'Kategorie', price: 'Preis', picture: 'Bild', description: 'Beschreibung' },
+  // The state in the list, as its card opens with it
+  badge: { lacksOne: '%{what} fehlt', lacks: { one: 'Etwas fehlt', other: '%{count} Sachen fehlen' }, ready: 'Alles da', doubt: 'Fraglich', same: 'Doppelt?', changed: 'Geändert', gone: 'Weg?', gaps: 'Lücken', noPin: 'Pin fehlt', ki: 'KI fragt' },
+  // The word after a decision, and taking it back
+  stamp: { live: '%{title} ist live.', approved: '%{title} ist freigegeben.', returned: '%{title} geht zurück.', discarded: '%{title} ist verworfen.' },
+  answered: {
+    new: { yes: '%{title} ist drin.', no: '%{title} kommt nicht rein.' },
+    change: { yes: 'Übernommen.', no: 'Bleibt, wie es war.' },
+    duplicate: { yes: 'Ein Eintrag statt zwei.', no: 'Beide bleiben.' },
+    gone: { yes: '%{title} ist raus.', no: '%{title} bleibt.' },
+    place: { yes: '%{title} passt.', no: '%{title} ist ausgeblendet.' },
+  },
+  tooLate: 'Das ist schon raus.',
+  progress: '%{done} von %{all} erledigt',
+  without: 'Ohne Angabe: %{list}',
+  now: 'Jetzt',
+  then: 'Neu',
+  changeNote: 'Der Place möchte das ändern.',
+  claimedNote: 'Neu angegeben. Stimmt das wirklich?',
+  sourceChanged: '%{source} sagt etwas anderes.',
+  request: {
+    ready: 'Kann rein.',
+    gapsHint: 'Das können sie danach selbst ausfüllen.',
+    noPin: 'Wir wissen nicht, wo das ist.',
+    noPinHint: 'Die Adresse haben wir nicht gefunden.',
+    setPin: 'Setzen',
+    unproven: 'Die Mail-Adresse ist nicht bestätigt.',
+    unprovenHint: 'Die Einladung geht dorthin.',
+    listed: 'Den haben wir vielleicht schon.',
+    takeOver: 'Diesen Eintrag geben',
+  },
   gaps: { one: '1 Lücke im Profil', other: '%{count} Lücken im Profil' },
   unread: { one: '1 neue Nachricht', other: '%{count} neue Nachrichten' },
   urgent: 'Eilt',
@@ -201,7 +231,6 @@ export const de = {
   // Tiles (docs/tech/ADMIN.md "The fact contract")
   none: 'Keine Angabe',
   saveFirst: 'Erst speichern oder verwerfen, dann entscheiden.',
-  gapsBody: 'Es fehlt noch: %{list}. Gäste sehen es dann so.',
   view: 'Ansehen',
   // Where an entry comes from (./logic.ts `originOf`), one line on every card.
   origin: {
@@ -215,7 +244,6 @@ export const de = {
     found: 'Herkunft: automatisch gelesen bei %{source}',
     ours: 'Herkunft: zwei Einträge von uns',
   },
-  insteadOf: '%{price} statt %{regular}',
   perGuest: { day: '%{count}× pro Gast am Tag', week: '%{count}× pro Gast in der Woche', month: '%{count}× pro Gast im Monat', ever: '%{count}× pro Gast insgesamt' },
   cell: {
     perk: 'Vorteil',
@@ -264,7 +292,6 @@ export const de = {
     pinListing: 'Wie im Eintrag',
     publishNow: 'Gleich live',
     publishLater: 'Erst ausgeblendet',
-    differs: 'anders',
   },
 
   // Funde: what the sources ask
@@ -277,21 +304,18 @@ export const de = {
     learned: { one: 'Gelernt aus 1 Korrektur', other: 'Gelernt aus %{count} Korrekturen' },
     writtenBy: 'Von %{name} geschrieben',
     written: 'Von uns geschrieben',
-    thinks: 'Was sie meint',
-    whyAsk: 'Warum sie fragt',
     // A found event
     doubtful: 'Fraglich',
-    holdBack: 'Lieber nicht allein veröffentlichen.',
     goAhead: 'Das kann live gehen.',
     read: 'Was sie gelesen hat',
+    differs: 'Was anders ist',
+    equal: 'Was gleich ist',
     // "Doppelt?"
     same: { event: 'Das ist dasselbe Event.', place: 'Das ist derselbe Place.' },
     different: { event: 'Das sind zwei Events.', place: 'Das sind zwei Places.' },
     two: 'Zwei Einträge',
     twoOn: 'Zwei Einträge für %{date}',
-    both: 'Die zwei Einträge',
     stays: 'So bleibt es',
-    oneEntry: 'Wenn es dasselbe ist',
     keep: {
       picked: 'Der Eintrag, den du behältst. Was ihm fehlt, kommt vom anderen dazu.',
       place: 'Unser Eintrag. Was ihm fehlt, kommt von %{source} dazu.',
@@ -392,6 +416,7 @@ export const de = {
       panels: 'Einzeln gelesen',
       read: 'Gelesen',
       failedPlaces: 'Nicht lesbar',
+      look: 'ansehen',
       lost: 'Nicht wiedergefunden',
       of: '%{n} von %{all}',
       address: 'Mit Adresse',
@@ -432,7 +457,7 @@ export const en: typeof de = {
   thinMany: '%{count} days look thin',
 
   all: 'All',
-  lane: { report: 'Reports', message: 'Messages', request: 'Requests', review: 'Review', find: 'Finds', look: 'Look over', mail: 'Mail' },
+  lane: { report: 'Reports', message: 'Messages', request: 'Requests', review: 'Review', find: 'Finds', look: 'Look over', mail: 'Mail', complete: 'Complete places' },
   laneEmpty: 'Nothing waits here right now.',
   laneEmptyBody: 'Check the other lanes or “All”.',
   venueChip: 'Only %{name}',
@@ -600,7 +625,35 @@ export const en: typeof de = {
   dismissed: 'Discarded.',
 
   lacks: 'Missing: %{list}',
-  lack: { place: 'place', categories: 'category', price: 'price', picture: 'picture' },
+  lack: { place: 'place', categories: 'category', price: 'price', picture: 'picture', description: 'description' },
+  badge: { lacksOne: 'No %{what}', lacks: { one: 'Something missing', other: '%{count} things missing' }, ready: 'All there', doubt: 'In doubt', same: 'Duplicate?', changed: 'Changed', gone: 'Gone?', gaps: 'Gaps', noPin: 'No pin', ki: 'AI asks' },
+  stamp: { live: '%{title} is live.', approved: '%{title} is approved.', returned: '%{title} goes back.', discarded: '%{title} is discarded.' },
+  answered: {
+    new: { yes: '%{title} is in.', no: '%{title} stays out.' },
+    change: { yes: 'Taken over.', no: 'Stays as it was.' },
+    duplicate: { yes: 'One entry instead of two.', no: 'Both stay.' },
+    gone: { yes: '%{title} is out.', no: '%{title} stays.' },
+    place: { yes: '%{title} is fine.', no: '%{title} is hidden.' },
+  },
+  tooLate: 'That has already gone out.',
+  progress: '%{done} of %{all} done',
+  without: 'Not given: %{list}',
+  now: 'Now',
+  then: 'New',
+  changeNote: 'The place wants to change this.',
+  claimedNote: 'Newly claimed. Is it really true?',
+  sourceChanged: '%{source} says something else.',
+  request: {
+    ready: 'Good to go.',
+    gapsHint: 'They can fill that in themselves afterwards.',
+    noPin: 'We don’t know where this is.',
+    noPinHint: 'We could not find the address.',
+    setPin: 'Set it',
+    unproven: 'The mail address is not confirmed.',
+    unprovenHint: 'The invite goes there.',
+    listed: 'We may already have this one.',
+    takeOver: 'Give them this listing',
+  },
   gaps: { one: '1 gap in the profile', other: '%{count} gaps in the profile' },
   unread: { one: '1 new message', other: '%{count} new messages' },
   urgent: 'Urgent',
@@ -608,7 +661,6 @@ export const en: typeof de = {
 
   none: 'Not given',
   saveFirst: 'Save or discard first, then decide.',
-  gapsBody: 'Still missing: %{list}. Guests will see it like that.',
   view: 'View',
   origin: {
     venue: 'Origin: entered by the place itself',
@@ -621,7 +673,6 @@ export const en: typeof de = {
     found: 'Origin: read automatically at %{source}',
     ours: 'Origin: two entries of ours',
   },
-  insteadOf: '%{price} instead of %{regular}',
   perGuest: { day: '%{count}× per guest a day', week: '%{count}× per guest a week', month: '%{count}× per guest a month', ever: '%{count}× per guest in total' },
   cell: {
     perk: 'Perk',
@@ -670,7 +721,6 @@ export const en: typeof de = {
     pinListing: 'As in the listing',
     publishNow: 'Live right away',
     publishLater: 'Hidden at first',
-    differs: 'differs',
   },
 
   ask: { change: 'Change', gone: 'Gone', duplicate: 'Duplicate?', newPlace: 'New place', newEvent: 'New event' },
@@ -681,19 +731,16 @@ export const en: typeof de = {
     learned: { one: 'Learned from 1 correction', other: 'Learned from %{count} corrections' },
     writtenBy: 'Written by %{name}',
     written: 'Written by us',
-    thinks: 'What it thinks',
-    whyAsk: 'Why it asks',
     doubtful: 'In doubt',
-    holdBack: 'Better not published on its own.',
     goAhead: 'This can go live.',
     read: 'What it read',
+    differs: 'What differs',
+    equal: 'What is the same',
     same: { event: 'This is the same event.', place: 'This is the same place.' },
     different: { event: 'These are two events.', place: 'These are two places.' },
     two: 'Two entries',
     twoOn: 'Two entries for %{date}',
-    both: 'The two entries',
     stays: 'What stays',
-    oneEntry: 'If they are the same',
     keep: {
       picked: 'The entry you keep. What it lacks comes from the other one.',
       place: 'Our entry. What it lacks comes from %{source}.',
@@ -788,6 +835,7 @@ export const en: typeof de = {
       panels: 'Read one by one',
       read: 'Read',
       failedPlaces: 'Not readable',
+      look: 'have a look',
       lost: 'Not found again',
       of: '%{n} of %{all}',
       address: 'With address',

@@ -27,6 +27,7 @@ import { validHours } from './lib/hours';
 import { checkCoords, checkEvent, checkPhone, checkUrl, labels, text } from './lib/manage';
 import { mapsPlaceUrl, placeKind } from './lib/maps';
 import { parseOpeningHours } from './lib/osmHours';
+import { foundComplete, placeGaps } from './lib/placeGaps';
 import { partsOf } from './lib/subtitle';
 import { applied, bestEvent, bestPlace, CLOSE_MS, differs, NEARBY_M, placeByName, placeMatch, wouldNotify, type Field } from './lib/match';
 import { metersBetween } from '../src/utils/near';
@@ -58,6 +59,8 @@ export const copiesOf = (spot: Spot | undefined) => [...new Set([spot?.image, ..
 
 const URGENT_MS = 2 * DAY; // a question about an event this close is pushed at once
 const QUEUE = 100;
+// shortcut: a complete "Neuer Place" is looked for among this many open ones; give `finds` a `complete` index when more wait.
+const NEW_SCAN = 1000;
 const WEBSITE_GAP_MS = 5000; // between two reads of venues' websites: nobody waits for these, so the model is asked gently
 const DETAIL_GAP_MS = 1000; // between two detail reads: gentle on the site. The model's limits are `claude`'s business (lib/reader.ts)
 
@@ -441,7 +444,7 @@ async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot,
 
 /**
  * The places OpenStreetMap brought that no admin has looked at yet (Funde, "Neue Orte prüfen"): what was found for each,
- * what is still missing, and what its website makes it sound like. Newest first.
+ * what is still missing, and what its website makes it sound like. Newest first: 15, and every complete one behind them.
  * shortcut: reads all of the OSM source's finds on every change; give `finds` a `by_checked` index when a region has thousands.
  */
 export const foundPlaces = query({
@@ -466,10 +469,11 @@ export const foundPlaces = query({
           sounds: p.websiteKind && !p.categories.includes(p.websiteKind) ? p.websiteKind : null,
           // The tile shows and edits these in place (`hours` above stays the flag older builds read).
           ...{ hoursValue: p.hours ?? null, image: (await imageFor(ctx, p)).image },
+          complete: placeGaps(p).length === 0,
         });
       }
     }
-    return { total: out.length, places: out.slice(0, 15) };
+    return { total: out.length, places: out.filter((p, i) => i < 15 || p.complete) };
   },
 });
 
@@ -784,7 +788,15 @@ const placeBrief = async (ctx: QueryCtx, id: Id<'places'> | undefined) => {
   return p && { _id: p._id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, status: p.status, categories: p.categories };
 };
 
-/** Every open question, most urgent first: events that start soon, then the oldest. */
+/** A spot's hours as a week: Google Maps' own, else OpenStreetMap's read. */
+const weekOf = (spot: Spot) => spot.week ?? (spot.hours ? (parseOpeningHours(spot.hours) ?? undefined) : undefined);
+/** A "Neuer Place" with nothing missing on its card (the inbox's filter "Vollständige Places"). */
+const isComplete = (f: Find) => f.ask === 'new' && !!f.spot && foundComplete({ ...f.spot, week: weekOf(f.spot) }, f.fix);
+
+/**
+ * Every open question, most urgent first: events that start soon, then the oldest. Of the new ones the oldest `QUEUE`,
+ * and as many complete places from behind them, so the filter finds those too.
+ */
 export const queue = query({
   args: {},
   handler: async (ctx) => {
@@ -796,10 +808,10 @@ export const queue = query({
           ctx.db
             .query('finds')
             .withIndex('by_ask', (q) => q.eq('ask', kind))
-            .take(QUEUE),
+            .take(kind === 'new' ? NEW_SCAN : QUEUE),
         ),
       )
-    ).flat();
+    ).flatMap((of) => [...of.slice(0, QUEUE), ...of.slice(QUEUE).filter(isComplete).slice(0, QUEUE)]);
     const get = cached(ctx);
     const sources = new Map<Id<'sources'>, Source | null>();
     const out = await Promise.all(
@@ -824,7 +836,8 @@ export const queue = query({
           source: source ? { name: source.name, kind: source.kind, url: f.fact?.url ?? (source.kind === 'maps' && f.key ? mapsPlaceUrl(f.key) : source.url) ?? null, auto: source.auto } : null,
           fact: f.fact ?? null,
           // `week`: OpenStreetMap's hours too as a week, for the card's hours editor.
-          spot: f.spot ? { ...f.spot, week: f.spot.week ?? (f.spot.hours ? (parseOpeningHours(f.spot.hours) ?? undefined) : undefined) } : null,
+          spot: f.spot ? { ...f.spot, week: weekOf(f.spot) } : null,
+          complete: isComplete(f),
           fix: f.fix ?? null, // 'new': what an admin corrected on the card (`fixSpot`); it wins over `spot`
           picture: f.spot?.image?.storageId ? await ctx.storage.getUrl(f.spot.image.storageId) : null, // our copy of the spot's photo (convex/maps.ts)
           // The photos to pick from on the card, best first (`pickPhoto`); empty with one or none.

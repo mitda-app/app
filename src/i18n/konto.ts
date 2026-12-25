@@ -73,9 +73,12 @@ export const de = {
   dataWays: 'So kommst du rein',
 
   language: {
-    title: 'Welche Sprache?',
+    title: 'Deutsch oder English?',
     body: 'mitda startet dafür kurz neu.',
-    apply: 'Übernehmen und neu starten',
+    // The first visit's question, where nothing restarts unless the other language is picked.
+    later: 'Ändern kannst du das jederzeit.',
+    phone: 'Wie dein Handy',
+    browser: 'Wie dein Browser',
   },
 
   // The name sheet's title follows the field.
@@ -178,9 +181,11 @@ export const en: typeof de = {
   dataWays: 'How you get in',
 
   language: {
-    title: 'Which language?',
+    title: 'English or Deutsch?',
     body: 'mitda restarts briefly to switch.',
-    apply: 'Apply and restart',
+    later: 'You can change this any time.',
+    phone: 'Same as your phone',
+    browser: 'Same as your browser',
   },
 
   nameBody: 'This is how your crew and everyone you vote with see you.',

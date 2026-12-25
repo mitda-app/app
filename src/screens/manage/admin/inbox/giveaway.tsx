@@ -3,33 +3,29 @@ import { useState } from 'react';
 
 import type { Id } from '@convex/_generated/dataModel';
 import { latestDraw, OPEN_MIN } from '@convex/lib/giveaway';
-import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 import { formatDateTime } from '@/utils/format';
 
-import { Tile } from '../../tile';
-import { useRowAction } from '../actions';
+import { NoteBox, Tile } from '../../tile';
 import { ThumbIcon } from '../panes';
-import { useDecisions } from './decide';
+import { useSettle, useDecisions } from './decide';
 import { Cells, Decide, WordsSheet, type KindProps } from './kit';
 
 const x = (key: string) => t(`manage.inbox.giveaway.${key}`);
 
 /** What there is to win, who may enter, when it is drawn. "Freigeben" starts it, a no goes back with what to change. */
-export function GiveawayCard({ entry, onDecided, onKeys, wide, locked, clock }: KindProps<'giveaway'> & { clock: number }) {
-  const run = useRowAction();
+export function GiveawayCard({ entry, onDecided, onBack, onKeys, wide, locked, clock }: KindProps<'giveaway'> & { clock: number }) {
+  const settle = useSettle({ entry, onDecided, onBack });
   const { giveaway } = useDecisions();
   const [asking, setAsking] = useState(false);
   const g = entry.card;
-  const decide = (accept: boolean, reason?: string) => {
-    onDecided();
-    void run(() => giveaway({ id: entry.id as Id<'giveaways'>, accept, reason }), accept ? x('approved') : t('manage.inbox.returned'));
-  };
+  const decide = (accept: boolean, reason?: string) => settle(accept ? x('approved') : t('manage.inbox.returned'), () => giveaway({ id: entry.id as Id<'giveaways'>, accept, reason }), accept);
   // It waited for us (convex/giveaways.ts `review`): a yes moves the draw to a day from now, if the event leaves room.
   const note = clock + OPEN_MIN > latestDraw(g.startsAt) ? 'late' : g.drawAt < clock + OPEN_MIN ? 'moves' : null;
   return (
     <>
       <Tile leading={<ThumbIcon icon="tickets" />} title={`${g.count} ${g.prize}`} subtitle={entry.title} kind={t('manage.inbox.kind.giveaway')}>
+        <NoteBox {...(note ? { light: note === 'late' ? ('act' as const) : ('wait' as const), text: x(note) } : { light: 'ok' as const, text: t('manage.facts.allThere') })} />
         <Cells
           cells={[
             { label: x('prize'), value: [`${g.count} ${g.prize}`, g.detail].filter(Boolean).join('\n'), wide: true, lines: 4 },
@@ -41,11 +37,6 @@ export function GiveawayCard({ entry, onDecided, onKeys, wide, locked, clock }: 
             g.extra !== null && { label: x('extra'), value: g.extra, wide: true, lines: 4 },
           ]}
         />
-        {note ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {x(note)}
-          </ThemedText>
-        ) : null}
         <Decide
           locked={locked}
           onKeys={onKeys}

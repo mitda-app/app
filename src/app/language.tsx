@@ -1,4 +1,4 @@
-import { LanguageSheet } from '@/screens/account/edit';
+import { LanguageSheet } from '@/screens/account/language';
 import { t } from '@/i18n';
 import { appMeta } from '@/utils/seo';
 

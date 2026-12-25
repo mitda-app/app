@@ -10,7 +10,6 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Swap } from '@/components/motion';
-import { Message } from '@/components/screen-state';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { space } from '@/constants/theme';
@@ -18,7 +17,7 @@ import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { TextSheet, useRowAction } from '../actions';
-import { dots } from '../panes';
+import { Team } from './team';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
 type Level = Venue['trust'];
@@ -101,18 +100,7 @@ export function Intern({ v }: { v: Venue }) {
         {row('contactName', t('manage.venues.notSet'))}
         {row('contact', t('manage.venues.notSet'))}
       </Section>
-      <Section title={t('manage.venues.teamTitle')}>
-        {v.members.length === 0 ? <Message icon="group" title={t('manage.admin.noMembers')} body={t('manage.admin.noMembersHint')} /> : null}
-        {v.members.map((m) => (
-          <ListRow
-            key={m.membershipId}
-            icon="person"
-            title={m.name ?? t('manage.admin.unknown')}
-            subtitle={dots(t(`manage.team.role.${m.role}`, { defaultValue: m.role }), t(m.hasEmail ? 'manage.venues.email' : 'manage.venues.appOnly'))}
-          />
-        ))}
-        <ListRow icon="group" title={t('manage.shell.team')} onPress={go(`/manage/${v._id}/team`)} />
-      </Section>
+      <Team v={v} />
       <Section>
         {/* The venue's whole trail (its items too), not only the rows about the venue itself. */}
         <ListRow icon="history" title={t('manage.venues.history')} onPress={go(`/manage/admin/log?organizer=${v._id}`)} />

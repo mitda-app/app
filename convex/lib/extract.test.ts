@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, marks, nearestYear, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { EVENTS_ONLY } from './hours.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -46,11 +47,16 @@ test('a venue website: hours and the events page are checked against the page', 
   const html = '<p>Geöffnet Mi bis Sa 18 bis 2 Uhr</p><a href="/programm">Programm</a><a href="https://www.facebook.com/bar/events">Facebook</a>';
   const [text, markup, base] = [pageText(html), pageMarkup(html, 'https://bar.example/'), 'https://bar.example/'];
   const got = websiteFacts({ openingHours: 'We-Sa 18:00-02:00', eventsUrl: '/programm' }, text, markup, base);
-  assert.deepEqual(got.week?.map((d) => d.length), [0, 0, 1, 1, 1, 1, 0]);
+  assert.deepEqual(got.hours?.week.map((d) => d.length), [0, 0, 1, 1, 1, 1, 0]);
   assert.equal(got.eventsUrl, 'https://bar.example/programm');
   assert.deepEqual(websiteFacts({ openingHours: 'We-Sa 19:00-02:00', eventsUrl: 'https://www.facebook.com/bar/events' }, text, markup, base), {}); // 19 is not on the page; not Facebook
   assert.deepEqual(websiteFacts({}, text, markup, base), {});
   assert.deepEqual(websiteFacts({ openingHours: 'täglich abends', eventsUrl: 'https://bar.example/invented' }, text, markup, base), {});
+  const hall = 'Öffnungszeiten: Wir öffnen nur zu Veranstaltungen. Tickets online.';
+  assert.deepEqual(websiteFacts({ eventsOnly: 'Wir öffnen nur zu Veranstaltungen.' }, hall, hall, base), { hours: EVENTS_ONLY });
+  assert.deepEqual(websiteFacts({ eventsOnly: 'Nur bei Konzerten offen' }, hall, hall, base), {}); // not on the page
+  assert.deepEqual(websiteFacts({ eventsOnly: 'Tickets online.' }, hall, hall, base), {}); // does not say so
+  assert.deepEqual(websiteFacts({ eventsOnly: '' }, hall, hall, base), {});
   assert.equal(websiteFacts({ eventsUrl: 'https://bar.example/' }, text, markup, base).eventsUrl, 'https://bar.example/'); // the page itself
   assert.equal(listsEvents('<p>Fr 12.12. Quiz</p><p>Sa 5. Dezember Konzert</p>', TZ, base), true);
   assert.equal(listsEvents('<p>Seit 12.12.1999 für euch da</p>', TZ, base), false);

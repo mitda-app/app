@@ -114,6 +114,7 @@ import type * as lib_giveaway from "../lib/giveaway.js";
 import type * as lib_googleToken from "../lib/googleToken.js";
 import type * as lib_guideIdeas from "../lib/guideIdeas.js";
 import type * as lib_guides from "../lib/guides.js";
+import type * as lib_handPlace from "../lib/handPlace.js";
 import type * as lib_holidays from "../lib/holidays.js";
 import type * as lib_hours from "../lib/hours.js";
 import type * as lib_html from "../lib/html.js";
@@ -362,6 +363,7 @@ declare const fullApi: ApiFromModules<{
   "lib/googleToken": typeof lib_googleToken;
   "lib/guideIdeas": typeof lib_guideIdeas;
   "lib/guides": typeof lib_guides;
+  "lib/handPlace": typeof lib_handPlace;
   "lib/holidays": typeof lib_holidays;
   "lib/hours": typeof lib_hours;
   "lib/html": typeof lib_html;

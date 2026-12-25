@@ -108,7 +108,7 @@ export function IdeaPane({ id, swap, done }: PaneProps) {
     <>
       <PaneHead leading={<ThumbIcon icon="list" />} title={data.title} line={g('idea.from')} badge={{ label: g('idea.badge'), tone: 'wait' }} />
       <Block title={g('idea.why')}>
-        <Verdict say={data.reason} sure={data.sure} why={g(`idea.sure.${data.sure}`)} />
+        <Verdict light="ki" say={data.reason} sure={data.sure} why={g(`idea.sure.${data.sure}`)} />
       </Block>
       <Block title={data.items.some((i) => i.kind === 'event') ? g('idea.entries') : 'Places'}>
         {/* Every row stays mounted: one taken out folds, and "Zurück" unfolds the same one. */}

@@ -38,6 +38,7 @@ import { SheetHost } from '../actions';
 import { dots, StateBadge, type PaneProps } from '../panes';
 import { useOpenThing } from '../thing';
 import { ThreadPeek } from '../thread';
+import { PlaceSheet } from './assign';
 import { Intern } from './intern';
 import { Program } from './program';
 import { nextStep, reachOf, stuckFor, type Step } from './status';
@@ -59,7 +60,7 @@ export function statusLine(v: { stage: Stage; stuckDays: number; waitingOn: 'us'
 }
 
 /** The rare things behind ···: the place's own page, the guest page, another place. */
-function Menu({ v, place, onClose }: { v: Venue; place?: Place; onClose: () => void }) {
+function Menu({ v, place, onAssign, onClose }: { v: Venue; place?: Place; onAssign: () => void; onClose: () => void }) {
   const router = useRouter();
   const go = (path: string) => () => {
     onClose();
@@ -70,6 +71,14 @@ function Menu({ v, place, onClose }: { v: Venue; place?: Place; onClose: () => v
       <Sheet title={v.name} onClose={onClose}>
         <Section>
           {place ? <ListRow icon="external" title={t('manage.venues.menu.guestPage')} onPress={go(`/p/${place._id}`)} /> : null}
+          <ListRow
+            icon="place"
+            title={t('manage.venues.menu.assign')}
+            onPress={() => {
+              onClose();
+              onAssign();
+            }}
+          />
           <ListRow icon="add" title={t('manage.venues.menu.newPlace')} onPress={go(`/manage/admin/place/new?venue=${v._id}`)} />
         </Section>
       </Sheet>
@@ -78,7 +87,7 @@ function Menu({ v, place, onClose }: { v: Venue; place?: Place; onClose: () => v
 }
 
 /** Who it is: picture, name, address and contact person; where it stands as pills; how to reach it. */
-function Head({ v, place }: { v: Venue; place?: Place }) {
+function Head({ v, place, onAssign }: { v: Venue; place?: Place; onAssign: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [menu, setMenu] = useState(false);
@@ -115,15 +124,15 @@ function Head({ v, place }: { v: Venue; place?: Place }) {
         />
       </Actions>
       <Journey journey={v.journey} />
-      {menu ? <Menu v={v} place={place} onClose={() => setMenu(false)} /> : null}
+      {menu ? <Menu v={v} place={place} onAssign={onAssign} onClose={() => setMenu(false)} /> : null}
     </View>
   );
 }
 
 /** What it needs next, on the venue home's brand card, with the step's buttons acting in place. Gone when nothing is open. */
-function Next({ v, onTalk }: { v: Venue; onTalk?: () => void }) {
+function Next({ v, onTalk, onAssign }: { v: Venue; onTalk?: () => void; onAssign: () => void }) {
   const step = nextStep(v);
-  const actions = useStepActions(v, { onTalk });
+  const actions = useStepActions(v, { onTalk, onAssign });
   if (step.kind === 'none') return null;
   return (
     // The step changes live (we publish, the venue fills in): the card cross-fades, like the venue's own.
@@ -142,19 +151,17 @@ function Next({ v, onTalk }: { v: Venue; onTalk?: () => void }) {
 }
 
 /** The profile as fact cells, each filled where it is. Several places: a chip each picks whose profile shows. */
-function Profile({ v, place, onPick }: { v: Venue; place?: Place; onPick: (id: Place['_id']) => void }) {
+function Profile({ v, place, onPick, onAssign }: { v: Venue; place?: Place; onPick: (id: Place['_id']) => void; onAssign: () => void }) {
   const open = useOpenThing();
-  const router = useRouter();
-  const go = (path: string) => () => router.push(path as Href);
   if (!place) {
     return (
       <Block title={t('manage.venues.profile.title')}>
-        <Message icon="place" title={t('manage.venues.profile.noPlace')} action={{ label: t('manage.venues.do.place'), onPress: go(`/manage/admin/place/new?venue=${v._id}`) }} />
+        <Message icon="place" title={t('manage.venues.profile.noPlace')} action={{ label: t('manage.venues.do.assign'), onPress: onAssign }} />
       </Block>
     );
   }
   return (
-    <Block title={t('manage.venues.profile.title')} hint={place.gaps.length > 0 ? t('manage.venues.profile.gaps', { count: place.gaps.length }) : t('manage.venues.profile.complete')}>
+    <Block title={t('manage.venues.profile.title')} >
       {v.places.length > 1 ? (
         <Actions>
           {v.places.map((p) => (
@@ -162,9 +169,7 @@ function Profile({ v, place, onPick }: { v: Venue; place?: Place; onPick: (id: P
           ))}
         </Actions>
       ) : null}
-      <Card>
-        <PlaceFacts key={place._id} placeId={place._id} />
-      </Card>
+      <PlaceFacts key={place._id} placeId={place._id} />
       {/* What only we set (visible or hidden, the site's size, the ranking) is on the place's own page. */}
       <Button variant="plain" icon="place" label={t('manage.venues.profile.place')} onPress={() => open({ kind: 'place', id: place._id, title: place.name, image: v.image })} style={{ alignSelf: 'flex-start' }} />
     </Block>
@@ -194,12 +199,14 @@ function VenuePage({ v }: { v: Venue }) {
       <ThreadPeek target={{ organizerId: v._id }} />
     </Block>
   );
-  const profile = <Profile v={v} place={place} onPick={setPlaceId} />;
+  const [assigning, setAssigning] = useState(false);
+  const onAssign = () => setAssigning(true);
+  const profile = <Profile v={v} place={place} onPick={setPlaceId} onAssign={onAssign} />;
   const program = <Program v={v} placeId={place?._id} />;
 
   return (
     <>
-      <Head v={v} place={place} />
+      <Head v={v} place={place} onAssign={onAssign} />
       <View accessibilityRole="tablist" accessibilityLabel={t('manage.venues.tabs')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {TABS.map((x) => {
           const label = t(`manage.venues.tab.${x}`);
@@ -209,7 +216,7 @@ function VenuePage({ v }: { v: Venue }) {
       <Swap id={tab} style={{ gap: pageContent.gap }}>
         {tab === 'overview' ? (
           <>
-            <Next v={v} onTalk={() => setTab('talk')} />
+            <Next v={v} onTalk={() => setTab('talk')} onAssign={onAssign} />
             {profile}
             <LastMessage v={v} onTalk={() => setTab('talk')} />
           </>
@@ -221,6 +228,7 @@ function VenuePage({ v }: { v: Venue }) {
           <Intern v={v} />
         )}
       </Swap>
+      {assigning ? <PlaceSheet account={v} onClose={() => setAssigning(false)} /> : null}
     </>
   );
 }

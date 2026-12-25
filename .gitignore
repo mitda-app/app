@@ -56,3 +56,6 @@ modules/*/android/build/
 
 # rendered store pictures (npm run store:shots)
 store/out/
+
+# rendered films (node social/render.mjs doch)
+social/out/

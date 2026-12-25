@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { validHours, type Hours } from '../../../convex/lib/hours.ts';
+import { EVENTS_ONLY, validHours, type Hours } from '../../../convex/lib/hours.ts';
 import { copyDay, dateLabel, datesBetween, defaultRanges, fromHours, groupExceptions, missingDays, toHours, withExceptions } from './hours-model.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -32,6 +32,15 @@ test('round trip: unanswered days stay unanswered, empty parts are left out, pas
   const only = toHours({ week: fromHours(null, today).week, exceptions: [{ date: '2026-12-24', ranges: [] }] });
   assert.deepEqual(only?.unset, [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(validHours(only!), true);
+});
+
+test('open for events only: round trip, and the week comes back when it is switched off', () => {
+  const dated: Hours = { ...EVENTS_ONLY, exceptions: [{ date: today, ranges: [r(15, 20)] }] };
+  assert.deepEqual(toHours(fromHours(EVENTS_ONLY, today)), EVENTS_ONLY);
+  assert.deepEqual(toHours(fromHours(dated, today)), dated);
+  const week = Array.from({ length: 7 }, () => [r(18, 1)]);
+  assert.deepEqual(toHours({ ...fromHours({ week }, today), eventsOnly: true }), EVENTS_ONLY);
+  assert.deepEqual(toHours({ ...fromHours({ week }, today), eventsOnly: undefined }), { week });
 });
 
 test('a day switched to open takes the nearest open day, else 18–1', () => {

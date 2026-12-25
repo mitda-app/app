@@ -4,7 +4,7 @@ import { ConvexError, v, type PropertyValidators, type Validator } from 'convex/
 
 import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type QueryCtx } from './_generated/server';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import {
   allPlaces,
   cityEvents,
@@ -24,10 +24,17 @@ import { townIdFor } from './cities';
 import { fillPlace, flagDuplicate, openFinds } from './finds';
 import { awarenessQueue } from './awareness';
 import { audit, ensureHouse as ensureHouseOf, houseOf, requireAdmin } from './lib/access';
-import { banUser as ban, unbanUser as unban } from './lib/bans';
+import { mailOf } from './lib/address';
+import { banUser as ban, revokeAllSessions, unbanUser as unban } from './lib/bans';
 import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
+import { env } from './lib/env';
+import { handPlace } from './lib/handPlace';
 import { imageFor } from './lib/images';
+import { signInHelpMail } from './lib/mail';
+import { langOf } from './lib/notify';
+import { mailTo } from './lib/send';
+import { emailKey } from './lib/signIns';
 import { counted } from './lib/redeem';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { checkDescription } from './lib/description';
@@ -44,7 +51,8 @@ import { CITY_TZ, DAY, endOf, fromWallClock, localDate, nightOf, wallClock } fro
 import { mirrorImages } from './mirror';
 import { entrance, setting, spot as spotV } from './schema';
 import { findStockPhoto } from './stock';
-import { removeUser } from './users';
+import { openInvites } from './team';
+import { removeUser, waysOf } from './users';
 
 const ROWS = 200; // rows one list returns
 const reviewState = v.union(v.literal('pending'), v.literal('rejected'));
@@ -767,7 +775,14 @@ export const venue = query({
           role: m.role,
           // Only magic-link accounts have an address we can mail; Apple and Google ones get push only.
           hasEmail: !!(await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: m.userId })),
+          ways: await waysOf(ctx, m.userId),
         })),
+      ),
+      invites: await Promise.all(
+        (await openInvites(ctx, o._id, now)).map(async (i) => {
+          const seat = members.find((m) => m._id === i.replaces);
+          return { id: i._id, role: i.role, expiresAt: i.expiresAt, token: i.token, replaces: i.replaces ? ((seat && (await ctx.db.get(seat.userId))?.name) ?? '') : null };
+        }),
       ),
       liveEvents: events.filter((e) => e.status === 'published' && !e.review && endOf(e) >= now).length,
       activeDeals: deals.filter((d) => d.status === 'active' && !d.review).length,
@@ -786,12 +801,43 @@ export const venue = query({
   },
 });
 
-/** A venue without a join request. The returned token is a single-use owner invite (7 days) for /invite/<token>. */
+/**
+ * Gives a listed Place to an account, or back to the editorial (`organizerId: null`), with its events, series and deals
+ * (lib/handPlace.ts). Also from one account to another: a change of owner, or a slip put right. Nobody is told.
+ */
+export const assignPlace = mutation({
+  args: { placeId: v.id('places'), organizerId: v.union(v.id('organizers'), v.null()) },
+  handler: async (ctx, { placeId, organizerId }) => {
+    const user = await requireAdmin(ctx);
+    const place = await ctx.db.get(placeId);
+    if (!place) throw new ConvexError('no place');
+    const to = organizerId ?? (await ensureHouseOf(ctx, place.cityId));
+    await assign(ctx, user, place, to);
+  },
+});
+
+async function assign(ctx: MutationCtx, user: Doc<'users'>, place: Doc<'places'>, organizerId: Id<'organizers'>) {
+  const to = await ctx.db.get(organizerId);
+  if (!to) throw new ConvexError('no organizer');
+  if (to.cityId !== place.cityId) throw new ConvexError('bad place');
+  if (to.status !== 'active') throw new ConvexError('bad status');
+  if (place.organizerId === to._id) return;
+  const from = place.organizerId ? await ctx.db.get(place.organizerId) : null;
+  await handPlace(ctx, place, to._id);
+  const row = { target: place._id, detail: `${from?.name ?? '–'} > ${to.name}` };
+  await audit(ctx, { user }, 'admin.place.assign', { organizerId: to._id, ...row });
+  // In the history of the account that lost it too.
+  if (from) await audit(ctx, { user }, 'admin.place.assign', { organizerId: from._id, ...row });
+}
+
+/** A venue without a join request. The returned token is a single-use owner invite (7 days) for /invite/<token>. `placeId`: a listed Place that becomes its own. */
 export const createOrganizer = mutation({
-  args: { name: v.string(), contactName: v.string(), contact: v.string(), ...cityArgs },
+  args: { name: v.string(), contactName: v.string(), contact: v.string(), placeId: v.optional(v.id('places')), ...cityArgs },
   handler: async (ctx, args) => {
     const user = await requireAdmin(ctx);
-    const city = await cityOf(ctx, args);
+    const place = args.placeId ? await ctx.db.get(args.placeId) : null;
+    if (args.placeId && !place) throw new ConvexError('no place');
+    const city = await cityOf(ctx, place ?? args);
     const organizerId = await ctx.db.insert('organizers', {
       cityId: city._id,
       ...(organizerText(args) as { name: string; contactName: string; contact: string }), // all three required args
@@ -802,6 +848,7 @@ export const createOrganizer = mutation({
     const inviteToken = newShareToken();
     await ctx.db.insert('invites', { token: inviteToken, organizerId, role: 'owner', createdBy: user._id, expiresAt: Date.now() + INVITE_TTL });
     await audit(ctx, { user }, 'admin.organizer.create', { organizerId, target: organizerId });
+    if (place) await assign(ctx, user, place, organizerId);
     return { organizerId, inviteToken };
   },
 });
@@ -867,7 +914,7 @@ export const user = query({
     await requireAdmin(ctx);
     const id = ctx.db.normalizeId('users', userId);
     const u = id && (await ctx.db.get(id));
-    return u ? userOut(ctx, u) : null;
+    return u ? { ...(await userOut(ctx, u)), ways: await waysOf(ctx, u._id) } : null;
   },
 });
 
@@ -897,8 +944,13 @@ export const users = query({
   args: { search: v.optional(v.string()) },
   handler: async (ctx, { search }) => {
     await requireAdmin(ctx);
-    // shortcut: name search over the newest 1000 users, 50 rows out. Emails live in the auth component and are read
-    // only for those 50 rows, so searching by email is not possible here; add a lookup when admins need it.
+    // A whole address finds its account (as it signed in with it); a part of one does not.
+    if (search?.includes('@')) {
+      const rows = await ctx.db.query('signIns').withIndex('by_email', (q) => q.eq('emailKey', emailKey(search))).take(5);
+      const found = await Promise.all([...new Set(rows.map((r) => r.userId))].map((id) => ctx.db.get(id)));
+      return Promise.all(found.filter((u) => u !== null).map((u) => userOut(ctx, u)));
+    }
+    // shortcut: name search over the newest 1000 users, 50 rows out.
     const all = await ctx.db.query('users').order('desc').take(1000);
     return Promise.all(
       all
@@ -950,6 +1002,32 @@ export const unbanUser = mutation({
     if (!(await ctx.db.get(userId))) throw new ConvexError('no user');
     await unban(ctx, userId);
     await audit(ctx, { user }, 'admin.user.unban', { target: userId });
+  },
+});
+
+/** "Ich komm nicht rein": mails the account how it signs in (there is no password), to the address it proved itself. */
+export const mailSignInHelp = mutation({
+  args: { userId: v.id('users') },
+  handler: async (ctx, { userId }) => {
+    const user = await requireAdmin(ctx);
+    const target = await ctx.db.get(userId);
+    if (!target) throw new ConvexError('no user');
+    const email = await mailOf(ctx, userId);
+    if (!email) throw new ConvexError('no email');
+    const { subject, mail } = signInHelpMail(await waysOf(ctx, userId), `${env.SITE_URL}/welcome`, langOf(target.lang));
+    await mailTo(ctx, email, subject, mail);
+    await audit(ctx, { user }, 'admin.user.help', { target: userId });
+  },
+});
+
+/** Signs an account out on every device: a lost phone, a shared tablet. It can sign in again at once. */
+export const signOutUser = mutation({
+  args: { userId: v.id('users') },
+  handler: async (ctx, { userId }) => {
+    const user = await requireAdmin(ctx);
+    if (!(await ctx.db.get(userId))) throw new ConvexError('no user');
+    await revokeAllSessions(ctx, userId);
+    await audit(ctx, { user }, 'admin.user.signOut', { target: userId });
   },
 });
 

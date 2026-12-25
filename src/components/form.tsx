@@ -32,9 +32,9 @@ import { formatEuro, parseEuro } from '@/utils/money';
 const os = process.env.EXPO_OS;
 const pad = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
 
-/** `live`, `wait`, `alert`: a state in the dashboard's lists, in colour (green, yellow, orange). */
-export type BadgeSpec = { label: string; tone: 'default' | 'muted' | 'live' | 'wait' | 'alert' };
-const BADGE_FAMILY = { live: 'green', wait: 'yellow', alert: 'orange' } as const;
+/** `live`, `wait`, `alert`: a state in the dashboard's lists, in colour (green, yellow, orange). `ki`: the KI says so, nobody checked it (violet). */
+export type BadgeSpec = { label: string; tone: 'default' | 'muted' | 'live' | 'wait' | 'alert' | 'ki' };
+const BADGE_FAMILY = { live: 'green', wait: 'yellow', alert: 'orange', ki: 'violet' } as const;
 
 /**
  * What a kind of thing looks like in a row's tile in the admin area: the icon says the kind, the kind has one colour.

@@ -22,7 +22,7 @@ import { InPane, Stub, Thumb } from '../page';
 import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
-import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
+import { fact, FactCells, HeadSkeleton, type Calm, type ControlProps, type Spec } from './kit';
 import { EVENT_KEYS, host, programShort } from './model';
 
 /** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
@@ -230,9 +230,9 @@ const programLink = (name: string, c: EventCard) => (name === 'program' && c.org
  * Every fact of an event as cells; a tap opens that fact's editor (`factHref('event', eventId, fact)`). Self-loading
  * (`facts.event`). `onState`: the card and its missing facts, for the caller's actions.
  */
-export function EventFacts({ eventId, onState }: { eventId: string; onState?: (state: EventTileState) => void }): ReactNode {
+export function EventFacts({ eventId, onState, calm, title }: { eventId: string; onState?: (state: EventTileState) => void; calm?: Calm; title?: string }): ReactNode {
   const card = useQuery(api.facts.event, { eventId });
-  return <FactCells kind="event" id={eventId} card={card} specs={SPECS} link={programLink} onState={onState} />;
+  return <FactCells kind="event" id={eventId} card={card} specs={SPECS} link={programLink} onState={onState} calm={calm} title={title} />;
 }
 
 /** The body of /fact for an event: one fact's editor over the live card, saved on its own (`facts.patchEvent`). */
@@ -253,6 +253,7 @@ export function EventTile({
   subtitle,
   top,
   note,
+  calm,
   children,
 }: {
   eventId: string;
@@ -262,13 +263,15 @@ export function EventTile({
   /** A cell of the caller's before the facts (the inbox's dates). */
   top?: ReactNode;
   note?: Note | null;
+  /** Something else is wrong with it: no "Alles da." over its facts. */
+  calm?: Calm;
   children?: ReactNode | ((state: EventTileState) => ReactNode);
 }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.event, { eventId });
   const [state, setState] = useState<EventTileState>({ card: undefined, dirty: false, missing: [] });
   const inPane = !!useContext(InPane);
-  const facts = <EventFacts eventId={eventId} onState={setState} />;
+  const facts = <EventFacts eventId={eventId} onState={setState} calm={calm ?? !!note} />;
   // Plain actions wait for the card; a function is told there is none.
   const actions = typeof children === 'function' ? children({ ...state, card }) : card ? children : null;
   if (!card) {

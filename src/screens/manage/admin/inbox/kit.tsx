@@ -1,8 +1,8 @@
 // What every inbox tile shares (docs/tech/ADMIN.md "The fact contract"): the keys of the open tile, its decisions in
 // the tile, read-only fact cells, and the words asked for with a "no" (a sheet: a tile never grows a field).
 import { useQuery } from 'convex/react';
-import { useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { View, type ViewStyle } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { fill as fillReply } from '@convex/lib/reply';
@@ -14,11 +14,14 @@ import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { colors, lightColors, onSoft, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
-import { confirm } from '@/utils/confirm';
 
+import { InPane } from '../../page';
 import { Fact, Facts, type FactState } from '../../tile';
+import { Icon } from '@/components/icon';
+import { Block } from '@/components/card';
+
 import { Dock, type Line } from '../panes';
 import type { Entry, EntryOf } from './decide';
 
@@ -31,6 +34,8 @@ export type Props = {
   bulk: number;
   /** The admin committed to a decision: the screen moves on to the next entry (before the server answers). */
   onDecided: () => void;
+  /** "Zurück" in the toast of a decision: this entry opens again. */
+  onBack: (key: string) => void;
   onKeys: (keys: CardKeys | null) => void;
   /** Wide web: the buttons say their key. */
   wide: boolean;
@@ -68,12 +73,36 @@ export function KeyLine({ wide, keys }: { wide: boolean; keys: [keyof CardKeys, 
 
 export type Cell = { label: string; value: Line; state?: FactState; origin?: string; wide?: boolean; lines?: number; onPress?: () => void };
 
-/** Facts as cells that only say what is there: an empty one stays, marked missing (a tile never leaves a fact out). */
+/**
+ * Facts that only say what is there. An empty one is never left out: a cell marked missing, in the admin's panel all of
+ * them in one quiet line under the rows, so what is there can be read.
+ */
 export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] }) {
+  const inPane = !!useContext(InPane);
+  const all = cells.filter((c): c is Cell => !!c);
+  if (inPane) {
+    const there = all.filter((c) => c.value || c.onPress);
+    const none = all.filter((c) => !there.includes(c));
+    return (
+      <View style={{ gap: space.sm }}>
+        {there.length > 0 ? (
+          <Facts>
+            {there.map((c) => (
+              <Fact key={c.label} {...c} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} />
+            ))}
+          </Facts>
+        ) : null}
+        {none.length > 0 ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('manage.inbox.without', { list: none.map((c) => c.label).join(', ') })}
+          </ThemedText>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <Facts>
-      {cells
-        .filter((c): c is Cell => !!c)
+      {all
         .map((c) => (
           <Fact key={c.label} label={c.label} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} origin={c.origin} wide={c.wide} lines={c.lines} onPress={c.onPress} />
         ))}
@@ -81,11 +110,58 @@ export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] })
   );
 }
 
+const box: ViewStyle = { flex: 1, gap: space.xxs, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous' };
+/** A value on its own quiet or, where it differs, yellow ground. `was`: struck through, it goes. */
+export function Value({ label, value, differs, was }: { label: string; value: string; differs?: boolean; was?: boolean }) {
+  return (
+    <View style={[box, { backgroundColor: differs ? lightColors.wait : colors.surface }]}>
+      <ThemedText variant="caption" style={{ color: differs ? onSoft.secondaryLabel : colors.secondaryLabel }}>
+        {label}
+      </ThemedText>
+      <ThemedText variant={was ? 'body' : 'headline'} style={differs ? { color: onSoft.label } : was ? { color: colors.secondaryLabel, textDecorationLine: 'line-through' } : undefined}>
+        {value}
+      </ThemedText>
+    </View>
+  );
+}
+
+const SIDE = 60; // a longer value gets the panel's width
+/** What a yes changes, one block per fact: how it is, and how it will be. */
+export function BeforeAfter({ rows, from, to }: { rows: { label: string; from: string; to: string }[]; from: string; to: string }) {
+  return rows.map((r) => {
+    const beside = r.from.length <= SIDE && r.to.length <= SIDE;
+    return (
+      <Block key={r.label} title={r.label}>
+        <View accessible accessibilityLabel={`${r.label}: ${r.from} → ${r.to}`} style={{ flexDirection: beside ? 'row' : 'column', alignItems: beside ? 'center' : 'stretch', gap: space.sm }}>
+          <Value label={from} value={r.from} was />
+          {beside ? <Icon name="chevron" size="inline" color={colors.secondaryLabel} /> : null}
+          <Value label={to} value={r.to} differs />
+        </View>
+      </Block>
+    );
+  });
+}
+
+/** Somebody's own words, in full and selectable, and whose they are. */
+export function Quote({ text, by }: { text: string; by?: string }) {
+  return (
+    <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.surface }}>
+      <ThemedText selectable>{text}</ThemedText>
+      {by ? (
+        <ThemedText variant="subhead" tone="secondaryLabel">
+          {by}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
 type Choice = { label: string; run: () => void };
 
 /**
  * The decisions of a tile, in the pinned bar of its page or pane (`Dock`). While an editor holds unsaved changes (`state.dirty`) they wait: a decision
- * is about what you see. `gaps`: the main one asks first when facts are missing, and names them. `mainKey` 'seen': the
+ * is about what you see. `gaps`: while facts are missing the main one is no blue button but "Trotzdem …" (owner,
+ * 2026-12-25); what is missing stands over it, and it can be taken back, so nothing asks again. `mainKey` 'seen': the
  * look lane's "Gesehen" (A and S). `no.key` false: only by hand. `lead`: what the KI advises instead of `main` is the
  * filled button, so nobody releases a flagged thing on autopilot (docs/design/mockups/ai-admin.html §2); keys stay.
  */
@@ -112,10 +188,8 @@ export function Decide({
   locked: boolean;
   children?: ReactNode;
 } & Pick<Props, 'onKeys' | 'wide'>) {
-  const go = () =>
-    gaps && state.missing.length > 0
-      ? confirm({ title: t('manage.program.approveGapsTitle'), body: t('manage.inbox.gapsBody', { list: state.missing.join(', ') }), action: t('manage.program.approveAnyway'), destructive: false, onConfirm: main.run })
-      : main.run();
+  const go = main.run;
+  const lacks = !!gaps && state.missing.length > 0;
   const byKey = no && no.key !== false ? no : undefined;
   useKeys(onKeys, locked || state.dirty ? null : { approve: go, ...(mainKey === 'seen' && { seen: go }), ...(edit && { edit: edit.run }), ...(byKey && { return: byKey.run }) });
   if (locked) return null;
@@ -124,10 +198,10 @@ export function Decide({
   return (
     <>
       {/* Pinned under the tile's column: the decision never scrolls away (owner, 2026-12-15). */}
-      <Dock state={state.dirty ? t('manage.inbox.saveFirst') : undefined} main={first ?? <Button icon="check" label={main.label} disabled={state.dirty} onPress={go} />}>
+      <Dock state={state.dirty ? t('manage.inbox.saveFirst') : undefined} main={first ?? <Button variant={lacks ? 'tonal' : 'filled'} icon={lacks ? undefined : 'check'} label={lacks ? t('manage.program.approveAnyway') : main.label} disabled={state.dirty} onPress={go} />}>
         {edit && lead !== 'edit' ? <Button variant="plain" icon="edit" label={edit.label} onPress={edit.run} /> : null}
         {no && lead !== 'no' ? <Button variant="tonal" label={no.label} disabled={state.dirty} onPress={no.run} /> : null}
-        {first ? <Button variant="tonal" label={main.label} disabled={state.dirty} onPress={go} /> : null}
+        {first ? <Button variant="tonal" label={lead === 'no' ? t('manage.program.approveAnyway') : main.label} disabled={state.dirty} onPress={go} /> : null}
       </Dock>
       {children}
       <KeyLine wide={wide} keys={[[mainKey, main.label], ...(byKey ? [['return', byKey.label] as [keyof CardKeys, string]] : []), ...(edit ? [['edit', edit.label] as [keyof CardKeys, string]] : [])]} />

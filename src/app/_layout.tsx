@@ -17,6 +17,7 @@ import { DeviceSync } from '@/components/device-sync';
 import { InstallReferrer } from '@/components/install-referrer';
 import { Pulse } from '@/components/pulse';
 import { SetupGate } from '@/components/setup-gate';
+import { FirstLanguage } from '@/screens/account/language';
 import { TermsAsk } from '@/screens/legal/sheets';
 import { TonightHint } from '@/components/tonight-hint';
 import { ToastProvider } from '@/components/toast';
@@ -102,6 +103,7 @@ function RootLayout() {
       <SetupGate />
       <ResumeAsk />
       <TermsAsk />
+      <FirstLanguage />
       <InstallReferrer />
       <TonightHint />
       {/* Push token + tapped notifications; web has no push. */}

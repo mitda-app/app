@@ -24,7 +24,7 @@ import { options, SETTINGS } from '../place';
 import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
-import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
+import { fact, FactCells, HeadSkeleton, type Calm, type ControlProps, type Spec } from './kit';
 import { host, PLACE_KEYS } from './model';
 
 /** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
@@ -234,9 +234,9 @@ export const SPECS = PLACE_FACTS.map((name) => FACTS.find((f) => f.fact === name
  * Every fact of a place as cells; a tap opens that fact's editor (`factHref('place', placeId, fact)`). Self-loading
  * (`facts.place`). `onState`: the card and its missing facts, for the caller's actions.
  */
-export function PlaceFacts({ placeId, onState }: { placeId: string; onState?: (state: PlaceTileState) => void }): ReactNode {
+export function PlaceFacts({ placeId, onState, calm }: { placeId: string; onState?: (state: PlaceTileState) => void; calm?: Calm }): ReactNode {
   const card = useQuery(api.facts.place, { placeId });
-  return <FactCells kind="place" id={placeId} card={card} specs={SPECS} onState={onState} />;
+  return <FactCells kind="place" id={placeId} card={card} specs={SPECS} onState={onState} calm={calm} />;
 }
 
 /** The body of /fact for a place: one fact's editor over the live card, saved on its own (`facts.patchPlace`). */
@@ -306,11 +306,11 @@ export function SpotFactEditor({ findId, fact: name }: { findId: string; fact: s
  * caller's actions. `children` as a function gets the state: list `missing` (the labels of missing facts) before
  * approving.
  */
-export function PlaceTile({ placeId, kind, note, children }: { placeId: string; kind?: string; note?: Note | null; children?: ReactNode | ((state: PlaceTileState) => ReactNode) }): ReactNode {
+export function PlaceTile({ placeId, kind, note, top, calm, children }: { placeId: string; kind?: string; note?: Note | null; /** Before its facts: what a yes would change. */ top?: ReactNode; /** Something else is wrong with it: no "Alles da." over its facts. */ calm?: Calm; children?: ReactNode | ((state: PlaceTileState) => ReactNode) }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.place, { placeId });
   const [state, setState] = useState<PlaceTileState>({ card: undefined, dirty: false, missing: [] });
-  const facts = <PlaceFacts placeId={placeId} onState={setState} />;
+  const facts = <PlaceFacts placeId={placeId} onState={setState} calm={calm ?? !!note} />;
   // Plain actions wait for the card; a function is told there is none.
   const actions = typeof children === 'function' ? children({ ...state, card }) : card ? children : null;
   if (!card) {
@@ -324,6 +324,7 @@ export function PlaceTile({ placeId, kind, note, children }: { placeId: string; 
   }
   return (
     <Tile leading={<Thumb image={card.image} kind="place" seed={card._id} categories={card.categories} />} title={card.name} subtitle={card.address || undefined} kind={kind} note={note}>
+      {top}
       {facts}
       {actions}
     </Tile>

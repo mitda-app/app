@@ -59,7 +59,7 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
         <Dock
           state={dirty ? t('manage.inbox.saveFirst') : undefined}
           main={
-            waiting ? <Button icon="check" label={t('manage.admin.approve')} disabled={dirty} onPress={approve} /> : <Button variant="tonal" label={t('manage.content.uncancel')} disabled={dirty} onPress={uncancel} />
+            waiting ? <Button variant={missing.length ? 'tonal' : 'filled'} icon={missing.length ? undefined : 'check'} label={missing.length ? p('approveAnyway') : t('manage.admin.approve')} disabled={dirty} onPress={approve} /> : <Button variant="tonal" label={t('manage.content.uncancel')} disabled={dirty} onPress={uncancel} />
           }>
           {/* What a source found is discarded, not returned: nobody sent it (docs/tech/FINDS.md "Discarding a find"). */}
           {waiting ? <Button variant="tonal" label={t(e.found && e.status === 'draft' ? 'manage.admin.finds.discard.action' : 'manage.inbox.return')} disabled={dirty} onPress={() => setAsking(e.found && e.status === 'draft' ? 'discard' : 'return')} /> : null}
@@ -114,9 +114,9 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
   );
 }
 
-/** What is going on with it; a live one needs no word. */
+/** What is going on with it; a live one needs no word, and one that waits says so over its name, then what it lacks. */
 const noteOf = (e: Extra): Note | null =>
-  e.review === 'pending' ? { text: t('manage.thing.deal.waits'), light: 'wait' } : e.review === 'rejected' ? { text: t('manage.shell.rejected') } : e.status === 'published' ? null : { text: t(`manage.admin.status.${e.status}`) };
+  e.review === 'pending' ? null : e.review === 'rejected' ? { text: t('manage.shell.rejected') } : e.status === 'published' ? null : { text: t(`manage.admin.status.${e.status}`) };
 
 /** The ages an event suits best, in words; nothing when none are set. */
 const fitAge = (from: number | null, to: number | null) =>
@@ -132,7 +132,7 @@ export function EventPane({ id, done }: PaneProps) {
   const sourceUrl = e.sourceUrl;
   return (
     <>
-      <EventTile eventId={id} kind={e.found && e.review === 'pending' ? p('found') : undefined} note={noteOf(e)}>
+      <EventTile eventId={id} kind={e.review === 'pending' ? dots(e.found && p('found'), t('manage.thing.deal.waits')) || undefined : undefined} note={noteOf(e)}>
         {({ dirty, missing }) => <Decisions e={e} dirty={dirty} missing={missing} done={done} />}
       </EventTile>
       {/* What is set, as a row: its fields (a choice, two ages, the label) are a page of their own. */}

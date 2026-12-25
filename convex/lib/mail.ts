@@ -507,6 +507,67 @@ export const requestApprovedMail = (venue: string, url: string, lang: Lang, noPl
   },
 });
 
+// --- Team (convex/team.ts, convex/adminContent.ts): an admin helps a Place's people in ---
+
+/** An invite an admin mails. German says Sie: we don't know who reads it (BRAND.md "Address"). `moved`: they had access, with an account they can't get into any more. */
+export const teamInviteMail = (venue: string, url: string, lang: Lang, moved: boolean): Out => ({
+  subject: moved ? by(lang, `Ihr neuer Zugang zu ${venue}`, `Your new access to ${venue}`) : by(lang, `Ihr Zugang zu ${venue} bei mitda`, `Your access to ${venue} on mitda`),
+  mail: {
+    lang,
+    formal: true,
+    preheader: by(lang, 'Link öffnen, anmelden, fertig.', 'Open the link, sign in, done.'),
+    title: by(lang, moved ? 'Hier geht es wieder rein.' : 'Kommen Sie ins Team.', moved ? 'Your way back in.' : 'Join the team.'),
+    art: 'shop',
+    lines: [
+      moved
+        ? by(lang, `Mit diesem Link bekommen Sie wieder Zugang zu ${venue}. Der alte Zugang endet, sobald Sie annehmen.`, `This link gives you access to ${venue} again. The old access ends once you accept.`)
+        : by(lang, `Mit diesem Link verwalten Sie ${venue} bei mitda mit.`, `With this link you help manage ${venue} on mitda.`),
+    ],
+    steps: [
+      by(lang, 'Link öffnen.', 'Open the link.'),
+      by(lang, 'Anmelden, wie Sie mögen: mit Apple, mit Google oder mit einer E-Mail-Adresse. Ein Passwort gibt es nicht.', 'Sign in however you like: with Apple, Google or an email address. There is no password.'),
+      by(lang, 'Einladung annehmen.', 'Accept the invite.'),
+    ],
+    cta: { label: by(lang, 'Zugang annehmen ›', 'Accept access ›'), url },
+    after: [by(lang, 'Der Link gilt 7 Tage und nur einmal. Bitte leiten Sie ihn nicht weiter: Wer ihn öffnet, bekommt den Zugang.', 'The link is valid for 7 days and only once. Please don’t forward it: whoever opens it gets the access.')],
+    footer: by(lang, `Sie haben mit ${venue} nichts zu tun? Dann antworten Sie kurz auf diese Mail.`, `Nothing to do with ${venue}? Then reply to this mail.`),
+  },
+});
+
+/** To the account whose seat an admin is moving: the one who would notice if a stranger had talked us into it. */
+export const seatAskedMail = (venue: string, lang: Lang): Out => ({
+  subject: by(lang, `Dein Zugang zu ${venue} zieht um`, `Your access to ${venue} is moving`),
+  mail: {
+    lang,
+    preheader: by(lang, 'Warst du das nicht? Dann antworte uns.', 'Wasn’t you? Then reply to us.'),
+    title: by(lang, 'Dein Zugang zieht um.', 'Your access is moving.'),
+    lines: [
+      by(lang, `Für deinen Zugang zu ${venue} haben wir einen neuen Link verschickt. Sobald ihn jemand annimmt, kommst du mit diesem Konto nicht mehr in Mein Place.`, `We sent a new link for your access to ${venue}. Once someone accepts it, this account no longer gets into My Place.`),
+      by(lang, 'Hast du darum gebeten, ist alles gut. Wenn nicht: Antworte gleich auf diese Mail, dann stoppen wir das.', 'If you asked for this, all is well. If not, reply to this mail right away and we stop it.'),
+    ],
+    footer: by(lang, 'Du bekommst diese Mail, weil dein Konto einen Place bei mitda verwaltet.', 'You get this mail because your account manages a Place on mitda.'),
+  },
+});
+
+/** "Ich komm nicht rein": how this account signs in. There is no password to reset, so this says which way was theirs. */
+export const signInHelpMail = (ways: readonly { method: 'apple' | 'google' | 'email'; email: string | null }[], url: string, lang: Lang): Out => ({
+  subject: by(lang, 'So kommst du wieder rein', 'How to get back in'),
+  mail: {
+    lang,
+    preheader: by(lang, 'Ein Passwort brauchst du nicht.', 'You don’t need a password.'),
+    title: by(lang, 'So kommst du rein.', 'Here’s how you get in.'),
+    lines: [by(lang, 'Bei mitda gibt es kein Passwort, also kannst du auch keins vergessen haben. Dein Konto öffnest du so:', 'mitda has no passwords, so there is none to forget. This is how you open your account:')],
+    steps: ways.map(({ method, email }) =>
+      method === 'email'
+        ? by(lang, `Mit deiner E-Mail-Adresse ${email}: Wir schicken dir einen Link und einen Code.`, `With your email address ${email}: we send you a link and a code.`)
+        : by(lang, `Mit ${method === 'apple' ? 'Apple' : 'Google'}${email ? `, und zwar mit ${email}` : ''}.`, `With ${method === 'apple' ? 'Apple' : 'Google'}${email ? `, using ${email}` : ''}.`),
+    ),
+    cta: { label: by(lang, 'Anmelden ›', 'Sign in ›'), url },
+    after: [by(lang, 'Klappt es trotzdem nicht? Antworte einfach auf diese Mail.', 'Still stuck? Just reply to this mail.')],
+    footer: by(lang, 'Du bekommst diese Mail, weil du uns um Hilfe beim Anmelden gebeten hast.', 'You get this mail because you asked us for help signing in.'),
+  },
+});
+
 export const requestRejectedMail = (venue: string, reason: string | undefined, lang: Lang): Out => ({
   subject: by(lang, `Ihre Anfrage für ${venue}`, `Your request for ${venue}`),
   mail: {

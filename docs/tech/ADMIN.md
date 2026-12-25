@@ -210,7 +210,7 @@ Old addresses redirect: `content` → `program`, `finds` → `/manage/admin?lane
   - Moving an event's start without its end moves the end and the programme along. An admin who changes a place's website has it read again.
   - A template in the kind editor sets only the categories (a save is one fact). The programme opens the venue's event form (the one jump left for an event). The picture is saved without the overwrite check and without undo.
 - **Frame** (`admin/panes.tsx`, routes `src/app/manage/admin/`): five tabs on phones (`_layout.tsx`, one route group and stack per tab), the sidebar on wide web, the selection in the address (`?id=` on a list route, the segment on `…/[id]`; a pick replaces the address). `AdminMore` (`admin/more.tsx`) is the hub with the setup tools. A page opened from another tab gets a leading button to that tab's first screen.
-- **Eingang** (`admin/index.tsx`, `admin/inbox/`): every kind is a tile (`cards.tsx`, shared `kit.tsx`); deals and series show read-only cells and open their form. The Funde lane is put together on the client: found events are the inbox's own waiting events from a source, the sources' questions come from `finds.queue` (duplicates side by side with the differing cells marked), found places from `finds.foundPlaces`. The tab's badge still counts the digest only. Quellen: `admin/sources.tsx`, since 1.90 a list with its pane: who needs a person first (stuck, or a repair waiting in the inbox), then who runs, then who is paused; the pane has the health cells, what was repaired and learned there, and the settings, each saved at once in its own sheet. Only a new source has a form.
+- **Eingang** (`admin/index.tsx`, `admin/inbox/`): every kind is a tile (`cards.tsx`, shared `kit.tsx`); deals and series show read-only cells and open their form. The Funde lane is put together on the client: found events are the inbox's own waiting events from a source, the sources' questions come from `finds.queue` (duplicates side by side with the differing cells marked), found places from `finds.foundPlaces`. The filter "Vollständige Places" (`?lane=complete`) lists the new places with nothing missing: a "Neuer Place" with address, hours, picture and category (`foundComplete`), a place that is live already without `placeGaps`; the server looks for them behind the questions it holds back too. The tab's badge still counts the digest only. Quellen: `admin/sources.tsx`, since 1.90 a list with its pane: who needs a person first (stuck, or a repair waiting in the inbox), then who runs, then who is paused; the pane has the health cells, what was repaired and learned there, and the settings, each saved at once in its own sheet. Only a new source has a form.
 - **Programm** (`admin/program/`, `convex/program.ts`): `program.week` gives a city's week as day summaries (thin = the digest's rule); `?day=YYYY-MM-DD` opens a week on a day (Zahlen links it). Series, deals and places are summary lists; an event opens `EventPane` (tile, decisions, ranking, links).
 - **Venues** (`admin/organizers.tsx`, `admin/venues/`): `nextStep` (`venues/status.ts`, tested) decides whose move it is and the tile's button; "Erinnern" posts a message about the profile gaps into the venue's conversation. The venue page is `VenuePane` (phone: Überblick, Programm, Gespräch, Intern; desk: two columns from about 1160 px). The place page (`admin/place.tsx`) is `PlaceTile` plus what only we set; only a new place has a short form.
 - **Zahlen and the pages under Mehr** (`numbers.tsx`, `users.tsx`, `drop.tsx`, `links.tsx`, `replies.tsx`, `log.tsx`): reworked in the same language; the log shows a change as before / after.
@@ -252,6 +252,37 @@ Broken on purpose: the KI's bill stands over its tasks, and its third column is 
 A new kind of thing: a case in `relations.of`, its icon in `admin/thing.tsx`, its panel in `admin/things.tsx`, its word in `i18n/manage/thing.ts`.
 
 New with it: a job that hangs or failed can be started by hand (`jobs.again`, only then, logged); a search nobody got an answer to shows what of ours might fit; deals, series and links have panels; what the sources put live by themselves is in the Verlauf (chip "Automatisch"), no longer under Quellen.
+
+### The opened thing: verdict, facts, decision (2026-12-26)
+
+Mock-up [admin-panels.html](../design/mockups/admin-panels.html), agreed on 2026-12-25, built in 1.117.0. Why: every entry of the Eingang opened as the same dozen grey cells, what was missing did not stand out (an empty optional fact even had a check mark), and a decision gave no answer.
+
+1. **Who it is** (`ThingHead`: `kind` over the name).
+2. **The verdict** (`NoteBox`, `../tile.tsx`): red a problem, yellow missing or changed, green all there, violet the KI or a source says so and nobody checked it. What can be put right is a line in it with its button (`fixes`), and gets a check when it is done.
+3. **The facts as rows.** `FactCells`, `Fact` and `Cells` draw rows under `InPane`, cells everywhere else. A missing fact is only in the verdict; what may stay empty is a chip ("+ Ende") or, read-only, the line "Ohne Angabe". `calm`: another question is asked, so no "Alles da." (`true`), or the gaps are no news either (`'gaps'`).
+4. **What the kind is about:** before and after for a change (`BeforeAfter`), what differs side by side for a duplicate (`Twins`), a deal's tiers, a report's words (`Quote`), the map of a new Place.
+5. **The decision** in the `Dock`. While something is missing "Freigeben" is not blue but "Trotzdem freigeben", without a question. What is flagged or doubted has the no in blue.
+
+The list's badge says the same state (`badgeOf`, `inbox/row.tsx`).
+
+**"Zurück"** (`inbox/held.ts`, tested): a decision leaves the list at once, but is sent only when its toast is over (8 s), with the next decision, or on leaving (the browser asks). So every kind can be taken back, and no mail or push is out before that. Until then another admin still sees the entry as waiting. Not held: "Alle von … freigeben", "Mehrere freigeben", the accept page, and decisions outside the Eingang. The word over the panel (`inbox/stamp.tsx`, 0.7 s) lies over the next entry; keys only take it away.
+
+### Place and Place-Konto (2026-12-25)
+
+A Place is what guests see; a Place-Konto is who runs it. One account may run several Places, a Place has one account or none (then it is the editorial's). An admin brings them together from either side, without a request (`venues/assign.tsx`): the cell "Place-Konto" on a Place's page (an account we have, a new one with its invite link, or back to the editorial), and "Place zuordnen" on an account's page, before "Neuen Place anlegen", so a listed bar is not entered twice.
+
+- `adminContent.assignPlace` and an approved claim share `convex/lib/handPlace.ts`: events, series and running giveaways of the account before move along, deals hang on the Place. What others posted there, redemptions and the conversation stay.
+- Also from one real account to another (owner, 2026-12-25): the sheet says who loses it, both accounts have it in their Verlauf. Nobody is told by itself. Refused: a suspended account, another region.
+
+### Helping a team in (2026-12-25)
+
+On an account's page under Intern (`venues/team.tsx`): each member with how they sign in, open invites, "Person hinzufügen" (mail, link, or an account we have: `team.adminInvite`, `team.adminAdd`). There are no passwords, so "forgot my password" is one of these:
+
+- **Anmeldehilfe mailen** (`adminContent.mailSignInHelp`): their ways in, to the address the account proved itself.
+- **Zugang umziehen** (`team.adminInvite` with `replaces`): whoever accepts, signed in however they like, takes the seat and its role, and the old account loses the Place. This is how a Place gets "another Google account": we cannot attach one, only a sign-in proves whose it is. The old address is told at once, so a stranger who talked us into it is noticed. A link for a member who was removed since is dead.
+- **Überall abmelden** (`adminContent.signOutUser`). This and the help are on the person's page under Leute too, whose search finds a whole mail address.
+
+Tests for who gets in and who is out: `convex/team.test.ts`.
 
 ### Known limits
 

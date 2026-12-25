@@ -3,7 +3,7 @@
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
 import { EVENT_CATEGORIES as EVENT_KEYS } from './categories.ts';
 import { checkDescription, copiedFrom } from './description.ts';
-import type { Range } from './hours.ts';
+import { EVENTS_ONLY, type Hours } from './hours.ts';
 import { elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
 import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
@@ -510,15 +510,18 @@ export function listsEvents(body: string, tz: string, base: string) {
 
 /**
  * What the model says about a venue's website, checked: its weekly hours (OpenStreetMap syntax) must be ones we can
- * read for sure and every hour in them must stand on the page; the events page must be this page or one it links to.
+ * read for sure and every hour in them must stand on the page; "opens for its events only" must be a sentence of the page
+ * that speaks of events; the events page must be this page or one it links to.
  */
-export function websiteFacts(said: { openingHours?: string | null; eventsUrl?: string | null }, text: string, markup: string, base: string): { week?: Range[][]; eventsUrl?: string } {
+export function websiteFacts(said: { openingHours?: string | null; eventsOnly?: string | null; eventsUrl?: string | null }, text: string, markup: string, base: string): { hours?: Hours; eventsUrl?: string } {
   const hours = clean(said.openingHours);
   const week = hours ? parseOpeningHours(hours) : null;
   const stated = (hours.match(/\d{1,2}(?=:)/g) ?? []).every((h) => +h === 24 || new RegExp(`(^|\\D)0?${+h}(\\D|$)`).test(text));
+  const quote = bare(clean(said.eventsOnly));
+  const only = /veranstalt|event|konzert|concert|vorstellung|show|part(y|ies)/.test(quote) && bare(text).includes(quote);
   const u = clean(said.eventsUrl) ? abs(said.eventsUrl, base) : undefined; // an empty address would resolve to the page itself
   const own = u !== undefined && (u === abs(base, base) || marks(markup).links.has(u)) && !/\/\/[^/]*(facebook|instagram)\.com\//.test(u);
-  return { ...(week && stated && { week }), ...(own && { eventsUrl: u }) };
+  return { ...(week && stated ? { hours: { week } } : only && { hours: EVENTS_ONLY }), ...(own && { eventsUrl: u }) };
 }
 
 /**

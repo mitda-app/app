@@ -25,7 +25,7 @@ import { interestsOf, useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { usePushSettings } from '@/hooks/use-push-settings';
 import { t } from '@/i18n';
-import { languageName } from '@/screens/account/edit';
+import { languageName } from '@/screens/account/language';
 import { SignInWays } from '@/screens/account/sign-ins';
 import { InterestWall } from '@/screens/account/stickers';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';

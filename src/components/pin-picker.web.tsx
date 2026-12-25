@@ -2,7 +2,8 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { mapArea, mapFont, mapPalette, mapPin, mapZoom, useBrand } from '@/constants/theme';
+import { brandPalette } from '@/constants/palette';
+import { mapArea, mapFont, mapPalette, mapPin, mapZoom } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { circleRing } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
@@ -22,7 +23,7 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
   const [gl, setGl] = useState<{ lib: typeof import('maplibre-gl'); map: MapLibreMap }>();
   const [styled, setStyled] = useState<MapLibreMap>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const brand = useBrand();
+  const brand = brandPalette[scheme]; // the values: a map layer cannot read a CSS variable
   const centre = useMapCentre();
   // Where the map opens; later pin moves must not recreate it.
   const [start] = useState(() => ({ at: value ?? centre, zoom: value ? mapZoom.pin : mapZoom.city }));

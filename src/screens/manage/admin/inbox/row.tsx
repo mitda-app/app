@@ -9,7 +9,7 @@ import { formatDayMonth } from '@/utils/format';
 import type { Item } from '../list';
 import { dots, Thumb, ThumbIcon, type Line } from '../panes';
 import type { Rel } from '../thing';
-import { datesOf, type Entry } from './decide';
+import { datesOf, type Entry, type EntryOf } from './decide';
 import { category } from './kit';
 import { doubtOf, dueIn, flagOf, isFound, lacks, waited } from './logic';
 
@@ -51,8 +51,11 @@ export function kindOf(e: Entry) {
 /** The same in a row, where the gate's doubt or what the moderation flagged is the news. */
 const rowKind = (e: Entry) => (flagOf(e) ? t('manage.inbox.kind.moderation') : isFound(e) && doubtOf(e) ? t('manage.inbox.verdict.doubtful') : kindOf(e));
 
+/** What an event lacks, as its card counts it: also a description, which never held up a swipe. */
+const gapsOf = (card: EntryOf<'event'>['card']) => [...lacks(card), ...(card.description ? [] : (['description'] as const))];
+
 /** The one thing to know before opening it, from what the row already has. */
-function detail(e: Entry): Line {
+function detail(e: Entry, list = false): Line {
   const gaps = (n: number) => n > 0 && t('manage.inbox.gaps', { count: n });
   const flag = flagOf(e);
   // The Place's name stands in the line above already, unless it is another one's.
@@ -61,7 +64,7 @@ function detail(e: Entry): Line {
     case 'event': {
       const doubt = isFound(e) && doubtOf(e);
       if (doubt) return dots(t(`manage.inbox.doubt.${doubt}`, { defaultValue: t('manage.inbox.doubt.unclear') }), e.card.placeName);
-      const missing = lacks(e.card);
+      const missing = list ? [] : gapsOf(e.card); // the list's badge says it
       return dots(e.card.placeName, missing.length > 0 && t('manage.inbox.lacks', { list: missing.map((m) => t(`manage.inbox.lack.${m}`)).join(', ') }));
     }
     case 'deal':
@@ -166,8 +169,29 @@ export function aboutOf(e: Entry): (Rel & { other?: boolean }) | undefined {
 function badgeOf(entry: Entry, held: string | null | undefined): BadgeSpec | null {
   if (held !== undefined) return { label: t('manage.inbox.heldBy', { name: held ?? t('manage.inbox.someone') }), tone: 'default' };
   if (entry.kind === 'report' || (entry.kind === 'ask' && entry.card.urgent)) return { label: t('manage.inbox.urgent'), tone: 'alert' };
-  const dates = datesOf(entry).length;
-  return dates > 1 ? { label: t('manage.inbox.dates', { count: dates }), tone: 'default' } : null;
+  // The state its card opens with, so what needs a look shows before anything is opened.
+  const b = (key: string, tone: BadgeSpec['tone'], options?: object): BadgeSpec => ({ label: t(`manage.inbox.badge.${key}`, options), tone });
+  if (flagOf(entry) || doubtOf(entry)) return b('doubt', 'alert');
+  switch (entry.kind) {
+    case 'event': {
+      const dates = datesOf(entry).length;
+      if (dates > 1) return { label: t('manage.inbox.dates', { count: dates }), tone: 'default' };
+      const missing = gapsOf(entry.card);
+      if (missing.length > 0) return missing.length === 1 ? b('lacksOne', 'wait', { what: t(`manage.inbox.lack.${missing[0]}`) }) : b('lacks', 'wait', { count: missing.length });
+      return entry.lane === 'review' ? b('ready', 'live') : null;
+    }
+    case 'join':
+      return !entry.card.noPlace && !entry.card.located ? b('noPin', 'wait') : entry.card.match ? b('same', 'ki') : null;
+    case 'ask':
+      return entry.card.ask === 'duplicate' ? b('same', 'ki') : entry.card.ask === 'change' ? b('changed', 'wait') : entry.card.ask === 'gone' ? b('gone', 'alert') : entry.card.spot ? (entry.card.complete ? b('ready', 'live') : b('gaps', 'wait')) : null;
+    case 'placeChange':
+      return b('changed', 'wait');
+    case 'category':
+    case 'repair':
+      return b('ki', 'ki');
+    default:
+      return null;
+  }
 }
 
 /** An entry as a row of the one list: what it is and what is up with it, whose, how long it waits or when it is due. */
@@ -177,7 +201,7 @@ export function entryItem(e: Entry, clock: number, held: string | null | undefin
     key: e.key,
     lead: (small) => <EntryThumb entry={e} small={small} />,
     title: e.title,
-    line: dots(rowKind(e), detail(e), liveNow(e) && t('manage.inbox.live')),
+    line: dots(rowKind(e), detail(e, true), liveNow(e) && t('manage.inbox.live')),
     with: [e.venue && { kind: 'venue', id: e.venue.id, title: e.venue.name }],
     when: dots(due(e, clock), w && t(`manage.inbox.waited.${w.key}`, { count: w.count })) || undefined,
     badge: badgeOf(e, held),

@@ -121,13 +121,14 @@ const SPLIT_PROPS = { name: { type: 'string' }, subtitle: { type: 'string' } };
 const SUMMARY_SCHEMA = { ...DETAIL_SCHEMA, properties: { ...DETAIL_SCHEMA.properties, summary: { type: 'string' } } };
 
 export const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
-Report three things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
+Report four things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
 - openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
+- eventsOnly: only when the text says the venue itself has no regular hours and opens for its events ("nur zu Veranstaltungen geöffnet", "Öffnungszeiten: je nach Veranstaltung", "open on event nights only"): that sentence, copied exactly, at most 200 characters. A list of events, missing hours, or the hours of a box office or an office alone do not say so. Leave it out when you give openingHours.
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
 - kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.`;
 
 export const PLACE_KINDS: string[] = [...PLACE_CATEGORIES];
-export const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } }, additionalProperties: false };
+export const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsOnly: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } }, additionalProperties: false };
 
 // --- OpenStreetMap: the places of the night ---
 
@@ -411,7 +412,7 @@ export const website = patient(
     let said: ReturnType<typeof websiteFacts> = {};
     let kind: string | undefined;
     try {
-      const raw = await ask<{ openingHours?: string; eventsUrl?: string; kind?: string }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
+      const raw = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
       said = websiteFacts(raw, text, markup, got.url);
       kind = PLACE_KINDS.find((k) => k === raw.kind);
       asked = true;
@@ -425,7 +426,7 @@ export const website = patient(
       const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
       if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
     }
-    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl, kind, asked });
+    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.hours, eventsUrl, kind, asked });
   },
 );
 

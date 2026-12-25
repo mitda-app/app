@@ -153,6 +153,13 @@ Round 5 the same day ([mockups/admin-rework-5.html](mockups/admin-rework-5.html)
 8. **Every thing opens the same way,** its editor included: picture, name, state, facts, Hängt zusammen, Verlauf, pinned actions. A relation opens in the same panel, with the way back on top.
 9. **Broken only where it makes sense.** A page that needs something else gets it, and the code says why.
 
+Panels, 2026-12-25 ([mockups/admin-panels.html](mockups/admin-panels.html), built in 1.117.0, [../tech/ADMIN.md](../tech/ADMIN.md) "The opened thing"). Where it differs from the points above, it wins.
+
+10. **An opened thing begins with its verdict in colour,** and what is missing is put right there. Violet joins the states: said by the KI or a source, not checked.
+11. **Facts in a panel are rows, not cells;** what may stay empty is a small chip.
+12. **The blue button is for a thing with nothing missing.** Until then "Trotzdem freigeben" is quiet and does not ask.
+13. **A decision answers:** its word over the panel for a moment, a line that fills, and "Zurück" in the toast.
+
 ## Owner decisions (2026-12-17, guest side)
 
 Mock-ups: `docs/design/mockups/guest-rework.html` (round 1) and `guest-rework-2.html` (round 2). Built in 1.60.0: the first three points below.

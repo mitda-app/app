@@ -20,6 +20,8 @@ test('a page is cold until something else is opened', () => {
   assert.equal(coldAt('/e/abc', false), true); // the server keeps nothing
   assert.equal(coldAt('/s/sign', true), true);
   assert.equal(coldAt('/p/place', true), true); // the door sign passed on to its place
+  assert.equal(coldAt('/language', true), true); // the first visit's question over the page
+  assert.equal(coldAt('/p/place', true), true);
   assert.equal(coldAt('/', true), false);
   assert.equal(coldAt('/p/place', true), false); // opened again from the feed
 });

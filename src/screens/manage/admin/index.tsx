@@ -20,10 +20,11 @@ import { t } from '@/i18n';
 import { InfoCard } from '../page';
 import { useRowAction } from './actions';
 import { InboxCard, type CardKeys } from './inbox/cards';
-import { ASKS, heldNow, inView, setJoined, useDecisions, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
-import { bulkable, isFound, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewCounts, viewLane, type ViewLane } from './inbox/logic';
+import { ASKS, clearStamp, heldNow, inView, setJoined, useDecide, useDecisions, useHeld, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
+import { bulkable, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewLane, type InboxView } from './inbox/logic';
 import { itemPage } from './inbox/pages';
 import { aboutOf, entryItem, rowLines, swipeLabel, TickRow } from './inbox/row';
+import { Progress, Stamp } from './inbox/stamp';
 import { ItemList } from './list';
 import { AdminScreen, Dock, LIST_STEP, ListSkeleton, StaggerRow, useWide } from './panes';
 import { remember } from './thing';
@@ -54,7 +55,7 @@ function AllDone({ play }: { play: boolean }) {
 
 /**
  * /manage/admin/inbox: the Eingang (docs/tech/ADMIN.md "Inbox", "Rework v6"). One list as on every page, most urgent first,
- * filtered by lane (`lane`, in the address) and by venue (`venue`); nothing opens by itself. A row opens the entry
+ * filtered by lane (`lane`, in the address; `complete`: the new places with nothing missing) and by venue (`venue`); nothing opens by itself. A row opens the entry
  * (`id`, in the address): in the panel at the desk, as its own page on a phone (./inbox/pages.tsx `AdminInboxItem`).
  * After a decision the next entry takes its place. Desk: J/K/A/R/E/S; phone: a swipe is the main decision.
  * Claims are their own query, so an open or a renewal does not resend the list (./inbox/decide.ts `useInbox`).
@@ -66,8 +67,11 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   const wide = useWide();
   const run = useRowAction();
   const decisions = useDecisions();
+  const settle = useDecide();
   const { city } = useCity(); // a new event goes to the admin's current region
-  const { inbox, queue, places, questions, all, claims } = useInbox();
+  // The page waits for all of it, so nothing arrives above what is already showing (`counts`).
+  const { inbox, queue, places, questions, counts, open: left, all, complete, claims } = useInbox();
+  const { stamp, done } = useHeld();
   // Only moves the words ("wartet seit …") and lets claims run out; a row re-renders when its words change.
   const clock = useNow();
   // The address leads (a link to `?lane=find`, back and forward); a chip sets both.
@@ -78,7 +82,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
     setUrlSeen(fromUrl);
     setLane(fromUrl);
   }
-  const pickLane = (next: ViewLane | 'all') => {
+  const pickLane = (next: InboxView) => {
     setLane(next);
     router.setParams({ lane: next === 'all' ? undefined : next, id: undefined, via: undefined });
   };
@@ -90,8 +94,6 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
     keys.current = k;
   }, []);
 
-  // The page waits for all of it, so nothing arrives above what is already showing.
-  const counts = inbox && questions !== undefined && places ? viewCounts(inbox.counts, inbox.entries.filter(isFound).length, questions, places.total) : null;
   // A question of a source blocks "alles erledigt" like any waiting item; a found place is live already and does not (as `look`).
   const clear = !!counts && !!inbox?.clear && questions === 0;
   // The inbox was seen with something in it: clearing it is the moment worth a pop, an already empty one is not.
@@ -99,7 +101,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   if (counts && !clear && !hadWork) setHadWork(true);
 
   const [text, setText] = useState('');
-  const visible = all.filter((e) => inView(e, lane, venue) && matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
+  const visible = inView({ all, complete }, lane, venue).filter((e) => matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
   // Entries another admin has open are skipped when moving on; the open one always counts.
   const held = heldNow(claims, clock);
   const free = visible.filter((e) => !held.has(e.key) || e.key === picked).map((e) => e.key);
@@ -147,6 +149,9 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
       if (typing(ev.target as HTMLElement | null)) return;
       const action = keyAction(ev);
       if (!action) return;
+      // The word of the last decision lies over the next entry: a key only takes it away, nothing is decided unseen.
+      if (stamp) clearStamp();
+      if (stamp && action !== 'next' && action !== 'prev') return ev.preventDefault();
       if (action === 'help') setHelp((h) => !h);
       else if (action === 'next' || action === 'prev') pick(step(free, selected, action === 'next' ? 1 : -1));
       else if (keys.current?.[action]) keys.current[action]();
@@ -161,10 +166,10 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   /** Phone: swipe right on a row is its tile's main button, where that needs no second look (./inbox/logic.ts `swipeOf`). */
   const swipe = (e: Entry) => {
     const what = swipeOf(e);
-    if (what === 'check') run(() => decisions.checkPlace({ findId: (e as EntryOf<'foundPlace'>).card.findId }), t('manage.admin.saved'));
-    else if (what === 'seen') run(() => decisions.seen({ kind: (e as EntryOf<'event' | 'deal' | 'series' | 'place'>).kind, id: e.id }), t('manage.inbox.seenDone'));
-    else if (what === 'awareness') run(() => decisions.awareness({ kind: (e as EntryOf<'awareness'>).card.kind, id: (e as EntryOf<'awareness'>).card._id, approve: true }), t('manage.admin.approved'));
-    else if (what === 'approve') run(() => decisions.reviewItem({ kind: (e as EntryOf<'event' | 'deal' | 'series' | 'placeChange'>).kind, id: e.id, approve: true }), t('manage.admin.approved'));
+    if (what === 'check') settle(e.key, t('manage.admin.saved'), () => decisions.checkPlace({ findId: (e as EntryOf<'foundPlace'>).card.findId }));
+    else if (what === 'seen') settle(e.key, t('manage.inbox.seenDone'), () => decisions.seen({ kind: (e as EntryOf<'event' | 'deal' | 'series' | 'place'>).kind, id: e.id }));
+    else if (what === 'awareness') settle(e.key, t('manage.admin.approved'), () => decisions.awareness({ kind: (e as EntryOf<'awareness'>).card.kind, id: (e as EntryOf<'awareness'>).card._id, approve: true }));
+    else if (what === 'approve') settle(e.key, t('manage.admin.approved'), () => decisions.reviewItem({ kind: (e as EntryOf<'event' | 'deal' | 'series' | 'placeChange'>).kind, id: e.id, approve: true }));
   };
 
   const venueName = all.find((e) => venueOf(e) === venue)?.venue?.name ?? t('manage.inbox.someVenue');
@@ -178,7 +183,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
       fixed
       names={{ when: t('manage.inbox.since') }}
       onSearch={setText}
-      filters={lanes.map((l) => ({ tag: l, label: t(`manage.inbox.lane.${l}`), count: counts?.[l] ?? 0 }))}
+      filters={[...lanes.map((l) => ({ tag: l as InboxView, label: t(`manage.inbox.lane.${l}`), count: counts?.[l] ?? 0 })), { tag: 'complete', label: t('manage.inbox.lane.complete'), count: complete.length }]}
       tag={lane === 'all' ? undefined : lane}
       onTag={(l) => pickLane(viewLane(l))}
       total={all.length}
@@ -237,6 +242,8 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
       // The quick form is a page of its own (./quick-event.tsx `AdminNewEvent`).
       add={city ? { label: t('manage.admin.finds.addEvent'), onPress: () => router.push('/manage/admin/event/new' as Href) } : undefined}
       thing={about && { kind: about.kind, id: about.id }}
+      progress={done ? <Progress open={left} /> : undefined}
+      over={wide ? <Stamp /> : null}
       detail={
         open ? (
           <InboxCard
@@ -247,6 +254,8 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
             bulk={open.venue ? waitingFrom(all, open.venue.id) : 0}
             wide
             onDecided={() => pick(nextKey(free, open.key))}
+            // Only while this page is up: elsewhere it is simply back in the list.
+            onBack={(key) => web && window.location.pathname.endsWith('/manage/admin/inbox') && pick(key)}
             onKeys={onKeys}
           />
         ) : null

@@ -7,7 +7,6 @@ import { View } from 'react-native';
 
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { Field, Section } from '@/components/form';
 import { Photo } from '@/components/media';
 import { Touchable } from '@/components/touchable';
@@ -22,12 +21,12 @@ import { formatDate, formatDateTime, formatDayDate, formatLong, formatPrice } fr
 import { PlaceTile, SpotFacts } from '../../facts/place';
 import { Actions, Block, Stub } from '../../page';
 import { ThumbIcon } from '../thumb';
-import { Diff, Tile } from '../../tile';
+import { NoteBox, Tile, type Note } from '../../tile';
 import { useRowAction } from '../actions';
 import { Dock, dots, PaneHead, type Line } from '../panes';
-import { useDecisions, type Ask as Row } from './decide';
+import { useSettle, useDecisions, type Ask as Row } from './decide';
 import { Blocks } from './judged';
-import { category, Cells, Decide, grow, host, KeyLine, saved, stack, useKeys, web, type Cell, type KindProps } from './kit';
+import { BeforeAfter, category, Cells, Decide, host, KeyLine, stack, useKeys, Value, web, type Cell, type KindProps } from './kit';
 import { Verdict } from './verdict';
 
 const noKeys = () => {};
@@ -82,24 +81,41 @@ function sides(r: Row): Side[] {
   return [a, b].filter((x): x is Side => !!x);
 }
 
-/** Two things that may be one, side by side: a cell that says something else than its twin is marked "anders". */
+/** Two things that may be one: what differs side by side, on yellow; what is the same said once. */
 function Twins({ r }: { r: Row }) {
-  const pair = sides(r);
+  const [a, b] = sides(r);
+  if (!a || !b) return null;
+  const rows = [{ label: t('manage.facts.label.name'), a: a.title, b: b.title }, ...a.cells.map(([label, value], i) => ({ label, a: value || '', b: b.cells[i]?.[1] || '' }))];
+  const none = t('manage.inbox.none');
+  const differ = rows.filter((x) => x.a !== x.b);
+  const same = rows.filter((x) => x.a === x.b);
   return (
-    <View style={{ flexDirection: 'row', gap: space.sm }}>
-      {pair.map((side, i) => {
-        const twin = pair[1 - i];
-        return (
-          <View key={i} style={{ flex: 1 }}>
-            <Tile title={side.title} subtitle={side.who}>
-              <Cells
-                cells={side.cells.map(([label, value], j) => ({ label, value, wide: true, origin: twin && (twin.cells[j]?.[1] || '') !== (value || '') ? t('manage.inbox.value.differs') : undefined }))}
-              />
-            </Tile>
+    <>
+      {differ.length > 0 ? (
+        <Block title={t('manage.inbox.verdict.differs')}>
+          <View style={{ gap: space.sm }}>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {[a, b].map((side, i) => (
+                <ThemedText key={i} variant="label" style={{ flex: 1 }}>
+                  {side.who}
+                </ThemedText>
+              ))}
+            </View>
+            {differ.map((x) => (
+              <View key={x.label} style={{ flexDirection: 'row', gap: space.sm }}>
+                <Value label={x.label} value={x.a || none} differs />
+                <Value label={x.label} value={x.b || none} differs />
+              </View>
+            ))}
           </View>
-        );
-      })}
-    </View>
+        </Block>
+      ) : null}
+      {same.length > 0 ? (
+        <Block title={t('manage.inbox.verdict.equal')}>
+          <Cells cells={same.map((x) => ({ label: x.label, value: x.a }))} />
+        </Block>
+      ) : null}
+    </>
   );
 }
 
@@ -131,24 +147,19 @@ function Duplicate({ r, title, more, reply, onKeys, wide, locked }: { r: Row; ti
     <Blocks>
       <PaneHead
         leading={<ThumbIcon icon="same" />}
+        kind={t('manage.inbox.ask.duplicate')}
         title={title}
         line={starts === undefined ? v('two') : v('twoOn', { date: formatDayDate(starts) })}
         badge={r.urgent ? { label: t('manage.inbox.urgent'), tone: 'wait' } : undefined}
       />
       {r.verdict ? (
-        <Block title={v('thinks')}>
-          <Verdict say={v(`${r.verdict.same ? 'same' : 'different'}.${what}`)} {...r.verdict} />
-        </Block>
+        <Verdict light="ki" say={v(`${r.verdict.same ? 'same' : 'different'}.${what}`)} {...r.verdict} />
       ) : null}
-      <Block title={v('both')}>
-        <Twins r={r} />
-        {more}
-      </Block>
+      <Twins r={r} />
       <Block title={v('stays')}>
-        <Card>
-          <Cells cells={[{ label: v('oneEntry'), value: keeps(r), wide: true }]} />
-        </Card>
+        <ThemedText>{keeps(r)}</ThemedText>
       </Block>
+      {more}
       {locked ? null : (
         <>
           <Dock main={<Button icon={main === same ? 'check' : undefined} label={main.label} onPress={main.run} />}>
@@ -206,11 +217,10 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
 }
 
 /** One question of a source: what it is about, both sides where two things are compared, and the answers. */
-export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>) {
+export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'ask'>) {
   const router = useRouter();
   const run = useRowAction();
-  // The answer has its own guard: a photo pick still in flight would otherwise drop it after the card moved on.
-  const close = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { answer, pickPhoto } = useDecisions();
   const r = entry.card;
   // "Doppelt?" sets keys of its own (`Duplicate`); every other question has its two answers, none of them "approve".
@@ -221,43 +231,34 @@ export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>
   const [about, setAbout] = useState(r.fact?.description ?? '');
   const [drafting, setDrafting] = useState(false);
   const creates = (yes: boolean) => draft && (r.ask === 'new' ? yes : !yes);
-  const reply = (yes: boolean, keepThis?: boolean) => () => {
-    onDecided();
-    close(() => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), saved());
-  };
   const name = entry.title;
-  const no = (key: string) => <Button variant="plain" label={f(key)} style={grow} onPress={reply(false)} />;
-  const yes = (key: string, keepThis?: boolean) => <Button variant="tonal" icon="check" label={f(key)} style={grow} onPress={reply(true, keepThis)} />;
+  const reply = (yes: boolean, keepThis?: boolean) => () =>
+    settle(t(`manage.inbox.answered.${r.ask}.${yes ? 'yes' : 'no'}`, { title: name }), () => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), r.ask === 'gone' ? !yes : yes || r.ask !== 'new');
   // The whole thing lives on its own page (Programm, Venues): a quiet way there, not a form.
   const page = r.event ? `/manage/admin/event/${r.event._id}` : r.place ? `/manage/admin/place/${r.place._id}` : null;
   const starts = r.event?.startsAt ?? r.fact?.startsAt;
   const what = t(`manage.inbox.ask.${r.ask === 'new' ? (r.spot ? 'newPlace' : 'newEvent') : r.ask}`);
 
-  const answers = locked ? null : (
-    <Actions>
-      {r.ask === 'change' ? (
-        <>
-          {yes('apply')}
-          {no('keep')}
-        </>
-      ) : r.ask === 'new' ? (
-        <>
-          {yes('add')}
-          {no('skip')}
-        </>
-      ) : r.kind === 'place' ? (
-        <>
-          {yes('hide')}
-          {no('stays')}
-        </>
-      ) : (
-        <>
-          <Button variant="tonal" label={f('stays')} style={grow} onPress={reply(false)} />
-          <Button variant="plain" tone="destructive" label={f('cancel')} style={grow} onPress={() => confirm({ title: f('cancelAsk', { name }), body: f('changeHint'), action: f('cancel'), onConfirm: reply(true) })} />
-        </>
-      )}
-    </Actions>
+  const no = (key: string) => <Button variant="tonal" label={f(key)} onPress={reply(false)} />;
+  const yes = (key: string, ready = true) => <Button variant={ready ? 'filled' : 'tonal'} icon={ready ? 'check' : undefined} label={f(key)} onPress={reply(true)} />;
+  const answers = locked ? null : r.ask === 'change' ? (
+    <Dock main={yes('apply')}>{no('keep')}</Dock>
+  ) : r.ask === 'new' ? (
+    // Not blue while something is missing: the block over it says what.
+    <Dock main={yes('add', !r.spot || r.complete)}>{no('skip')}</Dock>
+  ) : r.kind === 'place' ? (
+    <Dock main={yes('hide')}>{no('stays')}</Dock>
+  ) : (
+    <Dock main={<Button label={f('stays')} onPress={reply(false)} />}>
+      <Button variant="tonal" label={f('cancel')} onPress={() => confirm({ title: f('cancelAsk', { name }), body: f('changeHint'), action: f('cancel'), onConfirm: reply(true) })} />
+    </Dock>
   );
+  const note: Note | null =
+    r.ask === 'change'
+      ? { light: 'wait', icon: 'refresh', text: t('manage.inbox.sourceChanged', { source: r.source?.name ?? '' }), body: r.kind === 'event' ? f('changeHint') : undefined }
+      : r.ask === 'gone'
+        ? { light: 'act', text: r.closed ? f('closedMaps') : r.source ? f('goneAt', { source: r.source.name }) : what }
+        : null;
   // A cell like the others: it says what would go live, and leads to its sheet.
   const draftCell = draft ? (
     <Cells cells={[{ label: t('manage.content.about.draftLabel'), value: about, state: 'guess', wide: true, lines: 8, onPress: locked ? undefined : () => setDrafting(true) }]} />
@@ -283,7 +284,7 @@ export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>
           title={name}
           more={
             <>
-              {draftCell ? <Card>{draftCell}</Card> : null}
+              {draftCell}
               {links}
             </>
           }
@@ -302,9 +303,9 @@ export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>
         leading={starts !== undefined ? <Stub time={starts} day /> : <ThumbIcon icon="place" />}
         title={name}
         subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? (r.fix?.address ?? r.spot.address) : r.fact?.venue) || undefined}
-        // Urgent is a word, never a colour.
         kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
-        {r.ask === 'change' ? <Diff rows={changes(r)} /> : null}
+        {note ? <NoteBox {...note} /> : null}
+        {r.ask === 'change' ? <BeforeAfter rows={changes(r)} from={t('manage.inbox.side.ours')} to={r.source?.name ?? t('manage.inbox.then')} /> : null}
         {r.ask === 'new' && r.picture ? (
           // The photo the place would get, our copy of it (convex/maps.ts); its author is the "Foto" cell.
           <View style={{ aspectRatio: PICTURE, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.fill }}>
@@ -334,9 +335,6 @@ export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>
         ) : null}
         {r.ask === 'new' && r.spot ? <SpotFacts row={r} /> : null}
         {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
-        {r.ask === 'gone' && r.source && !r.closed ? quiet(f('goneAt', { source: r.source.name })) : null}
-        {r.ask === 'gone' && r.closed ? quiet(f('closedMaps')) : null}
-        {r.ask === 'change' && r.kind === 'event' ? quiet(f('changeHint')) : null}
         {draftCell}
         {links}
         {answers}
@@ -350,15 +348,12 @@ export function Ask({ entry, onDecided, onKeys, wide, locked }: KindProps<'ask'>
  * A place OpenStreetMap brought, live already: its tile with every fact (the source's are unchecked until someone
  * looks), what its website makes it sound like, and "Passt" / "Ausblenden".
  */
-export function FoundPlace({ entry, onDecided, onKeys, wide, locked }: KindProps<'foundPlace'>) {
-  const run = useRowAction();
+export function FoundPlace({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'foundPlace'>) {
+  const settle = useSettle({ entry, onDecided, onBack });
   const { checkPlace } = useDecisions();
   const p = entry.card;
   const g = (key: string, options?: Record<string, unknown>) => f(`osmPlace.${key}`, options);
-  const decide = (hide?: boolean) => () => {
-    onDecided();
-    run(() => checkPlace({ findId: p.findId, ...(hide && { hide }) }), saved());
-  };
+  const decide = (hide?: boolean) => () => settle(t(`manage.inbox.answered.place.${hide ? 'no' : 'yes'}`, { title: entry.title }), () => checkPlace({ findId: p.findId, ...(hide && { hide }) }), !hide);
   const notes = [p.sounds && g('sounds', { kind: category(p.sounds) }), p.website && !p.websiteRead && g('reading')].filter(Boolean);
   return (
     <PlaceTile placeId={p._id} kind={t('manage.inbox.kind.foundPlace')}>

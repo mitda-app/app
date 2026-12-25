@@ -3,9 +3,15 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { audit, authUserId, membershipOf, requireRole, requireUser, roleCovers } from './lib/access';
+import { audit, authUserId, membershipOf, requireAdmin, requireRole, requireUser, roleCovers } from './lib/access';
+import { mailOf } from './lib/address';
+import { env } from './lib/env';
 import { newestText } from './lib/legal';
+import { isEmail } from './lib/loginCode';
+import { seatAskedMail, teamInviteMail } from './lib/mail';
+import { langOf } from './lib/notify';
 import { hit } from './lib/rateLimit';
+import { mailTo } from './lib/send';
 import { INVITE_TTL, isLastOwner } from './lib/team';
 import { FIRST } from './lib/terms';
 import { HOUR } from './lib/time';
@@ -21,7 +27,7 @@ const membersOf = (ctx: QueryCtx, organizerId: Id<'organizers'>) =>
     .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
     .take(200);
 
-const openInvites = async (ctx: QueryCtx, organizerId: Id<'organizers'>, now: number) => {
+export const openInvites = async (ctx: QueryCtx, organizerId: Id<'organizers'>, now: number) => {
   const invites = await ctx.db
     .query('invites')
     .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
@@ -88,6 +94,57 @@ export const createInvite = mutation({
   },
 });
 
+/**
+ * An admin's invite: mailed to `email` when there is one, and always returned as a link. `replaces`: for a member who
+ * can't get into their account any more. Whoever accepts, signed in however they like, takes that seat and its role; the
+ * old account keeps its own plans and loses the Place. We can't attach a Google or Apple account from here: only a
+ * sign-in proves whose it is. The old account's address hears of it, so nobody loses a seat to a stranger unnoticed.
+ */
+export const adminInvite = mutation({
+  args: { organizerId: v.id('organizers'), role, email: v.optional(v.string()), replaces: v.optional(v.id('memberships')) },
+  handler: async (ctx, { organizerId, email: typed, replaces, ...args }) => {
+    const user = await requireAdmin(ctx);
+    const organizer = await ctx.db.get(organizerId);
+    if (!organizer) throw new ConvexError('no organizer');
+    const email = typed?.trim();
+    if (email && !isEmail(email)) throw new ConvexError('bad email');
+    const seat = replaces ? await ctx.db.get(replaces) : null;
+    if (replaces && seat?.organizerId !== organizerId) throw new ConvexError('no user');
+    const now = Date.now();
+    const open = await openInvites(ctx, organizerId, now);
+    if (open.length >= MAX_OPEN_INVITES) throw new ConvexError('too many invites');
+    const token = newToken();
+    const as = seat?.role ?? args.role;
+    const id = await ctx.db.insert('invites', { token, organizerId, role: as, createdBy: user._id, expiresAt: now + INVITE_TTL, replaces });
+    if (email) {
+      const { subject, mail } = teamInviteMail(organizer.name, `${env.SITE_URL}/invite/${token}`, 'de', !!seat); // nobody we know yet: German (lib/mail.ts)
+      await mailTo(ctx, email, subject, mail);
+    }
+    const old = seat && (await mailOf(ctx, seat.userId));
+    if (old && old.toLowerCase() !== email?.toLowerCase()) {
+      const { subject, mail } = seatAskedMail(organizer.name, langOf((await ctx.db.get(seat.userId))?.lang));
+      await mailTo(ctx, old, subject, mail);
+    }
+    await audit(ctx, { user, asAdmin: true }, seat ? 'admin.team.move' : 'invite.create', { organizerId, target: id, detail: as });
+    return { token };
+  },
+});
+
+/** An admin puts an account we already have on the team, without a link. A member's role is changed with `setRole`. */
+export const adminAdd = mutation({
+  args: { organizerId: v.id('organizers'), userId: v.id('users'), role },
+  handler: async (ctx, { organizerId, userId, role: as }) => {
+    const user = await requireAdmin(ctx);
+    if (!(await ctx.db.get(organizerId))) throw new ConvexError('no organizer');
+    const target = await ctx.db.get(userId);
+    if (!target) throw new ConvexError('no user');
+    if (target.bannedAt) throw new ConvexError('bad status');
+    if (await membershipOf(ctx, userId, organizerId)) throw new ConvexError('exists member');
+    const id = await ctx.db.insert('memberships', { organizerId, userId, role: as });
+    await audit(ctx, { user, asAdmin: true }, 'admin.team.add', { organizerId, target: id, detail: as });
+  },
+});
+
 export const revokeInvite = mutation({
   args: { organizerId: v.id('organizers'), inviteId: v.id('invites') },
   handler: async (ctx, { organizerId, inviteId }) => {
@@ -108,7 +165,10 @@ export const invite = query({
     if (!row || !organizer) return null;
     const userId = await authUserId(ctx);
     const mine = userId ? await membershipOf(ctx, userId, row.organizerId) : null;
-    const state = mine ? 'member' : row.usedBy ? 'used' : row.expiresAt <= now ? 'expired' : 'open';
+    const gone = row.replaces && !(await ctx.db.get(row.replaces)); // the seat it was for is not there any more
+    // Someone on the team already can still take over another seat; the seat's own account has nothing to take.
+    const settled = mine && (!row.replaces || row.usedBy || mine._id === row.replaces);
+    const state = settled ? 'member' : row.usedBy ? 'used' : row.expiresAt <= now || gone ? 'expired' : 'open';
     return { organizerName: organizer.name, role: row.role, state: state as 'open' | 'used' | 'expired' | 'member' };
   },
 });
@@ -127,12 +187,17 @@ export const acceptInvite = mutation({
       membershipOf(ctx, user._id, row.organizerId),
     ]);
     if (creatorUser?.bannedAt || (creator?.role !== 'owner' && !creatorUser?.isAdmin)) throw new ConvexError('invite invalid');
+    const seat = row.replaces ? await ctx.db.get(row.replaces) : null;
+    if (row.replaces && !seat) throw new ConvexError('invite invalid'); // removed in the meantime: the link gives nothing back
+    // The account the seat is moving away from found its way in after all: nothing to move, the link stays unused.
+    if (seat && seat._id === mine?._id) return { organizerId: row.organizerId };
+    const role = seat?.role ?? row.role; // the seat as it is now
     // Already a member: an invite never lowers a role.
-    if (mine && !roleCovers(mine.role, row.role)) await ctx.db.patch(mine._id, { role: row.role });
-    const membershipId =
-      mine?._id ?? (await ctx.db.insert('memberships', { userId: user._id, organizerId: row.organizerId, role: row.role }));
+    if (mine && !roleCovers(mine.role, role)) await ctx.db.patch(mine._id, { role });
+    const membershipId = mine?._id ?? (await ctx.db.insert('memberships', { userId: user._id, organizerId: row.organizerId, role }));
+    if (seat) await ctx.db.delete(seat._id);
     await ctx.db.patch(row._id, { usedBy: user._id });
-    await audit(ctx, { user }, 'team.join', { organizerId: row.organizerId, target: membershipId, detail: row.role });
+    await audit(ctx, { user }, seat ? 'team.move' : 'team.join', { organizerId: row.organizerId, target: membershipId, detail: role });
     return { organizerId: row.organizerId };
   },
 });

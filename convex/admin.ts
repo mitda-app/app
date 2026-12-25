@@ -29,6 +29,7 @@ import { findStockPhoto } from './stock';
 import { townIdFor } from './cities';
 import { dealCap } from './lib/redeem';
 import { env } from './lib/env';
+import { handPlace } from './lib/handPlace';
 import { newShareToken } from './lib/plan';
 import { FORGET_AFTER } from './requests';
 import { requestApprovedMail, requestRejectedMail } from './lib/mail';
@@ -410,7 +411,6 @@ export const approveRequest = mutation({
       if (!place) throw new ConvexError('no place');
       placeId = place._id;
       if (!(await claimable(ctx, place))) throw new ConvexError('already claimed');
-      const house = place.organizerId; // set = the place belongs to the house organizer and moves to the claimant
       const memberships = requester
         ? await ctx.db
             .query('memberships')
@@ -427,32 +427,8 @@ export const approveRequest = mutation({
         await makeOwner(organizerId);
       }
       // lat/lng are optional here too: the admin may correct the pin while checking the claim.
-      await ctx.db.patch(place._id, {
-        organizerId,
-        picturesOff: undefined, // a no to the picture release was about what we chose; from here its own people choose
-        ...(lat !== undefined && { lat }),
-        ...(lng !== undefined && { lng }),
-      });
-      // Deals hang on the place (no organizerId of their own), so they move with it.
-      // shortcut: the newest 2000 events of the place (upcoming ones are never cut off); page past that
-      const events = await ctx.db
-        .query('events')
-        .withIndex('by_place_start', (q) => q.eq('placeId', place._id))
-        .order('desc')
-        .take(2000);
-      await Promise.all(
-        events
-          .filter((e) => e.placeId === place._id && (!e.organizerId || e.organizerId === house))
-          .map((e) => ctx.db.patch(e._id, { organizerId })),
-      );
-      if (house) {
-        // shortcut: reads up to 500 series of the house organizer; add a by_place index past that
-        const series = await ctx.db
-          .query('eventSeries')
-          .withIndex('by_organizer', (q) => q.eq('organizerId', house))
-          .take(500);
-        await Promise.all(series.filter((s) => s.placeId === place._id).map((s) => ctx.db.patch(s._id, { organizerId })));
-      }
+      if (lat !== undefined || lng !== undefined) await ctx.db.patch(place._id, { ...(lat !== undefined && { lat }), ...(lng !== undefined && { lng }) });
+      await handPlace(ctx, place, organizerId);
     }
     await ctx.db.patch(requestId, {
       status: 'approved',
@@ -741,6 +717,7 @@ export const organizers = query({
     const owned = new Map(rows.map((o, i) => [o._id, counts[i][1].length]));
     return rows.map((o) => ({
       _id: o._id,
+      cityId: o.cityId,
       name: o.name,
       contactName: o.contactName,
       contact: o.contact,
@@ -891,7 +868,7 @@ export async function patchPlace(
     }),
     // Edited hours lose the OSM source mark, as in the venue form.
     ...pictured,
-    ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
+    ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.eventsOnly && { eventsOnly: true as const }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
     // Another site is one nobody read yet: the finder reads it on its next round (finds.ts `fillPlace`).
     ...(link !== undefined && link !== (place.website ?? null) && { website: link ?? undefined, websiteAt: undefined, websiteKind: undefined }),
     // "Reservieren" on the place's deals (lib/deals.ts publicDeal); null removes.

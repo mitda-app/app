@@ -113,12 +113,15 @@ export function DiscardSheet({
   dates,
   onClose,
   onDone,
+  commit,
 }: {
   eventId: string;
   /** Several dates of one found event (inbox card): the others that go with it, and the ones taken out. */
   dates?: { keep: Id<'events'>[]; drop: Id<'events'>[] };
   onClose: () => void;
   onDone?: () => void;
+  /** The inbox sends it itself, a moment later, so it can be taken back (./inbox/decide.ts `useDecide`). */
+  commit?: (send: () => Promise<unknown>) => void;
 }) {
   const run = useRowAction();
   const discardOne = useMutation(api.finds.discard);
@@ -137,7 +140,9 @@ export function DiscardSheet({
         onClose();
         onDone?.();
         const mode = reason === reread ? 'reread' : !reason || reason === once ? 'once' : 'kind';
-        run(() => discard({ eventId: eventId as Id<'events'>, mode, note: mode === 'kind' ? reason : undefined }), f(mode === 'reread' ? 'rereading' : 'done'));
+        const send = () => discard({ eventId: eventId as Id<'events'>, mode, note: mode === 'kind' ? reason : undefined });
+        if (commit) commit(send);
+        else run(send, f(mode === 'reread' ? 'rereading' : 'done'));
       }}
     />
   );

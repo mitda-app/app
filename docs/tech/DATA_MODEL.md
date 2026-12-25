@@ -92,6 +92,7 @@ Redemption flow: claim (group size, holds a spot) → activate on the guest's ph
 hours
   week        7 days, Mon … Sun; each a list of { from, to }   -- [] = closed that day
   unset?      weekdays (0 = Mon) nobody has answered            -- their week entry is []; not "closed", missing
+  eventsOnly? true: no regular hours, open for its events only -- all seven days are in unset
   exceptions? [{ date 'YYYY-MM-DD', ranges }]                  -- replaces that date's weekday; [] = closed
   source?     'osm'                                            -- imported and not edited since
 ```
@@ -100,6 +101,7 @@ hours
 - Clients get the raw hours on every place row and word them with their own clock ("Offen bis 2" / "Öffnet 18 Uhr" / "Heute geschlossen"), so queries stay cacheable. The place page also shows the week, a link that looks the place up in the phone's maps app (without hours it says so and is the section's whole answer; tapping it also files a `noHours` report, see [LEGAL.md](LEGAL.md#reports)), and "Zeiten: OpenStreetMap" while `source` is `osm`.
 - "Jetzt offen" (Entdecken filter) narrows places only (`feed.places` / `feed.placePage`, `openNow` + `now`); unknown hours don't count as open.
 - An unanswered weekday (`unset`) counts as closed in the arithmetic, but nobody says so: the place page's week says "keine Angabe", and a card says "Zeiten unbekannt" instead of "Heute geschlossen" on such a day. The venue and the admins see it as a profile gap ([MANAGE.md](MANAGE.md#profile-gaps)). Builds before 1.12 read it as closed.
+- **Only open for events** (`eventsOnly`, 1.113.0; `EVENTS_ONLY` in `convex/lib/hours.ts`): the Place has no regular hours, on purpose. It says "Nur bei Events offen" on every day (public holidays too), is no profile gap, never counts as "Jetzt offen", is never drawn as closed on the map, and Überrasch mich does not pick it as a Place. A special day still counts. Set by the switch in the hours editor, by "Aus Text übernehmen" and by the website read ([FINDS.md](FINDS.md)); nothing imported overwrites it.
 - Editing: the venue's place form (`manage.updatePlace`), also for admins acting as the venue. Hours go live at once, no review. A save that touches them drops `source`.
 - **OpenStreetMap import** (`convex/hours.ts`, admin button under Inhalte → Places): for every place without hours, one [Overpass](https://overpass-api.de) query (no key, 50 places per request, 40 s timeout) for objects with `opening_hours` within 50 m; the nearest one whose name matches loosely wins. `convex/lib/osmHours.ts` reads only the common syntax (day ranges and lists, several time ranges, `off`, past midnight, `24/7`; `PH off` is dropped) and skips everything else, so a place stays unknown rather than wrong. Never overwrites existing hours. Data is ODbL: credited in the Impressum ("Quellen") and on the place page.
 

@@ -23,6 +23,9 @@ import { postReport } from '@/utils/site';
 const time = (min: number) => (min % 60 === 0 ? t('hours.hour', { h: min / 60 }) : clock(min));
 const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.from)}–${time(r.to)}`);
 
+/** An unanswered day in words. */
+const noAnswer = (hours: Hours) => t(hours.eventsOnly ? 'hours.eventsOnly' : 'hours.unknown');
+
 /**
  * "Offen bis 2 Uhr" · "Schließt um 2 Uhr" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt",
  * by the clock of the moment it is drawn. On a public holiday the place entered no hours for: "Zeiten können abweichen".
@@ -30,13 +33,14 @@ const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.fr
  * `day`: the card stands on another day's list (any instant of that day; tonight's is today). The line then speaks about
  * that day and names it, since "Offen bis 23" and "Öffnet morgen" are about now: "Sa. 18–1" · "Sa. zu", and
  * "Zeiten unbekannt" (which cards leave out) where that day is unanswered or a holiday nobody confirmed.
+ * A place without regular hours says "Nur bei Events offen" on every day without a date of its own.
  */
 export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz = CITY_TZ, day?: number) {
   if (!hours) return t('hours.unknown');
   if (day !== undefined && !sameNight(day, now, tz)) {
     const on = wallClock(day, tz);
     const ranges = dayRanges(hours, on);
-    return ranges ? `${weekdayName(on.weekday, 'short')} ${ranges.length ? ranges.map(span).join(', ') : t('hours.closed')}` : t('hours.unknown');
+    return ranges ? `${weekdayName(on.weekday, 'short')} ${ranges.length ? ranges.map(span).join(', ') : t('hours.closed')}` : noAnswer(hours);
   }
   const w = wallClock(now, tz);
   if (unconfirmed(hours, w)) return t('hours.mayDiffer');
@@ -49,7 +53,7 @@ export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz
   if (spans(hours, w, 1).some(([from, to]) => from >= 0 && to <= minute)) return state.next?.day === 1 ? t('hours.opensTomorrow', { time: time(state.next.at) }) : t('hours.closedNow');
   // Nobody has answered for this weekday: we don't know, so we don't say "closed". A date of its own is an answer.
   const date = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
-  return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? t('hours.unknown') : t('hours.closedToday');
+  return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? noAnswer(hours) : t('hours.closedToday');
 }
 
 /** The week in one short line for a fact cell: "Di–Sa 17–1", and "…" when other days differ. Null hours: undefined. */
@@ -61,6 +65,7 @@ export function hoursShort(hours: Hours | null | undefined) {
 /** The whole week, a line per stretch of days that keep the same hours: "Di.–Fr. 18–2", "Sa. 18–3". */
 export function hoursLines(hours: Hours | null | undefined) {
   if (!hours) return undefined;
+  if (hours.eventsOnly) return [t('hours.eventsOnly')];
   const open = weekGroups(hours).filter((g) => !g.unset && g.ranges.length > 0);
   if (open.length === 0) return [t('hours.closed')];
   return open.map((g) => `${g.from === g.to ? weekdayName(g.from + 1, 'short') : `${weekdayName(g.from + 1, 'short')}–${weekdayName(g.to + 1, 'short')}`} ${g.ranges.map(span).join(', ')}`);
@@ -130,7 +135,7 @@ export function todayHours(hours: Hours, now = Date.now(), tz = CITY_TZ) {
   const date = new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10);
   const own = hours.exceptions?.find((e) => e.date === date)?.ranges;
   // A weekday nobody answered is not "zu".
-  if (!own && isUnset(hours, day)) return { day, mayDiffer, text: t('hours.todayUnset') };
+  if (!own && isUnset(hours, day)) return { day, mayDiffer, text: t(hours.eventsOnly ? 'hours.eventsOnly' : 'hours.todayUnset') };
   const ranges = own ?? hours.week[day] ?? [];
   return { day, mayDiffer, text: ranges.length ? t('hours.today', { hours: ranges.map(span).join(', ') }) : t('hours.todayClosed') };
 }
@@ -138,8 +143,8 @@ export function todayHours(hours: Hours, now = Date.now(), tz = CITY_TZ) {
 /**
  * The hours as rows of the place page's "Wann und wo" `Section` (owner, 2026-12-01: no whole section for them). Known
  * hours: one row with today ("Heute 18–1", with "Zeiten können abweichen" under it on a holiday) that unfolds the week under it in place, with the row to double-check in the
- * maps app and the OpenStreetMap credit for imported hours; the chevron turns on a spring. Unknown hours: the
- * `HoursLookUpRow`. Keyed rows for the `Section`, which fades rows in and out and glides the rest.
+ * maps app and the OpenStreetMap credit for imported hours; the chevron turns on a spring. Open for events
+ * only: that one line. Unknown hours: the `HoursLookUpRow`. Keyed rows for the `Section`, which fades rows in and out and glides the rest.
  */
 export function useHoursRows(place: HoursPlace): ReactNode[] {
   const lookUp = useLookUp(place);
@@ -150,6 +155,11 @@ export function useHoursRows(place: HoursPlace): ReactNode[] {
   const { hours } = place;
   if (!hours) return [<HoursLookUpRow key="hours" place={place} />];
   const today = todayHours(hours);
+  // No week to unfold: one line, under today's own times when there are any.
+  if (hours.eventsOnly) {
+    const only = t('hours.eventsOnly');
+    return [<ListRow key="hours" icon="time" title={today.text} subtitle={today.text === only ? undefined : only} />];
+  }
   const toggle = () => {
     setOpen(!open);
     turn.set(reduce ? (open ? 0 : 1) : withSpring(open ? 0 : 1, spring.fast));

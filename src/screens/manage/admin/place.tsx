@@ -19,7 +19,6 @@ import type { LatLng } from '@/components/pin-picker';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
-import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
@@ -32,12 +31,13 @@ import { AddressField } from '../address-field';
 import { PlaceTile } from '../facts/place';
 import { gapLabel } from '../gaps';
 import { LinksSection } from '../links';
-import { NotFound, PageSkeleton } from '../page';
+import { Block, NotFound, PageSkeleton } from '../page';
 import { Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
 import { AdminScreen, DetailTitle, dots, Submit, VenueFilter, type PaneProps } from './panes';
 import { EntrancesSection, PinField, useLocate, type Entrance } from './pin';
 import { TipSection } from './tip';
+import { AccountSheet } from './venues/assign';
 
 type Place = NonNullable<FunctionReturnType<typeof api.adminContent.place>>;
 
@@ -166,7 +166,7 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
   const router = useRouter();
   const act = useRowAction();
   const updatePlace = useMutation(api.admin.updatePlace);
-  const [choosing, setChoosing] = useState<'tier' | 'hype'>();
+  const [choosing, setChoosing] = useState<'tier' | 'hype' | 'account'>();
   const close = () => setChoosing(undefined);
   const published = place.status === 'published';
   const gaps = place.gaps.map(gapLabel).join(' · ');
@@ -191,18 +191,22 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
     });
   const hype = place.hypeOverride ?? 'auto';
   return (
-    <View style={{ gap: space.sm }}>
-      <ThemedText variant="caption" tone="secondaryLabel">
-        {t('manage.venues.place.ours')}
-      </ThemedText>
+    <Block title={t('manage.venues.place.ours')}>
       <Facts>
+        <Fact
+          wide
+          label={t('manage.venues.venue')}
+          value={place.organizerId && !place.isHouse ? (place.organizerName ?? t('manage.admin.unknown')) : t('manage.venues.assign.nobody')}
+          state={place.organizerId && !place.isHouse ? 'ok' : 'missing'}
+          onPress={() => setChoosing('account')}
+        />
         <Fact
           label={t('manage.venues.place.visibility')}
           value={t(published ? 'manage.venues.place.visible' : 'manage.venues.place.hidden')}
           state={published ? 'ok' : 'missing'}
           onPress={dirty ? undefined : visibility}
         />
-        <Fact label={t('manage.venues.place.checked')} value={formatDate(place.verifiedAt)} state={place.stale ? 'guess' : 'ok'} origin={place.stale ? t('manage.venues.place.stale') : undefined} onPress={check} />
+        <Fact label={t('manage.venues.place.checked')} value={formatDate(place.verifiedAt)} state={place.stale ? 'waiting' : 'ok'} origin={place.stale ? t('manage.venues.place.stale') : undefined} onPress={check} />
         <Fact
           label={t('manage.venues.place.siteTitle')}
           value={place.radiusM ? dots(t('manage.venues.place.siteRadius', { m: place.radiusM }), t('manage.venues.place.siteEntrances', { count: place.entrances.length })) : t('manage.venues.place.sitePoint')}
@@ -217,6 +221,7 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
         />
       </Facts>
       <StatusLine text={dirty ? t('manage.inbox.saveFirst') : undefined} />
+      {choosing === 'account' ? <AccountSheet place={place} onClose={close} /> : null}
       {choosing === 'tier' ? (
         <ChoiceSheet
           title={t('manage.admin.tier.title')}
@@ -237,7 +242,7 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
           onClose={close}
         />
       ) : null}
-    </View>
+    </Block>
   );
 }
 

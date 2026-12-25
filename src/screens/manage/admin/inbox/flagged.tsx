@@ -18,9 +18,10 @@ import { formatDate, formatDayDate, formatTime } from '@/utils/format';
 
 import { factHref } from '../../facts/model';
 import { Block } from '../../page';
-import { ReasonSheet, useRowAction } from '../actions';
+import { NoteBox } from '../../tile';
+import { ReasonSheet } from '../actions';
 import { dots, PaneHead, ThumbIcon } from '../panes';
-import { useDecisions, type EntryOf } from './decide';
+import { useSettle, useDecisions, type EntryOf } from './decide';
 import { Blocks } from './judged';
 import { category, Decide, WordsSheet, type KindProps } from './kit';
 import { marked } from './logic';
@@ -65,9 +66,7 @@ function Quote({ parts, marks }: { parts: Parts; marks: readonly string[] }) {
 function Why({ look }: { look: Look }) {
   const [kind] = look.kinds;
   return (
-    <Block title={t(`manage.inbox.verdict.${kind ? 'whyAsk' : 'thinks'}`)}>
-      <Verdict say={kind ? flag(kind, 'say') : m('fine')} sure={look.sure} why={look.why} rule={look.rule} />
-    </Block>
+    <Verdict light={kind ? 'act' : 'ok'} say={kind ? flag(kind, 'say') : m('fine')} sure={look.sure} why={look.why} rule={look.rule} />
   );
 }
 
@@ -75,10 +74,10 @@ function Why({ look }: { look: Look }) {
 export function FlaggedText({ look }: { look: Look & { parts: Parts } }) {
   return (
     <>
+      <Why look={look} />
       <Block title={m('text')}>
         <Quote parts={look.parts} marks={look.marks} />
       </Block>
-      <Why look={look} />
     </>
   );
 }
@@ -89,8 +88,8 @@ export function FlaggedText({ look }: { look: Look & { parts: Parts } }) {
  * to anyone) and who asks. "Veröffentlichen" lists it in Entdecken; a no leaves it an invitation by link. Nobody here
  * rewrites a person's words: "Ändern lassen" is a no that says what to change, and the host asks again.
  */
-export function GatheringCard({ entry, onDecided, onKeys, wide, locked }: KindProps<'gathering'>) {
-  const run = useRowAction();
+export function GatheringCard({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'gathering'>) {
+  const settle = useSettle({ entry, onDecided, onBack });
   const { gathering } = useDecisions();
   const [asking, setAsking] = useState<'decline' | 'change'>();
   const g = entry.card;
@@ -98,20 +97,18 @@ export function GatheringCard({ entry, onDecided, onKeys, wide, locked }: KindPr
   const look = g.look;
   const kind = look?.kinds[0];
   const g18 = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.gathering.${key}`, options);
-  const decide = (accept: boolean, reason?: string) => {
-    onDecided();
-    run(() => gathering({ id: entry.id as Id<'gatherings'>, accept, reason }), g18(accept ? 'published' : 'declined'));
-  };
+  const decide = (accept: boolean, reason?: string) => settle(g18(accept ? 'published' : 'declined'), () => gathering({ id: entry.id as Id<'gatherings'>, accept, reason }), accept);
   const parts: Parts = { title: entry.title, text: g.note ?? undefined, where: g.where === 'spot' ? (g.place ?? undefined) : undefined, district: r?.district };
   return (
     <Blocks>
-      <PaneHead leading={<ThumbIcon icon="mail" />} title={entry.title} line={dots(t('manage.inbox.kind.gathering'), category(g.category))} badge={kind ? held() : undefined} />
+      <PaneHead leading={<ThumbIcon icon="mail" />} kind={t('manage.inbox.kind.gathering')} title={entry.title} line={category(g.category)} badge={kind ? held() : undefined} />
+      {look ? <Why look={look} /> : null}
+      {g.where === 'home' ? <NoteBox light="wait" icon="home" text={g18('homeWarn')} /> : null}
       {g.note || kind ? (
         <Block title={m('text')}>
           <Quote parts={parts} marks={look?.marks ?? []} />
         </Block>
       ) : null}
-      {look ? <Why look={look} /> : null}
       <Block title={g18('title')}>
         <Section>
           <ListRow icon="calendar" title={dots(`${formatDayDate(g.startsAt)} · ${formatTime(g.startsAt)}`, g.endsAt ? g18('until', { time: formatTime(g.endsAt) }) : null) ?? ''} accessory={null} />
@@ -120,7 +117,6 @@ export function GatheringCard({ entry, onDecided, onKeys, wide, locked }: KindPr
           <ListRow icon="person" title={g.hostName ? g18('host', { name: g.hostName }) : g18('noName')} subtitle={g18(g.account ? 'account' : 'noAccount')} accessory={null} />
           <ListRow icon="eye" title={g18('open')} href={`/g/${g.token}` as Href} />
         </Section>
-        {g.where === 'home' ? quiet(g18('homeWarn')) : null}
       </Block>
       {r?.contact ? (
         <Block title={g18('contact')}>
@@ -165,9 +161,9 @@ export function GatheringCard({ entry, onDecided, onKeys, wide, locked }: KindPr
 const PICTURE = 3 / 2;
 
 /** review: a Place's text or picture that is live and was flagged. "Freigeben" leaves it, "Rausnehmen" goes with a word to the Place. */
-export function ModerationCard({ entry, onDecided, onKeys, wide, locked }: KindProps<'moderation'>) {
+export function ModerationCard({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'moderation'>) {
   const router = useRouter();
-  const run = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { pass, dropPicture, pull } = useDecisions();
   const [asking, setAsking] = useState(false);
   const { of, targetId, part, look, parts, image, live, placeName, startsAt } = entry.card;
@@ -179,7 +175,8 @@ export function ModerationCard({ entry, onDecided, onKeys, wide, locked }: KindP
   const editor: Href | null = of === 'event' || of === 'place' ? factHref(of, targetId, 'description') : entry.venue ? (`/manage/${entry.venue.id}/${of}/${targetId}` as Href) : null;
   return (
     <Blocks>
-      <PaneHead leading={<ThumbIcon icon={of === 'place' ? 'place' : of === 'deal' ? 'deal' : 'calendar'} />} title={entry.title} line={dots(m(`of.${picture ? 'picture' : of}`), of !== 'place' && placeName, startsAt != null && formatDate(startsAt))} badge={live ? { label: t('manage.inbox.live'), tone: 'live' } : held()} />
+      <PaneHead leading={<ThumbIcon icon={of === 'place' ? 'place' : of === 'deal' ? 'deal' : 'calendar'} />} kind={m(`of.${picture ? 'picture' : of}`)} title={entry.title} line={dots(of !== 'place' && placeName, startsAt != null && formatDate(startsAt))} badge={live ? { label: t('manage.inbox.live'), tone: 'live' } : held()} />
+      <Why look={look} />
       {picture ? (
         image ? (
           <View style={{ aspectRatio: PICTURE, borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' }}>
@@ -191,7 +188,6 @@ export function ModerationCard({ entry, onDecided, onKeys, wide, locked }: KindP
           <Quote parts={parts ?? {}} marks={look.marks} />
         </Block>
       )}
-      <Why look={look} />
       <Decide
         locked={locked}
         onKeys={onKeys}
@@ -199,10 +195,7 @@ export function ModerationCard({ entry, onDecided, onKeys, wide, locked }: KindP
         lead={picture || !editor ? 'no' : 'edit'}
         main={{
           label: m('pass'),
-          run: () => {
-            onDecided();
-            run(() => pass({ id }), m('passed'));
-          },
+          run: () => settle(m('passed'), () => pass({ id })),
         }}
         edit={picture || !editor ? undefined : { label: m('change'), run: () => router.push(editor) }}
         no={{ label: m('takeOut'), run: () => setAsking(true) }}
@@ -216,9 +209,8 @@ export function ModerationCard({ entry, onDecided, onKeys, wide, locked }: KindP
           start={flag(kind, 'fix')}
           required
           onSubmit={(reason) => {
-            onDecided();
-            if (picture) run(() => dropPicture({ id, reason: reason! }), m('pictureOut'));
-            else run(() => pull({ kind: of, id: targetId, reason: reason! }), t('manage.inbox.pulled', { venue }));
+            if (picture) settle(m('pictureOut'), () => dropPicture({ id, reason: reason! }), false);
+            else settle(t('manage.inbox.pulled', { venue }), () => pull({ kind: of, id: targetId, reason: reason! }), false);
           }}
           onClose={() => setAsking(false)}
         />

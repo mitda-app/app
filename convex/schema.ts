@@ -79,6 +79,7 @@ const hourRanges = v.array(v.object({ from: v.number(), to: v.number() }));
 export const hours = v.object({
   week: v.array(hourRanges), // Mon … Sun
   unset: v.optional(v.array(v.number())), // weekdays (0 = Mon) nobody has answered: not "closed", missing
+  eventsOnly: v.optional(v.literal(true)), // no regular hours, open for its events only: then all seven days are in `unset`
   exceptions: v.optional(v.array(v.object({ date: v.string(), ranges: hourRanges }))), // 'YYYY-MM-DD', [] = closed
   source: v.optional(v.union(v.literal('osm'), v.literal('maps'))), // imported from OpenStreetMap / Google Maps and not edited since (credit on the place page)
 });
@@ -869,6 +870,7 @@ export default defineSchema({
     createdBy: v.id('users'),
     expiresAt: v.number(),
     usedBy: v.optional(v.id('users')),
+    replaces: v.optional(v.id('memberships')), // who accepts takes this member's seat (team.adminInvite: they can't get into their account any more)
   })
     .index('by_token', ['token'])
     .index('by_organizer', ['organizerId']),

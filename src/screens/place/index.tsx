@@ -201,11 +201,11 @@ export function PlaceDetail({ id }: { id: string }) {
   const tint = categoryColor(place.categories).soft;
   // The house's age lock decides whether you get in: it closes the eyebrow, as on an event ("Club · Drinnen · ab 18").
   const ages = [place.ageMin != null ? t('feed.age', { age: place.ageMin }) : null, place.ageMax != null ? t('feed.ageMax', { age: place.ageMax }) : null].filter((b): b is string => !!b);
-  // Unknown hours never lead the page: then what is on next decides (events come sorted by start).
+  // Unknown hours never lead the page, nor "Nur bei Events offen" while there is an event to name: then what is on next decides (events come sorted by start).
   const next = place.events[0];
   // One that is simply on has no start to name: "Läuft bis So".
   const nextRun = next && formatRun(next);
-  const lead = place.hours ? hoursLabel(place.hours, clock) : nextRun ? `${t('plans.running')} ${nextRun}` : next ? t('place.next', { when: formatShort(next.startsAt) }) : null;
+  const lead = place.hours && !(place.hours.eventsOnly && next) ? hoursLabel(place.hours, clock) : nextRun ? `${t('plans.running')} ${nextRun}` : next ? t('place.next', { when: formatShort(next.startsAt) }) : null;
   const gates = place.entrances ?? [];
   // Social proof is a sticker on the picture; a page without one keeps it in the eyebrow.
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.

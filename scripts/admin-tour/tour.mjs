@@ -1,8 +1,8 @@
 // The signed-in admin area without an account: the dev server's app over made-up data (fake.js answers its live
 // connection and every call, so nothing reaches the backend). One browser clicks through it and takes pictures.
-// Run: node scripts/admin-tour/tour.mjs steps.json
+// Run: node scripts/admin-tour/tour.mjs steps.json (PORT: another dev server than 8081)
 //   steps.json: [{ "go": "manage/admin", "shot": "a.png" }, { "press": ["Quellen"], "shot": "b.png" }, { "go": "manage/admin/more", "w": 390, "h": 844 }]
-//   A step: go (address), press (accessible names, in order), keys ("ja": J, then A), type, scroll, w and h (default 1440 x 900), dark, wait, shot.
+//   A step: go (address), press (accessible names, in order), keys ("ja": J, then A), after (ms after a key, 900), type, scroll, w and h (default 1440 x 900), dark, wait, shot.
 //   It prints the address after each step and what the console complained about. A query without an answer in fake.js gets null.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +29,7 @@ try {
       await send('Emulation.setDeviceMetricsOverride', { width: s.w ?? 1440, height: s.h ?? 900, deviceScaleFactor: 1, mobile: (s.w ?? 1440) < 700 });
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: s.dark ? 'dark' : 'light' }] });
     }
-    if (s.go !== undefined) await send('Page.navigate', { url: `http://localhost:8081/${s.go}` });
+    if (s.go !== undefined) await send('Page.navigate', { url: `http://localhost:${process.env.PORT ?? 8081}/${s.go}` });
     const ready = async () => { for (let i = 0; i < 150; i++) { if (await ev(`(() => { const x = document.body?.innerText ?? ''; return !/Bundling|Refreshing/.test(x) && x.length > 40 && [...document.querySelectorAll('h1,h2,[role=heading]')].some((e) => e.getBoundingClientRect().width > 0 && !['Rausgeben','Reinholen','Betrieb'].includes(e.innerText.trim())); })()`)) return true; await sleep(700); } return false; };
     let ok = await ready(); if (s.go !== undefined) await sleep(1500);
     for (const name of s.press ?? []) {
@@ -38,7 +38,7 @@ try {
       else for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
       await sleep(900); ok = await ready(); await sleep(500);
     }
-    for (const k of s.keys ?? '') { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, text: type === 'keyDown' ? k : undefined }); await sleep(900); }
+    for (const k of s.keys ?? '') { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, text: type === 'keyDown' ? k : undefined }); await sleep(s.after ?? 900); }
     if (s.type) { await send('Input.insertText', { text: s.type }); await sleep(900); }
     if (s.scroll) { await ev(`[...document.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.getBoundingClientRect().width>300).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0]?.scrollTo(0,${s.scroll})`); await sleep(500); }
     await sleep(s.wait ?? 700);

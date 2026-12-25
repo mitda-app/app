@@ -30,11 +30,9 @@ const QR = iconSize.illustration * 1.5;
 export function TeamInviteSheet() {
   const { org, token: given } = useLocalSearchParams<{ org: string; token?: string }>();
   const createInvite = useMutation(api.team.createInvite);
-  const share = useShareLink();
   const [role, setRole] = useState<Role>('manager');
   const [token, setToken] = useState(given);
   const { busy, error, run } = useRun();
-  const path = `/invite/${token}`;
   if (!token) {
     return (
       <Sheet
@@ -46,11 +44,23 @@ export function TeamInviteSheet() {
       </Sheet>
     );
   }
+  return <InviteReady token={token} />;
+}
+
+/** An invite link that is ready: its QR code, and "Link teilen". Also the last step of the admin's sheets (admin/venues), where `onRevoke` asks to take it back. */
+export function InviteReady({ token, onRevoke }: { token: string; onRevoke?: () => void }) {
+  const share = useShareLink();
+  const path = `/invite/${token}`;
   return (
     <Sheet
       title={t('manage.team.inviteReady')}
       body={t('manage.team.inviteReadyBody')}
-      actions={<Button icon="share" label={t('manage.team.shareAgain')} onPress={() => share(path, t('manage.team.shareText'), t('manage.team.copied'))} />}>
+      actions={
+        <>
+          <Button icon="share" label={t('manage.team.shareAgain')} onPress={() => share(path, t('manage.team.shareText'), t('manage.team.copied'))} />
+          {onRevoke ? <Button variant="plain" tone="destructive" icon="trash" label={t('manage.team.revoke')} onPress={onRevoke} /> : null}
+        </>
+      }>
       <View style={{ alignItems: 'center' }}>
         <QrCode value={publicUrl(path)} label={t('manage.team.inviteQr')} size={QR} />
       </View>

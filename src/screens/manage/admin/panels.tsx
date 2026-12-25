@@ -15,7 +15,7 @@ import { confirm } from '@/utils/confirm';
 import { linkTitle } from '../links';
 import { DangerButton, NotFound } from '../page';
 import { ReasonSheet, useRowAction } from './actions';
-import { dealCells, seriesCells } from './inbox/cards';
+import { DealFacts, seriesCells } from './inbox/cards';
 import { Cells } from './inbox/kit';
 import { Dock, ListSkeleton, PaneHead, Thumb, ThumbIcon, type PaneProps } from './panes';
 
@@ -112,7 +112,7 @@ export function DealPane({ id, done }: PaneProps) {
           />
         </Section>
       ) : null}
-      <Cells cells={dealCells(d)} />
+      <DealFacts d={d} />
       <Doing kind="deal" id={d._id} title={d.title} organizerId={organizerId} waits={waits} done={done} />
     </>
   );

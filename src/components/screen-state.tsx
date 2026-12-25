@@ -2,7 +2,7 @@ import { useConvexConnectionState } from 'convex/react';
 import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -178,16 +178,17 @@ export function VisibleCenter({ children, aboveKeyboard = 0, tabBar = true }: { 
  */
 function LinkChrome({ on, children }: { on?: boolean; children: ReactNode }) {
   if (!on) return children;
-  return (
-    // Both are web only: in the app this is the children alone.
-    <WithAppBanner>
+  const page = (
+    <>
       <View style={{ padding: space.lg, paddingBottom: 0, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
         <WebHomeMark />
       </View>
       {children}
       <LinkFoot padded />
-    </WithAppBanner>
+    </>
   );
+  // Web: message and foot together are taller than a phone, so the page scrolls; squeezed, the foot ran over the message.
+  return <WithAppBanner>{process.env.EXPO_OS === 'web' ? <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{page}</ScrollView> : page}</WithAppBanner>;
 }
 
 /**
@@ -201,7 +202,7 @@ export function ScreenMessage({ link, ...props }: Parameters<typeof Message>[0] 
   return (
     <ThemedView style={{ flex: 1 }}>
       <LinkChrome on={link}>
-        <View style={{ flex: 1, justifyContent: 'center' }}>
+        <View style={{ flexGrow: 1, justifyContent: 'center' }}>
           <Message {...props} action={props.action && { variant: 'filled', ...props.action }} />
         </View>
       </LinkChrome>
@@ -222,7 +223,7 @@ export function DetailState({ loading, notFound }: { loading: boolean; notFound:
       {/* Web: the wordmark is the way home, so no bar above it (its back button would sit on the mark). */}
       <Stack.Screen options={{ title: '', headerShown: process.env.EXPO_OS !== 'web' }} />
       <LinkChrome on>
-        <View style={{ flex: 1, justifyContent: loading && !offline ? undefined : 'center' }}>
+        <View style={{ flexGrow: 1, justifyContent: loading && !offline ? undefined : 'center' }}>
           {offline ? (
             <OfflineMessage onRetry={retry} />
           ) : loading ? (

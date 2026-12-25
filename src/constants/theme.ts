@@ -690,7 +690,7 @@ export const MaxWideWidth = 1240;
  * search field, and the column its badge and control stand in. `day`: a day of the week calendar at its narrowest. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
  * loading heading and of a row's two lines.
  */
-export const manageLayout = { nav: 216, navRow: 32, list: 420, pane: 448, mini: 28, search: 280, end: 132, day: 140, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+export const manageLayout = { nav: 216, navRow: 32, list: 420, pane: 448, mini: 28, search: 280, end: 132, day: 140, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, factLine: 44, peek: 160, skeleton: { heading: 20, title: 18, line: 14 } } as const;
 /** The sign page of Mein Place (screens/manage/door-sign.tsx): the well's fixed height, and the A4 and A6 sheets' widths in it. */
 export const signPreview = { well: 274, door: 182, table: 138 } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */

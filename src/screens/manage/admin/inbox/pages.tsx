@@ -21,6 +21,7 @@ import { accepted, InboxCard } from './cards';
 import { heldNow, inView, useDecisions, useInbox, waitingFrom, type Entry, type EntryOf } from './decide';
 import { nextKey, viewLane } from './logic';
 import { aboutOf, kindOf } from './row';
+import { Progress, Stamp } from './stamp';
 
 const LIST = '/manage/admin/inbox' as Href;
 const noKeys = () => {};
@@ -52,22 +53,22 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
   const back = useBack();
   const lane = viewLane(laneParam);
   // The finds only where this view can show one.
-  const { ready, all, claims } = useInbox({ finds: !!entryKey?.startsWith('find:') || (!venue && (lane === 'all' || lane === 'find')) });
+  const { ready, all, complete, claims, open } = useInbox({ finds: !!entryKey?.startsWith('find:') || (!venue && (lane === 'all' || lane === 'find' || lane === 'complete')) });
   const clock = useNow();
-  const { found, kept } = useEntry(all, entryKey);
+  const { found, kept } = useEntry(lane === 'complete' ? [...complete, ...all] : all, entryKey);
   // The key this page decided: its tile stays while the next page comes in.
   const [left, setLeft] = useState<string>();
   const entry = found ?? (left === entryKey ? kept : undefined);
   const about = entry && aboutOf(entry);
   const held = heldNow(claims, clock);
-  const free = all.filter((e) => inView(e, lane, venue) && (!held.has(e.key) || e.key === entryKey)).map((e) => e.key);
+  const free = inView({ all, complete }, lane, venue).filter((e) => !held.has(e.key) || e.key === entryKey).map((e) => e.key);
   const next = entryKey ? nextKey(free, entryKey) : free[0];
   const go = () => (next ? router.replace(itemPage(next, laneParam, venue)) : back());
   // How many items of this venue wait in review: "Alle von … freigeben" on the tile from 2.
   const bulk = entry?.venue ? waitingFrom(all, entry.venue.id) : 0;
 
   return (
-    <AdminScreen title={entry ? kindOf(entry) : t('manage.inbox.title')} section="inbox" opened thing={about && { kind: about.kind, id: about.id }}>
+    <AdminScreen title={entry ? kindOf(entry) : t('manage.inbox.title')} section="inbox" opened thing={about && { kind: about.kind, id: about.id }} progress={<Progress open={open} />} over={<Stamp />}>
       {entry ? (
         <InboxCard
           key={entry.key}
@@ -79,6 +80,7 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
             setLeft(entry.key);
             go();
           }}
+          onBack={(key) => router.navigate(itemPage(key, laneParam, venue))}
           onKeys={noKeys}
         />
       ) : !ready ? (

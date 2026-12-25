@@ -28,7 +28,7 @@ import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { usePushSettings } from '@/hooks/use-push-settings';
 import { useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
-import { languageName } from '@/screens/account/edit';
+import { languageName } from '@/screens/account/language';
 import { appearanceName } from '@/screens/account/mine';
 import { RevierBlock, useReach, useRevier } from '@/screens/account/revier';
 import { SignOff, WINDOWS } from '@/screens/account/sign-off';

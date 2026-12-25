@@ -40,9 +40,9 @@ export function stepDetail(v: StepVenue) {
 /**
  * The step's buttons, the first one the step itself. One call is done in place after an ask (publish, approve one or
  * two, remind); the rest leads to where it is done. `onTalk`: to the venue's conversation, `onProfile`: to its profile;
- * each is left out where that is already on screen.
+ * each is left out where that is already on screen. `onAssign`: the sheet that gives it a Place we already list.
  */
-export function useStepActions(v: StepVenue, { onTalk, onProfile }: { onTalk?: () => void; onProfile?: () => void }): StepAction[] {
+export function useStepActions(v: StepVenue, { onTalk, onProfile, onAssign }: { onTalk?: () => void; onProfile?: () => void; onAssign: () => void }): StepAction[] {
   const router = useRouter();
   const act = useRowAction();
   const updatePlace = useMutation(api.admin.updatePlace);
@@ -56,7 +56,11 @@ export function useStepActions(v: StepVenue, { onTalk, onProfile }: { onTalk?: (
   const own = (): StepAction[] => {
     switch (step.kind) {
       case 'place':
-        return [{ key: 'place', label: t('manage.venues.do.place'), onPress: go(`/manage/admin/place/new?venue=${v._id}`) }];
+        // The listed one first: most Places are in already, and a second entry for the same bar has to be merged again.
+        return [
+          { key: 'assign', label: t('manage.venues.do.assign'), onPress: onAssign },
+          { key: 'place', label: t('manage.venues.do.place'), onPress: go(`/manage/admin/place/new?venue=${v._id}`) },
+        ];
       case 'publish': {
         const { place } = step;
         const publish = () =>

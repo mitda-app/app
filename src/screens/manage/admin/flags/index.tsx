@@ -193,8 +193,8 @@ export function FlagPane({ id, done }: PaneProps) {
         </Section>
       ) : null}
       <Facts>
-        <Fact label={t('manage.frame.col.until')} value={expiry(spec, now).text} state={expiry(spec, now).soon ? 'guess' : 'ok'} />
-        <Fact label={t('manage.thing.flag.planned')} value={next ? f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }) : t('manage.inbox.none')} state={next ? 'waiting' : 'missing'} onPress={() => go(editHref(key, { plan: true }))} />
+        <Fact label={t('manage.frame.col.until')} value={expiry(spec, now).text} state={expiry(spec, now).soon ? 'waiting' : 'ok'} origin={expiry(spec, now).soon ? t('manage.thing.flag.soon') : undefined} />
+        <Fact label={t('manage.thing.flag.planned')} value={next ? f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }) : t('manage.inbox.none')} state={next ? 'ok' : 'missing'} onPress={() => go(editHref(key, { plan: true }))} />
       </Facts>
       {spec.kind === 'experiment' && x.rule?.state === 'targeted' ? <Result flag={x} now={now} /> : null}
       {/* A kill switch is tested by switching it: forcing it on one device would hide what everyone sees. */}

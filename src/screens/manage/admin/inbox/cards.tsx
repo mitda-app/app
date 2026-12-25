@@ -18,37 +18,38 @@ import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Photo } from '@/components/media';
 import { Appear } from '@/components/motion';
+import { DealTiers } from '@/components/deal-box';
+import { PinPicker } from '@/components/pin-picker';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
-import { avatar, colors, radius, selectFade, space, unfitOpacity } from '@/constants/theme';
+import { avatar, colors, manageLayout, radius, selectFade, space, unfitOpacity } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatDay, formatDayMonth, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
-import { formatEuro } from '@/utils/money';
 
 import { EventTile } from '../../facts/event';
 import { PlaceTile } from '../../facts/place';
 import { gapLabel } from '../../gaps';
 import { Actions, InfoCard } from '../../page';
 import { ThumbIcon } from '../thumb';
-import { Diff, Tile } from '../../tile';
+import { NoteBox, Tile } from '../../tile';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
-import { dots, VenueFilter } from '../panes';
+import { Dock, dots, VenueFilter } from '../panes';
 import { KIND_ICON, useOpenThing } from '../thing';
 import { ThreadView, useThreadPages } from '../../thread/view';
 import type { ThreadAbout, ThreadTarget } from '../thread';
-import { datesOf, setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
+import { datesOf, setJoined, useClaim, useSettle, useDecisions, type Entry, type EntryOf } from './decide';
 import { Ask, FoundPlace } from './finds';
 import { FlaggedText, GatheringCard, ModerationCard } from './flagged';
 import { Blocks, CategoryCard, FoundEvent, RepairCard } from './judged';
-import { category, Cells, Decide, grow, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
+import { BeforeAfter, category, Cells, Decide, Quote, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
 import { GiveawayCard } from './giveaway';
-import { isFound, originOf, waited } from './logic';
-import { aboutOf } from './row';
+import { doubtOf, isFound, originOf, waited } from './logic';
+import { aboutOf, EntryThumb } from './row';
 
 export type { CardKeys } from './kit';
 
@@ -65,16 +66,21 @@ const quiet = (text: string) => (
     {text}
   </ThemedText>
 );
-/** A message or a mail: the text itself, in full and selectable. */
-const words = (text: string) => <ThemedText selectable>{text}</ThemedText>;
+const stamped = (key: 'live' | 'approved' | 'returned' | 'discarded', title: string) => t(`manage.inbox.stamp.${key}`, { title });
 
-/** Everything a guest sees of a deal. Read-only: see `formOf`. */
-export function dealCells(d: EntryOf<'deal'>['card']): Cell[] {
+/** Everything a guest sees of a deal: what you get as the tiers guests know, then the rest. Read-only: see `formOf`. */
+export function DealFacts({ d }: { d: EntryOf<'deal'>['card'] }) {
+  return (
+    <>
+      <DealTiers tiers={d.tiers} picked={d.tiers[0]?.minGroupSize} />
+      <Cells cells={dealCells(d)} />
+    </>
+  );
+}
+
+function dealCells(d: EntryOf<'deal'>['card']): Cell[] {
   const group = (tier: { minGroupSize: number }) => t('deal.tier', { count: tier.minGroupSize });
-  const price = (tier: { price?: number; regularPrice?: number }) =>
-    tier.price != null && (tier.regularPrice != null ? t('manage.inbox.insteadOf', { price: formatEuro(tier.price), regular: formatEuro(tier.regularPrice) }) : formatEuro(tier.price));
   return [
-    { label: c('perk'), value: d.tiers.map((tier) => `${group(tier)}: ${dots(tier.perk, price(tier), tier.condition)}`).join('\n'), wide: true, lines: 8 },
     { label: c('when'), value: dots(formatWeekdays(d.validWeekdays), d.validFromTime && d.validToTime && `${d.validFromTime}–${d.validToTime}`) },
     { label: c('period'), value: dots(d.validFromDate != null && t('manage.admin.from', { date: formatDate(d.validFromDate) }), d.validToDate != null && t('manage.admin.until', { date: formatDate(d.validToDate) })) },
     { label: c('place'), value: d.placeName },
@@ -131,6 +137,7 @@ function ItemTile({
   entry,
   kind,
   note,
+  calm,
   subtitle,
   top,
   locked,
@@ -139,6 +146,8 @@ function ItemTile({
   entry: Item;
   kind: string;
   note?: string | false | null;
+  /** Something flagged stands over it: no "Alles da.". */
+  calm?: boolean;
   /** An event's: in place of its place and date. */
   subtitle?: string;
   /** An event's: a cell before its facts. */
@@ -151,7 +160,7 @@ function ItemTile({
     case 'event':
       if (isFound(entry)) return <FoundEvent entry={entry} subtitle={subtitle} top={top} note={note} locked={locked} actions={actions} />;
       return (
-        <EventTile eventId={entry.id} kind={kind} subtitle={subtitle} top={top}>
+        <EventTile eventId={entry.id} kind={kind} subtitle={subtitle} top={top} calm={calm}>
           {(s) => (
             <View style={stack}>
               {line}
@@ -162,10 +171,14 @@ function ItemTile({
       );
     case 'placeChange':
       return (
-        <PlaceTile placeId={entry.id} kind={kind}>
+        <PlaceTile
+          placeId={entry.id}
+          kind={kind}
+          note={{ light: 'wait', text: t('manage.inbox.changeNote') }}
+          calm="gaps"
+          top={<BeforeAfter rows={placeDiff(entry.card)} from={t('manage.inbox.now')} to={t('manage.inbox.then')} />}>
           {(s) => (
             <View style={stack}>
-              <Diff rows={placeDiff(entry.card)} />
               {line}
               {actions(s)}
             </View>
@@ -174,7 +187,7 @@ function ItemTile({
       );
     case 'place':
       return (
-        <PlaceTile placeId={entry.id} kind={kind}>
+        <PlaceTile placeId={entry.id} kind={kind} calm="gaps">
           {(s) => (
             <View style={stack}>
               {line}
@@ -187,7 +200,8 @@ function ItemTile({
     case 'series':
       return (
         <Tile leading={<ThumbIcon icon={entry.kind === 'deal' ? 'deal' : 'repeat'} />} title={entry.card.title} subtitle={entry.card.placeName ?? undefined} kind={kind}>
-          <Cells cells={entry.kind === 'deal' ? dealCells(entry.card) : seriesCells(entry.card)} />
+          {calm ? null : <NoteBox light="ok" text={t('manage.facts.allThere')} />}
+          {entry.kind === 'deal' ? <DealFacts d={entry.card} /> : <Cells cells={seriesCells(entry.card)} />}
           {line}
           {actions(STILL)}
         </Tile>
@@ -241,9 +255,10 @@ function DatesCell({ dates, dropped, onToggle }: { dates: { _id: string; startsA
 }
 
 /** review: Freigeben, Zurückgeben (a find: Verwerfen), and "Alle von … freigeben". A deal or series also has its form. */
-function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'placeChange'>) {
+function Review({ entry, bulk, onDecided, onBack, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'placeChange'>) {
   const router = useRouter();
   const run = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { reviewItem, decideDates, approveAll } = useDecisions();
   const [asking, setAsking] = useState(false);
   const form = formOf(entry);
@@ -259,18 +274,16 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
   const group = dates.length > 1;
   const going = dates.filter((d) => !dropped.includes(d._id));
   const together = { eventId: entry.id as Id<'events'>, keep: going.filter((d) => d._id !== entry.id).map((d) => d._id), drop: dropped as Id<'events'>[] };
-  const decide = (approve: boolean, reason?: string) => {
-    onDecided();
-    run(
-      () => (group ? decideDates({ ...together, approve }) : reviewItem({ kind: entry.kind, id: entry.id, approve, reason })),
-      t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'),
-    );
-  };
+  // Live at once: not a series (its dates come), a change of the profile, or what goes out later by itself.
+  const live = (entry.kind === 'event' || entry.kind === 'deal') && !('publishAt' in entry.card && entry.card.publishAt);
+  const decide = (approve: boolean, reason?: string) =>
+    settle(stamped(!approve ? 'returned' : live ? 'live' : 'approved', entry.title), () => (group ? decideDates({ ...together, approve }) : reviewItem({ kind: entry.kind, id: entry.id, approve, reason })), approve);
 
   const tile = (
     <ItemTile
       entry={entry}
       locked={locked}
+      calm={!!look}
       kind={t(`manage.inbox.kind.${found ? 'found' : entry.kind}`)}
       note={group ? t('manage.inbox.datesNote', { count: going.length }) : entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
       subtitle={
@@ -285,7 +298,8 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
           locked={locked}
           onKeys={onKeys}
           wide={wide}
-          lead={look ? 'no' : undefined}
+          // Flagged, or a find the gate doubts: the blue button is the no.
+          lead={look || doubtOf(entry) ? 'no' : undefined}
           // The feed would show an event's gaps as they are; a name change is not about the profile's gaps.
           gaps={entry.kind === 'event'}
           main={{ label: group ? t('manage.inbox.approveDates', { count: going.length }) : t('manage.admin.approve'), run: () => decide(true) }}
@@ -329,7 +343,7 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
         tile
       )}
       {locked || !asking ? null : found ? (
-        <DiscardSheet eventId={entry.id} dates={group ? together : undefined} onClose={() => setAsking(false)} onDone={onDecided} />
+        <DiscardSheet eventId={entry.id} dates={group ? together : undefined} onClose={() => setAsking(false)} commit={(send) => settle(stamped('discarded', entry.title), send, false)} />
       ) : (
         <WordsSheet
           title={t('manage.inbox.returnTitle')}
@@ -346,17 +360,14 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
 }
 
 /** look: already live (trusted venue). Gesehen is the common case; Rausnehmen hides it and lowers the venue's level. */
-function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'place'>) {
+function Look({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'place'>) {
   const router = useRouter();
-  const run = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { seen, pull } = useDecisions();
   const [asking, setAsking] = useState(false);
   const form = formOf(entry);
   const venue = venueName(entry);
-  const markSeen = () => {
-    onDecided();
-    run(() => seen({ kind: entry.kind, id: entry.id }), t('manage.inbox.seenDone'));
-  };
+  const markSeen = () => settle(t('manage.inbox.seenDone'), () => seen({ kind: entry.kind, id: entry.id }));
 
   return (
     <>
@@ -385,10 +396,7 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
           action={t('manage.inbox.pull')}
           fill={{ venue, title: entry.title }}
           required
-          onSubmit={(reason) => {
-            onDecided();
-            run(() => pull({ kind: entry.kind, id: entry.id, reason: reason! }), t('manage.inbox.pulled', { venue }));
-          }}
+          onSubmit={(reason) => settle(t('manage.inbox.pulled', { venue }), () => pull({ kind: entry.kind, id: entry.id, reason: reason! }), false)}
           onClose={() => setAsking(false)}
         />
       ) : null}
@@ -401,18 +409,18 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
  * for a new Place (owner, 2026-12-15). One row per thing, what is new marked; a row's bin takes that one thing off the
  * page and sends the Place our words. Nothing here lowers the Place's level.
  */
-function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>) {
+function PageLook({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'page'>) {
   const run = useRowAction();
-  // The closing decision has its own guard: a removal still in flight would otherwise drop it after the card moved on.
-  const close = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { pageSeen, pageTake } = useDecisions();
   const [taking, setTaking] = useState<{ item: string; title: string }>();
   const { card } = entry;
   const venue = venueName(entry);
-  const fresh = (on: boolean) => (on ? { label: t('manage.inbox.page.fresh'), tone: 'default' as const } : undefined);
+  const fresh = (on: boolean) => (on ? { label: t('manage.inbox.page.fresh'), tone: 'wait' as const } : undefined);
   const bin = (item: string, title: string) => (locked ? undefined : <IconButton icon="trash" label={t('manage.inbox.page.take', { title })} onPress={() => setTaking({ item, title })} />);
   return (
-    <>
+    <View style={{ gap: space.lg }}>
+      <Tile leading={<EntryThumb entry={entry} />} title={entry.title} subtitle={card.handle ? `@${card.handle}` : undefined} kind={t('manage.inbox.kind.page')} />
       <Section>
         {card.logo ? (
           <ListRow
@@ -440,10 +448,7 @@ function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>)
         mainKey="seen"
         main={{
           label: t('manage.inbox.seen'),
-          run: () => {
-            onDecided();
-            close(() => pageSeen({ placeId: entry.id }), t('manage.inbox.seenDone'));
-          },
+          run: () => settle(t('manage.inbox.seenDone'), () => pageSeen({ placeId: entry.id })),
         }}
       />
       {taking && !locked ? (
@@ -457,7 +462,7 @@ function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>)
           onClose={() => setTaking(undefined)}
         />
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -465,43 +470,33 @@ function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>)
  * Awareness signals a venue newly claims (convex/awareness.ts): a wrong one does harm, so each is checked by hand, on
  * the tile of the place or event it is claimed for (is it that kind of place?).
  */
-function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awareness'>) {
-  const run = useRowAction();
+function Awareness({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'awareness'>) {
+  const settle = useSettle({ entry, onDecided, onBack });
   const { awareness } = useDecisions();
   const [asking, setAsking] = useState(false);
   const a = entry.card;
-  const decide = (approve: boolean, reason?: string) => {
-    onDecided();
-    run(() => awareness({ kind: a.kind, id: a._id, approve, reason }), t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'));
-  };
+  const decide = (approve: boolean, reason?: string) => settle(stamped(approve ? 'approved' : 'returned', entry.title), () => awareness({ kind: a.kind, id: a._id, approve, reason }), approve);
   const kind = t('manage.inbox.kind.awareness');
+  const note = { light: 'wait' as const, icon: 'shield' as const, text: a.pending.map(signal).join(', '), body: dots(t('manage.inbox.claimedNote'), a.live.length > 0 && `${c('liveSignals')}: ${a.live.map(signal).join(', ')}`) };
   const actions = (state: TileState) => (
-    <View style={stack}>
-      <Cells
-        cells={[
-          { label: c('claimed'), value: a.pending.map(signal).join(', '), state: 'waiting', wide: true },
-          { label: c('liveSignals'), value: a.live.map(signal).join(', '), wide: true },
-        ]}
-      />
-      <Decide
-        state={state}
-        locked={locked}
-        onKeys={onKeys}
-        wide={wide}
-        main={{ label: t('manage.admin.approve'), run: () => decide(true) }}
-        no={{ label: t('manage.inbox.return'), run: () => setAsking(true) }}
-      />
-    </View>
+    <Decide
+      state={state}
+      locked={locked}
+      onKeys={onKeys}
+      wide={wide}
+      main={{ label: t('manage.admin.approve'), run: () => decide(true) }}
+      no={{ label: t('manage.inbox.return'), run: () => setAsking(true) }}
+    />
   );
 
   return (
     <>
       {a.kind === 'event' ? (
-        <EventTile eventId={a._id} kind={kind}>
+        <EventTile eventId={a._id} kind={kind} note={note} calm="gaps">
           {actions}
         </EventTile>
       ) : (
-        <PlaceTile placeId={a._id} kind={kind}>
+        <PlaceTile placeId={a._id} kind={kind} note={note} calm="gaps">
           {actions}
         </PlaceTile>
       )}
@@ -551,23 +546,25 @@ function Talk({ target, whole, wait }: { target: ThreadTarget; whole?: boolean; 
 const threadPage = (target: ThreadTarget, about?: ThreadAbout) =>
   ({ pathname: '/manage/admin/thread', params: { ...target, ...(about && { aboutKind: about.kind, aboutId: about.id, aboutTitle: about.title }) } }) as unknown as Href;
 
-/** What an accepted request says, and the way to the new venue for the list. `took`: it took over a listing that was there. */
+/** What an accepted request says. `took`: it took over a listing that was there. */
+const acceptedText = (r: { kind: string; venueName: string }, took: boolean, placed: boolean, published: boolean) =>
+  t(`manage.inbox.${r.kind !== 'join' || took ? 'claimed' : !placed ? 'joinedNoPlace' : published ? 'joinedLive' : 'joinedHidden'}`, { name: r.venueName });
+
+/** The same once it is done, with the way to the new venue for the list. */
 export const accepted = (r: { kind: string; venueName: string }, took: boolean) => (done: FunctionReturnType<typeof api.admin.approveRequest>) => {
-  if (r.kind !== 'join' || took) return t('manage.inbox.claimed', { name: r.venueName });
-  setJoined({ organizerId: done.organizerId, name: r.venueName });
-  if (!done.placeId) return t('manage.inbox.joinedNoPlace', { name: r.venueName });
-  return t(done.published ? 'manage.inbox.joinedLive' : 'manage.inbox.joinedHidden', { name: r.venueName });
+  if (r.kind === 'join' && !took) setJoined({ organizerId: done.organizerId, name: r.venueName });
+  return acceptedText(r, took, !!done.placeId, !!done.published);
 };
 
 /**
- * join | claim: who asks, as cells. "Annehmen" takes it as it came (the pin of the address or the listing, live when
- * the address was found); another pin or "erst versteckt" is set on the accept page (./pages.tsx), and a join whose
- * address came without a position goes there first. An organizer without a Place (`noPlace`) has none of that: no pin,
- * nothing to publish, accepted right here.
+ * join | claim: who asks, and what stands in the way. "Annehmen" takes it as it came (the pin of the address or the
+ * listing, live when the address was found); another pin or "erst versteckt" is set on the accept page (./pages.tsx), and
+ * a join whose address came without a position goes there first. An organizer without a Place (`noPlace`) has none of
+ * that: no pin, nothing to publish, accepted right here.
  */
-function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim'>) {
+function Request({ entry, onDecided, onBack, onKeys, locked }: KindProps<'join' | 'claim'>) {
   const router = useRouter();
-  const run = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { approveRequest, rejectRequest } = useDecisions();
   const r = entry.card;
   const join = r.kind === 'join';
@@ -575,46 +572,60 @@ function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim
   useKeys(onKeys, null); // a new venue is created by hand, never by a key
 
   // A claim keeps the listing's pin; a join sends the one its address gave.
-  const at = join && r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : {};
-  const accept = (placeId?: Id<'places'>) => {
-    onDecided();
-    run(() => approveRequest({ requestId: r._id, ...at, ...(placeId && { placeId }), ...(join && !placeId && !r.noPlace && { publish: r.located }) }), accepted(r, !!placeId));
-  };
+  const pin = join && r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null;
+  const accept = (placeId?: Id<'places'>) =>
+    settle(acceptedText(r, !!placeId, !r.noPlace, r.located), () =>
+      approveRequest({ requestId: r._id, ...pin, ...(placeId && { placeId }), ...(join && !placeId && !r.noPlace && { publish: r.located }) }).then(accepted(r, !!placeId)),
+    );
   const guessed = join && !r.noPlace && !r.located;
   const toAccept = () => router.push({ pathname: '/manage/admin/accept', params: { entry: entry.key } } as unknown as Href);
+  const n = (key: string) => t(`manage.inbox.request.${key}`);
 
   return (
     <>
-      <Tile leading={<ThumbIcon icon={r.noPlace ? 'crew' : 'store'} />} title={r.venueName} subtitle={r.address || undefined} kind={t(`manage.requests.kind.${r.noPlace ? 'noPlace' : r.kind}`)}>
+      <Tile leading={<EntryThumb entry={entry} />} title={r.venueName} subtitle={dots(r.category && category(r.category), r.address) || undefined} kind={t(`manage.requests.kind.${r.noPlace ? 'noPlace' : r.kind}`)}>
+        {r.match ? (
+          <NoteBox
+            light="ki"
+            icon="same"
+            text={n('listed')}
+            body={`${r.match.name}, ${r.match.address}`}
+            fixes={locked ? [] : [{ key: 'match', icon: 'store', label: n('takeOver'), action: t('manage.inbox.takeOver'), onPress: () => accept(r.match!.placeId) }]}
+          />
+        ) : null}
+        {guessed ? (
+          <NoteBox light="wait" icon="warning" text={n('noPin')} fixes={[{ key: 'pin', icon: 'place', label: c('pin'), hint: n('noPinHint'), action: n('setPin'), onPress: locked ? undefined : toAccept }]} />
+        ) : r.unproven ? (
+          <NoteBox light="wait" icon="mail" text={n('unproven')} body={`${r.unproven}. ${n('unprovenHint')}`} />
+        ) : r.match ? null : (
+          <NoteBox light="ok" text={n('ready')} body={r.gaps.length > 0 ? `${t('manage.inbox.lacks', { list: r.gaps.map(gapLabel).join(', ') })}. ${n('gapsHint')}` : undefined} />
+        )}
+        {pin ? (
+          // Only to look at: the pin is moved on the accept page.
+          <View pointerEvents="none" accessible accessibilityLabel={`${c('pin')}: ${val(r.located ? 'pinAddress' : 'pinCentre')}`} style={{ height: manageLayout.peek, borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' }}>
+            <PinPicker value={pin} onChange={() => {}} style={{ flex: 1 }} />
+          </View>
+        ) : null}
+        {r.message ? <Quote text={`„${r.message}“`} by={r.contactName || undefined} /> : null}
         <Cells
           cells={[
-            join && { label: c('kind'), value: r.category && category(r.category) },
             { label: c('contact'), value: dots(r.contactName, r.contact) },
-            { label: c('account'), value: r.unproven ? dots(r.userName, r.unproven, val('unproven')) : r.userId ? dots(r.userName, r.email) : dots(r.email, val('noAccount')), state: r.unproven ? 'missing' : undefined, wide: true },
+            { label: c('account'), value: r.unproven ? dots(r.userName, val('unproven')) : r.userId ? dots(r.userName, r.email) : dots(r.email, val('noAccount')) },
             !join && { label: c('listing'), value: r.placeName },
-            !join && { label: c('profile'), value: r.gaps.length > 0 ? r.gaps.map(gapLabel).join(' · ') : val('complete'), state: r.gaps.length > 0 ? 'missing' : 'ok', wide: true },
-            r.match && { label: c('match'), value: `${r.match.name}, ${r.match.address}`, state: 'guess', wide: true },
-            r.nudgedAt != null && { label: c('nudged'), value: formatDate(r.nudgedAt), state: 'waiting' },
+            r.nudgedAt != null && { label: c('nudged'), value: formatDate(r.nudgedAt) },
             // Both lead to the accept page, where they are set.
-            !r.noPlace && { label: c('pin'), value: val(!join ? 'pinListing' : r.located ? 'pinAddress' : 'pinCentre'), state: guessed ? 'guess' : 'ok', onPress: locked ? undefined : toAccept },
+            !r.noPlace && { label: c('pin'), value: val(!join ? 'pinListing' : r.located ? 'pinAddress' : 'pinCentre'), onPress: locked ? undefined : toAccept },
             join && !r.noPlace && { label: c('visible'), value: val(r.located ? 'publishNow' : 'publishLater'), onPress: locked ? undefined : toAccept },
           ]}
         />
-        {r.message ? words(`„${r.message}“`) : null}
         {/* What was asked back and answered so far; "Erst nachfragen" writes on. */}
         <Talk target={{ requestId: r._id }} />
         {locked ? null : (
-          <Actions>
-            {guessed ? (
-              <Button variant="tonal" icon="place" label={t('manage.inbox.acceptPin')} style={grow} onPress={toAccept} />
-            ) : (
-              <Button variant="tonal" icon="check" label={t('manage.inbox.accept')} style={grow} onPress={() => accept()} />
-            )}
-            {r.match ? <Button variant="plain" icon="store" label={t('manage.admin.takeOver')} style={grow} onPress={() => accept(r.match!.placeId)} /> : null}
+          <Dock main={guessed ? <Button icon="place" label={t('manage.inbox.acceptPin')} onPress={toAccept} /> : <Button icon="check" label={t('manage.inbox.accept')} onPress={() => accept()} />}>
+            <Button variant="tonal" label={t('manage.inbox.decline')} onPress={() => setAsking(true)} />
             {/* Ask the requester first: the conversation moves to the venue on approval. */}
-            <Button variant="plain" icon="crew" label={t('manage.inbox.askFirst')} style={grow} onPress={() => router.push(threadPage({ requestId: r._id }, { kind: 'request', id: r._id, title: r.venueName }))} />
-            <Button variant="plain" tone="destructive" label={t('manage.inbox.decline')} style={grow} onPress={() => setAsking(true)} />
-          </Actions>
+            <Button variant="tonal" label={t('manage.inbox.askFirst')} onPress={() => router.push(threadPage({ requestId: r._id }, { kind: 'request', id: r._id, title: r.venueName }))} />
+          </Dock>
         )}
       </Tile>
       {asking && !locked ? (
@@ -623,10 +634,7 @@ function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim
           hint={t('manage.inbox.declineHint')}
           action={t('manage.inbox.decline')}
           fill={{ venue: r.venueName }}
-          onSubmit={(reason) => {
-            onDecided();
-            run(() => rejectRequest({ requestId: r._id, reason }), t('manage.inbox.declined'));
-          }}
+          onSubmit={(reason) => settle(t('manage.inbox.declined'), () => rejectRequest({ requestId: r._id, reason }), false)}
           onClose={() => setAsking(false)}
         />
       ) : null}
@@ -635,11 +643,10 @@ function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim
 }
 
 /** report: what was reported and why, the reporter's own words, the public page; Erledigt or Erledigt-war-berechtigt (lowers the venue's level). */
-function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>) {
+function Report({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'report'>) {
   const router = useRouter();
   const run = useRowAction();
-  // The closing decision has its own guard: a ban still in flight would otherwise drop it after the card moved on.
-  const close = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { resolve } = useDecisions();
   const banUser = useMutation(api.adminContent.banUser);
   const r = entry.card;
@@ -649,8 +656,7 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
   const [deciding, setDeciding] = useState<{ upheld?: boolean }>();
   const done = (upheld?: boolean, decision?: { outcome: Outcome; reason?: string }) => {
     if (r.email && !decision) return setDeciding({ upheld });
-    onDecided();
-    close(() => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }), decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
+    settle(decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'), () => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }));
   };
   // An invitation: its page while it lasts, its host to ban (an account only), the invitation to call off.
   const g = r.gathering;
@@ -662,13 +668,14 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
   return (
     <>
       <Tile
-        leading={<ThumbIcon icon="flag" />}
+        leading={<ThumbIcon icon="flag" light="act" />}
         title={r.round ? t('report.admin.roundAbout', { name }) : g ? t('report.admin.gathering') : (r.title ?? t('report.admin.gone'))}
         subtitle={formatDate(r._creationTime)}
         kind={t('manage.inbox.kind.report')}>
+        <NoteBox light="act" icon="flag" text={reportReason(r)} body={r.reason === 'illegal' && !r.goodFaith ? t('report.admin.goodFaithMissing') : undefined} />
+        {r.note ? <Quote text={`„${r.note}“`} by={r.name || undefined} /> : null}
         <Cells
           cells={[
-            { label: c('reason'), value: r.reason === 'illegal' && !r.goodFaith ? dots(reportReason(r), t('report.admin.goodFaithMissing')) : reportReason(r), wide: !r.round && !g },
             (r.round || g) && { label: c('about'), value: r.title },
             !!g?.byName && { label: c('by'), value: g.byName },
             r.round && { label: c('by'), value: r.round.byName ?? t('report.admin.deletedAccount') },
@@ -676,7 +683,6 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
             !!r.email && { label: c('replyTo'), value: r.email, wide: true },
           ]}
         />
-        {r.note ? words(`„${r.note}“`) : null}
         {link ? <Button variant="plain" icon="external" label={t('manage.inbox.openItem')} style={{ alignSelf: 'flex-start' }} onPress={() => router.push(link as Href)} /> : null}
         <Decide
           locked={locked}
@@ -828,9 +834,10 @@ function AttachSheet({ onClose, onPick }: { onClose: () => void; onPick: (organi
  * mail: a mail we could not put into a conversation, readable in full. Zuordnen (to a venue, picked in a sheet) or
  * Verwerfen. A brand's enquiry (convex/enquiries.ts) is answered: it moves into its sender's conversation, which opens.
  */
-function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
+function Mail({ entry, onDecided, onBack, onKeys, locked }: KindProps<'mail'>) {
   const router = useRouter();
   const run = useRowAction();
+  const settle = useSettle({ entry, onDecided, onBack });
   const { attach, dismiss } = useDecisions();
   const [attaching, setAttaching] = useState(false);
   const m = entry.card;
@@ -842,40 +849,31 @@ function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
   return (
     <>
       <Tile leading={<ThumbIcon icon="mail" />} title={m.subject ?? m.from} subtitle={t('manage.inbox.mailFrom', { from: m.from })} kind={t('manage.inbox.kind.mail')}>
-        {m.reason ? quiet(t(`manage.inbox.mailWhy.${m.reason}`, { defaultValue: m.reason })) : null}
-        {words(m.text ?? t('manage.inbox.noText'))}
+        {m.reason ? <NoteBox light={enquiry ? 'ok' : 'wait'} icon="mail" text={t(`manage.inbox.mailWhy.${m.reason}`, { defaultValue: m.reason })} /> : null}
+        <Quote text={m.text ?? t('manage.inbox.noText')} />
         {locked ? null : (
-          <Actions>
-            {enquiry ? <Button variant="tonal" icon="mail" label={t('manage.inbox.answer')} style={grow} onPress={answer} /> : null}
-            {/* Only a mail with text can be posted into a conversation. */}
-            <Button variant={enquiry ? 'plain' : 'tonal'} icon="store"label={t('manage.inbox.attach')} style={grow} disabled={!m.text} onPress={() => setAttaching(true)} />
+          // Only a mail with text can be posted into a conversation.
+          <Dock main={enquiry ? <Button icon="mail" label={t('manage.inbox.answer')} onPress={answer} /> : <Button icon="store" label={t('manage.inbox.attach')} disabled={!m.text} onPress={() => setAttaching(true)} />}>
             <Button
-              variant="plain"
-              tone="destructive"
+              variant="tonal"
               label={t('manage.inbox.dismiss')}
-              style={grow}
               onPress={() =>
                 confirm({
                   title: t('manage.inbox.dismissConfirm'),
                   body: t('manage.inbox.dismissBody'),
                   action: t('manage.inbox.dismiss'),
-                  onConfirm: () => {
-                    onDecided();
-                    run(() => dismiss({ id }), t('manage.inbox.dismissed'));
-                  },
+                  onConfirm: () => settle(t('manage.inbox.dismissed'), () => dismiss({ id }), false),
                 })
               }
             />
-          </Actions>
+            {enquiry ? <Button variant="tonal" label={t('manage.inbox.attach')} disabled={!m.text} onPress={() => setAttaching(true)} /> : null}
+          </Dock>
         )}
       </Tile>
       {attaching && !locked ? (
         <AttachSheet
           onClose={() => setAttaching(false)}
-          onPick={(organizerId) => {
-            onDecided();
-            run(() => attach({ id, organizerId }), t('manage.inbox.attached'));
-          }}
+          onPick={(organizerId) => settle(t('manage.inbox.attached'), () => attach({ id, organizerId }))}
         />
       ) : null}
     </>
@@ -892,11 +890,10 @@ function Head({ entry, clock }: { entry: Entry; clock: number }) {
   const about = aboutOf(entry);
   if (!line && !origin && !about?.other) return null;
   return (
-    <View style={{ gap: space.xs }}>
-      {line ? quiet(line) : null}
-      {origin ? quiet(origin) : null}
-      {about?.other ? <Button variant="tonal" icon={KIND_ICON[about.kind]} label={t('manage.inbox.toAbout', { name: about.title })} style={{ alignSelf: 'flex-start' }} onPress={() => open(about)} /> : null}
-    </View>
+    <Section>
+      {line || origin ? <ListRow icon="history" title={line || origin!} subtitle={line && origin ? origin : undefined} /> : null}
+      {about?.other ? <ListRow icon={KIND_ICON[about.kind]} title={t('manage.inbox.toAbout', { name: about.title })} onPress={() => open(about)} /> : null}
+    </Section>
   );
 }
 

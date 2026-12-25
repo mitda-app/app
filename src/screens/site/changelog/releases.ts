@@ -10,6 +10,30 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  { version: '1.117.0', date: '2026-12-26', quiet: true },
+  {
+    version: '1.116.0',
+    date: '2026-12-25',
+    de: 'Deutsch oder English?',
+    en: 'English or Deutsch?',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Ist dein Gerät auf Englisch, fragen wir dich beim ersten Besuch, in welcher Sprache du mitda willst.', en: 'If your device is set to English, we ask on your first visit which language you want mitda in.' },
+      { kind: 'new', for: 'guests', de: 'Ganz unten auf der Website wechselst du mit einem Klick zwischen Deutsch und Englisch.', en: 'At the bottom of the website, one click switches between German and English.' },
+      { kind: 'fixed', for: 'guests', de: 'Führt ein Link ins Leere, liegt der Knopf auf dem Handy nicht mehr unter dem Seitenende.', en: 'When a link leads nowhere, the button is no longer covered by the end of the page on a phone.' },
+    ],
+  },
+  { version: '1.115.0', date: '2026-12-25', quiet: true },
+  { version: '1.114.0', date: '2026-12-25', quiet: true },
+  {
+    version: '1.113.0',
+    date: '2026-12-25',
+    de: 'Nur bei Events offen',
+    en: 'Only open for events',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Manche Places machen nur für Events auf. Das steht jetzt dran, statt „Zeiten unbekannt“.', en: 'Some places only open for events. They now say so, instead of “Hours unknown”.' },
+      { kind: 'new', for: 'places', de: 'Keine festen Öffnungszeiten? Schalte in deinem Profil „Nur bei Events offen“ ein, dann fehlt dort auch nichts mehr.', en: 'No regular opening hours? Turn on “Only open for events” in your profile, and nothing is missing there any more.' },
+    ],
+  },
   {
     version: '1.112.0',
     date: '2026-12-25',

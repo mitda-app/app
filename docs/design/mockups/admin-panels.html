@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin: die Fenster rechts, Runde 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+/* 2026-12-25. Owner: the panels of the Eingang all look the same, give no feedback and do not show what is missing or
+   problematic; the KI ones are clean and readable. Not built. All data is made up; colours are the palette's.
+   One order for every panel: who it is, the verdict (what is wrong, fixed right there), the facts, the decision. */
+.app{--bg:#FFFCFD;--sf:#F7F1F4;--fill:#EEE6EA;--sep:#E0D6DB;--l:#2A0A1E;--l2:rgba(42,10,30,.66);--blue:#004AFD;--sel:#2A0A1E;--onsel:#FAC7E1;
+  --act:#FFC2C4;--wait:#FFE9A3;--ok:#C6F0D6;--ki:#DDD0FF;--plum:#A5467C;--ink:#2A0A1E;--ink2:rgba(42,10,30,.74);
+  container-type:inline-size;background:var(--bg);color:var(--l);border:1px solid var(--sep);border-radius:20px;overflow:hidden;font:15px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+.app.dark{--bg:#0D090B;--sf:#1C1619;--fill:#382F34;--sep:#3A3035;--l:#FFF5FA;--l2:rgba(255,245,250,.68);--blue:#3A67FF;--sel:#FAC7E1;--onsel:#2A0A1E}
+.app *{box-sizing:border-box}
+.app button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer}
+.app button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.app p,.app h2,.app h3{margin:0}
+.ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;font-weight:400;font-style:normal;flex:none;width:1em;height:1em;overflow:hidden;display:inline-block}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 448px;height:860px}
+/* list */
+.list{border-right:1px solid var(--sep);overflow:auto;padding:16px 10px;scrollbar-width:thin}
+.list h2{font:800 22px/1.1 Unbounded,system-ui;letter-spacing:-.02em;padding:0 8px 2px}
+.list .n{color:var(--l2);padding:0 8px 12px;font-size:13px}
+.list h3{font:600 12px system-ui;color:var(--l2);padding:18px 8px 6px}
+.row{display:grid!important;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:8px!important;border-radius:12px}
+.row:hover{background:var(--sf)} .row.on{background:var(--fill)}
+.row b{display:block;font-weight:600;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.gone{display:none!important}
+.tag{display:inline-flex;align-items:center;gap:3px;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:600;background:var(--fill);white-space:nowrap}
+.act{background:var(--act)!important;color:var(--ink)!important}.wait{background:var(--wait)!important;color:var(--ink)!important}.ok{background:var(--ok)!important;color:var(--ink)!important}.ki{background:var(--ki)!important;color:var(--ink)!important}
+.tag .ic{font-size:14px}
+/* pictures */
+.pic{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--fill) center/cover;color:var(--l2)}
+.pic .ic{font-size:28px} .row .pic{width:40px;height:40px;border-radius:10px} .row .pic .ic{font-size:21px}
+/* panel */
+.panel{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:var(--l2);min-height:44px}
+.bar .meter{flex:1;height:4px;border-radius:2px;background:var(--fill);overflow:hidden}
+.bar .meter i{display:block;height:100%;border-radius:2px;background:#1F8F5F;transition:width .45s cubic-bezier(.2,.9,.3,1)}
+.scroll{flex:1;min-height:0;overflow:auto;padding:4px 16px 28px;display:flex;flex-direction:column;gap:20px;scrollbar-width:thin}
+.head{display:flex;gap:12px;align-items:center}
+.head h2{font:800 21px/1.15 Unbounded,system-ui;letter-spacing:-.02em;text-wrap:balance}
+.head p{color:var(--l2);font-size:14px;margin-top:3px}
+.what{font-size:13px;font-weight:600;color:var(--l2)}
+/* verdict */
+.vd{border-radius:20px;padding:14px;color:var(--ink);transition:background .35s}
+.vd .t{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;line-height:1.25} .vd .t .ic{font-size:24px}
+.vd .t .tag{margin-left:auto;background:rgba(42,10,30,.09);color:var(--ink)}
+.vd .s{color:var(--ink2);font-size:14px;padding:4px 0 0 34px}
+.fix{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid rgba(42,10,30,.13)}
+.fix b{font-weight:600} .fix span.w{display:block;color:var(--ink2);font-size:13px;line-height:1.35}
+.fix button{background:var(--ink);color:#FFF0F8;border-radius:18px;height:36px;padding:0 14px;font-weight:600;font-size:14px;white-space:nowrap}
+.fix.done button{display:none} .fix.done .ic{color:#17694A} .fix.done b{font-weight:600}
+.fix.done{animation:pop .3s ease-out}
+@keyframes pop{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* facts */
+.sec{display:flex;flex-direction:column;gap:10px} .sec>h3{font:700 16px Unbounded,system-ui;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px} .sec>h3 small{font:400 13px system-ui;letter-spacing:0;color:var(--l2);margin-left:auto}
+.card{background:var(--sf);border-radius:20px;overflow:hidden}
+.f{display:grid!important;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:48px;padding:9px 14px!important;position:relative}
+.f+.f:before{content:"";position:absolute;left:48px;right:0;top:0;border-top:1px solid var(--sep)}
+button.f:hover{background:var(--fill)} .f>.ic{color:var(--l2)} .f .v{font-weight:500} .f .v small{display:block;color:var(--l2);font-size:13px;font-weight:400}
+.f.new .v{animation:pop .4s ease-out}
+.adds{display:flex;flex-wrap:wrap;gap:8px} .adds button,.lnk{display:inline-flex!important;align-items:center;gap:4px;border:1px solid var(--sep)!important;border-radius:16px;height:32px;padding:0 12px 0 8px!important;font-size:13px;font-weight:600;color:var(--l2)!important}
+.adds .ic{font-size:16px}
+/* kinds */
+.ticket{background:var(--plum);color:#fff;border-radius:20px;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center}
+.ticket .big{font:800 34px/1 Unbounded,system-ui} .ticket b{font-size:17px;line-height:1.25} .ticket div+div+div{grid-column:1/-1;border-top:2px dashed rgba(255,255,255,.4);margin-top:12px;padding-top:12px;font-size:14px}
+.quote{background:var(--sf);border-radius:20px;padding:16px;font-size:17px;line-height:1.45} .quote small{display:block;margin-top:8px;font-size:13px;color:var(--l2)}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:8px} .vs .c{background:var(--sf);border-radius:16px;padding:12px;min-width:0} .vs .c small{color:var(--l2);font-size:13px;display:block} .vs .c b{font-weight:600;line-height:1.3;display:block}
+.vs .c.d{background:var(--wait);color:var(--ink)} .vs .c.d small{color:var(--ink2)}
+.ba{display:grid;grid-template-columns:1fr 24px 1fr;gap:8px;align-items:center} .ba .c{border-radius:16px;padding:14px;background:var(--sf)} .ba small{display:block;font-size:13px;opacity:.8} .ba b{font-size:18px;line-height:1.25;display:block} .ba s{color:var(--l2);font-size:18px;line-height:1.25;display:block}
+.map{height:150px;border-radius:20px;position:relative;overflow:hidden;background:repeating-linear-gradient(28deg,transparent 0 44px,var(--fill) 44px 52px),repeating-linear-gradient(112deg,transparent 0 62px,var(--fill) 62px 68px),var(--sf)}
+.map .ic{position:absolute;left:50%;top:50%;font-size:44px;transform:translate(-50%,-90%);color:var(--plum);transition:left .5s cubic-bezier(.2,1.2,.4,1),top .5s cubic-bezier(.2,1.2,.4,1)} .map.set .ic{left:63%;top:62%}
+/* dock */
+.dock{border-top:1px solid var(--sep);padding:12px 16px;display:flex;gap:8px;background:var(--bg)}
+.b{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:24px;padding:6px 18px!important;font-weight:600!important;background:var(--fill)!important;text-align:center!important;line-height:1.2;transition:background .3s,color .3s}
+.b.p{background:var(--blue)!important;color:#fff!important} .b.g{flex:1} .b:active,.fix button:active{transform:scale(.97)}
+/* after a decision */
+.stamp{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:var(--ok);color:var(--ink)}
+.stamp.no{background:var(--fill);color:var(--l)} .stamp.on{display:flex;animation:in .22s ease-out} .stamp .ic{font-size:64px;animation:pp .4s cubic-bezier(.2,1.5,.4,1)}
+.stamp h2{font:800 24px/1.2 Unbounded,system-ui;letter-spacing:-.02em;text-wrap:balance}
+@keyframes in{from{opacity:0}} @keyframes pp{from{transform:scale(.4)}}
+.tog{margin-left:auto!important;font-size:13px;color:var(--l2)!important;display:inline-flex!important;align-items:center;gap:4px;min-height:32px}
+.empty{margin:auto;text-align:center;color:var(--l2)}
+@container (max-width:690px){.wrap{display:block;height:auto}.list{display:flex;gap:6px;border:0;border-bottom:1px solid var(--sep);padding:10px;overflow-x:auto}.list h2,.list h3,.list .n{display:none}.row{width:auto;flex:none;grid-template-columns:auto!important;max-width:190px}.row .pic{display:none}.panel{min-height:780px}}
+@media (prefers-reduced-motion:reduce){.app *{animation:none!important;transition:none!important}}
+</style>
+<div class="app" id="app"><div class="wrap"><div class="list" id="list"></div><div class="panel" id="panel"></div></div></div>
+<script>
+const ic=(n,s='')=>`<i class="ic" aria-hidden="true" style="${s}">${n}</i>`;
+const art=(bg,fg,i)=>`<span class="pic" style="background:${bg};color:${fg}">${ic(i)}</span>`;
+const photo=s=>`<span class="pic" style="background-image:url(https://picsum.photos/seed/${s}/200)"></span>`;
+const quiet=i=>`<span class="pic">${ic(i)}</span>`;
+const Y=['#FFE9A3','#2A0A1E'];
+// f: icon, value, small line, tag. A tag only where nobody has checked it.
+const KI=['ki','auto_awesome','KI'], SRC=['ki','language','Quelle'];
+const D=[
+ {id:'quiz',grp:'Eingang',pic:art(...Y,'sports_esports'),t:'Kneipenquiz',what:'Neues Event',line:'Atomino, vertrauter Place · wartet seit 1 Std.',
+  fixes:[['image','Bild','Sonst zeigt der Feed nur unser Muster.','Wählen','Bild ist drin'],['notes','Beschreibung','Gäste sehen nur Titel und Zeit.','Schreiben','Beschreibung steht']],
+  facts:[['schedule','Morgen, Sa. 26.12.','20:00 Uhr'],['place','Atomino'],['sell','Spieleabend'],['confirmation_number','ab 3 €']],adds:['Ende','Alter','Tickets','Programm','Awareness'],
+  yes:['Freigeben','Kneipenquiz ist live.'],no:['Zurückgeben','Zurück an Atomino.']},
+ {id:'jazz',grp:'Eingang',pic:photo('jazz'),t:'Weihnachtsjazz',what:'Neues Event',line:'Weltecho, Partner · wartet seit 3 Std.',
+  v:['ok','check_circle','Alles da.','Bild, Zeit, Place, Eintritt und Text stehen.'],
+  facts:[['schedule','So. 27.12., 19:30 Uhr','bis 23 Uhr'],['place','Weltecho'],['sell','Konzert'],['confirmation_number','12 €, Tickets auf weltecho.eu'],['notes','Ein Trio, viel Besen und kein einziges Mal „Last Christmas“.']],adds:['Alter','Programm','Awareness'],
+  yes:['Freigeben','Weihnachtsjazz ist live.'],no:['Zurückgeben','Zurück an Weltecho.']},
+ {id:'brunch',grp:'Eingang',pic:art('#FFD3B8','#2A0A1E','restaurant'),t:'Brunch mit Musik',what:'Gefunden bei Stadtmagazin',line:'Subbotnik · wartet seit 1 Tag',
+  v:['act','warning','Wohl kein Event, nur Öffnungszeiten.','„Jeden Sonntag 10 bis 14 Uhr“ steht so auf der Seite, ohne Datum und ohne Programm.','Ziemlich sicher'],
+  facts:[['schedule','So. 27.12., 10:00 Uhr','',SRC],['place','Subbotnik','',SRC],['sell','Brunch','',KI],['confirmation_number','Eintritt frei','',SRC],['notes','Brunch mit Musik vom Plattenteller.','',KI]],adds:['Ende','Alter'],links:['Seite öffnen'],
+  yes:['Trotzdem freigeben','Brunch mit Musik ist live.'],no:['Verwerfen','Verworfen.'],lead:'no'},
+ {id:'dup',grp:'Eingang',pic:art('#C9D8FF','#2A0A1E','album'),t:'Plattenbörse',what:'Doppelt?',line:'Beide am Sa. 2.1. im Kulturhaus Nord',
+  v:['ki','auto_awesome','Das ist dasselbe Event.','Gleicher Tag, gleicher Place, fast gleicher Name.','Sicher'],
+  body:`<section class="sec"><h3>Was anders ist</h3><div class="vs"><div class="c d"><small>Bei uns</small><b>Plattenbörse</b></div><div class="c d"><small>Stadtmagazin</small><b>Große Plattenbörse</b></div><div class="c d"><small>Beginn</small><b>11:00 Uhr</b></div><div class="c d"><small>Beginn</small><b>10:00 Uhr</b></div></div></section>
+  <section class="sec"><h3>Was gleich ist</h3><div class="card"><div class="f">${ic('place')}<span class="v">Kulturhaus Nord</span></div><div class="f">${ic('confirmation_number')}<span class="v">Eintritt frei</span></div></div></section>
+  <section class="sec"><h3>So bleibt es</h3><p>Unser Eintrag bleibt. Nach dem Beginn fragen wir dich als Nächstes.</p></section>`,
+  yes:['Dasselbe','Ein Eintrag statt zwei.'],no:['Zwei Events','Beide bleiben.']},
+ {id:'time',grp:'Eingang',pic:photo('swing'),t:'Swing Nacht',what:'Die Quelle sagt etwas anderes',line:'Aaltra · Fr. 1.1. · schon live',
+  v:['wait','update','Der Beginn hat sich geändert.','Wer sie im Plan hat, bekommt mit dem Übernehmen Bescheid.'],
+  body:`<section class="sec"><h3>Beginn</h3><div class="ba"><div class="c"><small>Bei uns</small><s>21:00 Uhr</s></div>${ic('arrow_forward')}<div class="c wait"><small>Klangkeller</small><b>20:00 Uhr</b></div></div></section>`,links:['Seite öffnen','Event ansehen'],
+  yes:['Übernehmen','Swing Nacht beginnt um 20 Uhr.'],no:['So lassen','Bleibt bei 21 Uhr.']},
+ {id:'join',grp:'Eingang',pic:quiet('storefront'),t:'Haus Einsiedel',what:'Neuer Place',line:'Pub · über unser Formular · wartet seit 2 Tagen',
+  fixes:[['location_on','Pin','Die Adresse haben wir nicht gefunden. Er steht in der Stadtmitte.','Setzen','Pin sitzt']],
+  body:`<div class="map" id="map">${ic('location_on')}</div>`,
+  facts:[['home','Einsiedler Hauptstraße 24'],['person','Jonas Beispiel','jonas@example.org'],['mail','Noch kein Konto','Die Einladung geht per Mail raus.'],['visibility','Gleich live']],links:['Erst nachfragen'],
+  yes:['Annehmen','Haus Einsiedel ist dabei.'],no:['Ablehnen','Abgelehnt.']},
+ {id:'deal',grp:'Eingang',pic:art('#A5467C','#fff','sell'),t:'Glühwein für zwei',what:'Neuer Deal',line:'Atomino, vertrauter Place · gilt ab morgen',
+  v:['ok','check_circle','Alles da.','Mit alkoholfreier Variante und ab 18.'],
+  body:`<div class="ticket"><div class="big">2+</div><div><b>Zwei Glühwein zum Preis von einem</b></div><div>Do. und Fr., 18 bis 21 Uhr<br>Alkoholfrei: Punsch statt Glühwein</div></div>`,
+  facts:[['place','Atomino'],['person','ab 18']],adds:['Zeitraum','Limit','Regeln','Kleingedrucktes'],
+  yes:['Freigeben','Der Deal ist live.'],no:['Zurückgeben','Zurück an Atomino.']},
+ {id:'report',grp:'Eingang',pic:photo('bunker'),t:'Bass im Bunker',what:'Gemeldet',line:'Lokomov · Fr. 1.1. · schon live',
+  v:['act','flag','Findet nicht statt.','Gemeldet heute um 14:10 Uhr.'],
+  body:`<div class="quote">„War gestern da, an der Tür hängt ein Zettel: fällt aus.“<small>Mia, möchte eine Antwort per Mail</small></div>`,links:['Event ansehen','Lokomov schreiben'],
+  yes:['Erledigt','Meldung erledigt.'],no:['War berechtigt','Notiert. Lokomov rutscht eine Stufe runter.']},
+ {id:'place',grp:'Andere Seiten',pic:photo('v1'),t:'Atomino',what:'Place, live',line:'Moritzstraße 20',
+  fixes:[['schedule','Öffnungszeiten','„Jetzt offen“ fehlt auf der Seite.','Eintragen','Öffnungszeiten stehen'],['notes','Beschreibung','Atomino hat noch nichts geschrieben.','Schreiben','Beschreibung steht']],
+  facts:[['sell','Club'],['home','Drinnen'],['payments','€','',['ki','tune','Vorgabe']],['language','atomino.example','',KI],['image','Bild vom Place']],adds:['Alter','Telefon','Reservierung','Awareness']},
+ {id:'src',grp:'Andere Seiten',pic:photo('s0'),t:'Theater am Fluss',what:'Quelle',line:'beispiel.de/kalender',
+  v:['act','error','Die Seite lässt uns nicht rein.','Seit 3 Tagen, 3 Versuche. Fehler 403.'],
+  facts:[['event','0 Events gefunden','Vor dem Ausfall waren es 14.'],['schedule','Liest wieder um 23:35 Uhr']],links:['Seite öffnen'],
+  yes:['Jetzt lesen','Wird gelesen.']},
+ {id:'user',grp:'Andere Seiten',pic:art('#FAC7E1','#2A0A1E','person'),t:'Mia Beispiel',what:'Person',line:'mia@example.org',
+  v:['none','check_circle','Nichts Auffälliges.','Seit 25.11. dabei, mit Google angemeldet.'],
+  facts:[['storefront','Atomino','Inhaber:in'],['devices','2 Geräte']],links:['Zum Admin machen','Sperren …']},
+];
+const app=document.getElementById('app'),list=document.getElementById('list'),panel=document.getElementById('panel');
+const fixed={},gone=new Set();let cur='quiz',timer;const N=D.filter(d=>d.grp==='Eingang').length;
+const open=d=>(d.fixes||[]).filter((_,i)=>!(fixed[d.id]||{})[i]);
+function state(d){ if(!d.fixes) return d.v[0]; return open(d).length?'wait':'ok'; }
+function word(d){ const o=open(d); if(d.fixes) return o.length? (o.length===1? o[0][1]+' fehlt':o.length+' Sachen fehlen'):'Alles da'; return {ok:'Alles da',ki:'Doppelt?',none:'',wait:'Geändert'}[d.v[0]] ?? {brunch:'Fraglich',report:'Gemeldet',src:'Hakt'}[d.id]; }
+const ICON={ok:'check',wait:'priority_high',act:'warning',ki:'auto_awesome'};
+function drawList(){
+ const left=N-gone.size; let g='';
+ list.innerHTML=`<h2>Eingang.</h2><p class="n">${left? left+(left===1?' Sache wartet':' Sachen warten')+' auf dich':'Alles erledigt'}</p>`+D.map(d=>{const h=d.grp!==g&&d.grp!=='Eingang'?`<h3>${d.grp}</h3>`:'';g=d.grp;const s=state(d),w=word(d);
+  return h+`<button class="row ${d.id===cur?'on':''} ${gone.has(d.id)?'gone':''}" data-id="${d.id}" ${d.id===cur?'aria-current="true"':''}>${d.pic}<span style="min-width:0"><b>${d.t}</b>${w?`<span class="tag ${s}">${ic(ICON[s])}${w}</span>`:''}</span></button>`}).join('');
+}
+function verdict(d){
+ if(d.fixes){const o=open(d),s=o.length?'wait':'ok',f=fixed[d.id]||{};
+  return `<section class="vd ${s}" aria-live="polite"><div class="t">${ic(o.length?'priority_high':'check_circle')}<span>${o.length?(o.length===1?o[0][1]+' fehlt noch.':o.length+' Sachen fehlen.'):'Alles da.'}</span></div>`+
+  d.fixes.map((x,i)=>`<div class="fix ${f[i]?'done':''}">${ic(f[i]?'check_circle':x[0])}<span><b>${f[i]?x[4]:x[1]}</b>${f[i]?'':`<span class="w">${x[2]}</span>`}</span><button data-fix="${i}">${x[3]}</button></div>`).join('')+`</section>`}
+ const [s,i,t,b,sure]=d.v; return `<section class="vd ${s}" ${s==='none'?'style="background:var(--sf);color:var(--l)"':''}><div class="t">${ic(i)}<span>${t}</span>${sure?`<span class="tag">${sure}</span>`:''}</div><p class="s" ${s==='none'?'style="color:var(--l2)"':''}>${b}</p></section>`;
+}
+function draw(){
+ clearTimeout(timer);drawList();const d=D.find(x=>x.id===cur);
+ if(!d){panel.innerHTML=`<div class="empty"><p><b>Alles erledigt.</b></p><button class="lnk" data-reset style="margin-top:12px">Von vorn</button></div>`;return}
+ const o=open(d).length, ready=!o, inbox=d.grp==='Eingang';
+ const lead=d.lead==='no'?'no':ready?'yes':null;
+ const yes=d.yes&&(o&&inbox?(d.id==='join'?'Ohne Pin annehmen':'Trotzdem freigeben'):d.yes[0]);
+ const bad=d.facts&&d.facts.some(f=>f[3]);
+ panel.innerHTML=`<div class="bar">${inbox?`<span>${gone.size} von ${N} erledigt</span><span class="meter"><i style="width:${gone.size/N*100}%"></i></span>`:`<span>${d.what.split(',')[0]}</span>`}<button class="tog" data-dark>${ic('contrast','font-size:16px')}Hell / Dunkel</button></div>
+ <div class="scroll"><div class="head">${d.pic}<div style="min-width:0"><span class="what">${d.what}</span><h2>${d.t}</h2><p>${d.line}</p></div></div>
+ ${verdict(d)}${d.body||''}
+ ${d.facts?`<section class="sec"><h3>${bad&&inbox?'Was sie gelesen hat':'Was drinsteht'}${bad?`<small>Lila hat noch niemand geprüft</small>`:''}</h3><div class="card">${d.facts.map(f=>`<button class="f">${ic(f[0])}<span class="v">${f[1]}${f[2]?`<small>${f[2]}</small>`:''}</span>${f[3]?`<span class="tag ${f[3][0]}">${ic(f[3][1])}${f[3][2]}</span>`:ic('chevron_right','font-size:18px;opacity:.6')}</button>`).join('')}</div>
+ ${d.adds?`<div class="adds" aria-label="Kann, muss nicht">${d.adds.map(a=>`<button>${ic('add')}${a}</button>`).join('')}</div>`:''}</section>`:''}
+ ${d.links?`<div class="adds">${d.links.map(a=>`<button style="padding-left:12px!important">${a}</button>`).join('')}</div>`:''}</div>
+ ${d.yes?`<div class="dock">${d.no?`<button class="b ${lead==='no'?'p g':''}" data-do="no">${d.no[0]}</button>`:''}<button class="b ${lead==='no'?'':'g'} ${lead==='yes'?'p':''}" data-do="yes">${lead==='yes'?ic('check'):''}${yes}</button></div>`:''}
+ <div class="stamp" id="stamp" role="status"></div>`;
+ if(d.id==='join'&&ready) document.getElementById('map').classList.add('set');
+}
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button'); if(!b) return;
+ if('dark' in b.dataset) return app.classList.toggle('dark');
+ if('reset' in b.dataset){gone.clear();for(const k in fixed)delete fixed[k];cur='quiz';return draw()}
+ if(b.dataset.id){cur=b.dataset.id;return draw()}
+ if(b.dataset.fix){(fixed[cur]??={})[b.dataset.fix]=1;const y=panel.querySelector('.scroll').scrollTop;draw();panel.querySelector('.scroll').scrollTop=y;return}
+ if(b.dataset.do){const d=D.find(x=>x.id===cur),yes=b.dataset.do==='yes',s=document.getElementById('stamp');
+  s.className='stamp on'+(yes?'':' no');s.innerHTML=ic(yes?'check_circle':'undo')+`<h2>${d[b.dataset.do][1]}</h2>`;
+  if(d.grp!=='Eingang'){timer=setTimeout(draw,1000);return}
+  const q=D.filter(x=>x.grp==='Eingang'&&!gone.has(x.id)),i=q.indexOf(d);gone.add(d.id);drawList();
+  timer=setTimeout(()=>{cur=(q[i+1]??q[i-1])?.id;draw()},700)}
+});
+if(matchMedia('(prefers-color-scheme:dark)').matches) app.classList.add('dark');
+if(location.hash) cur=location.hash.slice(1);
+draw();
+</script>
+</html>

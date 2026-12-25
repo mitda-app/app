@@ -23,7 +23,8 @@ let moved = false;
 export function coldAt(path: string, browser = typeof window !== 'undefined') {
   if (!browser) return true;
   landed ??= path;
-  if (path === landed || moved) return !moved;
+  // The first visit's language sheet (src/screens/account/language.tsx) opens by itself: nobody has gone anywhere.
+  if (path === landed || path === '/language' || moved) return !moved;
   // A door sign (/s/<code>) and a Place's handle (/@name) pass on to the place's page: still the same arrival.
   if (/^\/(s\/|@)/.test(landed) && path.startsWith('/p/')) landed = path;
   else moved = true;

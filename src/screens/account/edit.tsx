@@ -1,6 +1,5 @@
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
-import { reloadAppAsync } from 'expo';
 import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -26,7 +25,6 @@ import { guestToken } from '@/utils/guest';
 import { errorCode } from '@/utils/manage-error';
 import { nameRefused } from '@/utils/names';
 import { people } from '@/utils/people';
-import { savedLanguage, saveLanguage, type Language } from '@/utils/prefs';
 import { forgetPushToken } from '@/utils/push';
 
 /** Saves a profile change and closes the sheet: a toast says what it changes, with the way back to `before`. */
@@ -241,31 +239,6 @@ export function FeedbackSheet() {
       <Section>
         <ChoiceChips single options={FEEDBACK_KINDS.map((k) => ({ value: k, label: t(`konto.feedback.kind.${k}`) }))} value={[kind]} onChange={([next]) => next && setKind(next)} />
         <Field label={t('konto.feedback.label')} value={text} onChangeText={setText} multiline maxLength={FEEDBACK_MAX} />
-      </Section>
-    </Sheet>
-  );
-}
-
-const LANGUAGES: readonly Language[] = ['system', 'de', 'en'];
-/** Each language in its own name, so it can be found from the other one. */
-export const languageName = (language: Language) => (language === 'de' ? 'Deutsch' : language === 'en' ? 'English' : t('settings.system'));
-
-/**
- * "Welche Sprache?" (/language): pick, then confirm with the button, because the app restarts for it (texts and date
- * formats are read once at startup). Before 1.47 a tap on the control restarted at once.
- */
-export function LanguageSheet() {
-  const saved = savedLanguage();
-  const [picked, setPicked] = useState(saved);
-  const apply = () => {
-    saveLanguage(picked);
-    if (process.env.EXPO_OS === 'web') window.location.reload();
-    else reloadAppAsync().catch(() => {});
-  };
-  return (
-    <Sheet title={t('konto.language.title')} body={t('konto.language.body')} actions={<Button label={t('konto.language.apply')} disabled={picked === saved} onPress={apply} />}>
-      <Section>
-        <ChoiceChips single options={LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))} value={[picked]} onChange={([next]) => next && setPicked(next)} />
       </Section>
     </Sheet>
   );

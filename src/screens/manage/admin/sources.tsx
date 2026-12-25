@@ -16,6 +16,7 @@ import { isAlarm } from '@convex/lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { Badge } from '@/components/badge';
 import { ChoiceChips, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
@@ -153,7 +154,7 @@ function Health({ s, now }: { s: Source; now: number }) {
   return (
     <Facts>
       <Fact label={g('found')} value={found(s) ?? t('manage.inbox.none')} state={s.count ? 'ok' : 'missing'} />
-      <Fact label={g('read')} value={ago ?? (s.active ? f('reading') : g('never'))} state={ago ? 'ok' : s.active ? 'waiting' : 'missing'} />
+      <Fact label={g('read')} value={ago ?? (s.active ? f('reading') : g('never'))} state={ago || s.active ? 'ok' : 'missing'} />
       <Fact label={g('next')} value={next ?? g('paused')} state={next ? 'ok' : 'missing'} />
       {s.kind === 'web' ? <Fact label={a('source.unchanged')} value={same ?? g('noStats')} state={same ? 'ok' : 'missing'} /> : null}
     </Facts>
@@ -169,10 +170,13 @@ function MapsReport({ report }: { report: NonNullable<Source['report']> }) {
   return (
     <>
       <Block title={r('kinds')} hint={minor > 0 ? r('kindsHint', { count: minor }) : undefined}>
-        <Facts>
+        {/* Counts to skim, not facts to read: a kind the read brought nothing of is the news. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {PLACE_CATEGORIES.map((c) => (
-            <Fact key={c} label={category(c)} value={String(kinds[c] ?? 0)} state={kinds[c] ? 'ok' : 'waiting'} icon={kinds[c] ? undefined : 'warning'} />
+            <Badge key={c} label={`${category(c)} ${kinds[c] ?? 0}`} light={kinds[c] ? undefined : 'wait'} />
           ))}
+        </View>
+        <Facts>
           <Fact wide lines={12} label={r('searches')} value={searches.map(line).join(', ')} foot={limited > 0 ? r('limited', { count: limited }) : undefined} />
           {labels.length > 0 ? <Fact wide lines={12} label={r('labels')} value={labels.map((l) => `${l.label} ${l.n}`).join(', ')} /> : null}
         </Facts>
@@ -181,7 +185,7 @@ function MapsReport({ report }: { report: NonNullable<Source['report']> }) {
         <Block title={r('panels')}>
           <Facts>
             <Fact label={r('read')} value={String(panels.read)} />
-            <Fact label={r('failedPlaces')} value={String(panels.failed)} state={panels.failed > 0 ? 'waiting' : 'ok'} icon={panels.failed > 0 ? 'warning' : undefined} />
+            <Fact label={r('failedPlaces')} value={String(panels.failed)} state={panels.failed > 0 ? 'waiting' : 'ok'} origin={panels.failed > 0 ? r('look') : undefined} />
             {(['address', 'hours', 'website', 'phone', 'photos'] as const).map((k) => (
               <Fact key={k} label={r(k)} value={r('of', { n: panels[k], all: panels.read })} />
             ))}

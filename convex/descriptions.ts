@@ -8,8 +8,10 @@ import { ask, nextDay } from './ai';
 import { patient } from './batch';
 import { action, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser, roleCovers } from './lib/access';
-import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, HOURS_PROMPT, HOURS_SCHEMA, hoursFromText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
+import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, eventsOnlyFromText, HOURS_PROMPT, HOURS_SCHEMA, hoursFromText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
+import { EVENTS_ONLY } from './lib/hours';
 import { osmHoursOf } from './lib/maps';
+import { hoursText } from './lib/memory';
 import { wrote } from './lib/note';
 import { hit } from './lib/rateLimit';
 import { isLater } from './lib/reader';
@@ -143,14 +145,19 @@ export const draft = action({
   },
 });
 
-/** "Aus Text übernehmen" in the hours editor: the week read from pasted text, for the form to fill in (nothing is saved here). */
+/** "Aus Text übernehmen" in the hours editor: the week read from pasted text (or that it opens for events only), for the form to fill in (nothing is saved here). */
 export const hours = action({
   args: { text: v.string() },
-  handler: async (ctx, { text }): Promise<{ week: ({ from: number; to: number }[] | null)[] }> => {
+  handler: async (ctx, { text }): Promise<{ week: ({ from: number; to: number }[] | null)[]; eventsOnly?: true }> => {
     const input = text.trim().slice(0, 2000);
     if (input.length < 4) throw new ConvexError('no hours');
     await ctx.runMutation(internal.descriptions.allowDraft, {});
-    const week = hoursFromText(await ask(ctx, 'hours', HOURS_PROMPT, input, HOURS_SCHEMA).catch((e) => Promise.reject(failed(e, 'hours', 'no hours'))));
+    const said = await ask(ctx, 'hours', HOURS_PROMPT, input, HOURS_SCHEMA).catch((e) => Promise.reject(failed(e, 'hours', 'no hours')));
+    if (eventsOnlyFromText(said)) {
+      await ctx.runMutation(internal.descriptions.keepWritten, { task: 'hours', title: '', text: hoursText(EVENTS_ONLY) });
+      return { week: EVENTS_ONLY.week.map(() => null), eventsOnly: true };
+    }
+    const week = hoursFromText(said);
     if (!week) throw new ConvexError('no hours');
     const unset = week.flatMap((d, i) => (d ? [] : [i]));
     await ctx.runMutation(internal.descriptions.keepWritten, { task: 'hours', title: '', text: osmHoursOf(week.map((d) => d ?? []), unset) });

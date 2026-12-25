@@ -1,18 +1,19 @@
 // The opening-hours editor's state (hours.tsx) ⇄ `Hours` (convex/lib/hours.ts). Pure. Dates are 'YYYY-MM-DD'.
-import type { Hours, Range } from '../../../convex/lib/hours.ts';
+import { EVENTS_ONLY, type Hours, type Range } from '../../../convex/lib/hours.ts';
 
 export const MAX_RANGES = 4;
 export const MAX_EXCEPTIONS = 60;
 
 export type Exceptions = NonNullable<Hours['exceptions']>;
-/** `week`: Mon … Sun, null = nobody answered yet, [] = closed, else open. `exceptions`: sorted by date. */
-export type HoursForm = { week: (Range[] | null)[]; exceptions: Exceptions };
+/** `week`: Mon … Sun, null = nobody answered yet, [] = closed, else open. `exceptions`: sorted by date. `eventsOnly`: the week is not asked for (and not saved). */
+export type HoursForm = { week: (Range[] | null)[]; eventsOnly?: true; exceptions: Exceptions };
 
 const byDate = (a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
 /** A place without hours starts with seven unanswered days. Exceptions before `today` are over and dropped. */
 export const fromHours = (hours: Hours | null, today: string): HoursForm => ({
   week: Array.from({ length: 7 }, (_, d) => (!hours || hours.unset?.includes(d) ? null : (hours.week[d] ?? []))),
+  ...(hours?.eventsOnly && { eventsOnly: true }),
   exceptions: (hours?.exceptions ?? []).filter((e) => e.date >= today).sort(byDate),
 });
 
@@ -20,7 +21,8 @@ export const fromHours = (hours: Hours | null, today: string): HoursForm => ({
 export const missingDays = (week: HoursForm['week']) => week.flatMap((ranges, d) => (ranges === null ? [d] : []));
 
 /** What `manage.updatePlace` takes; null when nothing at all is answered (= unknown). */
-export function toHours({ week, exceptions }: HoursForm): Omit<Hours, 'source'> | null {
+export function toHours({ week, eventsOnly, exceptions }: HoursForm): Omit<Hours, 'source'> | null {
+  if (eventsOnly) return { ...EVENTS_ONLY, ...(exceptions.length > 0 && { exceptions }) };
   const unset = missingDays(week);
   if (unset.length === 7 && exceptions.length === 0) return null;
   return { week: week.map((ranges) => ranges ?? []), ...(unset.length > 0 && { unset }), ...(exceptions.length > 0 && { exceptions }) };

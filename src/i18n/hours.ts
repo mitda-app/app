@@ -9,6 +9,9 @@ export const de = {
   closedNow: 'Schon zu',
   opensTomorrow: 'Öffnet morgen %{time} Uhr',
   unknown: 'Zeiten unbekannt',
+  // No regular hours, on purpose: cards, the place page, and the switch in the editor.
+  eventsOnly: 'Nur bei Events offen',
+  eventsOnlyHint: 'Für Places ohne feste Öffnungszeiten.',
   // A public holiday the place entered no hours for: instead of "Offen bis 2 Uhr", on cards and the place page.
   mayDiffer: 'Zeiten können abweichen',
   // The day's name, once, in Entdecken's context row (convex/lib/holidays.ts).
@@ -127,6 +130,8 @@ export const en: typeof de = {
   closedNow: 'Closed now',
   opensTomorrow: 'Opens tomorrow at %{time}',
   unknown: 'Hours unknown',
+  eventsOnly: 'Only open for events',
+  eventsOnlyHint: 'For Places without regular opening hours.',
   mayDiffer: 'Hours may differ',
   holiday: {
     newYear: 'New Year’s Day',

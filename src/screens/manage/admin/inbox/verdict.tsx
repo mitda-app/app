@@ -9,9 +9,8 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { ListRow, Section, thumbTile } from '@/components/form';
+import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { categoryIcons } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
@@ -24,8 +23,8 @@ import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
 import { factHref } from '../../facts/model';
+import { NoteBox, type Note } from '../../tile';
 import { RuleSheet } from '../ai/kit';
-import { ThumbIcon, useWide } from '../panes';
 import { category } from './kit';
 
 const v = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.verdict.${key}`, options);
@@ -36,43 +35,20 @@ export type Judgement = {
   /** `from`: how many corrections it was learned from; `by`: who wrote or last changed it. */
   rule?: { _id: Id<'aiRules'>; text: string; from: number; by: string | null } | null;
 };
-const TONE = { sure: 'green', fairly: undefined, unsure: 'yellow' } as const;
 
-/** The one verdict block. `say`: its answer in a sentence. The rule's line opens that rule's sheet. */
-export function Verdict({ say, sure, why, rule }: Judgement & { say: string }) {
-  const wide = useWide();
+/** The one verdict block. `say`: its answer in a sentence; `light`: what that means for the entry. The rule's line opens that rule's sheet. */
+export function Verdict({ say, sure, why, rule, light }: Judgement & { say: string; light: Note['light'] }) {
   const [open, setOpen] = useState(false);
   return (
-    <>
-      <Section>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.lg }}>
-          <ThumbIcon icon="ai" />
-          <View style={{ flex: 1, gap: space.sm }}>
-            {/* At the desk the word stands at the end of the line, on a phone under it. */}
-            <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm } : { alignItems: 'flex-start', gap: space.sm }}>
-              <ThemedText variant="headline" style={wide ? { flex: 1 } : undefined}>
-                {say}
-              </ThemedText>
-              <Badge label={v(`sure.${sure}`)} family={TONE[sure]} />
-            </View>
-            {why ? <ThemedText>{why}</ThemedText> : null}
-          </View>
-        </View>
-        {rule ? (
-          <ListRow
-            leading={
-              <View style={{ width: thumbTile.width, alignItems: 'center' }}>
-                <Icon name="student" color={colors.secondaryLabel} />
-              </View>
-            }
-            title={rule.text}
-            subtitle={rule.from > 0 ? v('learned', { count: rule.from }) : rule.by ? v('writtenBy', { name: rule.by }) : v('written')}
-            onPress={() => setOpen(true)}
-          />
-        ) : null}
-      </Section>
+    <View style={{ gap: space.sm }}>
+      <NoteBox light={light} icon={light === 'ki' ? 'ai' : undefined} text={say} body={why} sure={v(`sure.${sure}`)} />
+      {rule ? (
+        <Section>
+          <ListRow icon="student" title={rule.text} subtitle={rule.from > 0 ? v('learned', { count: rule.from }) : rule.by ? v('writtenBy', { name: rule.by }) : v('written')} onPress={() => setOpen(true)} />
+        </Section>
+      ) : null}
       {open && rule ? <RuleSheet ruleId={rule._id} onClose={() => setOpen(false)} /> : null}
-    </>
+    </View>
   );
 }
 

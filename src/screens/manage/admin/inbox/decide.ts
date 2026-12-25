@@ -5,15 +5,23 @@ import type { OptimisticLocalStore } from 'convex/browser';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { claimKey, urgency } from '@convex/lib/inbox';
 import { MIN } from '@convex/lib/time';
+import { useToast } from '@/components/toast';
+import { duration } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
+import { deviceValue } from '@/utils/device-value';
+import { haptic } from '@/utils/haptics';
+import { errorText } from '@/utils/manage-error';
 
-import { flagOf, laneOf, without, type ViewLane } from './logic';
+import { holder, type Held } from './held';
+import { flagOf, laneOf, VIEW_LANES, viewCounts, isFound, without, type InboxView } from './logic';
 
 export type Inbox = FunctionReturnType<typeof api.inbox.list>;
 type Served = Inbox['entries'][number];
@@ -52,6 +60,56 @@ export function findEntries(queue: Ask[], places: Spotted[], unsorted: Unsorted[
   ];
 }
 
+// --- A decision, held back while it can be taken back (./held.ts) ---
+
+const store = deviceValue<Held>({ hidden: new Set(), done: 0 });
+const STAMP_MS = 700;
+// A little longer than the toast stands, so its button never comes too late.
+const held = holder(store, { send: duration.toastUndo + duration.enter, stamp: STAMP_MS });
+export const { clearStamp, count: countDone } = held;
+export const useHeld = () => useSyncExternalStore(store.subscribe, store.get, store.get);
+
+// Leaving sends what is held back. On the web the browser asks first, as with any unsaved change, so it has the time to go out.
+if (process.env.EXPO_OS !== 'web') AppState.addEventListener('change', (state) => state === 'background' && held.flush());
+else if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', (e) => {
+    if (!held.pending()) return;
+    held.flush();
+    e.preventDefault();
+  });
+  window.addEventListener('pagehide', held.flush);
+}
+
+/**
+ * Decides an entry: it leaves the list with its word over the panel, and the toast offers "Zurück" until the decision
+ * goes out. `yes`: it was taken, not turned down. `onBack`: it was taken back.
+ */
+export function useDecide() {
+  const toast = useToast();
+  return (key: string, text: string, send: () => Promise<unknown>, { yes = true, onBack }: { yes?: boolean; onBack?: () => void } = {}) => {
+    haptic.success();
+    const back = held.hold({
+      key,
+      stamp: { text, yes },
+      send,
+      onError: (e) => {
+        haptic.error();
+        toast.show(errorText(e));
+      },
+    });
+    toast.show(text, { undo: () => (back() ? onBack?.() : toast.show(t('manage.inbox.tooLate'))) });
+  };
+}
+
+/** The same from its open card: the next one opens (`onDecided`), "Zurück" opens this one again. */
+export function useSettle({ entry, onDecided, onBack }: { entry: { key: string }; onDecided: () => void; onBack: (key: string) => void }) {
+  const decide = useDecide();
+  return (text: string, send: () => Promise<unknown>, yes = true) => {
+    onDecided();
+    decide(entry.key, text, send, { yes, onBack: () => onBack(entry.key) });
+  };
+}
+
 // Questions of the sources in the list at once; the rest move up as these are answered (a first OpenStreetMap run asks hundreds).
 export const ASKS = 50;
 
@@ -67,11 +125,24 @@ const CLOCK_STEP = 10 * MIN;
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const now = queryClock(useNow(), CLOCK_STEP);
   // `pages`: the link pages to look at too (this build has their card). The last list stays while the clock moves on.
-  const inbox = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true, flags: true, giveaways: true }));
-  const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
-  const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
-  const unsorted = useQuery(api.judge.unsorted, finds ? {} : 'skip');
-  const repairs = useQuery(api.repair.open, finds ? {} : 'skip');
+  const list = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true, flags: true, giveaways: true }));
+  const asked = useQuery(api.finds.queue, finds ? {} : 'skip');
+  const spotted = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
+  const guesses = useQuery(api.judge.unsorted, finds ? {} : 'skip');
+  const broken = useQuery(api.repair.open, finds ? {} : 'skip');
+  // What was just decided is gone here before it is sent.
+  const { hidden } = useHeld();
+  const { inbox, queue, places, unsorted, repairs } = useMemo(() => {
+    const open = (id: string) => !hidden.has(`find:${id}`);
+    const left = spotted?.places.filter((p) => open(p.findId));
+    return {
+      inbox: list && without(list, (e) => hidden.has(e.key)),
+      queue: asked?.filter((r) => open(r._id)),
+      places: spotted && left && { total: spotted.total - (spotted.places.length - left.length), places: left },
+      unsorted: guesses?.filter((u) => open(u.guess.findId)),
+      repairs: broken?.filter((r) => open(r.sourceId)),
+    };
+  }, [list, asked, spotted, guesses, broken, hidden]);
   const claims = useQuery(api.inbox.claims, {});
   const ready = !!inbox && (!finds || (!!queue && !!places && !!unsorted && !!repairs));
   // One list: the finds take their place by urgency among the server's entries.
@@ -83,9 +154,17 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
     },
     [inbox, queue, places, unsorted, repairs, ready, now],
   );
+  /** The new places with nothing missing, also those `all` holds back (`ASKS`): the "Vollständige Places" filter's own list. */
+  const complete = useMemo<Entry[]>(
+    () => (ready && queue && places ? findEntries(queue.filter((r) => r.complete), places.places.filter((p) => p.complete), [], [], now).sort((a, b) => b.urgency - a.urgency) : []),
+    [queue, places, ready, now],
+  );
   /** What the sources and the KI ask: every one of them wants an answer. */
   const questions = queue && unsorted && repairs ? queue.length + unsorted.length + repairs.length : undefined;
-  return { ready, inbox, queue, places, questions, all, claims };
+  const counts = inbox && questions !== undefined && places ? viewCounts(inbox.counts, inbox.entries.filter(isFound).length, questions, places.total) : null;
+  /** Everything that is still there, whatever the list shows of it. */
+  const open = counts ? VIEW_LANES.reduce((sum, l) => sum + counts[l], 0) : undefined;
+  return { ready, inbox, queue, places, questions, counts, open, all, complete, claims };
 }
 
 /** A waiting event's dates (convex/lib/dates.ts): every date its card stands for, the entry's own first; [] for anything else. */
@@ -97,8 +176,9 @@ export const waitingFrom = (all: Entry[], organizerId: string) =>
 
 /** Whose entry it is, for the `venue` filter: the venue it belongs to (a conversation's too). */
 export const venueOf = (e: Entry) => e.venue?.id ?? (e.kind === 'thread' ? e.card.organizerId : null);
-/** The entry shows under this lane and venue filter. */
-export const inView = (e: Entry, lane: ViewLane | 'all', venue?: string) => (lane === 'all' || laneOf(e) === lane) && (!venue || venueOf(e) === venue);
+/** The entries under this lane and venue filter. */
+export const inView = ({ all, complete }: { all: Entry[]; complete: Entry[] }, lane: InboxView, venue?: string) =>
+  (lane === 'complete' ? complete : all).filter((e) => (lane === 'all' || lane === 'complete' || laneOf(e) === lane) && (!venue || venueOf(e) === venue));
 
 /** The entries another admin has open right now (key → their name, null when unknown). */
 export function heldNow(claims: FunctionReturnType<typeof api.inbox.claims> | undefined, clock: number) {

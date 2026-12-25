@@ -146,24 +146,28 @@ export const signIns = query({
   args: {},
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
-    if (!userId) return [];
-    const [mails, rows] = await Promise.all([
-      ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId }),
-      ctx.db
-        .query('signIns')
-        .withIndex('by_user', (q) => q.eq('userId', userId))
-        .take(5),
-    ]);
-    return [
-      ...mails.map((m) => ({ method: 'email' as const, email: m.email as string | null, hidden: false })),
-      // The sign-in link's address is shown from its component, above.
-      ...rows.filter((r) => r.method !== 'email').map((r) => {
-        const hidden = !!r.email && isRelay(r.email);
-        return { method: r.method as 'apple' | 'google', email: hidden ? null : (r.email ?? null), hidden };
-      }),
-    ];
+    return userId ? waysOf(ctx, userId) : [];
   },
 });
+
+/** The ways into an account with the address each one proved: Konto's own list, and an admin helping someone back in. */
+export async function waysOf(ctx: QueryCtx, userId: Id<'users'>) {
+  const [mails, rows] = await Promise.all([
+    ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId }),
+    ctx.db
+      .query('signIns')
+      .withIndex('by_user', (q) => q.eq('userId', userId))
+      .take(5),
+  ]);
+  return [
+    ...mails.map((m) => ({ method: 'email' as const, email: m.email as string | null, hidden: false })),
+    // The sign-in link's address is shown from its component, above.
+    ...rows.filter((r) => r.method !== 'email').map((r) => {
+      const hidden = !!r.email && isRelay(r.email);
+      return { method: r.method as 'apple' | 'google', email: hidden ? null : (r.email ?? null), hidden };
+    }),
+  ];
+}
 
 /** Setup answers (name, interests, Drop), saved step by step; `done` marks setup finished. Also the notification switches and what the app shows (language, region). */
 export const updateProfile = mutation({

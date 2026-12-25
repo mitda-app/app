@@ -145,6 +145,8 @@ export function AdminScreen({
   detail,
   thing,
   opened,
+  progress,
+  over,
   fill,
   children,
 }: {
@@ -156,6 +158,10 @@ export function AdminScreen({
   detail?: ReactNode;
   thing?: Thing;
   opened?: boolean;
+  /** How far one is with the entries of the list, in the panel's top line (a phone: over the thing). */
+  progress?: ReactNode;
+  /** Covers the opened thing for a moment (the Eingang's word after a decision). */
+  over?: ReactNode;
   /** The content fills the screen and scrolls by itself (a conversation with its pinned bar): no page scroll, no title in the content. */
   fill?: boolean;
   children: ReactNode;
@@ -234,14 +240,16 @@ export function AdminScreen({
             </ScrollView>
             <Pinned>{dock}</Pinned>
           </View>
-          {beside ? <Panel title={title} detail={detail} thing={thing} trail={trail} only={only} /> : null}
+          {beside ? <Panel title={title} detail={detail} thing={thing} trail={trail} only={only} progress={progress} over={over} /> : null}
         </View>
       ) : (
         <>
           <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={pageContent}>
+            {progress}
             <DockContext value={setDock}>{opened ? <Opened thing={thing}>{body}</Opened> : body}</DockContext>
           </ScrollView>
           <Pinned phone>{dock}</Pinned>
+          {over}
         </>
       )}
     </ThemedView>
@@ -267,7 +275,7 @@ function Opened({ thing, children }: { thing?: Thing; children: ReactNode }) {
  * The panel of the desk: the way here (the page, then what was clicked through), the opened thing, its actions pinned.
  * A relation opens in this same panel (`via` in the address), so a reload and a sent link keep it; the arrow on top goes back.
  */
-function Panel({ title, detail, thing, trail, only }: { title: string; detail?: ReactNode; thing?: Thing; trail: Thing[]; only: boolean }) {
+function Panel({ title, detail, thing, trail, only, progress, over }: { progress?: ReactNode; over?: ReactNode; title: string; detail?: ReactNode; thing?: Thing; trail: Thing[]; only: boolean }) {
   const router = useRouter();
   const show = useContext(ThingHost);
   const nameOf = useNameOf();
@@ -285,7 +293,9 @@ function Panel({ title, detail, thing, trail, only }: { title: string; detail?: 
     <View role="complementary" aria-label={title} style={only ? { flex: 1 } : [divider, { width: manageLayout.pane }]}>
       <View style={{ minHeight: control.lg, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.lg, paddingRight: space.sm }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs, overflow: 'hidden' }}>
-          {steps.length === 0 ? (
+          {steps.length === 0 && progress ? (
+            progress
+          ) : steps.length === 0 ? (
             <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1}>
               {title}
             </ThemedText>
@@ -322,6 +332,7 @@ function Panel({ title, detail, thing, trail, only }: { title: string; detail?: 
           </InPane>
         </>
       )}
+      {over}
     </View>
   );
 }
@@ -398,13 +409,13 @@ export function Submit({ error, note, busyLabel, children, ...button }: Componen
 }
 
 /** The head of an opened thing, in the panel and on its pushed page alike. `note`: what is going on with it, in a sentence. */
-export function PaneHead({ badge, ...head }: { title: string; line?: string; badge?: BadgeSpec | null; leading?: ReactNode; menu?: ReactNode; note?: Note | null }) {
+export function PaneHead({ badge, ...head }: { /** What it is, above its name. */ kind?: string; title: string; line?: string; badge?: BadgeSpec | null; leading?: ReactNode; menu?: ReactNode; note?: Note | null }) {
   return <ThingHead {...head} badge={badge ? <StateBadge badge={badge} /> : null} />;
 }
 
 const LIGHT: Partial<Record<BadgeSpec['tone'], Light>> = { live: 'ok', wait: 'wait', alert: 'act' };
 /** The one badge of a list's row and of the thing it opens. */
-export const StateBadge = ({ badge }: { badge: BadgeSpec }) => <Badge label={badge.label} muted={badge.tone === 'muted'} light={LIGHT[badge.tone]} />;
+export const StateBadge = ({ badge }: { badge: BadgeSpec }) => <Badge label={badge.label} muted={badge.tone === 'muted'} light={LIGHT[badge.tone]} family={badge.tone === 'ki' ? 'violet' : undefined} />;
 
 /** A tab root's title is a sentence: "Eingang." */
 const sentence = (title: string) => (/[.!?]$/.test(title) ? title : `${title}.`);

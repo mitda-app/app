@@ -7,8 +7,11 @@ import { DAY, HOUR, MIN } from '../../../../../convex/lib/time.ts';
 export const VIEW_LANES = ['report', 'request', 'review', 'find', 'look', 'mail'] as const;
 export type ViewLane = (typeof VIEW_LANES)[number];
 
-/** The lane an address names (`?lane=`); anything else is all of them. */
-export const viewLane = (param: string | undefined): ViewLane | 'all' => VIEW_LANES.find((l) => l === param) ?? 'all';
+/** What the list can show: a lane, everything, or the new places with nothing missing (`complete`, a filter across the finds, not a lane). */
+export type InboxView = ViewLane | 'all' | 'complete';
+
+/** The view an address names (`?lane=`); anything else is all of them. */
+export const viewLane = (param: string | undefined): InboxView => (param === 'complete' ? param : (VIEW_LANES.find((l) => l === param) ?? 'all'));
 
 /**
  * The main decision a swipe on a row stands for, where it needs no second look; null: open the entry.

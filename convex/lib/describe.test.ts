@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { draftInput, draftText, hoursFromText, translation } from './describe.ts';
+import { draftInput, draftText, eventsOnlyFromText, hoursFromText, translation } from './describe.ts';
 
 test('translation: lang is the language of the stored text', () => {
   assert.deepEqual(translation({ lang: 'de', translation: 'Quiz night.' }, 'Quizabend.'), { lang: 'en', text: 'Quiz night.' });
@@ -46,6 +46,9 @@ test('hours from text: open, closed, unknown; bad answers are refused', () => {
   assert.equal(hoursFromText({ week: [open('25:00', '02:00'), u, u, u, u, u, u] }), null);
   assert.equal(hoursFromText({ week: [{ answer: 'open', spans: [] }, u, u, u, u, u, u] }), null);
   assert.equal(hoursFromText(null), null);
+  assert.equal(eventsOnlyFromText({ week: [u, u, u, u, u, u, u], eventsOnly: true }), true);
+  assert.equal(eventsOnlyFromText({ week: [open('18:00', '02:00'), u, u, u, u, u, u], eventsOnly: true }), false); // days win
+  assert.equal(eventsOnlyFromText(null), false);
 });
 
 test('draft input: a change only with a text to change; the note is bounded', () => {

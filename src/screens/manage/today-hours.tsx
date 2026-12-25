@@ -35,14 +35,14 @@ export function TonightHours({ org, places, events, deals }: { org: string; plac
     <>
       <Section>
         {places.map((p) => {
-          const { own, usual } = p.today;
+          const { own, usual, eventsOnly } = p.today;
           const now = own ?? usual;
           return (
             <ListRow
               key={p._id}
               leading={<ThumbIcon icon="time" family="orange" />}
               meta={places.length > 1 ? p.name : undefined}
-              title={!now ? h('unknown') : now.length ? h('open', { times: summary(now) }) : h('closed')}
+              title={!now ? (eventsOnly ? t('hours.eventsOnly') : h('unknown')) : now.length ? h('open', { times: summary(now) }) : h('closed')}
               subtitle={h(own ? 'own' : 'hint')}
               onPress={() => setOpen(p._id)}
             />

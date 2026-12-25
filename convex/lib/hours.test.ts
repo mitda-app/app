@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, unconfirmed, validHours, weekGroups, withDate, type Clock, type Hours } from './hours.ts';
+import { confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, EVENTS_ONLY, unconfirmed, validHours, weekGroups, withDate, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -150,4 +150,19 @@ test('nur heute anders: one date, and back to the week', () => {
   const next = withDate(full, '2026-11-27', [])!;
   assert.equal(validHours(next), true);
   assert.equal(next.exceptions!.at(-1)!.date, '2026-11-27');
+});
+
+test('open for events only: never open, never "closed", also on a holiday; a date of its own still counts', () => {
+  const xmas: Clock = { y: 2026, m: 12, d: 25, h: 20, min: 0, weekday: 5 };
+  for (const w of [at(27, 20), xmas]) {
+    assert.equal(openAt(EVENTS_ONLY, w), false);
+    assert.equal(openRank(EVENTS_ONLY, w), 2);
+    assert.equal(dayRanges(EVENTS_ONLY, w), null);
+    assert.equal(unconfirmed(EVENTS_ONLY, w), false);
+  }
+  const tonight = withDate(EVENTS_ONLY, '2026-11-27', [r(18, 1)])!;
+  assert.equal(openAt(tonight, at(27, 20)), true);
+  assert.deepEqual(withDate(tonight, '2026-11-27', null), EVENTS_ONLY); // not back to unknown
+  assert.equal(validHours(tonight), true);
+  assert.equal(validHours({ ...bar, eventsOnly: true }), false);
 });

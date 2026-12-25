@@ -38,7 +38,8 @@ import {
   WideBreakpoint,
   type CategoryFamily,
 } from '@/constants/theme';
-import { t } from '@/i18n';
+import { i18n, t } from '@/i18n';
+import { languageName, switchLanguage } from '@/screens/account/language';
 import { launched } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
@@ -196,6 +197,26 @@ const FooterSocial = () => (
   </View>
 );
 
+/** The way to the other language, named in that language: one press, and the same page comes back in it. */
+function FooterLanguage() {
+  const { fg, line } = useOn();
+  const tone = useContext(BandTone);
+  const other = i18n.locale === 'en' ? 'de' : 'en';
+  return (
+    <Touchable
+      {...({ lang: other } as object)}
+      accessibilityRole="button"
+      onPress={() => switchLanguage(other)}
+      hitSlop={control.slop}
+      style={{ minHeight: control.sm, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md, paddingHorizontal: space.lg, borderRadius: radius.full, backgroundColor: tone === 'canvas' ? colors.fill : line }}>
+      <Icon name="language" size="body" color={fg} />
+      <ThemedText variant="label" style={[brandBodyBold, { color: fg }]}>
+        {languageName(other)}
+      </ThemedText>
+    </Touchable>
+  );
+}
+
 /**
  * The foot's wordmark and its little secret: it is not a link (the page's top leads home). Pressed, it waves and the
  * line under it answers, a bit further each time, until you are "Offiziell mitda.".
@@ -217,6 +238,7 @@ function FooterMark() {
           </ThemedText>
         </Swap>
       </View>
+      <FooterLanguage />
     </View>
   );
 }

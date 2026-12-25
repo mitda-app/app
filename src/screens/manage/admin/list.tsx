@@ -81,7 +81,7 @@ export function ItemList({ items, names, search = t('manage.frame.list.search'),
   const count = items.filter(needs).length;
   useLine([t('manage.frame.list.entries', { count: total ?? items.length }), count > 0 && t('manage.frame.list.needs', { count })].filter(Boolean).join(', '));
   const rows = arrange(
-    items.map((i) => ({ ...i, tags: needs(i) ? [...(i.tags ?? []), NEEDS] : i.tags, group: needs(i) ? 'needs' : 'rest', sort: [undefined, undefined, (i.with?.find((x) => !!x) as Rel | undefined)?.title, i.at == null ? undefined : -i.at] })),
+    items.map((i) => ({ ...i, tags: needs(i) ? [...(i.tags ?? []), NEEDS] : i.tags, group: needs(i) && !fixed ? 'needs' : 'rest', sort: [undefined, undefined, (i.with?.find((x) => !!x) as Rel | undefined)?.title, i.at == null ? undefined : -i.at] })),
     { text: onSearch ? '' : text, tag: onTag ? undefined : tag, sort, first: fixed ? undefined : 'needs' },
   );
   // A page with a search of its own has its own chips beside it.
