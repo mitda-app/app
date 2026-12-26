@@ -8,6 +8,7 @@ import { TextInput, View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { BlobDuo } from '@/components/blob';
 import { Button } from '@/components/button';
+import { MailTypo, useMailTypo } from '@/components/mail-typo';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
@@ -32,8 +33,9 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
   const { busy, error, run } = useRun((e) => t(ERRORS[errorCode(e)] ?? 'site.wait.error'));
   const align = center ? ({ alignSelf: 'center', textAlign: 'center' } as const) : null;
 
+  const typo = useMailTypo(email, setEmail);
   const send = async () => {
-    if (busy || !email.trim()) return;
+    if (busy || !email.trim() || typo.held()) return;
     haptic.tap();
     if (await run(() => join({ email, lang: i18n.locale }))) setSent(true);
   };
@@ -78,6 +80,7 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
         />
         <Button label={t('site.wait.cta')} onPress={send} busy={busy} style={{ minHeight: control.lg }} />
       </View>
+      <MailTypo typo={typo} color={onPoster.label as string} />
       {/* What the address is for, in one line: four reassurances under one field read as doubt. Art. 8 DSGVO: consent counts from 16, said where it is given. Art. 13: the privacy text right there too (docs/tech/LEGAL.md). */}
       <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }, align]}>
         {t('site.wait.fine')}{' '}

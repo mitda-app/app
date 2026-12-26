@@ -5,6 +5,7 @@ import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { lookFor } from './moderation';
+import { mailOf } from './lib/address';
 import { tasteFor } from './taste';
 
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
@@ -40,6 +41,8 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
     return table ? named(table, key) : GONE;
   };
   const learned = await tasteFor(ctx, userId);
+  const address = (await mailOf(ctx, userId))?.toLowerCase();
+  const mails = address ? await ctx.db.query('mails').withIndex('by_to', (q) => q.eq('to', address)).order('desc').take(500) : [];
   const item = (x: { eventId?: string; placeId?: string }) => (x.eventId ? named('events', x.eventId) : named('places', x.placeId));
   const all = <T>(rows: T[], out: (row: T) => Promise<Record<string, unknown>> | Record<string, unknown>) => Promise.all(rows.map(out));
   const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks' | 'crewAsks' | 'signIns' | 'messages'>(table: T, n: number) =>
@@ -97,6 +100,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
       'Zuerst angegebener Geburtsmonat': user.birthLocked ? `${user.birthLocked.year}-${String(user.birthLocked.month).padStart(2, '0')}` : undefined,
       'Wochenend-Drop': user.dropOptIn ?? false,
       'Mitteilungen aus': user.pushOff ?? [],
+      'Mails abbestellt': user.mailOff ?? [],
       Sprache: user.lang ?? null,
       'Crew sieht, was ich mir merke': user.crewVisible ?? true,
       'Weniger davon': user.less && {
@@ -233,6 +237,8 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
         Anhänge: m.attachments?.map((a) => a.name),
       };
     }),
+    // convex/mails.ts: that a mail went to one of these addresses and what became of it; its text is not kept.
+    'Mails an dich': mails.map((m) => ({ Am: iso(m._creationTime), An: m.to, Art: m.kind, Stand: m.state, 'Stand vom': iso(m.stateAt), Grund: m.reason })),
     'Mein Place': {
       Teams: await all(memberships, async (m) => ({ Place: await named('organizers', m.organizerId), Rolle: m.role, Seit: iso(m._creationTime) })),
       Anfragen: requests.map((r) => ({

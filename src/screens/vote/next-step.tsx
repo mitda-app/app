@@ -11,9 +11,10 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Field } from '@/components/form';
 import { LegalNote } from '@/components/legal';
+import { MailTypo, useMailTypo } from '@/components/mail-typo';
 import { Appear, slide, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
-import { CodeEntry, ProviderButtons } from '@/components/sign-in';
+import { CodeEntry, ProviderButtons, useLostCode } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
@@ -57,8 +58,10 @@ function Offer({ plan, vote }: Props) {
   const standing =
     front.length === 1 ? t('next.standingLead', { title: front[0].title }) : front.length > 1 ? t('next.standingTie', { titles: people(front.map((o) => o.title)) }) : null;
 
+  const lost = useLostCode(sentTo);
+  const typo = useMailTypo(email, setEmail);
   const send = async () => {
-    if (!email.trim() || pending) return;
+    if (!email.trim() || pending || typo.held()) return;
     setError(undefined);
     const r = await sendMagicLink({ email: email.trim() });
     if (r.success) {
@@ -105,14 +108,14 @@ function Offer({ plan, vote }: Props) {
       {sentTo ? (
         <Appear key="sent" style={{ gap: space.md }}>
           <View accessibilityLiveRegion="polite" style={{ gap: space.xxs }}>
-            <ThemedText style={bold}>{t('auth.sentTitle')}</ThemedText>
+            <ThemedText style={bold}>{lost?.title ?? t('auth.sentTitle')}</ThemedText>
             <ThemedText variant="subhead" tone="secondaryLabel" style={body}>
-              {t('auth.sent', { email: sentTo })} {t('auth.sentSpam')}
+              {lost?.text ?? `${t('auth.sent', { email: sentTo })} ${t('auth.sentSpam')}`}
             </ThemedText>
           </View>
           {/* The code from the same mail: the way in when the link opens in a mail app's own browser, which can't
               finish the sign-in this page started (CONVERSION.md "Known limits"). */}
-          <CodeEntry email={sentTo} />
+          {lost ? null : <CodeEntry email={sentTo} />}
           <StatusLine text={error} error />
           {/* Nothing came, or the address was wrong: the two ways on, quiet under the code. */}
           <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.md }}>
@@ -149,6 +152,7 @@ function Offer({ plan, vote }: Props) {
             </View>
             <Button label={t('next.send')} busy={pending} disabled={!email.trim()} onPress={send} />
           </Animated.View>
+          <MailTypo typo={typo} />
           {/* Carries the sign-in legal note itself. The poster is always flamingo: the light buttons. */}
           <Animated.View layout={slide}>
             <ProviderButtons scheme="light" onStart={() => track('signin')} />

@@ -47,7 +47,7 @@ export const join = mutation({
     const link = `${env.SITE_URL}/waitlist?t=${token}`;
     // In the language of the page the address was typed on; German when it doesn't say (lib/mail.ts).
     const { subject, mail } = waitlistMail(link, langOf(args.lang));
-    await mailTo(ctx, email, subject, mail, 2000, { standIn: true }); // anyone can trigger it: never out of the sign-in codes' share
+    await mailTo(ctx, 'waitlist', email, subject, mail, 2000, { standIn: true }); // anyone can trigger it: never out of the sign-in codes' share
     return 'sent';
   },
 });

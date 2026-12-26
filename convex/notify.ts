@@ -9,6 +9,7 @@ import { authUserId, requireUser } from './lib/access';
 import { mailOf } from './lib/address';
 import { env } from './lib/env';
 import { noticeMail } from './lib/mail';
+import { canOff, offToken } from './lib/mailOff';
 import { channelFor, copyOf, isPushKey, langOf, pushText, wants, type Lang, type SendKind } from './lib/notify';
 import { isExpoToken, isPushToken, mailTo, pushSend } from './lib/send';
 
@@ -170,7 +171,8 @@ export const load = internalQuery({
   handler: async (ctx, { notificationId }) => {
     const n = await ctx.db.get(notificationId);
     if (!n) return null;
-    const lang = langOf((await ctx.db.get(n.userId))?.lang);
+    const user = await ctx.db.get(n.userId);
+    const lang = langOf(user?.lang);
     return {
       ...copyOf(n, lang),
       kind: n.kind,
@@ -178,7 +180,8 @@ export const load = internalQuery({
       url: urlOf(ctx, n),
       devices: await devicesOf(ctx, n.userId, 'default'),
       // The sign-in link's address, or the one Apple or Google verified (lib/address.ts).
-      email: OWN_MAIL(n.kind) ? null : await mailOf(ctx, n.userId),
+      email: OWN_MAIL(n.kind) || (canOff(n.kind) && user?.mailOff?.includes('notice')) ? null : await mailOf(ctx, n.userId),
+      userId: n.userId,
     };
   },
 });
@@ -196,7 +199,7 @@ export const recipients = internalQuery({
         const user = await ctx.db.get(userId);
         if (!user || !wants(user, kind)) return null;
         const devices = await devicesOf(ctx, userId, kind);
-        return { lang: langOf(user.lang), devices, email: mail && devices.length === 0 ? await mailOf(ctx, userId) : null };
+        return { userId, lang: langOf(user.lang), devices, email: mail && devices.length === 0 && !user.mailOff?.includes('push') ? await mailOf(ctx, userId) : null };
       }),
     );
     return people.filter((p) => p !== null);
@@ -228,7 +231,7 @@ export const deliver = internalAction({
       await sendPush(ctx, n.devices, n.title, n.body, n.url);
       if (!n.email) return;
       const { subject, mail } = noticeMail(n.kind, n.title, n.body, `${env.SITE_URL}${n.url}`, n.lang);
-      await mailTo(ctx, n.email, subject, mail, 2000, { standIn: true });
+      await mailTo(ctx, 'notice', n.email, subject, mail, 2000, { standIn: true, off: canOff(n.kind) ? await offToken(n.userId, 'notice') : undefined });
     } catch (e) {
       console.error('notify.deliver failed', e);
     }
@@ -266,7 +269,7 @@ export const pushToUsers = internalAction({
         for (const p of people) {
           const { title, body, mail } = textIn(p.lang);
           if (!p.email || !mail) continue;
-          await mailTo(ctx, p.email, title, { ...mail, lang: p.lang, preheader: body, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` } }, 2000, { standIn: true });
+          await mailTo(ctx, 'push', p.email, title, { ...mail, lang: p.lang, preheader: body, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` } }, 2000, { standIn: true, off: await offToken(p.userId, 'push') });
         }
       } catch (e) {
         console.error('notify.pushToUsers failed', e);

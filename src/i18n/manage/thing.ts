@@ -6,7 +6,7 @@ export const de = {
   andMore: { one: '%{name} und 1 mehr', other: '%{name} und %{count} mehr' },
   light: { act: 'Hakt', wait: 'Wartet' },
   kind: {
-    event: 'Event', place: 'Place', venue: 'Place-Konto', deal: 'Deal', series: 'Serie', source: 'Quelle', user: 'Person', guide: 'Liste', drop: 'Drop', link: 'Link', campaign: 'Kampagne', thread: 'Gespräch', job: 'Ablauf', flag: 'Schalter',
+    event: 'Event', place: 'Place', venue: 'Place-Konto', deal: 'Deal', series: 'Serie', source: 'Quelle', user: 'Person', guide: 'Liste', drop: 'Drop', link: 'Link', campaign: 'Kampagne', thread: 'Gespräch', job: 'Ablauf', flag: 'Schalter', mail: 'Mail',
     announcement: 'Ankündigung', legal: 'Rechtstext', miss: 'Suche', log: 'Eintrag',
   },
   // What the other thing is to this one (convex/relations.ts `how`)
@@ -23,6 +23,8 @@ export const de = {
     owner: 'ihm gehört der Place',
     fills: 'füllt sein Programm',
     here: 'hier',
+    unreached: 'kam nicht an',
+    reader: 'ging an diese Person',
     offers: 'im Angebot',
     joins: 'macht mit',
     joined: 'macht mit',
@@ -65,7 +67,7 @@ export const en: typeof de = {
   andMore: { one: '%{name} and 1 more', other: '%{name} and %{count} more' },
   light: { act: 'Stuck', wait: 'Waiting' },
   kind: {
-    event: 'Event', place: 'Place', venue: 'Place account', deal: 'Deal', series: 'Series', source: 'Source', user: 'Person', guide: 'List', drop: 'Drop', link: 'Link', campaign: 'Campaign', thread: 'Conversation', job: 'Job', flag: 'Switch',
+    event: 'Event', place: 'Place', venue: 'Place account', deal: 'Deal', series: 'Series', source: 'Source', user: 'Person', guide: 'List', drop: 'Drop', link: 'Link', campaign: 'Campaign', thread: 'Conversation', job: 'Job', flag: 'Switch', mail: 'Mail',
     announcement: 'Announcement', legal: 'Legal text', miss: 'Search', log: 'Entry',
   },
   how: {
@@ -81,6 +83,8 @@ export const en: typeof de = {
     owner: 'the place is theirs',
     fills: 'fills its programme',
     here: 'here',
+    unreached: 'did not arrive',
+    reader: 'went to this person',
     offers: 'on offer',
     joins: 'takes part',
     joined: 'takes part',

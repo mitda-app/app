@@ -241,9 +241,11 @@ export function Account() {
     <Block title={t('konto.youBlock')}>
     <Section tiles>
       <ListRow icon="person" light={age === undefined || !home ? 'act' : undefined} title={t('konto.you')} subtitle={you} href={'/for-you' as Href} />
-      {/* Push only: the web has none. A phone that blocks them is the one state worth a mark on this page. */}
+      {/* The web has no push, only the mails. A phone that blocks them is the one state worth a mark on this page. */}
       {native ? (
         <ListRow icon="bell" light={me && push.off ? 'act' : undefined} title={t('konto.push')} subtitle={pushLine} href={'/notifications' as Href} />
+      ) : me ? (
+        <ListRow icon="mail" title={t('konto.mails')} subtitle={t('konto.mailsHint')} href={'/notifications' as Href} />
       ) : null}
       {me ? <ListRow icon="idCard" title={t('konto.data')} subtitle={signInSummary(ways) ?? ' '} href={'/account-data' as Href} /> : null}
     </Section>

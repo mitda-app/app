@@ -8,7 +8,7 @@ import type { MutationCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, mutation, query } from './_generated/server';
 import { audit, gateManager, membershipOf, requireAdmin, requireUser } from './lib/access';
 import { env } from './lib/env';
-import { conversationMail } from './lib/mail';
+import { CONTACT, conversationMail } from './lib/mail';
 import { langOf, notifyOrganizer, notifyUser, type Lang } from './lib/notify';
 import { hit } from './lib/rateLimit';
 import { BODY_MAX, cap, subjectOf } from './lib/reply';
@@ -18,6 +18,7 @@ import { DAY, HOUR } from './lib/time';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageFor } from './lib/images';
 import { claimKey, clearClaim } from './lib/inbox';
 import { isEmail, normalEmail } from './lib/loginCode';
+import { worst } from './mails';
 import { blocksOf, formatted, textOf } from './lib/marks';
 
 const PAGE = 50; // messages per read, newest; `before` pages further back
@@ -112,6 +113,8 @@ async function page(ctx: QueryCtx, thread: Doc<'threads'> | null, before: number
   for (const m of rows)
     if (m.attachments) files.set(m._id, await Promise.all(m.attachments.map(async (a) => ({ name: a.name, type: a.type, size: a.size, url: await ctx.storage.getUrl(a.storageId) }))));
   const shown = rows.slice(0, PAGE).reverse();
+  // Whether our words arrived by mail (convex/mails.ts), for us only; gone with the mail's row after 30 days.
+  const mails = await Promise.all(shown.map(async (m) => (admin && m.from !== 'venue' ? worst(await ctx.db.query('mails').withIndex('by_message', (q) => q.eq('messageId', m._id)).take(50)) : undefined)));
   const cards = await Promise.all(shown.map((m) => (m.about ? aboutCard(ctx, thread, m.about) : undefined)));
   const messages = shown.map((m, i) => ({
     _id: m._id,
@@ -126,7 +129,7 @@ async function page(ctx: QueryCtx, thread: Doc<'threads'> | null, before: number
     choices: m.choices,
     // A venue sees which of us wrote by first name only (older builds show "mitda" whatever comes).
     author: m.userId ? (admin || m.from === 'venue' ? names.get(m.userId) : firstName(names.get(m.userId))) : undefined,
-    ...(admin ? { raw: m.raw, sender: m.sender } : {}),
+    ...(admin ? { raw: m.raw, sender: m.sender, mail: mails[i] } : {}),
   }));
   const { _id, lastAt, lastFrom, adminUnread, venueUnread } = thread;
   // `seen`: the other side has read everything the viewer's side wrote (its counter is back at 0).
@@ -378,7 +381,7 @@ export const adminStart = mutation({
 export async function startMail(ctx: MutationCtx, user: Doc<'users'>, args: { email: string; subject: string; body: string; plain?: boolean }) {
   const email = normalEmail(args.email);
   // Our own addresses would answer themselves.
-  if (!isEmail(email) || (env.REPLY_DOMAIN && email.endsWith(`@${env.REPLY_DOMAIN}`)) || env.AUTH_EMAIL_FROM.toLowerCase().includes(email)) throw new ConvexError('bad email');
+  if (!isEmail(email) || (env.REPLY_DOMAIN && email.endsWith(`@${env.REPLY_DOMAIN}`)) || [env.AUTH_EMAIL_FROM, env.OUTREACH_FROM].some((own) => own.toLowerCase().includes(email))) throw new ConvexError('bad email');
   const subject = args.subject.replace(/\s+/g, ' ').trim();
   if (!subject || subject.length > SUBJECT_MAX) throw new ConvexError('bad subject');
   const body = bodyOf(args.body);
@@ -497,7 +500,10 @@ export const fanOut = internalMutation({
       const request = await ctx.db.get(of.requestId);
       if (request?.userId) await notifyUser(ctx, request.userId, notice);
     }
-    const replyTo = env.REPLY_DOMAIN ? `t-${thread.token}@${env.REPLY_DOMAIN}` : undefined;
+    // A Place we are winning hears from a sender of its own (docs/tech/MAIL.md "Akquise's own sender"), so a spam report
+    // there does not cost the sign-in codes. Answers never go to that one: nothing receives mail for it.
+    const cold = 'email' in of && (await outreachOf(ctx, thread.email)) ? env.OUTREACH_FROM || undefined : undefined;
+    const replyTo = env.REPLY_DOMAIN ? `t-${thread.token}@${env.REPLY_DOMAIN}` : cold && CONTACT;
     const path = 'organizerId' in of ? `/manage/${of.organizerId}/messages` : '/manage';
     // A mail contact has no dashboard: the answer is a plain mail. Without a reply domain an answer goes to our sender
     // address, which comes in the same way and finds this conversation by the sender.
@@ -513,6 +519,6 @@ export const fanOut = internalMutation({
     for (const p of people) if (p.email) langs.set(p.email, langOf(p.userId && (await ctx.db.get(p.userId))?.lang));
     // `thread.email`: a contact that was moved onto this venue keeps getting our answers.
     const emails = new Set([...people.map((p) => p.email), thread.email].filter((e): e is string => !!e));
-    await Promise.all([...emails].map((to) => mailTo(ctx, to, m.subject ?? subjectOf(m.body || summary(m)), mailIn(langs.get(to) ?? 'de'), 2000, { replyTo })));
+    await Promise.all([...emails].map((to) => mailTo(ctx, 'message', to, m.subject ?? subjectOf(m.body || summary(m)), mailIn(langs.get(to) ?? 'de'), 2000, { replyTo, messageId, from: cold })));
   },
 });

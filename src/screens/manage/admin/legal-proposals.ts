@@ -27,6 +27,17 @@ export const PROPOSALS: readonly Proposal[] = [
   },
   {
     doc: 'privacy',
+    title: 'Ob unsere Mails ankommen',
+    why: 'Muss online sein, bevor 1.119.0 auf den Server geht: Ab dann merken wir uns das 30 Tage. Ein Anwalt hat es noch nicht geprüft.',
+    edits: [
+      [
+        'Newsletter verschicken wir nicht.',
+        'Newsletter verschicken wir nicht. Zu jeder E-Mail speichern wir 30 Tage lang die Adresse, die Art der E-Mail, den Zeitpunkt und ob sie angekommen ist, zurückkam oder als Spam gemeldet wurde, aber nicht Betreff und Text. Nur wenn eine E-Mail nicht rausgeht, heben wir sie ganz auf, bis wir sie noch einmal geschickt oder erledigt haben, höchstens 30 Tage; Anmeldecodes nie. So merken wir, wenn dich etwas nicht erreicht, zum Beispiel dein Anmeldecode (Art. 6 Abs. 1 lit. f DSGVO). Ob du eine E-Mail öffnest oder worauf du darin tippst, erfassen wir nicht. E-Mails, die nicht nötig sind, bestellst du über den Link darin ab.',
+      ],
+    ],
+  },
+  {
+    doc: 'privacy',
     title: 'Verlosungen',
     why: 'Muss online sein, bevor du „giveaways“ einschaltest. Ein Anwalt hat es noch nicht geprüft.',
     edits: [

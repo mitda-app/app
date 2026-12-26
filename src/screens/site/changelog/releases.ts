@@ -10,6 +10,20 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  { version: '1.119.1', date: '2026-12-26', quiet: true },
+  {
+    version: '1.119.0',
+    date: '2026-12-26',
+    de: 'Mails, die ankommen',
+    en: 'Mails that arrive',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Kommt dein Anmeldecode nicht an, sagen wir dir sofort, woran es liegt.', en: 'If your sign-in code doesn’t arrive, we tell you right away why.' },
+      { kind: 'new', for: 'guests', de: 'Vertippt? Aus „gmial.com“ machen wir auf Wunsch „gmail.com“.', en: 'A typo? If you like, we turn “gmial.com” into “gmail.com”.' },
+      { kind: 'new', for: 'guests', de: 'Mails zu deinen Plänen und Runden bestellst du jetzt mit einem Klick ab, direkt aus der Mail oder in deinem Konto.', en: 'You can now unsubscribe from mails about your plans and rounds with one click, straight from the mail or in your account.' },
+      { kind: 'new', for: 'places', de: 'Auch die Mails, was sich bei deinem Place tut, kannst du abbestellen. Entscheidungen von uns bekommst du immer.', en: 'You can also unsubscribe from mails about what goes on at your place. You always get our decisions.' },
+    ],
+  },
+  { version: '1.118.0', date: '2026-12-26', quiet: true },
   { version: '1.117.0', date: '2026-12-26', quiet: true },
   {
     version: '1.116.0',

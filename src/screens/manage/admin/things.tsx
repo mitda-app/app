@@ -12,6 +12,7 @@ import { FlagPane } from './flags';
 import { GuidesPane } from './guides';
 import { CampaignPane } from './campaign-editor';
 import { LegalPane } from './legal';
+import { MailPane } from './mails';
 import { DealPane, LinkPane, SeriesPane } from './panels';
 import { AdminScreen, type AnyThing, type PaneProps } from './panes';
 import { PlacePane } from './place';
@@ -24,7 +25,7 @@ import { VenuePane } from './venues/venue';
 import { JobPane, MissPane } from './watch';
 
 const PANES: Partial<Record<RelKind, ComponentType<PaneProps>>> = {
-  event: EventPane, place: PlacePane, venue: VenuePane, deal: DealPane, series: SeriesPane, source: SourcePane, user: PersonPane, guide: GuidesPane, drop: DropPane, link: LinkPane, campaign: CampaignPane, thread: TalkPane, job: JobPane, flag: FlagPane,
+  event: EventPane, place: PlacePane, venue: VenuePane, deal: DealPane, series: SeriesPane, source: SourcePane, user: PersonPane, guide: GuidesPane, drop: DropPane, link: LinkPane, campaign: CampaignPane, thread: TalkPane, job: JobPane, flag: FlagPane, mail: MailPane,
   announcement: AdminAnnouncementPane, legal: LegalPane, miss: MissPane,
 };
 

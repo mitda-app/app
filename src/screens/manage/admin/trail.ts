@@ -6,7 +6,7 @@ import type { RelKind as Known } from '../../../../convex/relations.ts';
 export type RelKind = Known | 'announcement' | 'legal' | 'miss' | 'log';
 export type Thing = { kind: RelKind; id: string };
 
-const KINDS: Record<RelKind, true> = { event: true, place: true, venue: true, deal: true, series: true, source: true, user: true, guide: true, drop: true, link: true, campaign: true, thread: true, job: true, flag: true, announcement: true, legal: true, miss: true, log: true };
+const KINDS: Record<RelKind, true> = { event: true, place: true, venue: true, deal: true, series: true, source: true, user: true, guide: true, drop: true, link: true, campaign: true, thread: true, job: true, flag: true, mail: true, announcement: true, legal: true, miss: true, log: true };
 
 /** `event:abc`. A job or a searched word may have a space, a comma or a colon in its id. */
 export const thingKey = ({ kind, id }: Thing) => `${kind}:${encodeURIComponent(id)}`;

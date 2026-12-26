@@ -465,6 +465,105 @@
         ],
         "createdAt": "2026-12-25T15:44:35.015Z",
         "reason": "Claude: false positive, list groups are full-bleed on purpose; each row inside carries its own 10-12px padding, seen in the rendered preview"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards.html"
+        ],
+        "createdAt": "2026-12-25T23:33:11.735Z",
+        "reason": "Claude: printed card mock-up; text sits on cards with 6 mm (36px) inset, the line is the centred Frage card"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-2.html"
+        ],
+        "createdAt": "2026-12-25T23:36:23.619Z",
+        "reason": "Claude: false positive; white mitda.de sits on the blue hand (6.2:1, 4.6:1 on the ink card), which is a background image the checker does not see"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-4.html"
+        ],
+        "createdAt": "2026-12-25T23:46:19.131Z",
+        "reason": "Claude: false positive; the back's layers have a fixed height and centre their text, about 5 mm (30px) of air above and below, 5 mm at the sides"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-5.html"
+        ],
+        "createdAt": "2026-12-25T23:49:11.495Z",
+        "reason": "Claude: false positive; the Bogen on each side has a fixed height and centres its content, over 4 mm (24px) of air above and below, 5 mm at the sides"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-6.html"
+        ],
+        "createdAt": "2026-12-25T23:56:53.189Z",
+        "reason": "Claude: false positive, the inset sits on the inner .top and .sheet boxes (5 mm sides, 7 mm top), seen in screenshots at three widths"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-7.html"
+        ],
+        "createdAt": "2026-12-26T00:00:24.475Z",
+        "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in the preview"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-8.html"
+        ],
+        "createdAt": "2026-12-26T00:03:06.019Z",
+        "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in the preview"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-9.html"
+        ],
+        "createdAt": "2026-12-26T00:04:54.723Z",
+        "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in screenshots"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-10.html"
+        ],
+        "createdAt": "2026-12-26T00:06:11.941Z",
+        "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in screenshots"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-11.html"
+        ],
+        "createdAt": "2026-12-26T00:08:25.000Z",
+        "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in screenshots"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/business-cards-print-blue.html"
+        ],
+        "createdAt": "2026-12-26T00:17:55.670Z",
+        "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in the preview"
       }
     ]
   }

@@ -117,7 +117,7 @@ export const send = internalMutation({
     if (email && (await tryHit(ctx, `flagMail:${await saltedHash(normalEmail(email))}`, 3, DAY))) {
       // An account reads its language; an address typed into the form by a guest gets German.
       const receipt = reportReceiptMail(target.title, langOf(userId && (await ctx.db.get(userId))?.lang));
-      await mailTo(ctx, email, receipt.subject, receipt.mail, 30_000);
+      await mailTo(ctx, 'receipt', email, receipt.subject, receipt.mail, 30_000);
     }
   },
 });
@@ -192,7 +192,7 @@ export const resolve = mutation({
     if (report.email && outcome) {
       const lang = langOf(report.userId && (await ctx.db.get(report.userId))?.lang);
       const { subject, mail } = decisionMail((await targetOf(ctx, report))?.title, outcome, reason, lang);
-      await mailTo(ctx, report.email, subject, mail, 30_000);
+      await mailTo(ctx, 'decision', report.email, subject, mail, 30_000);
     }
     await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined, name: undefined });
     await clearClaim(ctx, claimKey('report', id));

@@ -14,6 +14,7 @@ import { TextInput, View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { MailTypo, useMailTypo } from '@/components/mail-typo';
 import { Appear, Fold } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
@@ -323,11 +324,13 @@ function Access({ onStart, onSent }: { onStart: Start; onSent: (sent: ClaimSent)
   const [shown, setShown] = useState(false);
   const { busy, error, run } = useRun(fail);
   const bad = !isEmail(email.trim().toLowerCase());
+  const typo = useMailTypo(email, setEmail);
 
   const send = async () => {
     if (busy) return;
     setShown(true);
     if (bad) return haptic.error();
+    if (typo.held()) return;
     let id: string | null = null;
     const ok = await run(async () => {
       id = await onStart(email, trap);
@@ -353,6 +356,7 @@ function Access({ onStart, onSent }: { onStart: Start; onSent: (sent: ClaimSent)
         autoCorrect={false}
         enterKeyHint="send"
       />
+      <MailTypo typo={typo} color={onPoster.label as string} />
       {/* Honeypot: off screen and out of the tab order, so only a bot fills it (convex/requests.ts). */}
       <TextInput value={trap} onChangeText={setTrap} aria-hidden tabIndex={-1} autoComplete="off" {...({ name: 'website' } as object)} style={{ position: 'absolute', left: -10_000, width: 1, height: 1, opacity: 0 }} />
       <StatusLine text={error ?? (shown && bad ? k('errors.email') : undefined)} error />

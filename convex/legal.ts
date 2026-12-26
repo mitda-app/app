@@ -238,7 +238,7 @@ async function mailOwners(ctx: MutationCtx, o: Venue, news: ReturnType<typeof ne
     const email = await mailOf(ctx, userId);
     if (!email) continue;
     const { subject, mail } = termsMail({ name, venue: o.name, changed: news[lang], kept: news.kept[lang], from, url: `${env.SITE_URL}/manage/${o._id}/terms`, text, soon }, lang);
-    await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { who: o._id, version: news.version } });
+    await mailTo(ctx, 'terms', email, subject, mail, 60_000, { standIn: true, termsNotice: { who: o._id, version: news.version } });
     sent += 1;
   }
   return sent;
@@ -316,7 +316,7 @@ export const tellAccounts = internalMutation({
       const lang = langOf(u.lang);
       const told = newsOf(all, u.terms?.version);
       const { subject, mail } = accountTermsMail({ name: u.name, changed: told[lang], kept: told.kept[lang], from, url: `${env.SITE_URL}/terms-update`, text: news.text, soon }, lang);
-      await mailTo(ctx, email, subject, mail, 60_000, { standIn: true, termsNotice: { who: u._id, version: news.version } });
+      await mailTo(ctx, 'terms', email, subject, mail, 60_000, { standIn: true, termsNotice: { who: u._id, version: news.version } });
       mails += 1;
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.legal.tellAccounts, { cursor: page.continueCursor, mails });

@@ -41,6 +41,7 @@ export const send = mutation({
     const meta = `${args.version.slice(0, 20)} · ${args.platform.slice(0, 20)} · ${userId ? `Konto ${userId}` : 'Gast'}`;
     await mailTo(
       ctx,
+      'feedback',
       CONTACT,
       `Feedback: ${LABEL[args.kind]}`,
       { plain: true, preheader: text.slice(0, 90), title: `${LABEL[args.kind]}.`, lines: [...text.split(/\n+/), meta], footer: '' },

@@ -12,6 +12,7 @@ import { queryClock } from '@/utils/clock';
 import { formatAgo } from '@/utils/format';
 import type { icons } from '@/constants/theme';
 
+import { useMails } from './mails';
 import { useOutreach } from './outreach';
 import type { PageKey } from './pages';
 import { sourceCause, troubled } from './sources';
@@ -34,6 +35,8 @@ export function useSignals() {
   const { now, jobs } = useJobs();
   const ai = useKept(useQuery(api.ai.overview, { now: queryClock(useNow(), HOUR) }));
   const { data: outreach } = useOutreach();
+  const { mails } = useMails();
+  const lost = mails?.rows.filter((m) => m.open).length ?? 0;
 
   const problems: Problem[] = [
     ...(jobs ?? [])
@@ -43,6 +46,9 @@ export function useSignals() {
       .filter(troubled)
       .map((s) => ({ key: `source:${s._id}`, page: 'sources' as const, path: `/manage/admin/source/${s._id}`, icon: 'language' as const, image: s.image, title: s.name, line: sourceCause(s) ?? '', badge: t('manage.ai.source.stuck') })),
     ...(ai && ai.on && ai.cap > 0 && ai.today >= ai.cap ? [{ key: 'ai', page: 'ai' as const, path: '/manage/admin/ai', icon: 'ai' as const, title: t('manage.ai.title'), line: t('manage.ai.capped'), badge: t('manage.today.rests') }] : []),
+    // One line for all of them: the page says which.
+    ...(lost > 0 ? [{ key: 'mails', page: 'mails' as const, path: '/manage/admin/mails', icon: 'mail' as const, title: t('manage.mails.title'), line: t('manage.mails.lost', { count: lost }), badge: t('manage.mails.look') }] : []),
+    ...(mails?.silent ? [{ key: 'mails:silent', page: 'mails' as const, path: '/manage/admin/mails', icon: 'mail' as const, title: t('manage.mails.silent'), line: t('manage.mails.silentBody'), badge: t('manage.mails.look') }] : []),
   ];
 
   const signals: Partial<Record<PageKey, Signal>> = {};
@@ -56,7 +62,7 @@ export function useSignals() {
   wait('outreach', outreach?.places.filter((p) => p.due).length ?? 0);
   for (const p of problems) signals[p.page] = { kind: 'act', count: (signals[p.page]?.kind === 'act' ? signals[p.page]!.count : 0) + 1 };
 
-  return { ready: !!digest && !!sources && !!jobs && !!ai, problems, signals, digest, sources, jobs, ai };
+  return { ready: !!digest && !!sources && !!jobs && !!ai && !!mails, problems, signals, digest, sources, jobs, ai };
 }
 
 /** A signal in words: "1 hakt", "4 warten". */

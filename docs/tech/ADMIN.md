@@ -300,7 +300,7 @@ Tests for who gets in and who is out: `convex/team.test.ts`.
 
 ## Setup after deploy
 
-1. Resend: add the domain `reply.mitda.de`, turn on receiving, add its MX record, create a webhook for `email.received` to `<convex site>/resend/inbound`. That is the address the backend serves its HTTP routes on (`EXPO_PUBLIC_CONVEX_SITE_URL`, the `site-…` host or `<backend>/http`), **not** the backend's API address: there the path answers 404. To check: a bare `POST` to the right address answers 400 (no signature), or 503 while `RESEND_WEBHOOK_SECRET` is unset.
+1. Resend: add the domain `reply.mitda.de`, turn on receiving, add its MX record, create one webhook for `email.received` and what becomes of our mails (the events in [MAIL.md](MAIL.md#what-became-of-a-mail)) to `<convex site>/resend/inbound`. That is the address the backend serves its HTTP routes on (`EXPO_PUBLIC_CONVEX_SITE_URL`, the `site-…` host or `<backend>/http`), **not** the backend's API address: there the path answers 404. To check: a bare `POST` to the right address answers 400 (no signature), or 503 while `RESEND_WEBHOOK_SECRET` is unset.
    - **The contact address** `hallo@mitda.de` has to reach Resend too. Either keep the mailbox where it is and add a server-side forward of `hallo@mitda.de` to `hallo@reply.mitda.de` (a redirect that keeps the original sender, not a "forward as attachment"), or turn on receiving for `mitda.de` itself and point its MX at Resend (then every `@mitda.de` address arrives here and there is no other mailbox).
 2. Backend env: `RESEND_WEBHOOK_SECRET`, `REPLY_DOMAIN`.
 3. Without both, conversations work in the app and mails go out without a reply address (they say "answer in the app").

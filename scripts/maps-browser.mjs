@@ -194,9 +194,13 @@ export function within(ms, job) {
   return Promise.race([job, late]).finally(() => clearTimeout(timer));
 }
 
-/** One request at a time, a few seconds apart; a browser that broke is started again for the next. */
-function serially(job) {
+/**
+ * One request at a time, a few seconds apart; a browser that broke is started again for the next. `gone`: the caller
+ * stopped waiting, so its turn is skipped: read all the same, a full queue never emptied (2026-12-25).
+ */
+export function serially(job, gone) {
   const next = queue.then(async () => {
+    if (gone?.()) throw new Error('caller gone, skipped');
     if (Date.now() < blockedUntil) throw new Error('bot check (waiting)');
     if (served > 0 && served % RESTART_EVERY === 0) await close();
     served++;
@@ -234,7 +238,7 @@ const go = (b, url) => b.send('Page.navigate', { url });
 const searchUrl = (q, at) => `https://www.google.com/maps/search/${encodeURIComponent(q)}/@${at.lat},${at.lng},13z?hl=de`;
 
 /** The whole result list for a search around a point. */
-export const search = (q, at) =>
+export const search = (q, at, gone) =>
   serially(async (b) => {
     await go(b, searchUrl(q, at));
     const state = await waitFor(b, ['list', 'place', 'none']);
@@ -268,10 +272,10 @@ export const search = (q, at) =>
     });
     if (items.length === 0) throw new Error(`List unreadable: ${listed.length} entries without id or pin`);
     return { items, complete, limited };
-  });
+  }, gone);
 
 /** One place, found by a search for `q`: from a list the entry with Maps id `key`, else the one named `name` nearest `at`. */
-export const place = ({ key, q, name, at }) =>
+export const place = ({ key, q, name, at }, gone) =>
   serially(async (b) => {
     await go(b, `https://www.google.com/maps/search/?api=1&hl=de&query=${encodeURIComponent(q)}`);
     let state = await waitFor(b, ['place', 'list', 'none']);
@@ -285,7 +289,7 @@ export const place = ({ key, q, name, at }) =>
       state = await waitFor(b, ['place']);
     }
     return state === 'place' ? placeHere(b) : null;
-  });
+  }, gone);
 
 /** The panel on the page. `whole`: with the week's hours and the photos, which leaves the page in the photo viewer. */
 async function placeHere(b, whole = true) {
@@ -385,17 +389,18 @@ function serve(port) {
     const u = new URL(req.url ?? '/', 'http://x');
     const q = (k) => u.searchParams.get(k)?.slice(0, 300) || undefined;
     const at = q('lat') && q('lng') ? { lat: Number(q('lat')), lng: Number(q('lng')) } : undefined;
+    const gone = () => res.destroyed;
     const begun = Date.now();
     const took = () => `${Math.round((Date.now() - begun) / 1000)} s`;
     const reply = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     try {
       if (req.method === 'GET' && u.pathname === '/search' && q('q') && at) {
-        const got = await search(q('q'), at);
+        const got = await search(q('q'), at, gone);
         console.log(`maps: search "${q('q')}": ${got.items.length}${got.complete ? '' : got.limited ? ', limited by Google' : ', cut off'}, ${took()}`);
         return reply(200, got);
       }
       if (req.method === 'GET' && u.pathname === '/place' && q('q')) {
-        const got = await place({ key: q('key'), q: q('q'), name: q('name'), at });
+        const got = await place({ key: q('key'), q: q('q'), name: q('name'), at }, gone);
         console.log(`maps: place "${q('name') ?? q('q')}": ${got ? `${got.hours.length} days, ${got.photos.length} photos` : 'not found'}, ${took()}`);
         return reply(200, { place: got });
       }

@@ -26,6 +26,7 @@ export const PAGES = [
   { key: 'ai', group: 'system', path: at('ai'), icon: 'ai', label: 'manage.ai.title', routes: ['ai'] },
   { key: 'audience', group: 'system', path: at('audience'), icon: 'eye', label: 'manage.audience.title', routes: ['audience'] },
   { key: 'jobs', group: 'system', path: at('jobs'), icon: 'refresh', label: 'manage.watch.jobs.title', routes: ['jobs'] },
+  { key: 'mails', group: 'system', path: at('mails'), icon: 'mail', label: 'manage.mails.title', routes: ['mails'] },
   { key: 'flags', group: 'system', path: at('flags'), icon: 'power', label: 'manage.flags.title', routes: ['flags'] },
   { key: 'legal', group: 'system', path: at('legal'), icon: 'terms', label: 'manage.legal.title', routes: ['legal'] },
   { key: 'replies', group: 'system', path: at('replies'), icon: 'feedback', label: 'manage.frame.more.repliesShort', routes: ['replies'] },

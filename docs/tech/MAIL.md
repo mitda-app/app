@@ -29,11 +29,57 @@ Every mail and push is written in the language selected for the account (`users.
 
 ## Where push cannot reach (2026-12-07)
 
-The web has no push, and a phone may refuse it. An account that has an address and **no registered device** gets a mail instead of the push for exactly these: an event of theirs was cancelled, moved or got a new Place; the first vote on their plan and its fixed result; a round request to them as host and the host's answer to them. Same text source as the push (`mail` on the entry in `TEXT`), same switch (a kind switched off in Einstellungen stops its mails too), one mail per push, no unsubscribe link: each says why it came and that it stands in for a notification. An account with a device never gets these mails. Guests have no address and hear nothing; the pages say what is true on each platform (the plans hint, the follow toast).
+The web has no push, and a phone may refuse it. An account that has an address and **no registered device** gets a mail instead of the push for exactly these: an event of theirs was cancelled, moved or got a new Place; the first vote on their plan and its fixed result; a round request to them as host and the host's answer to them. Same text source as the push (`mail` on the entry in `TEXT`), same switch (a kind switched off in Einstellungen stops its mails too), one mail per push. Each says why it came and that it stands in for a notification, and can be [unsubscribed from](#unsubscribing). An account with a device never gets these mails. Guests have no address and hear nothing; the pages say what is true on each platform (the plans hint, the follow toast).
 
 ## The daily limit
 
-The sender allows 100 mails a day for everything. Every outgoing mail is counted per UTC day (`rateLimits` key `mailOut:<date>`, `email.out`; the sign-in mail counts itself in `email.send`). A mail that only stands in for a push (`mailTo` `standIn`: the mails above, a venue's activity notice, the receipt for a mail to us) or that anyone can trigger from a public form (the waitlist, whose form then says to try later, and the receipts of the partner forms) is dropped once **60** went out that day (`MAIL_DAY` − `MAIL_KEPT` in `convex/lib/send.ts`), so the last 40 stay for sign-in codes and the mails someone waits for (a report's receipt and decision, our written answers, a venue's invite). Those are counted and never stopped by us. A dropped mail is logged without its subject, and the admins get one alert that day's share is used (`mailBudget`, `convex/lib/alerts.ts`). Not checked: whether the sender's own day is the UTC day.
+The sender allows 100 mails a day for everything. Its day is the UTC day, and mail that comes in counts too ([its docs](https://resend.com/docs/knowledge-base/account-quotas-and-limits), read 2026-12-26). Every mail is counted per UTC day (`rateLimits` key `mailOut:<date>`: `email.out`, the sign-in mail in `email.send`, mail in in `inbound.accept`). A mail that only stands in for a push (`mailTo` `standIn`: the mails above, a venue's activity notice, the receipt for a mail to us) or that anyone can trigger from a public form (the waitlist, whose form then says to try later, and the receipts of the partner forms) is dropped once **60** went out that day (`MAIL_DAY` − `MAIL_KEPT` in `convex/lib/send.ts`), so the last 40 stay for sign-in codes and the mails someone waits for (a report's receipt and decision, our written answers, a venue's invite). Those are counted and never stopped by us. A dropped mail is logged without its subject, and the admins get one alert that day's share is used (`mailBudget`, `convex/lib/alerts.ts`).
+
+## What became of a mail
+
+Since 1.118.0 every mail has a row in `mails` (`convex/mails.ts`; states and rules in `convex/lib/mailState.ts`, tested; the whole way in `convex/mails.test.ts`): what it was for, to whom, its state, the sender's reason. **Never its subject or text** (names, sign-in codes); the one exception is the outbox below. Gone after 30 days (`retention.ts`) and with the account; "Meine Daten" lists them.
+
+- **Every sender names its kind**: the second argument of `mailTo`. A new kind needs its line in `MAIL_KINDS` and `manage.mails.kind`.
+- **The webhook** (`/resend/inbound`, the same one as for mail in) needs the events `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, `email.suppressed`. Opens and clicks are not asked for: that would be tracking. A mail carries its row's id as a tag, which comes back with every event, so an event that is faster than our own note still finds its row.
+- **States only move up** (`moves`): events come late, twice and out of order. A bounce can follow a delivery.
+- **"Braucht dich"** (`needsLook`): not sent, failed, blocked, came back, spam. Not a bounce at an address somebody typed into a form (sign-in, waitlist, receipt): a typo of theirs, listed but quiet. "Erledigt" takes a mail off; it stays in the list.
+- **Where it shows**: Mehr → Mails (`/manage/admin/mails`), one line on Heute, one push an hour at most every six hours (`mailTrouble`), under our message in a conversation, and on the person.
+- **Nothing comes back** (`silent`): of the last 20 mails older than an hour, three or more were taken and none has any news. Then the webhook is missing or wrong, and the page and Heute say so.
+- **Retries** carry an `Idempotency-Key` (the row's id), so a try that timed out and went through anyway is not sent twice. A used-up quota is not retried.
+- **Lost on the way**: an action the backend's restart cuts off never runs again. A mail still `queued` after 15 minutes becomes `failed` ("interrupted") in the hourly check. It is not sent again by itself; an admin can.
+
+### Mending it (1.119.0)
+
+- **Outbox** (`mailOutbox`): every mail but the sign-in code waits here until the sender takes it, and is gone that moment (also after "Erledigt", and after 30 days). So one that failed, was dropped or got lost can be sent again.
+- **"Nochmal senden"** (`mails.again`): from the outbox, else from the sender's own copy (kept there 30 days). A blocked address, and one a mail came back from, is unblocked first: the sender blocks after every hard bounce. Not for sign-in and waitlist links (run out), nor for changed terms the sender already had (a copy would not start their 30 days). The second try is a mail of its own.
+- **"Adresse freigeben"** (`mails.free`) for a blocked sign-in. Somebody who reported us as spam stays blocked, except when they are waiting for a sign-in code. Both calls need an API key with **full access**; a sending-only key answers "mail key".
+- **Settled by itself**: a later mail to the same address arrives, so "came back" and "blocked" from before are done (`settledByArrival`). A mail that never went out stays open, because its content is still missing.
+- **Sign-in codes alarm at once** (`locksOut`): failed or blocked, one push an hour. The person sees it too: `email.codeLost` answers while the code is alive, and the page that waits for the code says what happened.
+- **"Meintest du lena@gmail.com?"** (`src/utils/mail-typo.ts`, `MailTypo`) in the public forms: sign-in, the vote page, the waitlist, /claim and the lead forms. Asked once, sending again keeps what was typed.
+
+## Unsubscribing
+
+Owner, 2026-12-26 (before, these mails had no link). Two groups (`convex/lib/mailOff.ts`): `push`, the mails in place of a push, and `notice`, what is new at one's Place. The link in the mail opens `/mail-off`, which asks first (mail programs open links to check them); the mail program's own button posts to `/mail-off` on the backend's HTTP address (`List-Unsubscribe`, RFC 8058). The link is a keyed hash of account and group, nothing is stored per mail. The same switches are in Konto → Mitteilungen → "Per Mail" (web: Konto → Mails).
+
+**Always sent, without a link**: sign-in, answers and messages, receipts, decisions, changed terms, and the notices that refuse or hide something or let someone in (`MUST`): businesses must be told the reasons.
+
+## DMARC
+
+Without it anyone can send mails as `@mitda.de`. Providers report daily who did, to `dmarc@mitda.de`, which already arrives at our sender: `inbound.accept` hands those mails to `convex/dmarcNode.ts`, which keeps numbers only (`dmarcReports`, 90 days). Zahlen → Mails shows the share that is really ours, who failed, and when the next step is due (`standing`: 14 days under the current rule, at least 20 mails, 98 % ours). Anyone can write to that address, so a report is shown and never acted on: the DNS is changed by hand. Each report counts toward the daily limit.
+
+At `_dmarc.mitda.de` (TXT), one step at a time:
+
+1. `v=DMARC1; p=none; rua=mailto:dmarc@mitda.de` (2026-12-26 it said `p=none` with no address, so nobody collected anything)
+2. when Zahlen says so: `v=DMARC1; p=quarantine; rua=mailto:dmarc@mitda.de`
+3. later the same with `p=reject`
+
+It covers the subdomains too.
+
+## Akquise's own sender
+
+First mails to a Place that does not know us get reported as spam most. With `OUTREACH_FROM` set (`Felix von mitda <felix@hey.mitda.de>`), every mail in a conversation with an address from Akquise goes out from there (`threads.fanOut`), until the conversation belongs to a Place's account. Answers go to the conversation's reply address, or to hallo@ without a `REPLY_DOMAIN`. Empty: everything from the usual sender.
+
+Setup: at the sender add the domain `hey.mitda.de` (three are free) and its DNS records, wait until it is verified, then set the variable. Set earlier, every such mail fails with 403.
 
 ## One shape
 
@@ -95,7 +141,7 @@ Ready: `public/bimi.svg`, the app icon as SVG Tiny PS (the profile BIMI requires
 To turn it on (DNS, at launch; checklist in [LAUNCH.md](../LAUNCH.md)):
 
 1. SPF and DKIM for Resend on the sending domain (already needed for sending).
-2. DMARC at enforcement: `_dmarc.mitda.de TXT "v=DMARC1; p=quarantine; pct=100; rua=mailto:hallo@mitda.de"` (start with `p=none` for two weeks and read the reports first).
+2. DMARC at enforcement (`p=quarantine` or `reject`), in the steps under [DMARC](#dmarc).
 3. `default._bimi.mitda.de TXT "v=BIMI1; l=https://mitda.de/bimi.svg;"` (add `a=<certificate URL>` once there is a CMC or VMC).
 4. Check with a BIMI validator, e.g. bimigroup.org.
 

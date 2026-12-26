@@ -41,6 +41,8 @@ export type Mail = {
   appendix?: { title: string; text: string };
   /** Why this mail came, and what to do if it shouldn't have. */
   footer: string;
+  /** The page that unsubscribes from mails of this kind (lib/mailOff.ts), linked after the footer. */
+  off?: string;
   /** A personal answer as a plain letter (`plainOf`): no poster or button, links in the text, then the signature. */
   plain?: boolean;
   /** Plain only: "Viele Grüße\nFelix von mitda". */
@@ -148,6 +150,7 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
   if (m.plain) return plainOf(m, site);
   const en = m.lang === 'en';
   const LEGAL = legalOf(m);
+  const offLabel = en ? 'Unsubscribe from these mails' : 'Diese Mails abbestellen';
   const claim = en ? 'Are you mitda?' : m.formal ? 'Sind Sie mitda?' : 'Bist du mitda?';
   const ask = en ? 'Questions? Just reply to this mail or write to' : m.formal ? 'Fragen? Antworten Sie einfach auf diese Mail oder schreiben Sie an' : 'Fragen? Antworte einfach auf diese Mail oder schreib an';
   const open = en ? 'Button not working? Open' : `Button klappt nicht? ${m.formal ? 'Öffnen Sie' : 'Öffne'}`;
@@ -213,7 +216,7 @@ ${styles(site)}</head>
 </table>
 ${appendix}<table role="presentation" class="foot" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
 <p class="t" style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">${claim}</p>
-${p(esc(m.footer), 12, C.muted)}
+${p(`${esc(m.footer)}${m.off ? ` ${a(offLabel, m.off, C.muted)}` : ''}`, 12, C.muted)}
 <div class="line" style="height:1px;line-height:1px;font-size:1px;background:${C.line};margin:4px 0 16px">&nbsp;</div>
 ${p(`${ask} ${a(CONTACT, `mailto:${CONTACT}`, C.muted)}.`, 12, C.muted, 8)}
 ${p(legal, 12, C.muted, 16)}
@@ -230,7 +233,7 @@ ${p(SOCIALS.map((s) => `<a href="${s.url}" style="text-decoration:none"><img src
     ...(m.code ? [m.codeLabel ? `${m.codeLabel} ${m.code}` : m.code] : []),
     ...(m.after ?? []).map((f) => (typeof f === 'string' ? f : `${f.text} ${f.link.url}`)),
     ...(m.appendix ? [m.appendix.title, m.appendix.text.replace(/^## /gm, '')] : []),
-    `--\n${claim}\n\n${m.footer}\n${ask} ${CONTACT}.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}\n${SOCIALS.map((s) => `${s.name}: ${s.url}`).join('\n')}`,
+    `--\n${claim}\n\n${m.footer}${m.off ? `\n${offLabel}: ${m.off}` : ''}\n${ask} ${CONTACT}.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}\n${SOCIALS.map((s) => `${s.name}: ${s.url}`).join('\n')}`,
   ].join('\n\n');
   return { html, text };
 }

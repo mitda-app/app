@@ -4,6 +4,7 @@ import type { Id } from '../_generated/dataModel';
 import type { ActionCtx, MutationCtx } from '../_generated/server';
 import { env } from './env';
 import { render, type Mail } from './mail';
+import type { MailKind } from './mailState';
 import { isNativeToken, nativeRequest, type NativeRequest, type PushMessage } from './pushWire';
 
 export { isExpoToken, isPushToken } from './pushWire';
@@ -56,7 +57,7 @@ async function expoSend(messages: readonly PushMessage[]): Promise<string[]> {
   return dead;
 }
 
-/** What the sender allows in a day, shared by every mail (docs/tech/MAIL.md "The daily limit"). */
+/** What the sender allows in a UTC day, shared by every mail out and in (docs/tech/MAIL.md "The daily limit"). */
 export const MAIL_DAY = 100;
 /** Kept free for the mails someone waits for (the sign-in code first): a mail that only stands in for a push stops once MAIL_DAY - MAIL_KEPT went out. */
 export const MAIL_KEPT = 40;
@@ -72,23 +73,29 @@ export async function mailShareLeft(ctx: MutationCtx) {
 /**
  * One branded mail, delivered after the mutation commits (counted by email.out, retried by email.deliver). No key set
  * (dev): nothing is sent. `standIn`: the mail only stands in for a push (a venue's activity, a moved event, a first
- * vote): it is dropped once the day's share for such mails is used, so sign-in codes never starve.
+ * vote): it is dropped once the day's share for such mails is used, so sign-in codes never starve. `kind`: what the
+ * admin page "Mails" calls it; `messageId`: our message it carries, whose conversation shows whether it arrived. `off`: the reader's proof for the
+ * unsubscribe link (lib/mailOff.ts). `from`: another sender than the usual one.
  */
 export async function mailTo(
   ctx: Pick<MutationCtx, 'scheduler'>,
+  kind: MailKind,
   to: string,
   subject: string,
   mail: Mail,
   backoffMs = 2000,
-  { standIn, ...extra }: { replyTo?: string; headers?: Record<string, string>; standIn?: boolean; termsNotice?: { who: Id<'organizers'> | Id<'users'>; version: string } } = {},
+  { standIn, off, from, ...extra }: { from?: string; off?: string; replyTo?: string; headers?: Record<string, string>; standIn?: boolean; messageId?: Id<'messages'>; termsNotice?: { who: Id<'organizers'> | Id<'users'>; version: string } } = {},
 ) {
   if (!env.RESEND_API_KEY) return;
   await ctx.scheduler.runAfter(0, internal.email.out, {
-    from: env.AUTH_EMAIL_FROM,
+    kind,
+    from: from ?? env.AUTH_EMAIL_FROM,
     to: [to],
     subject,
-    ...render(mail),
+    ...render(off ? { ...mail, off: `${env.SITE_URL}/mail-off?t=${off}` } : mail),
     ...extra,
+    // The mail program's own "unsubscribe" button (RFC 8058): it posts to us, no page in between.
+    ...(off && { headers: { ...extra.headers, 'List-Unsubscribe': `<${env.CONVEX_SITE_URL}/mail-off?t=${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }),
     attempt: 0,
     maxAttempts: 3,
     backoffMs,

@@ -39,7 +39,7 @@ export type Rel = Thing & { title: string; image?: string | null; categories?: r
 const x = (key: string, options?: Record<string, unknown>) => t(`manage.thing.${key}`, options);
 
 export const KIND_ICON: Record<RelKind, keyof typeof icons> = {
-  event: 'calendar', place: 'place', venue: 'store', deal: 'deal', series: 'repeat', source: 'language', user: 'person', guide: 'list', drop: 'drop', link: 'link', campaign: 'catBar', thread: 'replies', job: 'refresh', flag: 'power',
+  event: 'calendar', place: 'place', venue: 'store', deal: 'deal', series: 'repeat', source: 'language', user: 'person', guide: 'list', drop: 'drop', link: 'link', campaign: 'catBar', thread: 'replies', job: 'refresh', flag: 'power', mail: 'mail',
   announcement: 'bell', legal: 'terms', miss: 'empty', log: 'history',
 };
 export const kindName = (kind: RelKind) => x(`kind.${kind}`);

@@ -1015,7 +1015,7 @@ export const mailSignInHelp = mutation({
     const email = await mailOf(ctx, userId);
     if (!email) throw new ConvexError('no email');
     const { subject, mail } = signInHelpMail(await waysOf(ctx, userId), `${env.SITE_URL}/welcome`, langOf(target.lang));
-    await mailTo(ctx, email, subject, mail);
+    await mailTo(ctx, 'help', email, subject, mail);
     await audit(ctx, { user }, 'admin.user.help', { target: userId });
   },
 });

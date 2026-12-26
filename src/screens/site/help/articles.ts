@@ -350,12 +350,12 @@ export const HELP: readonly HelpArticle[] = [
     de: {
       title: 'Wie schalte ich Mitteilungen an oder aus?',
       short: 'In der App unter „Konto“, „Mitteilungen“. Jede Art hat ihren eigenen Schalter.',
-      notes: ['Kommt nichts an: Bist du angemeldet, ist die Art eingeschaltet, und erlaubt dein Handy Mitteilungen von mitda? Fehlt die Erlaubnis, steht dort *Am Handy erlauben*.', 'Der *Wochenend-Drop* ist aus, bis du ihn einschaltest. Er kommt donnerstags und bringt unsere Tipps fürs Wochenende.', 'Im Browser gibt es keine Mitteilungen. Hast du die App nicht, schicken wir das Wichtigste zu deinen Plänen per Mail.'],
+      notes: ['Kommt nichts an: Bist du angemeldet, ist die Art eingeschaltet, und erlaubt dein Handy Mitteilungen von mitda? Fehlt die Erlaubnis, steht dort *Am Handy erlauben*.', 'Der *Wochenend-Drop* ist aus, bis du ihn einschaltest. Er kommt donnerstags und bringt unsere Tipps fürs Wochenende.', 'Im Browser gibt es keine Mitteilungen. Hast du die App nicht, schicken wir das Wichtigste zu deinen Plänen per Mail. Abbestellen kannst du sie über den Link in der Mail oder unter „Konto“, „Mails“.'],
     },
     en: {
       title: 'How do I turn notifications on or off?',
       short: 'In the app under “Account”, “Notifications”. Each kind has its own switch.',
-      notes: ['Nothing arrives: are you signed in, is the kind switched on, and does your phone allow notifications from mitda? If not, it says *Allow on your phone* there.', 'The *Weekend Drop* is off until you switch it on. It comes on Thursdays with our tips for the weekend.', 'There are no notifications in the browser. If you don’t have the app, we email you the essentials about your plans.'],
+      notes: ['Nothing arrives: are you signed in, is the kind switched on, and does your phone allow notifications from mitda? If not, it says *Allow on your phone* there.', 'The *Weekend Drop* is off until you switch it on. It comes on Thursdays with our tips for the weekend.', 'There are no notifications in the browser. If you don’t have the app, we email you the essentials about your plans. You can unsubscribe through the link in the mail or under “Account”, “Mails”.'],
     },
   },
   {

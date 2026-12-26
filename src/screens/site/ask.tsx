@@ -9,6 +9,7 @@ import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated'
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { MailTypo, useMailTypo } from '@/components/mail-typo';
 import { Resize, Swap } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { OnSoft, ThemedText } from '@/components/themed-text';
@@ -74,6 +75,11 @@ export function Ask({ flow, steps, start, fields, onPick, onField, send }: { flo
   // What the page knows holds until it is answered here.
   const answers = { ...start, ...picked };
   const form: Record<string, string> = { ...fields, ...typed };
+  const type = (id: string, value: string) => {
+    setTyped((s) => ({ ...s, [id]: value }));
+    onField?.(id, value);
+  };
+  const typo = useMailTypo(form.email ?? '', (v) => type('email', v));
   const step = steps[at];
   const has = answers[step.id] ?? [];
   const last = at === steps.length - 1;
@@ -101,6 +107,7 @@ export function Ask({ flow, steps, start, fields, onPick, onField, send }: { flo
       setShown(true);
       return haptic.error();
     }
+    if ('fields' in step && step.fields.some((x) => x.id === 'email') && typo.held()) return;
     haptic.tap();
     if (!last) return go(at + 1);
     const lines = note(steps, answers, form, { question: (id) => f(`${id}.q`), option: (id, o) => f(`${id}.${o}`), field: (id) => a(`fields.${id}`) });
@@ -156,10 +163,7 @@ export function Ask({ flow, steps, start, fields, onPick, onField, send }: { flo
                             tone="card"
                             label={a(`fields.${x.id}`)}
                             value={form[x.id] ?? ''}
-                            onChangeText={(v) => {
-                              setTyped((s) => ({ ...s, [x.id]: v }));
-                              onField?.(x.id, v);
-                            }}
+                            onChangeText={(v) => type(x.id, v)}
                             placeholder={a(`hints.${x.id}`, { defaultValue: '' })}
                             aria-invalid={wrong}
                             autoFocus={at > 0 && i === 0}
@@ -168,6 +172,7 @@ export function Ask({ flow, steps, start, fields, onPick, onField, send }: { flo
                             onSubmitEditing={forward}
                             {...INPUTS[x.id]}
                           />
+                          {x.id === 'email' ? <MailTypo typo={typo} color={onSoft.label as string} /> : null}
                           {wrong ? <StatusLine text={x.id === 'email' ? t('site.venues.start.errors.email') : a('need')} error /> : null}
                         </View>
                       );

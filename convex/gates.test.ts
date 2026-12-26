@@ -16,7 +16,7 @@ const OPEN = new Set(
   homeReminders.stop homeReminders.attachLiveActivity homeReminders.get learn.current legal.page legal.newest
   links.forItem links.feed live.deals map.places map.place outreach.page places.count recap.partners requests.lookup requests.listing scans.resolve search.find
   search.ideas seo.sitemap surprise.horizon waitlist.confirm weather.tonight weather.day
-  cinema.after campaigns.report`.split(/\s+/),
+  cinema.after campaigns.report email.codeLost mails.offState mails.setOff`.split(/\s+/),
 );
 
 type Fn = { id: string; name: string; kind?: string; body: string; imported: Map<string, string> };

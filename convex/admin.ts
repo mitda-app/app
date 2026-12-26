@@ -462,7 +462,7 @@ export const approveRequest = mutation({
       const url = `${env.SITE_URL}/invite/${token}`;
       // No account yet: German (lib/mail.ts).
       const welcome = requestApprovedMail(request.venueName, url, 'de', !placeId);
-      await mailTo(ctx, inviteTo, welcome.subject, welcome.mail);
+      await mailTo(ctx, 'request', inviteTo, welcome.subject, welcome.mail);
     }
     return { organizerId, placeId, published };
   },
@@ -504,7 +504,7 @@ export const rejectRequest = mutation({
         id: requestId,
       });
       const sorry = requestRejectedMail(request.venueName, rejectReason, 'de');
-      await mailTo(ctx, request.email, sorry.subject, sorry.mail);
+      await mailTo(ctx, 'request', request.email, sorry.subject, sorry.mail);
     }
   },
 });

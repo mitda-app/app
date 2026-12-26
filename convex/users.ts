@@ -25,6 +25,7 @@ import { forget } from './moderation';
 import { removeUserReports } from './reports';
 import { removeUserCrew } from './crew';
 import { removeUserRounds } from './rounds';
+import { removeMailsTo, switchMail } from './mails';
 import { removeUserVisits } from './visits';
 
 const vMethod = v.object({ name: v.string(), profile: v.any() });
@@ -179,6 +180,8 @@ export const updateProfile = mutation({
     crewVisible: v.optional(v.boolean()), // docs/tech/SOCIAL.md: off = the crew sees none of my saves and votes
     // Einstellungen → Mitteilungen: one of the kinds that are on until switched off (lib/notify.ts). The Drop stays `dropOptIn`.
     push: v.optional(v.object({ kind: v.union(v.literal('plans'), v.literal('places'), v.literal('morning'), v.literal('news')), on: v.boolean() })),
+    // Einstellungen → Mitteilungen → "Per Mail" (lib/mailOff.ts).
+    mail: v.optional(v.object({ kind: v.union(v.literal('push'), v.literal('notice')), on: v.boolean() })),
     // What the app shows on this device, sent at sign-in and when it changes: pushes and mails follow the language, the Drop's push the region.
     lang: v.optional(v.union(v.literal('de'), v.literal('en'))),
     citySlug: v.optional(v.string()),
@@ -213,6 +216,7 @@ export const updateProfile = mutation({
       ...(birth && !locked ? { birthLocked: birth } : {}),
       ...(args.done ? { setupDoneAt: Date.now() } : {}),
     });
+    if (args.mail) await switchMail(ctx, userId, args.mail.kind, !args.mail.on);
     // Picked (again) as an interest: no longer turned down ("Weniger davon", convex/less.ts).
     const less = args.interests && !args.allInterests ? user.less : undefined;
     if (less?.categories.some((c) => args.interests!.includes(c))) {
@@ -408,6 +412,12 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
       .first();
     if (thread && !thread.organizerId) threads.push(thread._id);
   }
+  // Its addresses are known only until the identities go.
+  const [own, ways] = await Promise.all([
+    ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId }),
+    ctx.db.query('signIns').withIndex('by_user', (q) => q.eq('userId', userId)).take(20),
+  ]);
+  await removeMailsTo(ctx, [...own.map((m) => m.email), ...ways.flatMap((w) => (w.email ? [w.email] : []))]);
   const more = await clearUser(ctx, userId, threads);
   await forgetIdentities(ctx, userId);
   await ctx.db.delete(userId);

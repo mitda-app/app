@@ -2,12 +2,16 @@ import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
 import { richBlocks } from './lib/mailHtml';
-
+import { MAIL_KINDS, MAIL_STATES } from './lib/mailState';
 import { homeAnswerV } from './lib/reminder';
 import { hintV, ratingV } from './lib/visits';
 
 // See docs/tech/DATA_MODEL.md. Times are epoch ms (UTC); render in the city's timezone.
 export const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
+export const vMailKind = v.union(...MAIL_KINDS.map((k) => v.literal(k)));
+export const vMailState = v.union(...MAIL_STATES.map((s) => v.literal(s)));
+/** One provider's report on a day of mails in our name (convex/lib/dmarc.ts). */
+export const dmarcReport = { org: v.string(), reportId: v.string(), domain: v.string(), policy: v.string(), from: v.number(), to: v.number(), sources: v.array(v.object({ ip: v.string(), count: v.number(), ok: v.boolean() })) };
 // Editorial quality (docs/tech/RANKING.md). Unset = 'normal' on places, "like its place" on events. Admins only.
 export const tier = v.optional(v.union(v.literal('highlight'), v.literal('normal'), v.literal('listed')));
 // Venue dashboard (docs/tech/MANAGE.md). 'pending' = waits for admin review, 'rejected' = admin said no.
@@ -667,6 +671,7 @@ export default defineSchema({
     interests: v.optional(v.array(v.string())), // category keys
     allInterests: v.optional(v.boolean()), // "Mich holt alles raus": every category, also ones added later (interests is then empty)
     dropOptIn: v.optional(v.boolean()), // wants the Wochenend-Drop push
+    mailOff: v.optional(v.array(v.union(v.literal('push'), v.literal('notice')))), // mails unsubscribed from (lib/mailOff.ts); unset = none
     pushOff: v.optional(v.array(v.string())), // the other kinds switched off in Einstellungen: 'plans' | 'places' | 'morning' (lib/notify.ts); unset = all on
     lang: v.optional(v.union(v.literal('de'), v.literal('en'))), // the language the app shows on this account's devices; pushes and mails are written in it. Unset = German
     cityId: v.optional(v.id('cities')), // the region the app shows: whose Wochenend-Drop is pushed. Unset = the first region
@@ -1579,6 +1584,31 @@ export default defineSchema({
   })
     .index('by_email', ['emailId'])
     .index('by_status', ['status']),
+
+  // What became of a mail we sent (convex/mails.ts, docs/tech/MAIL.md "What became of a mail"); gone after 30 days
+  // (convex/retention.ts). `to` in lower case. `mailId`: the sender's. `open`: an admin should look and has not.
+  mails: defineTable({
+    kind: vMailKind,
+    to: v.string(),
+    state: vMailState,
+    stateAt: v.number(),
+    mailId: v.optional(v.string()),
+    messageId: v.optional(v.id('messages')), // our message in a conversation that it carried
+    reason: v.optional(v.string()), // in the sender's words
+    soft: v.optional(v.literal(true)), // a bounce that may pass (a full mailbox)
+    open: v.optional(v.literal(true)),
+    fixed: v.optional(v.union(v.literal('again'), v.literal('free'))), // an admin sent it once more, or had its address unblocked
+  })
+    .index('by_open', ['open', 'stateAt'])
+    .index('by_state', ['state'])
+    .index('by_to', ['to'])
+    .index('by_message', ['messageId']),
+  // Mails the sender has not taken yet, so one that fails can be sent again: gone the moment it is taken or looked at,
+  // after 30 days at the latest. `args`: those of `email.out`. Never a sign-in code.
+  mailOutbox: defineTable({ mail: v.id('mails'), args: v.any() }).index('by_mail', ['mail']),
+  dmarcReports: defineTable(dmarcReport)
+    .index('by_report', ['reportId', 'org'])
+    .index('by_to', ['to']),
 
   // An admin's canned texts. `return`: reasons for "Zurückgeben"; `message`: anything else. Placeholders {venue}, {title}.
   savedReplies: defineTable({ title: v.string(), body: v.string(), kind: v.union(v.literal('return'), v.literal('message')) }),

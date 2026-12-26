@@ -147,7 +147,7 @@ export const apply = mutation({
     await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields });
     // Signed in: the account's language. Else German (the form's address has no account).
     const receipt = requestReceivedMail(hasLink(fields.venueName) ? '' : fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
-    await mailTo(ctx, email, receipt.subject, receipt.mail, 2000, { standIn: true });
+    await mailTo(ctx, 'request', email, receipt.subject, receipt.mail, 2000, { standIn: true });
     return 'sent';
   },
 });
@@ -405,7 +405,7 @@ async function lead(ctx: MutationCtx, cityId: Id<'cities'>, email: string, { nam
   const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId, status: 'pending', contactName: name, contact: phone ? `${email} · ${phone}` : email });
   // Not `named`: the stored name is only the address's first half, so the mail names nothing.
   const receipt = requestReceivedMail(named && !hasLink(fields.venueName) ? fields.venueName : '', env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
-  await mailTo(ctx, email, receipt.subject, receipt.mail, 2000, { standIn: true });
+  await mailTo(ctx, 'request', email, receipt.subject, receipt.mail, 2000, { standIn: true });
   return id;
 }
 

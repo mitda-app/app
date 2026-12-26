@@ -1,12 +1,13 @@
 import { httpRouter } from 'convex/server';
 import { ConvexError } from 'convex/values';
 
-import { internal } from './_generated/api';
+import { api, internal } from './_generated/api';
 import { httpAction, type ActionCtx } from './_generated/server';
 import { appReturnUrl } from './lib/authReturn';
 import { env } from './lib/env';
 import { isExperimentStep } from './lib/flags';
 import { outcomeOf, SHOWN_MAX } from './lib/learn';
+import { readEvent } from './lib/mailState';
 import { FUNNEL_STEPS } from './lib/plan';
 import { clientIp, saltedHash } from './lib/rateLimit';
 import { verifySvix } from './lib/reply';
@@ -199,7 +200,7 @@ postRoute('/hit', async (ctx, body, req) => {
 });
 
 /**
- * Resend "Receiving" webhook (docs/tech/ADMIN.md "Mail in"): Svix signature over the raw body, so its own route, no CORS.
+ * The sender's one webhook: mail that came in (docs/tech/ADMIN.md "Mail in") and what became of ours (docs/tech/MAIL.md). Svix signature over the raw body, so its own route, no CORS.
  * Answers fast; the body is fetched and filed by inbound.fetch. 503 without a secret (fail closed), 400 for a bad signature.
  */
 http.route({
@@ -217,6 +218,9 @@ http.route({
     } catch {
       return new Response('bad json', { status: 400 });
     }
+    // What became of a mail of ours (convex/mails.ts).
+    const news = readEvent(event ?? {});
+    if (news) await ctx.runMutation(internal.mails.event, news);
     // One of ours came back: only the mail about changed terms has to know (convex/legal.ts).
     if (['email.bounced', 'email.failed', 'email.suppressed'].includes(String(event?.type)) && typeof event.data?.email_id === 'string') await ctx.runMutation(internal.legal.bounced, { mailId: event.data.email_id, to: Array.isArray(event.data.to) ? event.data.to.filter((x): x is string => typeof x === 'string').slice(0, 5) : [] });
     if (event?.type !== 'email.received') return new Response(null, { status: 200 });
@@ -229,6 +233,18 @@ http.route({
     return new Response(null, { status: 200 });
   }),
 });
+
+/** The unsubscribe button of a mail program (RFC 8058): a POST, without a page or a sign-in. Opened as a link, it leads to the page that asks. */
+const offTokenOf = (req: Request) => new URL(req.url).searchParams.get('t') ?? '';
+http.route({
+  path: '/mail-off',
+  method: 'POST',
+  handler: httpAction(async (ctx, req) => {
+    await ctx.runMutation(api.mails.setOff, { token: offTokenOf(req), off: true });
+    return new Response(null, { status: 200 });
+  }),
+});
+http.route({ path: '/mail-off', method: 'GET', handler: httpAction(async (_, req) => Response.redirect(`${env.SITE_URL}/mail-off?t=${encodeURIComponent(offTokenOf(req))}`, 302)) });
 
 /** For an uptime monitor (docs/tech/ERRORS.md "Jobs"): 200 while the backend answers and its jobs run, else 503. Says no more than that. */
 http.route({

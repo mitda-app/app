@@ -17,6 +17,7 @@ import { tryHit } from './lib/rateLimit';
 import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
 import { post, threadFor } from './lib/thread';
 import { mailTo } from './lib/send';
+import { countMail } from './email';
 import { DAY, HOUR } from './lib/time';
 import { claimKey, clearClaim } from './lib/inbox';
 
@@ -33,6 +34,9 @@ export const accept = internalMutation({
       .withIndex('by_email', (q) => q.eq('emailId', args.emailId))
       .first();
     if (seen) return;
+    await countMail(ctx, false); // the sender's daily limit counts what comes in too
+    // A provider's report about mails in our name (docs/tech/MAIL.md "DMARC"): numbers for Zahlen, no conversation. Told twice, it is kept once.
+    if (args.to.some((to) => /^dmarc@/i.test(addressOf(to)))) return void (await ctx.scheduler.runAfter(0, internal.dmarcNode.read, { emailId: args.emailId }));
     const id = await ctx.db.insert('inboundMail', { ...args, status: 'new' });
     await ctx.scheduler.runAfter(0, internal.inbound.fetch, { id, attempt: 0 });
   },
@@ -187,7 +191,7 @@ export const file = internalMutation({
         const replyTo = env.REPLY_DOMAIN ? `t-${own.token}@${env.REPLY_DOMAIN}` : undefined;
         // In the language they wrote in (lib/mail.ts `guessLang`): the one mail to an address without an account that is not German by rule.
         const receipt = receivedMail(guessLang(body));
-        await mailTo(ctx, email, receipt.subject, receipt.mail, 2000, { replyTo, headers: { 'Auto-Submitted': 'auto-replied' }, standIn: true });
+        await mailTo(ctx, 'receipt', email, receipt.subject, receipt.mail, 2000, { replyTo, headers: { 'Auto-Submitted': 'auto-replied' }, standIn: true });
       }
       return posted;
     }

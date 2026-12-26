@@ -7,6 +7,7 @@ import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle,
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Id } from '@convex/_generated/dataModel';
+import { isTrouble, type MailState } from '@convex/lib/mailState';
 import { BODY_MAX } from '@convex/lib/reply';
 import { CITY_TZ } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
@@ -42,6 +43,8 @@ export type Msg = {
   author?: string;
   raw?: string;
   sender?: string;
+  /** Admins, our own words: what became of the mail that carried them (convex/mails.ts). */
+  mail?: { id: string; state: MailState };
   subject?: string;
   rich?: Rich;
   choices?: string[];
@@ -402,6 +405,7 @@ function Run({ run, viewer, name, now, org, wide, last, seen }: { run: Msg[]; vi
   // The run reads as one block: where two of its pieces meet, the corners on the sender's side are tight.
   const tight = (top: boolean, bottom: boolean): Record<string, number> => ({ ...(top && { [`borderTop${corner}Radius`]: radius.sm }), ...(bottom && { [`borderBottom${corner}Radius`]: radius.sm }) });
   // Name and time stand over and under the bubbles, clear of the picture beside them.
+  const lost = run.find((m) => m.mail && isTrouble(m.mail.state))?.mail;
   const edge = [{ paddingHorizontal: space.md }, mine ? null : { marginLeft: avatar.size.md + space.sm }];
   return (
     <View style={{ alignItems: align, gap: space.xs }}>
@@ -457,8 +461,9 @@ function Run({ run, viewer, name, now, org, wide, last, seen }: { run: Msg[]; vi
         </View>
       </View>
       <ThemedText variant="caption" tone="secondaryLabel" style={edge}>
-        {mine && last && seen ? t('manage.threads.seenAt', { time: when(at, now) }) : when(at, now)}
+        {mine && last && seen ? t('manage.threads.seenAt', { time: when(at, now) }) : run.at(-1)!.mail?.state === 'delivered' ? t('manage.threads.mailThere', { time: when(at, now) }) : when(at, now)}
       </ThemedText>
+      {lost ? <Button variant="plain" icon="warning" label={t('manage.threads.mailLost')} href={`/manage/admin/mails?id=${lost.id}` as Href} /> : null}
     </View>
   );
 }

@@ -35,6 +35,7 @@ export const env = {
   // Mail replies into conversations (docs/tech/ADMIN.md): no secret = /resend/inbound answers 503; no domain = no reply_to.
   RESEND_WEBHOOK_SECRET: read('RESEND_WEBHOOK_SECRET'),
   REPLY_DOMAIN: read('REPLY_DOMAIN').toLowerCase(),
+  OUTREACH_FROM: read('OUTREACH_FROM'), // sender of Akquise's mails, on a subdomain of its own (docs/tech/MAIL.md "Akquise's own sender"); empty = AUTH_EMAIL_FROM
   // Backend errors to GlitchTip (convex/serverErrors.ts, docs/tech/ERRORS.md); either missing = none are sent.
   SENTRY_DSN: read('SENTRY_DSN'), // the project's DSN, as in the app
   CONVEX_LOG_KEY: read('CONVEX_LOG_KEY'), // the backend's admin key: its function log answers to nothing less

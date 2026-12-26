@@ -22,6 +22,7 @@ import { queryClock } from '@/utils/clock';
 import { formatDay, formatDayMonth } from '@/utils/format';
 
 import { Block, Columns, ListSkeleton, PageSkeleton } from '../page';
+import { MailNumbers } from './mail-numbers';
 import { AdminScreen, Thumb, ThumbIcon, useWide } from './panes';
 
 type Overview = FunctionReturnType<typeof api.adminContent.overview>;
@@ -260,7 +261,7 @@ function Headline({ tiles }: { tiles: readonly Tile[] }) {
 }
 
 // One question per view, so no number is a screen of scrolling away.
-const VIEWS = ['people', 'plans', 'programme', 'deals', 'app'] as const;
+const VIEWS = ['people', 'plans', 'programme', 'deals', 'mails', 'app'] as const;
 const TOP = 10;
 const NUMBER_ICON = { users: 'person', organizers: 'store', places: 'place', publishedEvents: 'calendar', activeDeals: 'deal', plans7d: 'plans' } as const;
 const ACTION_ICON: Partial<Record<string, keyof typeof icons>> = { accounts: 'account', plans: 'plans', votes: 'vote', rounds: 'group', follows: 'following', redemptions: 'deal', visits: 'rate', evenings: 'shuffle', reports: 'flag', push: 'bell', opens: 'eye' };
@@ -334,6 +335,8 @@ export function AdminNumbers() {
                 </>
               )}
             </>
+          ) : view === 'mails' ? (
+            <MailNumbers now={clock} />
           ) : view === 'plans' ? (
             // Counted on their own, so they show before the first install is: which way plans go out, and what the page does with them.
             <Columns

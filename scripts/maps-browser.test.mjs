@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { coordsOf, keyOf, sized, unwrap, within } from './maps-browser.mjs';
+import { coordsOf, keyOf, serially, sized, unwrap, within } from './maps-browser.mjs';
 
 const BRAUCLUB = 'https://www.google.com/maps/place/Brauclub/@50.8332827,12.9210888,17z/data=!3m1!4b1!4m6!3m5!1s0x47a7465c3c756209:0xf4a96469e1f14f61!8m2!3d50.8332821!4d12.9210881!16s';
 
@@ -29,4 +29,10 @@ test('a photo at another size', () => {
 test('a tab that hangs is an error, not a wait without end', async () => {
   await assert.rejects(within(20, new Promise(() => {})), /Timeout/);
   assert.equal(await within(1000, Promise.resolve(1)), 1);
+});
+
+test('a request nobody waits for any more is skipped, without a browser', async () => {
+  let ran = false;
+  await assert.rejects(serially(() => (ran = true), () => true), /caller gone/);
+  assert.equal(ran, false);
 });

@@ -10,6 +10,8 @@ export const de = {
   rawShow: 'Ganze Mail zeigen',
   rawHide: 'Ganze Mail ausblenden',
   seenAt: 'Gelesen · %{time}',
+  mailThere: 'Mail angekommen · %{time}',
+  mailLost: 'Mail kam nicht an',
   photo: 'Foto %{n} von %{count} öffnen',
   // The bar
   addPhotos: 'Fotos anhängen',
@@ -120,6 +122,8 @@ export const en: typeof de = {
   rawShow: 'Show the whole mail',
   rawHide: 'Hide the whole mail',
   seenAt: 'Seen · %{time}',
+  mailThere: 'Mail arrived · %{time}',
+  mailLost: 'Mail did not arrive',
   photo: 'Open photo %{n} of %{count}',
   addPhotos: 'Add photos',
   removePhoto: 'Remove photo %{n}',

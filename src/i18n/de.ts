@@ -679,6 +679,17 @@ export const de = {
     codeTooMany: 'Zu viele falsche Versuche. Forder einfach einen neuen Code an.',
     codeExpired: 'Der Code ist abgelaufen oder schon benutzt. Forder einfach einen neuen an.',
     otherEmail: 'Andere Adresse nehmen',
+    typo: 'Meintest du %{email}?',
+    lost: {
+      goneTitle: 'Kam zurück.',
+      gone: 'Diese Adresse gibt es nicht. Hast du dich vertippt? Nimm eine andere.',
+      fullTitle: 'Kam nicht an.',
+      full: 'Dein Postfach nimmt gerade nichts an, vielleicht ist es voll. Versuch es später noch mal oder nimm eine andere Adresse.',
+      blockedTitle: 'Kam nicht an.',
+      blocked: 'An diese Adresse können wir gerade nichts schicken. Nimm eine andere oder schreib uns an hallo@mitda.de.',
+      failedTitle: 'Ging nicht raus.',
+      failed: 'Das liegt an uns, und wir wissen schon Bescheid. Versuch es gleich noch mal.',
+    },
     // The same sentence as `report.badEmail`; this key is read through src/utils/magic-link.ts and the site's forms.
     errorEmail: 'Die E-Mail-Adresse sieht nicht richtig aus.',
     errorTooMany: 'Zu viele Versuche. Warte kurz und probier’s dann noch mal.',

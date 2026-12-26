@@ -9,7 +9,7 @@ import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { useAction, useMutation } from 'convex/react';
+import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Text, TextInput, View, type ColorValue, type TextInputProps } from 'react-native';
@@ -19,6 +19,7 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';
+import { MailTypo, useMailTypo } from '@/components/mail-typo';
 import { slide, sprung, Swap } from '@/components/motion';
 import { PosterCard } from '@/components/poster';
 import { StatusLine } from '@/components/status-line';
@@ -332,6 +333,12 @@ function LinkSignIn({ emailCode, onDone }: { emailCode: string; onDone: (ok: boo
   return null;
 }
 
+/** Why the mail with the code did not arrive, once we know; undefined while all is well (convex/email.ts `codeLost`). */
+export function useLostCode(email: string | undefined) {
+  const lost = useQuery(api.email.codeLost, email ? { email } : 'skip');
+  return lost ? { title: t(`auth.lost.${lost}Title`), text: t(`auth.lost.${lost}`) } : undefined;
+}
+
 /**
  * The typed alternative to the emailed link (docs/tech/AUTH.md "Email code"): the code from the same email turns into
  * that link's code, then signs in in place. SetupGate takes over once signed in, as after Apple or Google.
@@ -407,7 +414,10 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
   const [sentTo, setSentTo] = useState<string>();
   const [error, setError] = useState<string>();
 
+  const typo = useMailTypo(email, setEmail);
+  const lost = useLostCode(sentTo);
   const send = async () => {
+    if (typo.held()) return;
     haptic.tap();
     setError(undefined);
     const r = await sendMagicLink({ email: email.trim() });
@@ -450,23 +460,34 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
             }}>
             <Icon name="mail" size="art" color={fg} />
           </View>
-          <ThemedText variant="poster" accessibilityRole="header" style={{ color: fg }}>
-            {t('auth.sentTitle')}
-          </ThemedText>
-          <ThemedText style={{ color: muted }}>
-            {before}
-            {/* design-ok: the address stands out as a bold span inside the sentence */}
-            <Text style={{ color: fg, fontWeight: '600' }}>{sentTo}</Text>
-            {after}
-          </ThemedText>
-          <ThemedText variant="subhead" style={{ color: muted }}>
-            {t('auth.sentSpam')}
-          </ThemedText>
-          <CodeEntry email={sentTo} />
+          <Swap id={lost?.title ?? 'sent'}>
+            <ThemedText variant="poster" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ color: fg }}>
+              {lost?.title ?? t('auth.sentTitle')}
+            </ThemedText>
+          </Swap>
+          {/* No code will come: why, and nothing to type it into. The way on is the button below. */}
+          <Swap id={lost ? 'lost' : 'sent'} style={{ gap: space.lg }}>
+            {lost ? (
+              <ThemedText style={{ color: fg }}>{lost.text}</ThemedText>
+            ) : (
+              <>
+                <ThemedText style={{ color: muted }}>
+                  {before}
+                  {/* design-ok: the address stands out as a bold span inside the sentence */}
+                  <Text style={{ color: fg, fontWeight: '600' }}>{sentTo}</Text>
+                  {after}
+                </ThemedText>
+                <ThemedText variant="subhead" style={{ color: muted }}>
+                  {t('auth.sentSpam')}
+                </ThemedText>
+                <CodeEntry email={sentTo} />
+              </>
+            )}
+          </Swap>
         </Animated.View>
         <View style={{ gap: space.md }}>
           <Button
-            variant="tonal"
+            variant={lost ? 'filled' : 'tonal'}
             icon="mail"
             label={t('auth.otherEmail')}
             onPress={() => {
@@ -499,6 +520,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
           returnKeyType="send"
           onSubmitEditing={send}
         />
+        <MailTypo typo={typo} color={fg} />
         <StatusLine text={error} error />
         {/* An error line makes room above: what follows glides down instead of jumping. */}
         <Animated.View layout={slide} style={{ gap: space.md }}>

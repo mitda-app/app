@@ -1,4 +1,4 @@
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import * as Application from 'expo-application';
 import * as Linking from 'expo-linking';
 import { Redirect, useRouter, type Href } from 'expo-router';
@@ -120,11 +120,12 @@ export function NotificationsScreen() {
   const gate = useGate();
   const toast = useToast();
   const push = usePushSettings(me);
-  if (!native) return <Redirect href={'/account' as Href} />;
+  // The browser has no pushes, only the mails.
+  if (!native && me === null) return <Redirect href={'/account' as Href} />;
   return (
-    <Page title={t('konto.push')}>
+    <Page title={t(native ? 'konto.push' : 'konto.mails')}>
       <LayoutAnimationConfig skipEntering>
-        {push.off ? (
+        {native && push.off ? (
           <Appear>
             <Card style={{ flexDirection: 'row' }}>
               <Icon name="warning" size="button" color={colors.destructive} />
@@ -138,31 +139,58 @@ export function NotificationsScreen() {
             </Card>
           </Appear>
         ) : null}
-        <Section tiles>
-          {push.kinds.map((kind) =>
-            // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
-            me === null ? (
-              <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('push')} />
-            ) : (
-              <SwitchRow
-                key={kind}
-                icon={PUSH_ICON[kind]}
-                label={t(`notifications.${kind}.label`)}
-                hint={t(`notifications.${kind}.hint`)}
-                value={push.on(kind)}
-                disabled={push.off || push.loading}
-                onValueChange={(on) => push.set(kind, on).catch(() => toast.show(t('common.error')))}
-              />
-            ),
-          )}
-        </Section>
-        {push.off ? null : (
+        {native ? (
+          <Section tiles>
+            {push.kinds.map((kind) =>
+              // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
+              me === null ? (
+                <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('push')} />
+              ) : (
+                <SwitchRow
+                  key={kind}
+                  icon={PUSH_ICON[kind]}
+                  label={t(`notifications.${kind}.label`)}
+                  hint={t(`notifications.${kind}.hint`)}
+                  value={push.on(kind)}
+                  disabled={push.off || push.loading}
+                  onValueChange={(on) => push.set(kind, on).catch(() => toast.show(t('common.error')))}
+                />
+              ),
+            )}
+          </Section>
+        ) : null}
+        {me ? <MailSwitches off={me.mailOff} /> : null}
+        {!native || push.off ? null : (
           <Section tiles>
             <ListRow icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />
           </Section>
         )}
       </LayoutAnimationConfig>
     </Page>
+  );
+}
+
+/** The mails that can be switched off (convex/lib/mailOff.ts): the same switches the link in each of them turns. */
+function MailSwitches({ off }: { off?: readonly string[] }) {
+  const update = useMutation(api.users.updateProfile);
+  const toast = useToast();
+  const places = useQuery(api.manage.myOrganizers, {});
+  const kinds = [{ kind: 'push', icon: 'plans' }, ...(places?.organizers.length ? [{ kind: 'notice', icon: 'store' } as const] : [])] as const;
+  return (
+    <Block title={t('notifications.mail.title')}>
+      <Section tiles>
+        {kinds.map(({ kind, icon }) => (
+          <SwitchRow
+            key={kind}
+            icon={icon}
+            label={t(`notifications.mail.${kind}.label`)}
+            hint={t(`notifications.mail.${kind}.hint`)}
+            value={!off?.includes(kind)}
+            onValueChange={(on) => update({ mail: { kind, on } }).catch(() => toast.show(t('common.error')))}
+          />
+        ))}
+      </Section>
+    </Block>
   );
 }
 

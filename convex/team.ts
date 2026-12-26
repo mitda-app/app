@@ -118,12 +118,12 @@ export const adminInvite = mutation({
     const id = await ctx.db.insert('invites', { token, organizerId, role: as, createdBy: user._id, expiresAt: now + INVITE_TTL, replaces });
     if (email) {
       const { subject, mail } = teamInviteMail(organizer.name, `${env.SITE_URL}/invite/${token}`, 'de', !!seat); // nobody we know yet: German (lib/mail.ts)
-      await mailTo(ctx, email, subject, mail);
+      await mailTo(ctx, 'team', email, subject, mail);
     }
     const old = seat && (await mailOf(ctx, seat.userId));
     if (old && old.toLowerCase() !== email?.toLowerCase()) {
       const { subject, mail } = seatAskedMail(organizer.name, langOf((await ctx.db.get(seat.userId))?.lang));
-      await mailTo(ctx, old, subject, mail);
+      await mailTo(ctx, 'team', old, subject, mail);
     }
     await audit(ctx, { user, asAdmin: true }, seat ? 'admin.team.move' : 'invite.create', { organizerId, target: id, detail: as });
     return { token };

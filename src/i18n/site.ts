@@ -145,6 +145,22 @@ export const de = {
       authorBody: '%{name} schreibt für mitda auf, wohin es sich in %{city} lohnt. Kein Place bezahlt für einen Platz auf einer Liste.',
     },
   },
+  // /mail-off: the unsubscribe link of a mail (src/screens/site/mail-off.tsx).
+  mailOff: {
+    pageTitle: 'Mails abbestellen',
+    onTitle: 'Weniger Mails?',
+    on: {
+      push: 'Dann schreiben wir dir nicht mehr, wenn sich an deinen Plänen oder Runden etwas ändert. In mitda siehst du es weiter.',
+      notice: 'Dann schreiben wir dir nicht mehr, was sich bei deinem Place tut. In Mein Place siehst du es weiter. Lehnen wir etwas ab oder nehmen es raus, bekommst du trotzdem eine Mail.',
+    },
+    stop: 'Mails abbestellen',
+    offTitle: 'Abbestellt.',
+    off: { push: 'Diese Mails kommen nicht mehr. Anmeldecodes und Antworten von uns schon.', notice: 'Diese Mails kommen nicht mehr. Unsere Nachrichten und Entscheidungen schon.' },
+    back: 'Doch wieder schicken',
+    noneTitle: 'Der Link geht nicht.',
+    none: 'Öffne ihn direkt aus der Mail, oder stell die Mails in deinem Konto ab.',
+    error: 'Das hat nicht geklappt. Versuch’s noch mal.',
+  },
   // Before launch: the start page's action and /waitlist (src/screens/site/waitlist.tsx, convex/waitlist.ts).
   wait: {
     soon: 'Bald im App Store und bei Google Play.',
@@ -704,6 +720,21 @@ export const en: typeof de = {
       listBody: '%{title}: a list by %{name}, every entry with one sentence on why.',
       authorBody: '%{name} writes down for mitda where it is worth going in %{city}. No Place pays for a spot on a list.',
     },
+  },
+  mailOff: {
+    pageTitle: 'Unsubscribe',
+    onTitle: 'Fewer mails?',
+    on: {
+      push: 'We’ll stop writing when something changes in your plans or rounds. You still see it in mitda.',
+      notice: 'We’ll stop writing about what goes on at your place. You still see it in My Place. If we turn something down or take it out, you get a mail anyway.',
+    },
+    stop: 'Unsubscribe',
+    offTitle: 'Done.',
+    off: { push: 'These mails won’t come any more. Sign-in codes and our answers still do.', notice: 'These mails won’t come any more. Our messages and decisions still do.' },
+    back: 'Send them again',
+    noneTitle: 'This link doesn’t work.',
+    none: 'Open it straight from the mail, or switch the mails off in your account.',
+    error: 'That didn’t work. Try again.',
   },
   wait: {
     soon: 'Coming soon to the App Store and Google Play.',

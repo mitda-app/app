@@ -16,11 +16,14 @@ import {
   HOP_MS,
   LOCATION_MS,
   mailBudget,
+  mailTrouble,
   sharedDevice,
   spike,
   SPIKE_MIN,
   SPIKE_WEEKS,
 } from './lib/alerts';
+import { markLost } from './mails';
+import { locksOut } from './lib/mailState';
 import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
 import { MAIL_DAY, MAIL_KEPT, mailDayKey } from './lib/send';
@@ -109,6 +112,13 @@ export const check = internalMutation({
       .withIndex('by_key', (q) => q.eq('key', mailDayKey(now)))
       .unique();
     alerts.push(...mailBudget(mails?.count ?? 0, MAIL_DAY - MAIL_KEPT, MAIL_DAY));
+    await markLost(ctx, now);
+    // Without the sign-in codes, which push at once (convex/mails.ts `move`).
+    const lost = await ctx.db
+      .query('mails')
+      .withIndex('by_open', (q) => q.eq('open', true).gt('stateAt', now - HOUR))
+      .take(100);
+    alerts.push(...mailTrouble(lost.filter((m) => !locksOut(m.kind, m.state, m.reason)).length));
 
     const fresh6h: Alert[] = [];
     for (const a of alerts) if (await tryHit(ctx, 'alert:' + a.key, 1, DEDUPE_MS)) fresh6h.push(a);

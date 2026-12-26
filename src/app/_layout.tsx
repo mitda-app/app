@@ -265,6 +265,7 @@ function RootLayout() {
           <Stack.Screen name="press" options={{ title: t('site.press.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="changelog" options={{ title: t('site.changelog.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="mail-off" options={{ title: t('site.mailOff.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />
           {/* Curated lists (docs/tech/GUIDES.md): "Alle Listen", one list (a shared link too), and who wrote it as a sheet. */}

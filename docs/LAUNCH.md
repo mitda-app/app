@@ -97,7 +97,9 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - alcohol deals shown to unknown ages ([AGE.md](tech/AGE.md));
   - the age pools in rounds ([SOCIAL.md](tech/SOCIAL.md));
   - moderation by AI (privacy text §§ 7 and 14): legal basis, special categories and children in pictures, whether the terms must name it (DSA Art. 14), and what the privacy text still lacks about Einladungen ([LEGAL.md](tech/LEGAL.md#open-before-launch)).
-- [ ] Resend → Webhooks → the one to `/resend/inbound`: add the events `email.bounced`, `email.failed` and `email.suppressed`. Without them a dead address counts as told about changed partner terms ([LEGAL.md](tech/LEGAL.md#accepting-the-terms)).
+- [ ] Resend → Webhooks → the one to `/resend/inbound`: one webhook with `email.received`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` and `email.suppressed`. Without them nobody sees that a mail did not arrive ([MAIL.md](tech/MAIL.md#what-became-of-a-mail)), and a dead address counts as told about changed partner terms ([LEGAL.md](tech/LEGAL.md#accepting-the-terms)).
+- [ ] DNS: `_dmarc.mitda.de` TXT → `v=DMARC1; p=none; rua=mailto:dmarc@mitda.de`. Zahlen → Mails says when to make it stricter ([MAIL.md](tech/MAIL.md#dmarc)).
+- [ ] Akquise's own sender: domain `hey.mitda.de` at Resend with its DNS records, then `OUTREACH_FROM` in the backend's environment ([MAIL.md](tech/MAIL.md#akquises-own-sender)).
 - [ ] Moderation is off after the deploy. Turn it on (admin, Mehr → KI → Moderation) only once the website with the new §§ 7 and 14 is online.
 - [ ] Sign the processing agreements (Art. 28 DSGVO) the privacy text claims:
   - dashserv.io: it holds the live database. No AVV on its site (2026-12-22): ask support for one.

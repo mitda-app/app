@@ -46,7 +46,7 @@ export const brand = mutation({
       ].join('\n'),
     });
     const receipt = enquiryReceivedMail(hasLink(name) ? '' : name); // the address is anyone's: no links of the sender's in our mail
-    await mailTo(ctx, sender, receipt.subject, receipt.mail, 2000, { standIn: true });
+    await mailTo(ctx, 'receipt', sender, receipt.subject, receipt.mail, 2000, { standIn: true });
     return null;
   },
 });

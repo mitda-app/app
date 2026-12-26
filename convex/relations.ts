@@ -5,11 +5,13 @@ import { v } from 'convex/values';
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
 import { requireAdmin } from './lib/access';
+import { mailOf } from './lib/address';
 import { cached } from './lib/cache';
 import { imageFor } from './lib/images';
+import { emailKey } from './lib/signIns';
 
 /** What a relation can be. The screens open each kind in the panel; `job` and `flag` have their name as id. */
-export type RelKind = 'event' | 'place' | 'venue' | 'deal' | 'series' | 'source' | 'user' | 'guide' | 'drop' | 'link' | 'campaign' | 'thread' | 'job' | 'flag';
+export type RelKind = 'event' | 'place' | 'venue' | 'deal' | 'series' | 'source' | 'user' | 'guide' | 'drop' | 'link' | 'campaign' | 'thread' | 'job' | 'flag' | 'mail';
 /**
  * One relation. `how`: what the other thing is to this one, a code the screen puts into words. `light`: it needs
  * somebody itself. `image` undefined: a kind without a picture (it shows its icon).
@@ -195,7 +197,9 @@ export const of = query({
           if (!u) return [];
           const members = await ctx.db.query('memberships').withIndex('by_user', (q) => q.eq('userId', u._id)).take(FEW);
           const places = (await Promise.all(members.map((x) => ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId)).take(3)))).flat();
-          return [...(await Promise.all(members.map((x) => m.venue(x.organizerId, ROLE[x.role])))), ...(await Promise.all(places.map((p) => m.place(p._id, 'theirs'))))];
+          const email = (await mailOf(ctx, u._id))?.toLowerCase();
+          const mails = email ? (await ctx.db.query('mails').withIndex('by_to', (q) => q.eq('to', email)).order('desc').take(50)).filter((x) => x.open).slice(0, 3) : [];
+          return [...mails.map((x) => ({ kind: 'mail' as const, id: x._id, title: x.to, how: 'unreached', at: x._creationTime, light: 'act' as const })), ...(await Promise.all(members.map((x) => m.venue(x.organizerId, ROLE[x.role])))), ...(await Promise.all(places.map((p) => m.place(p._id, 'theirs'))))];
         }
         case 'guide':
           return Promise.all(((await doc('guides'))?.items ?? []).map((i) => m.item(i, 'entry')));
@@ -217,6 +221,16 @@ export const of = query({
           const places = x.organizerId ? await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId)).take(3) : [];
           const members = x.organizerId ? await ctx.db.query('memberships').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId!)).take(FEW) : [];
           return [await m.venue(x.organizerId, 'talksTo'), ...(await Promise.all(places.map((p) => m.place(p._id, 'theirs')))), ...(await Promise.all(members.map((y) => m.user(y.userId, ROLE[y.role]))))];
+        }
+        case 'mail': {
+          const x = await doc('mails');
+          if (!x) return [];
+          const thread = await m.get((await m.get(x.messageId))?.threadId);
+          const ways = await ctx.db.query('signIns').withIndex('by_email', (q) => q.eq('emailKey', emailKey(x.to))).take(5);
+          return [
+            thread && { kind: 'thread', id: thread._id, title: (await m.get(thread.organizerId))?.name ?? thread.email ?? x.to, how: 'talk', at: thread.lastAt },
+            ...(await Promise.all(ways.map((w) => m.user(w.userId, 'reader')))),
+          ];
         }
         case 'log': {
           // What the sources put live by themselves has no entry of its own: the find is one.
