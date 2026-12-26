@@ -36,6 +36,7 @@ import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { emailKey } from './lib/signIns';
 import { counted } from './lib/redeem';
+import { ruleFor } from './lib/facts';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
@@ -484,8 +485,8 @@ export const createPlace = mutation({
     radiusM: v.optional(v.number()),
     entrances: v.optional(v.array(entrance)),
     categories: v.array(v.string()),
-    setting: v.optional(setting), // default 'indoor'
-    priceLevel: v.optional(v.number()), // default 2
+    setting: v.optional(setting), // default: by kind (`ruleFor`)
+    priceLevel: v.optional(v.number()), // default: by kind
     tags: v.optional(v.array(v.string())),
     imageUrl: v.optional(v.string()), // uploads: the venue form (manage.updatePlace) afterwards
     status: v.optional(v.union(v.literal('published'), v.literal('hidden'))), // default 'published'
@@ -511,8 +512,8 @@ export const createPlace = mutation({
       lng: args.lng,
       ...checkSite(args, args.radiusM, args.entrances),
       categories: labels(args.categories, 10, 'bad categories'),
-      setting: args.setting ?? 'indoor',
-      priceLevel: checkPriceLevel(args.priceLevel ?? 2),
+      setting: args.setting ?? ruleFor(args.categories[0]).setting,
+      priceLevel: checkPriceLevel(args.priceLevel ?? ruleFor(args.categories[0]).priceLevel),
       tags: labels(args.tags ?? [], 20, 'bad tags'),
       imageUrl,
       description,

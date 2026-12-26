@@ -36,6 +36,7 @@ services:
       - CONVEX_CLOUD_ORIGIN=${CONVEX_CLOUD_ORIGIN:-http://127.0.0.1:${PORT:-3210}}
       - CONVEX_RELEASE_VERSION_DEV
       - CONVEX_SITE_ORIGIN=${CONVEX_SITE_ORIGIN:-http://127.0.0.1:${SITE_PROXY_PORT:-3211}}
+      - DATABASE_UDF_USER_TIMEOUT_SECONDS=${DATABASE_UDF_USER_TIMEOUT_SECONDS:-5} # default 1: too tight on a busy server, docs/tech/ERRORS.md "Function execution timed out"
       - DATABASE_URL
       - DISABLE_BEACON
       - DISABLE_METRICS_ENDPOINT=${DISABLE_METRICS_ENDPOINT:-true} # Enable if you want prometheus compatible /metrics endpoint

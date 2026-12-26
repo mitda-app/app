@@ -2,7 +2,7 @@
 // within minutes to hours. A Convex action lives ten minutes at most, so a job that asks this way ends with `Later` and
 // runs again from its first line when the answers are there: its tape gives back what it read before (`once`) and what
 // the model said. Pure parts and the API calls; the rows and the schedule are convex/batch.ts.
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk'; // the type only, see lib/reader.ts
 
 import { holdOf } from './aiCost.ts';
 import { env } from './env.ts';
@@ -78,25 +78,26 @@ export function soon(startsAt: number, now = Date.now()) {
 
 // --- The API ---
 
-const batches = () => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 2 }).messages.batches;
+const batches = async () => new (await import('@anthropic-ai/sdk')).default({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 2 }).messages.batches;
 type Results = Map<string, Anthropic.Messages.MessageBatchResult>;
 
-export const send = async (wanted: Wanted[]) => (await batches().create({ requests: wanted.map((w) => ({ custom_id: w.ask.id, params: w.params })) })).id;
+export const send = async (wanted: Wanted[]) => (await (await batches()).create({ requests: wanted.map((w) => ({ custom_id: w.ask.id, params: w.params })) })).id;
 
 /** What a batch brought, by ask; null while it runs. `cancel`: end it, what is finished by then still comes. */
 export async function results(batchId: string, cancel: boolean): Promise<Results | null> {
-  const { processing_status } = await batches().retrieve(batchId);
+  const api = await batches();
+  const { processing_status } = await api.retrieve(batchId);
   if (processing_status !== 'ended') {
-    if (cancel && processing_status === 'in_progress') await batches().cancel(batchId);
+    if (cancel && processing_status === 'in_progress') await api.cancel(batchId);
     return null;
   }
   const out: Results = new Map();
-  for await (const r of await batches().results(batchId)) out.set(r.custom_id, r.result);
+  for await (const r of await api.results(batchId)) out.set(r.custom_id, r.result);
   return out;
 }
 
 /** Anthropic keeps a batch for 29 days; ours is of no use once its answers are on the tape. */
-export const forget = async (batchId: string) => void (await batches().delete(batchId).catch(() => {}));
+export const forget = async (batchId: string) => void (await (await batches()).delete(batchId).catch(() => {}));
 
 /** The answers onto the tape, and what the bill says of each: half price, and nothing for an ask that got none. */
 export function land(tape: Tape, got: Results): { tape: Tape; bill: Asked[] } {

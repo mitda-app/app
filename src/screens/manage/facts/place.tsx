@@ -36,7 +36,7 @@ const one = <D,>(spec: Parameters<typeof fact<PlaceCard, Args, D>>[0] & { fact: 
 
 // A place: its kind first, then what goes on there (the place forms' order).
 const KINDS = [...VENUE_KINDS, ...CATEGORIES.filter((c) => !VENUE_KINDS.includes(c))];
-const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
+const priceLevel = (level: number) => '€'.repeat(level) || t('manage.facts.value.noPrice');
 const venue = (card: PlaceCard) => card.side === 'venue';
 
 function AddressControl({ draft, set }: Props<string>) {
@@ -86,8 +86,8 @@ function SettingControl({ draft, save }: Props<PlaceCard['setting']>) {
 
 function PriceLevelControl({ draft, save }: Props<number>) {
   return (
-    <Section>
-      <SegmentedRow options={PRICE_LEVELS} value={String(draft)} onChange={(level) => save(Number(level))} />
+    <Section footer={t('manage.facts.edit.priceLevelHint')}>
+      <ChoiceChips single options={[1, 2, 3, 0].map((value) => ({ value, label: priceLevel(value) }))} value={[draft]} onChange={([level]) => save(level)} />
     </Section>
   );
 }
@@ -222,7 +222,7 @@ const FACTS: Spec<PlaceCard, Args>[] = [
   }),
   one({
     fact: 'priceLevel',
-    value: (c) => '€'.repeat(c.priceLevel),
+    value: (c) => priceLevel(c.priceLevel),
     verb: 'pick',
     edit: { keys: PLACE_KEYS.priceLevel, initial: (c) => c.priceLevel, Control: PriceLevelControl, args: (priceLevel) => ({ priceLevel }), instant: true },
   }),

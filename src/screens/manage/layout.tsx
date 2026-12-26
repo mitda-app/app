@@ -1,5 +1,6 @@
 import { useConvexAuth } from 'convex/react';
 import { Stack, usePathname, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -10,7 +11,7 @@ import { SignIn } from '@/components/sign-in';
 import { StoryCard } from '@/components/story-card';
 import { space, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
-import { errorText } from '@/utils/manage-error';
+import { errorCode, errorText } from '@/utils/manage-error';
 
 import { Page, PageSkeleton } from './page';
 
@@ -81,8 +82,21 @@ export function ManageLayout() {
   );
 }
 
-/** Any dashboard screen whose query throws (forbidden, bad id, offline) lands here. */
+let retriedAt = 0; // when the error page last tried again by itself
+
+/**
+ * Any dashboard screen whose query throws (forbidden, bad id, offline) lands here. A fault of the moment (a busy
+ * backend cut a query off) tries again by itself, once in 30 s; an answer of ours (a `ConvexError`) stays.
+ */
 export function ManageError({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    if (errorCode(error) || Date.now() - retriedAt < 30_000) return;
+    const timer = setTimeout(() => {
+      retriedAt = Date.now();
+      retry();
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [error, retry]);
   return (
     <>
       <Stack.Screen options={{ headerShown: true }} />

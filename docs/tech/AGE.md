@@ -7,7 +7,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.
 ## Rules
 
 1. **One age value for everything.** The user gives **birth month + year** once. It decides alcohol deals *and* events with an age limit. No full birth date, no OS age signal (owner: it can be wrong and then hides content).
-2. **Every item has "from" and "to".** Events, series and places: `ageMin`, `ageMax`, both optional (none = for everyone). Any whole year up to 99: the usual 14 / 16 / 18 / 21, and an Ü30 or Ü40 party (the pickers offer these as chips and take any other age typed; `checkAges` in `convex/lib/manage.ts`). A place's is the house's own rule, set by the Place or an admin in its fact editor, live at once, never guessed or imported (1.84). Deals: `ageMin` (16 = beer, wine, sparkling wine; 18 = spirits; unset = no alcohol).
+2. **Every item has "from" and "to".** Events, series and places: `ageMin`, `ageMax`, both optional (none = for everyone). Any whole year up to 99: the usual 14 / 16 / 18 / 21, and an Ü30 or Ü40 party (the pickers offer these as chips and take any other age typed; `checkAges` in `convex/lib/manage.ts`). A place's is the house's own rule, set by the Place or an admin in its fact editor, live at once (1.84), or read off its own website where that states it ("Einlass ab 18"; 1.121.0, only while nobody set one). Deals: `ageMin` (16 = beer, wine, sparkling wine; 18 = spirits; unset = no alcohol).
 3. **Three states of a viewer:**
 
 | State | What they see |

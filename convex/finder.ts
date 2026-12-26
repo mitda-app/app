@@ -6,17 +6,20 @@ import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalMutation, internalQuery, type MutationCtx } from './_generated/server';
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { allPlaces } from './admin';
 import { ask, nextDay } from './ai';
 import { patient } from './batch';
 import { readCinema } from './cinema';
+import { townIdFor } from './cities';
 import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { gateFacts } from './judge';
 import { settle, soon } from './lib/batch';
 import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
-import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
+import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, ownText } from './lib/describe';
+import { detailFacts, listsEvents, SITE_FACTS, siteSaid, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
+import { marked, siteFill, touched } from './lib/facts';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
 import { PLACE_CATEGORIES } from './lib/categories';
 import { isLater, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
@@ -30,7 +33,7 @@ import { mayRepair } from './lib/repair';
 import { errorParts, isAlarm, isPaused, problemText } from './lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, localDate, MIN, wallClock } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
-import { fact as factV, gate as gateV, guess as guessV, hours as hoursV, spot as spotV } from './schema';
+import { fact as factV, gate as gateV, guess as guessV, hours as hoursV, siteSaid as siteSaidV, spot as spotV } from './schema';
 
 const GAP_MS = 1000; // between two sources: they may share a site. The model's limits are not kept by waiting: `claude` backs off when told
 const OSM_EVERY = 23 * HOUR;
@@ -121,14 +124,31 @@ const SPLIT_PROPS = { name: { type: 'string' }, subtitle: { type: 'string' } };
 const SUMMARY_SCHEMA = { ...DETAIL_SCHEMA, properties: { ...DETAIL_SCHEMA.properties, summary: { type: 'string' } } };
 
 export const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
-Report four things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
-- openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
+Report five things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
+- openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". A place the text says is open day and night (a park): "24/7". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
 - eventsOnly: only when the text says the venue itself has no regular hours and opens for its events ("nur zu Veranstaltungen geöffnet", "Öffnungszeiten: je nach Veranstaltung", "open on event nights only"): that sentence, copied exactly, at most 200 characters. A list of events, missing hours, or the hours of a box office or an office alone do not say so. Leave it out when you give openingHours.
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
-- kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.`;
+- kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.
+- facts: a list, one entry for each of these the text gives (none: an empty list). "quote": the words of the text that say it, copied exactly, at most 200 characters. Look through the whole text for them.
+  - setting: where its guests are: "indoor", "outdoor" (only outside: a park, an open-air stage) or "mixed" (rooms and a terrace, garden or courtyard). The quote names the seats, rooms or garden.
+  - priceLevel: by the prices the text names for what most guests order: "1" cheap (a beer under 4 €, a meal under 10 €), "2" usual, "3" expensive (most main dishes above 25 €, a cocktail above 13 €). "0" only for a place where there is nothing to pay at all. The quote holds a typical price, or says that it is free.
+  - tag: "free" (getting in costs nothing, always), "student" (offers for students), "alcohol_free_friendly" (it makes a point of drinks without alcohol), "solo" (it says one can come alone). One entry each.
+  - ageMin, ageMax: the age the house itself lets in, as a number ("Einlass ab 18"). Not the age for one event, a ticket price or a discount.
+  - booking: the address of the link where a table is booked, copied exactly from a [...](address). quote "".
+  - phone: the venue's own number, as written. Not a fax, an agency or a ticket line. quote "".
+  - address: its street, number, postcode and town, as written, in one line. Not that of an operator elsewhere. quote "".
+  - awareness: only what the text plainly promises: "awareness_team" (trained people on site), "awareness_concept" (rules against assault and discrimination), "queer_friendly", "approachable" (staff trained to help when someone is harassed), "free_water" (free tap water), "quiet_room". One entry each.`;
 
 export const PLACE_KINDS: string[] = [...PLACE_CATEGORIES];
-export const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsOnly: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } }, additionalProperties: false };
+export const WEBSITE_SCHEMA = {
+  type: 'object',
+  properties: {
+    ...{ openingHours: { type: 'string' }, eventsOnly: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } },
+    facts: { type: 'array', items: { type: 'object', properties: { fact: { type: 'string', enum: SITE_FACTS }, value: { type: 'string' }, quote: { type: 'string' } }, required: ['fact', 'value', 'quote'], additionalProperties: false } },
+  },
+  required: ['facts'],
+  additionalProperties: false,
+};
 
 // --- OpenStreetMap: the places of the night ---
 
@@ -390,7 +410,8 @@ export const setDetail = internalMutation({
 });
 
 /**
- * Once per place that has a website (docs/tech/FINDS.md "Places"): its picture, its hours when we have none, and the
+ * Once per place that has a website (docs/tech/FINDS.md "Places"): its picture, its hours when we have none, every other
+ * fact it states that is still open (`siteFill`), a description in our words when nobody runs the place here, and the
  * page where it lists its events, which becomes a source of its own. A site that cannot be read is not asked again.
  * A busy model fails the read: the next OpenStreetMap run asks again.
  */
@@ -411,11 +432,23 @@ export const website = patient(
     const [text, markup] = [pageText(html), pageMarkup(html, got.url).slice(0, MAX_MARKUP)];
     let said: ReturnType<typeof websiteFacts> = {};
     let kind: string | undefined;
+    let facts: ReturnType<typeof siteSaid> = {};
+    let description: string | undefined;
     try {
-      const raw = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
+      const raw = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; facts?: unknown }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
       said = websiteFacts(raw, text, markup, got.url);
       kind = PLACE_KINDS.find((k) => k === raw.kind);
+      facts = siteSaid(raw.facts, text, markup, got.url);
       asked = true;
+      if (await job.once('text', () => ctx.runQuery(internal.finder.wantsText, { placeId }))) {
+        const input = draftInput({ kind: 'place', title: name, categories: kind ? [kind] : [], site: text, lang: 'de' });
+        // Without a text the rest still counts: a switched off or failed draft must not cost the facts.
+        const draft = await ask(ctx, 'draft', DRAFT_PROMPT, input, DRAFT_SCHEMA, { placeId, job, ok: (a) => !!ownText(a, text) }).catch((e) => {
+          if (isLater(e)) throw e;
+          console.warn(`finder: no description for "${name}"`, e);
+        });
+        description = ownText(draft, text) ?? undefined;
+      }
     } catch (e) {
       if (/ai (429|5\d\d)/.test(String(e)) || isPaused(e) || isLater(e)) throw e;
       console.warn(`finder: website of "${name}" not read by the model`, e);
@@ -426,25 +459,47 @@ export const website = patient(
       const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
       if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
     }
-    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.hours, eventsUrl, kind, asked });
+    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.hours, eventsUrl, kind, asked, facts, description });
   },
 );
 
+/** A place nobody runs here, without a text: one with its own people gets theirs from them, or from the draft they take over (convex/draftPage.ts). */
+const lacksText = (p: Doc<'places'>) => !p.description && !['venue', 'admin'].includes(p.origins?.description ?? '');
+const isOurs = async (ctx: QueryCtx, p: Doc<'places'>) => !p.organizerId || !!(await ctx.db.get(p.organizerId))?.isHouse;
+export const wantsText = internalQuery({
+  args: { placeId: v.id('places') },
+  handler: async (ctx, { placeId }): Promise<boolean> => {
+    const p = await ctx.db.get(placeId);
+    return !!p && lacksText(p) && (await isOurs(ctx, p));
+  },
+});
+
 /** What `website` found, into the place's gaps only; the events page becomes a source unless the place or the page has one. */
 export const setWebsite = internalMutation({
-  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()), kind: v.optional(v.string()), asked: v.optional(v.boolean()) },
-  handler: async (ctx, { placeId, url, image, hours, eventsUrl, kind, asked }) => {
+  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()), kind: v.optional(v.string()), asked: v.optional(v.boolean()), facts: v.optional(siteSaidV), description: v.optional(v.string()) },
+  handler: async (ctx, { placeId, url, image, hours, eventsUrl, kind, asked, facts = {}, description }) => {
     const p = await ctx.db.get(placeId);
     if (!p) return;
     const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
+    const ours = await isOurs(ctx, p);
+    const fill = {
+      ...siteFill(p, ours ? facts : { ...facts, awareness: undefined }), // a claimed place makes its awareness promises itself
+      ...(kind && p.categories.length === 0 && !['venue', 'admin'].includes(p.origins?.categories ?? '') && { categories: [kind] }),
+      ...(description && ours && lacksText(p) && { description, descriptionAlt: undefined }),
+    };
+    // The setting or price level it only bears out is the model's answer too.
+    const filled = [...touched(p, { ...p, ...fill }), ...(['setting', 'priceLevel'] as const).filter((f) => f in fill), ...('awarenessPending' in fill ? ['awareness'] : [])];
     await ctx.db.patch(placeId, {
+      ...fill,
+      ...(fill.address && { townId: await townIdFor(ctx, p.cityId, fill.address) }),
       websiteAt: Date.now(),
-      websiteKind: kind, // never applied: admins see it next to the place's categories (finds.foundPlaces)
+      websiteKind: kind, // beside categories that are there never applied: admins see it next to the place's categories (finds.foundPlaces)
       ...(image && noPicture && { imageUrl: image, imageCredit: { creator: p.name, pageUrl: url } }),
       ...(hours && !p.hours && { hours }),
       // Hours read off the site are the model's; none found there is the model's "none" (lib/facts.ts `Mark`).
-      ...(!p.hours && (hours || asked) && { origins: { ...p.origins, hours: hours ? 'ai' : 'none:ai' } }),
+      origins: { ...marked(p.origins, filled, 'ai'), ...(!p.hours && (hours || asked) && { hours: hours ? 'ai' : 'none:ai' }) },
     });
+    if ('description' in fill) await ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: 'places', id: placeId });
     if (image && noPicture) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     if (eventsUrl) await addSource(ctx, p, eventsUrl);
   },

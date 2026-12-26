@@ -1,6 +1,6 @@
 // The model's jobs in the forms (convex/descriptions.ts, docs/tech/DESCRIPTIONS.md): a draft from the form's facts,
 // the translation into the other app language, and opening hours read from pasted text. Pure: prompts, inputs, and the checks on what comes back.
-import { checkDescription, type DescriptionLang } from './description.ts';
+import { checkDescription, copiedFrom, type DescriptionLang } from './description.ts';
 import { euroText } from './euro.ts';
 import type { Range } from './hours.ts';
 import { CITY_TZ } from './time.ts';
@@ -123,6 +123,12 @@ export function draftText(said: unknown) {
     return null;
   }
 }
+
+/** A draft made from a website's `words`, when it is one we may show: in our words, not the site's. */
+export const ownText = (said: unknown, words: string) => {
+  const text = draftText(said);
+  return text && !copiedFrom(text, words) ? text : null;
+};
 
 export const HOURS_PROMPT = `You read the opening hours of a bar, club, cafe or restaurant from text a person pasted (a website, a sign, a maps listing), in German or English.
 - Answer "week": exactly 7 entries, Monday first, Sunday last.

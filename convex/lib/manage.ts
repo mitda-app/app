@@ -62,8 +62,9 @@ export function checkSite(pin: LatLng, radiusM: number | undefined, entrances: {
   return { radiusM: radius || undefined, entrances: list.length ? list : undefined };
 }
 
+/** 1–3 = € to €€€; 0 = no price level (a park: nothing is sold). */
 export function checkPriceLevel(n: number) {
-  if (![1, 2, 3].includes(n)) throw new ConvexError('bad price level');
+  if (![0, 1, 2, 3].includes(n)) throw new ConvexError('bad price level');
   return n;
 }
 
@@ -91,6 +92,16 @@ export function checkPhone(raw: string | undefined) {
   const phone = typed.replace(/[\s/().-]/g, '');
   if (!/^\+?\d{6,15}$/.test(phone)) throw new ConvexError('bad phone');
   return phone;
+}
+
+/** A phone number read off a page, in the one form we store ("0371 …" → "+49371…"), or undefined when it is none. */
+export function readPhone(raw: string | undefined) {
+  try {
+    const p = checkPhone(raw?.replace('(0)', ''));
+    return p?.startsWith('0') && !p.startsWith('00') ? `+49${p.slice(1)}` : p;
+  } catch {
+    return undefined;
+  }
 }
 
 const cents = (n: number | undefined) => n === undefined || (Number.isSafeInteger(n) && n >= 0);

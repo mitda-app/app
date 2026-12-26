@@ -117,7 +117,7 @@ function rowText({ item, kind, meters, at }: Seen) {
   }
   const state = item.hours && hoursState(item.hours, wallClock(at, CITY_TZ));
   const open = !state ? null : state.open ? (state.until === null ? 'always open' : `open until ${hhmm(state.until)}`) : state.next ? `opens at ${hhmm(state.next.at)}` : null;
-  return [`a Place, ${quote(item.name)} (${item.categories.join(', ')})`, open, `price level ${item.priceLevel} of 3`, item.ageMin && `from age ${item.ageMin}`, far].filter(Boolean).join(', ');
+  return [`a Place, ${quote(item.name)} (${item.categories.join(', ')})`, open, item.priceLevel ? `price level ${item.priceLevel} of 3` : null, item.ageMin && `from age ${item.ageMin}`, far].filter(Boolean).join(', ');
 }
 const listText = ({ who, after, rows }: Asked) => `who=${who} after=${after}: ${who}, ${PEOPLE[who].age}, ${PEOPLE[who].about}\n${rows.map((r, i) => `${i}. ${rowText(r)}`).join('\n') || '(nothing)'}`;
 export const audienceInput = (at: number, asked: readonly Asked[]) => [`It is ${deTime(at, CITY_TZ)} on the evening they look at it.`, ...asked.map(listText)].join('\n\n');

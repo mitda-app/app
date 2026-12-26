@@ -6,8 +6,18 @@ import { VOICE_KEYS } from './profile.ts';
 import { DAY } from './time.ts';
 
 /** The cells of the draft, in the order the sheet shows them: a cell appears once it and all before it are settled. */
-export const DRAFT_FACTS = ['hours', 'categories', 'description', 'picture', 'events'] as const;
+/** What the site states besides (lib/extract.ts `siteSaid`): shown only where it says something. */
+export const MORE_FACTS = ['setting', 'priceLevel', 'tags', 'age', 'booking', 'phone', 'awareness'] as const;
+export type MoreFact = (typeof MORE_FACTS)[number];
+export const DRAFT_FACTS = ['hours', 'categories', ...MORE_FACTS, 'description', 'picture', 'events'] as const;
 export type DraftFact = (typeof DRAFT_FACTS)[number];
+
+/** Whether the draft has a value for a fact. */
+export function draftHas(d: { [K in 'hours' | 'categories' | 'description' | 'pictures' | 'events' | 'setting' | 'priceLevel' | 'tags' | 'ageMin' | 'ageMax' | 'bookingUrl' | 'phone' | 'awareness']?: unknown }, f: DraftFact) {
+  if (f === 'age') return (d.ageMin ?? d.ageMax ?? null) !== null;
+  const value = f === 'picture' ? d.pictures : f === 'booking' ? d.bookingUrl : d[f];
+  return Array.isArray(value) ? value.length > 0 : f === 'priceLevel' ? typeof value === 'number' : !!value;
+}
 
 export type Source = { url: string; label: string; handle?: string };
 

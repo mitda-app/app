@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { eventFacts, expectOf, marked, originsOf, placeFacts, touched } from './facts.ts';
+import { eventFacts, expectOf, marked, originsOf, placeFacts, siteFill, touched } from './facts.ts';
 
 const week = [[{ from: 1080, to: 60 }], [], [], [], [], [], []];
 const place = { name: 'Bar', address: 'Weg 1, Chemnitz', lat: 50, lng: 12, categories: ['bar'], tags: ['student'], setting: 'indoor', priceLevel: 2 };
@@ -27,6 +27,17 @@ test('a place OpenStreetMap brought: the spot is the source, the rules are defau
   const edited = placeFacts({ ...place, name: 'Die Bar', priceLevel: 3, hours: { week } }, { spot });
   for (const k of ['name', 'priceLevel', 'hours'] as const) assert.deepEqual(edited[k], { state: 'ok', origin: 'admin' });
   assert.equal(placeFacts({ ...place, hours: { week }, websiteAt: 1 }, { spot }).hours.origin, 'ai'); // read from its website
+});
+
+test('a website fills what is open or only a rule said, never what a person set', () => {
+  const said = { setting: 'mixed' as const, priceLevel: 1, tags: ['free'], ageMin: 18, bookingUrl: 'https://b.example', phone: '+49371123456', address: 'Weg 2', awareness: ['free_water'] };
+  const bare = { ...place, tags: [], address: '', origins: { setting: 'default', priceLevel: 'ai' } };
+  assert.deepEqual(siteFill(bare, said), { setting: 'mixed', priceLevel: 1, tags: ['free'], ageMin: 18, ageMax: undefined, bookingUrl: 'https://b.example', phone: '+49371123456', address: 'Weg 2', awarenessPending: ['free_water'] });
+  assert.deepEqual(siteFill({ ...bare, origins: Object.fromEntries(['setting', 'priceLevel', 'tags', 'age', 'booking', 'phone', 'address', 'awareness'].map((f) => [f, 'admin'])) }, said), {});
+  assert.deepEqual(siteFill({ ...place, setting: 'outdoor', priceLevel: 3, phone: '1' }, { setting: 'indoor', priceLevel: 1, tags: ['free'], phone: '2' }), {}); // no origin, but no rule's value either
+  const park = { ...place, categories: ['park'], setting: 'outdoor', priceLevel: 0 };
+  assert.deepEqual(siteFill(park, { priceLevel: 1 }), { priceLevel: 1 });
+  assert.equal(placeFacts(park, { spot: { ...spot, category: 'park' } }).priceLevel.origin, 'default');
 });
 
 test('stored origins win; a confirmed guess is ok; leftovers are ignored', () => {

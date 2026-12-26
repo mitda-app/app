@@ -45,7 +45,7 @@ export const de = {
   },
   // A missing cell says what a tap does.
   verb: { fillIn: 'Eintragen', add: 'Hinzufügen', pick: 'Auswählen', write: 'Schreiben' },
-  value: { picture: 'Vorhanden', hidden: 'Ausgeblendet', ageRange: '%{min} bis %{max}' },
+  value: { picture: 'Vorhanden', hidden: 'Ausgeblendet', noPrice: 'Keins', ageRange: '%{min} bis %{max}' },
   edit: {
     confirm: 'Stimmt so',
     confirmed: 'Bestätigt.',
@@ -62,6 +62,7 @@ export const de = {
     bookingHint: 'Wo man bei dir reserviert. Gäste sehen ihn als „Reservieren“ an Deals mit „Nur mit Reservierung“.',
     phoneHint: 'Für „Reservieren“ an Deals mit „Nur mit Reservierung“, wenn du keinen Link hast.',
     imageLinkOnly: 'Ohne Place-Konto geht nur ein Link, kein Upload.',
+    priceLevelHint: '„Keins“ passt, wo es nichts zu bezahlen gibt, zum Beispiel im Park. Dann steht nirgends ein €, und „Überrasch mich“ nimmt den Place bei jedem Budget.',
     placeAgeHint: 'Gilt fürs ganze Haus. Ohne Angabe ist der Place für alle da.',
   },
   gone: 'Das gibt’s nicht mehr.',
@@ -112,7 +113,7 @@ export const en: typeof de = {
     price: 'Guests don’t know what it costs.',
   },
   verb: { fillIn: 'Fill in', add: 'Add', pick: 'Pick', write: 'Write' },
-  value: { picture: 'There', hidden: 'Hidden', ageRange: '%{min} to %{max}' },
+  value: { picture: 'There', hidden: 'Hidden', noPrice: 'None', ageRange: '%{min} to %{max}' },
   edit: {
     confirm: 'That’s right',
     confirmed: 'Confirmed.',
@@ -128,6 +129,7 @@ export const en: typeof de = {
     bookingHint: 'Where people book a table with you. Guests see it as “Book a table” on deals with “Reservation only”.',
     phoneHint: 'For “Book a table” on deals with “Reservation only”, when you have no link.',
     imageLinkOnly: 'Without a place account only a link works, no upload.',
+    priceLevelHint: '“None” is for places where there is nothing to pay, like a park. No € is shown then, and “Surprise me” takes the place on any budget.',
     placeAgeHint: 'Applies to the whole house. Without one the place is for everyone.',
   },
   gone: 'This no longer exists.',

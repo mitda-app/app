@@ -20,7 +20,7 @@ import { claimKey, clearClaim } from './lib/inbox';
 import { deleteLinksOf } from './links';
 import type { Fact } from './lib/extract';
 import { fetchableUrl, imageFor } from './lib/images';
-import { eventFacts, marked, noteOrigins, originsOf, placeFacts } from './lib/facts';
+import { eventFacts, marked, noteOrigins, originsOf, placeFacts, ruleFor, unsaid } from './lib/facts';
 import { note, noteChange, noteFacts, notePlace, noteWritten } from './lib/note';
 import { countFind, noteEdit } from './lib/findStats';
 import { validHours } from './lib/hours';
@@ -403,13 +403,14 @@ export async function fillPlace(ctx: MutationCtx, queue: { details?: number; now
     ...(!place.address && spot.address && { address: spot.address, townId: await townIdFor(ctx, place.cityId, spot.address) }),
     ...(!place.website && spot.website && { website: spot.website }),
     ...(!place.phone && spot.phone && { phone: spot.phone }),
+    ...(spot.priceLevel && spot.priceLevel !== place.priceLevel && (unsaid(place, 'priceLevel') || place.origins?.priceLevel === 'source') && { priceLevel: spot.priceLevel }),
     // A photo only into a place with none (a stock picture is no picture of its own): a person's or an earlier one stays.
     ...(spot.image && !place.imageId && !place.imageUrl && !place.imageHidden && { imageUrl: spot.image.url, imageCredit: { creator: spot.image.creator, pageUrl: spot.image.pageUrl }, ...(spot.image.storageId && { imageCopyId: spot.image.storageId }) }),
   };
   // What it filled is the source's; hours OpenStreetMap does not have are marked so, once (lib/facts.ts `Mark`). A Maps
   // list entry has no hours to tell: only its panel does (convex/maps.ts).
   const noHours = kind === 'osm' && !week && !place.hours && !place.origins?.hours;
-  const filled = ['hours', 'address', 'website', 'phone'].filter((k) => k in fill).concat('imageUrl' in fill ? ['picture'] : []);
+  const filled = ['hours', 'address', 'website', 'phone', 'priceLevel'].filter((k) => k in fill).concat('imageUrl' in fill ? ['picture'] : []);
   const patch = { ...fill, ...((filled.length > 0 || noHours) && { origins: { ...marked(place.origins, filled, 'source'), ...(noHours && { hours: 'none:source' }) } }) };
   if (Object.keys(patch).length > 0) await ctx.db.patch(place._id, patch);
   if ('imageUrl' in fill) await mirrorImages(ctx, [{ table: 'places', id: place._id }]); // clients only ever load our copy
@@ -430,8 +431,7 @@ async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot,
     lat: spot.lat,
     lng: spot.lng,
     categories: placeKind(spot.category) ? [spot.category!] : [],
-    setting: spot.category === 'beergarden' ? ('outdoor' as const) : ('indoor' as const),
-    priceLevel: 2,
+    ...ruleFor(spot.category),
     tags: [],
     verifiedAt: Date.now(),
     status: 'published' as const,
@@ -492,11 +492,17 @@ export const checkPlace = mutation({
   },
 });
 
-/** One-off: has every place's website read again at the next OpenStreetMap run (`npx convex run finds:rewebsite`), after a change to that read. */
+/** One-off: has every place's website read again at the next OpenStreetMap run (`npx convex run finds:rewebsite`), after a change to that read. A setting or price level only an earlier rule filled in takes today's (`ruleFor`). */
 export const rewebsite = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const read = (await ctx.db.query('places').take(5000)).filter((p) => p.websiteAt);
+    const places = await ctx.db.query('places').take(5000);
+    for (const p of places) {
+      const rule = ruleFor(p.categories[0]);
+      const old = (['setting', 'priceLevel'] as const).filter((f) => p.origins?.[f] !== 'ai' && unsaid(p, f) && p[f] !== rule[f]);
+      if (old.length > 0) await ctx.db.patch(p._id, { ...(old.includes('setting') && { setting: rule.setting }), ...(old.includes('priceLevel') && { priceLevel: rule.priceLevel }), origins: marked(p.origins, old, 'default') });
+    }
+    const read = places.filter((p) => p.websiteAt);
     for (const p of read) await ctx.db.patch(p._id, { websiteAt: undefined });
     return read.length;
   },

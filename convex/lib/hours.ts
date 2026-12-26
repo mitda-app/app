@@ -20,6 +20,10 @@ export type Span = [from: number, to: number];
 /** A place without regular hours that opens for its events only. */
 export const EVENTS_ONLY = { week: Array.from({ length: 7 }, (): Range[] => []), unset: [0, 1, 2, 3, 4, 5, 6], eventsOnly: true } satisfies Hours;
 
+/** A place that never closes, like a park: every weekday is all day. */
+export const ALWAYS_WEEK: Range[][] = Array.from({ length: 7 }, () => [{ from: 0, to: 0 }]);
+export const isAlways = (week: (Range[] | null)[]) => week.every((day) => day?.length === 1 && day[0].from === 0 && day[0].to === 0);
+
 const DAY = 1440;
 const DAYS = 8; // today + a week: far enough to find the next opening
 
@@ -61,7 +65,7 @@ const isoDate = (w: Clock, k = 0) => new Date(Date.UTC(w.y, w.m - 1, w.d + k)).t
  * says "Offen bis 2". The day is yesterday while that night still runs. A date of its own (an exception) is an answer.
  */
 export function unconfirmed(hours: Hours, w: Clock) {
-  if (hours.eventsOnly) return false; // no usual week a holiday could change
+  if (hours.eventsOnly || isAlways(hours.week)) return false; // no usual times a holiday could change
   // Yesterday's spans alone: merged with today's, a place open around the clock would run yesterday's night forever.
   const k = spans(hours, w, 0).some(([, to]) => minuteOf(w) < to) ? -1 : 0;
   const [y, m, d] = isoDate(w, k).split('-').map(Number);
@@ -70,12 +74,12 @@ export function unconfirmed(hours: Hours, w: Clock) {
 
 /**
  * What is known of the calendar day of `w` (a day other than today, so no night is running): its ranges, [] = closed,
- * null = nothing to say (nobody answered for that weekday, or a public holiday without hours of its own).
+ * null = nothing to say (nobody answered for that weekday, or a public holiday without hours of its own, unless it never closes).
  */
 export function dayRanges(hours: Hours, w: Clock): Range[] | null {
   const own = hours.exceptions?.find((e) => e.date === isoDate(w));
   if (own) return own.ranges;
-  return holidayOn(w) || isUnset(hours, w.weekday - 1) ? null : (hours.week[w.weekday - 1] ?? []);
+  return (holidayOn(w) && !isAlways(hours.week)) || isUnset(hours, w.weekday - 1) ? null : (hours.week[w.weekday - 1] ?? []);
 }
 
 /** The hours where they can be relied on: none on a holiday nobody confirmed (Überrasch mich treats them as unknown). */

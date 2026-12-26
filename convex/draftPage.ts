@@ -11,16 +11,17 @@ import { internalAction, internalMutation, internalQuery, mutation, query, type 
 import { ask, metered } from './ai';
 import { addSource, BROWSER, htmlOf, PLACE_KINDS, WEBSITE_PROMPT, WEBSITE_SCHEMA } from './finder';
 import { audit, needsReview } from './lib/access';
-import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText } from './lib/describe';
-import { checkDescription, copiedFrom } from './lib/description';
-import { comingUp, DRAFT_FACTS, labelOf, pictureCandidates, sourceOf, subPages, VOICE_PROPS, VOICE_RULE, type Coming, type DraftFact } from './lib/draftPage';
-import { listsEvents, pageMarkup, pageText, uniqueFacts, websiteFacts } from './lib/extract';
-import { marked, placeFacts } from './lib/facts';
+import { signals } from './lib/awareness';
+import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, ownText } from './lib/describe';
+import { checkDescription } from './lib/description';
+import { comingUp, DRAFT_FACTS, draftHas as has, MORE_FACTS, labelOf, pictureCandidates, sourceOf, subPages, VOICE_PROPS, VOICE_RULE, type Coming, type DraftFact } from './lib/draftPage';
+import { listsEvents, pageMarkup, pageText, siteSaid, uniqueFacts, websiteFacts } from './lib/extract';
+import { marked, placeFacts, unsaid } from './lib/facts';
 import { fetchChecked } from './lib/fetchChecked';
 import { validHours, type Hours } from './lib/hours';
 import { flyerText, INSTAGRAM_NOTE, instagramAccount, instagramHandle, postsHtml } from './lib/instagram';
 import { readPreview } from './lib/links';
-import { labels } from './lib/manage';
+import { checkPhone, checkPriceLevel, checkUrl, labels, placeAges } from './lib/manage';
 import { factText, hoursText } from './lib/memory';
 import { note, wrote } from './lib/note';
 import { VOICE_KEYS } from './lib/profile';
@@ -31,7 +32,7 @@ import { CITY_TZ, DAY, HOUR, localDate, MIN } from './lib/time';
 import { patchPlace } from './manage';
 import { bestPhotos } from './maps';
 import { gatePlace, learnLine } from './profile';
-import { hours as hoursV } from './schema';
+import { hours as hoursV, setting as settingV, siteFields } from './schema';
 
 const PER_HOUR = 6; // each read is up to five asks
 const PER_DAY = 10; // per Place: one alone must not use up the day's AI budget for everyone
@@ -45,13 +46,11 @@ const draftOf = (ctx: QueryCtx, placeId: Id<'places'>) =>
     .withIndex('by_place', (q) => q.eq('placeId', placeId))
     .first();
 
-/** Whether the draft has a value for a fact. */
-const has = (d: Draft, f: DraftFact) => (f === 'events' ? !!d.events?.length : f === 'picture' ? !!d.pictures?.length : f === 'categories' ? !!d.categories?.length : !!d[f]);
-
 /** What the draft leaves alone: what the Place's people or we set by hand is never read over. */
 const settledByPeople = (p: Doc<'places'>) => {
   const facts = placeFacts(p, { person: 'venue' });
-  return (['hours', 'categories', 'description', 'picture'] as const).filter((f) => facts[f].state === 'ok' || facts[f].state === 'waiting');
+  // An empty fact a Place may lack is `ok` too, but without an origin: nobody set it.
+  return (['hours', 'categories', ...MORE_FACTS, 'description', 'picture'] as const).filter((f) => ((f === 'setting' || f === 'priceLevel') && unsaid(p, f) ? false : (facts[f].state === 'ok' && !!facts[f].origin) || facts[f].state === 'waiting'));
 };
 
 /** The draft of a Place's page, for its people. `suggest`: what the field starts with. `draft` null: nothing was read yet. */
@@ -70,6 +69,7 @@ export const get = query({
       review: needsReview(access), // their description and events are looked at first
       draft: d && {
         ...{ label: d.source.label, instagram: !!d.source.handle, reading: d.reading ?? null, error: d.error ?? null, settled: d.settled, from: d.from, opened: d.opened },
+        ...{ setting: d.setting ?? null, priceLevel: d.priceLevel ?? null, tags: d.tags ?? null, ageMin: d.ageMin ?? null, ageMax: d.ageMax ?? null, bookingUrl: d.bookingUrl ?? null, phone: d.phone ?? null, awareness: d.awareness ?? null },
         ...{ hours: d.hours ?? null, categories: d.categories ?? null, description: d.description ?? null, pictures: d.pictures ?? [], picture: d.picture ?? null, events: d.events ?? [], noEvents: !!d.noEvents },
       },
     };
@@ -112,6 +112,7 @@ const coming = v.object({ title: v.string(), startsAt: v.number(), weekly: v.opt
 export const put = internalMutation({
   args: {
     ...{ placeId: v.id('places'), at: v.number(), settle: v.optional(v.array(v.string())), from: v.optional(v.string()), reading: v.optional(v.string()) },
+    ...siteFields,
     ...{ hours: v.optional(hoursV), categories: v.optional(v.array(v.string())), description: v.optional(v.string()), pictures: v.optional(v.array(v.string())), events: v.optional(v.array(coming)), eventsUrl: v.optional(v.string()) },
     ...{ voice: v.optional(v.string()), address: v.optional(v.string()), done: v.optional(v.boolean()), error: v.optional(v.string()) },
   },
@@ -195,18 +196,25 @@ export const read = internalAction({
       let eventsUrl: string | undefined;
       const basics = async () => {
         if (!site) {
-          const said = await ask<{ kind?: string; address?: string; voice?: string }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${source.url}\n\nTEXT:\n${words.slice(0, 30_000)}`, SITE_SCHEMA, { placeId });
-          return { ...kindOf(said.kind), ...voiceOf(said) };
+          const said = await ask<{ kind?: string; address?: string; voice?: string; facts?: unknown }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${source.url}\n\nTEXT:\n${words.slice(0, 30_000)}`, SITE_SCHEMA, { placeId });
+          return { ...kindOf(said.kind), ...moreOf(siteSaid(said.facts, words, '', source.url)), ...voiceOf(said) };
         }
         const all = pages.map((p) => `PAGE ${p.url}\n${p.markup}`).join('\n\n').slice(0, MAX_MARKUP);
-        const said = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; address?: string; voice?: string }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${site.home.url}\n\nTEXT:\n${all}`, SITE_SCHEMA, { placeId });
+        const said = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; address?: string; voice?: string; facts?: unknown }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${site.home.url}\n\nTEXT:\n${all}`, SITE_SCHEMA, { placeId });
         const facts = websiteFacts(said, pages.map((p) => p.text).join('\n'), all, site.home.url);
         eventsUrl = facts.eventsUrl;
         // The page that states the hours, for the line above their editor.
         const at = pages.find((p) => websiteFacts({ openingHours: said.openingHours, eventsOnly: said.eventsOnly }, p.text, p.markup, p.url).hours);
-        return { ...(wants('hours') && facts.hours && { hours: facts.hours }), ...kindOf(said.kind), ...voiceOf(said), ...(at && { from: labelOf(at.url) }) };
+        return { ...(wants('hours') && facts.hours && { hours: facts.hours }), ...kindOf(said.kind), ...moreOf(siteSaid(said.facts, pages.map((p) => p.text).join('\n'), all, site.home.url)), ...voiceOf(said), ...(at && { from: labelOf(at.url) }) };
       };
       const kindOf = (kind?: string) => (wants('categories') && PLACE_KINDS.includes(kind ?? '') ? { categories: [kind!] } : {});
+
+      // The address is the Place's own already: it could not have signed up without one.
+      const moreOf = ({ address: _, ageMin, ageMax, bookingUrl, ...said }: ReturnType<typeof siteSaid>): Found => ({
+        ...Object.fromEntries(Object.entries(said).filter(([f]) => wants(f as DraftFact))),
+        ...(wants('age') && { ageMin, ageMax }),
+        ...(wants('booking') && { bookingUrl }),
+      });
 
       const events = async () => {
         if (account && account.posts.length > 0) {
@@ -223,7 +231,7 @@ export const read = internalAction({
 
       await Promise.all([
         // The events' page is what the first ask finds.
-        part(['hours', 'categories'], undefined, basics).then(() => part(['events'], undefined, events)),
+        part(['hours', 'categories', ...MORE_FACTS], undefined, basics).then(() => part(['events'], undefined, events)),
         part(['description'], behind.description, async () => {
           const said = await ask(ctx, 'draft', DRAFT_PROMPT, draftInput({ kind: 'place', title: name, categories: [], site: words, lang: 'de' }), DRAFT_SCHEMA, { placeId, ok: (a) => !!ownText(a, words) });
           const description = ownText(said, words);
@@ -245,17 +253,11 @@ export const read = internalAction({
   },
 });
 
-const SITE_SCHEMA = { ...WEBSITE_SCHEMA, properties: { ...WEBSITE_SCHEMA.properties, ...VOICE_PROPS }, required: Object.keys(VOICE_PROPS) };
+const SITE_SCHEMA = { ...WEBSITE_SCHEMA, properties: { ...WEBSITE_SCHEMA.properties, ...VOICE_PROPS }, required: [...WEBSITE_SCHEMA.required, ...Object.keys(VOICE_PROPS)] };
 const voiceOf = (said: { address?: string; voice?: string }) => ({
   ...((VOICE_KEYS as readonly string[]).includes(said.voice ?? '') && { voice: said.voice }),
   ...(['du', 'ihr', 'sie'].includes(said.address ?? '') && { address: said.address }),
 });
-
-/** The text when it is one we may show: ours in its words, not the website's. */
-const ownText = (said: unknown, words: string) => {
-  const text = draftText(said);
-  return text && !copiedFrom(text, words) ? text : null;
-};
 
 /** What a page or the posts list for the coming weeks, by the finder's own reader. */
 async function listed(ctx: ActionCtx, html: string, url: string, placeId: Id<'places'>, notes?: string): Promise<Coming[]> {
@@ -265,14 +267,17 @@ async function listed(ctx: ActionCtx, html: string, url: string, placeId: Id<'pl
   return comingUp(uniqueFacts(facts).filter((f) => f.startsAt > now && f.startsAt < now + 60 * DAY && !f.cancelled));
 }
 
+const FACT_OF: Record<string, DraftFact> = { ageMin: 'age', ageMax: 'age', bookingUrl: 'booking' };
 /** One fact of the draft, corrected or confirmed in its editor, a picture picked, the events left out. Still nothing is public. */
 export const fix = mutation({
   args: {
     placeId: v.string(),
     ...{ hours: v.optional(v.union(hoursV, v.null())), categories: v.optional(v.array(v.string())), description: v.optional(v.string()) },
+    ...{ setting: v.optional(settingV), priceLevel: v.optional(v.number()), tags: v.optional(v.array(v.string())), awareness: v.optional(v.array(v.string())) },
+    ...{ ageMin: v.optional(v.union(v.number(), v.null())), ageMax: v.optional(v.union(v.number(), v.null())), bookingUrl: v.optional(v.union(v.string(), v.null())), phone: v.optional(v.union(v.string(), v.null())) },
     ...{ picture: v.optional(v.union(v.string(), v.null())), noEvents: v.optional(v.boolean()), confirm: v.optional(v.array(v.string())) },
   },
-  handler: async (ctx, { placeId, hours, categories, description, picture, noEvents, confirm = [] }) => {
+  handler: async (ctx, { placeId, hours, categories, description, setting, priceLevel, tags, awareness, ageMin, ageMax, bookingUrl, phone, picture, noEvents, confirm = [] }) => {
     const { place } = await gatePlace(ctx, placeId);
     const d = await draftOf(ctx, place._id);
     if (!d) throw new ConvexError('not found');
@@ -282,8 +287,15 @@ export const fix = mutation({
       ...(hours !== undefined && { hours: hours ?? undefined }),
       ...(categories && { categories: labels(categories, 10, 'bad categories') }),
       ...(description !== undefined && { description: checkDescription(description) }),
+      ...(setting && { setting }),
+      ...(priceLevel !== undefined && { priceLevel: checkPriceLevel(priceLevel) }),
+      ...(tags && { tags: labels(tags, 20, 'bad tags') }),
+      ...(awareness && { awareness: signals(awareness) }),
+      ...placeAges(d, { ageMin, ageMax }),
+      ...(bookingUrl !== undefined && { bookingUrl: checkUrl(bookingUrl ?? undefined) }),
+      ...(phone !== undefined && { phone: checkPhone(phone ?? undefined) }),
     };
-    const changed = Object.keys(now) as ('hours' | 'categories' | 'description')[];
+    const changed = [...new Set(Object.keys(now).map((k) => FACT_OF[k] ?? (k as DraftFact)))];
     const opened = [...changed, ...confirm.filter((f) => (DRAFT_FACTS as readonly string[]).includes(f)), ...(picture !== undefined ? ['picture'] : [])];
     await ctx.db.patch(d._id, {
       ...now,
@@ -313,6 +325,11 @@ export const take = mutation({
     const looked = new Set(d.opened);
     const kept: string[] = settledByPeople(place); // set by hand meanwhile: theirs wins
     const free = (f: string) => !kept.includes(f);
+    // A booking link is ours to set for a Place we still review (manage.ts `patchPlace`).
+    const more = MORE_FACTS.filter((f) => has(d, f) && free(f) && !(f === 'booking' && needsReview(access)));
+    const { setting, priceLevel, tags, ageMin, ageMax, bookingUrl, phone, awareness } = d;
+    const values = { setting: { setting }, priceLevel: { priceLevel }, tags: { tags }, age: { ageMin, ageMax }, booking: { bookingUrl }, phone: { phone }, awareness: { awareness } };
+    const taken: Parameters<typeof patchPlace>[3] = Object.assign({}, ...more.map((f) => values[f]));
     const image = d.picture && free('picture') ? { image: { imageUrl: d.picture, imageCrop: null } } : {};
     const { waiting } = await patchPlace(
       ctx,
@@ -322,13 +339,15 @@ export const take = mutation({
         ...(d.categories?.length && free('categories') && { categories: d.categories }),
         ...(d.description && free('description') && { description: d.description }),
         ...(d.hours && looked.has('hours') && free('hours') && { hours: d.hours }),
+        ...taken,
         ...image,
       },
       'draft',
     );
     const hoursWait = !!d.hours && !looked.has('hours') && free('hours');
     const after = (await ctx.db.get(place._id))!;
-    const unseen = (['categories', 'description', 'picture'] as const).filter((f) => has(d, f) && free(f) && !looked.has(f));
+    // Awareness signals wait for our look instead (`claim`).
+    const unseen = [...(['categories', 'description', 'picture'] as const).filter((f) => has(d, f) && free(f)), ...more.filter((f) => f !== 'awareness')].filter((f) => !looked.has(f));
     const site = d.source.handle ? undefined : d.source.url;
     await ctx.db.patch(place._id, {
       origins: marked(after.origins, unseen, 'ai'),
@@ -336,8 +355,8 @@ export const take = mutation({
       // A link guests are sent to: ours to set for a Place we still review, as in `facts.patchPlace`. Read already, so the finder need not.
       ...(site && !place.website && !needsReview(access) && { website: site, websiteAt: Date.now() }),
     });
-    const now: Record<string, string> = { categories: (d.categories ?? []).join(', '), hours: hoursText(d.hours) };
-    const fields = (['categories', 'hours'] as const).filter((f) => looked.has(f)).map((f) => ({ field: f, was: d.was[f] ?? now[f], now: now[f] }));
+    const now = (f: string) => factText(f, d as Parameters<typeof factText>[1]);
+    const fields = ['categories', 'hours', ...MORE_FACTS].filter((f) => looked.has(f)).map((f) => ({ field: f, was: d.was[f] ?? now(f), now: now(f) }));
     if (fields.length > 0) await note(ctx, { task: 'site', by: user._id, title: place.name, target: `draft:${place._id}`, placeId: place._id, fields });
     if (d.eventsUrl && !d.noEvents) await addSource(ctx, after, d.eventsUrl);
     await ctx.db.delete(d._id);

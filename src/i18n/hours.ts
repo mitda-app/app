@@ -2,7 +2,9 @@
 export const de = {
   // Cards and the place page
   openUntil: 'Offen bis %{time} Uhr',
+  // Also the switch in the editor.
   openAlways: 'Durchgehend offen',
+  openAlwaysHint: 'Tag und Nacht, zum Beispiel ein Park. Events kannst du trotzdem eintragen.',
   opens: 'Öffnet %{time} Uhr',
   closedToday: 'Heute geschlossen',
   // Open earlier today, done now: not "closed all day".
@@ -11,7 +13,7 @@ export const de = {
   unknown: 'Zeiten unbekannt',
   // No regular hours, on purpose: cards, the place page, and the switch in the editor.
   eventsOnly: 'Nur bei Events offen',
-  eventsOnlyHint: 'Für Places ohne feste Öffnungszeiten.',
+  eventsOnlyHint: 'Ohne Event ist zu, zum Beispiel eine Konzerthalle.',
   // A public holiday the place entered no hours for: instead of "Offen bis 2 Uhr", on cards and the place page.
   mayDiffer: 'Zeiten können abweichen',
   // The day's name, once, in Entdecken's context row (convex/lib/holidays.ts).
@@ -125,13 +127,14 @@ export const de = {
 export const en: typeof de = {
   openUntil: 'Open until %{time}',
   openAlways: 'Open around the clock',
+  openAlwaysHint: 'Day and night, like a park. You can still add events.',
   opens: 'Opens at %{time}',
   closedToday: 'Closed today',
   closedNow: 'Closed now',
   opensTomorrow: 'Opens tomorrow at %{time}',
   unknown: 'Hours unknown',
   eventsOnly: 'Only open for events',
-  eventsOnlyHint: 'For Places without regular opening hours.',
+  eventsOnlyHint: 'Closed when there is no event, like a concert hall.',
   mayDiffer: 'Hours may differ',
   holiday: {
     newYear: 'New Year’s Day',

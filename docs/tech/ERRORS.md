@@ -33,6 +33,15 @@ A failed query or mutation cannot report itself: it has no network, and what it 
 - **GlitchTip down:** the job fails, the cursor (`errorLog`) stays, the next run sends it. The backend keeps its log in memory, so a restart in between loses what was not sent.
 - Check after setting it: `npx convex run serverErrors:send`, then the job "Serverfehler melden" under Mehr → Abläufe has no error.
 
+## "Function execution timed out (maximum duration: 1s)" (2026-12-26)
+
+The backend gives a query or mutation one second of its own running time, loading its code included, and that clock also runs while the function waits for a processor. When the admin area comes back after a pause it asks everything at once; with the Maps browser at work on the same server, 13 and more functions in parallel needed 0.5 s in the middle and over 1 s at worst (alone: 0.06 s). So it is never one slow query: whichever runs then is cut off, and `useQuery` throws in the page.
+
+- **Less to load:** the model's SDK (1.2 MB) is imported inside the actions that ask it (`convex/lib/reader.ts`, `convex/lib/batch.ts`), never at the top of a file: queries share those modules. Only actions may `import()`.
+- **More room:** `DATABASE_UDF_USER_TIMEOUT_SECONDS=5` on the backend's container (`docker-compose.yml`; on Coolify in the service's compose file).
+- **The page:** `ManageError` (`src/screens/manage/layout.tsx`) tries again by itself, once in 30 s.
+- **To measure:** `npx convex logs --history 1000 --jsonl`, field `userExecutionTime`.
+
 ## Jobs (2026-12-24)
 
 Every cron runs through `jobs.run` (`convex/jobs.ts`; `watched` in `convex/crons.ts`), which notes its last success or its error in `jobRuns`. `jobs.check` looks every five minutes and pushes to the admins once when something stands still, and once when it runs again.

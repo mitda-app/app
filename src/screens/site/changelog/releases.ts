@@ -10,6 +10,28 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.121.0',
+    date: '2026-12-26',
+    de: 'Mehr ist schon ausgefüllt',
+    en: 'More filled in for you',
+    changes: [
+      { kind: 'better', for: 'places', de: '„Von deiner Website ausfüllen“ findet jetzt auch Preisniveau, drinnen oder draußen, Alter, Telefon, Reservierungs-Link, Awareness und was sonst gut zu wissen ist.', en: 'Filling in your page from your website now also finds price level, indoors or outdoors, age, phone, booking link, awareness and other things that are good to know.' },
+      { kind: 'new', for: 'places', de: 'Bei dir gibt es nichts zu bezahlen, wie im Park? Dann wähl beim Preisniveau „Keins“.', en: 'Nothing to pay at your place, like in a park? Pick “None” as the price level.' },
+      { kind: 'better', for: 'guests', de: 'Bei mehr Places stimmen Preisniveau und drinnen oder draußen. Parks passen bei „Überrasch mich“ jetzt zu jedem Budget.', en: 'Price level and indoors or outdoors are right for more places. In “Surprise me”, parks now fit any budget.' },
+    ],
+  },
+  {
+    version: '1.120.0',
+    date: '2026-12-26',
+    de: 'Der Park hat immer offen',
+    en: 'The park is always open',
+    changes: [
+      { kind: 'new', for: 'places', de: 'Dein Place macht nie zu? Schalte bei den Öffnungszeiten „Durchgehend offen“ ein, statt sieben Tage einzeln auszufüllen.', en: 'Your place never closes? Turn on “Open around the clock” in the opening hours instead of filling in seven days.' },
+      { kind: 'better', for: 'guests', de: 'Places, die nie zumachen, stehen auch an Feiertagen als offen da.', en: 'Places that never close now show as open on public holidays too.' },
+    ],
+  },
+  { version: '1.119.3', date: '2026-12-26', quiet: true },
   { version: '1.119.2', date: '2026-12-26', quiet: true },
   { version: '1.119.1', date: '2026-12-26', quiet: true },
   {

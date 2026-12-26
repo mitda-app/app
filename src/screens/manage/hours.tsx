@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { clock, validHours, type Hours, type Range } from '@convex/lib/hours';
+import { ALWAYS_WEEK, clock, isAlways, validHours, type Hours, type Range } from '@convex/lib/hours';
 import { Button } from '@/components/button';
 import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { weekday } from '@/components/hours';
@@ -38,8 +38,8 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6];
 const toMs = (min: number) => new Date(2024, 0, 1, 0, min).getTime();
 const toMin = (ms: number) => new Date(ms).getHours() * 60 + new Date(ms).getMinutes();
 
-/** "18:00–01:00", or closed. */
-export const summary = (ranges: Range[]) => (ranges.length ? ranges.map((r) => `${clock(r.from)}–${clock(r.to)}`).join(', ') : t('hours.closedDay'));
+/** "18:00–01:00", "0–24", or closed. */
+export const summary = (ranges: Range[]) => (ranges.length ? ranges.map((r) => (r.from === 0 && r.to === 0 ? '0–24' : `${clock(r.from)}–${clock(r.to)}`)).join(', ') : t('hours.closedDay'));
 
 /** A special day being entered: `ranges` [] = closed. */
 type Draft = { date?: number; several: boolean; end?: number; ranges: Range[] };
@@ -78,7 +78,8 @@ export function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]
 /**
  * Opening hours in the place form: a row per weekday and per special day (a dated exception). A tap opens it in the
  * dashboard's one editor sheet (open / closed, time pickers, copy to other days); nothing unfolds inside the list. A weekday nobody answered says so.
- * A Place without regular hours turns on "Nur bei Events offen" and has no weekdays to fill in.
+ * A Place without regular hours turns on "Nur bei Events offen" and has no weekdays to fill in; nor has one
+ * that never closes ("Durchgehend offen", a park): that switch is the week itself, all day on every day.
  * `value` is what `manage.updatePlace` takes: undefined while untouched (imported hours keep their OpenStreetMap
  * credit), null when nothing at all is answered (= unknown). `bad`: don't send (a special day is still being entered).
  */
@@ -86,6 +87,7 @@ export function useHours(initial: Hours | null) {
   const [today] = useState(() => toYmd(Date.now()));
   const [form, setForm] = useState(() => fromHours(initial, today));
   const [start] = useState(() => JSON.stringify(form));
+  const [before, setBefore] = useState(() => fromHours(null, today).week); // the week "Durchgehend offen" replaced
   const [open, setOpen] = useState<number>(); // the weekday in the editor sheet
   const [special, setSpecial] = useState<string>(); // the special day (its first date) in the sheet
   const [draft, setDraft] = useState<Draft>();
@@ -94,6 +96,7 @@ export function useHours(initial: Hours | null) {
   const reading = useSuggestRun();
 
   const hours = toHours(form);
+  const always = !form.eventsOnly && isAlways(form.week);
   const missing = form.eventsOnly ? [] : missingDays(form.week);
   const setDay = (d: number, ranges: Range[]) => setForm({ ...form, week: form.week.map((old, i) => (i === d ? ranges : old)) });
   const copy = (d: number, only: 'all' | 'missing') => setForm({ ...form, week: copyDay(form.week, d, only) });
@@ -126,12 +129,22 @@ export function useHours(initial: Hours | null) {
         <Section
           title={t('hours.title')}
           footer={[missing.length > 0 && t('hours.missing', { count: missing.length, days: missing.map((d) => weekday(d)).join(', ') }), t('hours.live')].filter(Boolean).join(' ')}>
+          <SwitchRow
+            key="always"
+            label={t('hours.openAlways')}
+            hint={t('hours.openAlwaysHint')}
+            value={always}
+            onValueChange={(on) => {
+              if (on && !isAlways(form.week)) setBefore(form.week);
+              setForm({ ...form, week: on ? ALWAYS_WEEK : before, eventsOnly: undefined });
+            }}
+          />
           <SwitchRow key="events" label={t('hours.eventsOnly')} hint={t('hours.eventsOnlyHint')} value={!!form.eventsOnly} onValueChange={(on) => setForm({ ...form, eventsOnly: on || undefined })} />
-          {(form.eventsOnly ? [] : DAYS).map((d) => {
+          {(form.eventsOnly || always ? [] : DAYS).map((d) => {
             const ranges = form.week[d];
             return <ListRow key={d} title={weekday(d, 'long')} subtitle={ranges ? summary(ranges) : undefined} badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }} onPress={() => setOpen(d)} />;
           })}
-          {form.eventsOnly ? null : <ListRow key="text" icon="edit" title={t('hours.fromText')} onPress={() => setPasted('')} />}
+          {form.eventsOnly || always ? null : <ListRow key="text" icon="edit" title={t('hours.fromText')} onPress={() => setPasted('')} />}
         </Section>
         <Section title={t('hours.special')} footer={t('hours.specialHint')}>
           {groups.map((g) => (

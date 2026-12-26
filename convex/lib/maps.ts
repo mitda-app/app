@@ -78,6 +78,13 @@ export type MapsItem = { key: string; name: string; lat: number; lng: number; li
 const STATUS = /^(Geöffnet|Geschlossen|Öffnet|Schließt|Vorübergehend|Dauerhaft|Rund um die Uhr)/;
 const RATING = /^(?:\d,\d\s*\(([\d.]+)\)|Keine Rezensionen)/; // "4,5(1.958)"
 
+/** "10–20 €" (per person) or "€€" as our level. */
+function priceOf(s: string) {
+  if (/^€{1,4}$/.test(s)) return Math.min(s.length, 3);
+  const from = /^(?:mehr als |über |ab )?(\d+)(?:\s*[–-]\s*\d+)?\s*€$/i.exec(s)?.[1];
+  return from === undefined ? undefined : +from < 10 ? 1 : +from < 30 ? 2 : 3;
+}
+
 /**
  * One entry of a result list: its category label and street from the line "Irish Pub ·  · Brückenstraße 17" (the
  * middle part, when there is one, is the price), and whether it is closed for good. Google names the category the
@@ -89,10 +96,12 @@ export function listItem(item: MapsItem) {
   const alone = rating >= 0 ? item.lines.slice(rating + 1).find((l) => !STATUS.test(l) && !/\d/.test(l)) : undefined;
   const line = item.lines.find((l) => l.includes('·') && !STATUS.test(l)) ?? alone;
   const parts = (line ?? '').split('·').map((s) => s.trim()).filter(Boolean);
+  const priceLevel = parts.slice(1).map(priceOf).find((n) => n);
   const street = parts.length > 1 ? parts[parts.length - 1] : undefined;
   return {
     label: parts[0],
     ratings: rating < 0 ? undefined : Number(RATING.exec(item.lines[rating])![1]?.replace(/\./g, '') ?? 0),
+    ...(priceLevel && { priceLevel }),
     address: street && /\d/.test(street) && !/€/.test(street) ? street.slice(0, 200) : undefined,
     closed: item.lines.some((l) => /Dauerhaft geschlossen/.test(l)),
   };

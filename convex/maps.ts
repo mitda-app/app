@@ -21,7 +21,7 @@ import { env } from './lib/env';
 import { pageText } from './lib/extract';
 import { fetchChecked } from './lib/fetchChecked';
 import { picture } from './lib/instagram';
-import { checkPhone } from './lib/manage';
+import { readPhone } from './lib/manage';
 import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, SEARCH_WORDS, searchProblems, type MapsItem, type PanelReport } from './lib/maps';
 import { NEARBY_M, placeMatch } from './lib/match';
 import { nameMatches } from './lib/osmHours';
@@ -59,14 +59,6 @@ async function browser<T>(path: string, params: Record<string, string | number |
   return (await res.json()) as T;
 }
 
-const phoneOf = (raw: string | undefined) => {
-  try {
-    const p = checkPhone(raw);
-    return p?.startsWith('0') && !p.startsWith('00') ? `+49${p.slice(1)}` : p;
-  } catch {
-    return undefined;
-  }
-};
 const webOf = (raw: string | undefined) => {
   try {
     const u = new URL(raw ?? '');
@@ -102,7 +94,7 @@ export const search = internalAction({
       const { items, complete, limited } = await browser<{ items: MapsItem[]; complete?: boolean; limited?: boolean }>('/search', { q, lat: s.city.lat, lng: s.city.lng });
       for (const item of items) {
         if (metersBetween(item, s.city) > OSM_RADIUS) continue; // outside the ground OpenStreetMap covers too
-        const { label, address, closed, ratings } = listItem(item);
+        const { label, address, closed, ratings, priceLevel } = listItem(item);
         const category = mapsCategory(label);
         const first = !seen.has(item.key);
         seen.add(item.key);
@@ -112,7 +104,7 @@ export const search = internalAction({
         } else if (!closed && isMinor(category, ratings)) minor += Number(first);
         else {
           if (first) kinds[category] = (kinds[category] ?? 0) + 1;
-          spots.push({ key: item.key, name: item.name.slice(0, 80), lat: item.lat, lng: item.lng, category, ...(address && { address }), ...(closed && { closed }) });
+          spots.push({ key: item.key, name: item.name.slice(0, 80), lat: item.lat, lng: item.lng, category, ...(address && { address }), ...(priceLevel && { priceLevel }), ...(closed && { closed }) });
         }
       }
       report = { q, found: items.length, kept: spots.length, ...(complete === false && { cut: limited ? ('limited' as const) : ('stuck' as const) }) };
@@ -155,12 +147,12 @@ export const ingest = internalMutation({
       if (seen.has(listed.key)) continue;
       seen.add(listed.key);
       // A list entry says less than the place's panel: what a panel read stays; the list adds only "closed for good", and
-      // the kind where what stays is none of ours (any more).
+      // the kind where what stays is none of ours (any more), and the price, which only the list shows.
       const old = await ctx.db
         .query('finds')
         .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId).eq('key', listed.key))
         .first();
-      const spot = old?.spot?.readAt ? { ...old.spot, category: placeKind(old.spot.category) ?? listed.category, closed: listed.closed || old.spot.closed || undefined } : listed;
+      const spot = old?.spot?.readAt ? { ...old.spot, category: placeKind(old.spot.category) ?? listed.category, priceLevel: listed.priceLevel ?? old.spot.priceLevel, closed: listed.closed || old.spot.closed || undefined } : listed;
       asked += Number((await takeSpot(ctx, s, spot, places, pending)) === 'asked');
     }
     const old = s.report;
@@ -298,7 +290,7 @@ export const lookup = internalAction({
 function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
   const read = p.hours?.length ? mapsWeek(p.hours) : null;
   const week = read && !read.unset ? read.week : undefined;
-  const [category, website, phone, address] = [mapsCategory(p.category), webOf(p.website), phoneOf(p.phone), fullAddress(p.address, p.plus)];
+  const [category, website, phone, address] = [mapsCategory(p.category), webOf(p.website), readPhone(p.phone), fullAddress(p.address, p.plus)];
   // Credited to who took it, linked to their Maps profile: "Foto: Marcel (Google Maps)".
   const usable = (x: Photo) => !!webOf(x.url)?.startsWith('https://') && !!webOf(x.authorUrl) && !!x.author;
   const image = (x: Photo) => ({ url: x.url, creator: `${x.author.slice(0, 60)} (Google Maps)`, pageUrl: x.authorUrl, ...(x.storageId && { storageId: x.storageId }) });
@@ -408,7 +400,7 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
     const picked = fresh?.photos?.find((x) => x.url === found.spot!.image?.url);
     // A bakery the search "Café" found is a café to us: the panel's own label wins only when it is a kind of ours.
     const category = fresh?.category ?? placeKind(found.spot!.category);
-    const spot = fresh ? { ...fresh, category, ...(picked && { image: picked }) } : { ...found.spot!, readAt: now };
+    const spot = fresh ? { ...fresh, category, ...(found.spot!.priceLevel && { priceLevel: found.spot!.priceLevel }), ...(picked && { image: picked }) } : { ...found.spot!, readAt: now };
     // The card's earlier copies go with the photos they showed; never once the place is ours (`fillPlace` may have taken one).
     const keep = new Set(copiesOf(spot));
     if (!found.placeId) for (const old of copiesOf(found.spot)) if (!keep.has(old)) await ctx.storage.delete(old);

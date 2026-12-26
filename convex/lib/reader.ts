@@ -1,6 +1,6 @@
 // Reading a listing page into facts (docs/tech/FINDS.md "Reading a source"): iCal, JSON-LD, embedded data, else
 // Claude, checked against the page. No Convex imports, so scripts/reader-check.mjs runs it on saved pages.
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk'; // the type only: loaded in `ask`, or every query that shares a module with this one loads its 1.2 MB too
 
 import { STYLE } from './describe.ts';
 import { env } from './env.ts';
@@ -154,13 +154,14 @@ async function ask(params: Params, timeoutMs: number, bill: (outcome: string, us
   const waited = await later?.(params);
   if (waited) return answerOf(waited);
   // The SDK asks again on 429, 5xx and timeouts (twice, with backoff, minding retry-after).
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: timeoutMs, maxRetries: 2 });
+  const { default: Sdk } = await import('@anthropic-ai/sdk');
+  const client = new Sdk({ apiKey: env.ANTHROPIC_API_KEY, timeout: timeoutMs, maxRetries: 2 });
   let res: Anthropic.Message;
   try {
     // Streamed: an answer this long would run into the SDK's limit for a single response.
     res = await client.messages.stream(params).finalMessage();
   } catch (e) {
-    const status = e instanceof Anthropic.APIError && e.status;
+    const status = e instanceof Sdk.APIError && e.status;
     await bill(status ? String(status) : 'error');
     if (status) throw new Error(`ai ${status}`);
     throw e;

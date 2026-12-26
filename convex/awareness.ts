@@ -56,7 +56,7 @@ export const review = mutation({
     const patch = decided(doc, approve, note);
     if (placeId) await ctx.db.patch(placeId, patch);
     else if (eventId) await ctx.db.patch(eventId, patch);
-    if (approve) await noteOrigins(ctx, doc, 'venue', null, ['awareness']); // the venue's claim, now live
+    if (approve) await noteOrigins(ctx, doc, doc.origins?.awareness === 'ai' ? 'admin' : 'venue', null, ['awareness']); // the venue's claim, or one read off its website and borne out by us, now live
     await clearClaim(ctx, claimKey('review', id, 'awareness')); // decided: nobody "has" the inbox card any more
 
     const { organizerId } = doc;

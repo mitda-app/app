@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { clock, dayRanges, hoursState, isUnset, openFor, spans, unconfirmed, weekGroups, type Hours, type Range } from '@convex/lib/hours';
+import { clock, dayRanges, hoursState, isAlways, isUnset, openFor, spans, unconfirmed, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
 import { CITY_TZ, sameNight, wallClock } from '@convex/lib/time';
@@ -66,6 +66,7 @@ export function hoursShort(hours: Hours | null | undefined) {
 export function hoursLines(hours: Hours | null | undefined) {
   if (!hours) return undefined;
   if (hours.eventsOnly) return [t('hours.eventsOnly')];
+  if (isAlways(hours.week)) return [t('hours.openAlways')];
   const open = weekGroups(hours).filter((g) => !g.unset && g.ranges.length > 0);
   if (open.length === 0) return [t('hours.closed')];
   return open.map((g) => `${g.from === g.to ? weekdayName(g.from + 1, 'short') : `${weekdayName(g.from + 1, 'short')}–${weekdayName(g.to + 1, 'short')}`} ${g.ranges.map(span).join(', ')}`);
@@ -136,6 +137,7 @@ export function todayHours(hours: Hours, now = Date.now(), tz = CITY_TZ) {
   const own = hours.exceptions?.find((e) => e.date === date)?.ranges;
   // A weekday nobody answered is not "zu".
   if (!own && isUnset(hours, day)) return { day, mayDiffer, text: t(hours.eventsOnly ? 'hours.eventsOnly' : 'hours.todayUnset') };
+  if (!own && isAlways(hours.week)) return { day, mayDiffer, text: t('hours.openAlways') };
   const ranges = own ?? hours.week[day] ?? [];
   return { day, mayDiffer, text: ranges.length ? t('hours.today', { hours: ranges.map(span).join(', ') }) : t('hours.todayClosed') };
 }

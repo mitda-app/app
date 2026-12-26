@@ -1,10 +1,12 @@
 // Reading events out of a source's page (docs/tech/FINDS.md "Reading a source"). Pure, so node:test loads it.
 // Structured data first (iCal, schema.org JSON-LD); an LLM only reads pages that have neither, and every fact it
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
+import { AWARENESS, signals } from './awareness.ts';
 import { EVENT_CATEGORIES as EVENT_KEYS } from './categories.ts';
 import { checkDescription, copiedFrom } from './description.ts';
 import { EVENTS_ONLY, type Hours } from './hours.ts';
 import { elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
+import { readPhone } from './manage.ts';
 import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
 import { saidParts } from './subtitle.ts';
@@ -516,12 +518,59 @@ export function listsEvents(body: string, tz: string, base: string) {
 export function websiteFacts(said: { openingHours?: string | null; eventsOnly?: string | null; eventsUrl?: string | null }, text: string, markup: string, base: string): { hours?: Hours; eventsUrl?: string } {
   const hours = clean(said.openingHours);
   const week = hours ? parseOpeningHours(hours) : null;
-  const stated = (hours.match(/\d{1,2}(?=:)/g) ?? []).every((h) => +h === 24 || new RegExp(`(^|\\D)0?${+h}(\\D|$)`).test(text));
+  const always = hours !== '24/7' || /24 ?\/ ?7|24 (stunden|std|hours)|rund um die uhr|jederzeit|durchgehend|tag und nacht|around the clock|at any time|always open/.test(bare(text));
+  const stated = always && (hours.match(/\d{1,2}(?=:)/g) ?? []).every((h) => +h === 24 || new RegExp(`(^|\\D)0?${+h}(\\D|$)`).test(text));
   const quote = bare(clean(said.eventsOnly));
   const only = /veranstalt|event|konzert|concert|vorstellung|show|part(y|ies)/.test(quote) && bare(text).includes(quote);
   const u = clean(said.eventsUrl) ? abs(said.eventsUrl, base) : undefined; // an empty address would resolve to the page itself
   const own = u !== undefined && (u === abs(base, base) || marks(markup).links.has(u)) && !/\/\/[^/]*(facebook|instagram)\.com\//.test(u);
   return { ...(week && stated ? { hours: { week } } : only && { hours: EVENTS_ONLY }), ...(own && { eventsUrl: u }) };
+}
+
+// What a venue's website may say besides hours and events, one entry each, with the words that say it (convex/finder.ts `WEBSITE_PROMPT`).
+export const SITE_FACTS = ['setting', 'priceLevel', 'tag', 'ageMin', 'ageMax', 'booking', 'phone', 'address', 'awareness'] as const;
+export const PLACE_TAGS = ['solo', 'free', 'alcohol_free_friendly', 'student'] as const;
+export type SiteSaid = { setting?: 'indoor' | 'outdoor' | 'mixed'; priceLevel?: number; tags?: string[]; ageMin?: number; ageMax?: number; bookingUrl?: string; phone?: string; address?: string; awareness?: string[] };
+// All of these read a `bare` quote: lower case, no umlauts, "ss" for "ß".
+const OUTSIDE = /open.?air|drauss|outdoor|outside|im freien|garten|garden|terrasse|terrace|freisitz|hof\b|strand|beach|park|wiese|dach/;
+const FREE = /frei|kostenlos|gratis|free/;
+const TAG_WORDS: Record<(typeof PLACE_TAGS)[number], RegExp> = { solo: /allein|solo|einzel|alone/, free: FREE, alcohol_free_friendly: /alkoholfrei|ohne alkohol|alcohol.?free|non.?alcoholic|mocktail/, student: /student|studi/ };
+const DISCOUNT = /kind|child|kids|ermass|rabatt|discount|frei|free|eintritt|€|euro/; // "Kinder bis 6 frei" is no age lock
+
+/** Those entries, checked: the words must stand on the page and speak of the fact; a link, number or address must be the page's own. */
+export function siteSaid(entries: unknown, text: string, markup: string, base: string): SiteSaid {
+  const hay = bare(text);
+  const plain = (s: string) => s.replace(/,/g, ' ').replace(/ +/g, ' ').trim();
+  const digits = (s: string) => s.replace(/\(0\)/g, '').replace(/[\s/().–-]/g, '');
+  const out: SiteSaid = {};
+  for (const e of (Array.isArray(entries) ? entries : []) as { fact?: unknown; value?: unknown; quote?: unknown }[]) {
+    const [value, quote] = [clean(e?.value), bare(clean(e?.quote))];
+    const says = (re: RegExp) => quote.length > 2 && hay.includes(quote) && re.test(quote);
+    const n = /^\d{1,2}$/.test(value) ? +value : -1;
+    if (e?.fact === 'setting') {
+      const setting = SETTINGS.find((s) => s === value);
+      if (setting && says(setting === 'indoor' ? /./ : OUTSIDE)) out.setting = setting;
+    } else if (e?.fact === 'priceLevel') {
+      if (n >= 0 && n <= 3 && says(n === 0 ? FREE : /\d|€|preis|gunstig|price|cheap/)) out.priceLevel = n;
+    } else if (e?.fact === 'tag') {
+      const tag = PLACE_TAGS.find((k) => k === value);
+      if (tag && says(TAG_WORDS[tag])) out.tags = [...new Set([...(out.tags ?? []), tag])];
+    } else if (e?.fact === 'ageMin' || e?.fact === 'ageMax') {
+      if (n > 0 && says(new RegExp(`(^|\\D)${n}(\\D|$)`)) && !DISCOUNT.test(quote)) out[e.fact] = n;
+    } else if (e?.fact === 'awareness') {
+      if ((AWARENESS as readonly string[]).includes(value) && says(/./)) out.awareness = signals(out.awareness, [value]);
+    } else if (e?.fact === 'booking') {
+      const url = value ? abs(value, base) : undefined;
+      if (url && url.length <= 500 && /^https?:/.test(url) && marks(markup).links.has(url) && !/\/\/[^/]*(facebook|instagram)\.com\//.test(url)) out.bookingUrl = url;
+    } else if (e?.fact === 'phone') {
+      const phone = readPhone(value);
+      if (phone && digits(text).includes(digits(value))) out.phone = phone;
+    } else if (e?.fact === 'address') {
+      if (value.length >= 5 && value.length <= 200 && /\d/.test(value) && plain(hay).includes(plain(bare(value)))) out.address = value;
+    }
+  }
+  if (out.ageMin !== undefined && out.ageMax !== undefined && out.ageMin > out.ageMax) delete out.ageMax;
+  return out;
 }
 
 /**

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, marks, nearestYear, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, marks, nearestYear, ownWords, siteSaid, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 import { EVENTS_ONLY } from './hours.ts';
 
 const TZ = 'Europe/Berlin';
@@ -60,6 +60,32 @@ test('a venue website: hours and the events page are checked against the page', 
   assert.equal(websiteFacts({ eventsUrl: 'https://bar.example/' }, text, markup, base).eventsUrl, 'https://bar.example/'); // the page itself
   assert.equal(listsEvents('<p>Fr 12.12. Quiz</p><p>Sa 5. Dezember Konzert</p>', TZ, base), true);
   assert.equal(listsEvents('<p>Seit 12.12.1999 für euch da</p>', TZ, base), false);
+});
+
+test('what else a venue website says: only with words of the page that say it', () => {
+  const html = '<p>Unser Biergarten hat 80 Plätze. Einlass ab 18 Jahren. Kinder bis 6 Jahre frei. Pils 0,5 l 3,20 €. Alkoholfreie Cocktails. Bei uns gibt es Leitungswasser kostenlos.</p><p>Brückenstr. 17<br>09111 Chemnitz, Tel. 0371 / 123-456</p><a href="/reservieren">Tisch reservieren</a>';
+  const [text, markup, base] = [pageText(html), pageMarkup(html, 'https://bar.example/'), 'https://bar.example/'];
+  const say = (fact: string, value: string, quote = '') => siteSaid([{ fact, value, quote }], text, markup, base);
+  assert.deepEqual(say('setting', 'mixed', 'Unser Biergarten hat 80 Plätze'), { setting: 'mixed' });
+  assert.deepEqual(say('setting', 'mixed', 'Einlass ab 18 Jahren'), {});
+  assert.deepEqual(say('setting', 'outdoor', 'Wir sitzen im Garten'), {}); // not on the page
+  assert.deepEqual(say('priceLevel', '1', 'Pils 0,5 l 3,20 €'), { priceLevel: 1 });
+  assert.deepEqual(say('priceLevel', '4', 'Pils 0,5 l 3,20 €'), {});
+  assert.deepEqual(say('priceLevel', '0', 'Pils 0,5 l 3,20 €'), {});
+  assert.deepEqual(say('tag', 'alcohol_free_friendly', 'Alkoholfreie Cocktails'), { tags: ['alcohol_free_friendly'] });
+  assert.deepEqual(say('tag', 'student', 'Alkoholfreie Cocktails'), {});
+  assert.deepEqual(say('ageMin', '18', 'Einlass ab 18 Jahren'), { ageMin: 18 });
+  assert.deepEqual(say('ageMax', '6', 'Kinder bis 6 Jahre frei'), {}); // a discount, no lock
+  assert.deepEqual(say('booking', '/reservieren'), { bookingUrl: 'https://bar.example/reservieren' });
+  assert.deepEqual(say('booking', 'https://else.example/'), {});
+  assert.deepEqual(say('phone', '0371 / 123-456'), { phone: '+49371123456' });
+  assert.deepEqual(say('phone', '0371 999999'), {});
+  assert.deepEqual(say('address', 'Brückenstr. 17, 09111 Chemnitz'), { address: 'Brückenstr. 17, 09111 Chemnitz' });
+  assert.deepEqual(say('awareness', 'free_water', 'Leitungswasser kostenlos'), { awareness: ['free_water'] });
+  assert.deepEqual(say('awareness', 'safe', 'Leitungswasser kostenlos'), {});
+  assert.deepEqual(siteSaid(undefined, text, markup, base), {});
+  assert.deepEqual(websiteFacts({ openingHours: '24/7' }, text, markup, base), {}); // the page does not say so
+  assert.equal(websiteFacts({ openingHours: '24/7' }, 'Der Park ist jederzeit zugänglich.', '', base).hours?.week.length, 7);
 });
 
 test('dataEvents reads events a shop keeps in embedded data', () => {

@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepea
 
 import { api } from '@convex/_generated/api';
 import type { PlaceCard } from '@convex/lib/facts';
-import { DRAFT_FACTS, type DraftFact } from '@convex/lib/draftPage';
+import { DRAFT_FACTS, draftHas, MORE_FACTS, type DraftFact, type MoreFact } from '@convex/lib/draftPage';
 import { Button } from '@/components/button';
 import { Field, Section, ThumbIcon } from '@/components/form';
 import { hoursLabel, hoursLines } from '@/components/hours';
@@ -29,9 +29,10 @@ import { haptic } from '@/utils/haptics';
 
 import { label } from '../facts/kit';
 import { factHref } from '../facts/model';
+import { SPECS } from '../facts/place';
 import { StubRow } from '../page';
 import { Fact, Facts } from '../tile';
-import type { Draft, Page } from './draft-fact';
+import { draftCard, type Draft, type Page } from './draft-fact';
 import { useSuggestRun } from './run';
 
 const p = (key: string, options?: Record<string, unknown>) => t<string>(`manage.suggest.page.${key}`, options);
@@ -187,7 +188,7 @@ export function PageDraft({ placeId, self, onClose }: { placeId: string; self?: 
   const [events, setEvents] = useState(false);
 
   const d = page?.draft;
-  const found = (f: DraftFact) => !!page?.kept.includes(f as never) || !!d && (f === 'events' ? d.events.length > 0 : f === 'picture' ? d.pictures.length > 0 : !!d[f]?.toString());
+  const found = (f: DraftFact) => !!page?.kept.includes(f as never) || (!!d && draftHas(d, f));
   const nothing = !!d && !d.reading && !DRAFT_FACTS.some((f) => found(f) && !page.kept.includes(f as never));
   const failed = d && !d.reading && nothing && d.error ? (problem(d.error) ?? p('nothingHint')) : undefined;
   const step = !d || adding || failed ? 0 : d.reading ? 1 : 2;
@@ -317,7 +318,9 @@ function fineOf(d: Draft, review: boolean) {
   return [p(review ? 'fineReview' : 'fineAll'), d.picture ? p('finePicture') : null].filter(Boolean).join(' ');
 }
 
-/** The draft's five cells, each in its place for good: a cell comes once it and every one before it is read, so nothing moves twice. */
+const isMore = (f: DraftFact): f is MoreFact => (MORE_FACTS as readonly DraftFact[]).includes(f);
+
+/** The draft's cells, each in its place for good: a cell comes once it and every one before it is read, so nothing moves twice. */
 function Cells({
   d,
   card,
@@ -330,7 +333,7 @@ function Cells({
   d: Draft;
   card: PlaceCard;
   kept: string[];
-  open: (fact: 'hours' | 'categories' | 'description' | 'picture') => void;
+  open: (fact: Exclude<DraftFact, 'events'>) => void;
   onPicture: (url: string | null) => void;
   onEvents: () => void;
   onAdd: () => void;
@@ -342,7 +345,10 @@ function Cells({
   const hours = kept.includes('hours') ? card.hours : d.hours;
   const categories = kept.includes('categories') ? card.categories : (d.categories ?? []);
   const text = kept.includes('description') ? (card.pendingChange?.description ?? card.description) : d.description;
-  const cells: Record<DraftFact, ReactNode> = {
+  // What else the page says: a cell only where it says something they have not set themselves.
+  const drafted = draftCard(card, d);
+  const more = (f: MoreFact) => <Fact label={label(f)} value={SPECS.find((s) => s.fact === f)?.value(drafted) ?? ''} state={state(f, true)} foot={f === 'awareness' ? p('awarenessWait') : foot(f)} onPress={() => open(f)} />;
+  const cells: Record<Exclude<DraftFact, MoreFact>, ReactNode> = {
     hours: (
       <Fact
         label={label('hours')}
@@ -393,12 +399,13 @@ function Cells({
   };
   // Each once all before it are there. While it reads, what was not found is not shown as missing yet: it may be the next page's.
   const until = d.reading ? DRAFT_FACTS.findIndex((f) => !d.settled.includes(f)) : -1;
-  const shown = until < 0 ? DRAFT_FACTS : DRAFT_FACTS.slice(0, until);
+  // A link a Place we still review can't set itself is not offered (`canBook`).
+  const shown = (until < 0 ? DRAFT_FACTS : DRAFT_FACTS.slice(0, until)).filter((f) => !isMore(f) || (draftHas(d, f) && !kept.includes(f) && (f !== 'booking' || card.canBook)));
   return (
     <Facts>
       {shown.map((f, i) => (
-        <StaggerIn key={f} index={i} style={f === 'hours' || f === 'categories' ? styles.half : styles.whole}>
-          {cells[f]}
+        <StaggerIn key={f} index={i} style={f === 'description' || f === 'picture' || f === 'events' ? styles.whole : styles.half}>
+          {isMore(f) ? more(f) : cells[f]}
         </StaggerIn>
       ))}
     </Facts>

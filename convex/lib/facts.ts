@@ -3,6 +3,7 @@
 // patches are in convex/facts.ts.
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
+import type { SiteSaid } from './extract';
 import type { Hours } from './hours';
 import { noteFacts } from './note.ts';
 import type { Gap } from './placeGaps';
@@ -60,7 +61,7 @@ export type PlaceCard = ImageForm & {
   ageMax: number | null;
   description: string | null;
   website: string | null;
-  /** For "Reservieren" on a deal with the rule "Nur mit Reservierung": the Place or an admin sets them, nothing is guessed. */
+  /** For "Reservieren" on a deal with the rule "Nur mit Reservierung": the Place or an admin sets them, or they are read off its website. */
   bookingUrl: string | null;
   phone: string | null;
   /** Whether this side may set the booking link: an admin, or a venue whose entries go live at once. A new venue's is ours to set. */
@@ -247,9 +248,37 @@ export type PlaceRow = Pictured & {
 };
 type SpotSaid = { name: string; lat: number; lng: number; address?: string; category?: string };
 
+/** What the rule fills in for a new place of this kind until somebody says: a park is outside and has no price level. */
+export const ruleFor = (category: string | undefined) => ({ setting: category === 'beergarden' || category === 'park' ? ('outdoor' as const) : ('indoor' as const), priceLevel: category === 'park' ? 0 : 2 });
+
+/** The setting or price level is only the rule's or the model's: a better answer may replace it. Without an origin: when it reads as a rule's. */
+export function unsaid(p: Pick<PlaceRow, 'categories' | 'setting' | 'priceLevel' | 'origins'>, fact: 'setting' | 'priceLevel') {
+  const by = p.origins?.[fact];
+  return by ? by === 'default' || by === 'ai' : p[fact] === ruleFor(undefined)[fact] || p[fact] === ruleFor(p.categories[0])[fact];
+}
+
+/**
+ * What a place's website says, for the facts it may fill (convex/finder.ts `setWebsite`): the open ones only, never one
+ * a person set or cleared. New awareness signals wait for an admin, like a venue's.
+ */
+export function siteFill(p: PlaceRow, said: SiteSaid) {
+  const open = (fact: PlaceFact, there: unknown) => !there && !['venue', 'admin'].includes(p.origins?.[fact] ?? '');
+  return {
+    ...(said.setting && unsaid(p, 'setting') && { setting: said.setting }),
+    ...(said.priceLevel !== undefined && unsaid(p, 'priceLevel') && { priceLevel: said.priceLevel }),
+    ...(said.tags?.length && open('tags', p.tags.length) && { tags: said.tags }),
+    ...((said.ageMin ?? said.ageMax) !== undefined && open('age', p.ageMin !== undefined || p.ageMax !== undefined) && { ageMin: said.ageMin, ageMax: said.ageMax }),
+    ...(said.bookingUrl && open('booking', p.bookingUrl) && { bookingUrl: said.bookingUrl }),
+    ...(said.phone && open('phone', p.phone) && { phone: said.phone }),
+    ...(said.address && open('address', p.address) && { address: said.address }),
+    // Asked once: a signal an admin refused is not brought up again.
+    ...(said.awareness?.length && !p.origins?.awareness && !p.awareness?.length && !p.awarenessPending?.length && { awarenessPending: said.awareness }),
+  };
+}
+
 /**
  * A place's cells. `spot`: what OpenStreetMap said, for a place it brought (not one we had and it only matched): what
- * still reads as the spot is the source's, price level 2 and the setting by kind are the rule's. `person`: whose a
+ * still reads as the spot is the source's, price level and setting by kind (`ruleFor`) are the rule's. `person`: whose a
  * value is when nothing tells: the venue's on a claimed place, else ours.
  */
 export function placeFacts(p: PlaceRow, o: { spot?: SpotSaid | null; person?: 'venue' | 'admin' } = {}): Record<PlaceFact, FactInfo> {
@@ -268,15 +297,15 @@ export function placeFacts(p: PlaceRow, o: { spot?: SpotSaid | null; person?: 'v
     tags: cell(p.tags.length > 0, s('tags'), who),
     // Hours without the OSM mark on a place OSM brought whose website was read: older rows do not say who set them, so the model's.
     hours: cell(!!p.hours, s('hours'), p.hours?.source ? 'source' : from(!!p.websiteAt, 'ai'), { why }),
-    age: cell(p.ageMin !== undefined || p.ageMax !== undefined, s('age'), who, { optional: true }), // only a person sets it
+    age: cell(p.ageMin !== undefined || p.ageMax !== undefined, s('age'), who, { optional: true }),
     picture: picture(p, s('picture'), who, { why }),
     description: cell(!!p.description, s('description'), who, { waiting: wait?.description !== undefined && wait.description !== p.description, why }),
     website: cell(!!p.website, s('website'), 'source', { optional: true }), // only OpenStreetMap and admins set one
-    booking: cell(!!p.bookingUrl, s('booking'), who, { optional: true }), // only a person sets these two
+    booking: cell(!!p.bookingUrl, s('booking'), who, { optional: true }),
     phone: cell(!!p.phone, s('phone'), who, { optional: true }),
     awareness: cell(!!p.awareness?.length, s('awareness'), who, { waiting: !!p.awarenessPending?.length, optional: true }),
-    setting: cell(true, s('setting'), from(p.setting === (spot?.category === 'beergarden' ? 'outdoor' : 'indoor'), 'default')),
-    priceLevel: cell(true, s('priceLevel'), from(p.priceLevel === 2, 'default')),
+    setting: cell(true, s('setting'), from(p.setting === ruleFor(spot?.category).setting, 'default')),
+    priceLevel: cell(true, s('priceLevel'), from(p.priceLevel === ruleFor(spot?.category).priceLevel, 'default')),
   };
 }
 

@@ -55,6 +55,7 @@ export function textFixes(was: unknown, now: unknown, field = ''): Fix[] {
 }
 
 type Row = {
+  bookingUrl?: string;
   title?: string;
   subtitle?: string;
   startsAt?: number;
@@ -84,6 +85,7 @@ export function factText(fact: string, d: Row): string {
   if (fact === 'fitAge') return span(d.fitAgeMin, d.fitAgeMax);
   if (fact === 'categories') return (d.categories ?? []).join(', ');
   if (fact === 'hours') return hoursText(d.hours);
+  if (fact === 'booking') return d.bookingUrl ?? '';
   if (fact === 'picture') return d.imageId ? 'eigenes Bild' : (d.imageUrl ?? '');
   const value = (d as Record<string, unknown>)[fact];
   return value === undefined || value === null ? '' : String(value);

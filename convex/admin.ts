@@ -12,7 +12,7 @@ import { cached } from './lib/cache';
 import { countFind } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, imageFor } from './lib/images';
 import { claim } from './lib/awareness';
-import { noteOrigins } from './lib/facts';
+import { noteOrigins, ruleFor } from './lib/facts';
 import { checkCoords, checkPhone, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeAges, placeChange, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
@@ -397,8 +397,7 @@ export const approveRequest = mutation({
         address: request.address,
         townId: await townIdFor(ctx, city._id, request.address),
         categories: request.category ? [request.category] : [],
-        setting: 'indoor',
-        priceLevel: 2,
+        ...ruleFor(request.category),
         tags: [],
         verifiedAt: now,
         status: published ? 'published' : 'hidden',

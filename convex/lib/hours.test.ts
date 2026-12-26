@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, EVENTS_ONLY, unconfirmed, validHours, weekGroups, withDate, type Clock, type Hours } from './hours.ts';
+import { ALWAYS_WEEK, confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, EVENTS_ONLY, unconfirmed, validHours, weekGroups, withDate, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -108,10 +108,17 @@ test('a public holiday nobody entered hours for: the week is no answer', () => {
   assert.equal(unconfirmed(bar, at(18, 0, 30)), false);
   assert.equal(unconfirmed(bar, at(19, 0, 30)), true);
   assert.equal(unconfirmed(bar, at(19, 19)), false);
-  // Open around the clock: Tuesday's night does not run into the holiday.
-  const always: Hours = { week: Array.from({ length: 7 }, () => [{ from: 0, to: 0 }]) };
-  assert.equal(unconfirmed(always, at(18, 12)), true);
-  assert.equal(unconfirmed(always, at(17, 12)), false);
+  // All day, but not every day: Tuesday's night does not run into the holiday.
+  const allDay: Hours = { week: [...ALWAYS_WEEK.slice(1), []] };
+  assert.equal(unconfirmed(allDay, at(18, 12)), true);
+  assert.equal(unconfirmed(allDay, at(17, 12)), false);
+  // Never closes (a park): a holiday changes nothing, a date of its own does.
+  const park: Hours = { week: ALWAYS_WEEK };
+  assert.equal(validHours(park), true);
+  assert.equal(unconfirmed(park, at(18, 12)), false);
+  assert.equal(openRank(park, at(18, 12)), 0);
+  assert.deepEqual(dayRanges(park, at(18, 6)), [r(0, 0)]);
+  assert.equal(openAt(withDate(park, '2026-11-18', [])!, at(18, 12)), false);
 });
 
 test('dayRanges: what is known of another day, or nothing', () => {

@@ -135,6 +135,13 @@ export const fact = v.object({
 });
 // A place as OpenStreetMap or Google Maps has it. key = 'node/123' (OSM), '0x47a7…:0x8d66…' (Maps).
 const spotPhoto = v.object({ url: v.string(), creator: v.string(), pageUrl: v.string(), storageId: v.optional(v.id('_storage')) });
+// What a venue's website says of it besides hours and events (lib/extract.ts `SiteSaid`).
+export const siteFields = {
+  ...{ setting: v.optional(setting), priceLevel: v.optional(v.number()), tags: v.optional(v.array(v.string())), ageMin: v.optional(v.number()), ageMax: v.optional(v.number()) },
+  ...{ bookingUrl: v.optional(v.string()), phone: v.optional(v.string()), awareness: v.optional(v.array(v.string())) },
+};
+export const siteSaid = v.object({ ...siteFields, address: v.optional(v.string()) });
+
 export const spot = v.object({
   key: v.string(),
   name: v.string(),
@@ -147,6 +154,7 @@ export const spot = v.object({
   // Google Maps only (convex/maps.ts):
   week: v.optional(v.array(hourRanges)), // the week's hours, read from the place panel
   phone: v.optional(v.string()), // '+49…'
+  priceLevel: v.optional(v.number()), // 1–3, from the list's "10–20 €"
   closed: v.optional(v.boolean()), // "Dauerhaft geschlossen"
   readAt: v.optional(v.number()), // when its place panel was read (convex/maps.ts `took`): what the daily list leaves alone
   // The photo the place gets, with its author; `storageId`: our copy, for the "Neuer Place" card (clients load only copies).
@@ -266,7 +274,7 @@ export default defineSchema({
     address: v.string(),
     categories: v.array(v.string()),
     setting,
-    priceLevel: v.number(), // 1–3
+    priceLevel: v.number(), // 1–3; 0 = none (a park)
     tags: v.array(v.string()), // e.g. alcohol_free_friendly, student, free
     like: v.optional(v.array(v.id('places'))), // places whose description resembles this one's (convex/embed.ts), closest first; unset = none
     also: v.optional(v.array(v.id('places'))), // "others also liked" (lib/hype.ts `alsoLiked`), written by the hourly job; unset = none
@@ -287,12 +295,12 @@ export default defineSchema({
     websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
     websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
     mapsAt: v.optional(v.number()), // when its Google Maps panel was last read (convex/maps.ts `lookup`): again after 30 days
-    // "Reservieren" on a deal with the rule "Nur mit Reservierung": set by the Place or an admin, never guessed or imported.
+    // "Reservieren" on a deal with the rule "Nur mit Reservierung": set by the Place or an admin, or read off its own website (`siteSaid`).
     // The deal blocker (convex/lib/redeem.ts DealBlock): unset = 14 nights, only the deal used; days 0 = off.
     dealBlock: v.optional(v.object({ days: v.number(), scope: v.union(v.literal('deal'), v.literal('place')) })),
     bookingUrl: v.optional(v.string()),
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
-    // The house's own age lock, like an event's (docs/tech/AGE.md): both unset = for everyone. Set by the Place or an admin, never guessed.
+    // The house's own age lock, like an event's (docs/tech/AGE.md): both unset = for everyone. Set by the Place or an admin, or stated on its website.
     ageMin: v.optional(v.number()),
     ageMax: v.optional(v.number()),
     ...awarenessFields,
@@ -1725,6 +1733,7 @@ export default defineSchema({
     was: v.record(v.string(), v.string()), // the machine's value of a changed one, as text, for the memory
     hours: v.optional(hours),
     categories: v.optional(v.array(v.string())),
+    ...siteFields,
     description: v.optional(v.string()),
     pictures: v.optional(v.array(v.string())), // of its own website, best first
     picture: v.optional(v.string()), // the one picked

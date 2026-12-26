@@ -565,13 +565,13 @@ export const HELP: readonly HelpArticle[] = [
     de: {
       title: 'Wie ändere ich Öffnungszeiten, Bild oder Beschreibung?',
       short: 'In „Mein Place“ unter „Place“, „Dein Profil“. Für heute allein geht es schneller über „Heute“.',
-      steps: ['Tipp in *Dein Profil* auf das, was du ändern willst, und speicher es.', 'Nur heute anders: in *Heute* auf *Öffnungszeiten heute* tippen und *Heute zu* oder *Andere Zeiten* wählen.', 'Feiertage und Urlaub trägst du unter *Besondere Tage* ein.', 'Keine festen Zeiten? Schalte bei den Öffnungszeiten *Nur bei Events offen* ein.'],
+      steps: ['Tipp in *Dein Profil* auf das, was du ändern willst, und speicher es.', 'Nur heute anders: in *Heute* auf *Öffnungszeiten heute* tippen und *Heute zu* oder *Andere Zeiten* wählen.', 'Feiertage und Urlaub trägst du unter *Besondere Tage* ein.', 'Nie zu, wie ein Park? Schalte bei den Öffnungszeiten *Durchgehend offen* ein. Ohne Event zu? Dann *Nur bei Events offen*.'],
       notes: ['Zeiten und Bilder sind sofort online. Name und Adresse sehen wir vorher durch.', 'Bei *Heute zu* schlägt mitda vor, die Events von heute abzusagen und die Deals bis morgen zu pausieren. Was bleiben soll, hakst du ab.', 'Bilder: JPG, PNG oder WebP, höchstens 5 MB.'],
     },
     en: {
       title: 'How do I change opening hours, picture or description?',
       short: 'In “My Place” under “Place”, “Your profile”. For today alone, “Today” is quicker.',
-      steps: ['In *Your profile*, tap what you want to change and save it.', 'Different just today: tap *Opening hours today* under *Today* and choose *Closed today* or *Other times*.', 'Holidays and breaks go under *Special days*.', 'No regular hours? Turn on *Only open for events* in the opening hours.'],
+      steps: ['In *Your profile*, tap what you want to change and save it.', 'Different just today: tap *Opening hours today* under *Today* and choose *Closed today* or *Other times*.', 'Holidays and breaks go under *Special days*.', 'Never closed, like a park? Turn on *Open around the clock* in the opening hours. Closed without an event? Then *Only open for events*.'],
       notes: ['Hours and pictures are live at once. We check name and address first.', 'With *Closed today*, mitda suggests cancelling today’s events and pausing the deals until tomorrow. Untick whatever should stay.', 'Pictures: JPG, PNG or WebP, 5 MB at most.'],
     },
   },

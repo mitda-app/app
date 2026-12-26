@@ -120,7 +120,8 @@ test('places and reasons: coordinates on the globe, price level 1-3, reason trim
   assert.throws(() => checkCoords(91, 0));
   assert.throws(() => checkCoords(0, NaN));
   assert.equal(checkPriceLevel(3), 3);
-  assert.throws(() => checkPriceLevel(0));
+  assert.equal(checkPriceLevel(0), 0); // none: a park
+  assert.throws(() => checkPriceLevel(4));
   assert.equal(checkReason('  Preis fehlt '), 'Preis fehlt');
   assert.equal(checkReason('  '), undefined);
   assert.throws(() => checkReason('x'.repeat(301)));
