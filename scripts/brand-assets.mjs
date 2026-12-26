@@ -85,7 +85,7 @@ const hand = new Resvg(src('mitda-symbol')).getBBox();
 writeFileSync(`${img}/brand/guide/hand.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${hand.x} ${hand.y} ${hand.width} ${hand.height}" width="${hand.width}" height="${hand.height}">${recolour(inner(src('mitda-symbol')), FLAMINGO)}</svg>`);
 writeFileSync(`${img}/brand/guide/no-hand.svg`, src('mitda-wordmark').replace(/<path[^>]*fill="#004AFD"[^>]*\/>/g, ''));
 writeFileSync(`${img}/brand/guide/recoloured.svg`, src('mitda-wordmark').replace(/#2A0A1E/g, '#1F8F5F').replace(/#004AFD/g, '#E8591C'));
-copyFileSync('scripts/google-g.svg', `${img}/brand/google-g-colour.svg`);
+copyFileSync('scripts/brand-icons/google-g.svg', `${img}/brand/google-g-colour.svg`);
 console.log('wrote', `${img}/brand/google-g-colour.svg`);
 
 // Chemnitz at the foot of Einstellungen (src/screens/account/sign-off.tsx), from docs/design/art. Dark: the flamingo
@@ -113,7 +113,7 @@ png(canvas(src('mitda-symbol'), { scale: 0.9, fill: '#FFFFFF' }), `${img}/notifi
 // Sign-in button marks, one colour (tinted in the app, src/components/sign-in.tsx), 20pt. The G is Google's own shape.
 for (const mark of ['google-g', 'apple']) {
   // The G is four coloured parts; a thin stroke in the same colour closes the seams between them.
-  const svg = readFileSync(`scripts/${mark}.svg`, 'utf8').replace(/fill="#[0-9A-Fa-f]{6}"/g, 'fill="#000000" stroke="#000000" stroke-width="0.5"');
+  const svg = readFileSync(`scripts/brand-icons/${mark}.svg`, 'utf8').replace(/fill="#[0-9A-Fa-f]{6}"/g, 'fill="#000000" stroke="#000000" stroke-width="0.5"');
   for (const d of [1, 2, 3]) png(svg, `${img}/brand/${mark}${d > 1 ? `@${d}x` : ''}.png`, 20 * d);
 }
 
@@ -152,7 +152,7 @@ for (const [name, href] of Object.entries(art))
 // Platform logos (convex/lib/socials.ts): black for the app, which tints them (SocialLogo). Outlines from Simple Icons
 // (CC0), one path on 24×24. Our own two (convex/lib/profiles.ts) also in the mails' muted grey, as a mail cannot tint.
 for (const mark of ['instagram', 'tiktok', 'facebook', 'youtube', 'whatsapp', 'spotify', 'soundcloud', 'x', 'threads', 'telegram', 'linkedin', 'twitch', 'bandcamp', 'mixcloud', 'applemusic', 'pinterest', 'snapchat', 'bluesky', 'discord']) {
-  const svg = readFileSync(`scripts/${mark}.svg`, 'utf8');
+  const svg = readFileSync(`scripts/brand-icons/${mark}.svg`, 'utf8');
   for (const d of [1, 2, 3]) png(svg, `${img}/brand/${mark}${d > 1 ? `@${d}x` : ''}.png`, 24 * d);
   if (mark === 'instagram' || mark === 'tiktok') png(svg.replace('<path ', '<path fill="#6E5A66" '), `public/mail/${mark}.png`, 72);
 }

@@ -81,3 +81,9 @@ test('admin functions ask for an admin', () => {
 test('nobody reads the account out of the token: its subject is the session', () => {
   assert.deepEqual(fns.filter((f) => /\.subject\.split|getUserIdentity\(/.test(f.body)).map((f) => f.id), []);
 });
+
+test('a file that imports from Node says "use node" itself: each is bundled on its own, its caller does not count', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const bare = [...files('./'), ...files('./lib/')].filter((path) => /^import .* from 'node:/m.test(read(path)) && !/^['"]use node['"]/.test(read(path)));
+  assert.deepEqual(bare, []);
+});

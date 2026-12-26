@@ -1,6 +1,6 @@
 {
   "name": "mitda",
-  "version": "1.119.1",
+  "version": "1.119.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -79,6 +79,8 @@
     "web": "expo start --web",
     "kill:expo": "node scripts/kill-expo.mjs",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm test && npm run design:check && npm run api:check && npm run flags:check",
     "test": "node --no-warnings --test \"convex/**/*.test.ts\" \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
     "api:check": "node scripts/api-check.mjs",
     "api:save": "node scripts/api-check.mjs --save",
@@ -92,7 +94,7 @@
     "flags:check": "node --no-warnings scripts/flags-check.mjs",
     "flags:save": "node --no-warnings scripts/flags-check.mjs --save",
     "deploy:backend": "node scripts/version-check.mjs && node scripts/api-check.mjs && node --no-warnings scripts/flags-check.mjs && npx convex deploy",
-    "postinstall": "node -e \"require('fs').mkdirSync('public',{recursive:true});for(const f of ['maplibre-gl-worker.mjs','maplibre-gl.css'])require('fs').copyFileSync('node_modules/maplibre-gl/dist/'+f,'public/'+f)\""
+    "postinstall": "node -e \"require('fs').mkdirSync('public',{recursive:true});for(const f of ['maplibre-gl-worker.mjs','maplibre-gl.css'])require('fs').copyFileSync('node_modules/maplibre-gl/dist/'+f,'public/'+f);if(!require('fs').existsSync('expo-env.d.ts'))require('fs').writeFileSync('expo-env.d.ts','/// <reference types=\\'expo/types\\' />')\""
   },
   "private": true,
   "expo": {

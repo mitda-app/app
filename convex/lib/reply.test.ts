@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addressOf, cap, cutQuote, fill, isAutoReply, replyToken, subjectOf, textOf, verifySvix, contactBody } from './reply.ts';
+import { addressOf, cap, cutQuote, fill, forSignUps, isAutoReply, replyToken, subjectOf, textOf, verifySvix, contactBody } from './reply.ts';
 
 // Svix's published test vector.
 const vector = {
@@ -44,6 +44,11 @@ test('reply token from to / received_for, domain case-insensitive, token case ke
   assert.equal(replyToken(['t-abc@reply.mitda.de.evil.com', 't-abc@xreply.mitda.de', 'x-t-abc@reply.mitda.de'], 'reply.mitda.de'), null);
   assert.equal(replyToken(['t-abc@reply.mitda.de'], ''), null);
   assert.equal(replyToken(['t-a.b@reply.mitda.de'], 'reply.mitda.de'), null);
+});
+
+test('mail to our sign-up address, among others and in any spelling', () => {
+  assert.ok(forSignUps(['x@example.org', 'mitda <Apps@mitda.de>']));
+  assert.ok(!forSignUps(['hallo@mitda.de', 'whatsapps@mitda.de']));
 });
 
 test('addressOf', () => {

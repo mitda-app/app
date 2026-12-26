@@ -1,3 +1,4 @@
+'use node';
 // A DMARC report's file: XML, gzipped or in a zip. Node only (convex/dmarcNode.ts). What a stranger sends stays small.
 import { gunzipSync, inflateRawSync } from 'node:zlib';
 

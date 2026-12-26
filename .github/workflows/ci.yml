@@ -28,11 +28,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # A fresh checkout has no expo-env.d.ts (git-ignored, written by the dev server); the type check needs what it references.
       - name: Type check
-        run: |
-          test -f expo-env.d.ts || echo '/// <reference types="expo/types" />' > expo-env.d.ts
-          npx tsc --noEmit
+        run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Unit tests

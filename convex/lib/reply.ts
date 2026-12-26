@@ -49,6 +49,9 @@ export function replyToken(addresses: readonly string[], domain: string) {
   return null;
 }
 
+/** Sent to `apps@`, the address we sign up to other services with: nobody there waits for an answer, however personal the mail looks. */
+export const forSignUps = (to: readonly string[]) => to.some((a) => addressOf(a).startsWith('apps@'));
+
 /** The headers isAutoReply looks at (lower-case): the inbound action passes only these on. */
 export const AUTO_HEADERS = ['auto-submitted', 'precedence', 'x-autoreply', 'x-autorespond', 'x-auto-response-suppress', 'list-id', 'list-unsubscribe', 'return-path'];
 

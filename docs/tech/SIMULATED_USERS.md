@@ -27,7 +27,7 @@ Screenshots stay in `%TEMP%/mitda-ux-shots/<session>/` after `close`, as the evi
 npx expo export -p web && node --env-file=.env.local scripts/web-server.mjs   # http://localhost:3000
 ```
 
-It talks to the backend in `.env.local` (the test backend), so personas make real guest plans and votes there. Guests only: sign-in needs an email inbox or an Apple/Google account.
+It talks to the backend in `.env.local`, and personas make real guest plans and votes there: check first that it names a local backend, not the live one. Guests only: sign-in needs an email inbox or an Apple/Google account.
 
 **Personas** (one subagent each, `model: sonnet`, all in parallel):
 

@@ -10,6 +10,7 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  { version: '1.119.2', date: '2026-12-26', quiet: true },
   { version: '1.119.1', date: '2026-12-26', quiet: true },
   {
     version: '1.119.0',

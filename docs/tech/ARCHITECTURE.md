@@ -1,4 +1,4 @@
-# Architecture (proposal)
+# Architecture
 
 Product context: [../PRODUCT.md §9](../PRODUCT.md#9-platforms--architecture). Status: stack confirmed by owner 2026-11-25 (self-hosted Convex instead of Supabase).
 
@@ -11,7 +11,7 @@ Product context: [../PRODUCT.md §9](../PRODUCT.md#9-platforms--architecture). S
 | Backend | **Self-hosted Convex** (open-source backend, Docker) on an EU/German VPS: database, reactive queries, functions, file storage, cron | Owner choice. EU hosting by placement. Typed TS end to end, live updates for vote results |
 | Geo queries | Bounding-box filter on lat/lng while there is one city; `@convex-dev/geospatial` component when "near me" needs it | "Near me", walking distance between stops |
 | Share images | Server-rendered images (Convex HTTP action or Expo API route, OG-image style) | Identical cards on every platform ([SHARING.md](SHARING.md)) |
-| Push | Expo Notifications | Wochenend-Drop, plan results |
+| Push | `expo-notifications` in the app; the backend sends straight to APNs and FCM | No push relay in between ([RELEASE.md](RELEASE.md) §3) |
 | Transit routing | Self-hosted MOTIS on the EU server, daily GTFS import + GTFS-RT | See [TRANSIT.md](TRANSIT.md) |
 | Weather | Bright Sky API (DWD open data) | See [WEATHER.md](WEATHER.md) |
 | Analytics | Privacy-friendly, EU-hosted, no third-party trackers without consent | GDPR |
@@ -32,24 +32,14 @@ Convex (self-hosted)
        ├─ surprise-me planner
        ├─ transit proxy (cache in front of the routing engine)
        └─ admin moderation actions
-Scheduled jobs (convex/crons.ts)
-  ├─ weather-sync     every hour           → weather_forecast table
-  ├─ gtfs-check       weekly               → re-import if the VMS feed changed (only when self-hosting)
-  ├─ event-cleanup    daily                → archive past events, flag unverified places
-  └─ drop-publisher   Thu 17:00            → publish Wochenend-Drop + push
+Scheduled jobs: convex/crons.ts, one line of why on each
 ```
 
 ## Local development
 
-Current dev backend (since 2026-11-25): a remote self-hosted test instance. Its URL and admin key live only in `.env.local`; then start at step 3. The Docker setup below stays as the offline option.
+Setup, commands and the folder map: [README.md](../../README.md). Develop against the local Docker backend, never the live one: `npx convex dev` pushes to whatever `.env.local` names.
 
-1. Start Docker Desktop, then `docker compose up -d` (official self-hosted compose file, backend on :3210, dashboard on :6791).
-2. `docker compose exec backend ./generate_admin_key.sh` → copy `.env.example` to `.env.local` and paste the key.
-3. `npx convex dev` (pushes functions, regenerates `convex/_generated`).
-4. `npx convex run cities:seedChemnitzTowns` creates the launch region (Chemnitz and its towns; every admin screen fails with "no city" without it). Otherwise the app starts empty: venues add their own places and events (or the finder does).
-5. `npx expo start`. After changing `.env.local`, or if the web app shows outdated code, restart with `npx expo start --clear` (env is read at start; split route bundles can go stale).
-
-Tests: `npm test` runs every test file (`convex/**/*.test.ts`, `src/**/*.test.ts`, `scripts/**/*.test.mjs`). CI (`.github/workflows/ci.yml`) runs it on every push to `main` and every pull request, with `npx tsc --noEmit`, `npm run lint`, `design:check`, `api:check`, `flags:check` and the version check.
+Tests: `npm test` runs every test file (`convex/**/*.test.ts`, `src/**/*.test.ts`, `scripts/**/*.test.mjs`). `npm run check` adds types, lint, `design:check`, `api:check` and `flags:check`. CI (`.github/workflows/ci.yml`) runs all of it and the version check on every push to `main` and every pull request.
 
 ## Web hosting
 

@@ -28,9 +28,9 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 ## Backend requirement
 
-Convex Auth v2 needs a **current self-hosted backend** (system env vars in components, `getRequestMetadata`). Before its upgrade on 2026-11-26 the remote test backend was too old: sign-in fails there with "CONVEX_SITE_URL is not visible inside the oauth component" / "Unknown async operation getRequestMetadata". A fresh `ghcr.io/convex/convex-backend:latest` works (verified: magic link send + Google start). Everything else (feed, vote, share card, rate limit) runs on the old one.
+Convex Auth v2 needs a **current self-hosted backend** (system env vars in components, `getRequestMetadata`). On an older one sign-in fails with "CONVEX_SITE_URL is not visible inside the oauth component" / "Unknown async operation getRequestMetadata": pull a fresh `ghcr.io/convex/convex-backend:latest`.
 
-The backend's `CONVEX_SITE_ORIGIN` must be the public origin where HTTP actions are served: OAuth callbacks are built from it (`<origin>/oauth/apple/callback`). If a proxy serves them under a path (the test backend uses `<backend>/http`), set `CONVEX_SITE_ORIGIN` to that, and set `EXPO_PUBLIC_CONVEX_HTTP_URL` in `.env.local` for the app (`npx convex dev` rewrites `EXPO_PUBLIC_CONVEX_SITE_URL` from what the backend reports).
+The backend's `CONVEX_SITE_ORIGIN` must be the public origin where HTTP actions are served: OAuth callbacks are built from it (`<origin>/oauth/apple/callback`). If a proxy serves them under a path (e.g. `<backend>/http`), set `CONVEX_SITE_ORIGIN` to that, and set `EXPO_PUBLIC_CONVEX_HTTP_URL` in `.env.local` for the app (`npx convex dev` rewrites `EXPO_PUBLIC_CONVEX_SITE_URL` from what the backend reports).
 
 ## Deployment env vars (`npx convex env set …`)
 

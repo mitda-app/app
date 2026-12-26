@@ -1,7 +1,8 @@
 # Technical Documentation — Index
 
 Product intent lives in [../PRODUCT.md](../PRODUCT.md). These docs explain **how** to build it. Look, motion and OS integration: [../design/README.md](../design/README.md).
-Status: design proposals, no code yet. When code exists and differs from a doc, update the doc in the same change.
+Setting up, commands and the folder map: [../../README.md](../../README.md).
+When the code differs from a doc, update the doc in the same change.
 
 | Doc | Covers | Product reference |
 |---|---|---|

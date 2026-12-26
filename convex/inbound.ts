@@ -14,7 +14,7 @@ import { env } from './lib/env';
 import { isEmail } from './lib/loginCode';
 import { guessLang, receivedMail } from './lib/mail';
 import { tryHit } from './lib/rateLimit';
-import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
+import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, forSignUps, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
 import { post, threadFor } from './lib/thread';
 import { mailTo } from './lib/send';
 import { countMail } from './email';
@@ -151,7 +151,6 @@ export const file = internalMutation({
       await ctx.db.patch(a.id, { status, reason, ...extra });
       return null;
     };
-    const auto = isAutoReply({ headers: a.headers, from: a.from, subject: a.subject });
     const cut = cap(cutQuote(a.text), BODY_MAX);
     const token = replyToken(a.to, env.REPLY_DOMAIN);
     const thread = token
@@ -160,6 +159,7 @@ export const file = internalMutation({
           .withIndex('by_token', (q) => q.eq('token', token))
           .first()
       : null;
+    const auto = isAutoReply({ headers: a.headers, from: a.from, subject: a.subject }) ?? (!thread && forSignUps(a.to) ? 'sign-ups' : null);
     // An auto-reply to one of our conversations (out of office, bounce) is dropped. Automated mail to our contact address
     // (sign-in codes, store notices) gets its sender's conversation like anyone's, below.
     if (auto && thread) return set('skipped', `auto: ${auto}`, { threadId: thread._id });

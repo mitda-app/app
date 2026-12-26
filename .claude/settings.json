@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/Felix/.local/bin/graphify.EXE hook-guard search",
+            "command": "if command -v graphify >/dev/null; then graphify hook-guard search; fi",
             "timeout": 10
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/Felix/.local/bin/graphify.EXE hook-guard read",
+            "command": "if command -v graphify >/dev/null; then graphify hook-guard read; fi",
             "timeout": 10
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/Felix/.local/bin/graphify.EXE hook-guard compact",
+            "command": "if command -v graphify >/dev/null; then graphify hook-guard compact; fi",
             "timeout": 10
           }
         ]
