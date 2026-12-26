@@ -140,7 +140,7 @@ export const siteFields = {
   ...{ setting: v.optional(setting), priceLevel: v.optional(v.number()), tags: v.optional(v.array(v.string())), ageMin: v.optional(v.number()), ageMax: v.optional(v.number()) },
   ...{ bookingUrl: v.optional(v.string()), phone: v.optional(v.string()), awareness: v.optional(v.array(v.string())) },
 };
-export const siteSaid = v.object({ ...siteFields, address: v.optional(v.string()) });
+export const siteSaid = v.object({ ...siteFields, categories: v.optional(v.array(v.string())), address: v.optional(v.string()) });
 
 export const spot = v.object({
   key: v.string(),

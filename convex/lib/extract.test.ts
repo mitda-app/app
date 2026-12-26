@@ -67,6 +67,10 @@ test('what else a venue website says: only with words of the page that say it', 
   const [text, markup, base] = [pageText(html), pageMarkup(html, 'https://bar.example/'), 'https://bar.example/'];
   const say = (fact: string, value: string, quote = '') => siteSaid([{ fact, value, quote }], text, markup, base);
   assert.deepEqual(say('setting', 'mixed', 'Unser Biergarten hat 80 Plätze'), { setting: 'mixed' });
+  const two = (fact: string, a: string, b: string) => siteSaid([{ fact, value: a, quote: 'Alkoholfreie Cocktails' }, { fact, value: b, quote: 'Unser Biergarten' }], text, markup, base);
+  assert.deepEqual(two('kind', 'bar', 'beergarden'), { categories: ['bar', 'beergarden'] });
+  assert.deepEqual(two('kind', 'bar', 'spaceship'), { categories: ['bar'] });
+  assert.deepEqual(say('kind', 'club', 'Unser Club'), {}); // not on the page
   assert.deepEqual(say('setting', 'mixed', 'Einlass ab 18 Jahren'), {});
   assert.deepEqual(say('setting', 'outdoor', 'Wir sitzen im Garten'), {}); // not on the page
   assert.deepEqual(say('priceLevel', '1', 'Pils 0,5 l 3,20 €'), { priceLevel: 1 });

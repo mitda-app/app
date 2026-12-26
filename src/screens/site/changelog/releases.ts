@@ -11,6 +11,16 @@ export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.122.0',
+    date: '2026-12-26',
+    de: 'Café und Bar zugleich',
+    en: 'Café and bar in one',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Mehr Places stehen in jeder Kategorie, die passt: Ein Café, das abends Bar ist, findest du unter beidem.', en: 'More places are listed in every category that fits: a café that turns into a bar at night shows up under both.' },
+      { kind: 'better', for: 'places', de: '„Von deiner Website ausfüllen“ schlägt jetzt mehrere Kategorien vor und erkennt öfter, was sonst gut zu wissen ist.', en: 'Filling in your page from your website now suggests several categories and more often finds what is good to know.' },
+    ],
+  },
+  {
     version: '1.121.0',
     date: '2026-12-26',
     de: 'Mehr ist schon ausgefüllt',

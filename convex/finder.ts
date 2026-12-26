@@ -130,9 +130,10 @@ Report five things, each only when the text states it. Never guess: a missing fi
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
 - kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.
 - facts: a list, one entry for each of these the text gives (none: an empty list). "quote": the words of the text that say it, copied exactly, at most 200 characters. Look through the whole text for them.
+  - kind: everything the place is to its guests, from the kinds listed above, one entry each and the main one first, at most three: a "Café & Bar" is cafe and bar, a pub with its own beer garden pub and beergarden, a club that also stages concerts club and venue. Only what someone would go there for: a restaurant that serves wine is no bar, a café with cake no restaurant.
   - setting: where its guests are: "indoor", "outdoor" (only outside: a park, an open-air stage) or "mixed" (rooms and a terrace, garden or courtyard). The quote names the seats, rooms or garden.
   - priceLevel: by the prices the text names for what most guests order: "1" cheap (a beer under 4 €, a meal under 10 €), "2" usual, "3" expensive (most main dishes above 25 €, a cocktail above 13 €). "0" only for a place where there is nothing to pay at all. The quote holds a typical price, or says that it is free.
-  - tag: "free" (getting in costs nothing, always), "student" (offers for students), "alcohol_free_friendly" (it makes a point of drinks without alcohol), "solo" (it says one can come alone). One entry each.
+  - tag: every one that fits, one entry each: "free" (getting in costs nothing, always), "student" (offers for students, or it is made for them), "alcohol_free_friendly" (a good choice without alcohol: more than cola and water), "solo" (who comes alone gets talking: a counter to sit at, shared tables, open games or regulars' evenings). The quote says why.
   - ageMin, ageMax: the age the house itself lets in, as a number ("Einlass ab 18"). Not the age for one event, a ticket price or a discount.
   - booking: the address of the link where a table is booked, copied exactly from a [...](address). quote "".
   - phone: the venue's own number, as written. Not a fax, an agency or a ticket line. quote "".
@@ -437,11 +438,11 @@ export const website = patient(
     try {
       const raw = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; facts?: unknown }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
       said = websiteFacts(raw, text, markup, got.url);
-      kind = PLACE_KINDS.find((k) => k === raw.kind);
       facts = siteSaid(raw.facts, text, markup, got.url);
+      kind = PLACE_KINDS.find((k) => k === raw.kind);
       asked = true;
       if (await job.once('text', () => ctx.runQuery(internal.finder.wantsText, { placeId }))) {
-        const input = draftInput({ kind: 'place', title: name, categories: kind ? [kind] : [], site: text, lang: 'de' });
+        const input = draftInput({ kind: 'place', title: name, categories: facts.categories ?? (kind ? [kind] : []), site: text, lang: 'de' });
         // Without a text the rest still counts: a switched off or failed draft must not cost the facts.
         const draft = await ask(ctx, 'draft', DRAFT_PROMPT, input, DRAFT_SCHEMA, { placeId, job, ok: (a) => !!ownText(a, text) }).catch((e) => {
           if (isLater(e)) throw e;
@@ -483,8 +484,7 @@ export const setWebsite = internalMutation({
     const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
     const ours = await isOurs(ctx, p);
     const fill = {
-      ...siteFill(p, ours ? facts : { ...facts, awareness: undefined }), // a claimed place makes its awareness promises itself
-      ...(kind && p.categories.length === 0 && !['venue', 'admin'].includes(p.origins?.categories ?? '') && { categories: [kind] }),
+      ...siteFill(p, { ...facts, categories: facts.categories ?? (kind && p.categories.length === 0 ? [kind] : undefined), ...(!ours && { awareness: undefined }) }), // a claimed place makes its awareness promises itself
       ...(description && ours && lacksText(p) && { description, descriptionAlt: undefined }),
     };
     // The setting or price level it only bears out is the model's answer too.
@@ -493,7 +493,7 @@ export const setWebsite = internalMutation({
       ...fill,
       ...(fill.address && { townId: await townIdFor(ctx, p.cityId, fill.address) }),
       websiteAt: Date.now(),
-      websiteKind: kind, // beside categories that are there never applied: admins see it next to the place's categories (finds.foundPlaces)
+      websiteKind: kind, // a main kind the page has no words for is not applied: admins see it next to the place's categories (finds.foundPlaces)
       ...(image && noPicture && { imageUrl: image, imageCredit: { creator: p.name, pageUrl: url } }),
       ...(hours && !p.hours && { hours }),
       // Hours read off the site are the model's; none found there is the model's "none" (lib/facts.ts `Mark`).

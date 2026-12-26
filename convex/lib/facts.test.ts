@@ -35,6 +35,9 @@ test('a website fills what is open or only a rule said, never what a person set'
   assert.deepEqual(siteFill(bare, said), { setting: 'mixed', priceLevel: 1, tags: ['free'], ageMin: 18, ageMax: undefined, bookingUrl: 'https://b.example', phone: '+49371123456', address: 'Weg 2', awarenessPending: ['free_water'] });
   assert.deepEqual(siteFill({ ...bare, origins: Object.fromEntries(['setting', 'priceLevel', 'tags', 'age', 'booking', 'phone', 'address', 'awareness'].map((f) => [f, 'admin'])) }, said), {});
   assert.deepEqual(siteFill({ ...place, setting: 'outdoor', priceLevel: 3, phone: '1' }, { setting: 'indoor', priceLevel: 1, tags: ['free'], phone: '2' }), {}); // no origin, but no rule's value either
+  assert.deepEqual(siteFill({ ...place, origins: { categories: 'source' } }, { categories: ['beergarden', 'bar'] }), { categories: ['bar', 'beergarden'] });
+  assert.deepEqual(siteFill({ ...place, origins: { categories: 'venue' } }, { categories: ['beergarden'] }), {});
+  assert.deepEqual(siteFill(place, { categories: ['beergarden'] }), {}); // no origin: a person made it
   const park = { ...place, categories: ['park'], setting: 'outdoor', priceLevel: 0 };
   assert.deepEqual(siteFill(park, { priceLevel: 1 }), { priceLevel: 1 });
   assert.equal(placeFacts(park, { spot: { ...spot, category: 'park' } }).priceLevel.origin, 'default');

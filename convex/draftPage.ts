@@ -197,7 +197,7 @@ export const read = internalAction({
       const basics = async () => {
         if (!site) {
           const said = await ask<{ kind?: string; address?: string; voice?: string; facts?: unknown }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${source.url}\n\nTEXT:\n${words.slice(0, 30_000)}`, SITE_SCHEMA, { placeId });
-          return { ...kindOf(said.kind), ...moreOf(siteSaid(said.facts, words, '', source.url)), ...voiceOf(said) };
+          return { ...moreOf(siteSaid(said.facts, words, '', source.url), said.kind), ...voiceOf(said) };
         }
         const all = pages.map((p) => `PAGE ${p.url}\n${p.markup}`).join('\n\n').slice(0, MAX_MARKUP);
         const said = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; address?: string; voice?: string; facts?: unknown }>(ctx, 'site', `${WEBSITE_PROMPT}\n${VOICE_RULE}`, `VENUE: ${name}\nTHIS PAGE: ${site.home.url}\n\nTEXT:\n${all}`, SITE_SCHEMA, { placeId });
@@ -205,12 +205,12 @@ export const read = internalAction({
         eventsUrl = facts.eventsUrl;
         // The page that states the hours, for the line above their editor.
         const at = pages.find((p) => websiteFacts({ openingHours: said.openingHours, eventsOnly: said.eventsOnly }, p.text, p.markup, p.url).hours);
-        return { ...(wants('hours') && facts.hours && { hours: facts.hours }), ...kindOf(said.kind), ...moreOf(siteSaid(said.facts, pages.map((p) => p.text).join('\n'), all, site.home.url)), ...voiceOf(said), ...(at && { from: labelOf(at.url) }) };
+        return { ...(wants('hours') && facts.hours && { hours: facts.hours }), ...moreOf(siteSaid(said.facts, pages.map((p) => p.text).join('\n'), all, site.home.url), said.kind), ...voiceOf(said), ...(at && { from: labelOf(at.url) }) };
       };
-      const kindOf = (kind?: string) => (wants('categories') && PLACE_KINDS.includes(kind ?? '') ? { categories: [kind!] } : {});
 
       // The address is the Place's own already: it could not have signed up without one.
-      const moreOf = ({ address: _, ageMin, ageMax, bookingUrl, ...said }: ReturnType<typeof siteSaid>): Found => ({
+      const moreOf = ({ address: _, ageMin, ageMax, bookingUrl, ...said }: ReturnType<typeof siteSaid>, kind?: string): Found => ({
+        ...(wants('categories') && PLACE_KINDS.includes(kind ?? '') && { categories: [kind!] }), // unless the page's own words give more
         ...Object.fromEntries(Object.entries(said).filter(([f]) => wants(f as DraftFact))),
         ...(wants('age') && { ageMin, ageMax }),
         ...(wants('booking') && { bookingUrl }),

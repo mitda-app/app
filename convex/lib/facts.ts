@@ -263,10 +263,14 @@ export function unsaid(p: Pick<PlaceRow, 'categories' | 'setting' | 'priceLevel'
  */
 export function siteFill(p: PlaceRow, said: SiteSaid) {
   const open = (fact: PlaceFact, there: unknown) => !there && !['venue', 'admin'].includes(p.origins?.[fact] ?? '');
+  // Beside what a source or the model said it is, never beside a person's pick.
+  const kinds = [...new Set([...p.categories, ...(said.categories ?? [])])].slice(0, 3);
+  const kindsOpen = p.categories.length === 0 ? open('categories', false) : ['source', 'ai'].includes(p.origins?.categories ?? '');
   return {
+    ...(kindsOpen && kinds.length > p.categories.length && { categories: kinds }),
     ...(said.setting && unsaid(p, 'setting') && { setting: said.setting }),
     ...(said.priceLevel !== undefined && unsaid(p, 'priceLevel') && { priceLevel: said.priceLevel }),
-    ...(said.tags?.length && open('tags', p.tags.length) && { tags: said.tags }),
+    ...(said.tags?.length && (open('tags', p.tags.length) || p.origins?.tags === 'ai') && { tags: said.tags }),
     ...((said.ageMin ?? said.ageMax) !== undefined && open('age', p.ageMin !== undefined || p.ageMax !== undefined) && { ageMin: said.ageMin, ageMax: said.ageMax }),
     ...(said.bookingUrl && open('booking', p.bookingUrl) && { bookingUrl: said.bookingUrl }),
     ...(said.phone && open('phone', p.phone) && { phone: said.phone }),

@@ -2,7 +2,7 @@
 // Structured data first (iCal, schema.org JSON-LD); an LLM only reads pages that have neither, and every fact it
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
 import { AWARENESS, signals } from './awareness.ts';
-import { EVENT_CATEGORIES as EVENT_KEYS } from './categories.ts';
+import { EVENT_CATEGORIES as EVENT_KEYS, PLACE_CATEGORIES } from './categories.ts';
 import { checkDescription, copiedFrom } from './description.ts';
 import { EVENTS_ONLY, type Hours } from './hours.ts';
 import { elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
@@ -528,13 +528,14 @@ export function websiteFacts(said: { openingHours?: string | null; eventsOnly?: 
 }
 
 // What a venue's website may say besides hours and events, one entry each, with the words that say it (convex/finder.ts `WEBSITE_PROMPT`).
-export const SITE_FACTS = ['setting', 'priceLevel', 'tag', 'ageMin', 'ageMax', 'booking', 'phone', 'address', 'awareness'] as const;
+export const SITE_FACTS = ['kind', 'setting', 'priceLevel', 'tag', 'ageMin', 'ageMax', 'booking', 'phone', 'address', 'awareness'] as const;
 export const PLACE_TAGS = ['solo', 'free', 'alcohol_free_friendly', 'student'] as const;
-export type SiteSaid = { setting?: 'indoor' | 'outdoor' | 'mixed'; priceLevel?: number; tags?: string[]; ageMin?: number; ageMax?: number; bookingUrl?: string; phone?: string; address?: string; awareness?: string[] };
+export type SiteSaid = { categories?: string[]; setting?: 'indoor' | 'outdoor' | 'mixed'; priceLevel?: number; tags?: string[]; ageMin?: number; ageMax?: number; bookingUrl?: string; phone?: string; address?: string; awareness?: string[] };
 // All of these read a `bare` quote: lower case, no umlauts, "ss" for "ß".
 const OUTSIDE = /open.?air|drauss|outdoor|outside|im freien|garten|garden|terrasse|terrace|freisitz|hof\b|strand|beach|park|wiese|dach/;
 const FREE = /frei|kostenlos|gratis|free/;
-const TAG_WORDS: Record<(typeof PLACE_TAGS)[number], RegExp> = { solo: /allein|solo|einzel|alone/, free: FREE, alcohol_free_friendly: /alkoholfrei|ohne alkohol|alcohol.?free|non.?alcoholic|mocktail/, student: /student|studi/ };
+const TAG_WORDS: Record<(typeof PLACE_TAGS)[number], RegExp> = { solo: /allein|solo|einzel|alone|tresen|theke|counter|stammtisch|gemeinsam|gemeinschaft|gesprach|kennenlern|communal/, free: FREE, alcohol_free_friendly: /alkoholfrei|ohne alkohol|alcohol.?free|non.?alcoholic|mocktail|limo|saft|smoothie|kombucha|tee|juice/, student: /student|studi|campus|\buni|azubi/ };
+const MAX_KINDS = 3; // more says nothing any more
 const DISCOUNT = /kind|child|kids|ermass|rabatt|discount|frei|free|eintritt|€|euro/; // "Kinder bis 6 frei" is no age lock
 
 /** Those entries, checked: the words must stand on the page and speak of the fact; a link, number or address must be the page's own. */
@@ -547,7 +548,9 @@ export function siteSaid(entries: unknown, text: string, markup: string, base: s
     const [value, quote] = [clean(e?.value), bare(clean(e?.quote))];
     const says = (re: RegExp) => quote.length > 2 && hay.includes(quote) && re.test(quote);
     const n = /^\d{1,2}$/.test(value) ? +value : -1;
-    if (e?.fact === 'setting') {
+    if (e?.fact === 'kind') {
+      if ((PLACE_CATEGORIES as readonly string[]).includes(value) && says(/./)) out.categories = [...new Set([...(out.categories ?? []), value])].slice(0, MAX_KINDS);
+    } else if (e?.fact === 'setting') {
       const setting = SETTINGS.find((s) => s === value);
       if (setting && says(setting === 'indoor' ? /./ : OUTSIDE)) out.setting = setting;
     } else if (e?.fact === 'priceLevel') {
