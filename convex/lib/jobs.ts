@@ -32,6 +32,7 @@ export const JOBS = {
   'read sources': { every: HOUR, label: 'Quellen lesen' },
   'judge what waits': { every: HOUR, label: 'Funde einschätzen' },
   moderation: { every: HOUR, label: 'Texte und Bilder prüfen' },
+  worth: { every: HOUR, label: 'Einsendungen einschätzen' },
   'collect batches': { every: 5 * MIN, label: 'KI-Antworten abholen' },
   'delete past cinema showings': { every: DAY, label: 'Alte Kinozeiten löschen' },
   'numbers snapshot': { every: DAY, label: 'Zahlen des Tages sichern' },

@@ -15,6 +15,7 @@ import { cached } from './lib/cache';
 import { CLAIM_MS, claimKey, clearClaim, isClaimKey, LANES, urgency, type Lane } from './lib/inbox';
 import { checkReason } from './lib/manage';
 import { flagged, lookOfGathering, lookOut, settle } from './moderation';
+import { worthOf } from './worth';
 import { addDays, occurrences, startMs } from './lib/series';
 import { post, threadFor } from './lib/thread';
 import { pageOf } from './placePage';
@@ -187,20 +188,20 @@ export const list = query({
       // request
       Promise.all(
         requests.map(async (r) =>
-          entry('request', r.kind, r._id, { waitingSince: r._creationTime, nudged: !!r.nudgedAt, title: r.venueName, venue: null, card: await requestOut(ctx, get, r, placesOf) }),
+          entry('request', r.kind, r._id, { waitingSince: r._creationTime, nudged: !!r.nudgedAt, title: r.venueName, venue: null, card: { ...(await requestOut(ctx, get, r, placesOf)), worth: await worthOf(ctx, get, { kind: 'request', doc: r }) } }),
         ),
       ),
       // review: items of venues at level `new`, name/address changes, awareness claims
       Promise.all(
         [...groupDates(events, !!withDates).values()].map(async (group) => {
           const e = group[0];
-          const card = { ...(await eventOut(ctx, get, e)), ...(await judgedOf(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })), look: await lookOn(e._id) };
+          const card = { ...(await eventOut(ctx, get, e)), ...(await judgedOf(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })), look: await lookOn(e._id), worth: await worthOf(ctx, get, { kind: 'event', doc: e }) };
           return entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card });
         }),
       ),
       Promise.all(
         deals.map(async (d) => {
-          const card = { ...(await dealOut(get, d)), look: await lookOn(d._id) };
+          const card = { ...(await dealOut(get, d)), look: await lookOn(d._id), worth: await worthOf(ctx, get, { kind: 'deal', doc: d }) };
           return entry('review', 'deal', d._id, { waitingSince: d._creationTime, due: dealDue(d), title: d.title, venue: await venue(card.organizerId), card });
         }),
       ),
@@ -208,7 +209,7 @@ export const list = query({
         activeSeries
           .filter((s) => s.review === 'pending')
           .map(async (s) =>
-            entry('review', 'series', s._id, { waitingSince: s._creationTime, due: await nextDate(s), title: s.title, venue: await venue(s.organizerId), card: { ...(await seriesOut(get, s)), look: await lookOn(s._id) } }),
+            entry('review', 'series', s._id, { waitingSince: s._creationTime, due: await nextDate(s), title: s.title, venue: await venue(s.organizerId), card: { ...(await seriesOut(get, s)), look: await lookOn(s._id), worth: await worthOf(ctx, get, { kind: 'series', doc: s }) } }),
           ),
       ),
       Promise.all(
@@ -290,6 +291,7 @@ export const list = query({
                 category: g.category,
                 note: g.note ?? null,
                 look: await lookOfGathering(ctx, get, g),
+                worth: await worthOf(ctx, get, { kind: 'gathering', doc: g }),
                 startsAt: g.startsAt,
                 hostName: g.hostName ?? null,
                 account: !!g.hostId,

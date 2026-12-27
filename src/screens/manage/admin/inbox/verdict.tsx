@@ -52,6 +52,13 @@ export function Verdict({ say, sure, why, rule, light }: Judgement & { say: stri
   );
 }
 
+/** "Lohnt sich das?" (convex/worth.ts) on what someone sent us: the same block as the gate's, nothing without a word. */
+export function WorthNote({ worth }: { worth: (Judgement & { doubt: string | null }) | null | undefined }) {
+  if (!worth) return null;
+  const say = worth.doubt ? t(`manage.inbox.doubt.${worth.doubt}`, { defaultValue: t('manage.inbox.doubt.unclear') }) : v('worthIt');
+  return <Verdict light={worth.doubt ? 'act' : 'ok'} say={say} {...worth} />;
+}
+
 export type Guess = { findId: Id<'finds'>; first: string; second: string; why: string };
 
 /**

@@ -22,6 +22,7 @@ import { post, threadFor } from './lib/thread';
 import { CITY_TZ, localDate } from './lib/time';
 import { imageDoc } from './manage';
 import { look as lookV } from './schema';
+import { forgetWorth, settleWorth, worthSoon } from './worth';
 
 const TABLES = { gathering: 'gatherings', event: 'events', series: 'eventSeries', deal: 'deals', place: 'places' } as const;
 type Part = 'text' | 'picture';
@@ -68,6 +69,7 @@ const rowsOf = (ctx: QueryCtx, targetId: string, part?: Part) =>
 /** Its verdicts go with it, at once: an invitation taken back or called off, an account deleted. `run` sweeps up the rest within the hour. */
 export async function forget(ctx: MutationCtx, targetId: string) {
   for (const r of await rowsOf(ctx, targetId)) await ctx.db.delete(r._id);
+  await forgetWorth(ctx, targetId);
 }
 
 const TITLE = { gathering: 'Einladung', text: 'Text von einem Place', picture: 'Bild von einem Place' };
@@ -88,6 +90,7 @@ async function close(ctx: MutationCtx, r: Doc<'moderations'>, kept: boolean, by:
 /** For the decisions made elsewhere (admin.ts `decide`, `hideItem`; gatherings `reviewPublish`): what they mean for the text's verdict. */
 export async function settle(ctx: MutationCtx, targetId: string, kept: boolean, by: Id<'users'>) {
   for (const r of await rowsOf(ctx, targetId, 'text')) await close(ctx, r, kept, by);
+  await settleWorth(ctx, targetId, kept, by); // and "Lohnt sich das?" (convex/worth.ts)
 }
 
 /**
@@ -110,10 +113,15 @@ export async function lookAt(ctx: MutationCtx, by: { asAdmin: false } | { asAdmi
     await ctx.db.insert('moderations', { kind, targetId, part, of: b, waiting: true });
     news = true;
   }
-  if (news) await lookSoon(ctx, targetId);
+  if (news) await ctx.scheduler.runAfter(0, internal.moderation.run, { targetId });
+  // What waits for our yes also gets "Lohnt sich das?", whatever the moderation does.
+  if (is && 'review' in is.doc && is.doc.review === 'pending') await worthSoon(ctx, targetId);
 }
 /** One thing now instead of at the next hour. An invitation needs no more than this: `todo` finds it by its state. */
-export const lookSoon = (ctx: MutationCtx, targetId: string) => ctx.scheduler.runAfter(0, internal.moderation.run, { targetId });
+export const lookSoon = async (ctx: MutationCtx, targetId: string) => {
+  await ctx.scheduler.runAfter(0, internal.moderation.run, { targetId });
+  await worthSoon(ctx, targetId);
+};
 
 // --- Looking ---
 

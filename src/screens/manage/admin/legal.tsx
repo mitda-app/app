@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { gistProblem } from '@convex/lib/legalGist';
+import { apply } from '@convex/lib/legalProposals';
 import { changedSections, firstDay, LEGAL_DOCS, longDate, startOf, SUMMARY_MAX, versionDate, type LegalDoc } from '@convex/lib/terms';
 import { MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
@@ -20,7 +21,6 @@ import { confirm } from '@/utils/confirm';
 import { toYmd } from '@/utils/manage-dates';
 
 import { DangerButton, NotFound } from '../page';
-import { apply, PROPOSALS } from './legal-proposals';
 import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 import { useOpenThing } from './thing';
@@ -101,7 +101,7 @@ function Editor({ doc, stored, onClose }: { doc: LegalDoc; stored: Stored; onClo
   const publish = useMutation(api.legal.publish);
   const args = { doc, version: toYmd(form.at), text: form.text, de: form.de, en: form.en, gistDe: form.gistDe, gistEn: form.gistEn };
   const sections = changedSections(newest.online ? newest.text : '', form.text);
-  const proposals = PROPOSALS.filter((p) => p.doc === doc).map((p) => ({ ...p, next: apply(form.text, p) })).filter((p) => p.next !== form.text);
+  const proposals = (useQuery(api.legal.proposals, { doc }) ?? []).map((p) => ({ ...p, next: apply(form.text, p) })).filter((p) => p.next !== form.text);
 
   const filled = !!form.de.trim() && !!form.en.trim() && !gistProblem(form);
   /** The model writes the short words; whoever publishes reads them first. Without it (switched off, no answer) they are typed. */

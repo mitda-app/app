@@ -132,6 +132,7 @@ import type * as lib_judge from "../lib/judge.js";
 import type * as lib_learn from "../lib/learn.js";
 import type * as lib_legal from "../lib/legal.js";
 import type * as lib_legalGist from "../lib/legalGist.js";
+import type * as lib_legalProposals from "../lib/legalProposals.js";
 import type * as lib_legalTexts from "../lib/legalTexts.js";
 import type * as lib_links from "../lib/links.js";
 import type * as lib_live from "../lib/live.js";
@@ -208,6 +209,7 @@ import type * as lib_visits from "../lib/visits.js";
 import type * as lib_waitlist from "../lib/waitlist.js";
 import type * as lib_walks from "../lib/walks.js";
 import type * as lib_weather from "../lib/weather.js";
+import type * as lib_worth from "../lib/worth.js";
 import type * as links from "../links.js";
 import type * as lists from "../lists.js";
 import type * as live from "../live.js";
@@ -256,6 +258,7 @@ import type * as visits from "../visits.js";
 import type * as waitlist from "../waitlist.js";
 import type * as walks from "../walks.js";
 import type * as weather from "../weather.js";
+import type * as worth from "../worth.js";
 
 import type {
   ApiFromModules,
@@ -388,6 +391,7 @@ declare const fullApi: ApiFromModules<{
   "lib/learn": typeof lib_learn;
   "lib/legal": typeof lib_legal;
   "lib/legalGist": typeof lib_legalGist;
+  "lib/legalProposals": typeof lib_legalProposals;
   "lib/legalTexts": typeof lib_legalTexts;
   "lib/links": typeof lib_links;
   "lib/live": typeof lib_live;
@@ -464,6 +468,7 @@ declare const fullApi: ApiFromModules<{
   "lib/waitlist": typeof lib_waitlist;
   "lib/walks": typeof lib_walks;
   "lib/weather": typeof lib_weather;
+  "lib/worth": typeof lib_worth;
   links: typeof links;
   lists: typeof lists;
   live: typeof live;
@@ -512,6 +517,7 @@ declare const fullApi: ApiFromModules<{
   waitlist: typeof waitlist;
   walks: typeof walks;
   weather: typeof weather;
+  worth: typeof worth;
 }>;
 
 /**

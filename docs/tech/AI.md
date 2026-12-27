@@ -12,6 +12,7 @@ Owner, 2026-12-21: every ask to Claude is billed where we can see it, can be cap
 | `convex/lib/note.ts` | Writes corrections: one helper per kind of decision |
 | `convex/moderation.ts`, `convex/lib/moderation.ts` | Public texts and pictures, flagged for a person ([Moderation](#moderation)) |
 | `convex/judge.ts`, `convex/lib/judge.ts` | What is judged before a person looks: the gate, "Doppelt?", an unsure category ([Judgements](#judgements)) |
+| `convex/worth.ts`, `convex/lib/worth.ts` | "Lohnt sich das?": what people send us themselves, judged before a person looks ([Worth it](#worth-it)) |
 
 ## Routing
 
@@ -31,6 +32,7 @@ Messages API through the official SDK (`@anthropic-ai/sdk`), structured outputs 
 | `gate` | `claude-haiku-5-5` | medium | `judge.gateFacts`, `judge.run` (found events before they go live, up to 40 an ask) |
 | `duplicates` | `claude-haiku-5-5` | medium | `judge.run` (is a "Doppelt?" one thing, up to 20 pairs an ask) |
 | `moderation` | `claude-haiku-5-5` | medium | `moderation.run` (one public text or picture an ask). **Off until an admin turns it on** |
+| `worth` | `claude-haiku-5-5` | medium | `worth.run` (one entry someone sent us an ask, [Worth it](#worth-it)). **Off until an admin turns it on** |
 | `repair` | `claude-sonnet-5-6` | low | `repair.find` (which link of a site is its new events page, [FINDS.md](FINDS.md#repair)) |
 | `legal` | `claude-opus-5-6` | medium | `legal.write` ("Kurz gesagt" and what changed in a legal text, when an admin asks, [LEGAL.md](LEGAL.md#kurz-gesagt)) |
 | `guides` | `claude-sonnet-5-6` | low | `guideIdeas.suggest` (which themes of our data make a list, its title and intro; weekly, [GUIDES.md](GUIDES.md#suggestions)) |
@@ -176,6 +178,19 @@ Owner, 2026-12-21: what guests make public, and what Places upload, may be looke
 - **What it learns** is the kind of problem and whether the admin agreed, under a title like "Einladung". Never the text, its title, the admin's reason or which invitation it was: corrections live a year, a guest's words must not. Write rules without them too.
 - **Decisions:** "Ändern lassen" for a guest is a no with a prefilled reason; "Ändern" for a Place opens the text's editor. "Rausnehmen": a live text goes the way of the look lane (`inbox.pull`, one level down), a picture alone with a word to the Place and no demotion (`moderation.dropPicture`). "Alle freigeben" leaves flagged ones out.
 - **Scored** by `npm run moderation:check` (`convex/lib/fixtures/moderation.json`: 48 made-up German texts, 20 of them harmless ones that look bad; written and labelled by Claude, not checked by a person, and the prompt was adjusted on them). 2026-12-22, Haiku 5.5 at medium, four runs: flagged or let through as labelled 191 of 192, the right kind first 191 of 192, the passage marked 110 of 112; $0.013 a run. Sonnet 5.6 at low, one run on the wording before: 48, 48 and 28 of 28; $0.18. So Haiku does it. Pictures (`--pictures <folder>`; none are in the repo): 11 free photos, four runs: both with children facing the camera always flagged, 28 of 36 others let through; the eight are two pictures of a child from behind and in a tent, on the safe side. Too few to say more, and nothing but children was tried.
+
+## Worth it
+
+Owner, 2026-12-27: what people send us themselves gets the model's word before an admin decides, like the gate's for found events: the gate's checks and one more, **would people go out for this**. Advice only (his choice): nothing is published, declined or held back by it, and "Lohnt sich das?" on the KI page is **off until an admin turns it on** (`OPT_IN`), because an invitation's words go to the model: the privacy text must name it first ([LEGAL.md](LEGAL.md#open-before-launch)).
+
+- **What is judged** (`itemOf`): an invitation that asks for Entdecken, a Place's own event (`source: 'organizer'`; a found one is the gate's), series and deal while they wait for review, and a request to list a new Place (`join`; a claim is about who someone is, which no model can tell).
+- **What goes in** is public facts only (`lib/worth.ts`, tested): an invitation by `invitationParts`' allow-list plus its time, size and the kind of place ("at the host's home", never the address); a request without who sent it or how to reach them, and without an address for a group without a Place. Numbers, mail addresses and links in a sender's words are taken out first (`takeContacts`). One entry an ask: nobody's words go along with another's.
+- **An answer** is the gate's: a doubt out of `WORTH_DOUBTS` (the gate's eight, and `thin`, `offTopic`, `fake`), how sure, one sentence, the rule. "Fine, I guess" counts as a doubt. A title like "Test" is code's (`obviousWorth`).
+- **When:** right after a request or a save that waits (`worthSoon`, from `moderation.lookSoon` and `lookAt`, and `requests.ts`), and hourly for what the cap or a busy model left. Off, over the cap or failing: the card has no word, everything else is as without it.
+- **Kept** in `worths` while it waits and its words are those it was judged on (`of`, a hash of what was sent): a change asks again, a decision deletes it (`settleWorth`, called by `moderation.settle` and the request decisions), the hourly `sweep` takes the rest, and `forget` with an invitation. The host's data export has it.
+- **The card:** the gate's verdict block on top of every kind's card (`WorthNote`); a doubt makes the no the lead button, stops the swipe, and names the doubt in the row with the badge "Fraglich".
+- **What it learns** is whether its doubt held, under the entry's title; for an invitation only "Einladung", as with moderation. A clean one that is turned down teaches nothing: the no may have been about anything.
+- **Scored** by `npm run judge:check` (14 made-up cases in `judge.json` `worth`, labelled by Claude, not checked by a person). Not run yet: no key on the machine it was written on.
 
 ## The page
 

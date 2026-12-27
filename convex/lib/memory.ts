@@ -29,6 +29,7 @@ export const READS: Partial<Record<Task, readonly Topic[]>> = {
   duplicates: ['duplicates'],
   moderation: ['moderation'], // its corrections name the kind of problem only, never a word of the text (convex/moderation.ts `settle`)
   guides: ['guides'],
+  worth: ['worth'], // as moderation's: an invitation's corrections hold the kind of doubt, never its words (convex/worth.ts `settleWorth`)
 };
 /** The topics worth a weekly rule: those an ask reads. */
 export const LEARNS = [...new Set(Object.values(READS).flat())].filter((t) => t !== PROFILE);

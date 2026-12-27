@@ -39,7 +39,7 @@ export const DEFAULTS: Settings = { on: true, cap: 5 * DOLLAR, off: [] };
  * Tasks that are OFF until an admin turns them on, also on a backend whose settings are older than the task: they send
  * something the privacy text must name first (docs/tech/LEGAL.md), and the backend is deployed before the website.
  */
-export const OPT_IN: readonly string[] = ['moderation'];
+export const OPT_IN: readonly string[] = ['moderation', 'worth'];
 /** The stored switches with every such task nobody turned on (`optIn`) counted as off. */
 export const withOptIn = ({ optIn = [], ...s }: Settings & { optIn?: string[] }): Settings => ({ ...s, off: [...new Set([...s.off, ...OPT_IN.filter((t) => !optIn.includes(t))])] });
 

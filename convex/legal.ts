@@ -11,6 +11,7 @@ import { mailOf } from './lib/address';
 import { checkAnnouncement, sourceOf } from './lib/announce';
 import { env } from './lib/env';
 import { newestText, publishedOf } from './lib/legal';
+import { proposalProblem } from './lib/legalProposals';
 import { GIST_SCHEMA, gistProblem, gistPrompt, newsOf, readGist, type Gist } from './lib/legalGist';
 import { accountTermsMail, termsMail } from './lib/mail';
 import { langOf, notifyUser, pushTo, type Lang } from './lib/notify';
@@ -168,6 +169,48 @@ export const dropDraft = mutation({
     if (!old) return;
     await ctx.db.delete(old._id);
     await audit(ctx, { user }, 'legal.dropDraft', { detail: doc });
+  },
+});
+
+// --- Suggestions (docs/tech/LEGAL.md "Suggestions"): an agent sends wording, only the admin takes it over and publishes ---
+
+const proposalsOf = (ctx: QueryCtx, doc: LegalDoc) =>
+  ctx.db
+    .query('legalProposals')
+    .withIndex('by_doc', (q) => q.eq('doc', doc))
+    .take(50);
+
+/** The suggestions for one text, oldest first; the editor offers those that fit the open version and are not in yet. */
+export const proposals = query({
+  args: { doc: legalDoc },
+  handler: async (ctx, { doc }) => {
+    await requireAdmin(ctx);
+    return (await proposalsOf(ctx, doc)).map(({ title, why, edits }) => ({ title, why, edits }));
+  },
+});
+
+const edit = v.object({ from: v.string(), to: v.string() });
+
+/** Offers wording in the editor; nothing goes online. The same title again replaces it. Run by hand: scripts/legal-propose.mjs. */
+export const propose = internalMutation({
+  args: { doc: legalDoc, title: v.string(), why: v.string(), edits: v.array(edit) },
+  handler: async (ctx, p) => {
+    if (!p.title.trim() || !p.why.trim() || !p.edits.length) throw new ConvexError('title, why and at least one edit');
+    const problem = proposalProblem((await newestText(ctx, p.doc)).text, p);
+    if (problem) throw new ConvexError(`${p.doc} „${p.title}“ ${problem}`);
+    const old = (await proposalsOf(ctx, p.doc)).find((x) => x.title === p.title);
+    if (old) await ctx.db.replace(old._id, p);
+    else await ctx.db.insert('legalProposals', p);
+  },
+});
+
+/** Takes a suggestion out, e.g. once it is published. */
+export const withdraw = internalMutation({
+  args: { doc: legalDoc, title: v.string() },
+  handler: async (ctx, { doc, title }) => {
+    const old = (await proposalsOf(ctx, doc)).find((x) => x.title === title);
+    if (!old) throw new ConvexError(`no suggestion „${title}“ for ${doc}`);
+    await ctx.db.delete(old._id);
   },
 });
 

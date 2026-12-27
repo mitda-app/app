@@ -1052,6 +1052,15 @@ export default defineSchema({
     publishedAt: v.optional(v.number()),
   }).index('by_doc', ['doc', 'status', 'version']),
 
+  // Wording an agent suggests for a legal text (docs/tech/LEGAL.md "Suggestions"). Offered in the admin's editor, never
+  // online by itself. Written only by `legal:propose`, which checks it fits the newest version.
+  legalProposals: defineTable({
+    doc: legalDoc,
+    title: v.string(), // unique per text
+    why: v.string(), // for the admin: why, and by when it must be online
+    edits: v.array(v.object({ from: v.string(), to: v.string() })), // lib/legalProposals.ts apply
+  }).index('by_doc', ['doc']),
+
   // Announcements (docs/tech/ANNOUNCEMENTS.md): the poster card at the top of Entdecken (guests) and of "Heute" (venues).
   // On show while published and between startsAt and endsAt; the push goes out once, at startsAt (convex/announcements.ts).
   announcements: defineTable({
@@ -1678,6 +1687,14 @@ export default defineSchema({
   })
     .index('by_target', ['targetId', 'part'])
     .index('by_waiting', ['waiting']),
+  // "Lohnt sich das?" (convex/worth.ts): the model's word on what someone sent us and waits for a person. Kept only
+  // while it waits and its words are those it was judged on (`of`, the hash of what was sent); gone with the decision.
+  worths: defineTable({
+    kind: v.union(v.literal('gathering'), v.literal('event'), v.literal('series'), v.literal('deal'), v.literal('request')),
+    targetId: v.string(),
+    of: v.string(),
+    verdict: gate,
+  }).index('by_target', ['targetId']),
   // One decision of a person about something the machine said (convex/lib/note.ts): `fields` holds both answers side by
   // side; the same, or none = left as it was. Gone after a year (convex/retention.ts). Nothing about guests.
   aiCorrections: defineTable({

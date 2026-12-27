@@ -46,6 +46,7 @@ import { datesOf, setJoined, useClaim, useSettle, useDecisions, type Entry, type
 import { Ask, FoundPlace } from './finds';
 import { FlaggedText, GatheringCard, ModerationCard } from './flagged';
 import { Blocks, CategoryCard, FoundEvent, RepairCard } from './judged';
+import { WorthNote } from './verdict';
 import { BeforeAfter, category, Cells, Decide, Quote, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
 import { GiveawayCard } from './giveaway';
 import { doubtOf, isFound, originOf, waited } from './logic';
@@ -264,6 +265,7 @@ function Review({ entry, bulk, onDecided, onBack, onKeys, wide, locked }: KindPr
   const form = formOf(entry);
   const venue = venueName(entry);
   const look = 'look' in entry.card ? entry.card.look : null;
+  const worth = 'worth' in entry.card ? entry.card.worth : null;
   // What a source found is discarded, not returned to a venue: nobody sent it (docs/tech/FINDS.md "Discarding a find").
   const found = isFound(entry);
   // One found event on several dates (convex/lib/dates.ts): the card decides them together, without the ones taken out.
@@ -283,7 +285,7 @@ function Review({ entry, bulk, onDecided, onBack, onKeys, wide, locked }: KindPr
     <ItemTile
       entry={entry}
       locked={locked}
-      calm={!!look}
+      calm={!!look || !!worth}
       kind={t(`manage.inbox.kind.${found ? 'found' : entry.kind}`)}
       note={group ? t('manage.inbox.datesNote', { count: going.length }) : entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
       subtitle={
@@ -334,9 +336,10 @@ function Review({ entry, bulk, onDecided, onBack, onKeys, wide, locked }: KindPr
 
   return (
     <>
-      {look ? (
+      {look || worth ? (
         <Blocks>
-          <FlaggedText look={look} />
+          {look ? <FlaggedText look={look} /> : null}
+          <WorthNote worth={worth} />
           {tile}
         </Blocks>
       ) : (
@@ -584,6 +587,8 @@ function Request({ entry, onDecided, onBack, onKeys, locked }: KindProps<'join' 
   return (
     <>
       <Tile leading={<EntryThumb entry={entry} />} title={r.venueName} subtitle={dots(r.category && category(r.category), r.address) || undefined} kind={t(`manage.requests.kind.${r.noPlace ? 'noPlace' : r.kind}`)}>
+        {/* A clean word would only repeat "Kann rein." below. */}
+        {r.worth?.doubt ? <WorthNote worth={r.worth} /> : null}
         {r.match ? (
           <NoteBox
             light="ki"
@@ -597,7 +602,7 @@ function Request({ entry, onDecided, onBack, onKeys, locked }: KindProps<'join' 
           <NoteBox light="wait" icon="warning" text={n('noPin')} fixes={[{ key: 'pin', icon: 'place', label: c('pin'), hint: n('noPinHint'), action: n('setPin'), onPress: locked ? undefined : toAccept }]} />
         ) : r.unproven ? (
           <NoteBox light="wait" icon="mail" text={n('unproven')} body={`${r.unproven}. ${n('unprovenHint')}`} />
-        ) : r.match ? null : (
+        ) : r.match || r.worth?.doubt ? null : (
           <NoteBox light="ok" text={n('ready')} body={r.gaps.length > 0 ? `${t('manage.inbox.lacks', { list: r.gaps.map(gapLabel).join(', ') })}. ${n('gapsHint')}` : undefined} />
         )}
         {pin ? (

@@ -49,7 +49,7 @@ export function kindOf(e: Entry) {
 }
 
 /** The same in a row, where the gate's doubt or what the moderation flagged is the news. */
-const rowKind = (e: Entry) => (flagOf(e) ? t('manage.inbox.kind.moderation') : isFound(e) && doubtOf(e) ? t('manage.inbox.verdict.doubtful') : kindOf(e));
+const rowKind = (e: Entry) => (flagOf(e) ? t('manage.inbox.kind.moderation') : doubtOf(e) ? t('manage.inbox.verdict.doubtful') : kindOf(e));
 
 /** What an event lacks, as its card counts it: also a description, which never held up a swipe. */
 const gapsOf = (card: EntryOf<'event'>['card']) => [...lacks(card), ...(card.description ? [] : (['description'] as const))];
@@ -60,10 +60,10 @@ function detail(e: Entry, list = false): Line {
   const flag = flagOf(e);
   // The Place's name stands in the line above already, unless it is another one's.
   if (flag) return dots(t(`manage.inbox.flag.${flag}.row`), 'placeName' in e.card && e.card.placeName !== e.venue?.name && e.card.placeName);
+  const doubt = doubtOf(e);
+  if (doubt) return dots(t(`manage.inbox.doubt.${doubt}`, { defaultValue: t('manage.inbox.doubt.unclear') }), 'placeName' in e.card && e.card.placeName);
   switch (e.kind) {
     case 'event': {
-      const doubt = isFound(e) && doubtOf(e);
-      if (doubt) return dots(t(`manage.inbox.doubt.${doubt}`, { defaultValue: t('manage.inbox.doubt.unclear') }), e.card.placeName);
       const missing = list ? [] : gapsOf(e.card); // the list's badge says it
       return dots(e.card.placeName, missing.length > 0 && t('manage.inbox.lacks', { list: missing.map((m) => t(`manage.inbox.lack.${m}`)).join(', ') }));
     }

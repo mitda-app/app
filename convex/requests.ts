@@ -21,6 +21,7 @@ import { requestReceivedMail } from './lib/mail';
 import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { DAY, HOUR } from './lib/time';
+import { worthSoon } from './worth';
 
 const MAX_PENDING = 3;
 
@@ -107,7 +108,9 @@ export const submitJoin = mutation({
     const city = cityId ? await ctx.db.get(cityId) : citySlug ? await requireCity(ctx, citySlug) : null;
     if (!city) throw new ConvexError('no city');
     if ((await pendingOf(ctx, user._id)).length >= MAX_PENDING) throw new ConvexError('too many requests');
-    return ctx.db.insert('requests', { kind: 'join', userId: user._id, cityId: city._id, status: 'pending', ...fields });
+    const id = await ctx.db.insert('requests', { kind: 'join', userId: user._id, cityId: city._id, status: 'pending', ...fields });
+    await worthSoon(ctx, id);
+    return id;
   },
 });
 
@@ -144,7 +147,7 @@ export const apply = mutation({
     const city = await requireCity(ctx, args.citySlug);
     const userId = await authUserId(ctx);
     if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
-    await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields });
+    await worthSoon(ctx, await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields }));
     // Signed in: the account's language. Else German (the form's address has no account).
     const receipt = requestReceivedMail(hasLink(fields.venueName) ? '' : fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
     await mailTo(ctx, 'request', email, receipt.subject, receipt.mail, 2000, { standIn: true });
@@ -403,6 +406,7 @@ async function lead(ctx: MutationCtx, cityId: Id<'cities'>, email: string, { nam
   const userId = await authUserId(ctx);
   if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
   const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId, status: 'pending', contactName: name, contact: phone ? `${email} · ${phone}` : email });
+  await worthSoon(ctx, id);
   // Not `named`: the stored name is only the address's first half, so the mail names nothing.
   const receipt = requestReceivedMail(named && !hasLink(fields.venueName) ? fields.venueName : '', env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
   await mailTo(ctx, 'request', email, receipt.subject, receipt.mail, 2000, { standIn: true });

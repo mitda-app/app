@@ -25,6 +25,7 @@ import { entrance, hours as hoursValidator, hypeOverride, setting, tier } from '
 import { imageArgs, imageDoc, publishThen } from './manage';
 import { mirrorImages } from './mirror';
 import { flagged, lookAt, settle } from './moderation';
+import { settleWorth } from './worth';
 import { findStockPhoto } from './stock';
 import { townIdFor } from './cities';
 import { dealCap } from './lib/redeem';
@@ -438,6 +439,7 @@ export const approveRequest = mutation({
     });
     await moveThread(ctx, requestId, organizerId);
     await clearClaim(ctx, claimKey('request', requestId));
+    await settleWorth(ctx, requestId, true, user._id);
     await audit(ctx, { user }, `admin.request.approve.${kind}`, {
       organizerId,
       target: requestId,
@@ -484,6 +486,7 @@ export const rejectRequest = mutation({
       target: requestId,
       detail: rejectReason,
     });
+    await settleWorth(ctx, requestId, false, user._id);
     await clearClaim(ctx, claimKey('request', requestId));
     // The reason is the first message of the exchange: the requester can answer it.
     if (rejectReason) {

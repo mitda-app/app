@@ -69,6 +69,7 @@ crons.hourly('read sources', { minuteUTC: 35 }, ...watched('mutation', 'read sou
 crons.hourly('judge what waits', { minuteUTC: 5 }, ...watched('action', 'judge what waits', internal.judge.run));
 // Public texts and pictures nobody looked at yet; also clears the verdicts whose thing is gone (convex/moderation.ts). Off until an admin turns it on.
 crons.hourly('moderation', { minuteUTC: 12 }, ...watched('action', 'moderation', internal.moderation.run));
+crons.hourly('worth', { minuteUTC: 14 }, ...watched('action', 'worth', internal.worth.run));
 // What was asked in batches (AI.md "Batches"): answers that are there go to their jobs, late ones are asked directly.
 crons.interval('collect batches', { minutes: 5 }, ...watched('mutation', 'collect batches', internal.batch.collect));
 crons.daily('delete past cinema showings', { hourUTC: 3, minuteUTC: 35 }, ...watched('mutation', 'delete past cinema showings', internal.cinema.cleanup));

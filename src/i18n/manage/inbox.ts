@@ -307,6 +307,7 @@ export const de = {
     // A found event
     doubtful: 'Fraglich',
     goAhead: 'Das kann live gehen.',
+    worthIt: 'Lohnt sich für mitda.',
     read: 'Was sie gelesen hat',
     differs: 'Was anders ist',
     equal: 'Was gleich ist',
@@ -390,6 +391,9 @@ export const de = {
     kids: 'Nur für Kinder?',
     facts: 'Passen die Angaben?',
     unclear: 'Was ist das genau?',
+    thin: 'Zu wenig, um es zu verstehen?',
+    offTopic: 'Hat das mit Ausgehen zu tun?',
+    fake: 'Echt oder nur ein Test?',
   },
 
   // Quellen (/manage/admin/sources)
@@ -733,6 +737,7 @@ export const en: typeof de = {
     written: 'Written by us',
     doubtful: 'In doubt',
     goAhead: 'This can go live.',
+    worthIt: 'Worth having in mitda.',
     read: 'What it read',
     differs: 'What differs',
     equal: 'What is the same',
@@ -811,6 +816,9 @@ export const en: typeof de = {
     kids: 'Only for children?',
     facts: 'Do the details fit?',
     unclear: 'What exactly is it?',
+    thin: 'Too little to tell what it is?',
+    offTopic: 'Is this about going out?',
+    fake: 'Real, or just a test?',
   },
 
   sources: {

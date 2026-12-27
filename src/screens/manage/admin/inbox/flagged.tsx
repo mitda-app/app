@@ -25,7 +25,7 @@ import { useSettle, useDecisions, type EntryOf } from './decide';
 import { Blocks } from './judged';
 import { category, Decide, WordsSheet, type KindProps } from './kit';
 import { marked } from './logic';
-import { Verdict } from './verdict';
+import { Verdict, WorthNote } from './verdict';
 
 const m = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.moderation.${key}`, options);
 const flag = (kind: string, what: 'say' | 'fix') => t(`manage.inbox.flag.${kind}.${what}`);
@@ -103,6 +103,7 @@ export function GatheringCard({ entry, onDecided, onBack, onKeys, wide, locked }
     <Blocks>
       <PaneHead leading={<ThumbIcon icon="mail" />} kind={t('manage.inbox.kind.gathering')} title={entry.title} line={category(g.category)} badge={kind ? held() : undefined} />
       {look ? <Why look={look} /> : null}
+      <WorthNote worth={g.worth} />
       {g.where === 'home' ? <NoteBox light="wait" icon="home" text={g18('homeWarn')} /> : null}
       {g.note || kind ? (
         <Block title={m('text')}>
@@ -134,7 +135,7 @@ export function GatheringCard({ entry, onDecided, onBack, onKeys, wide, locked }
         locked={locked}
         onKeys={onKeys}
         wide={wide}
-        lead={kind ? 'edit' : undefined}
+        lead={kind ? 'edit' : g.worth?.doubt ? 'no' : undefined}
         main={{ label: kind ? m('pass') : g18('yes'), run: () => decide(true) }}
         edit={kind ? { label: m('askChange'), run: () => setAsking('change') } : undefined}
         no={{ label: g18('no'), run: () => setAsking('decline') }}

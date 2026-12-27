@@ -27,8 +27,8 @@ export function swipeOf(e: { lane: string; kind: string; card: object }): 'check
   if (flagOf(e)) return null;
   if (e.kind === 'awareness') return 'awareness';
   if (e.kind === 'event' && lacks(e.card as Parameters<typeof lacks>[0]).length > 0) return null;
-  // The gate doubts it: its card says why first.
-  if (e.kind === 'event' && doubtOf(e)) return null;
+  // The gate or "Lohnt sich das?" doubts it: its card says why first.
+  if (doubtOf(e)) return null;
   // Several dates: the card shows which go live (one may be taken out first).
   if (e.kind === 'event' && 'dates' in e.card && (e.card.dates as unknown[]).length > 1) return null;
   return item || e.kind === 'placeChange' ? 'approve' : null;
@@ -41,8 +41,11 @@ export const bulkable = (e: { lane: string; kind: string; card: object }) => swi
 const OWN_SOURCES = ['organizer', 'manual', 'sample'];
 type Laned = { lane: string; kind: string; card: object };
 
-/** What the gate has against a waiting found event (convex/lib/judge.ts `DOUBTS`), or null. */
-export const doubtOf = (e: { card: object }) => (e.card as { gate?: { doubt?: string | null } | null }).gate?.doubt ?? null;
+/** What the gate has against a waiting found event (convex/lib/judge.ts `DOUBTS`), or "Lohnt sich das?" against what someone sent us (convex/lib/worth.ts), or null. */
+export const doubtOf = (e: { card: object }) => {
+  const { gate, worth } = e.card as { gate?: { doubt?: string | null } | null; worth?: { doubt?: string | null } | null };
+  return gate?.doubt ?? worth?.doubt ?? null;
+};
 
 /** What the moderation has against an entry, the worst first (convex/lib/moderation.ts `FLAGS`), or null. */
 export const flagOf = (e: { card: object }) => (e.card as { look?: { kinds: readonly string[] } | null }).look?.kinds[0] ?? null;
