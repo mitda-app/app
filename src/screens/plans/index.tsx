@@ -20,7 +20,7 @@ import { Appear, skeletonOut, slide, Spotlight, Swap } from '@/components/motion
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
 import { RollingNumber } from '@/components/rolling-number';
-import { OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
+import { useOffline } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -50,6 +50,7 @@ import { roundHref } from '@/utils/entry';
 import { formatDay, formatDayOfMonth, formatShort, formatTime, nightKey } from '@/utils/format';
 import { guestToken, rememberedEvenings, rememberedGatherings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
+import { keepPlans } from '@/utils/kept-night-store';
 import { usePlanCount } from '@/utils/plan-tray';
 import { holdNeeds, needOf, type Need } from '@/utils/plans-tab';
 
@@ -58,6 +59,7 @@ import { fixedPath, NextCard, VoteCard, type Fixed, type Plan, type PosterItem }
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
+import { hasKept, KEPT_AFTER, KeptNight } from './kept';
 import { EveningCard } from './evening-card';
 import { TrayRows } from './tray';
 import { VisitCards } from './visit-card';
@@ -191,8 +193,14 @@ export function PlansScreen() {
 
   const ready = plans !== undefined && evenings !== undefined && gatherings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crewAsks !== undefined && giveaways !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
 
-  // No connection and nothing to show for a while: the error with a retry instead of the skeleton (golden rule 12).
-  const { offline, retry } = useOffline(!ready);
+  // No connection and nothing to show for a while: what the phone kept, else the error with a retry (golden rule 12).
+  const [kept] = useState(hasKept);
+  const { offline, retry } = useOffline(!ready, kept ? KEPT_AFTER : undefined);
+  // Kept as it changes: the last thing fixed before the cellar has to be in it. `WidgetSync` keeps it without this tab.
+  const mineLoaded = !isLoading && (!isAuthenticated || rounds !== undefined);
+  useEffect(() => {
+    if (plans && mineLoaded) keepPlans(plans, rounds ?? []);
+  }, [plans, rounds, mineLoaded]);
 
   // Every plan in its state, and every round by what it asks of me. The compiler keeps each filter until `plans` or the
   // minute changes; a shared array or a helper's result it takes as mutable and skips the whole tab (`landed` below).
@@ -741,9 +749,7 @@ export function PlansScreen() {
           {!ready ? (
             <Swap id={offline ? 'offline' : 'skeleton'}>
               {offline ? (
-                <VisibleCenter>
-                  <OfflineMessage onRetry={retry} />
-                </VisibleCenter>
+                <KeptNight onRetry={retry} />
               ) : (
                 <PlansSkeleton starter={!isAuthenticated && tokens.length + eveningTokens.length + trayCount === 0} />
               )}

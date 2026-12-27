@@ -33,6 +33,7 @@ import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
 import { formatAgo, formatDate, formatDayMonth, formatShort, formatTime } from '@/utils/format';
 
+import { useBinned } from '../bin';
 import { AddRow, Block, DangerButton, NotFound } from '../page';
 import { Diff, Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
@@ -270,6 +271,7 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
   const setAuto = useMutation(api.finds.setAuto);
   const checkNow = useMutation(api.finds.checkNow);
   const remove = useMutation(api.finds.removeSource);
+  const binned = useBinned();
   const act = useRowAction();
   const [editing, setEditing] = useState<Editing>();
   const [rule, setRule] = useState<{ rule?: Rule }>();
@@ -281,10 +283,11 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
   const warn = troubled(s);
   const next = nextRead(s);
   const fixed = s.stats && fixedLine(s.stats);
+  // Into the bin with its finds and rules: one call.
   const removeAll = async () => {
-    // Each call forgets up to 2000 finds; the cap only guards against a server that never finishes.
-    for (let i = 0; i < 50 && (await remove({ sourceId: s._id })).more; i++);
+    const r = await remove({ sourceId: s._id });
     onGone();
+    return r;
   };
   return (
     <>
@@ -362,7 +365,7 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
           <SwitchRow leading={<ThumbIcon icon="power" />} label={a('source.active')} hint={a(web ? 'source.activeHint' : 'source.activeDaily')} value={s.active} onValueChange={(active) => void act(() => save({ active }), saved())} />
         </Section>
       </Block>
-      <DangerButton label={f('remove')} onPress={() => confirm({ title: f('removeAsk', { name: s.name }), body: f('removeBody'), action: f('remove'), onConfirm: () => void act(removeAll, f('removed')) })} />
+      <DangerButton label={f('remove')} onPress={() => confirm({ title: f('removeAsk', { name: s.name }), body: t('bin.body'), action: f('remove'), onConfirm: () => void act(removeAll, (r) => void binned(r)) })} />
       <Dock
         state={next ? a(/^\d/.test(next) ? 'source.again' : 'source.againOn', { time: next }) : undefined}
         main={<Button icon="refresh" label={f('checkNow')} onPress={() => void act(() => checkNow({ sourceId: s._id }), f('reading'))} />}

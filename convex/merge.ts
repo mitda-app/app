@@ -104,6 +104,7 @@ async function moveFinds(ctx: MutationCtx, kind: 'event' | 'place', from: string
 export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winnerId: Id<'events'>) {
   const [loser, winner] = [await ctx.db.get(loserId), await ctx.db.get(winnerId)];
   if (!loser || !winner || loserId === winnerId) throw new ConvexError('not found');
+  if (loser.binnedAt || winner.binnedAt) throw new ConvexError('binned'); // restore it first (convex/bin.ts)
   for (const round of await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', loserId)).take(ROWS)) {
     await ctx.db.patch(round._id, { eventId: winnerId, startsAt: winner.startsAt, cityId: winner.cityId });
   }
@@ -132,6 +133,7 @@ export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winne
 export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winnerId: Id<'places'>) {
   const [loser, winner] = [await ctx.db.get(loserId), await ctx.db.get(winnerId)];
   if (!loser || !winner || loserId === winnerId) throw new ConvexError('not found');
+  if (loser.binnedAt || winner.binnedAt) throw new ConvexError('binned'); // restore it first (convex/bin.ts)
   const claimable = async (p: Doc<'places'>) => isClaimable(p.organizerId, p.organizerId ? await ctx.db.get(p.organizerId) : null);
   const [loserFree, winnerFree] = [await claimable(loser), await claimable(winner)];
   // Two venues each run "their" place: that is a question for the venues, not for a merge.
@@ -140,9 +142,8 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
   for (const e of await ctx.db.query('events').withIndex('by_place_start', (q) => q.eq('placeId', loserId)).take(ROWS)) {
     await ctx.db.patch(e._id, { placeId: winnerId });
   }
-  // shortcut: series have no index by place; the active ones are few
-  for (const s of await ctx.db.query('eventSeries').withIndex('by_status', (q) => q.eq('status', 'active')).take(500)) {
-    if (s.placeId === loserId) await ctx.db.patch(s._id, { placeId: winnerId });
+  for (const s of await ctx.db.query('eventSeries').withIndex('by_place', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    await ctx.db.patch(s._id, { placeId: winnerId });
   }
   for (const d of await ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', loserId)).take(ROWS)) {
     await ctx.db.patch(d._id, { placeId: winnerId });

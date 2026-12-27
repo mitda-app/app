@@ -48,6 +48,7 @@ import { t } from '@/i18n';
 import { useSignals } from '@/screens/crew';
 import { DeskPick, useDesk } from '@/screens/desk';
 import { DropTeaser, useDrop } from '@/screens/drop';
+import { hasKept, KEPT_AFTER } from '@/screens/plans/kept';
 import { ageCardDismissed, dismissAgeCard } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { trackPickOpen, trackPicksShown } from '@/utils/funnel';
@@ -480,7 +481,9 @@ export function Feed() {
   }, [rows, scores]);
   const empty = shownRows.at(-1)?.type === 'empty';
   // No connection and nothing to show for a while: the error with a retry instead of the skeleton (golden rule 12).
-  const { offline, retry } = useOffline(loading);
+  // Something kept on the phone: it says so sooner, and leads there.
+  const [kept] = useState(hasKept);
+  const { offline, retry } = useOffline(loading, kept ? KEPT_AFTER : undefined);
 
   // How far the page is scrolled, on the UI thread: the lead's picture drifts with it. iOS rests at minus the status bar.
   const { scrollY, onScroll, pinAt, rewind } = useTitleScroll();
@@ -911,7 +914,7 @@ export function Feed() {
               {offline ? (
                 <VisibleCenter>
                   <Swap id="offline">
-                    <OfflineMessage onRetry={retry} />
+                    <OfflineMessage onRetry={retry} onKept={kept ? () => router.navigate('/plans' as Href) : undefined} />
                   </Swap>
                 </VisibleCenter>
               ) : (

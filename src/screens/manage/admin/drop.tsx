@@ -15,6 +15,7 @@ import { confirm } from '@/utils/confirm';
 import { enArg, englishShown, NO_EDITS, type EnEdits } from '@/utils/drop-english';
 import { formatDayDate, formatLong, formatStamp } from '@/utils/format';
 
+import { useBinned } from '../bin';
 import { Columns, DangerButton, NotFound, SegmentedRow } from '../page';
 import { ItemList } from './list';
 import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
@@ -39,6 +40,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const setStatus = useMutation(api.drop.setStatus);
   const publishNow = useMutation(api.drop.publishNow);
   const remove = useMutation(api.drop.remove);
+  const binned = useBinned();
   const [title, setGermanTitle] = useState(drop?.title ?? '');
   const [intro, setGermanIntro] = useState(drop?.intro ?? '');
   const [publishAt, setPublishAt] = useState(drop?.publishAt ?? slot);
@@ -177,9 +179,10 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
           onPress={() =>
             confirm({
               title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
+              body: t('bin.body'),
               action: t('manage.admin.deleteDrop'),
               onConfirm: async () => {
-                if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) {
+                if (await run(() => remove({ dropId: drop._id }), (r) => void binned(r))) {
                   allow();
                   done(true);
                 }

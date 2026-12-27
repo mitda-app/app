@@ -299,7 +299,7 @@ export async function placeLookOut(ctx: QueryCtx, get: Get, p: Doc<'places'>) {
 export function placesByCity(ctx: QueryCtx) {
   const cityPlaces = new Map<string, Promise<Doc<'places'>[]>>();
   return (cityId: Id<'cities'>) => {
-    if (!cityPlaces.has(cityId)) cityPlaces.set(cityId, allPlaces(ctx, [{ _id: cityId }]));
+    if (!cityPlaces.has(cityId)) cityPlaces.set(cityId, allPlaces(ctx, [{ _id: cityId }]).then((all) => all.filter((p) => !p.binnedAt)));
     return cityPlaces.get(cityId)!;
   };
 }
@@ -408,7 +408,7 @@ export const approveRequest = mutation({
       await makeOwner(organizerId);
     } else {
       const place = claimedId ? await ctx.db.get(claimedId) : null;
-      if (!place) throw new ConvexError('no place');
+      if (!place || place.binnedAt) throw new ConvexError('no place'); // one in the bin: restore it first
       placeId = place._id;
       if (!(await claimable(ctx, place))) throw new ConvexError('already claimed');
       const memberships = requester
@@ -711,6 +711,7 @@ export const organizers = query({
           ctx.db
             .query('places')
             .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+            .filter((q) => q.eq(q.field('binnedAt'), undefined))
             .take(1000),
         ]),
       ),
@@ -816,6 +817,7 @@ export async function patchPlace(
   if (hours && !validHours(hours)) throw new ConvexError('bad hours');
   const place = await ctx.db.get(placeId);
   if (!place) throw new ConvexError('no place');
+  if (place.binnedAt) throw new ConvexError('binned'); // nothing changes in the bin (convex/bin.ts): "Wiederherstellen" first
   // Checked against the pin this save leaves; what wasn't sent stays.
   const site =
     radiusM === undefined && entrances === undefined

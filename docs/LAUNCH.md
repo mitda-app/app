@@ -15,7 +15,8 @@ What has to happen before mitda goes public in the App Store, Google Play and on
 - [6. Store listings](#6-store-listings)
 - [7. Content](#7-content)
 - [8. Final test on real devices](#8-final-test-on-real-devices)
-- [9. Can wait until after launch](#9-can-wait-until-after-launch)
+- [9. On launch day](#9-on-launch-day)
+- [10. Can wait until after launch](#10-can-wait-until-after-launch)
 
 ## 0. Order
 
@@ -115,7 +116,7 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
 
 ## 4. Production server
 
-Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use the production backend on Coolify: API `https://serve.mitda.de`, HTTP actions `https://login.serve.mitda.de`, dashboard `https://dashboard.serve.mitda.de`. The old test backend (`*.temp.buffinteractive.net`) is no longer used.
+Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use the production backend on Coolify: API `https://serve.mitda.de`, HTTP actions `https://login.serve.mitda.de`, dashboard `https://dashboard.serve.mitda.de` (only with a one-time link from the admin area, [SECURITY.md](tech/SECURITY.md) "The database dashboard"). The old test backend (`*.temp.buffinteractive.net`) is no longer used.
 
 - [x] **A separate production backend.** A second Convex service on Coolify with its own volume, URL and admin key. It runs on its own server, so MOTIS and the maps browser run there too (`motis-prod`, `maps-prod`, same `coolify` network, aliases `motis` and `maps`, no public domain).
 - [ ] **Backend settings (Coolify env):**
@@ -185,7 +186,7 @@ Since 2026-12-19 the app, `.env.local` and the GitHub Variables and secrets use 
        ```
     3. [ ] The proxy's access log. Coolify → Servers → the server → Proxy → configuration: look for `--accesslog`. Not there or `--accesslog=false`: nothing is written, done. `--accesslog=true` without `--accesslog.filepath`: it goes to the container's log, which step 1 covers. With `--accesslog.filepath=…`: remove that line (or add the file's path on the host to the block in step 1), then restart the proxy.
     4. [ ] Check: `logrotate -d /etc/logrotate.d/docker-containers` runs without an error. A week later `find /var/lib/docker/containers /data/coolify/proxy -name '*log*' -mtime +7` prints nothing.
-- [ ] **Backups:** the live database is at dashserv, so Hetzner's backups do not hold it. Set up backups there, turn on Hetzner's for the rest, plus a regular `npx convex export` to somewhere off the server. **Try one restore.**
+- [ ] **Backups:** built and rehearsed ([tech/BACKUP.md](tech/BACKUP.md)): the Hetzner server fetches an encrypted copy of the live data every night. Still to do: set up the container in Coolify (its section "Setting it up"), and turn on Hetzner's own backups for the website and the error log.
 - [ ] **Transit:** MOTIS imports a new timetable at 02 UTC each night. Check after a few days that it actually did, either in the container logs ("new timetable imported" / "feed unchanged") or via `timetable_metrics.json`.
 - [ ] **Uptime check (free):** e.g. Uptime Kuma in Coolify, or a free external monitor on `https://mitda.de` and on `/health` of the backend's HTTP address (503 also when a background job stands still, [tech/ERRORS.md](tech/ERRORS.md#jobs-2026-12-24)). Otherwise nobody notices an outage at night.
 
@@ -280,7 +281,12 @@ With store-signed builds (TestFlight and a Play internal test), on one iPhone an
 - [ ] Light/dark mode, the largest text size, VoiceOver/TalkBack on the main screens (design checklist, [design/README.md](design/README.md)).
 - [ ] Poor network or flight mode: every screen shows a state, nothing hangs.
 
-## 9. Can wait until after launch
+## 9. On launch day
+
+- [ ] Set `EXPO_PUBLIC_IOS_STORE_URL` and `EXPO_PUBLIC_ANDROID_STORE_URL` for the web app too and redeploy it (§5): `/get` and the button below need both.
+- [ ] Mehr → Mails → "Launch-Mail" → Verschicken: the one mail the waitlist was promised, at most 40 a day on Resend's free plan ([tech/SITE.md](tech/SITE.md#waitlist)). With a long list, get a bigger plan and raise `MAIL_DAY` (`convex/lib/send.ts`) first.
+
+## 10. Can wait until after launch
 
 - Starting the Live Activity from the server (push-to-start), so it appears without opening the app ([TRANSIT.md](tech/TRANSIT.md#later)).
 - Analytics (needs an age check if it relies on consent, [LEGAL.md](tech/LEGAL.md)).

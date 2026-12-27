@@ -13,6 +13,7 @@ import { openLink } from '@/components/link-card';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
+import { BinButton } from '../../bin';
 import { RankSection } from '../../content/rank';
 import { EventTile } from '../../facts/event';
 import { DangerButton, NotFound, PageSkeleton } from '../../page';
@@ -152,6 +153,7 @@ export function EventPane({ id, done }: PaneProps) {
         {/* shortcut: the programme and the series settings have no cells yet; they stay in the venue's form until the tile edits them. */}
         {e.organizerId ? <ListRow icon="edit" title={t('manage.admin.finds.fullForm')} subtitle={p('fullFormHint')} onPress={go(`/manage/${e.organizerId}/event/${e._id}`)} /> : null}
       </Section>
+      <BinButton kind="event" id={e._id} title={e.title} onDone={() => done(true)} />
     </>
   );
 }

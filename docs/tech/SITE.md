@@ -62,7 +62,9 @@ Before launch:
 2. `/waitlist` (`src/app/waitlist.tsx`, noindex) calls `waitlist.confirm`, which sets `confirmedAt`. `&stop=1`, or "Adresse löschen" on that page, deletes the row.
 3. A row without `confirmedAt` is deleted 48 hours after it was created (`waitlist.expire`).
 
-The privacy text (§11 E-Mails) says that consent is the legal basis: one mail at launch, then the address is deleted. **Open at launch:** the launch mail itself isn't built yet. It needs an admin action that mails every confirmed row once, with the leave link, and then deletes the rows. Have the lawyer check the waitlist paragraph and the missing age check (DSGVO Art. 8: consent only from 16).
+**The launch mail** (1.126.0): Mehr → Mails shows how many confirmed addresses wait. Once the build knows **both** store links (the mail promises both stores, and its button leads to `/get`), an admin releases it there, once (`waitlist.launch`, a row in `waitlistLaunch`). From then on the hourly job `waitlist.launchDue` sends it, who confirmed first comes first, a second apart, until 40 mails of any kind went out that day (the share for mails nobody waits for, less `LAUNCH_SPARED`; [MAIL.md](MAIL.md#the-daily-limit)). A list of 400 takes ten days or more on the free plan: with a bigger one raise `MAIL_DAY`. The address leaves the list in the same step as its mail enters the outbox, so nobody gets it twice, and there is no leave link in it. One that fails is sent again from Mails. Like every mail its log row, with the address, stays up to 30 days. Who confirms after the release still gets it. It goes in the language of the page they signed up on (`waitlist.lang`; rows from before 1.126.0 have none: German).
+
+The privacy text (§11 E-Mails) says that consent is the legal basis: one mail at launch, then the address is deleted. Have the lawyer check the waitlist paragraph and the missing age check (DSGVO Art. 8: consent only from 16).
 
 ## What `mitda.de/` shows
 
@@ -232,6 +234,7 @@ The panels are browser popovers (`popover`), so no section can clip them; Escape
 - **The versions are data**: `src/screens/site/changelog/releases.ts`. What goes in, and what stays quiet: [RELEASE.md](RELEASE.md) §4.
 - **The hero** (`changelog/hero.web.tsx`): the newest version from edge to edge on ink, each digit in a colour of ours. It opens on the oldest version of the page and rolls to the newest.
 - **The counter** (`frame.web.tsx`, digits in `digits.web.tsx`) stands beside the list and rolls to the version being read; on a phone it is a bar on top. It is decoration: every version names itself.
+- **A day is one entry** (owner, 2026-12-27: "otherwise, it gets spammed"): its date, then its versions. One version is told in full; several are rows with their titles that open in place (`Unfold` in `shell.tsx`, the row of the `Faq`). `byDay` does it, the data needs nothing.
 - The filter leaves out versions with nothing for that reader.
 - It starts at 1.45.0 with a selection. Before that nothing was written down for readers.
 

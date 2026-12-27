@@ -10,7 +10,7 @@ import { audit, requireAdmin } from './lib/access';
 import { isBroken, isJob, JOB_NAMES, JOBS, jobsPush, type JobName } from './lib/jobs';
 import { pushTo } from './lib/notify';
 import { errorLine } from './lib/serverErrors';
-import { MIN } from './lib/time';
+import { HOUR, MIN } from './lib/time';
 
 /** The watch's own row: its last look. Without a fresh one nothing would tell us, so /health answers for it. */
 const WATCH = 'watch';
@@ -67,6 +67,23 @@ export const note = internalMutation({
   returns: v.null(),
   handler: async (ctx, { name, error }) => {
     await put(ctx, name, error === undefined ? { okAt: Date.now(), error: undefined } : { error });
+    return null;
+  },
+});
+
+/** The backup container's own row (backup/Dockerfile, docs/tech/BACKUP.md): it notes every night here through `note`. */
+const BACKUP = 'backup';
+const BACKUP_MS = 26 * HOUR; // a night missed
+
+/** Hourly: fails, and so tells us, when the last night brought no backup. The backup itself runs on another server. */
+export const backup = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const row = await rowOf(ctx, BACKUP);
+    if (!row) throw new Error('no backup yet');
+    if (row.error) throw new Error(row.error);
+    if (Date.now() - row.okAt > BACKUP_MS) throw new Error('no backup last night');
     return null;
   },
 });

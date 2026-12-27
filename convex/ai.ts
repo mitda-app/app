@@ -9,6 +9,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from './_generated/server';
 import { patient, plain, type Job } from './batch';
 import { audit, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
 import { costOf, DEFAULTS, DOLLAR, OPT_IN, stopOf, withOptIn, type Settings } from './lib/aiCost';
 import { settle } from './lib/batch';
 import { cached } from './lib/cache';
@@ -142,7 +143,9 @@ export const rulesOfSource = (ctx: QueryCtx, sourceId: Id<'sources'>) =>
 export async function leaveOut(ctx: MutationCtx, sourceId: Id<'sources'>, word: string, by: Id<'users'>) {
   const text = skipRule(word);
   const old = (await rulesOfSource(ctx, sourceId)).find((r) => fold(r.text) === fold(text));
-  if (old) await ctx.db.patch(old._id, { on: true, deleted: undefined, by });
+  // One in the bin comes back as a new decision: out of the bin, so the daily job does not throw it out again.
+  if (old?.binnedAt) for (const row of await ctx.db.query('bin').withIndex('by_item', (q) => q.eq('itemId', old._id)).take(5)) await ctx.db.delete(row._id);
+  if (old) await ctx.db.patch(old._id, { on: true, deleted: undefined, binnedAt: undefined, by });
   else await ctx.db.insert('aiRules', { task: 'listing', text, on: true, sourceId, field: 'event', from: [], by });
 }
 
@@ -446,13 +449,11 @@ export const setRule = mutation({
   },
 });
 
-/** The row stays, marked: it is what keeps the next weekly run from learning the rule again. */
+/** Into the bin (convex/bin.ts), marked deleted. Gone for good, the row stays so: it keeps the next weekly run from learning the rule again. */
 export const removeRule = mutation({
   args: { ruleId: v.id('aiRules') },
   handler: async (ctx, { ruleId }) => {
     const user = await requireAdmin(ctx);
-    const r = await liveRule(ctx, ruleId);
-    await ctx.db.patch(ruleId, { deleted: true });
-    await audit(ctx, { user }, 'admin.ai.rule.remove', { target: ruleId, detail: r.text });
+    return binItem(ctx, { user, asAdmin: true }, 'aiRule', await liveRule(ctx, ruleId));
   },
 });

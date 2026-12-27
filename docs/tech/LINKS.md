@@ -16,6 +16,7 @@
 - **Venues** (manager role and up): on their own events and places, in the event editor and the place editor. Live at once, no review (like opening hours); 30 adds per hour per person.
 - **Admins:** on every event and place through the same editors ("act as venue") and the admin place editor; links about the city and the rail switch on *Admin → Presse & Posts* (`/manage/admin/links`). City links start in the rail. Admins can put a venue's link into the rail and remove any link.
 - Per link: own title (empty = the page's), picture on/off, remove. Every change is in the audit log.
+- Remove puts it in the [bin](BIN.md) for 30 days: off every page and the rail at once, back as it was with "Wiederherstellen" by whoever could remove it (the event's or Place's team, or us; a city link only us).
 
 ## How the preview is read (no key)
 

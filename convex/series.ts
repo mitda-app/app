@@ -38,10 +38,11 @@ const fields = {
 };
 type Input = ObjectType<typeof fields>;
 
-async function find(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: string) {
+/** Null for unknown and foreign ids, and for one in the bin (convex/bin.ts) unless `binned`: its page shows it there. */
+async function find(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: string, binned = false) {
   const id = ctx.db.normalizeId('eventSeries', seriesId);
   const series = id ? await ctx.db.get(id) : null;
-  return series?.organizerId === organizerId ? series : null;
+  return series?.organizerId === organizerId && (binned || !series.binnedAt) ? series : null;
 }
 
 async function need(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: string) {
@@ -234,6 +235,7 @@ export const list = query({
       .query('eventSeries')
       .withIndex('by_organizer', (q) => q.eq('organizerId', access.organizer._id))
       .order('desc')
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(MAX_LIST);
   },
 });
@@ -246,10 +248,11 @@ export const get = query({
   args: { organizerId: v.string(), seriesId: v.string(), now: v.optional(v.number()) },
   handler: async (ctx, { organizerId, seriesId, now }) => {
     const access = await gate(ctx, organizerId);
-    const series = await find(ctx, access.organizer._id, seriesId);
+    const series = await find(ctx, access.organizer._id, seriesId, true);
     if (!series) return null;
     const { today } = await clock(ctx, series.cityId, now);
-    const events = await upcoming(ctx, series._id, today);
+    // A date in the bin on its own is off the list; a binned series shows the dates that went with it.
+    const events = (await upcoming(ctx, series._id, today)).filter((e) => series.binnedAt || !e.binnedAt);
     return {
       series,
       placeName: (series.placeId && (await ctx.db.get(series.placeId))?.name) ?? null, // it may be somebody else's Place

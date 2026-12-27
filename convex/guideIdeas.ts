@@ -82,6 +82,7 @@ export const material = internalQuery({
     const guides = await ctx.db
       .query('guides')
       .withIndex('by_city_status', (q) => q.eq('cityId', cityId))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(200);
     return {
       room: MAX_OPEN - decided.filter((i) => i.status === 'open').length,

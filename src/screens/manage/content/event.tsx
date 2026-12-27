@@ -21,11 +21,12 @@ import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/uti
 
 import { useRowAction } from '../admin/actions';
 import { AwarenessSection } from '../awareness';
+import { askBin, useBinned } from '../bin';
 import { DescriptionField } from '../description';
 import { GiveawayRow } from '../giveaway/row';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
 import { LinksSection } from '../links';
-import { ExpandRow, ListSkeleton, PageState } from '../page';
+import { DangerButton, ExpandRow, ListSkeleton, PageState } from '../page';
 import { actsOf, programArgs, ProgramSection } from './lineup';
 import { RankSection } from './rank';
 import {
@@ -151,6 +152,7 @@ function EventForm({
   const updateEvent = useMutation(api.manage.updateEvent);
   const setEventStatus = useMutation(api.manage.setEventStatus);
   const deleteEvent = useMutation(api.manage.deleteEvent);
+  const binned = useBinned();
   const { busy, error, run, fail } = useRun();
   const [now] = useState(() => Date.now());
   const existing = edit ? source : undefined;
@@ -221,7 +223,7 @@ function EventForm({
   const remove = async () => {
     if (!existing) return;
     onDeleting(true);
-    if (await run(() => deleteEvent({ organizerId: org, eventId: existing._id }), t('manage.content.deleted'))) back();
+    if (await run(() => deleteEvent({ organizerId: org, eventId: existing._id }), (r) => void binned(r))) back();
     else onDeleting(false);
   };
 
@@ -354,21 +356,20 @@ function EventForm({
           ) : null}
         </Section>
       ) : null}
-      {/* Destructive actions sit apart, below everything else. Series dates can't be deleted (the daily job would recreate them): skip the date in the series instead. */}
-      {existing?.status === 'published' || (existing?.status === 'draft' && !existing.seriesId) ? (
+      {/* Destructive actions sit apart, below everything else: cancelling a published event (guests are told), deleting
+          (into the bin for 30 days). Series dates can't be deleted (the daily job would recreate them): skip the date in the series instead. */}
+      {existing?.status === 'published' ? (
+        <Section footer={t('changes.reasonHint')}>
+          <Field label={t('changes.reasonLabel')} value={reason} onChangeText={setReason} placeholder={t('changes.reasonPlaceholder')} maxLength={140} />
+        </Section>
+      ) : null}
+      {existing && (existing.status === 'published' || !existing.seriesId) ? (
         existing.status === 'published' ? (
-          <>
-            <Section footer={t('changes.reasonHint')}>
-              <Field label={t('changes.reasonLabel')} value={reason} onChangeText={setReason} placeholder={t('changes.reasonPlaceholder')} maxLength={140} />
-            </Section>
-            <Danger
-              icon="cancelled"
-              label={t('manage.content.cancelEvent')}
-              onPress={() => confirm({ title: t('manage.content.cancelConfirm'), action: t('manage.content.cancelEvent'), onConfirm: () => setStatus('cancelled') })}
-            />
-          </>
+          <Danger icon="cancelled" label={t('manage.content.cancelEvent')} onPress={() => confirm({ title: t('manage.content.cancelConfirm'), action: t('manage.content.cancelEvent'), onConfirm: () => setStatus('cancelled') })}>
+            {existing.seriesId ? null : <DangerButton label={t('bin.delete')} onPress={() => askBin({ title: existing.title, onConfirm: remove })} />}
+          </Danger>
         ) : (
-          <Danger label={t('common.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('common.delete'), onConfirm: remove })} />
+          <Danger label={t('bin.delete')} onPress={() => askBin({ title: existing.title, onConfirm: remove })} />
         )
       ) : null}
     </FormScreen>

@@ -92,7 +92,7 @@ Input: venue location, home stop (or coarse home town), service date, earliest d
 
 ## Caching and ids
 
-- **No server-side cache (2026-11-26):** a cached answer would store a person's home town on the server, which the privacy rule forbids, and MOTIS answers in 0.1–0.9 s. The device keeps answers for the session. Revisit only if load requires it.
+- **No server-side cache (2026-11-26):** a cached answer would store a person's home town on the server, which the privacy rule forbids, and MOTIS answers in 0.1–0.9 s. The device keeps answers for the session, and each night's last ride (stop, time, walk, the venue's position; never the home) for a start without reception ([SOCIAL.md](SOCIAL.md) "Without reception"); another home clears them. Revisit only if load requires it.
 - **No stored stop ids:** the free feed uses short generated ids (`3h7x`) that can change per release. Venues route from their coordinates, the home stop is kept as name + coordinates, and MOTIS finds the stops itself (up to 30 min walking at either end).
 - No precomputing: compute on demand. Re-checks run only for saved plans and active reminders.
 

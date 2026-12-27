@@ -70,7 +70,7 @@ export type Fixed = Picture & {
   lat?: number | null;
   lng?: number | null;
   endsAt?: number | null;
-  /** Plans only: the Place's address, for the calendar. */
+  /** The Place's address, for the calendar and the kept night. */
   address?: string | null;
   /** A fixed evening plan: its stops in order. `title` is then the stops joined, `startsAt` the first stop's, `endsAt` the last one's end. */
   stops?: (CalendarStop & { _id: string; lat: number | null; lng: number | null })[] | null;

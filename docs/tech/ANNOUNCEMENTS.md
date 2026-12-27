@@ -68,6 +68,8 @@ Admin → Mehr → Ankündigungen (`/manage/admin/announcements`). Owner, 2026-1
 - **A new one starts with "Was willst du sagen?"**: a festival or big night (countdown, guests), news about the app
   (only for this version on), a notice (no ×), something for venues. Each sets the drawing, the audience, the countdown
   and whether it can be closed. "Wie letztes Mal" copies an old one so it starts now (`copyOf`).
+- **"LÃ¶schen" puts it in the [bin](BIN.md)** (`remove`): a draft for 30 days, "Wiederherstellen" brings it back as it
+  was, and a push still waiting goes out then.
 - **The card on top is the real one.** A tap on the drawing opens the pictures, a tap on the count the countdown
   (it also has a row under the card, for a card without one), a tap on the words
   their text and its English, a tap on the button where it leads. Chips above it show it at other moments: the last

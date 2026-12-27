@@ -10,6 +10,31 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  { version: '1.127.1', date: '2026-12-27', quiet: true },
+  {
+    version: '1.127.0',
+    date: '2026-12-27',
+    de: 'Dein Abend, auch ohne Netz',
+    en: 'Your night, even without reception',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Kein Empfang in der Kellerbar? Unter Pläne siehst du trotzdem, was als Nächstes ansteht, deinen gesicherten Deal und die letzte Verbindung nach Hause. Dabei steht, von wann das ist.', en: 'No reception in the basement bar? Plans still shows what’s next, the deal you claimed and your last ride home, and says how old that is.' },
+      { kind: 'fixed', for: 'guests', de: 'Seiten von Events, Places und Runden sagen jetzt, wenn die Verbindung fehlt, statt endlos zu laden.', en: 'Event, Place and round pages now say when there’s no connection instead of loading forever.' },
+    ],
+  },
+  { version: '1.126.0', date: '2026-12-27', quiet: true },
+  { version: '1.125.1', date: '2026-12-27', quiet: true },
+  {
+    version: '1.125.0',
+    date: '2026-12-27',
+    de: 'Ein Papierkorb für Gelöschtes',
+    en: 'A bin for what you delete',
+    changes: [
+      { kind: 'new', for: 'places', de: 'Was du in Mein Place löschst, landet 30 Tage im Papierkorb. Bis dahin holst du es mit einem Tipp zurück, genau wie es war.', en: 'What you delete in Mein Place stays in the bin for 30 days. Until then one tap brings it back, just as it was.' },
+      { kind: 'new', for: 'places', de: 'Auch veröffentlichte Events und ganze Serien kannst du jetzt löschen.', en: 'You can now delete published events and whole series too.' },
+      { kind: 'new', for: 'places', de: 'Bearbeiten, absagen, „Heute zu“ und pausieren geht jetzt direkt in der App, auf der Seite deines Place und deiner Events.', en: 'Edit, cancel, "closed today" and pause right in the app, on the page of your Place and your events.' },
+    ],
+  },
+  { version: '1.124.1', date: '2026-12-27', quiet: true },
   {
     version: '1.124.0',
     date: '2026-12-27',
@@ -232,3 +257,6 @@ export function toldTo(reader: Reader | 'all'): Told[] {
     .map((r) => ({ ...r, changes: r.changes.filter((c) => reader === 'all' || c.for === reader) }))
     .filter((r) => r.changes.length > 0);
 }
+
+/** The versions of one day together, newest first as they come. */
+export const byDay = (releases: readonly Told[]) => [...new Set(releases.map((r) => r.date))].map((date) => releases.filter((r) => r.date === date));

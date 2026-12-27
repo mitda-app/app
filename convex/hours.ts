@@ -68,7 +68,7 @@ export const missing = internalQuery({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     return (await allPlaces(ctx))
-      .filter((p) => !p.hours)
+      .filter((p) => !p.hours && !p.binnedAt)
       .map((p) => ({ _id: p._id, name: p.name, lat: p.lat, lng: p.lng }));
   },
 });

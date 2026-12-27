@@ -39,6 +39,7 @@ export const week = query({
       )
     )
       .flat()
+      .filter((e) => !e.binnedAt) // in the bin (convex/bin.ts)
       .sort((a, b) => a.startsAt - b.startsAt);
     const get = cached(ctx);
     const events = await Promise.all(

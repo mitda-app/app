@@ -185,6 +185,19 @@ export const saved = internalMutation({
   },
 });
 
+/** After a backup was put back (convex/restore.ts): its planned runs are gone. Over by now: it goes, else it is planned again. */
+export const rearm = internalMutation({
+  args: { id: v.id('homeReminders') },
+  handler: async (ctx, { id }) => {
+    const r = await ctx.db.get(id);
+    if (!r) return;
+    const over = cleanupAt(r.after, nightEnd(r.after, TZ));
+    if (over <= Date.now()) return void (await ctx.db.delete(id));
+    await ctx.db.patch(id, { cleanupJobId: await ctx.scheduler.runAt(over, internal.homeReminders.expire, { id }) });
+    await scheduleNext(ctx, id, r.answer, r.after, r.done as Step[]);
+  },
+});
+
 /** The night is over: nothing is kept (TRANSIT.md). */
 export const expire = internalMutation({
   args: { id: v.id('homeReminders') },

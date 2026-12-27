@@ -30,7 +30,7 @@ Slugs are made from the first title or name (`slugify`, umlauts spelled out) and
 
 Public: `list` (the region's cards, split into `house` and `people`), `get` (one list; rows have the feed's shapes, so `FeedRow` renders them), `author`, `forItem` ("Steht auf"). Each takes the client's `now`. A card carries its first three pictures; a picture that would need its credit shown is sent as `null`, so the fan draws brand art.
 
-Admin: `adminList`, `adminGet`, `save`, `setStatus`, `check`, `remove`, `uploadUrl`, `saveAuthor`, `removeAuthor` (refused while the author has lists), `tipOf`, `setTip`. The entry picker is the Drop's (`drop.candidates`). Every change writes an audit row.
+Admin: `adminList`, `adminGet`, `save`, `setStatus`, `check`, `remove`, `uploadUrl`, `saveAuthor`, `removeAuthor` (refused while the author has lists, binned ones too), `tipOf`, `setTip`. The entry picker is the Drop's (`drop.candidates`). Every change writes an audit row. `remove` and `removeAuthor` put the list or author in the [bin](BIN.md) for 30 days (a list as a draft, an author off its page); gone for good, a list's suggestion stays without it.
 
 Feed rows (`eventRow`, `placeRow`) and the page queries (`events.get`, `places.get`) return `tip`.
 

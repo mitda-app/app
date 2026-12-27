@@ -56,6 +56,8 @@ import { SaveButton, useSave } from '@/screens/list';
 import { WayHome } from '@/screens/home';
 import { PostRow, PostSheet, usePostEvent } from '@/screens/manage/suggest/post';
 import { RoundSection } from '@/screens/round';
+import { useHereMenu } from '@/screens/here/action';
+import { useGoBack } from '@/components/sheet';
 
 import { Program } from './program';
 
@@ -130,6 +132,7 @@ const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyL
 
 function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.events.get>> }) {
   const open = useOpenDetail();
+  const goBack = useGoBack();
   const inPlan = useInPlan(event._id);
   const addToPlan = useAddToPlan();
   const save = useSave({ kind: 'event', id: event._id, name: event.title });
@@ -190,6 +193,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   // No tickets left online (its Place says so): the shop's tile gives way to the calendar.
   const acts = live ? pickActions([place && 'route', (place || event.organizer) && 'follow', event.ticketUrl && !event.tickets ? 'tickets' : toCalendar && 'calendar', 'share']) : [];
   const where = place || event.organizer;
+  // "Verwalten" for admins and its own team (src/screens/here); nothing for guests. Binned or hidden, the page leaves.
+  const here = useHereMenu({ kind: 'event', id: event._id, title: event.title, series: event.series, deal: event.deal && { id: event.deal._id, title: event.deal.title }, onGone: goBack });
   const about = event.description || tags.length || awareness.length || (live && event.program.length > 0);
 
   return (
@@ -240,6 +245,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       // The title block wears the category's soft colour; the picture fades into it.
       tint={tint}
       menu={[
+        ...here,
         ...(main && !acts.length ? [{ title: t('action.share'), icon: 'share' as const, onPress: share }] : []),
         ...(main && !acts.length && toStory ? [{ title: t('action.shareStory'), icon: 'story' as const, onPress: toStory }] : []),
         ...(live && toCalendar && !acts.includes('calendar') ? [{ title: t('calendar.add'), icon: 'calendar' as const, onPress: toCalendar }] : []),

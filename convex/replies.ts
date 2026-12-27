@@ -4,6 +4,7 @@ import { ConvexError, v } from 'convex/values';
 
 import { mutation, query } from './_generated/server';
 import { audit, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
 import { BODY_MAX } from './lib/reply';
 
 const kind = v.union(v.literal('return'), v.literal('message'));
@@ -15,7 +16,7 @@ export const list = query({
     await requireAdmin(ctx);
     const rows = await ctx.db.query('savedReplies').take(500);
     return rows
-      .filter((r) => !args.kind || r.kind === args.kind)
+      .filter((r) => !r.binnedAt && (!args.kind || r.kind === args.kind))
       .sort((a, b) => a.title.localeCompare(b.title, 'de'))
       .map(({ _id, title, body, kind }) => ({ _id, title, body, kind }));
   },
@@ -29,7 +30,7 @@ export const save = mutation({
     const title = args.title.trim();
     const body = args.body.replace(/\r\n?/g, '\n').trim();
     if (!title || title.length > 80 || !body || body.length > BODY_MAX) throw new ConvexError('bad input');
-    if (args.id && !(await ctx.db.get(args.id))) throw new ConvexError('not found');
+    if (args.id && !(await ctx.db.get(args.id).then((r) => r && !r.binnedAt))) throw new ConvexError('not found');
     const id = args.id ?? (await ctx.db.insert('savedReplies', { title, body, kind: args.kind }));
     if (args.id) await ctx.db.patch(id, { title, body, kind: args.kind });
     await audit(ctx, { user, asAdmin: true }, 'admin.reply.save', { target: id, detail: title });
@@ -37,13 +38,13 @@ export const save = mutation({
   },
 });
 
+/** Into the bin (convex/bin.ts). null: it was not there (any more). */
 export const remove = mutation({
   args: { id: v.id('savedReplies') },
-  returns: v.null(),
+  returns: v.union(v.null(), v.object({ binId: v.id('bin'), purgeAt: v.number() })),
   handler: async (ctx, { id }) => {
     const user = await requireAdmin(ctx);
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
-    await audit(ctx, { user, asAdmin: true }, 'admin.reply.remove', { target: id });
-    return null;
+    const r = await ctx.db.get(id);
+    return r && !r.binnedAt ? binItem(ctx, { user, asAdmin: true }, 'savedReply', r) : null;
   },
 });

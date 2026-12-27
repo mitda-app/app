@@ -75,7 +75,6 @@ export const de = {
     remove: 'Regel löschen',
     removeAsk: 'Regel löschen?',
     removeBody: 'Sie lernt sie auch nicht wieder. Zum Pausieren reicht der Schalter.',
-    removed: 'Gelöscht.',
   },
   field: {
     ...{ title: 'Titel', startsAt: 'Beginn', endsAt: 'Ende', place: 'Place', price: 'Preis', age: 'Alter', fitAge: 'Passt für', ticketUrl: 'Tickets', picture: 'Bild', photo: 'Foto', categories: 'Kategorie', kind: 'Art' },
@@ -203,7 +202,6 @@ export const en: typeof de = {
     remove: 'Delete rule',
     removeAsk: 'Delete this rule?',
     removeBody: 'It will not learn it again either. To pause it, the switch is enough.',
-    removed: 'Deleted.',
   },
   field: {
     ...{ title: 'Title', startsAt: 'Start', endsAt: 'End', place: 'Place', price: 'Price', age: 'Age', fitAge: 'Suits', ticketUrl: 'Tickets', picture: 'Picture', photo: 'Photo', categories: 'Category', kind: 'Kind' },

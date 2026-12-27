@@ -40,7 +40,7 @@ function maker(ctx: QueryCtx) {
   const venue = async (id: Id<'organizers'> | undefined | null, how: string): Promise<Rel | null> => {
     const o = await get(id);
     if (!o) return null;
-    const own = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).first();
+    const own = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).first();
     return { kind: 'venue', id: o._id, title: o.name, how, image: own && !o.isHouse ? (await imageFor(ctx, own)).image : null };
   };
   const user = async (id: Id<'users'> | undefined | null, how: string): Promise<Rel | null> => {
@@ -75,7 +75,7 @@ async function listed(ctx: QueryCtx, cityId: Id<'cities'>, id: string): Promise<
     ctx.db.query('guides').withIndex('by_city_status', (q) => q.eq('cityId', cityId)).order('desc').take(SCAN),
     ctx.db.query('drops').withIndex('by_city_status', (q) => q.eq('cityId', cityId)).order('desc').take(SCAN),
   ]);
-  const holds = (x: { items: { id: string }[] }) => x.items.some((i) => i.id === id);
+  const holds = (x: { items: { id: string }[]; binnedAt?: number }) => !x.binnedAt && x.items.some((i) => i.id === id);
   return [
     ...guides.filter(holds).map((g) => ({ kind: 'guide' as const, id: g._id, title: g.title, how: g.status === 'draft' ? 'inDraft' : 'inList' })),
     ...drops.filter(holds).map((d) => ({ kind: 'drop' as const, id: d._id, title: d.title, how: 'inDrop', at: d.publishAt })),
@@ -86,6 +86,7 @@ const upcoming = (ctx: QueryCtx, placeId: Id<'places'>, now: number) =>
   ctx.db
     .query('events')
     .withIndex('by_place_start', (q) => q.eq('placeId', placeId).gte('startsAt', now))
+    .filter((q) => q.eq(q.field('binnedAt'), undefined))
     .take(AHEAD);
 
 const linkRel = (l: Doc<'links'>): Rel => ({ kind: 'link', id: l._id, title: l.customTitle ?? l.title ?? l.url, how: 'about' });
@@ -119,7 +120,7 @@ export const of = query({
           const [find, series, links] = await Promise.all([
             ctx.db.query('finds').withIndex('by_event', (q) => q.eq('eventId', e._id)).first(),
             e.seriesId ? ctx.db.get(e.seriesId) : null,
-            ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', e._id)).take(FEW),
+            ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', e._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW),
           ]);
           const source = await m.get(find?.sourceId);
           return [
@@ -136,8 +137,8 @@ export const of = query({
           if (!p) return [];
           const [events, deals, sources] = await Promise.all([
             upcoming(ctx, p._id, now),
-            ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).take(FEW),
-            ctx.db.query('sources').take(500), // no index on the place; a few dozen rows
+            ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW),
+            ctx.db.query('sources').filter((q) => q.eq(q.field('binnedAt'), undefined)).take(500), // no index on the place; a few dozen rows
           ]);
           // Its links stand on its panel already, where they are changed.
           return [
@@ -153,13 +154,13 @@ export const of = query({
           const o = await doc('organizers');
           if (!o) return [];
           const [places, members, events, series, talk] = await Promise.all([
-            ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(FEW),
+            ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW),
             ctx.db.query('memberships').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(FEW),
-            ctx.db.query('events').withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', now)).take(AHEAD),
-            ctx.db.query('eventSeries').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(FEW),
+            ctx.db.query('events').withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', now)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(AHEAD),
+            ctx.db.query('eventSeries').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW),
             talkOf(ctx, o._id, o.name),
           ]);
-          const deals = (await Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).take(FEW)))).flat();
+          const deals = (await Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW)))).flat();
           return [
             ...(await Promise.all(places.map((p) => m.place(p._id, 'theirs')))),
             ...(await Promise.all(members.map((x) => m.user(x.userId, ROLE[x.role])))),
@@ -180,7 +181,7 @@ export const of = query({
           const s = await doc('eventSeries');
           if (!s) return [];
           // shortcut: the series' own index is by occurrence day, so its past dates are read too; 100 is about two years of a weekly one.
-          const dates = await ctx.db.query('events').withIndex('by_series_occurrence', (q) => q.eq('seriesId', s._id)).order('desc').take(100);
+          const dates = await ctx.db.query('events').withIndex('by_series_occurrence', (q) => q.eq('seriesId', s._id)).order('desc').filter((q) => q.eq(q.field('binnedAt'), undefined)).take(100);
           const next = dates.filter((e) => e.startsAt >= now).sort((a, b) => a.startsAt - b.startsAt).slice(0, AHEAD);
           return [await m.place(s.placeId, 'at'), await m.venue(s.organizerId, 'by'), ...(await Promise.all(next.map((e) => m.event(e, 'date'))))];
         }
@@ -196,7 +197,7 @@ export const of = query({
           const u = await doc('users');
           if (!u) return [];
           const members = await ctx.db.query('memberships').withIndex('by_user', (q) => q.eq('userId', u._id)).take(FEW);
-          const places = (await Promise.all(members.map((x) => ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId)).take(3)))).flat();
+          const places = (await Promise.all(members.map((x) => ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(3)))).flat();
           const email = (await mailOf(ctx, u._id))?.toLowerCase();
           const mails = email ? (await ctx.db.query('mails').withIndex('by_to', (q) => q.eq('to', email)).order('desc').take(50)).filter((x) => x.open).slice(0, 3) : [];
           return [...mails.map((x) => ({ kind: 'mail' as const, id: x._id, title: x.to, how: 'unreached', at: x._creationTime, light: 'act' as const })), ...(await Promise.all(members.map((x) => m.venue(x.organizerId, ROLE[x.role])))), ...(await Promise.all(places.map((p) => m.place(p._id, 'theirs'))))];
@@ -212,13 +213,13 @@ export const of = query({
         case 'campaign': {
           const c = await doc('campaigns');
           if (!c) return [];
-          const deals = await ctx.db.query('deals').withIndex('by_campaign', (q) => q.eq('campaignId', c._id)).take(50);
+          const deals = await ctx.db.query('deals').withIndex('by_campaign', (q) => q.eq('campaignId', c._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(50);
           return Promise.all(deals.map((d) => m.place(d.placeId, 'joined')));
         }
         case 'thread': {
           const x = await doc('threads');
           if (!x) return [];
-          const places = x.organizerId ? await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId)).take(3) : [];
+          const places = x.organizerId ? await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(3) : [];
           const members = x.organizerId ? await ctx.db.query('memberships').withIndex('by_organizer', (q) => q.eq('organizerId', x.organizerId!)).take(FEW) : [];
           return [await m.venue(x.organizerId, 'talksTo'), ...(await Promise.all(places.map((p) => m.place(p._id, 'theirs')))), ...(await Promise.all(members.map((y) => m.user(y.userId, ROLE[y.role]))))];
         }

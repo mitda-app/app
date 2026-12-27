@@ -8,6 +8,7 @@ import { ask, nextDay } from './ai';
 import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
 import { firstItems } from './relations';
 import { audit, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
 import { cityBySlug, requireCity } from './lib/city';
 import { activeDeal } from './lib/deals';
 import { DROP_TRANSLATE_PROMPT, DROP_TRANSLATE_SCHEMA, DROP_TTL_MS, checkDrop, checkDropEn, dropIn, dropInput, dropSource, eventOver, mergeDropEn, nextSlot as nextSlotAt } from './lib/drop';
@@ -37,10 +38,10 @@ const itemValidator = v.object({ kind: v.union(v.literal('event'), v.literal('pl
 /** The model's English of a drop as a decision (lib/note.ts): sent out as it was written, unless `fields` say otherwise. */
 const englishKept = (drop: Doc<'drops'>, user: Doc<'users'>) => ({ task: 'translate' as const, by: user._id, title: drop.title, target: drop._id });
 
-/** A drop that may still change. Published is final: going back would send the push a second time. */
+/** A drop that may still change. Published is final: going back would send the push a second time. Binned: back only through the bin. */
 async function editableDrop(ctx: MutationCtx, dropId: Id<'drops'>) {
   const drop = await ctx.db.get(dropId);
-  if (!drop) throw new ConvexError('not found');
+  if (!drop || drop.binnedAt) throw new ConvexError('not found');
   if (drop.status === 'published') throw new ConvexError('bad status');
   return drop;
 }
@@ -54,7 +55,7 @@ export const adminList = query({
     const city = citySlug ? await cityBySlug(ctx, citySlug) : null;
     if (citySlug && !city) return [];
     // shortcut: reads the latest 200 drops and sorts in memory; one drop a week per city keeps that small for years
-    const all = await ctx.db.query('drops').order('desc').take(LIST_CAP);
+    const all = (await ctx.db.query('drops').order('desc').take(LIST_CAP)).filter((d) => !d.binnedAt);
     return Promise.all(
       all
         .filter((d) => !city || d.cityId === city._id)
@@ -70,7 +71,7 @@ export const adminGet = query({
   handler: async (ctx, { dropId }) => {
     await requireAdmin(ctx);
     const drop = await ctx.db.get(dropId);
-    if (!drop) return null;
+    if (!drop || drop.binnedAt) return null;
     const city = await ctx.db.get(drop.cityId);
     const items = await Promise.all(
       drop.items.map(async (item) => {
@@ -126,7 +127,7 @@ export const save = mutation({
       if (cityId !== city._id) throw new ConvexError('unknown item');
     }
     const drop = dropId ? await ctx.db.get(dropId) : null;
-    if (dropId && !drop) throw new ConvexError('not found');
+    if (dropId && (!drop || drop.binnedAt)) throw new ConvexError('not found');
     if (drop && drop.cityId !== city._id) throw new ConvexError('mixed cities');
     // The English that still stands: that of exactly this German.
     const of = dropSource(fields);
@@ -178,13 +179,13 @@ export const publishNow = mutation({
   },
 });
 
+/** Into the bin (convex/bin.ts): a draft until it comes back (scheduled again, if it was) or goes for good. */
 export const remove = mutation({
   args: { dropId: v.id('drops') },
   handler: async (ctx, { dropId }) => {
     const user = await requireAdmin(ctx);
     const drop = await editableDrop(ctx, dropId);
-    await ctx.db.delete(dropId);
-    await audit(ctx, { user }, 'drop.remove', { target: dropId, detail: drop.title });
+    return binItem(ctx, { user, asAdmin: true }, 'drop', drop);
   },
 });
 

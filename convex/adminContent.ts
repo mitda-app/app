@@ -216,7 +216,7 @@ export const overview = query({
       numbers: {
         users: users.length,
         organizers: organizers.length,
-        places: places.length,
+        places: places.filter((p) => !p.binnedAt).length,
         publishedEvents, // all published events, past ones included
         activeDeals: allDeals.length,
         plans7d: plans.length,
@@ -321,6 +321,7 @@ export const places = query({
         .filter((_, i) => !withGaps || withGaps[i])
         .filter(
           (p) =>
+            !p.binnedAt && // in the bin (convex/bin.ts): its own list there
             matches(search, p.name, p.address) &&
             (!filter.status || p.status === filter.status) &&
             (!filter.noImage || !hasOwnImage(p)) &&
@@ -391,6 +392,7 @@ export const events = query({
       joined
         .filter(
           ({ e, place }) =>
+            !e.binnedAt &&
             matches(search, e.title, place?.name) &&
             (!filter.status || e.status === filter.status) &&
             (!filter.noImage || !hasOwnImage(e)) &&
@@ -436,7 +438,7 @@ export const deals = query({
     const joined = await Promise.all(all.map(async (d) => ({ d, place: await get(d.placeId) })));
     return Promise.all(
       joined
-        .filter(({ d, place }) => matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
+        .filter(({ d, place }) => !d.binnedAt && matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
         .slice(0, ROWS)
         .map(async ({ d }) => {
           const { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName, tiers, validWeekdays } = await dealOut(get, d);
@@ -463,7 +465,7 @@ export const series = query({
       joined
         .filter(
           ({ s, place }) =>
-            matches(search, s.title, place?.name) && (!filter.status || s.status === filter.status) && (!filter.review || s.review === filter.review),
+            !s.binnedAt && matches(search, s.title, place?.name) && (!filter.status || s.status === filter.status) && (!filter.review || s.review === filter.review),
         )
         .slice(0, ROWS)
         .map(async ({ s }) => {
@@ -545,20 +547,24 @@ export async function venueStage(ctx: QueryCtx, o: Doc<'organizers'>, now: numbe
   const [y, m, d] = nightOf(now, tz).split('-').map(Number);
   const [from, to] = [fromWallClock(y, m, d, 0, tz), fromWallClock(y, m, d + 8, 0, tz)];
   const [places, week, next] = await Promise.all([
+    // What is in the bin (convex/bin.ts) counts nowhere.
     ctx.db
       .query('places')
       .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(50),
     ctx.db
       .query('events')
       .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', from).lt('startsAt', to))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(200),
     ctx.db
       .query('events')
       .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', now))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .first(),
   ]);
-  const deals = (await Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).take(50)))).flat();
+  const deals = (await Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(50)))).flat();
   const rows = places.map((p) => ({ status: p.status, gaps: placeGaps(p) }));
   const waiting = week.filter((e) => e.review === 'pending').length + deals.filter((x) => x.review === 'pending').length + places.filter((p) => p.pendingChange).length;
   const stage = stageOf({ trusted: trustOf(o) !== 'new', places: rows, hasContent: !!next || week.length > 0 || deals.length > 0, waiting });
@@ -636,11 +642,11 @@ export const venues = query({
         // shortcut: a few indexed reads per venue (its places, one event, one deal per place, the picture). Fine for a
         // few hundred venues; store the journey on the venue with its stage when the list gets slow.
         // The stage is the digest job's (at most an hour old); only a venue it has not seen yet is computed here.
-        const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(50);
+        const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(50);
         const stage = (o.stage as Stage | undefined) ?? (await venueStage(ctx, o, now)).stage;
         const [event, deals, picture] = await Promise.all([
-          ctx.db.query('events').withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id)).first(),
-          Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).first())),
+          ctx.db.query('events').withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).first(),
+          Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).first())),
           places[0] ? imageFor(ctx, places[0]) : null,
         ]);
         const w = waiting.get(o._id) ?? 0;
@@ -692,10 +698,12 @@ export const venue = query({
         .query('events')
         .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id))
         .order('desc')
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
         .take(1000),
       ctx.db
         .query('eventSeries')
         .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
         .take(200),
       ctx.db
         .query('threads')
@@ -705,6 +713,7 @@ export const venue = query({
       ctx.db
         .query('events')
         .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', now - DAY))
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
         .take(100),
     ]);
     const last = thread

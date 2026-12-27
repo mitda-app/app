@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { RELEASES, toldTo } from './releases.ts';
+import { byDay, RELEASES, toldTo } from './releases.ts';
 
 const number = (v: string) => v.split('.').reduce((n, part) => n * 10000 + Number(part), 0);
 
@@ -22,6 +22,13 @@ test('the texts can stand in public', () => {
       assert.ok(text.trim(), r.version);
       assert.doesNotMatch(text, /!|convex|expo\b|react native|claude|sicherheitslücke|vulnerab/i, `${r.version}: ${text}`);
     }
+});
+
+test('a day comes once, with every version of it', () => {
+  const days = byDay(toldTo('all'));
+  assert.deepEqual(days.flat(), toldTo('all'));
+  assert.equal(new Set(days.map((d) => d[0].date)).size, days.length);
+  assert.ok(days.every((d) => d.every((r) => r.date === d[0].date)));
 });
 
 test('a reader sees only their changes, and no quiet version', () => {

@@ -1,7 +1,7 @@
 // Shared by the event, deal and series forms.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { MIN_QUERY } from '@convex/lib/search';
@@ -54,11 +54,15 @@ export function ReviewNotice({ review, note }: { review: 'pending' | 'rejected' 
   );
 }
 
-/** The one destructive action of a form: apart from the rest, below everything else, asked about before it runs. */
-export function Danger({ icon = 'trash', label, onPress }: { icon?: keyof typeof icons; label: string; onPress: () => void }) {
+/**
+ * The destructive action of a form: apart from the rest, below everything else, asked about before it runs. `children`:
+ * a second one in the same place (a published event's "Löschen" under "Absagen").
+ */
+export function Danger({ icon = 'trash', label, onPress, children }: { icon?: keyof typeof icons; label: string; onPress: () => void; children?: ReactNode }) {
   return (
     <Section title={t('manage.content.danger')}>
       <DangerButton icon={icon} label={label} onPress={onPress} />
+      {children}
     </Section>
   );
 }

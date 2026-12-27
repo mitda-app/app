@@ -7,13 +7,15 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { allPlaces, decide as review, eventOut, patchPlace, placeText } from './admin';
-import { leaveOut, rulesOfSource } from './ai';
+import { leaveOut } from './ai';
 import { eventChanged } from './changes';
 import { verdictOut } from './judge';
 import { townIdFor } from './cities';
 import { announce } from './follows';
 import { markLongRun } from './lib/longRun';
 import { audit, ensureHouse, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
+import { purgeSource } from './lib/binKinds/content';
 import { checkDescription } from './lib/description';
 import { datesKey, sharedOf } from './lib/dates';
 import { claimKey, clearClaim } from './lib/inbox';
@@ -452,13 +454,13 @@ export const foundPlaces = query({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const out = [];
-    for (const source of (await ctx.db.query('sources').take(500)).filter((s) => s.kind === 'osm')) {
+    for (const source of (await ctx.db.query('sources').take(500)).filter((s) => s.kind === 'osm' && !s.binnedAt)) {
       const mine = await ctx.db
         .query('finds')
         .withIndex('by_source_key', (q) => q.eq('sourceId', source._id))
         .order('desc')
         .take(2000);
-      const withSource = new Set((await ctx.db.query('sources').withIndex('by_city', (q) => q.eq('cityId', source.cityId)).take(500)).map((s) => s.placeId));
+      const withSource = new Set((await ctx.db.query('sources').withIndex('by_city', (q) => q.eq('cityId', source.cityId)).take(500)).filter((s) => !s.binnedAt).map((s) => s.placeId));
       for (const find of mine.filter((f) => f.placeId && f.spot && !f.ask && !f.checkedAt)) {
         const p = await ctx.db.get(find.placeId!);
         if (!p || p.status !== 'published') continue;
@@ -577,7 +579,7 @@ export const redetail = internalMutation({
   args: {},
   handler: async (ctx) => {
     let asked = 0;
-    for (const s of await ctx.db.query('sources').take(500)) {
+    for (const s of (await ctx.db.query('sources').take(500)).filter((x) => !x.binnedAt)) {
       const source: Source = s;
       const mine = await ctx.db
         .query('finds')
@@ -786,12 +788,13 @@ const eventBrief = async (ctx: QueryCtx, id: Id<'events'> | undefined) => {
     source: e.source,
     placeName: (e.placeId ? await ctx.db.get(e.placeId) : null)?.name ?? null,
     organizerId: e.organizerId ?? null, // the edit form: /manage/<organizerId>/event/<_id>
+    binned: !!e.binnedAt,
   };
 };
 
 const placeBrief = async (ctx: QueryCtx, id: Id<'places'> | undefined) => {
   const p = id ? await ctx.db.get(id) : null;
-  return p && { _id: p._id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, status: p.status, categories: p.categories };
+  return p && { _id: p._id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, status: p.status, categories: p.categories, binned: !!p.binnedAt };
 };
 
 /** A spot's hours as a week: Google Maps' own, else OpenStreetMap's read. */
@@ -824,12 +827,14 @@ export const queue = query({
       rows.map(async (f) => {
         if (f.sourceId && !sources.has(f.sourceId)) sources.set(f.sourceId, await ctx.db.get(f.sourceId));
         const source = f.sourceId ? sources.get(f.sourceId) : null;
+        if (source?.binnedAt) return null; // its questions wait with it in the bin
         const [event, other, place, otherPlace] = await Promise.all([
           eventBrief(ctx, f.eventId),
           eventBrief(ctx, f.otherEventId),
           placeBrief(ctx, f.placeId),
           placeBrief(ctx, f.otherPlaceId),
         ]);
+        if ([event, other, place, otherPlace].some((x) => x?.binned)) return null; // a question about something in the bin waits with it
         const ours = f.ask === 'change' ? f.eventId : f.ask === 'duplicate' ? f.otherEventId : undefined;
         const full = ours && f.fact ? await ctx.db.get(ours) : null;
         const starts = event?.startsAt ?? f.fact?.startsAt;
@@ -859,7 +864,7 @@ export const queue = query({
         };
       }),
     );
-    return out.sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.askedAt - b.askedAt);
+    return out.filter((x) => x !== null).sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.askedAt - b.askedAt);
   },
 });
 
@@ -1003,7 +1008,7 @@ export const decide = mutation({
         const fields = differs(event, find.fact);
         await noteChange(ctx, source, event, { ...event, ...applied(event, find.fact, fields) }, [...factsOf(fields), ...(fields.includes('cancelled') ? ['status'] : [])], yes, user._id);
       }
-      if (yes && event && find.fact) {
+      if (yes && event && !event.binnedAt && find.fact) {
         await ctx.db.patch(event._id, { ...applied(event, find.fact, differs(event, find.fact)), verifiedAt: Date.now() });
         await markLongRun(ctx, event._id);
         await noteOrigins(ctx, event, 'admin', null); // an admin looked at the source's value and took it
@@ -1168,7 +1173,7 @@ export const sources = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    const rows = await ctx.db.query('sources').take(500);
+    const rows = (await ctx.db.query('sources').take(500)).filter((s) => !s.binnedAt);
     const get = cached(ctx);
     return Promise.all(
       rows.map(async (s) => ({
@@ -1224,7 +1229,7 @@ export const saveSource = mutation({
   handler: async (ctx, { sourceId, cityId, kind, ...args }) => {
     const user = await requireAdmin(ctx);
     const old = sourceId ? await ctx.db.get(sourceId) : null;
-    if (sourceId && !old) throw new ConvexError('not found');
+    if (sourceId && (!old || old.binnedAt)) throw new ConvexError('not found'); // binned: back only through the bin
     const url = kind === 'web' ? args.url?.trim() : undefined;
     if (kind === 'web' && !(url && url.length <= 500 && fetchableUrl(url))) throw new ConvexError('bad url');
     if (args.placeId && (await ctx.db.get(args.placeId))?.cityId !== cityId) throw new ConvexError('bad place');
@@ -1232,6 +1237,7 @@ export const saveSource = mutation({
       .query('sources')
       .withIndex('by_city', (q) => q.eq('cityId', cityId))
       .take(500);
+    // One in the bin counts too: restored, it would be there twice.
     if (all.some((s) => s._id !== sourceId && (kind === 'web' ? s.url === url : s.kind === kind))) throw new ConvexError('exists'); // one OSM and one Maps per city
     const name = text(args.name, 2, 60, 'bad name');
     // No place given: a source named like exactly one of our places is that venue's own calendar ("Weltecho").
@@ -1266,7 +1272,7 @@ export const setAuto = mutation({
   handler: async (ctx, { sourceId, auto }) => {
     const user = await requireAdmin(ctx);
     const source = await ctx.db.get(sourceId);
-    if (!source || source.kind !== 'web') throw new ConvexError('not found'); // places are never listed unseen
+    if (!source || source.kind !== 'web' || source.binnedAt) throw new ConvexError('not found'); // places are never listed unseen
     await ctx.db.patch(sourceId, { auto });
     await audit(ctx, { user }, auto ? 'admin.source.auto.on' : 'admin.source.auto.off', { target: sourceId, detail: source.name });
   },
@@ -1281,23 +1287,25 @@ export const checkNow = mutation({
   },
 });
 
-/** Removes a source and what it remembers. Its events and places stay; its open questions go. */
+/**
+ * Into the bin (convex/bin.ts): switched off, its open questions wait with it. Its events and places stay; what it
+ * remembers goes when it goes for good (lib/binKinds/content.ts `purgeSource`). `more` is always false now: older
+ * builds called again while it was true.
+ */
 export const removeSource = mutation({
   args: { sourceId: v.id('sources') },
   handler: async (ctx, { sourceId }) => {
     const user = await requireAdmin(ctx);
     const source = await ctx.db.get(sourceId);
-    if (!source) throw new ConvexError('not found');
-    // shortcut: 2000 finds per call; `more` tells the client to call again for a source with a longer memory
-    const mine = await ctx.db
-      .query('finds')
-      .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId))
-      .take(2000);
-    for (const f of mine) await ctx.db.delete(f._id);
-    if (mine.length === 2000) return { more: true };
-    for (const r of await rulesOfSource(ctx, sourceId)) await ctx.db.delete(r._id);
-    await ctx.db.delete(sourceId);
-    await audit(ctx, { user }, 'admin.source.remove', { target: sourceId, detail: source.name });
-    return { more: false };
+    if (!source || source.binnedAt) throw new ConvexError('not found');
+    return { more: false, ...(await binItem(ctx, { user, asAdmin: true }, 'source', source)) };
+  },
+});
+
+/** The next step of a source gone for good, while rows are left (`purgeSource`). */
+export const purgeSourceRest = internalMutation({
+  args: { sourceId: v.id('sources') },
+  handler: async (ctx, { sourceId }) => {
+    if (await ctx.db.get(sourceId)) await purgeSource(ctx, sourceId);
   },
 });

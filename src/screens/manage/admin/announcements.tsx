@@ -29,6 +29,7 @@ import { confirm } from '@/utils/confirm';
 import { deviceValue } from '@/utils/device-value';
 import { formatDayDate, formatShort, formatStamp } from '@/utils/format';
 
+import { useBinned } from '../bin';
 import { DangerButton, NotFound, SegmentedRow } from '../page';
 import { copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
 import { ItemList } from './list';
@@ -467,6 +468,7 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
   const save = useMutation(api.announcements.save);
   const test = useMutation(api.announcements.test);
   const remove = useMutation(api.announcements.remove);
+  const binned = useBinned();
   // The draft lives in `builder`, so the sheets (routes of their own) work on the same one. Set once, when this mounts.
   const [mine] = useState(() => {
     builder.set({ draft: initial, targets: { main: from?.target ?? null, after: from?.afterTarget ?? null }, typed: null, moment: 'now', now, stored });
@@ -574,9 +576,10 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
           onPress={() =>
             confirm({
               title: a('deleteConfirm', { name: stored.title }),
+              body: t('bin.body'),
               action: a('delete'),
               onConfirm: async () => {
-                if (await run(() => remove({ id: stored._id }), a('deleted'))) {
+                if (await run(() => remove({ id: stored._id }), (r) => void binned(r))) {
                   allow();
                   done(true);
                 }

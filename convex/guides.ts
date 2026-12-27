@@ -7,6 +7,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { eventCard, placeRow } from './feed';
 import { firstItems } from './relations';
 import { audit, HOUSE_NAME, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
 import { cached } from './lib/cache';
 import { cityBySlug, requireCity } from './lib/city';
 import { activeDeal } from './lib/deals';
@@ -125,7 +126,7 @@ export const author = query({
       .query('authors')
       .withIndex('by_slug', (q) => q.eq('slug', slug))
       .unique();
-    if (!author) return null;
+    if (!author || author.binnedAt) return null;
     const [mine, city] = [await ctx.db.query('guides').withIndex('by_author', (q) => q.eq('authorId', author._id)).take(CAP), await ctx.db.get(author.cityId)];
     const guides = await cards(ctx, mine.filter((g) => g.status === 'published'), now);
     return { ...(await byline(ctx, author)), bio: author.bio ?? null, link: author.link ?? null, city: city ? { slug: city.slug, name: city.name } : null, guides: guides.sort((a, b) => b.checkedAt - a.checkedAt) };
@@ -171,11 +172,11 @@ export const adminList = query({
     const city = await cityBySlug(ctx, citySlug);
     if (!city) return { authors: [], guides: [] };
     const [authors, drafts, published] = await Promise.all([
-      ctx.db.query('authors').withIndex('by_city', (q) => q.eq('cityId', city._id)).take(CAP * 4),
+      ctx.db.query('authors').withIndex('by_city', (q) => q.eq('cityId', city._id)).take(CAP * 4).then((all) => all.filter((a) => !a.binnedAt)),
       ctx.db.query('guides').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'draft')).take(CAP),
       publishedIn(ctx, city._id),
     ]);
-    const guides = [...drafts, ...published].sort((a, b) => b.checkedAt - a.checkedAt);
+    const guides = [...drafts, ...published].filter((g) => !g.binnedAt).sort((a, b) => b.checkedAt - a.checkedAt);
     const name = new Map(authors.map((a) => [a._id, a.name]));
     return {
       authors: await Promise.all(
@@ -194,7 +195,7 @@ export const adminGet = query({
   handler: async (ctx, { guideId, now }) => {
     await requireAdmin(ctx);
     const guide = await ctx.db.get(guideId);
-    if (!guide) return null;
+    if (!guide || guide.binnedAt) return null;
     const items = await Promise.all(
       guide.items.map(async (item) => {
         const r = await itemDoc(ctx, item);
@@ -229,10 +230,10 @@ export const save = mutation({
       if ((r?.kind === 'event' ? r.event.cityId : r?.place.cityId) !== city._id) throw new ConvexError('unknown item');
     }
     const writer = authorId ? await ctx.db.get(authorId) : null;
-    if (authorId && writer?.cityId !== city._id) throw new ConvexError('unknown author');
+    if (authorId && (writer?.cityId !== city._id || writer.binnedAt)) throw new ConvexError('unknown author');
     if (!guideId) return makeDraft(ctx, user, city._id, fields, writer?._id);
     const guide = await ctx.db.get(guideId);
-    if (!guide || guide.cityId !== city._id) throw new ConvexError('not found');
+    if (!guide || guide.cityId !== city._id || guide.binnedAt) throw new ConvexError('not found'); // binned: back only through the bin
     await ctx.db.patch(guideId, { ...fields, authorId: writer?._id ?? (await houseAuthor(ctx, city._id)) });
     // It began as a suggestion (convex/guideIdeas.ts): what a person makes of its words is a lesson too.
     const idea = await ctx.db
@@ -250,7 +251,8 @@ export const setStatus = mutation({
   args: { guideId: v.id('guides'), status: v.union(v.literal('draft'), v.literal('published')) },
   handler: async (ctx, { guideId, status }) => {
     const user = await requireAdmin(ctx);
-    if (!(await ctx.db.get(guideId))) throw new ConvexError('not found');
+    const guide = await ctx.db.get(guideId);
+    if (!guide || guide.binnedAt) throw new ConvexError('not found'); // binned: back only through the bin
     await ctx.db.patch(guideId, { status, ...(status === 'published' && { checkedAt: Date.now() }) });
     await audit(ctx, { user }, 'guide.status', { target: guideId, detail: status });
   },
@@ -267,14 +269,14 @@ export const check = mutation({
   },
 });
 
+/** Into the bin (convex/bin.ts): a draft until it comes back or goes for good. */
 export const remove = mutation({
   args: { guideId: v.id('guides') },
   handler: async (ctx, { guideId }) => {
     const user = await requireAdmin(ctx);
     const guide = await ctx.db.get(guideId);
-    if (!guide) return;
-    await ctx.db.delete(guideId);
-    await audit(ctx, { user }, 'guide.remove', { target: guideId, detail: guide.title });
+    if (!guide || guide.binnedAt) return;
+    return binItem(ctx, { user, asAdmin: true }, 'guide', guide);
   },
 });
 
@@ -294,7 +296,7 @@ export const saveAuthor = mutation({
     const user = await requireAdmin(ctx);
     const city = await requireCity(ctx, citySlug);
     const author = authorId ? await ctx.db.get(authorId) : null;
-    if (authorId && author?.cityId !== city._id) throw new ConvexError('not found');
+    if (authorId && (author?.cityId !== city._id || author.binnedAt)) throw new ConvexError('not found');
     const fields = checkAuthor({ ...input, house: author?.house });
     const image = imageId === undefined ? {} : { imageId: imageId ?? undefined };
     if (author) {
@@ -309,17 +311,14 @@ export const saveAuthor = mutation({
   },
 });
 
-/** Only an author without lists can go (ConvexError('in use')); the house stays. */
+/** Only an author without lists (binned ones too) goes into the bin (ConvexError('in use')); the house stays. */
 export const removeAuthor = mutation({
   args: { authorId: v.id('authors') },
   handler: async (ctx, { authorId }) => {
     const user = await requireAdmin(ctx);
     const author = await ctx.db.get(authorId);
-    if (!author) return;
-    if (author.house || (await ctx.db.query('guides').withIndex('by_author', (q) => q.eq('authorId', authorId)).first())) throw new ConvexError('in use');
-    if (author.imageId) await ctx.storage.delete(author.imageId);
-    await ctx.db.delete(authorId);
-    await audit(ctx, { user }, 'author.remove', { target: authorId, detail: author.name });
+    if (!author || author.binnedAt) return;
+    return binItem(ctx, { user, asAdmin: true }, 'author', author);
   },
 });
 

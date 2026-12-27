@@ -30,6 +30,7 @@ import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 import { copyLink } from '@/utils/share';
 
 import { WEEKDAYS } from '../content/shared';
+import { useBinned } from '../bin';
 import { DangerButton, NotFound, SegmentedRow, Submit as InlineSubmit } from '../page';
 import { useRowAction } from './actions';
 import { dots, ListSkeleton, MoreRow, PaneHead, Submit, ThumbIcon, useShown, useWide, type PaneProps } from './panes';
@@ -273,6 +274,7 @@ function Editor({ campaign, swap, done }: { campaign?: Campaign } & Pick<PanePro
   const save = useMutation(api.campaigns.save);
   const setStatus = useMutation(api.campaigns.setStatus);
   const remove = useMutation(api.campaigns.remove);
+  const binned = useBinned();
   const uploadUrl = useMutation(api.campaigns.uploadUrl);
   const [now] = useState(() => Date.now());
   const [form, setForm] = useState(() => formOf(campaign, now));
@@ -452,10 +454,10 @@ function Editor({ campaign, swap, done }: { campaign?: Campaign } & Pick<PanePro
           onPress={() =>
             confirm({
               title: g('deleteConfirm', { name: campaign.look.name }),
-              body: g('deleteBody'),
+              body: t('bin.body'),
               action: g('delete'),
               onConfirm: async () => {
-                if (!(await run(() => remove({ id: campaign._id }), g('deleted')))) return;
+                if (!(await run(() => remove({ id: campaign._id }), (r) => void binned(r)))) return;
                 allow();
                 done(true);
               },

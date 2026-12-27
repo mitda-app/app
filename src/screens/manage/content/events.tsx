@@ -292,6 +292,7 @@ export function ManageEvents({ org }: { org: string }) {
         <Section>
           {/* A new event is the bar's "+" (`VenueMenu`), on every tab. */}
           <ListRow leading={<ThumbIcon icon="repeat" family="orange" />} title={t('manage.content.series')} subtitle={t('manage.content.seriesHint')} onPress={go('series')} />
+          <ListRow leading={<ThumbIcon icon="trash" />} title={t('bin.title')} subtitle={t('bin.rowHint')} onPress={go('bin')} />
         </Section>
       </Animated.View>
     </Page>

@@ -16,6 +16,7 @@ import { t } from '@/i18n';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 
 import { useRowAction } from './admin/actions';
+import { useBinned } from './bin';
 import { AddRow, ListSkeleton, Thumb, ThumbIcon } from './page';
 
 type EditorLink = FunctionReturnType<typeof api.links.forEditor>['links'][number];
@@ -45,6 +46,7 @@ function LinkRow({ link, asAdmin, about, onPress }: { link: EditorLink | AdminLi
 export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | AdminLink; asAdmin: boolean; onClose: () => void }) {
   const update = useMutation(api.links.update);
   const remove = useMutation(api.links.remove);
+  const binned = useBinned();
   const act = useRowAction();
   // Only the editor's list carries the own title (adminList doesn't); a venue item's title is edited on its own page.
   const custom = 'customTitle' in link ? (link.customTitle ?? '') : undefined;
@@ -57,6 +59,7 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
       <RouteSheet onClose={onClose}>
         <Sheet
           title={t('links.edit.removeAsk')}
+          body={t('bin.body')}
           onBack={() => setAsking(false)}
           actions={
             <Button
@@ -66,7 +69,7 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
               label={t('common.remove')}
               onPress={() => {
                 onClose();
-                void act(() => remove({ id: link._id }), t('links.edit.removed'));
+                void act(() => remove({ id: link._id }), (r) => void binned(r));
               }}
             />
           }

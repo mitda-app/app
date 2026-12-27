@@ -1,7 +1,7 @@
 // What became of a mail we sent (convex/mails.ts, docs/tech/MAIL.md "What became of a mail"). Pure: node --test loads it.
 
 /** What a mail was for. `login`, `waitlist` and `receipt` go to an address somebody just typed, unproven. */
-export const MAIL_KINDS = ['login', 'waitlist', 'receipt', 'request', 'notice', 'push', 'message', 'team', 'help', 'decision', 'terms', 'feedback'] as const;
+export const MAIL_KINDS = ['login', 'waitlist', 'receipt', 'request', 'notice', 'push', 'message', 'team', 'help', 'decision', 'terms', 'feedback', 'launch'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
 /**

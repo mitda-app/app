@@ -490,50 +490,61 @@ div[data-m=faq-body][data-open=true]>div{visibility:visible;transition:none}
 `;
 
 /**
- * Questions that open in place, one or several at a time: the question is the row, a + turns into ×, and the answer
- * (its short word, the why, a link on) slides open under it. On the web the height is CSS (grid rows 0fr → 1fr), so
- * nothing below jumps; a closed answer is hidden from screen readers and the keyboard. Native: it simply appears.
+ * One row that opens in place: `q` is the row, `note` a quiet word beside it, a + turns into ×, and what it holds slides
+ * open under it. On the web the height is CSS (grid rows 0fr → 1fr), so nothing below jumps; what is closed is hidden
+ * from screen readers and the keyboard. Native: it simply appears. `id`: once on the page.
  */
+export function Unfold({ id, q, note, children }: { id: string; q: string; note?: string; children: ReactNode }) {
+  const on = useOn();
+  const [shown, setShown] = useState(false);
+  return (
+    <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: on.line }}>
+      <Css css={FAQ_CSS} />
+      <Touchable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: shown }}
+        {...(web ? ({ 'aria-expanded': shown, 'aria-controls': id } as object) : null)}
+        onPress={() => setShown(!shown)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg, minHeight: control.lg }}>
+        <ThemedText variant="headline" style={[brandBodyBold, siteShell.faq.q, { flex: 1, color: on.fg }]}>
+          {q}
+        </ThemedText>
+        {note ? (
+          <ThemedText variant="subhead" style={[brandBody, { color: on.muted }]}>
+            {note}
+          </ThemedText>
+        ) : null}
+        <View {...(web ? { dataSet: { m: 'faq-icon', open: shown } } : null)} style={{ width: control.md, height: control.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', borderWidth: siteShell.faq.edge, borderColor: on.fg }}>
+          <Icon name="add" size="inline" color={on.fg} />
+        </View>
+      </Touchable>
+      {web || shown ? (
+        <View nativeID={id} {...(web ? { dataSet: { m: 'faq-body', open: shown } } : null)}>
+          <View>
+            <View style={{ gap: space.sm, paddingBottom: space.xl, paddingRight: control.md + space.lg }}>{children}</View>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Questions that open in place (`Unfold`), one or several at a time: the answer is its short word, the why, a link on. */
 export function Faq({ rows }: { rows: readonly { q: string; a: string; d: string; link?: { href: string; label: string } }[] }) {
   const on = useOn();
-  const [open, setOpen] = useState<number[]>([]);
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: on.line, maxWidth: siteShell.pitch }}>
-      <Css css={FAQ_CSS} />
-      {rows.map((r, i) => {
-        const shown = open.includes(i);
-        const id = `faq-${i}`;
-        return (
-          <View key={r.q} {...m('reveal', i % 3)} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: on.line }}>
-            <Touchable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: shown }}
-              {...(web ? ({ 'aria-expanded': shown, 'aria-controls': id } as object) : null)}
-              onPress={() => setOpen((o) => (shown ? o.filter((x) => x !== i) : [...o, i]))}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg, minHeight: control.lg }}>
-              <ThemedText variant="headline" style={[brandBodyBold, siteShell.faq.q, { flex: 1, color: on.fg }]}>
-                {r.q}
-              </ThemedText>
-              <View {...(web ? { dataSet: { m: 'faq-icon', open: shown } } : null)} style={{ width: control.md, height: control.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', borderWidth: siteShell.faq.edge, borderColor: on.fg }}>
-                <Icon name="add" size="inline" color={on.fg} />
-              </View>
-            </Touchable>
-            {web || shown ? (
-              <View nativeID={id} {...(web ? { dataSet: { m: 'faq-body', open: shown } } : null)}>
-                <View>
-                  <View style={{ gap: space.sm, paddingBottom: space.xl, paddingRight: control.md + space.lg }}>
-                    <ThemedText variant="display" style={[siteShell.type.answer, { color: on.fg }]}>
-                      {r.a}
-                    </ThemedText>
-                    <ThemedText style={[brandBody, { color: on.muted, maxWidth: site.measure }]}>{r.d}</ThemedText>
-                    {r.link ? <SiteLink href={r.link.href} label={r.link.label} chevron /> : null}
-                  </View>
-                </View>
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
+      {rows.map((r, i) => (
+        <View key={r.q} {...m('reveal', i % 3)}>
+          <Unfold id={`faq-${i}`} q={r.q}>
+            <ThemedText variant="display" style={[siteShell.type.answer, { color: on.fg }]}>
+              {r.a}
+            </ThemedText>
+            <ThemedText style={[brandBody, { color: on.muted, maxWidth: site.measure }]}>{r.d}</ThemedText>
+            {r.link ? <SiteLink href={r.link.href} label={r.link.label} chevron /> : null}
+          </Unfold>
+        </View>
+      ))}
     </View>
   );
 }

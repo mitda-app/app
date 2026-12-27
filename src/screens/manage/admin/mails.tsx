@@ -12,7 +12,9 @@ import { Message } from '@/components/screen-state';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { storeUrls } from '@/utils/app-links';
 import { queryClock } from '@/utils/clock';
+import { confirm } from '@/utils/confirm';
 import { formatAgo, formatStamp } from '@/utils/format';
 
 import { NotFound } from '../page';
@@ -56,7 +58,12 @@ function Mails({ initial }: { initial?: string }) {
         <ItemList
           filters={[{ tag: 'lost', label: m('filter.lost') }, { tag: 'way', label: m('filter.way') }, { tag: 'there', label: m('filter.there') }]}
           tools={waiting > 1 ? <Button variant="tonal" icon="check" label={m('allDone')} onPress={() => void run(() => look({}), m('allDoneToast'))} /> : undefined}
-          top={mails.silent ? <NoteBox light="act" text={m('silent')} body={m('silentBody')} /> : undefined}
+          top={
+            <>
+              {mails.silent ? <NoteBox light="act" text={m('silent')} body={m('silentBody')} /> : null}
+              <LaunchNote />
+            </>
+          }
           selected={selected}
           footer={m('hint')}
           empty={<Message icon="calm-blob" title={m('empty')} body={m('emptyBody')} />}
@@ -75,6 +82,22 @@ function Mails({ initial }: { initial?: string }) {
       )}
     </AdminScreen>
   );
+}
+
+/**
+ * The one mail the waitlist was promised (convex/waitlist.ts `launch`), while anybody waits for it. Released only from a
+ * build that knows both store links: the mail names both, and its button leads to /get, which needs them too.
+ */
+function LaunchNote() {
+  const list = useKept(useQuery(api.waitlist.standing));
+  const launch = useMutation(api.waitlist.launch);
+  const run = useRowAction();
+  if (!list?.waiting) return null;
+  const count = list.waiting;
+  if (list.released) return <NoteBox icon="mail" text={m('launch.going', { count })} body={m('launch.goingBody')} />;
+  if (!storeUrls.ios || !storeUrls.android) return <NoteBox icon="mail" text={m('launch.waiting', { count })} body={m('launch.notYet')} />;
+  const ask = () => confirm({ title: m('launch.ask', { count }), body: m('launch.askBody'), action: m('launch.action'), destructive: false, onConfirm: () => void run(() => launch({}), m('launch.toast')) });
+  return <NoteBox light="wait" text={m('launch.waiting', { count })} body={m('launch.ready')} fixes={[{ key: 'launch', icon: 'mail', label: m('launch.label'), action: m('launch.action'), onPress: ask }]} />;
 }
 
 /** One mail: what became of it, why, and what to do about it. */

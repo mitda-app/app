@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/skeleton';
 import { SwipeAction } from '@/components/swipe-action';
 import { TipSpot } from '@/components/tip';
 import { useOpenGiveaway } from '@/hooks/use-giveaway';
+import { useHereAction } from '@/screens/here/action';
 import { useNearText } from '@/hooks/use-near';
 import { useNow } from '@/hooks/use-now';
 import { useShareLink } from '@/hooks/use-share-link';
@@ -158,18 +159,31 @@ type Share = ReturnType<typeof useShareLink>;
 /** Opens the place in the maps app; the pin keeps it exact. */
 const mapsTo = (place: { name: string; town: string | null; lat: number; lng: number }) => void openPlaceInMaps(place.name, place.town, place);
 /** The long-press actions of an event: iOS's menu beside the peek (`linkMenu`), Android's on a long-press (`useCardMenu`). The web has neither: its cards carry the + and, on a pick, the reason line as the way to "Warum sehe ich das?". */
-const eventActions = (item: FeedItem, inPlan: boolean, share: Share, /** A pick: "Warum sehe ich das?" with "Weniger davon". */ onWhy?: () => void): CardAction[] => [
+const eventActions = (item: FeedItem, inPlan: boolean, share: Share, /** A pick: "Warum sehe ich das?" with "Weniger davon". */ onWhy?: () => void, /** "Verwalten" for admins and its team (`useHere`). */ here: CardAction[] = []): CardAction[] => [
   ...(onWhy ? [{ title: t('less.title'), icon: 'questionmark.circle', onPress: onWhy } as const] : []),
   { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id, undefined, faceOf(item)) },
   { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/e/${item._id}`, item.title) },
   ...(item.place ? [{ title: t('action.maps'), icon: 'map', onPress: () => mapsTo(item.place!) } as const] : []),
+  ...here,
 ];
-const placeActions = (item: FeedPlace, inPlan: boolean, share: Share, /** A pick, as on `eventActions`. */ onWhy?: () => void): CardAction[] => [
+const placeActions = (item: FeedPlace, inPlan: boolean, share: Share, /** A pick, as on `eventActions`. */ onWhy?: () => void, here: CardAction[] = []): CardAction[] => [
   ...(onWhy ? [{ title: t('less.title'), icon: 'questionmark.circle', onPress: onWhy } as const] : []),
   { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id, 'place', faceOf(item)) },
   { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/p/${item._id}`, item.name) },
   { title: t('action.maps'), icon: 'map', onPress: () => mapsTo(item) },
+  ...here,
 ];
+
+/** "Verwalten" on a card's long-press, for admins and the thing's own team (src/screens/here); none for guests. */
+function useHere(item: FeedItem | FeedPlace) {
+  const event = 'startsAt' in item ? item : null;
+  return useHereAction(
+    event
+      ? { kind: 'event', id: event._id, title: event.title, series: event.series, deal: event.deal && { id: event.deal._id, title: event.deal.title } }
+      : { kind: 'place', id: item._id, title: (item as FeedPlace).name, deal: item.deal && { id: item.deal._id, title: item.deal.title } },
+    event ? { organizerId: event.organizerId } : { placeId: item._id },
+  );
+}
 
 /**
  * The + of an event: puts it into the plan tray or takes it out. The icon swap is the state; on a press it also
@@ -264,7 +278,7 @@ export const EventCard = memo(function EventCard({
   const live = useLiveLabel(item);
   const dealState = useDealState(item.deal, item.place?._id, item.startsAt);
   const stub = stubOf(item);
-  const actions = eventActions(item, inPlan, share);
+  const actions = eventActions(item, inPlan, share, undefined, useHere(item));
   const { onLongPress, menu } = useCardMenu(actions);
 
   return (
@@ -337,7 +351,7 @@ export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: 
   const live = useLiveLabel(item);
   const dealState = useDealState(item.deal, item._id);
   const fits = fitsAge(item, age);
-  const actions = placeActions(item, inPlan, share);
+  const actions = placeActions(item, inPlan, share, undefined, useHere(item));
   const { onLongPress, menu } = useCardMenu(actions);
   return (
     <>
@@ -431,6 +445,7 @@ export const PickCard = memo(function PickCard({
   const teaser = teaserFor(item.deal, age);
   const giveaway = useOpenGiveaway(event);
   const quote = !live && why?.kind === 'tier' && item.tip ? t('guides.quote', { tip: item.tip }) : undefined;
+  const here = useHere(item);
   return (
     <RailCard
       grow
@@ -473,7 +488,7 @@ export const PickCard = memo(function PickCard({
       dimmed={!fits}
       label={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
       onOpen={onOpen && (() => onOpen(why))}
-      actions={event ? eventActions(event, inPlan, share, askWhy) : placeActions(item as FeedPlace, inPlan, share, askWhy)}
+      actions={event ? eventActions(event, inPlan, share, askWhy, here) : placeActions(item as FeedPlace, inPlan, share, askWhy, here)}
     />
   );
 });
@@ -517,7 +532,7 @@ export const LeadCard = memo(function LeadCard({
   const reason = useLiveLabel(item) ?? reasonText(why) ?? proofText(item.proof);
   const stub = stubOf(item);
   const askWhy = onWhy && (() => onWhy(item, why));
-  const actions = eventActions(item, inPlan, share, askWhy);
+  const actions = eventActions(item, inPlan, share, askWhy, useHere(item));
   const { onLongPress, menu } = useCardMenu(actions);
   const height = useSharedValue(0);
   const drift = useAnimatedStyle(() => {
@@ -640,7 +655,8 @@ export const FeedRow = memo(function FeedRow({
       {long && event.runsUntil != null ? t('feed.until', { when: formatDayMonth(event.runsUntil) }) : stubOf(event).time}
     </ThemedText>
   ) : null;
-  const actions = event ? eventActions(event, inPlan, share) : placeActions(item as FeedPlace, inPlan, share, onWhy && (() => onWhy(item as FeedPlace)));
+  const here = useHere(item);
+  const actions = event ? eventActions(event, inPlan, share, undefined, here) : placeActions(item as FeedPlace, inPlan, share, onWhy && (() => onWhy(item as FeedPlace)), here);
   const { onLongPress, menu } = useCardMenu(actions);
   const row = (
     <Link href={event ? eventHref(event._id) : placeHref(item._id)} asChild>

@@ -104,7 +104,7 @@ One conversation per venue (`threads`, `messages`). A requester who is not a ven
 - **The desk "Gespräche"** (`/manage/admin/talk`, from the Eingang): all conversations, filtered Offen / Alle / Mail (`threads.adminList` `filter`). Wide web: list, chat and the place (team, how each is reached, the way to its page) side by side; a phone: the list, a row opens the chat page (`/manage/admin/thread`), a swipe marks it done or unread (`adminRead` `unread`). A venue's page shows the end of its conversation and the way to the chat (`ThreadPeek`).
 - **A conversation stays open until it is answered or "Erledigt"** (inbox tile, the chat's title row, a swipe); opening it reads nothing, on any page (until 2026-12-02 a venue's page marked it read by being open; opening an inbox card did once too, so a mail vanished the moment its card opened).
 - **Unread:** `threads.adminUnread` / `venueUnread`. The venue wrote last → open on the desk. An `admin.message` notice opens the venue's chat (`/manage/admin/thread`), a requester's or contact's the desk.
-- **Saved replies** (`savedReplies`): title + body, kind `return` (for *Zurückgeben*) or `message`. Managed under Inbox → "Antworten". Placeholders `{venue}`, `{title}`.
+- **Saved replies** (`savedReplies`): title + body, kind `return` (for *Zurückgeben*) or `message`. Managed under Inbox → "Antworten". Placeholders `{venue}`, `{title}`. Deleting one puts it in the [bin](BIN.md) for 30 days.
 - A rejection reason is the first message of its exchange: `reviewNote` stays on the item (the form shows it), the same text is in the conversation.
 
 ## Digest
@@ -298,6 +298,16 @@ Tests for who gets in and who is out: `convex/team.test.ts`.
 - A deal without a venue opens Inhalte from the search, not its place.
 - The hourly stage job reads every venue in one transaction: fine for a few hundred.
 - Admin search hit for a user without a name only shows when the account is among the newest 50.
+
+## In the app (1.125.0)
+
+Admins, and a Place's team for its own Place and things, act from the guest app too (`convex/why.ts`, `src/screens/here/`):
+- **"Verwalten"** tops the ⋯ of an event or Place page and ends every card's long-press menu (on the web a long-press opens it straight away). It opens one sheet at `/here` with steps: the actions, "Warum hier?", the ask before anything destructive.
+- **Actions**: Bearbeiten (the Mein Place editor), Absagen, Heute zu, Pausieren (deals), Ausblenden (admins: `admin.hide`, which tells the Place and costs it a trust level), Löschen (the [bin](BIN.md), with "Rückgängig"), "Ranking und Hype" (admins), "Im Admin öffnen" or, for a team, "In Mein Place öffnen". Admins see the Place's source, trust and last check.
+- **"Warum hier?"** (admins, `why.rankOf`): the feed's own `rank()` over the item, for a viewer who told us nothing.
+- **Konto**: an "Admin" row with the open count (`digest.today`), and "Als Gast ansehen", a device switch that hides all of this.
+- Not built: "Doppelt?" by hand. Merging only happens by answering a duplicate question; nothing creates one by hand yet.
+- **Papierkorb**: `/manage/admin/bin` (Betrieb) and a team's own at `/manage/<org>/bin` (Programm). See [BIN.md](BIN.md).
 
 ## Setup after deploy
 

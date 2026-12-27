@@ -41,6 +41,8 @@ import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { alsoLine, formatDate, formatDay, formatDayOfMonth, formatPrice, formatPriceLevel, formatRun, formatShort, formatTime } from '@/utils/format';
 import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
+import { useHereMenu } from '@/screens/here/action';
+import { useGoBack } from '@/components/sheet';
 import { WayHome } from '@/screens/home';
 import { SaveButton, useSave } from '@/screens/list';
 import { PlaceProgramme } from '@/screens/kino/place-programme';
@@ -182,6 +184,9 @@ export function PlaceDetail({ id }: { id: string }) {
   useSeen(place?._id);
   // A moving clock, so "Offen bis 2" and "Heute was los" turn over on a page left open.
   const clock = useNow();
+  // "Verwalten" for admins and its own team (src/screens/here); nothing for guests. Binned or hidden, the page leaves.
+  const goBack = useGoBack();
+  const here = useHereMenu({ kind: 'place', id, title: place?.name ?? '', deal: place?.deal && { id: place.deal._id, title: place.deal.title }, onGone: goBack });
   // The skeleton fades into the page, never a blink (MOTION.md §3).
   if (!place) {
     return (
@@ -262,6 +267,7 @@ export function PlaceDetail({ id }: { id: string }) {
           // The title block wears the category's soft colour; the picture fades into it.
           tint={tint}
           menu={[
+            ...here,
             { title: t('action.showOnMap'), icon: 'map', onPress: () => showOnMap(place) },
             // Kneipentour stays subtle (PRODUCT §7): a menu item on bar pages, no own entry anywhere else.
             ...(tour ? [{ title: t('surprise.makeTour'), icon: 'drop' as const, onPress: () => router.push(`/surprise?tour=1&start=${place._id}` as Href) }] : []),

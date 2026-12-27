@@ -22,10 +22,12 @@ export const JOBS = {
   'weather sync': { every: HOUR, label: 'Wetter holen' },
   hype: { every: HOUR, label: '„Beliebt“ berechnen' },
   'delete old reports': { every: DAY, label: 'Alte Meldungen löschen' },
+  'empty the bin': { every: DAY, label: 'Papierkorb leeren' },
   'announce changed partner terms': { every: DAY, label: 'Neue Partnerbedingungen ankündigen' },
   'announce changed terms of use': { every: DAY, label: 'Neue Nutzungsbedingungen ankündigen' },
   'ask how last night was': { every: HOUR, label: '„Wie war’s?“ fragen' },
   'delete old visits': { every: DAY, label: 'Alte Besuche löschen' },
+  'send launch mails': { every: HOUR, label: 'Launch-Mail an die Warteliste' },
   'fraud alerts': { every: HOUR, label: 'Missbrauch erkennen' },
   'delete old security events': { every: DAY, label: 'Alte Sicherheitsmeldungen löschen' },
   'admin digest': { every: HOUR, label: 'Tagesüberblick für uns' },
@@ -41,6 +43,7 @@ export const JOBS = {
   'embed place descriptions': { every: DAY, label: 'Ähnliche Places finden' },
   'learn rules from corrections': { every: 7 * DAY, label: 'Aus Korrekturen lernen' },
   'suggest lists': { every: 7 * DAY, label: 'Listen vorschlagen' },
+  'nightly backup': { every: HOUR, label: 'Nächtliche Sicherung' },
   'send backend errors': { every: 2 * MIN, label: 'Serverfehler melden' },
 } as const satisfies Record<string, { every: number; label: string }>;
 export type JobName = keyof typeof JOBS;

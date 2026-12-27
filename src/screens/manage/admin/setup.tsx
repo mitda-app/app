@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from 'convex/react';
+import { openBrowserAsync } from 'expo-web-browser';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
@@ -20,7 +21,26 @@ export function AdminSetup() {
     <AdminScreen title={t('manage.frame.more.setup')} section="setup" line={t('manage.frame.more.setupHint')}>
       <House missing={house === null} />
       <OsmHours />
+      <Database />
     </AdminScreen>
+  );
+}
+
+/** The one-time link into the database dashboard (convex/database.ts). On the web in this tab: a new one after the wait would be blocked as a pop-up. */
+function Database() {
+  const run = useRowAction();
+  const link = useMutation(api.database.open);
+  const open = async () => {
+    const url = await link();
+    if (process.env.EXPO_OS === 'web') window.location.assign(url);
+    else await openBrowserAsync(url);
+  };
+  return (
+    <Section title={t('manage.admin.databaseTitle')} footer={t('manage.admin.databaseHint')}>
+      <Actions style={{ padding: space.lg }}>
+        <Button variant="tonal" icon="link" label={t('manage.admin.databaseOpen')} onPress={() => run(open)} />
+      </Actions>
+    </Section>
   );
 }
 

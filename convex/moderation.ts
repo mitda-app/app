@@ -37,6 +37,7 @@ async function thingOf(ctx: QueryCtx, kind: Subject, targetId: string): Promise<
 /** Public, or on its way there: an invitation that asked, a Place's item that is live or waits for review. Nothing else is ever looked at. */
 function isOut({ kind, doc }: Thing, now: number) {
   if (kind === 'gathering') return doc.publish === 'asked' && doc.status === 'open' && doc.startsAt > now;
+  if (doc.binnedAt) return false; // in the bin (convex/bin.ts): off every surface
   if (kind === 'place') return doc.status === 'published' || !!doc.pendingChange;
   if (doc.review) return doc.review === 'pending';
   if (kind === 'event') return doc.status === 'published' && (doc.endsAt ?? doc.startsAt) > now;

@@ -15,6 +15,8 @@ import { townIdFor, townsOf } from './cities';
 import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { gateFacts } from './judge';
 import { settle, soon } from './lib/batch';
+import { tombsOf } from './lib/binKinds/cascade';
+import { wasPurged } from './lib/purge';
 import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, ownText } from './lib/describe';
@@ -87,7 +89,7 @@ export const source = internalQuery({
   handler: async (ctx, { sourceId }): Promise<SourceRead> => {
     const s = await ctx.db.get(sourceId);
     const city = s && (await ctx.db.get(s.cityId));
-    if (!s || !city) return null;
+    if (!s || !city || s.binnedAt) return null; // in the bin: never read, not even with "Jetzt lesen"
     const towns = s.kind === 'osm' || s.kind === 'maps' ? (await townsOf(ctx, s.cityId)).map((t) => ({ name: t.name, lat: t.lat, lng: t.lng })) : [];
     return { ...s, city: { lat: city.lat, lng: city.lng }, towns };
   },
@@ -640,8 +642,14 @@ export const ingestSpots = internalMutation({
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
     const pending = await pendingPlaces(ctx, s.cityId);
+    const tombs = await tombsOf(ctx, s.cityId);
     let [asked, added] = [0, 0];
     for (const spot of spots) {
+      // A Place we deleted for good (the bin, docs/tech/BIN.md): remembered as a quiet find, never taken in again.
+      if (wasPurged(spot, tombs) && !(await ctx.db.query('finds').withIndex('by_source_key', (q) => q.eq('sourceId', s._id).eq('key', spot.key)).first())) {
+        await ctx.db.insert('finds', { cityId: s.cityId, sourceId: s._id, key: spot.key, spot, seenAt: Date.now(), quiet: true });
+        continue;
+      }
       const did = await takeSpot(ctx, s, spot, places, pending);
       places.push(...(did === 'added' ? await ctx.db.query('places').order('desc').take(1) : [])); // so a second spot of the same bar matches it
       asked += Number(did === 'asked');

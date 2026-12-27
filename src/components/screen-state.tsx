@@ -117,30 +117,32 @@ const OFFLINE_AFTER = 8000;
  * The error state of a loading screen: true once `loading` has waited `OFFLINE_AFTER` without a connection to the
  * backend, so the screen shows `OfflineMessage` instead of its skeleton. Convex reconnects by itself: the moment the
  * connection or the data is back this turns false and the screen recovers without a tap. `retry` starts the wait over.
+ * `after`: a shorter wait, for a screen that has something kept to show instead.
  */
-export function useOffline(loading: boolean) {
+export function useOffline(loading: boolean, after = OFFLINE_AFTER) {
   const { isWebSocketConnected } = useConvexConnectionState();
   const stuck = loading && !isWebSocketConnected;
   const [late, setLate] = useState(false);
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (!stuck) return;
-    const id = setTimeout(() => setLate(true), OFFLINE_AFTER);
+    const id = setTimeout(() => setLate(true), after);
     return () => {
       clearTimeout(id);
       setLate(false);
     };
-  }, [stuck, round]);
+  }, [stuck, round, after]);
   return { offline: stuck && late, retry: () => setRound((r) => r + 1) };
 }
 
 /**
  * The error of `useOffline`, with its retry.
+ * `onKept`: the phone kept tonight's plan, so the button leads there (the retry only restarts the wait).
  * @use In place of a screen's skeleton once `useOffline(loading)` says `offline`; `onRetry` is its `retry`.
  * @not An error that is not a missing connection (`Message` with its own words). A failed action (`StatusLine`, or a toast for row actions). A page for one entry (`DetailMissing` has it built in).
  */
-export function OfflineMessage({ onRetry }: { onRetry: () => void }) {
-  return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={{ label: t('common.retry'), onPress: onRetry }} />;
+export function OfflineMessage({ onRetry, onKept }: { onRetry: () => void; onKept?: () => void }) {
+  return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={onKept ? { label: t('planTab.keptOpen'), onPress: onKept } : { label: t('common.retry'), onPress: onRetry }} />;
 }
 
 /**

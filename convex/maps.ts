@@ -17,6 +17,8 @@ import { ask, metered } from './ai';
 import { BROWSER, htmlOf, PLACE_KINDS, readFailed, readOk } from './finder';
 import { copiesOf, pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { requireAdmin } from './lib/access';
+import { tombsOf } from './lib/binKinds/cascade';
+import { wasPurged } from './lib/purge';
 import { env } from './lib/env';
 import { pageText } from './lib/extract';
 import { fetchChecked } from './lib/fetchChecked';
@@ -144,6 +146,7 @@ export const ingest = internalMutation({
     if (!s || (step > 0 && s.report?.at !== at)) return false;
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
     const pending = await pendingPlaces(ctx, s.cityId);
+    const tombs = await tombsOf(ctx, s.cityId);
     const seen = new Set<string>();
     let asked = 0; // only places closed for good ("Verschwunden"): new places are asked once their panel is read
     for (const listed of spots) {
@@ -155,6 +158,11 @@ export const ingest = internalMutation({
         .query('finds')
         .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId).eq('key', listed.key))
         .first();
+      // A Place we deleted for good (the bin, docs/tech/BIN.md): remembered as a quiet find, never "Neuer Place" again.
+      if (!old && wasPurged(listed, tombs)) {
+        await ctx.db.insert('finds', { cityId: s.cityId, sourceId, key: listed.key, spot: listed, seenAt: Date.now(), quiet: true });
+        continue;
+      }
       const spot = old?.spot?.readAt ? { ...old.spot, category: placeKind(old.spot.category) ?? listed.category, priceLevel: listed.priceLevel ?? old.spot.priceLevel, closed: listed.closed || old.spot.closed || undefined } : listed;
       asked += Number((await takeSpot(ctx, s, spot, places, pending)) === 'asked');
     }
@@ -414,7 +422,9 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
     await takeSpot(ctx, source, spot, await allPlaces(ctx, [{ _id: source.cityId }]));
     const after = await ctx.db.get(found._id);
     const otherAsks = (await pendingPlaces(ctx, source.cityId)).some((f) => f.sourceId !== sourceId && f.spot && placeMatch(spot, f.spot));
-    if (after && !after.placeId && !after.ask && !otherAsks && !spot.closed) {
+    // A deleted Place found again under a new key: quiet, as in `ingest`.
+    if (after && !after.placeId && !after.ask && wasPurged(spot, await tombsOf(ctx, source.cityId))) await ctx.db.patch(found._id, { quiet: true });
+    else if (after && !after.placeId && !after.ask && !otherAsks && !spot.closed) {
       await ctx.db.patch(found._id, { ask: 'new', askedAt: now });
       await tellAdmins(ctx, 'Google Maps: neue Places warten.', false); // at most once an hour (finds.ts `tellAdmins`)
     }

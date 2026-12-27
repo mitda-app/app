@@ -37,7 +37,7 @@ async function lanesOf(ctx: QueryCtx, now: number): Promise<Lanes> {
       .query('inboundMail')
       .withIndex('by_status', (q) => q.eq('status', 'unmatched'))
       .take(N),
-    ctx.db.query('sources').take(500),
+    ctx.db.query('sources').filter((q) => q.eq(q.field('binnedAt'), undefined)).take(500),
     openGuesses(ctx),
     flagged(ctx, now),
   ]);

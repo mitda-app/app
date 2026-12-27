@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { accountTermsMail, ART, conversationMail, guessLang, loginMail, noticeMail, render, termsMail, waitlistMail } from './mail.ts';
+import { accountTermsMail, ART, conversationMail, guessLang, launchMail, loginMail, noticeMail, render, termsMail, waitlistMail } from './mail.ts';
 
 test('render: user text is escaped, only http(s) links', () => {
   const { html } = render({ preheader: 'p', title: '<b>Bar & Co</b>', lines: ['"x"'], cta: { label: 'Go', url: 'javascript:alert(1)' }, footer: 'f' });
@@ -69,6 +69,8 @@ test('mail texts: German is the source, English on request', () => {
   assert.equal(en.mail.lang, 'en');
   assert.equal(en.mail.code, '123456');
   assert.equal(waitlistMail('https://mitda.de/waitlist?t=a', 'en').mail.title, 'One more click.');
+  const launch = launchMail('https://mitda.de', 'en').mail;
+  assert.deepEqual([launch.title, launch.cta?.url, launch.lang], ['Here we go.', 'https://mitda.de/get', 'en']);
   const plain = conversationMail({ body: 'Hi', summary: 'Hi', photos: 0, replyByMail: true, contact: true, venue: false, plain: true, writer: 'Felix' }, 'en');
   assert.equal(plain.signature, 'Best regards\nFelix from mitda');
   assert.deepEqual(plain.after, []);

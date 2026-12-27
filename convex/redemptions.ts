@@ -372,6 +372,7 @@ export const staffLive = query({
     const places = await ctx.db
       .query('places')
       .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(50);
     // Tonight's sign, give or take a day for a phone whose clock is off: nobody who leaves the team takes later ones along.
     if (Math.abs(now - Date.now()) > DAY) return null;

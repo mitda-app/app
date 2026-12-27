@@ -25,6 +25,8 @@ A brewery or drinks brand pays for a round at the venues that join its campaign.
 - **Alcohol**: a campaign with an age is hidden from younger guests exactly like any alcohol deal ([AGE.md](AGE.md)); it can carry an alcohol-free round.
 - **Older builds** get the deal as an ordinary plum deal (they ignore `brand`), and read the rounds left with "heute frei" (they have no words for a count that is for good).
 
+- **Deleting** (`remove`) puts a campaign nobody joined in the [bin](BIN.md) as a draft for 30 days; one with deals is closed instead, so its numbers stay.
+
 ## Where it is
 
 | What | Where |

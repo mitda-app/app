@@ -28,6 +28,8 @@ import { de as gather } from './gather';
 import { de as giveaway } from './giveaway';
 import { de as tips } from './tips';
 import { de as placeLink } from './place-link';
+import { de as bin } from './bin';
+import { de as here } from './here';
 import { de as tonight } from './tonight';
 import { de as kino } from './kino';
 import { de as visits } from './visits';
@@ -1030,6 +1032,8 @@ export const de = {
   claim,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,
+  bin,
+  here,
   // Konto → "Anmeldung": ./sign-ins.ts
   signIns,
   // The Konto tab since 1.47: ./konto.ts

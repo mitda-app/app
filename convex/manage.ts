@@ -6,8 +6,9 @@ import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { approvedEdit } from './admin';
 import { markLongRun } from './lib/longRun';
+import { binItem } from './lib/bin';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
-import { BLOCK_MAX, counted, dealBlock } from './lib/redeem';
+import { BLOCK_MAX, dealBlock } from './lib/redeem';
 import { claim, formState, signals } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
 import { noteEdit } from './lib/findStats';
@@ -18,7 +19,6 @@ import { lookAt } from './moderation';
 import { findStockPhoto } from './stock';
 import { announce } from './follows';
 import { eventChanged } from './changes';
-import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
 import { placesNamed } from './requests';
 import { canHost, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkPublishAt, checkReason, checkUrl, holdBack, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
@@ -54,37 +54,39 @@ export const saver = (access: Access) => ({ asAdmin: access.asAdmin, userId: acc
 /** A save that leaves the item live, by a venue at level `trusted`: an admin looks at it afterwards (the `look` lane). */
 const unseen = (access: Access, live: boolean) => (live && marksUnseen(access) ? { unseen: true as const } : {});
 
-function placesOf(ctx: QueryCtx, organizerId: Id<'organizers'>) {
-  return ctx.db
+async function placesOf(ctx: QueryCtx, organizerId: Id<'organizers'>) {
+  const places = await ctx.db
     .query('places')
     .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
     .take(MAX_PLACES);
+  return places.filter((p) => !p.binnedAt);
 }
 
-// The find* helpers return null for unknown ids and for documents of another organizer.
-async function findPlace(ctx: QueryCtx, access: Access, id: string) {
+// The find* helpers return null for unknown ids, for documents of another organizer, and for what is in the bin
+// (convex/bin.ts): nothing changes there. `binned`: the reading of one thing, whose page shows it in the bin.
+async function findPlace(ctx: QueryCtx, access: Access, id: string, binned = false) {
   const placeId = ctx.db.normalizeId('places', id);
   const place = placeId ? await ctx.db.get(placeId) : null;
-  return place?.organizerId === access.organizer._id ? place : null;
+  return place?.organizerId === access.organizer._id && (binned || !place.binnedAt) ? place : null;
 }
 
 /** The place an event may be at, own or not (lib/manage.ts `canHost`). `had`: the place it is at already. Also the series'. */
 export async function hostPlace(ctx: QueryCtx, organizer: Doc<'organizers'>, id: string, had?: Id<'places'>) {
   const placeId = ctx.db.normalizeId('places', id);
   const place = placeId ? await ctx.db.get(placeId) : null;
-  return need(place && canHost(place, organizer, had) ? place : null, 'bad place');
+  return need(place && !place.binnedAt && canHost(place, organizer, had) ? place : null, 'bad place');
 }
 
-async function findEvent(ctx: QueryCtx, access: Access, id: string) {
+async function findEvent(ctx: QueryCtx, access: Access, id: string, binned = false) {
   const eventId = ctx.db.normalizeId('events', id);
   const event = eventId ? await ctx.db.get(eventId) : null;
-  return event?.organizerId === access.organizer._id ? event : null;
+  return event?.organizerId === access.organizer._id && (binned || !event.binnedAt) ? event : null;
 }
 
-async function findDeal(ctx: QueryCtx, access: Access, id: string) {
+async function findDeal(ctx: QueryCtx, access: Access, id: string, binned = false) {
   const dealId = ctx.db.normalizeId('deals', id);
   const deal = dealId ? await ctx.db.get(dealId) : null;
-  const place = deal && (await findPlace(ctx, access, deal.placeId));
+  const place = deal && (binned || !deal.binnedAt) && (await findPlace(ctx, access, deal.placeId, binned));
   return place ? { ...deal!, placeName: place.name } : null;
 }
 
@@ -261,6 +263,7 @@ export const home = query({
     const events = await ctx.db
       .query('events')
       .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizer._id).gte('startsAt', from).lt('startsAt', to))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(200);
     const placeNames = await placeNamesOf(ctx, places, events);
     const deals = await Promise.all(
@@ -268,6 +271,7 @@ export const home = query({
         const list = await ctx.db
           .query('deals')
           .withIndex('by_place_status', (q) => q.eq('placeId', p._id))
+          .filter((q) => q.eq(q.field('binnedAt'), undefined))
           .take(50);
         const running = list.filter((d) => d.status === 'active' && !d.review);
         return list.map((d) => ({
@@ -324,10 +328,12 @@ export const checklist = query({
       ctx.db
         .query('places')
         .withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id))
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
         .first(),
       ctx.db
         .query('events')
         .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizer._id).gte('startsAt', now))
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
         .first(),
     ]);
     return { hasPicture: !!(first?.imageId || first?.imageUrl), hasUpcoming: !!next };
@@ -339,7 +345,7 @@ export const checklist = query({
 export const place = query({
   args: { organizerId: v.string(), placeId: v.string() },
   handler: async (ctx, { organizerId, placeId }) => {
-    const p = await findPlace(ctx, await gate(ctx, organizerId), placeId);
+    const p = await findPlace(ctx, await gate(ctx, organizerId), placeId, true);
     if (!p) return null;
     return {
       _id: p._id,
@@ -518,10 +524,13 @@ export const events = query({
   args: { organizerId: v.string(), scope: v.union(v.literal('upcoming'), v.literal('past')), now: v.number() },
   handler: async (ctx, { organizerId, scope, now }) => {
     const access = await gate(ctx, organizerId);
-    const byStart = ctx.db.query('events').withIndex('by_organizer_start', (q) => {
-      const own = q.eq('organizerId', access.organizer._id);
-      return scope === 'upcoming' ? own.gte('startsAt', now) : own.lt('startsAt', now);
-    });
+    const byStart = ctx.db
+      .query('events')
+      .withIndex('by_organizer_start', (q) => {
+        const own = q.eq('organizerId', access.organizer._id);
+        return scope === 'upcoming' ? own.gte('startsAt', now) : own.lt('startsAt', now);
+      })
+      .filter((q) => q.eq(q.field('binnedAt'), undefined));
     const list = await (scope === 'upcoming' ? byStart.take(100) : byStart.order('desc').take(50));
     const placeNames = await placeNamesOf(ctx, await placesOf(ctx, access.organizer._id), list);
     // The week view shows a thumbnail and skips a series date by its `occurrence`.
@@ -535,7 +544,7 @@ export const event = query({
   args: { organizerId: v.string(), eventId: v.string() },
   handler: async (ctx, { organizerId, eventId }) => {
     const access = await gate(ctx, organizerId);
-    const e = await findEvent(ctx, access, eventId);
+    const e = await findEvent(ctx, access, eventId, true);
     const place = e?.placeId ? await ctx.db.get(e.placeId) : null; // one name, not all 50 places
     return e && { ...eventOut(e, new Map(place ? [[place._id, place.name]] : [])), ...(await imageOut(ctx, e)) };
   },
@@ -685,7 +694,8 @@ export const publishDue = internalMutation({
   returns: v.null(),
   handler: async (ctx, { table, id }) => {
     const x = await ctx.db.get(id);
-    if (!x || x.status !== 'draft' || x.review || x.publishAt === undefined || x.publishAt > Date.now()) return null;
+    // In the bin: its restore wakes this again (lib/binKinds/events.ts).
+    if (!x || x.binnedAt || x.status !== 'draft' || x.review || x.publishAt === undefined || x.publishAt > Date.now()) return null;
     const event = table === 'events' ? (x as Doc<'events'>) : null;
     const organizerId = event ? event.organizerId : (await ctx.db.get((x as Doc<'deals'>).placeId))?.organizerId;
     const organizer = organizerId ? await ctx.db.get(organizerId) : null;
@@ -737,19 +747,17 @@ export const setToday = mutation({
   },
 });
 
+/**
+ * "Löschen": into the bin (convex/bin.ts), any status; back with "Wiederherstellen" for 30 days, then gone with all
+ * that hangs off it. A series date stays in the bin until its series goes: the daily job does not make it again, as
+ * its occurrence is still taken. Same name and args as before the bin, for older builds.
+ */
 export const deleteEvent = mutation({
   args: { organizerId: v.string(), eventId: v.string() },
   handler: async (ctx, { organizerId, eventId }) => {
     const access = await gate(ctx, organizerId);
     const e = need(await findEvent(ctx, access, eventId));
-    // shortcut: drafts only (never public, so in no plan); plans have no by-event index. Add one to allow deleting unused published events.
-    // Series drafts are excluded: the daily job would create them again. Skip the date instead.
-    if (e.status !== 'draft' || e.seriesId) throw new ConvexError('bad status');
-    await ctx.db.delete(e._id);
-    if (e.imageId) await ctx.storage.delete(e.imageId);
-    if (e.imageCopyId) await ctx.storage.delete(e.imageCopyId);
-    await deleteLinksOf(ctx, e._id);
-    await audit(ctx, access, 'event.delete', { organizerId: access.organizer._id, target: e._id, detail: e.title });
+    return binItem(ctx, access, 'event', e);
   },
 });
 
@@ -774,7 +782,7 @@ export const deal = query({
   args: { organizerId: v.string(), dealId: v.string() },
   handler: async (ctx, { organizerId, dealId }) => {
     const access = await gate(ctx, organizerId);
-    const d = await findDeal(ctx, access, dealId);
+    const d = await findDeal(ctx, access, dealId, true);
     return d && dealOut(d, d.placeName);
   },
 });
@@ -863,7 +871,7 @@ export const resumeDeal = internalMutation({
   args: { dealId: v.id('deals') },
   handler: async (ctx, { dealId }) => {
     const d = await ctx.db.get(dealId);
-    if (d?.status === 'paused' && !d.review && d.resumeAt !== undefined && d.resumeAt <= Date.now()) await ctx.db.patch(d._id, { status: 'active', resumeAt: undefined });
+    if (d?.status === 'paused' && !d.binnedAt && !d.review && d.resumeAt !== undefined && d.resumeAt <= Date.now()) await ctx.db.patch(d._id, { status: 'active', resumeAt: undefined });
   },
 });
 
@@ -898,11 +906,8 @@ export const deleteDeal = mutation({
   args: { organizerId: v.string(), dealId: v.string() },
   handler: async (ctx, { organizerId, dealId }) => {
     const access = await gate(ctx, organizerId);
-    const d = need(await findDeal(ctx, access, dealId));
-    if (d.status === 'active') throw new ConvexError('bad status'); // pause it first
-    // Rounds given are the brand's report and count against the campaign's total: such a deal is paused, not deleted.
-    if (d.campaignId && (await ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id)).take(2000)).some(counted)) throw new ConvexError('rounds given');
-    await ctx.db.delete(d._id);
-    await audit(ctx, access, 'deal.delete', { organizerId: access.organizer._id, target: d._id, detail: d.title });
+    const { placeName: _, ...d } = need(await findDeal(ctx, access, dealId));
+    // Into the bin, paused there; a brand's deal with rounds given can't go (lib/binKinds/events.ts `checkDeal`).
+    return binItem(ctx, access, 'deal', d);
   },
 });

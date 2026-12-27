@@ -6,6 +6,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, requireAdmin, requireRole } from './lib/access';
+import { binItem } from './lib/bin';
 import { cityBySlug } from './lib/city';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, MAX_LINKS, MAX_PAGE_BYTES, MAX_TITLE, platformOf, readPreview } from './lib/links';
@@ -67,10 +68,15 @@ function targetOf(ctx: QueryCtx, args: { eventId?: string; placeId?: string }) {
   return { eventId, placeId };
 }
 
-function linksOf(ctx: QueryCtx, t: { eventId?: Id<'events'>; placeId?: Id<'places'> }) {
-  return t.eventId
-    ? ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', t.eventId)).order('desc').take(MAX_LINKS)
-    : ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', t.placeId)).order('desc').take(MAX_LINKS);
+/** Without the binned: links have no status, so every reader skips `binnedAt` (convex/bin.ts). */
+const shown = (rows: Link[]) => rows.filter((l) => !l.binnedAt);
+
+async function linksOf(ctx: QueryCtx, t: { eventId?: Id<'events'>; placeId?: Id<'places'> }) {
+  return shown(
+    await (t.eventId
+      ? ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', t.eventId)).order('desc').take(MAX_LINKS)
+      : ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', t.placeId)).order('desc').take(MAX_LINKS)),
+  );
 }
 
 // --- Guests ---
@@ -102,7 +108,7 @@ export const feed = query({
       .take(RAIL_MAX * 2);
     const out = [];
     for (const l of rows) {
-      if (l.pending) continue;
+      if (l.pending || l.binnedAt) continue;
       const about = await aboutOf(ctx, l);
       if (about === null) continue; // about something guests can't see
       out.push({ ...(await cardOf(ctx, l)), about: about ?? null });
@@ -125,11 +131,13 @@ export const forEditor = query({
     else {
       const city = args.citySlug ? await cityBySlug(ctx, args.citySlug) : null;
       if (!city) throw new ConvexError('no city');
-      rows = await ctx.db
-        .query('links')
-        .withIndex('by_city_item', (q) => q.eq('cityId', city._id).eq('placeId', undefined).eq('eventId', undefined))
-        .order('desc')
-        .take(ADMIN_ROWS);
+      rows = shown(
+        await ctx.db
+          .query('links')
+          .withIndex('by_city_item', (q) => q.eq('cityId', city._id).eq('placeId', undefined).eq('eventId', undefined))
+          .order('desc')
+          .take(ADMIN_ROWS),
+      );
     }
     return {
       asAdmin: editor.user.isAdmin === true,
@@ -147,7 +155,7 @@ export const adminList = query({
     await requireAdmin(ctx);
     const city = await cityBySlug(ctx, citySlug);
     if (!city) return [];
-    const rows = await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS);
+    const rows = shown(await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS));
     return Promise.all(
       rows.map(async (l) => ({ ...(await cardOf(ctx, l)), at: l._creationTime, pending: !!l.pending, inFeed: !!l.inFeed, imageHidden: !!l.imageHidden, about: (await aboutOf(ctx, l)) ?? null })),
     );
@@ -191,7 +199,7 @@ export const add = mutation({
 async function editable(ctx: MutationCtx, id: string) {
   const linkId = ctx.db.normalizeId('links', id);
   const link = linkId ? await ctx.db.get(linkId) : null;
-  if (!link) throw new ConvexError('not found');
+  if (!link || link.binnedAt) throw new ConvexError('not found');
   return { link, editor: await editorOf(ctx, link) };
 }
 
@@ -211,12 +219,12 @@ export const update = mutation({
   },
 });
 
+/** Into the bin (convex/bin.ts): its team (or we) can bring it back for 30 days. */
 export const remove = mutation({
   args: { id: v.string() },
   handler: async (ctx, { id }) => {
     const { link, editor } = await editable(ctx, id);
-    await deleteLink(ctx, link);
-    await audit(ctx, editor, 'link.remove', { organizerId: editor.organizerId, target: link._id, detail: link.url });
+    return binItem(ctx, { user: editor.user, asAdmin: editor.asAdmin }, 'link', link);
   },
 });
 

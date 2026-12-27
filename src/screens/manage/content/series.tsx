@@ -20,6 +20,7 @@ import { confirm } from '@/utils/confirm';
 import { formatLong, weekdayName } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
 
+import { BinButton } from '../bin';
 import { DescriptionField } from '../description';
 import { AddRow, ListSkeleton, Page, PageState, SegmentedRow } from '../page';
 import {
@@ -296,8 +297,10 @@ function SeriesForm({ org, places: own, data, title, placeId, placeName }: { org
                 if (await run(() => end({ organizerId: org, seriesId: series._id }), t('manage.content.seriesEnded'))) back();
               },
             })
-          }
-        />
+          }>
+          {/* Ending keeps its past dates; deleting takes the series and its dates still to come into the bin for 30 days. */}
+          <BinButton kind="series" id={series._id} title={series.title} onDone={back} />
+        </Danger>
       ) : null}
     </FormScreen>
   );

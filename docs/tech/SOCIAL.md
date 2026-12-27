@@ -162,6 +162,16 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 
 Account deletion removes rounds, requests, quick messages, live registrations, round mates, crew links, nights out and "Bin daheim" times, follows, lists and visits (`removeUser`).
 
+## Without reception
+
+The phone keeps three things (native only, `src/utils/kept-night.ts`, storage in `kept-night-store.ts`), so a cold start in a cellar bar is not empty:
+
+- **What is fixed next:** the first three fixed plans and rounds. Written by the Pläne tab whenever they change, and by `WidgetSync` when the app comes to the front or leaves, so it needs no visit to the tab. Open votes and invitations are not kept.
+- **The running deal:** the redeem screen's own answer, while it is claimed or live. The redeem screen opens from it. Activating still needs a connection, and the code that changes every 30 s stays empty ("··") without one. An answer from the future (the phone's clock was turned back) is ignored. A guest has none: signing out forgets it.
+- **The last ride home** per spot and night, from any "Wie komm ich heim?" that was answered.
+
+After 2 s without a connection (8 s when nothing is kept) Pläne shows it under "Kein Netz. Stand 22:14." (`src/screens/plans/kept.tsx`), and Entdecken's offline message leads there. The tab comes back by itself with the connection.
+
 ## Code
 
 - `convex/lib/social.ts`: pure rules with tests (age pools, the minimum age, round bounds, list items). `convex/lib/names.ts`: the name check.

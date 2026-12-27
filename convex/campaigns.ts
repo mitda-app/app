@@ -7,6 +7,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { announce } from './follows';
 import { placesOf } from './relations';
 import { audit, gateManager as gate, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
 import { campaignDeal, checkCampaign, full, LOW, lookOf, placesMax, shareOk } from './lib/campaign';
 import { dealPhase } from './lib/deals';
 import { notifyOrganizer, pushTo } from './lib/notify';
@@ -103,6 +104,7 @@ export async function roundGiven(ctx: MutationCtx, d: Doc<'deals'>, left: number
 
 /** The goods are at the venue, or not (yet, any more). The round runs while they are there and rounds are left. */
 async function setThere(ctx: MutationCtx, d: Doc<'deals'>, there: boolean) {
+  if (d.binnedAt) throw new ConvexError('not found'); // in the bin: back only through the bin
   const left = (d.cap?.count ?? 0) - (await given(ctx, d._id)).length;
   await ctx.db.patch(d._id, { stockAt: there ? Date.now() : undefined, stockOutAt: undefined, status: there && left > 0 ? 'active' : 'paused', resumeAt: undefined });
   if (there) await announce(ctx, 'deals', d._id);
@@ -149,7 +151,7 @@ export const forPlace = query({
     const id = ctx.db.normalizeId('places', placeId);
     const place = id && (await ctx.db.get(id));
     if (!place) return [];
-    const all = await ctx.db.query('campaigns').order('desc').take(MAX_CAMPAIGNS);
+    const all = (await ctx.db.query('campaigns').order('desc').take(MAX_CAMPAIGNS)).filter((c) => !c.binnedAt);
     const out = await Promise.all(
       all.map(async (c) => {
         const deals = await dealsOf(ctx, c._id);
@@ -166,7 +168,7 @@ export const adminList = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    const all = await ctx.db.query('campaigns').order('desc').take(MAX_CAMPAIGNS);
+    const all = (await ctx.db.query('campaigns').order('desc').take(MAX_CAMPAIGNS)).filter((c) => !c.binnedAt);
     return Promise.all(
       all.map(async (c) => {
         const deals = await dealsOf(ctx, c._id);
@@ -184,7 +186,7 @@ export const adminGet = query({
     await requireAdmin(ctx);
     const campaignId = ctx.db.normalizeId('campaigns', id);
     const c = campaignId && (await ctx.db.get(campaignId));
-    if (!c) return null;
+    if (!c || c.binnedAt) return null;
     const deals = await dealsOf(ctx, c._id);
     const joined = await Promise.all(
       deals.map(async (d) => {
@@ -225,7 +227,7 @@ export const save = mutation({
   handler: async (ctx, { id, logoId, ...input }) => {
     const user = await requireAdmin(ctx);
     const old = id ? await ctx.db.get(id) : null;
-    if (id && !old) throw new ConvexError('not found');
+    if (id && (!old || old.binnedAt)) throw new ConvexError('not found'); // binned: back only through the bin
     const checked = checkCampaign(input);
     const logo = logoId === undefined ? { logoId: old?.logoId, logoUrl: old?.logoUrl } : logoId === null ? { logoId: undefined, logoUrl: undefined } : { logoId, logoUrl: (await ctx.storage.getUrl(logoId)) ?? undefined };
     const doc = { ...checked, ...logo };
@@ -247,23 +249,21 @@ export const setStatus = mutation({
   args: { id: v.id('campaigns'), status: v.union(v.literal('draft'), v.literal('open'), v.literal('closed')) },
   handler: async (ctx, { id, status }) => {
     const user = await requireAdmin(ctx);
-    if (!(await ctx.db.get(id))) throw new ConvexError('not found');
+    const c = await ctx.db.get(id);
+    if (!c || c.binnedAt) throw new ConvexError('not found');
     await ctx.db.patch(id, { status });
     await audit(ctx, { user, asAdmin: true }, 'campaign.status', { target: id, detail: status });
   },
 });
 
-/** A campaign nobody joined can go; one with deals is closed instead, so its numbers stay. */
+/** A campaign nobody joined goes into the bin (convex/bin.ts); one with deals is closed instead, so its numbers stay. */
 export const remove = mutation({
   args: { id: v.id('campaigns') },
   handler: async (ctx, { id }) => {
     const user = await requireAdmin(ctx);
     const c = await ctx.db.get(id);
-    if (!c) return;
-    if ((await dealsOf(ctx, id)).length) throw new ConvexError('campaign joined');
-    if (c.logoId) await ctx.storage.delete(c.logoId);
-    await ctx.db.delete(id);
-    await audit(ctx, { user, asAdmin: true }, 'campaign.delete', { target: id, detail: c.brand });
+    if (!c || c.binnedAt) return;
+    return binItem(ctx, { user, asAdmin: true }, 'campaign', c); // 'campaign joined' (lib/binKinds/content.ts)
   },
 });
 
@@ -397,7 +397,7 @@ export const report = query({
       .query('campaigns')
       .withIndex('by_token', (q) => q.eq('reportToken', token))
       .unique();
-    if (!c) return null;
+    if (!c || c.binnedAt) return null;
     const deals = await dealsOf(ctx, c._id);
     const byWeekday = [0, 0, 0, 0, 0, 0, 0]; // Mon … Sun, by the night
     let people = 0;

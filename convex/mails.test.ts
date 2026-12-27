@@ -20,7 +20,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 
 await build({
   stdin: {
-    contents: "export { codeLost, deliver, out } from './email'; export { again, done, event, free, list, markLost, mended, note, offState, one, setOff, toMend } from './mails'; export { offToken } from './lib/mailOff'; export { default as http } from './http';",
+    contents: "export { codeLost, deliver, out } from './email'; export { again, done, event, free, list, markLost, mended, note, offState, one, setOff, toMend } from './mails'; export { launch, launchDue, sendLaunch, standing } from './waitlist'; export { offToken } from './lib/mailOff'; export { default as http } from './http';",
     resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     loader: 'ts',
   },
@@ -120,6 +120,29 @@ test('a try without an answer is repeated with the same key, a refusal is not', 
   await assert.rejects(no.out());
   assert.equal(no.calls.length, 1);
   assert.deepEqual([no.of('mails')[0].state, no.of('mails')[0].reason, no.of('mails')[0].open], ['failed', '403: validation_error: not verified', true]);
+});
+
+test('the launch mail: nothing before the release, then a share a day, each address once and gone', async () => {
+  const w = world(Array.from({ length: 50 }, took));
+  for (let i = 0; i < 45; i++) await w.ctx.db.insert('waitlist', { email: `a${i}@example.org`, token: `t${i}`, confirmedAt: i + 1, ...(i === 1 && { lang: 'en' }) });
+  await w.ctx.db.insert('waitlist', { email: 'never@example.org', token: 'x' });
+  await fns.launchDue._handler(w.ctx, {});
+  assert.equal(w.calls.length, 0);
+  await assert.rejects(fns.launch._handler(w.ctx, {})); // not signed in
+  w.ctx.me = await w.ctx.db.insert('users', { isAdmin: true });
+  await fns.launch._handler(w.ctx, {});
+  await fns.launch._handler(w.ctx, {});
+  assert.equal(w.of('waitlistLaunch').length, 1);
+  await fns.launchDue._handler(w.ctx, {});
+  assert.deepEqual(w.calls.slice(0, 2).map((c) => [c.body.to[0], c.body.subject]), [['a0@example.org', 'mitda ist da'], ['a1@example.org', 'mitda is here']]);
+  assert.equal(w.calls.length, 40);
+  await fns.launchDue._handler(w.ctx, {}); // the day is used up
+  assert.equal(w.calls.length, 40);
+  assert.deepEqual(await fns.standing._handler(w.ctx, {}), { waiting: 5, released: true });
+  w.of('rateLimits').length = 0; // the next day
+  await fns.launchDue._handler(w.ctx, {});
+  assert.equal(new Set(w.calls.map((c) => c.body.to[0])).size, 45);
+  assert.deepEqual(w.of('waitlist').map((r) => r.email), ['never@example.org']);
 });
 
 test('no share left, lost on the way, and a sender that says nothing', async () => {

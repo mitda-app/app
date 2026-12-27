@@ -4,6 +4,7 @@ import { ConvexError } from 'convex/values';
 import { api, internal } from './_generated/api';
 import { httpAction, type ActionCtx } from './_generated/server';
 import { appReturnUrl } from './lib/authReturn';
+import { asked, sessionCookie } from './lib/databaseGate';
 import { env } from './lib/env';
 import { isExperimentStep } from './lib/flags';
 import { outcomeOf, SHOWN_MAX } from './lib/learn';
@@ -253,6 +254,23 @@ http.route({
   handler: httpAction(async (ctx) => {
     const ok = await ctx.runQuery(internal.jobs.healthy, { now: Date.now() });
     return new Response(ok ? 'ok' : 'jobs late', { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
+  }),
+});
+
+/**
+ * The proxy asks here before it lets a request through to the database dashboard (convex/database.ts): 200 lets it pass,
+ * any other answer is what the browser gets. The address in `Location` is whole: the proxy would read a path as its own.
+ */
+http.route({
+  path: '/database-gate',
+  method: 'GET',
+  handler: httpAction(async (ctx, req) => {
+    const { link, session } = asked(req.headers);
+    const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
+    const opened = link && (await ctx.runMutation(internal.database.redeem, { token: link }));
+    if (opened) return new Response(null, { status: 302, headers: { ...headers, Location: `${env.DASHBOARD_URL}/`, 'Set-Cookie': sessionCookie(opened) } });
+    if (session && (await ctx.runQuery(internal.database.allowed, { token: session, now: Date.now() }))) return new Response(null, { status: 200, headers });
+    return new Response('403', { status: 403, headers });
   }),
 });
 

@@ -32,7 +32,7 @@ import { Icon } from '@/components/icon';
 import { Touchable } from '@/components/touchable';
 import { Media, ProofSticker, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
-import { DetailState } from '@/components/screen-state';
+import { DetailState, OfflineMessage, useOffline } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { slide, Swap } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
@@ -403,11 +403,20 @@ function splitBar(bar: ReactNode) {
 }
 
 /**
- * While the page loads: the picture's room, the title, the deciding line, the first rows.
+ * While the page loads: the picture's room, the title, the deciding line, the first rows. Offline for too long, the
+ * error takes the place of the rows.
  * @use The loading state of a page built on `DetailPage` (event, place, round).
  * @not Loading on any other screen (`Skeleton` shaped like that screen's content). An entry that is gone (`DetailMissing`).
  */
 export function DetailSkeleton() {
+  const { offline, retry } = useOffline(true);
+  if (offline) {
+    return (
+      <DetailPage title="">
+        <OfflineMessage onRetry={retry} />
+      </DetailPage>
+    );
+  }
   return (
     <DetailPage title="" still hero={<View style={{ aspectRatio: detailHero, backgroundColor: colors.fill }} />}>
       <View style={{ gap: space.md }}>

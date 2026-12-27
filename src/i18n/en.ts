@@ -29,6 +29,8 @@ import { en as gather } from './gather';
 import { en as giveaway } from './giveaway';
 import { en as tips } from './tips';
 import { en as placeLink } from './place-link';
+import { en as bin } from './bin';
+import { en as here } from './here';
 import { en as tonight } from './tonight';
 import { en as kino } from './kino';
 import { en as visits } from './visits';
@@ -943,6 +945,8 @@ export const en: Strings = {
   claim,
   // A Place's link page, mitda.de/@handle: ./place-link.ts
   placeLink,
+  bin,
+  here,
   signIns,
   // The Konto tab since 1.47: ./konto.ts
   konto,

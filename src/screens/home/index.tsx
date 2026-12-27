@@ -230,7 +230,7 @@ function Companion({ answer: card, ...props }: Parameters<typeof useHeimweg>[0] 
 }
 
 // shortcut: GTFS stop names lead with their town ("Chemnitz, Morgenleite"); only the region's own city is dropped, so "Flöha, Bahnhof" keeps its town. Move to the import once a region names its stops differently.
-const stopName = (stop: string, city: string) => {
+export const stopName = (stop: string, city: string) => {
   const [head, ...rest] = stop.split(/,\s*/);
   return head === city && rest.length ? rest.join(', ') : stop;
 };

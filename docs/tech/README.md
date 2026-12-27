@@ -8,6 +8,8 @@ When the code differs from a doc, update the doc in the same change.
 |---|---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, components, hosting, background jobs, compliance | PRODUCT §9 |
 | [DATA_MODEL.md](DATA_MODEL.md) | Entities, deal tiers, place attributes, visibility rules | PRODUCT §3 P1, §4 |
+| [BIN.md](BIN.md) | The bin: delete, restore for 30 days, then purge with everything that hangs off it; the sweep and the tombstone for place sources | — |
+| [BACKUP.md](BACKUP.md) | The nightly encrypted copy of the live backend on the other server: what is in it, setup, restore step by step, rehearsal | — |
 | [AUTH.md](AUTH.md) | Accounts: email link, Apple, Google; guest-vote claiming; deletion | PRODUCT §3 P2 |
 | [SECURITY.md](SECURITY.md) | Fraud and abuse: devices, attestation, bans, fake-location checks, rate limits, admin alerts, server hardening | PRODUCT §9 |
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |

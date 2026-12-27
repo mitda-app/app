@@ -13,6 +13,7 @@ import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { linkTitle } from '../links';
+import { BinButton, useBinned } from '../bin';
 import { DangerButton, NotFound } from '../page';
 import { ReasonSheet, useRowAction } from './actions';
 import { DealFacts, seriesCells } from './inbox/cards';
@@ -28,6 +29,7 @@ export function LinkPane({ id, done }: PaneProps) {
   const act = useRowAction();
   const update = useMutation(api.links.update);
   const remove = useMutation(api.links.remove);
+  const binned = useBinned();
   const links = useQuery(api.links.adminList, { citySlug: slug });
   const link = links?.find((l) => l._id === id);
   if (!links) return <ListSkeleton rows={3} />;
@@ -48,7 +50,7 @@ export function LinkPane({ id, done }: PaneProps) {
       </Section>
       <DangerButton
         label={t('common.remove')}
-        onPress={() => confirm({ title: t('links.edit.removeAsk'), action: t('common.remove'), onConfirm: () => void act(() => remove({ id: link._id }), t('links.edit.removed')).then((ok) => ok && done(true)) })}
+        onPress={() => confirm({ title: t('links.edit.removeAsk'), body: t('bin.body'), action: t('common.remove'), onConfirm: () => void act(() => remove({ id: link._id }), (r) => void binned(r)).then((ok) => ok && done(true)) })}
       />
       <Dock main={<Button variant="tonal" icon="external" label={t('links.open', { platform: t(`links.platform.${link.platform}`) })} onPress={() => openLink(link)} />} />
     </>
@@ -67,6 +69,7 @@ function Doing({ kind, id, title, organizerId, waits, done }: { kind: 'deal' | '
   return (
     <>
       <DangerButton icon="eyeOff" label={t('manage.admin.hide')} onPress={() => setAsking(true)} />
+      <BinButton kind={kind} id={id} title={title} onDone={() => done(true)} />
       <Dock main={waits ? <Button icon="check" label={t('manage.admin.approve')} onPress={() => void run(() => review({ kind, id, approve: true }), t('manage.admin.approved'))} /> : edit}>{waits ? edit : null}</Dock>
       {asking ? (
         <ReasonSheet

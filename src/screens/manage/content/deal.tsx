@@ -25,6 +25,7 @@ import { formatDate, weekdayName } from '@/utils/format';
 import { endOfDay, fromHHMM, isoWeekday, nightDay, startOfDay, toHHMM } from '@/utils/manage-dates';
 
 import { useRowAction } from '../admin/actions';
+import { askBin, useBinned } from '../bin';
 import { nightsText } from '../campaign-join';
 import { AddRow, InfoCard, Page, PageState } from '../page';
 import { TipRow, tipHref } from '../suggest/tip';
@@ -115,6 +116,7 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
   const router = useRouter();
   const act = useRowAction();
   const deleteDeal = useMutation(api.manage.deleteDeal);
+  const binned = useBinned();
   const setDealStatus = useMutation(api.manage.setDealStatus).withOptimisticUpdate((store, { organizerId, dealId, status }) => {
     const cur = store.getQuery(api.manage.deal, { organizerId, dealId });
     if (cur) store.setQuery(api.manage.deal, { organizerId, dealId }, { ...cur, status });
@@ -124,7 +126,7 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
   const there = deal.stock === 'there';
   const remove = async () => {
     onDeleting(true);
-    if (await act(() => deleteDeal({ organizerId: org, dealId: deal._id }), t('manage.content.deleted'))) router.back();
+    if (await act(() => deleteDeal({ organizerId: org, dealId: deal._id }), (r) => void binned(r))) router.back();
     else onDeleting(false);
   };
   return (
@@ -171,7 +173,7 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
       {/* Comes with the pause: an active deal is paused first (the server refuses otherwise). */}
       {deal.status !== 'active' ? (
         <Appear>
-          <Danger label={t('common.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('common.delete'), onConfirm: remove })} />
+          <Danger label={t('bin.delete')} onPress={() => askBin({ title: deal.title, onConfirm: remove })} />
         </Appear>
       ) : null}
     </Page>
@@ -223,6 +225,7 @@ function DealForm({
   const updateDeal = useMutation(api.manage.updateDeal);
   const setDealStatus = useMutation(api.manage.setDealStatus);
   const deleteDeal = useMutation(api.manage.deleteDeal);
+  const binned = useBinned();
   const answerTip = useMutation(api.dealTip.answer);
   const { busy, error, run, fail } = useRun();
   const [now] = useState(() => Date.now());
@@ -359,7 +362,7 @@ function DealForm({
   const remove = async () => {
     if (!existing) return;
     onDeleting(true);
-    if (await run(() => deleteDeal({ organizerId: org, dealId: existing._id }), t('manage.content.deleted'))) back();
+    if (await run(() => deleteDeal({ organizerId: org, dealId: existing._id }), (r) => void binned(r))) back();
     else onDeleting(false);
   };
 
@@ -598,7 +601,7 @@ function DealForm({
       ) : null}
       {/* Destructive, so apart from the rest. An active deal is paused first (the server refuses otherwise). */}
       {existing && existing.status !== 'active' ? (
-        <Danger label={t('common.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('common.delete'), onConfirm: remove })} />
+        <Danger label={t('bin.delete')} onPress={() => askBin({ title: existing.title, onConfirm: remove })} />
       ) : null}
     </FormScreen>
   );

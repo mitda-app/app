@@ -17,6 +17,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
+import { useBinned } from '../bin';
 import { DangerButton, NotFound } from '../page';
 import { useRowAction } from './actions';
 import { ItemList } from './list';
@@ -56,6 +57,7 @@ export function SavedReplies({ kind, fill, onPick }: { kind: 'return' | 'message
 function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {
   const save = useMutation(api.replies.save);
   const remove = useMutation(api.replies.remove);
+  const binned = useBinned();
   const act = useRowAction();
   const { busy, error, run } = useRun();
   const [kind, setKind] = useState<Kind>(reply?.kind ?? 'message');
@@ -78,9 +80,9 @@ function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {
     reply &&
     confirm({
       title: t('manage.threads.replies.removeTitle', { title: reply.title }),
-      body: t('manage.threads.replies.removeBody'),
+      body: t('bin.body'),
       action: t('common.delete'),
-      onConfirm: () => void act(() => remove({ id: reply._id }), t('manage.threads.replies.removed')).then((ok) => ok && leave(true)),
+      onConfirm: () => void act(() => remove({ id: reply._id }), (r) => void binned(r)).then((ok) => ok && leave(true)),
     });
 
   return (

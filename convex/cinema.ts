@@ -273,6 +273,7 @@ export const programme = query({
         const sources = await ctx.db
           .query('sources')
           .withIndex('by_place', (q) => q.eq('placeId', p._id))
+          .filter((q) => q.eq(q.field('binnedAt'), undefined))
           .take(20);
         const discountDay = sources.find((s) => s.discountDay)?.discountDay ?? null;
         return { _id: p._id, name: p.name, lat: p.lat, lng: p.lng, discountDay, kinotag: discountDay === weekday };
@@ -410,7 +411,7 @@ export const film = query({
     const live = ahead.filter((x) => places.get(x.placeId)?.status === 'published');
     const cinemas = await Promise.all(
       [...places.values()].flatMap((p) => (p?.status === 'published' ? [p] : [])).map(async (p) => {
-        const source = (await ctx.db.query('sources').withIndex('by_place', (q) => q.eq('placeId', p._id)).take(20)).find((s) => s.discountDay);
+        const source = (await ctx.db.query('sources').withIndex('by_place', (q) => q.eq('placeId', p._id)).take(20)).find((s) => s.discountDay && !s.binnedAt);
         return { _id: p._id, name: p.name, lat: p.lat, lng: p.lng, discountDay: source?.discountDay ?? null, kinotag: false };
       }),
     );

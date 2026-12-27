@@ -865,6 +865,7 @@ export const mine = query({
           categories: event.categories,
           cancelled: event.status !== 'published',
           placeName: place?.name ?? null,
+          address: place?.address ?? null,
           ...(await imageFor(ctx, event, place)),
           my,
           names: names.filter(Boolean),

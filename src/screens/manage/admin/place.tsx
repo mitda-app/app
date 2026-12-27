@@ -28,6 +28,7 @@ import { formatDate } from '@/utils/format';
 import { PLACE_PRESETS } from '@/utils/presets';
 
 import { AddressField } from '../address-field';
+import { BinButton } from '../bin';
 import { PlaceTile } from '../facts/place';
 import { gapLabel } from '../gaps';
 import { LinksSection } from '../links';
@@ -312,7 +313,28 @@ function Campaigns({ place }: { place: Place }) {
   );
 }
 
-function PlacePage({ place }: { place: Place }) {
+/**
+ * "Löschen": the Place into the bin with its events, series and deals. The ask names what goes along (its next events
+ * and deals as its relations know them), and who would notice: its team in Mein Place, a claim link we sent it.
+ */
+function PlaceBin({ place, done }: { place: Place; done: () => void }) {
+  const [now] = useState(() => Date.now());
+  const rels = useQuery(api.relations.of, { kind: 'place', id: place._id, now });
+  const outreach = useQuery(api.outreach.detail, { placeId: place._id });
+  const events = rels?.filter((r) => r.kind === 'event').length ?? 0;
+  const deals = rels?.filter((r) => r.kind === 'deal').length ?? 0;
+  // The relations show the next five events at most.
+  const among = [events && t(events >= 5 ? 'bin.place.eventsMany' : 'bin.place.events', { count: events }), deals && t('bin.count.deal', { count: deals })].filter(Boolean).join(t('bin.place.and'));
+  const body = [
+    t('bin.place.body'),
+    among && t('bin.place.among', { list: among }),
+    place.organizerId && !place.isHouse && t('bin.place.team', { venue: place.organizerName ?? t('manage.admin.unknown') }),
+    outreach?.code && t('bin.place.claim'),
+  ];
+  return <BinButton kind="place" id={place._id} title={place.name} body={body.filter(Boolean).join(' ')} onDone={done} />;
+}
+
+function PlacePage({ place, done }: { place: Place; done: () => void }) {
   const router = useRouter();
   const go = (path: string) => () => router.push(path as Href);
   const org = place.organizerId;
@@ -326,6 +348,7 @@ function PlacePage({ place }: { place: Place }) {
         {org ? <ListRow icon="add" title={t('manage.admin.eventHere')} onPress={go(`/manage/${org}/event/new?place=${place._id}`)} /> : null}
         <ListRow icon="external" title={t('manage.venues.place.guestPage')} onPress={go(`/p/${place._id}`)} />
       </Section>
+      <PlaceBin place={place} done={done} />
     </>
   );
 }
@@ -338,7 +361,7 @@ export function PlacePane({ id, swap, done }: PaneProps) {
   if (place === undefined) return <PageSkeleton />;
   if (!place) return <NotFound back={t('common.goBack')} onBack={() => done(true)} />;
   // Mounted once the place has loaded, so the site's fields start from its values.
-  return <PlacePage key={place._id} place={place} />;
+  return <PlacePage key={place._id} place={place} done={() => done(true)} />;
 }
 
 /** /manage/admin/place/<id|new>: the page of any place, also one without a venue. */

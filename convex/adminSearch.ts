@@ -85,7 +85,8 @@ export const find = query({
       ctx.db.query('users').order('desc').take(1000),
     ]);
     const get = cached(ctx);
-    const first = <T>(rows: T[], fields: (r: T) => (string | undefined)[]) => rows.filter((r) => matches(q, fields(r))).slice(0, HITS);
+    // What is in the bin (convex/bin.ts) is found in the bin, not here.
+    const first = <T>(rows: T[], fields: (r: T) => (string | undefined)[]) => rows.filter((r) => !(r as { binnedAt?: number }).binnedAt && matches(q, fields(r))).slice(0, HITS);
 
     // Events: upcoming soonest first, then past ones latest first.
     const seen = new Set<string>();
@@ -93,7 +94,7 @@ export const find = query({
       .filter((e) => !seen.has(e._id) && seen.add(e._id))
       .sort((a, b) => Number(b.startsAt >= now) - Number(a.startsAt >= now) || (a.startsAt >= now ? a.startsAt - b.startsAt : b.startsAt - a.startsAt));
     const byName = <T extends { name: string }>(rows: T[]) => [...rows].sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    const dealHits = await Promise.all(deals.map(async (d) => ({ d, place: await get(d.placeId) })));
+    const dealHits = await Promise.all(deals.filter((d) => !d.binnedAt).map(async (d) => ({ d, place: await get(d.placeId) })));
 
     return [
       ...first(byName(organizers), (o) => [o.name, o.contactName, o.contact]).map((o) => ({

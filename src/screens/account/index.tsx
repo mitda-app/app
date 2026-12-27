@@ -35,6 +35,7 @@ import { SignOff, WINDOWS } from '@/screens/account/sign-off';
 import { signInSummary } from '@/screens/account/sign-ins';
 import { InterestStrip } from '@/screens/account/stickers';
 import { useTermsDue } from '@/screens/legal/sheets';
+import { useHereRows } from '@/screens/here/konto';
 import { monthNames } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 import { invitedBy, savePendingInvite } from '@/utils/guest';
@@ -253,6 +254,8 @@ export function Account() {
   );
   // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
   const venue = !!mine && (mine.isAdmin || mine.organizers.length > 0);
+  // Admins and Place teams: the queue and "Als Gast ansehen" (src/screens/here).
+  const here = useHereRows();
   const us = (
     <Block title={t('konto.usBlock')}>
     <Section tiles>
@@ -337,6 +340,7 @@ export function Account() {
                         href={'/manage' as Href}
                       />
                     ) : null}
+                    {venue ? here : null}
                   </Section>
                 ) : null}
                 {askHome ? (

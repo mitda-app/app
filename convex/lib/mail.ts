@@ -340,6 +340,34 @@ export const waitlistMail = (link: string, lang: Lang): Out => ({
   },
 });
 
+/**
+ * The one mail the waitlist was promised (convex/waitlist.ts `launch`). No leave link: the address is off the list the
+ * moment this goes out, and the footer says so. `/get` sends a phone to its store and shows a desktop the code.
+ */
+export const launchMail = (site: string, lang: Lang): Out => ({
+  subject: by(lang, 'mitda ist da', 'mitda is here'),
+  mail: {
+    lang,
+    preheader: by(lang, 'Ab jetzt im App Store und bei Google Play. Du wolltest Bescheid wissen.', 'Now in the App Store and on Google Play. You asked us to let you know.'),
+    title: by(lang, 'Es geht los.', 'Here we go.'),
+    art: 'friend',
+    lines: [
+      by(
+        lang,
+        'mitda gibt es jetzt im App Store und bei Google Play, kostenlos. Schau, was heute geht, und hol deine Leute dazu.',
+        'mitda is now in the App Store and on Google Play, for free. See what’s on tonight and bring your people.',
+      ),
+    ],
+    cta: { label: by(lang, 'App holen ›', 'Get the app ›'), url: `${site}/get` },
+    after: [by(lang, 'Du liest das am Computer? Dann zeigt dir die Seite einen Code zum Scannen.', 'Reading this on a computer? The page shows you a code to scan.')],
+    footer: by(
+      lang,
+      'Du bekommst diese Mail, weil du dich auf mitda.de dafür eingetragen hast. Das war die eine, mehr kommt nicht: Von der Liste haben wir dich gelöscht.',
+      'You get this mail because you signed up for it on mitda.de. This was the one, no more will follow: we have deleted you from the list.',
+    ),
+  },
+});
+
 /** DSA Art. 16(4): the receipt for a report. The note isn't quoted: the address is unverified. */
 export const reportReceiptMail = (title: string, lang: Lang): Out => ({
   subject: by(lang, 'Deine Meldung ist angekommen', 'Your report has arrived'),

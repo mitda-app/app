@@ -193,6 +193,8 @@ function RootLayout() {
           <Stack.Screen name="map-place" options={{ title: t('map.title'), ...sheetScreenOptions, sheetLargestUndimmedDetentIndex: 'last' }} />
           {/* "Warum sehe ich das?" behind a pick's reason line (docs/tech/RANKING.md "Weniger davon"). */}
           <Stack.Screen name="why" options={{ title: t('less.title'), ...sheetScreenOptions }} />
+          {/* "Verwalten": an admin's or a Place team's actions on an event or a Place (src/screens/here). */}
+          <Stack.Screen name="here" options={{ title: t('here.manage'), ...sheetScreenOptions }} />
           {/* What a fact of an event or place page means: a tap on a glance chip, a tile or the awareness block. */}
           <Stack.Screen name="facts" options={{ title: t('awareness.title'), ...sheetScreenOptions }} />
           <Stack.Screen name="report" options={{ title: t('report.link') }} />

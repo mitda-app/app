@@ -413,6 +413,7 @@ async function venueImage(ctx: QueryCtx, organizerId: Id<'organizers'> | undefin
   const place = await ctx.db
     .query('places')
     .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
+    .filter((q) => q.eq(q.field('binnedAt'), undefined))
     .first();
   return place ? { placeId: place._id, image: (await imageFor(ctx, place)).image } : null;
 }

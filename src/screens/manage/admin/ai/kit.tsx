@@ -20,6 +20,7 @@ import { i18n, t } from '@/i18n';
 import { formatAgo } from '@/utils/format';
 
 import { Diff } from '../../tile';
+import { useBinned } from '../../bin';
 import { useRowAction } from '../actions';
 import { fieldIcon, isKnown, shortValue } from './model';
 
@@ -143,6 +144,7 @@ const SOURCES = 3; // corrections shown as the reason for a rule
 function RuleEditor({ rule, task = rule?.task ?? '', offer = [], scope: first, onClose }: { rule?: NonNullable<FunctionReturnType<typeof api.ai.rule>>; task?: string; offer?: Scope[]; scope?: Scope; onClose: () => void }) {
   const save = useMutation(api.ai.saveRule);
   const remove = useMutation(api.ai.removeRule);
+  const binned = useBinned();
   const { busy, error, run } = useRun();
   const start = rule ? scopeOf(rule) : (first ?? {});
   const [text, setText] = useState(rule?.text ?? '');
@@ -156,12 +158,12 @@ function RuleEditor({ rule, task = rule?.task ?? '', offer = [], scope: first, o
     if (await run(() => save({ ruleId: rule?._id, task, text, sourceId, placeId, category }), t('manage.admin.saved'))) onClose();
   };
   const drop = async () => {
-    if (rule && (await run(() => remove({ ruleId: rule._id }), a('rule.removed')))) onClose();
+    if (rule && (await run(() => remove({ ruleId: rule._id }), (r) => void binned(r)))) onClose();
   };
   return (
     <RouteSheet onClose={onClose}>
       {asking && rule ? (
-        <Sheet title={a('rule.removeAsk')} body={a('rule.removeBody')} onBack={() => setAsking(false)} status={{ text: error, error: true }} actions={<Button variant="tonal" tone="destructive" icon="trash" label={a('rule.remove')} busy={busy} onPress={drop} />}>
+        <Sheet title={a('rule.removeAsk')} body={`${a('rule.removeBody')} ${t('bin.body')}`} onBack={() => setAsking(false)} status={{ text: error, error: true }} actions={<Button variant="tonal" tone="destructive" icon="trash" label={a('rule.remove')} busy={busy} onPress={drop} />}>
           <Section>
             <ListRow title={rule.text} />
           </Section>

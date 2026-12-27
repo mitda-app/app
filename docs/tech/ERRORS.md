@@ -49,5 +49,6 @@ Every cron runs through `jobs.run` (`convex/jobs.ts`; `watched` in `convex/crons
 - **Stands still** (`isBroken`, `convex/lib/jobs.ts`, tested): overdue by its rhythm plus a grace (10 minutes at least, two hours at most), or a daily one that failed.
 - **A new cron** needs its line in `JOBS` (rhythm, German name); `jobs.test.ts` fails when the two lists differ.
 - **Mehr → Abläufe** (`/manage/admin/jobs`) lists all of them, what stands still first.
+- **"Nächtliche Sicherung"** (`jobs.backup`) only looks for the note of the backup container on the other server ([BACKUP.md](BACKUP.md)).
 - **`GET /health`** on the backend's HTTP address answers 200 while the watch and all jobs run, else 503. It is what an uptime monitor asks: a backend that is down cannot push. Right after the first deploy it says 503 until the first look (five minutes).
 - Limits: a job runs as an action now, so one that the backend's restart cuts off is not retried by itself; it comes with its next turn. Moments set with the scheduler ("Pause bis morgen", "Später veröffentlichen") are not crons and are not watched.

@@ -262,6 +262,7 @@ export default defineSchema({
   }).index('by_city', ['cityId']),
 
   places: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     townId: v.optional(v.id('towns')), // unset = in the region's city; set from the address (convex/lib/town.ts)
     name: v.string(),
@@ -331,6 +332,7 @@ export default defineSchema({
     .index('by_unseen', ['unseen']),
 
   events: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     placeId: v.optional(v.id('places')),
     title: v.string(), // the short name: "Good Feeling"
@@ -439,6 +441,7 @@ export default defineSchema({
     .index('by_film', ['filmId']),
 
   deals: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     placeId: v.id('places'),
     title: v.string(),
     description: v.optional(v.string()),
@@ -492,6 +495,7 @@ export default defineSchema({
   // A brand pays for a round at the venues that join (docs/tech/CAMPAIGNS.md). One per brand and run; joining copies
   // it into a deal at the venue (`deals.campaignId`). Set up by admins only: without one, nothing changes for anyone.
   campaigns: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     brand: v.string(),
     line: v.optional(v.string()), // the brand's own sentence on the deal ("Die Runde geht auf uns.")
     color: v.string(), // '#RRGGBB': the deal's surface, `onColor` its text, `accent` the group-size mark
@@ -917,6 +921,7 @@ export default defineSchema({
 
   // Repeating event. Real `events` rows are created 8 weeks ahead by a daily job (convex/series.ts).
   eventSeries: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     organizerId: v.id('organizers'),
     cityId: v.id('cities'),
     placeId: v.optional(v.id('places')),
@@ -947,7 +952,8 @@ export default defineSchema({
   })
     .index('by_unseen', ['unseen'])
     .index('by_organizer', ['organizerId'])
-    .index('by_status', ['status']),
+    .index('by_status', ['status'])
+    .index('by_place', ['placeId']), // the bin's purge of a Place, and merges
 
   // Winning a Place before launch (convex/outreach.ts, docs/tech/OUTREACH.md): one row per Place we have looked at,
   // made when an admin first opens it. `code` is its page, mitda.de/claim/<code>: never changed, paper is out there.
@@ -1032,6 +1038,7 @@ export default defineSchema({
     .index('by_user_deal_day', ['userId', 'dealId', 'day'])
     .index('by_user_place_day', ['userId', 'placeId', 'day']) // the deal blocker
     .index('by_device_place_day', ['deviceKey', 'placeId', 'day'])
+    .index('by_place', ['placeId']) // the bin's purge of a Place (convex/lib/binKinds/places.ts)
     .index('by_organizer', ['organizerId'])
     .index('by_user', ['userId'])
     .index('by_activated', ['activatedAt']) // fraud alerts (convex/alerts.ts): activations in a time window
@@ -1064,6 +1071,7 @@ export default defineSchema({
   // Announcements (docs/tech/ANNOUNCEMENTS.md): the poster card at the top of Entdecken (guests) and of "Heute" (venues).
   // On show while published and between startsAt and endsAt; the push goes out once, at startsAt (convex/announcements.ts).
   announcements: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     audience: v.union(v.literal('guests'), v.literal('venues')),
     cityId: v.optional(v.id('cities')), // unset = every region
     minVersion: v.optional(v.string()), // only builds from this version on (news about a feature older ones lack)
@@ -1103,6 +1111,7 @@ export default defineSchema({
 
   // Wochenend-Drop: a weekly curated list (PRODUCT.md P4). Published by a cron at publishAt.
   drops: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     title: v.string(),
     intro: v.optional(v.string()),
@@ -1120,6 +1129,7 @@ export default defineSchema({
 
   // Who writes a list: the house ("mitda Redaktion", `house`) or a local with a face and a public profile (/by/<slug>).
   authors: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     slug: v.string(),
     name: v.string(),
@@ -1133,6 +1143,7 @@ export default defineSchema({
     .index('by_city', ['cityId']),
   // A list ("Bei Regen"): places and events in the author's order, each with the one sentence why. Public at /lists/<slug>.
   guides: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     slug: v.string(),
     title: v.string(),
@@ -1201,6 +1212,7 @@ export default defineSchema({
   // The preview (title, source, picture) is read once from the page's Open Graph tags by convex/links.ts, no API key.
   // Created = _creationTime. At most one of placeId / eventId; neither = about the city (admins only).
   links: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     url: v.string(),
     platform: v.union(v.literal('instagram'), v.literal('tiktok'), v.literal('web')),
@@ -1305,9 +1317,13 @@ export default defineSchema({
 
   // The launch waitlist from the start page (convex/waitlist.ts, docs/tech/SITE.md "Before launch"). Double opt-in: a row
   // without `confirmedAt` is deleted after 48 hours. `token` is the confirm and leave link's; one mail at launch, then gone.
-  waitlist: defineTable({ email: v.string(), token: v.string(), confirmedAt: v.optional(v.number()) })
+  // `lang`: the page's when they signed up, for the launch mail; unset = German.
+  waitlist: defineTable({ email: v.string(), token: v.string(), confirmedAt: v.optional(v.number()), lang: v.optional(v.union(v.literal('de'), v.literal('en'))) })
     .index('by_email', ['email'])
-    .index('by_token', ['token']),
+    .index('by_token', ['token'])
+    .index('by_confirmed', ['confirmedAt']),
+  // One row once an admin released the launch mail (when: _creationTime). From then on the hourly job empties the waitlist.
+  waitlistLaunch: defineTable({ by: v.id('users') }),
 
   // Anonymous day counters (convex/funnel.ts): the vote page's funnel and the feed's pick counts (docs/tech/CONVERSION.md).
   // How often a step happened per day (YYYY-MM-DD, UTC). No token, no user, no item, no IP.
@@ -1446,6 +1462,7 @@ export default defineSchema({
   // Where new events and places come from: a venue's or the city's page or iCal feed ('web'), or OpenStreetMap ('osm').
   // Read hourly (OSM daily) by convex/finder.ts.
   sources: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     cityId: v.id('cities'),
     kind: v.union(v.literal('web'), v.literal('osm'), v.literal('maps')), // maps: Google Maps (convex/maps.ts)
     name: v.string(), // "Weltecho": shown in the queue, and the `source` of the events it finds
@@ -1628,7 +1645,7 @@ export default defineSchema({
     .index('by_to', ['to']),
 
   // An admin's canned texts. `return`: reasons for "Zurückgeben"; `message`: anything else. Placeholders {venue}, {title}.
-  savedReplies: defineTable({ title: v.string(), body: v.string(), kind: v.union(v.literal('return'), v.literal('message')) }),
+  savedReplies: defineTable({ title: v.string(), body: v.string(), kind: v.union(v.literal('return'), v.literal('message')), binnedAt: v.optional(v.number()) }),
 
   // Flags (docs/tech/FLAGS.md): one rule per flag key of convex/lib/flags.ts. No row = the build's default. Changes go to auditLog ('flag.set').
   flags: defineTable({ key: v.string(), rule: flagRuleV, updatedBy: v.id('users'), updatedAt: v.number() }).index('by_key', ['key']),
@@ -1719,6 +1736,7 @@ export default defineSchema({
   // One sentence the model follows, learned from corrections (`from`) or written by an admin. No source, Place or
   // category = everywhere. `by`: who wrote or changed it; nothing learned touches it then. `deleted`: kept, so it is not learned again.
   aiRules: defineTable({
+    binnedAt: v.optional(v.number()), // in the bin since then (convex/bin.ts): off every surface, back with "Wiederherstellen", gone for good after 30 days
     task: v.string(),
     text: v.string(),
     on: v.boolean(),
@@ -1798,4 +1816,41 @@ export default defineSchema({
     .index('by_channel', ['channel', 'platform']),
   // Every bundle and asset an update ever named, once per content hash, so the next update uploads only what changed.
   appUpdateFiles: defineTable({ hash: v.string(), storageId: v.id('_storage') }).index('by_hash', ['hash']),
+  // One-time links to the database dashboard and the browser sessions they open (convex/database.ts); each goes when it runs out.
+  databaseKeys: defineTable({
+    hash: v.string(), // salted: the token itself is never stored
+    kind: v.union(v.literal('link'), v.literal('session')),
+    userId: v.id('users'),
+    expiresAt: v.number(),
+  }).index('by_hash', ['hash']),
+  // The bin (convex/bin.ts, docs/tech/BIN.md): what an admin or a Place's team deleted. The thing itself stays where it is,
+  // with `binnedAt` and taken off every surface; `save` holds the fields that took it off, to put back on "Wiederherstellen".
+  // `children`: what went with it (a Place's events, series and deals). The daily job deletes it all for good at `purgeAt`.
+  bin: defineTable({
+    kind: v.string(), // convex/lib/bin.ts BinKindName
+    itemId: v.string(),
+    title: v.string(),
+    organizerId: v.optional(v.id('organizers')), // whose team sees it in its own bin; admins see every row
+    by: v.id('users'),
+    purgeAt: v.number(),
+    save: v.any(), // field: value before; null = was unset
+    children: v.optional(v.array(v.object({ kind: v.string(), itemId: v.string(), save: v.any() }))),
+  })
+    .index('by_item', ['itemId'])
+    .index('by_purge', ['purgeAt'])
+    .index('by_organizer', ['organizerId']),
+  // What the bin deleted for good (convex/purge.ts, docs/tech/BIN.md "The sweep"): its ids wait here until the sweep took
+  // them out of every array and unindexed field (`swept`). A Place's row stays after that as its tombstone: a place
+  // source that lists it again (Google Maps, OpenStreetMap) does not bring it back as new (convex/maps.ts, convex/finder.ts).
+  purged: defineTable({
+    kind: v.string(), // 'place' | 'event' | 'series' | 'deal'
+    itemId: v.string(),
+    name: v.string(),
+    cityId: v.optional(v.id('cities')),
+    lat: v.optional(v.number()), // Places only
+    lng: v.optional(v.number()),
+    swept: v.optional(v.literal(true)),
+  })
+    .index('by_swept', ['swept'])
+    .index('by_city_kind', ['cityId', 'kind']),
 });

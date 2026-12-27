@@ -60,10 +60,11 @@ export const forOrganizer = query({
       .order('desc')
       .take(SCAN);
     const month = summarize(raw.filter(counted), nightOf(now, city.timezone));
-    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).collect();
+    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).filter((q) => q.eq(q.field('binnedAt'), undefined)).collect();
     const upcoming = await ctx.db
       .query('events')
       .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizerId).gt('startsAt', now))
+      .filter((q) => q.eq(q.field('binnedAt'), undefined))
       .take(500);
 
     let demand: { plans: number; voters: number } | null = null;

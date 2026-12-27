@@ -39,6 +39,7 @@ export const env = {
   // Backend errors to GlitchTip (convex/serverErrors.ts, docs/tech/ERRORS.md); either missing = none are sent.
   SENTRY_DSN: read('SENTRY_DSN'), // the project's DSN, as in the app
   CONVEX_LOG_KEY: read('CONVEX_LOG_KEY'), // the backend's admin key: its function log answers to nothing less
+  DASHBOARD_URL: read('DASHBOARD_URL') || 'https://dashboard.serve.mitda.de', // the database dashboard behind its gate (convex/database.ts)
   CONVEX_CLOUD_URL: read('CONVEX_CLOUD_URL'), // system var: the backend's own address
   FEES_ANNOUNCED_AT: read('FEES_ANNOUNCED_AT'), // ms; unset = fees not announced, every accepted venue is a founding partner
 };

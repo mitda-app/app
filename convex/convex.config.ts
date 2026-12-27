@@ -43,6 +43,7 @@ const app = defineApp({
     OUTREACH_FROM: v.optional(v.string()), // e.g. Felix von mitda <felix@hey.mitda.de>: sender of Akquise's mails
     SENTRY_DSN: v.optional(v.string()), // our GlitchTip project: the backend's own errors (docs/tech/ERRORS.md "The backend")
     CONVEX_LOG_KEY: v.optional(v.string()), // the backend's admin key, only to read its function log
+    DASHBOARD_URL: v.optional(v.string()), // the database dashboard's address, no slash at the end; default https://dashboard.serve.mitda.de (convex/database.ts)
     FEES_ANNOUNCED_AT: v.optional(v.string()), // ms since epoch: venues accepted after it are no founding partners (docs/PRODUCT.md §12.1); unset = not announced
   },
 });

@@ -94,7 +94,7 @@ export const total = query({
   args: { organizerId: v.string(), now: v.number() },
   handler: async (ctx, { organizerId, now }) => {
     const { organizer } = await gateManager(ctx, organizerId);
-    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id)).collect();
+    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).collect();
     const sums = await Promise.all(places.filter((p) => p.signCode).map(async (p) => sumScans(await last30(ctx, p._id, now), dayOf(now - 29 * DAY))));
     return sums.reduce((n, s) => n + s.door + s.table, 0);
   },

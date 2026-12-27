@@ -132,7 +132,9 @@ export const save = mutation({
     if (undo && !learned) {
       if (old) await ctx.db.delete(old._id);
     } else {
-      const row = undo ? { text: sentenceOf(key), by: undefined, deleted: undefined } : { text: words, by: user._id, deleted: raw === null || undefined };
+      const row = undo ? { text: sentenceOf(key), by: undefined, deleted: undefined, binnedAt: undefined } : { text: words, by: user._id, deleted: raw === null || undefined };
+      // Taking a line back revives a rule an admin put in the bin: it leaves the bin, or the purge marks it deleted again.
+      if (undo && old) for (const b of await ctx.db.query('bin').withIndex('by_item', (q) => q.eq('itemId', old._id)).take(5)) await ctx.db.delete(b._id);
       if (old) await ctx.db.patch(old._id, row);
       else await ctx.db.insert('aiRules', { ...row, key, task: PROFILE, on: true, placeId: place._id, from: [] });
     }

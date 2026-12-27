@@ -48,6 +48,7 @@ type Env = {
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
   readonly CONVEX_LOG_KEY: string | undefined;
+  readonly DASHBOARD_URL: string | undefined;
   readonly FCM_SERVICE_ACCOUNT: string | undefined;
   readonly FEES_ANNOUNCED_AT: string | undefined;
   readonly GEMINI_API_KEY: string | undefined;

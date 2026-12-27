@@ -655,7 +655,7 @@ export async function waitingGiveaways(ctx: QueryCtx, n: number) {
     .query('giveaways')
     .withIndex('by_status', (q) => q.eq('status', 'review'))
     .take(n);
-  return (await Promise.all(rows.map(async (g) => ({ g, event: await ctx.db.get(g.eventId) })))).flatMap(({ g, event }) => (event ? [{ g, event }] : []));
+  return (await Promise.all(rows.map(async (g) => ({ g, event: await ctx.db.get(g.eventId) })))).flatMap(({ g, event }) => (event && !event.binnedAt ? [{ g, event }] : [])); // its event in the bin: not now
 }
 
 /** Our decision on a venue's giveaway. The venue hears either way, with the event as the thing it is about. */

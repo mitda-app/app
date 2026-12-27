@@ -29,6 +29,7 @@ import { errorCode, errorKey, errorText } from '@/utils/manage-error';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
+import { useBinned } from '../bin';
 import { DangerButton, NotFound, Submit as InlineSubmit } from '../page';
 import { useRowAction } from './actions';
 import { IdeaPane, ThinPane } from './guide-ideas';
@@ -74,6 +75,7 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
   const setStatus = useMutation(api.guides.setStatus);
   const check = useMutation(api.guides.check);
   const remove = useMutation(api.guides.remove);
+  const binned = useBinned();
   // The lists shown are the admin's current region's (Account), so a list opened from them is saved into it.
   const { slug: citySlug } = useCity();
   const [now] = useState(() => Date.now());
@@ -186,10 +188,10 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
           onPress={() =>
             confirm({
               title: g('deleteConfirm', { name: guide.title }),
-              body: g('deleteBody'),
+              body: t('bin.body'),
               action: g('delete'),
               onConfirm: async () => {
-                if (!(await run(() => remove({ guideId: guide._id }), g('deleted')))) return;
+                if (!(await run(() => remove({ guideId: guide._id }), (r) => void binned(r)))) return;
                 allow();
                 done(true);
               },
@@ -220,6 +222,7 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
   const picture = useRun();
   const saveAuthor = useMutation(api.guides.saveAuthor);
   const removeAuthor = useMutation(api.guides.removeAuthor);
+  const binned = useBinned();
   const uploadUrl = useMutation(api.guides.uploadUrl);
   const { slug: citySlug } = useCity();
   const house = !!author?.house;
@@ -309,10 +312,10 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
           onPress={() =>
                 confirm({
                   title: g('deleteConfirm', { name: author.name }),
-                  body: g('author.deleteBody'),
+                  body: t('bin.body'),
                   action: g('author.delete'),
                   onConfirm: async () => {
-                    if (!(await run(() => removeAuthor({ authorId: author._id }), g('author.deleted')))) return;
+                    if (!(await run(() => removeAuthor({ authorId: author._id }), (r) => void binned(r)))) return;
                     allow();
                     done(true);
                   },

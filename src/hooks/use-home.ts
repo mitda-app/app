@@ -6,6 +6,7 @@ import type { HomeAnswer, LatLng, WayAnswer } from '@convex/lib/transit';
 import { askOnce } from '@/utils/ask-once';
 import { deviceValue } from '@/utils/device-value';
 import { guestToken, saveHome, savedHome, type HomeStop } from '@/utils/guest';
+import { forgetWays, keepWay } from '@/utils/kept-night-store';
 
 // The home stop stays on this device (docs/tech/TRANSIT.md "Privacy"); like useAge, every hook subscribes to one value.
 const device = deviceValue(savedHome(), (h) => saveHome(h ?? null));
@@ -15,12 +16,14 @@ export function useHomeStop() {
   const setHome = (next: HomeStop | null) => {
     answers.clear();
     ways.clear();
+    forgetWays();
     device.set(next ?? undefined);
   };
   return { home, setHome };
 }
 
-// Answers for this session only: the server keeps nothing (no home towns in the database). The maps rows still work without one.
+// Answers for this session: the server keeps nothing (no home towns in the database), the phone the night's last ride
+// for a start without reception (src/utils/kept-night.ts). The maps rows still work without one.
 const UNKNOWN: HomeAnswer = { kind: 'unknown' };
 const answers = askOnce<HomeAnswer>(UNKNOWN, (a) => a.kind === 'unknown');
 
@@ -47,7 +50,11 @@ export function useWay(from: LatLng | undefined, at: number) {
     if (!key || ways.fresh(key)) return;
     let live = true;
     const args = { from: { lat: fromLat!, lng: fromLng! }, home: { lat: homeLat!, lng: homeLng! }, at, guestToken: guestToken() };
-    ways.ask(key, () => ask(args)).then((answer) => live && setGot({ key, answer }));
+    ways.ask(key, () => ask(args)).then((answer) => {
+      if (!live) return;
+      keepWay(args.from, at, answer);
+      setGot({ key, answer });
+    });
     return () => {
       live = false;
     };
@@ -74,7 +81,11 @@ export function useWayHome(from: LatLng | undefined, after: number) {
     let live = true;
     // Only the coordinates: the action's validator rejects extra fields (pages pass whole places).
     const args = { from: { lat: fromLat!, lng: fromLng! }, home: { lat: homeLat!, lng: homeLng! }, after, guestToken: guestToken() };
-    answers.ask(key, () => ask(args)).then((answer) => live && setGot({ key, answer }));
+    answers.ask(key, () => ask(args)).then((answer) => {
+      if (!live) return;
+      keepWay(args.from, after, answer);
+      setGot({ key, answer });
+    });
     return () => {
       live = false;
     };

@@ -3,7 +3,7 @@ import type { FunctionReturnType } from 'convex/server';
 import * as Location from 'expo-location';
 import { Stack, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,10 +21,11 @@ import { IconButton } from '@/components/icon-button';
 import { DealSection, DealTiers } from '@/components/deal-box';
 import { Pop, slide, Swap } from '@/components/motion';
 import { ListRow, Section } from '@/components/form';
-import { Message } from '@/components/screen-state';
+import { Message, OfflineMessage, useOffline } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
+import { StatusLine } from '@/components/status-line';
 import { ThemedView } from '@/components/themed-view';
 import { TimeRing } from '@/components/time-ring';
 import { brandSurface, colors, icons, MaxContentWidth, posterMaxScale, radius, signColors, space, spring, timeRing, touchTarget, useBrand } from '@/constants/theme';
@@ -32,11 +33,13 @@ import { useKept } from '@/hooks/use-kept';
 import { useGate } from '@/hooks/use-nudge';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { KEPT_AFTER, keptLine } from '@/screens/plans/kept';
 import { redeemDeadline } from '@/live/deal-core';
 import { releaseDealLive, useDealLive } from '@/live/deal-live-sync';
 import { queryClock } from '@/utils/clock';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
+import { keepDeal, keptDeal } from '@/utils/kept-night-store';
 import { noteReview } from '@/utils/store-review';
 
 import { FIX_WAIT_MS, SEND_WAIT_MS, usableFix, within } from './fix';
@@ -207,7 +210,7 @@ type Redemption = NonNullable<FunctionReturnType<typeof api.redemptions.get>>;
  * looks on its page with the group's tier in plum, and under it one card that follows the guest's position: on the way
  * (with the route), there ("activate now"), or why the last hold failed. The hold sits under the thumb.
  */
-function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number; close: () => void }) {
+function ClaimedScreen({ r, ringSize, close, stand }: { r: Redemption; ringSize: number; close: () => void; stand?: string }) {
   const brand = useBrand();
   const activate = useMutation(api.redemptions.activate);
   const cancel = useMutation(api.redemptions.cancel);
@@ -304,6 +307,7 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
               </ThemedText>
             </TimeRing>
           </View>
+          <StatusLine text={stand} align="center" />
           {/* The deal as on its page (`DealSection`), the group's tier in plum as in the claim sheet. */}
           {/* A trial (the venue's own team trying the flow) says so: it runs like any other and counts nowhere. */}
           <DealSection heading={[t('redeem.claimed.heading'), t('redeem.people', { count: r.groupSize }), r.trial ? t('redeem.trial') : null].filter(Boolean).join(' · ')} title={r.dealTitle ?? r.perk}>
@@ -363,7 +367,18 @@ export function RedeemLive({ id }: { id: string }) {
   // Not before the session is known: a signed-out answer would flash "not found".
   // The arg by the whole minute, so the mount's catch-up tick asks nothing new; a deadline still sends its own moment.
   const asked = Math.max(queryClock(minute, MIN), edgeAt);
-  const r = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: asked }), id);
+  const said = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: asked }), id);
+  // Started without reception (a cellar bar): what this phone kept of it, until the server answers.
+  const kept = useMemo(() => {
+    const k = keptDeal();
+    return k?.r._id === id ? k : undefined;
+  }, [id]);
+  const r = said === undefined ? kept?.r : said;
+  useEffect(() => {
+    if (said !== undefined) keepDeal(id, said);
+  }, [id, said]);
+  const { offline, retry } = useOffline(said === undefined, kept ? KEPT_AFTER : undefined);
+  const stand = offline && kept ? keptLine(kept.at, at) : undefined;
   // When the screen moves on. The rings and the foot read the row's `claimedUntil` / `showUntil` themselves, and the live
   // surface takes the same two fields (`dealLiveState`): one pair of numbers from the server, no second calculation.
   const edge = r ? redeemDeadline(r, r.state) : null;
@@ -404,7 +419,14 @@ export function RedeemLive({ id }: { id: string }) {
   if (state === 'live' && !sawLive) setSawLive(true);
 
   if (!r) {
-    return r === undefined ? (
+    return r === undefined && offline ? (
+      <Step id="offline">
+        <Calm>
+          <OfflineMessage onRetry={retry} />
+          <Button variant="plain" label={t('common.close')} onPress={close} />
+        </Calm>
+      </Step>
+    ) : r === undefined ? (
       <Step id="loading">
         <ThemedView style={{ flex: 1, paddingTop: insets.top }}>
           <View style={{ padding: space.xl, gap: space.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
@@ -449,7 +471,7 @@ export function RedeemLive({ id }: { id: string }) {
     );
   }
 
-  if (state === 'claimed') return <ClaimedScreen r={r} ringSize={ringSize} close={close} />;
+  if (state === 'claimed') return <ClaimedScreen r={r} ringSize={ringSize} close={close} stand={stand} />;
 
   const when = formatTime(r.time);
 
@@ -545,6 +567,11 @@ export function RedeemLive({ id }: { id: string }) {
             </View>
 
             <View style={{ flex: 1 }} />
+            {stand ? (
+              <ThemedText variant="caption" style={{ color: muted, textAlign: 'center' }}>
+                {stand}
+              </ThemedText>
+            ) : null}
             <LiveFoot id={r._id} at={r.time} showUntil={r.showUntil} />
           </View>
         </RingScreen>

@@ -6,6 +6,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
 import { ask, nextDay } from './ai';
 import { audit, authUserId, requireAdmin } from './lib/access';
+import { binItem } from './lib/bin';
 import { byRank, checkAnnouncement, checkEn, fitsAccount, fitsVersion, inLang, isLive, pushCopy, sourceOf, targetOf, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, VENUE_ROOT } from './lib/announce';
 import { cityBySlug, requireCity } from './lib/city';
 import { textFixes } from './lib/memory';
@@ -73,7 +74,7 @@ export const adminList = query({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     // shortcut: the newest 100, sorted in memory; a few a month keeps that small for years
-    const all = await ctx.db.query('announcements').order('desc').take(LIST_CAP);
+    const all = (await ctx.db.query('announcements').order('desc').take(LIST_CAP)).filter((a) => !a.binnedAt);
     return all
       .sort((a, b) => b.startsAt - a.startsAt)
       .map(({ _id, title, art, audience, status, startsAt, endsAt, push, pushedAt }) => ({ _id, title, art, audience, status, startsAt, endsAt, push, pushedAt: pushedAt ?? null }));
@@ -85,7 +86,7 @@ export const adminGet = query({
   handler: async (ctx, { id }) => {
     await requireAdmin(ctx);
     const a = await ctx.db.get(id);
-    if (!a) return null;
+    if (!a || a.binnedAt) return null;
     const { cityId, en, ...rest } = a;
     const [target, afterTarget] = await Promise.all([targetAt(ctx, a.url), targetAt(ctx, a.countdown?.after?.url)]);
     return { ...rest, citySlug: cityId ? ((await ctx.db.get(cityId))?.slug ?? null) : null, en: en?.of === sourceOf(a) ? en : null, target, afterTarget };
@@ -120,7 +121,7 @@ export const save = mutation({
     if (typeof fields === 'string') throw new ConvexError(fields);
     const cityId = citySlug ? (await requireCity(ctx, citySlug))._id : undefined;
     const old = id ? await ctx.db.get(id) : null;
-    if (id && !old) throw new ConvexError('not found');
+    if (id && (!old || old.binnedAt)) throw new ConvexError('not found'); // binned: back only through the bin
     // The English stands while the German is the text it was made from; else the model writes it again.
     const written = own ? checkEn(own, fields) : undefined;
     if (written === null) throw new ConvexError('bad english');
@@ -150,14 +151,14 @@ export const test = mutation({
   },
 });
 
+/** Into the bin (convex/bin.ts): a draft until it comes back or goes for good. */
 export const remove = mutation({
   args: { id: v.id('announcements') },
   handler: async (ctx, { id }) => {
     const user = await requireAdmin(ctx);
     const a = await ctx.db.get(id);
-    if (!a) return;
-    await ctx.db.delete(id);
-    await audit(ctx, { user }, 'announcement.remove', { target: id, detail: a.title });
+    if (!a || a.binnedAt) return;
+    return binItem(ctx, { user, asAdmin: true }, 'announcement', a);
   },
 });
 

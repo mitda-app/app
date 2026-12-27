@@ -31,6 +31,7 @@ export const PAGES = [
   { key: 'legal', group: 'system', path: at('legal'), icon: 'terms', label: 'manage.legal.title', routes: ['legal'] },
   { key: 'replies', group: 'system', path: at('replies'), icon: 'feedback', label: 'manage.frame.more.repliesShort', routes: ['replies'] },
   { key: 'log', group: 'system', path: at('log'), icon: 'history', label: 'manage.frame.more.log', routes: ['log'] },
+  { key: 'bin', group: 'system', path: at('bin'), icon: 'trash', label: 'bin.title', routes: ['bin'] },
   { key: 'setup', group: 'system', path: at('setup'), icon: 'settings', label: 'manage.frame.more.setup', routes: ['setup'] },
 ] as const satisfies readonly Page[];
 export type PageKey = (typeof PAGES)[number]['key'];

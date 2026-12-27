@@ -46,6 +46,8 @@ crons.hourly('weather sync', { minuteUTC: 5 }, ...watched('action', 'weather syn
 crons.hourly('hype', { minuteUTC: 20 }, ...watched('mutation', 'hype', internal.hype.recompute));
 
 // "Stimmt was nicht?" (LEGAL.md): closed reports go after 6 months.
+// The bin (docs/tech/BIN.md): what was deleted 30 days ago goes for good.
+crons.daily('empty the bin', { hourUTC: 3, minuteUTC: 50 }, ...watched('mutation', 'empty the bin', internal.bin.purgeDue));
 crons.daily('delete old reports', { hourUTC: 3, minuteUTC: 45 }, ...watched('mutation', 'delete old reports', internal.reports.cleanup));
 
 // Changed Partnerbedingungen (LEGAL.md "Changing a text"): tells who has not heard yet, and reminds a week before the gate.
@@ -55,6 +57,9 @@ crons.daily('announce changed terms of use', { hourUTC: 9, minuteUTC: 45 }, ...w
 // "Wie war's?" (VISITS.md): hourly, acts per city at 05:00 and 11:00 local time; visits go after 3 years.
 crons.hourly('ask how last night was', { minuteUTC: 0 }, ...watched('mutation', 'ask how last night was', internal.visits.morning));
 crons.daily('delete old visits', { hourUTC: 3, minuteUTC: 50 }, ...watched('mutation', 'delete old visits', internal.visits.cleanup));
+
+// The launch mail to the waitlist (SITE.md "Waitlist"): nothing until an admin released it, then a day's share at a time.
+crons.hourly('send launch mails', { minuteUTC: 25 }, ...watched('mutation', 'send launch mails', internal.waitlist.launchDue));
 
 // Fraud/abuse alerts to admins (SECURITY.md, convex/alerts.ts).
 crons.hourly('fraud alerts', { minuteUTC: 10 }, ...watched('mutation', 'fraud alerts', internal.alerts.check));
@@ -89,6 +94,8 @@ crons.weekly('learn rules from corrections', { dayOfWeek: 'monday', hourUTC: 4, 
 // Lists put together from our data, a few at a time (GUIDES.md "Suggestions"): after the rules, so it follows the new ones.
 crons.weekly('suggest lists', { dayOfWeek: 'monday', hourUTC: 5, minuteUTC: 15 }, ...watched('action', 'suggest lists', internal.guideIdeas.suggest));
 
+// Was there a backup last night? It is made on another server (BACKUP.md); this only looks for its note.
+crons.hourly('nightly backup', { minuteUTC: 50 }, ...watched('mutation', 'nightly backup', internal.jobs.backup));
 // Errors of the backend's functions to GlitchTip (ERRORS.md "The backend").
 crons.interval('send backend errors', { minutes: 2 }, ...watched('action', 'send backend errors', internal.serverErrors.send));
 // Tells the admins about a job that stands still (ERRORS.md "Jobs"). Not watched itself: GET /health answers for it.
