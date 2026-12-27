@@ -57,3 +57,7 @@ store/out/
 
 # rendered films (node social/render.mjs doch)
 social/out/
+
+# rendered fluid videos (fluid render videos/<name>)
+videos/*/.fluid/
+videos/*/*.mp4

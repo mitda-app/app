@@ -564,6 +564,12 @@
         ],
         "createdAt": "2026-12-26T00:17:55.670Z",
         "reason": "Claude: false positive as in round 6, the inset sits on the inner .top and .sheet boxes, seen in the preview"
+      },
+      {
+        "rule": "overused-font",
+        "value": "instrument serif",
+        "createdAt": "2026-12-27T20:13:16.226Z",
+        "reason": "agent decision: the user asked for editorial subtitles; this is the serif italic of fluid's editorial caption style, video only"
       }
     ]
   }

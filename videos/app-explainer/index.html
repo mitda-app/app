@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script src="/fluid.js"></script>
+<link rel="stylesheet" href="fonts/unbounded.css">
+<link rel="stylesheet" href="fonts/dm-sans.css">
+<link rel="stylesheet" href="fonts/instrument-serif.css">
+<style>
+  #chat > * { position: absolute; }
+  /* Colours, type and tone: docs/design/BRAND.md. Look of the phone and the lifted parts: store/out/mockup-5. */
+  #stage { --ink: #2A0A1E; --pink: #FAC7E1; --plum: #A5467C; --blue: #004AFD; --paper: #FFFCFD; background: var(--pink); color: var(--ink); font-family: "DM Sans"; overflow: hidden; }
+  #stage * { box-sizing: border-box; }
+  #stage > div { position: absolute; }
+  img { display: block; }
+  #bg { inset: 0; background: var(--pink); }
+  .d { font-family: Unbounded; font-weight: 800; letter-spacing: -.04em; }
+
+  /* editorial subtitles: two rows, each a window the words roll through */
+  #cap { left: 0; width: 1080px; top: 180px; }
+  .slot { position: relative; height: 190px; margin-bottom: -58px; overflow: hidden; -webkit-mask: linear-gradient(transparent 4%, #000 22%, #000 84%, transparent 98%); mask: linear-gradient(transparent 4%, #000 22%, #000 84%, transparent 98%); }
+  .line { position: absolute; left: 50%; top: 18px; height: 146px; display: flex; align-items: baseline; gap: .23em; white-space: nowrap; font-weight: 700; font-size: 112px; line-height: 146px; letter-spacing: -.045em; }
+  .line span { display: block; }
+  .line .em { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-size: 1.26em; letter-spacing: -.025em; }
+
+  #cam { inset: 0; }
+  #cam > *, #turn { position: absolute; }
+  .panel { left: -140px; top: -140px; width: 1360px; height: 2200px; border-radius: 160px; }
+
+  .day { width: 316px; height: 560px; top: 640px; border-radius: 44px; background: var(--paper); overflow: hidden; box-shadow: 0 30px 70px rgba(42,10,30,.22); }
+  .day b { position: absolute; left: 0; right: 0; top: 0; height: 130px; display: grid; place-items: center; background: var(--ink); color: var(--pink); font-size: 66px; z-index: 2; }
+  .reel { position: absolute; left: 0; right: 0; top: 130px; }
+  .reel > * { display: grid; place-items: center; width: 100%; height: 430px; font: 400 italic 108px/1 "Instrument Serif"; object-fit: cover; }
+  .reel .nix { font-size: 168px; }
+
+  .msg { padding: 34px 46px 40px; border-radius: 56px 56px 56px 14px; background: var(--paper); font-weight: 500; font-size: 68px; line-height: 1.08; letter-spacing: -.02em; }
+  .msg.me { border-radius: 56px 56px 14px 56px; background: var(--ink); color: var(--pink); }
+  .who { width: 120px; height: 120px; }
+  .who img, .av { width: 100%; height: 100%; object-fit: contain; }
+
+  #phone { left: 140px; top: 580px; width: 800px; height: 1720px; }
+  #turn { inset: 0; padding: 22px; border-radius: 124px; background: var(--ink); box-shadow: 0 0 0 5px #6b4a5e, 0 50px 120px rgba(42,10,30,.35); }
+  #screens { position: relative; width: 756px; height: 1642px; border-radius: 104px; overflow: hidden; background: var(--paper); }
+  .sc { position: absolute; inset: 0; overflow: hidden; }
+  .sc > img { width: 100%; }
+  #isle { position: absolute; left: 290px; top: 24px; width: 176px; height: 52px; border-radius: 30px; background: #000; z-index: 5; }
+  #s-vote { background: var(--pink); padding: 130px 40px 0; }
+  #s-vote h2 { margin: 0; font-size: 56px; line-height: 1.08; }
+  #s-vote p { margin: 14px 0 26px; font-size: 34px; }
+  .row { position: relative; display: flex; align-items: center; gap: 26px; height: 176px; margin-bottom: 20px; padding: 20px; border-radius: 44px; background: #FDEAF4; font-size: 40px; font-weight: 700; line-height: 1.15; }
+  .row > img { width: 136px; height: 136px; border-radius: 30px; object-fit: cover; }
+  .row small { display: block; font-size: 29px; font-weight: 400; }
+  .votes { position: absolute; right: 22px; top: 50%; display: flex; margin-top: -39px; }
+  .votes img { width: 78px; height: 78px; margin-left: -26px; border-radius: 50%; background: var(--paper); padding: 8px; }
+  #vbtn { height: 128px; border-radius: 64px; background: var(--blue); color: #fff; display: grid; place-items: center; font-size: 42px; font-weight: 700; margin-top: 30px; }
+  #s-deal .head { position: absolute; left: 0; right: 0; top: 0; height: 640px; background: url(img/party.jpg) center / cover; -webkit-mask: linear-gradient(#000 74%, transparent); mask: linear-gradient(#000 74%, transparent); }
+
+  .lifted { position: absolute; inset: 830px 0 0; background: var(--paper); } /* its deal is the card in front */
+
+  .gone { position: absolute; left: 0; right: 0; top: 440px; height: 566px; background: #FFFCFD; } /* its card is the one in front */
+
+  .ev { width: 470px; border-radius: 52px; background: var(--paper); overflow: hidden; box-shadow: 0 36px 90px rgba(42,10,30,.36); }
+  .ev img { width: 100%; height: 330px; object-fit: cover; }
+  .ev div { padding: 24px 32px 32px; font-size: 44px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+  .ev small { display: block; margin-top: 8px; font-size: 30px; font-weight: 400; letter-spacing: 0; }
+  .ev .tick { position: absolute; right: 24px; top: 24px; width: 96px; height: 96px; padding: 24px; border-radius: 50%; background: var(--blue); }
+
+  #link { left: 110px; top: 720px; width: 860px; padding: 34px; border-radius: 64px 64px 16px 64px; background: var(--ink); color: var(--pink); }
+  #thumbs { display: flex; gap: 18px; }
+  #thumbs img { width: 252px; height: 290px; border-radius: 38px; object-fit: cover; }
+  #link h3 { margin: 32px 10px 0; font-size: 58px; line-height: 1.1; }
+  #link p { margin: 12px 10px 8px; font-size: 38px; }
+  .seen { width: 140px; height: 140px; padding: 14px; border-radius: 50%; background: var(--paper); top: 1330px; }
+
+  #deal { left: 70px; top: 880px; width: 900px; overflow: hidden; border-radius: 60px; padding: 26px; background: #F8F2F4; box-shadow: 0 50px 120px rgba(42,10,30,.5); }
+  #deal > img { width: 848px; }
+  #deal .t { margin-left: 28px; width: 790px; }
+  #gang { left: 70px; width: 900px; top: 755px; display: flex; justify-content: center; }
+  #gang img { width: 128px; height: 128px; margin: 0 -9px; object-fit: contain; }
+
+  #ride { left: 75px; top: 1045px; width: 890px; padding: 34px 60px 44px; border-radius: 76px; background: var(--ink); color: var(--pink); outline: 12px solid var(--pink); font-size: 46px; font-weight: 500; }
+  #ride b { display: block; font-size: 218px; line-height: 1.12; letter-spacing: -.06em; height: 250px; }
+  #ride #clock { display: flex; } #clock span { display: block; position: relative; overflow: hidden; padding: 0 22px; margin: 0 -22px; /* the digits are wider than their tight columns */ -webkit-mask: linear-gradient(transparent, #000 16%, #000 86%, transparent); mask: linear-gradient(transparent, #000 16%, #000 86%, transparent); height: 250px; }
+  #clock s { display: block; width: max-content;  text-decoration: none; height: 250px; }
+  #bar { height: 22px; margin-top: 40px; border-radius: 11px; background: #57354a; overflow: hidden; } #bar u { display: block; height: 100%; width: 100%; border-radius: 11px; background: #C6F0D6; }
+
+  #free { left: 0; width: 1080px; top: 720px; text-align: center; font-size: 430px; line-height: 440px; }
+  #free small { display: block; font: 700 92px/1 "DM Sans"; letter-spacing: -.03em; margin-top: 10px; }
+  #mark { left: 165px; top: 1165px; width: 750px; height: 205px; overflow: visible; }
+  #hand { transform-box: fill-box; transform-origin: 60% 100%; }
+  #url { left: 370px; width: 340px; top: 1405px; height: 112px; border-radius: 56px; display: grid; place-items: center; background: var(--blue); color: #fff; font-size: 52px; font-weight: 700; letter-spacing: -.02em; }
+  .blob { width: 440px; transform-origin: 50% 85%; }
+</style>
+</head>
+<body>
+<div id="stage" data-size="1080x1920" data-fps="60" data-blur="720">
+  <audio id="vo" src="voice.wav"></audio>
+  <audio id="music" src="sound/music.wav" data-db="-5" data-duck="9" data-fade-out="1.2"></audio>
+
+  <div id="bg"></div>
+  <div class="panel" id="p1" style="background:#FFE9A3"></div><div class="panel" id="p2" style="background:#C9D8FF"></div><div class="panel" id="p3" style="background:#A5467C"></div>
+  <div class="panel" id="p4" style="background:#2A0A1E"></div><div class="panel" id="p5" style="background:#FAC7E1"></div><div class="panel" id="p6" style="background:#FFE9A3"></div>
+  <div id="cam">
+
+  <div class="day" id="fr" style="left:46px"><b class="d">FR</b><div class="reel" data-ok="clip never read contrast"><i>Party?</i><i>Kino?</i><i>Bar?</i><i class="nix">nix</i><i>Bar?</i><i>Kino?</i><img src="img/party.jpg" alt=""></div></div>
+  <div class="day" id="sa" style="left:382px"><b class="d">SA</b><div class="reel" data-ok="clip never read contrast"><i>Bar?</i><i>Quiz?</i><i>Kino?</i><i class="nix">nix</i><i>Kino?</i><i>Quiz?</i><img src="img/quiz.jpg" alt=""></div></div>
+  <div class="day" id="so" style="left:718px"><b class="d">SO</b><div class="reel" data-ok="clip never read contrast"><i>Kino?</i><i>Party?</i><i>Quiz?</i><i class="nix">nix</i><i>Quiz?</i><i>Party?</i><img src="img/markt.jpg" alt=""></div></div>
+
+  <div id="chat" style="inset:0">
+  <div class="msg me" id="m1" style="right:80px;top:640px;width:760px">Was machen wir am Wochenende?</div>
+  <div class="who w2" style="left:60px;top:893px"><img src="img/bush-green600.png" alt=""></div><div class="msg" id="m2" style="left:200px;top:880px">keine ahnung</div>
+  <div class="who w3" style="left:60px;top:1063px"><img src="img/bush-orange600.png" alt=""></div><div class="msg" id="m3" style="left:200px;top:1050px">kp</div>
+  <div class="who w4" style="left:60px;top:1233px"><img src="img/bush-yellow500.png" alt=""></div><div class="msg" id="m4" style="left:200px;top:1220px">sag du</div>
+  <div class="who w5" style="left:60px;top:1403px"><img src="img/bush-green600.png" alt=""></div><div class="msg" id="m5" style="left:200px;top:1390px">mir egal</div>
+  </div>
+
+  <div id="phone"><div id="turn"><div id="screens"><div id="isle"></div>
+    <div class="sc" id="s-map"><img src="img/map.png" alt=""></div>
+    <div class="sc" id="s-vote" data-ok="clip"><h2 class="d">Wochenende. Wer ist mitda?</h2><p>Lena hat 3 Pläne vorgeschlagen.</p>
+      <div class="row" id="r1"><img src="img/party.jpg" alt=""><span>FOMO Party<small>Fr 23:00 · Fernlicht</small></span><div class="votes"><img src="img/bush-green600.png" alt=""><img src="img/bush-orange600.png" alt=""><img src="img/bush-yellow500.png" alt=""></div></div>
+      <div class="row"><img src="img/quiz.jpg" alt=""><span>Quizabend<small>Sa 20:00 · Kneipe am Eck</small></span><div class="votes"><img src="img/bush-lime600.png" alt=""></div></div>
+      <div class="row"><img src="img/markt.jpg" alt=""><span>Flohmarkt<small>So 10:00 · Marktplatz</small></span><div class="votes"><img src="img/bush-grass600.png" alt=""></div></div>
+      <div id="vbtn" data-ok="safe">Abstimmen</div></div>
+    <div class="sc" id="s-deal"><img src="img/deal.png" alt=""><div class="head"></div><div class="lifted"></div></div>
+    <div class="sc" id="s-home"><img src="img/home.png" alt=""><div class="gone"></div></div>
+  </div></div></div>
+
+  <div class="ev" id="e1" style="left:50px;top:565px"><img src="img/party.jpg" alt=""><div>FOMO Party<small>Fr 23:00 · Fernlicht</small></div><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg></div>
+  <div class="ev" id="e2" style="left:565px;top:790px"><img src="img/quiz.jpg" alt=""><div>Quizabend<small>Sa 20:00 · Kneipe am Eck</small></div><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg></div>
+  <div class="ev" id="e3" style="left:60px;top:1080px"><img src="img/markt.jpg" alt=""><div>Flohmarkt<small>So 10:00 · Marktplatz</small></div><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg></div>
+
+  <div id="link"><div id="thumbs"><img id="t1" src="img/party.jpg" alt=""><img id="t2" src="img/quiz.jpg" alt=""><img id="t3" src="img/markt.jpg" alt=""></div><h3 class="d">Wer ist mitda?</h3><p>mitda.de</p></div>
+  <div class="seen" style="left:560px"><img class="av" src="img/bush-green600.png" alt=""></div>
+  <div class="seen" style="left:690px"><img class="av" src="img/bush-orange600.png" alt=""></div>
+  <div class="seen" style="left:820px"><img class="av" src="img/bush-yellow500.png" alt=""></div>
+
+  <div id="gang"><img src="img/bush-green600.png" alt=""><img src="img/bush-orange600.png" alt=""><img src="img/bush-yellow500.png" alt=""><img src="img/bush-lime600.png" alt=""><img src="img/bush-yellow600.png" alt=""><img src="img/bush-grass600.png" alt=""><img src="img/bush-orange600.png" alt=""><img src="img/bush-green600.png" alt=""></div>
+  <div id="deal"><img src="img/deal-head.png" alt=""><img class="t" src="img/tier4.png" alt=""><img class="t" src="img/tier6.png" alt=""><img class="t" src="img/tier8.png" alt=""></div>
+
+  <div id="ride">Letzte Bahn heim<b class="d" id="clock"></b>Linie 4 ab Zentralhaltestelle<div id="bar"><u></u></div></div>
+
+  <div id="free" class="d">0 €<small>Kein Abo. Nie.</small></div>
+  <div class="blob" id="b1" style="left:-60px;top:1560px"><img src="img/smiling-blob.png" alt="" width="440"></div>
+  <div class="blob" id="b3" style="left:700px;top:1560px"><img src="img/calm-blob.png" alt="" width="440"></div>
+  <div class="blob" id="b2" style="left:290px;top:1500px;width:500px"><img src="img/cheering-blob.png" alt="" width="500"></div>
+  <svg id="mark" viewBox="0 0 3780 1033" role="img" aria-label="mitda"><path class="ltr" fill="#2A0A1E" d="M0 443.1L229 443.1L268 680.1L268 1016.1L39 1016.1L39 645.1ZM461 426.1Q541 426.1 597 459.1Q653 492.1 682.5 552.6Q712 613.1 712 694.1L712 1016.1L483 1016.1L483 727.1Q483 671.1 456.5 641.1Q430 611.1 381 611.1Q346 611.1 320.5 627.1Q295 643.1 281.5 672.1Q268 701.1 268 742.1L199 706.1Q212 613.1 249.5 551.1Q287 489.1 342 457.6Q397 426.1 461 426.1ZM904 426.1Q984 426.1 1040.5 459.1Q1097 492.1 1126.5 552.6Q1156 613.1 1156 694.1L1156 1016.1L927 1016.1L927 727.1Q927 671.1 900.5 641.1Q874 611.1 825 611.1Q790 611.1 764.5 627.1Q739 643.1 725.5 672.1Q712 701.1 712 742.1L643 706.1Q656 613.1 693.5 551.1Q731 489.1 785.5 457.6Q840 426.1 904 426.1Z"/><path class="ltr" fill="#2A0A1E" d="M1253 432.1 1368 456.1 1482 432.1L1482 1016.1L1253 1016.1Z"/><path class="ltr" fill="#2A0A1E" d="M1541 611.1L1541 512.1L1655 460.1L1755 288.1L1885 288.1L1885 443.1L2117 443.1L2117 611.1L1885 611.1L1885 754.1Q1885 812.1 1907.5 836.1Q1930 860.1 1996 860.1Q2037 860.1 2069 853.6Q2101 847.1 2127 837.1L2127 1006.1Q2095 1016.1 2046 1024.6Q1997 1033.1 1943 1033.1Q1845 1033.1 1781.5 1003.1Q1718 973.1 1686.5 917.1Q1655 861.1 1655 785.1L1655 611.1Z"/><path class="ltr" fill="#2A0A1E" d="M2709 1016.1 2681 802.1 2718 732.1 2681 639.1 2731 246.1L2969 246.1L2908 711.1L2947 1016.1ZM2755 730.1Q2743 821.1 2702.5 889.6Q2662 958.1 2598.5 995.6Q2535 1033.1 2453 1033.1Q2370 1033.1 2306 995.1Q2242 957.1 2206.5 888.6Q2171 820.1 2171 730.1Q2171 638.1 2206.5 569.6Q2242 501.1 2306 463.6Q2370 426.1 2453 426.1Q2535 426.1 2598.5 463.1Q2662 500.1 2703 568.6Q2744 637.1 2755 730.1ZM2402 730.1Q2402 768.1 2417.5 797.1Q2433 826.1 2461 843.1Q2489 860.1 2525 860.1Q2562 860.1 2596 843.1Q2630 826.1 2656 797.1Q2682 768.1 2694 730.1Q2682 692.1 2656 662.6Q2630 633.1 2596 616.1Q2562 599.1 2525 599.1Q2489 599.1 2461 616.1Q2433 633.1 2417.5 662.6Q2402 692.1 2402 730.1Z"/><path class="ltr" fill="#2A0A1E" d="M3542 1016.1 3515 812.1 3543 730.1 3515 649.1 3542 443.1L3780 443.1L3742 729.1L3780 1016.1ZM3593 730.1Q3581 821.1 3540.5 889.6Q3500 958.1 3436.5 995.6Q3373 1033.1 3291 1033.1Q3208 1033.1 3144 995.1Q3080 957.1 3044.5 888.6Q3009 820.1 3009 730.1Q3009 638.1 3044.5 569.6Q3080 501.1 3144 463.6Q3208 426.1 3291 426.1Q3373 426.1 3436.5 463.1Q3500 500.1 3541 568.6Q3582 637.1 3593 730.1ZM3240 730.1Q3240 768.1 3255.5 797.1Q3271 826.1 3299 843.1Q3327 860.1 3363 860.1Q3400 860.1 3434 843.1Q3468 826.1 3494 797.1Q3520 768.1 3532 730.1Q3520 692.1 3494 662.6Q3468 633.1 3434 616.1Q3400 599.1 3363 599.1Q3327 599.1 3299 616.1Q3271 633.1 3255.5 662.6Q3240 692.1 3240 730.1Z"/><g id="hand"><path fill="#004AFD" d="M1157.53 109.41C1145.79 89.34 1152.55 63.54 1172.62 51.81C1192.7 40.07 1218.49 46.82 1230.23 66.9C1246.15 94.13 1256.6 124.2 1260.99 155.42C1261.79 161.18 1266.73 165.04 1272.51 164.43C1278.29 163.82 1282.24 158.29 1281.84 152.49C1279.59 120.42 1271.49 89.02 1257.93 59.86C1248.12 38.77 1257.27 13.73 1278.35 3.92C1299.44 -5.89 1324.49 3.26 1334.3 24.34C1352.2 62.83 1362.89 104.28 1365.85 146.62C1366.26 152.42 1370.91 156.61 1376.72 156.41C1382.53 156.2 1386.86 150.96 1386.86 145.15C1386.86 117.41 1383.72 89.75 1377.52 62.71C1372.31 40.04 1386.47 17.45 1409.14 12.25C1431.81 7.04 1454.4 21.2 1459.6 43.87C1472.9 101.81 1474.66 161.8 1464.78 220.42C1456.69 254.67 1472.91 268.33 1505.33 254.57C1524.79 246.31 1524.14 239.5 1554.87 212.79C1572.42 197.53 1599.02 199.39 1614.27 216.94C1629.53 234.5 1627.67 261.1 1610.12 276.35C1569.17 311.95 1517.72 354.68 1479.85 373.98C1431.82 398.45 1375.5 400.66 1325.7 380.03C1275.91 359.41 1237.64 318.01 1220.99 266.75C1219.02 260.71 1186.07 158.23 1157.53 109.41Z"/><path fill="#004AFD" d="M1104.62 96.45C1083.95 118.62 1065.66 142.89 1050.05 168.87C1045.86 175.85 1048.12 184.9 1055.1 189.09C1062.07 193.29 1071.13 191.03 1075.32 184.05C1089.87 159.84 1106.92 137.22 1126.18 116.56C1131.74 110.6 1131.41 101.28 1125.46 95.72C1119.5 90.17 1110.18 90.5 1104.62 96.45Z"/><path fill="#004AFD" d="M1129.98 153.8C1113.32 174.2 1098.84 196.28 1086.78 219.69C1083.05 226.93 1085.9 235.82 1093.13 239.55C1100.37 243.27 1109.26 240.43 1112.99 233.19C1124.1 211.61 1137.45 191.25 1152.81 172.45C1157.96 166.15 1157.02 156.86 1150.72 151.71C1144.42 146.56 1135.13 147.5 1129.98 153.8Z"/></g></svg>
+  <div id="url">mitda.de</div>
+
+  </div>
+
+  <div id="cap"><div class="slot"></div><div class="slot"></div></div>
+</div>
+<script>
+fluid(({ tl, vo, sfx, stage, onFrame }) => {
+  const $ = (q) => (typeof q === 'string' ? [...stage.querySelectorAll(q)] : [q].flat());
+  const swish = (t, o) => sfx('sound/swish.flac', t, { db: -3, ...o }), whoosh = (t, o) => sfx('sound/whoosh.flac', t, { db: -3, ...o }), thud = (t, o) => sfx('sound/fall.flac', t, { db: -4, ...o });
+
+  // ---- motion: every value is a sum of springs, a pure function of time. A new move adds to the one still running, so
+  // speed never jumps and nothing stops dead. soft = no overshoot, lively = a little, bouncy = for small things.
+  const spring = (z, w) => { const wd = w * Math.sqrt(1 - z * z || 1), raw = (p) => (z >= 1 ? 1 - (1 + w * p) * Math.exp(-w * p) : 1 - Math.exp(-z * w * p) * (Math.cos(wd * p) + ((z * w) / wd) * Math.sin(wd * p))), end = raw(1); return (p) => (p <= 0 ? 0 : p >= 1 ? 1 : raw(p) / end); };
+  const EASE = { soft: spring(1, 9), lively: spring(.84, 10), bouncy: spring(.72, 12) };
+  const REST = { x: 0, y: 0, s: 1, sx: 1, sy: 1, r: 0, rx: 0, ry: 0, o: 1, w: 0 };
+  const nodes = new Map();
+  const node = (el) => nodes.get(el) ?? nodes.set(el, { el, from: {}, steps: {}, idle: null }).get(el);
+  const init = (q, v) => $(q).forEach((el) => Object.assign(node(el).from, v));
+  const go = (q, t, v, kind = 'soft', d = 1) => $(q).forEach((el) => { for (const k in v) (node(el).steps[k] ??= []).push({ t, v: v[k], f: EASE[kind], d }); });
+  const idle = (q, f) => $(q).forEach((el, i) => { node(el).idle = (t) => f(t, i); });
+  const val = (n, k, t) => { let v = n.from[k] ?? REST[k], last = v; for (const m of n.steps[k] ?? []) { if (t <= m.t) break; v += (m.v - last) * m.f((t - m.t) / m.d); last = m.v; } return v; };
+  const paint = (t) => {
+    for (const n of nodes.values()) {
+      const g = (k) => val(n, k, t), i = n.idle?.(t) ?? {}, has = (k) => k in n.from || k in n.steps;
+      if (has('o')) { const o = Math.max(0, Math.min(1, g('o'))); n.el.style.opacity = o; n.el.style.visibility = o < .01 ? 'hidden' : ''; }
+      if (has('w')) n.el.style.width = g('w') + 'px';
+      const rx = g('rx') + (i.rx ?? 0), ry = g('ry') + (i.ry ?? 0);
+      n.el.style.transform = `${rx || ry ? 'perspective(2600px) ' : ''}translate(${g('x') + (i.x ?? 0)}px, ${g('y') + (i.y ?? 0)}px) rotate(${g('r') + (i.r ?? 0)}deg)${rx || ry ? ` rotateX(${rx}deg) rotateY(${ry}deg)` : ''} scale(${g('s') * g('sx') * (i.sx ?? 1)}, ${g('s') * g('sy') * (i.sy ?? 1)})`;
+    }
+  };
+
+  // ---- when
+  const chat = vo.word('Und') - .2, app = vo.word('mitda') - .3, pick = vo.word('Such') - .3, link = vo.word('schick') - .1, group = vo.word('Gruppe', 2), all = vo.word('Alle') - .35, deal = vo.word('Mit') - .35, up = vo.word('Gruppen-Deals') - .05;
+  const home = vo.word('Und', 3) - .35, late = vo.word('letzte') - .1, free = vo.word('Kostenlos') - .35, get = vo.word('Hol') - .3, then = vo.word('Dann') - .3, last = vo.word('vor', 2), end = vo.end('vor', 2) + 3;
+
+  // ---- subtitles: a drum with two rows. A row rolls on only when its text changes, so there is always one to read.
+  // [when, row 1, row 2, colour]; null keeps the row, '' empties it, *word* is the one that matters.
+  const slots = $('.slot'), now = [null, null]; let two = null;
+  const INK = '#2A0A1E', PINK = '#FAC7E1';
+  const cue = (t, a, b, colour = INK) => {
+    [a, b].forEach((text, k) => {
+      if (text === null) return;
+      const at = t - .2 + k * .04;
+      now[k]?.forEach((w, i) => go(w, at + i * .025, { y: -190 }, 'soft', .6));
+      now[k] = null;
+      if (!text) return;
+      const line = document.createElement('div'); line.className = 'line'; line.dataset.ok = 'overlap clip read safe contrast covered'; line.style.color = colour;
+      now[k] = text.split(' ').map((w, i) => { const e = document.createElement('span'); if (w.includes('*')) e.className = 'em'; e.textContent = w.replaceAll('*', ''); line.append(e, ' '); init(e, { y: 190 }); go(e, at + .02 + i * .03, { y: 0 }, 'soft', .62); return e; });
+      slots[k].append(line);
+      const fit = Math.min(1, 950 / line.offsetWidth); line.style.transform = `translateX(-50%) scale(${fit})`;
+    });
+    const rows = !!now[1];
+    if (two === null) init('#cap', { y: rows ? 0 : 66 }); else if (rows !== two) go('#cap', t - .2, { y: rows ? 0 : 66 }, 'soft', .8);
+    two = rows;
+  };
+  cue(-1, 'Am *Wochenende*', 'noch nichts vor?');
+  cue(vo.word('Und'), 'Und in der *Gruppe*', 'sagt jeder:');
+  cue(vo.word('Keine'), 'sagt jeder:', '*Keine* *Ahnung.*');
+  cue(vo.word('mitda'), '*mitda* zeigt dir,', '');
+  cue(vo.word('was'), 'was in *Chemnitz*', 'los ist.');
+  cue(vo.word('Partys'), '*Partys,*', '');
+  cue(vo.word('Quizabende'), null, '*Quizabende,*');
+  cue(vo.word('Flohmärkte'), '*Quizabende,*', '*Flohmärkte.*');
+  cue(vo.word('Such'), 'Such dir', '*drei* Sachen aus');
+  cue(vo.word('schick') - .1, 'und schick den *Link*', 'in die Gruppe.');
+  cue(vo.word('Alle'), 'Alle stimmen ab,', '');
+  cue(vo.word('auch'), null, 'auch *ohne* App.');
+  cue(vo.word('Mit'), 'Mit *Gruppen-Deals*', 'heißt es:', '#fff');
+  cue(vo.word('Mehr'), 'Mehr *Leute,*', '', '#fff');
+  cue(vo.word('mehr', 2), null, 'mehr aufs *Haus.*', '#fff');
+  cue(vo.word('Und', 3), 'Und die letzte', 'Bahn *heim?*', PINK);
+  cue(vo.word('Steht'), 'Steht auch', 'schon *drin.*', PINK);
+  cue(vo.word('Kostenlos'), '*Kostenlos,*', '');
+  cue(vo.word('kein'), null, 'kein Abo.');
+  cue(vo.word('Hol'), 'Hol dir', '*mitda.*');
+  cue(vo.word('Dann'), 'Dann hast du', 'was *vor.*');
+
+  // ---- the ground: a new colour is pushed in, never faded
+  const ground = (q, t, from) => { init(q, { ...from, r: 0 }); go(q, t, { x: 0, y: 0 }, 'soft', 1.3); whoosh(t + .2); };
+  ground('#p1', app, { y: 2300 }); ground('#p2', pick, { x: 1500 }); ground('#p3', deal, { y: 2300 }); ground('#p4', home, { x: -1500 }); ground('#p5', free, { y: -2300 }); ground('#p6', then + .1, { y: 2300 });
+
+  // one clear move at a time, then a slow drift: nothing wobbles, nothing freezes
+  const BEAT = 60 / 90, slow = (t, a, per, d = 0) => a * Math.sin((t * 6.283) / per + d);
+  idle('#cam', (t) => { const k = 1.008 + slow(t, .008, 7); return { x: slow(t, 4, 9), y: slow(t, 6, 7.5, 1), sx: k, sy: k }; });
+
+  // ---- 1 an empty weekend: each day spins through ideas and stops on "nix"
+  const STEP = 430;
+  $('.day').forEach((d, i) => {
+    const reel = d.querySelector('.reel'), t = -.35 + i * .09;
+    init(d, { y: 620, r: [-6, 2, 7][i] }); go(d, t, { y: 0, r: [-3, 1, 3][i] }, 'soft', 1.5);
+    init(reel, { y: 0 }); go(reel, .05 + i * .12, { y: -3 * STEP }, 'soft', 1.7); swish(.35 + i * .16, { pitch: i * 2 });
+    go(d, chat - .1 + i * .05, { x: -1500 }, 'soft', 1.15);
+    // and back at the end, full
+    const b = then + .1 + (2 - i) * .1; // they left to the left, they come back from there
+    go(d, b, { x: 0, y: -50, r: [-3, 1, 3][i] }, 'soft', 1.4);
+    go(reel, b + .1, { y: -6 * STEP }, 'soft', 1.5); thud(b + .4, { pitch: i * 2 });
+  });
+  idle('.day', (t, i) => ({ y: slow(t, 7, 5.5, i * .9), r: slow(t, .5, 6.5, i) }));
+
+  // ---- the group chat scrolls up with every message
+  init('#chat', { y: 230 });
+  const say = (q, t, k) => { init(q, k ? { y: 500, o: 0 } : { x: 1300, o: 0 }); go(q, t, { x: 0, y: 0 }, 'soft', 1); go(q, t, { o: 1 }, 'soft', .4); go('#chat', t, { y: 230 - k * 85 }, 'soft', .9); swish(t + .1, { pitch: k * 2 - 2 }); };
+  say('#m1', chat, 0);
+  [['2', vo.word('sagt') - .15], ['3', vo.word('jeder') + .1], ['4', vo.word('Keine')], ['5', vo.word('Ahnung') + .3]].forEach(([n, t], i) => { say('#m' + n, t, i + 1); init('.w' + n, { y: 500, o: 0 }); go('.w' + n, t + .04, { y: 0 }, 'soft', 1); go('.w' + n, t, { o: 1 }, 'soft', .4); });
+  $('#chat > *').forEach((e, i) => { go(e, app - .02 + i * .02, { x: i ? -1400 : 1400 }, 'soft', 1.15); });
+
+  // ---- 2 the phone: it comes up straight and stays flat, its screens are flat pictures
+  init('#phone', { y: 1800 }); init('.sc', { x: 0 }); init('#s-vote, #s-deal, #s-home', { x: 760 });
+  go('#phone', app, { y: 0 }, 'soft', 1.3);
+  idle('#phone', (t) => ({ y: slow(t, 6, 6) }));
+  const push = (from, to, t) => { go(from, t, { x: -260 }, 'soft', 1.15); go(to, t, { x: 0 }, 'soft', 1.15); init(from, { o: 1 }); go(from, t + 1, { o: 0 }, 'soft', .1); };
+  init('#s-map img', { s: 1.02 }); go('#s-map img', app + .4, { s: 1.22, y: -60 }, 'soft', 2.6); go('#s-map img', vo.word('Chemnitz') - .2, { s: 1.32, y: -30 }, 'soft', 2.4);
+
+  // events fly out of the map, the map looks after them
+  const HOME = [[285, 810], [800, 1035], [295, 1325]], FROM = [[255, 500], [-240, 260], [235, 0]], TILT = [-6, 5, -4];
+  $('.ev').forEach((e, i) => {
+    const t = vo.word(['Partys', 'Quizabende', 'Flohmärkte'][i]) - .2;
+    init(e, { o: 0, s: .1, x: FROM[i][0], y: FROM[i][1], r: TILT[i] * 4 });
+    go(e, t, { o: 1 }, 'soft', .3); go(e, t, { s: 1, x: 0, y: 0, r: TILT[i] }, 'lively', 1.2); whoosh(t + .15, { pitch: i * 2 });
+    go('#s-map img', t, { s: [1.38, 1.44, 1.5][i], y: [-50, -70, -90][i] }, 'soft', 1.8);
+    for (let k = 0; k < i; k++) go($('.ev')[k], t + .05, { s: .97 }, 'soft', 1.1); // the others make room
+    // picked: the three change places in a circle while they get their tick
+    const next = [HOME[1], HOME[2], HOME[0]][i], k = vo.word('drei') - .1 + i * .15;
+    go(e, pick + .1 + i * .06, { x: next[0] - HOME[i][0], r: [7, -5, -6][i] }, 'lively', 1.35); go(e, pick + .02 + i * .06, { y: next[1] - HOME[i][1] - 20, s: 1.04 }, 'lively', 1.5);
+    const tick = e.querySelector('.tick'); init(tick, { s: 0 }); go(tick, k, { s: 1 }, 'bouncy', .9); swish(k + .1, { pitch: 3 + i * 2 });
+    // then they land in one link
+    go(e, link + i * .05, { x: 270 + 270 * i - HOME[i][0], y: 899 - HOME[i][1] + 6, s: .54, r: 0 }, 'soft', .85); go(e, link + .32 + i * .05, { o: 0 }, 'soft', .3);
+    const th = $('#thumbs img')[i]; init(th, { o: 0 }); go(th, link + .27 + i * .05, { o: 1 }, 'soft', .3);
+  });
+  idle('.ev', (t, i) => ({ y: slow(t, 7, 5, i * 1.6), r: slow(t, .5, 6, i) })); 
+  go('#phone', pick, { y: 1900 }, 'soft', 1.15); go('#s-map', group, { x: -760 }, 'soft', .2); go('#s-vote', group, { x: 0 }, 'soft', .2);
+
+  // ---- 3 one link for the group
+  init('#link', { y: 1500, r: 12, s: .9 }); go('#link', link - .12, { y: 0, r: 0, s: 1 }, 'soft', .95); idle('#link', (t) => ({ y: slow(t, 7, 5) })); swish(link + .35);
+  go('#link', group - .1, { y: -30 }, 'soft', 1); 
+  $('.seen').forEach((s, i) => { const t = group - .1 + i * .1; init(s, { y: 900 }); go(s, t, { y: 0 }, 'lively', 1.05); swish(t + .15, { pitch: i * 2 }); go(s, all - .05 + i * .03, { x: 1300 }, 'soft', 1.1); });
+  go('#link', all - .05, { x: -1500 }, 'soft', 1.1);
+  go('#phone', all, { y: 0 }, 'soft', 1.3); whoosh(all + .15);
+
+  // the group votes, the winner steps forward
+  const bush = $('.votes img'), rows = $('.row');
+  rows.forEach((r, i) => { init(r, { x: 620 }); go(r, all + .16 + i * .07, { x: 0 }, 'lively', 1.15); });
+  [0, 3, 1, 4, 2].forEach((n, i) => { const t = vo.word('stimmen') + .05 + i * .17; init(bush[n], { x: 260 }); go(bush[n], t, { x: 0 }, 'soft', .9); swish(t + .1, { pitch: i, db: -5 }); });
+  const win = vo.word('ohne') - .15; go(rows[0], win, { s: 1.06 }, 'soft', 1); go(rows.slice(1), win, { s: .94, o: .7 }, 'soft', .8); thud(win + .15);
+  init(rows.slice(1), { o: 1 });
+
+  // ---- 4 the deal comes forward out of its screen
+  push('#s-vote', '#s-deal', deal);
+  init('#deal', { y: 1300 }); go('#deal', up, { y: 0 }, 'soft', 1.2); thud(up + .3); idle('#deal, #gang', (t) => ({ y: slow(t, 6, 5.5) }));
+  const crowd = $('#gang img'), tiers = $('#deal .t');
+  [[0, 4, vo.word('Mehr')], [4, 6, vo.word('mehr', 2)], [6, 8, vo.word('Haus')]].forEach(([a, b, t], i) => {
+    crowd.slice(a, b).forEach((c, k) => { init(c, { y: 260, o: 0 }); go(c, t - .25 + k * .05, { o: 1 }, 'soft', .2); go(c, t - .25 + k * .05, { y: 0 }, 'lively', 1.1); go(c, home - .05, { x: 1500 }, 'soft', 1.15); });
+    init(tiers[i], { x: 960 }); go(tiers[i], t - .15, { x: 0 }, 'lively', 1.1); swish(t, { pitch: i * 3 });
+  });
+  go('#deal', home - .05, { x: 1500 }, 'soft', 1.15);
+
+  // ---- 5 the last train home
+  push('#s-deal', '#s-home', home);
+  init('#ride', { y: 1300 }); go('#ride', late, { y: 0 }, 'soft', 1.2); thud(late + .3); idle('#ride', (t) => ({ y: slow(t, 6, 5.5) }));
+  const clock = $('#clock')[0], heim = vo.word('heim') + .05;
+  // 23:12 becomes 00:12: only the two digits that change roll, one step
+  clock.innerHTML = ['20', '30', ':', '1', '2'].map((c) => `<span data-ok="clip never contrast safe"><div>${[...c].map((x) => `<s>${x}</s>`).join('')}</div></span>`).join('');
+  [...clock.children].forEach((col, i) => {
+    const strip = col.firstChild, c = [...strip.children]; if (c.length < 2) return;
+    const w = c.map((s) => s.offsetWidth + 44); init(col, { w: w[0] }); init(strip, { y: 0 });
+    go(strip, heim + .1 + i * .06, { y: -250 }, 'soft', 1.2); go(col, heim + .1 + i * .06, { w: w[1] }, 'soft', 1.2);
+  });
+  swish(heim + .25, { pitch: 3 });
+  init('#bar u', { sx: .04 }); $('#bar u')[0].style.transformOrigin = '0 50%'; go('#bar u', heim, { sx: 1 }, 'soft', 2.4);
+
+  // ---- 6 why: it costs nothing. The evening sinks away under the new ground, then the price comes up, whole
+  go('#phone, #ride', free, { y: 2300 }, 'soft', 1.3);
+  init('#free', { y: 1500 }); go('#free', free + .22, { y: 0 }, 'soft', 1.2); idle('#free', (t) => ({ y: slow(t, 7, 5.5) })); thud(free + .5);
+  init('#free small', { y: 60, o: 0 }); go('#free small', vo.word('kein') - .1, { y: 0, o: 1 }, 'soft', .9); go('#free', get, { y: 1700 }, 'soft', 1.15);
+
+  // ---- 7 the name, then the same weekend, full, and everybody on the beat
+  init('#mark', { y: -330, s: 1.15 }); go('#mark', then, { y: 0, s: 1 }, 'lively', 1.3);
+  const ltr = $('.ltr'); // drawn in the logo's own units, about five to a pixel
+  ltr.forEach((l, i) => { init(l, { y: 7600 }); go(l, get + .1 + i * .07, { y: 0 }, 'lively', 1.25); }); whoosh(get + .3);
+  init('#hand', { y: -7600 }); go('#hand', get + .45, { y: 0 }, 'lively', 1.3); swish(get + .7, { pitch: 4 });
+  // it waves hello, then rests
+  idle('#hand', (t) => ({ r: 15 * EASE.soft((t - get - .9) / .8) * (1 - EASE.soft((t - last - .3) / 1.4)) * Math.sin(t * 7.5) }));
+  init('#url', { y: 900 }); go('#url', last, { y: 0 }, 'soft', 1.2); swish(last + .2, { pitch: 5 });
+  ['#b1', '#b2', '#b3'].forEach((b, i) => { const t = last + .3 + i * .12; init(b, { y: 900 }); go(b, t, { y: [-10, -10, -10][i] }, 'lively', 1.35); swish(t + .2, { pitch: i * 2 - 3 });
+    // small, slow bobbing, one after the other
+    idle(b, (u) => { const h = Math.sin((u * Math.PI) / (BEAT * 2) - i * .7) ** 2; return { y: -26 * h, sx: 1.012 - .024 * h, sy: .988 + .024 * h }; }); });
+
+  stage.dataset.duration = end; // follows the voice, whatever take is in the folder
+  onFrame(paint); paint(0);
+  // fluid measures travel on the timeline to pick the blur's sub-frames: let the timeline move everything too
+  const clockwork = { t: 0 };
+  tl.to(clockwork, { t: end, duration: end, ease: 'none', onUpdate: () => paint(clockwork.t) }, 0);
+  tl.set([...nodes.keys()], { '--moved': 1 }, 0);
+});
+</script>
+</body>
+</html>
