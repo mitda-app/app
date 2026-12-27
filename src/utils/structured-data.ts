@@ -1,4 +1,5 @@
 // schema.org data and preview lines for event and place pages (docs/tech/SEO.md). Pure: tested in structured-data.test.ts.
+import { dealFits } from '../../convex/lib/age.ts';
 import { priceText } from '../../convex/lib/euro.ts';
 import { CITY_TZ, deDateTime } from '../../convex/lib/time.ts';
 import { SOCIALS } from '../../convex/lib/profiles.ts';
@@ -31,6 +32,13 @@ type EventLike = {
   description?: string;
 };
 type PlaceLike = { _id: string; name: string; address: string; lat: number; lng: number; image: string | null; priceLevel?: number | null; town?: string | null; description?: string };
+
+/**
+ * An event or a Place as the server's HTML may carry it. The HTML goes to crawlers and to every age, so a brand's round
+ * with alcohol, which only people known to be 18 may see (docs/tech/AGE.md rule 13), stays out; the live query brings it.
+ */
+export const forHtml = <T extends { deal: { ageMin: number | null; brand?: object | null } | null }>(item: T | null): T | null =>
+  item?.deal && !dealFits(item.deal, undefined) ? { ...item, deal: null } : item;
 
 /** "Fr., 29.11., 20:00 · Atomino · kostenlos", the line under an event's title in a preview. */
 export const eventLine = (e: EventLike) => [deDateTime(e.startsAt, CITY_TZ), e.place?.name, priceText(e)].filter(Boolean).join(' · ');
@@ -137,6 +145,18 @@ export function guideLd(g: GuideLike) {
       name: r.kind === 'place' ? r.place.name : r.event.title,
       url: siteUrl(r.kind === 'place' ? `/p/${r.place._id}` : `/e/${r.event._id}`),
     })),
+  };
+}
+
+/** schema.org for a hub page (/in/<where>): where it stands, and its events in order, each at its own page. */
+export function hubLd(h: { path: string; title: string; crumbs: { name: string; path: string }[]; events: { _id: string; title: string }[] }) {
+  const items = (list: { name: string; path: string }[], key: 'url' | 'item') => list.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, [key]: siteUrl(x.path) }));
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'BreadcrumbList', itemListElement: items(h.crumbs, 'item') },
+      ...(h.events.length ? [{ '@type': 'ItemList', name: h.title, url: siteUrl(h.path), numberOfItems: h.events.length, itemListElement: items(h.events.map((e) => ({ name: e.title, path: `/e/${e._id}` })), 'url') }] : []),
+    ],
   };
 }
 

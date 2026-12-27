@@ -16,7 +16,7 @@ export const de = {
   someVenue: 'dieser Place',
 
   // A row
-  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', page: 'Link-Seite', gathering: 'Einladung', giveaway: 'Verlosung', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', category: 'Kategorie', repair: 'Quelle repariert?', foundPlace: 'Neuer Place', found: 'Neues Event', moderation: 'Moderation' },
+  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', page: 'Link-Seite', gathering: 'Einladung', giveaway: 'Verlosung', dispute: 'Einlösung stimmt nicht', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', category: 'Kategorie', repair: 'Quelle repariert?', foundPlace: 'Neuer Place', found: 'Neues Event', moderation: 'Moderation' },
   trust: { new: 'neu', trusted: 'vertraut', partner: 'Partner' },
   venueLine: '%{name} (%{trust})',
   live: 'schon live',
@@ -103,6 +103,22 @@ export const de = {
     moves: 'Die Ziehung ist zu nah. Gibst du frei, rückt sie auf morgen um diese Zeit.',
     late: 'Das Event ist inzwischen zu nah für eine Ziehung. Du kannst sie nur noch zurückgeben.',
     approved: 'Die Verlosung läuft.',
+  },
+  // A group a Place says was not there (convex/redemptions.ts `dispute`)
+  dispute: {
+    reason: 'Der Place sagt',
+    group: 'Laut Gast',
+    when: 'Aktiviert',
+    where: 'Place',
+    location: 'Standort',
+    unsure: 'war unsicher',
+    fine: 'war am Place',
+    rate: 'Dieser Place in 30 Tagen',
+    rateValue: '%{disputes} von %{groups} Gruppen gemeldet',
+    strike: 'Zählt nicht',
+    count: 'Zählt doch',
+    struck: 'Zählt nicht.',
+    counted: 'Zählt wieder.',
   },
   // A person's invitation that asks to be shown in the app
   gathering: {
@@ -467,7 +483,7 @@ export const en: typeof de = {
   venueChip: 'Only %{name}',
   someVenue: 'this place',
 
-  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', page: 'Link page', gathering: 'Invitation', giveaway: 'Giveaway', awareness: 'Awareness', mail: 'Mail', ask: 'Question', category: 'Category', repair: 'Source repaired?', foundPlace: 'New place', found: 'New event', moderation: 'Moderation' },
+  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', page: 'Link page', gathering: 'Invitation', giveaway: 'Giveaway', dispute: 'Redemption disputed', awareness: 'Awareness', mail: 'Mail', ask: 'Question', category: 'Category', repair: 'Source repaired?', foundPlace: 'New place', found: 'New event', moderation: 'Moderation' },
   trust: { new: 'new', trusted: 'trusted', partner: 'partner' },
   venueLine: '%{name} (%{trust})',
   live: 'already live',
@@ -546,6 +562,21 @@ export const en: typeof de = {
     moves: 'The draw is too close. If you approve, it moves to this time tomorrow.',
     late: 'The event is too close for a draw by now. You can only send it back.',
     approved: 'The giveaway is on.',
+  },
+  dispute: {
+    reason: 'The Place says',
+    group: 'The guest said',
+    when: 'Activated',
+    where: 'Place',
+    location: 'Location',
+    unsure: 'was uncertain',
+    fine: 'was at the Place',
+    rate: 'This Place in 30 days',
+    rateValue: '%{disputes} of %{groups} groups reported',
+    strike: 'Doesn’t count',
+    count: 'Counts after all',
+    struck: 'Doesn’t count.',
+    counted: 'Counts again.',
   },
   gathering: {
     title: 'The invitation',

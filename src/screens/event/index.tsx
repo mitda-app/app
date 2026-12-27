@@ -61,7 +61,10 @@ import { useGoBack } from '@/components/sheet';
 
 import { Program } from './program';
 
-export function EventDetail({ id }: { id: string }) {
+export type EventData = NonNullable<FunctionReturnType<typeof api.events.get>>;
+
+/** `initial`: what the web server read for the first HTML (the route's `loader`), until the live query answers; null there is "not known". */
+export function EventDetail({ id, initial }: { id: string; initial?: EventData | null }) {
   const router = useRouter();
   // A round push lands on its event with `?round=` (old builds have no /r route): the round page opens over the event.
   const { round } = useLocalSearchParams<{ round?: string }>();
@@ -70,7 +73,8 @@ export function EventDetail({ id }: { id: string }) {
     router.setParams({ round: undefined });
     router.push(`/r/${round}` as Href);
   }, [round, router]);
-  const event = useQuery(api.events.get, { id });
+  const live = useQuery(api.events.get, { id });
+  const event = live === undefined ? (initial ?? undefined) : live;
   // Asked with the page, not a round trip after it: `LinkRail` shares this subscription and has its answer on its first render.
   useQuery(api.links.forItem, { eventId: id });
   useEventEntry(id); // the same for its giveaway
@@ -130,7 +134,7 @@ function MoreDates({ dates, categories }: { dates: { _id: string; startsAt: numb
 // (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
 const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
 
-function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.events.get>> }) {
+function Content({ event }: { event: EventData }) {
   const open = useOpenDetail();
   const goBack = useGoBack();
   const inPlan = useInPlan(event._id);

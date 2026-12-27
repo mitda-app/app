@@ -17,6 +17,8 @@ crons.interval('draw giveaways', { minutes: 1 }, ...watched('mutation', 'draw gi
 crons.daily('delete old giveaways', { hourUTC: 3, minuteUTC: 3 }, ...watched('mutation', 'delete old giveaways', internal.giveaways.cleanup));
 // Rate-limit windows after a day; audit log and redemptions after 3 years (convex/retention.ts).
 crons.daily('retention', { hourUTC: 3, minuteUTC: 5 }, ...watched('mutation', 'retention', internal.retention.cleanup));
+// A venue's month is fixed on the 10th of the next one (MANAGE.md "The frozen month").
+crons.daily('fix last month', { hourUTC: 4, minuteUTC: 20 }, ...watched('mutation', 'fix last month', internal.recap.freezeDue));
 // Deal claims that ran out without activation (MANAGE.md "Redemption").
 crons.daily('delete expired deal claims', { hourUTC: 3, minuteUTC: 45 }, ...watched('mutation', 'delete expired deal claims', internal.redemptions.cleanupClaims));
 // Deals past their last date are switched off once that night is over (06:00 or 07:00 in Chemnitz; MANAGE.md "Deals in time").

@@ -76,7 +76,6 @@ A new fact is a new line in `THEMES`; there is no tag system beside the Places' 
 - **German only.** Titles, intros, whys, bios and tips are shown as written in every app language. Translate like the Drop does (`drop.translate`) when English readers matter.
 - **A region's published lists are read whole** (60 at most) for cards, "Steht auf" and the sitemap. Past that: a table of list entries with an index, and a paged index page.
 - **No preview picture** for list and author links: the `og` endpoint has no kind for them yet.
-- **List data loads in the browser**, like `/e` and `/p`: title, description and canonical are in the server's HTML, the `h1` and the JSON-LD are not.
 - **A place's street address is not on a list row**, so the web entry says the town, not "Brühl 23".
 - **A portrait that is uploaded and never saved stays in storage.**
 - **Drafts cannot be previewed** on the guest pages; the editor is the preview.

@@ -1032,7 +1032,13 @@ export default defineSchema({
     deviceKey: v.optional(v.string()), // convex/lib/device.ts hash of the claiming phone: the per-guest limit also holds per device
     locationFlag: v.optional(v.string()), // a weak location signal at activation (convex/lib/redeem.ts locationVerdict); staff see it
     trial: v.optional(v.literal(true)), // the venue's own team (or an admin) tried the flow: never counted (lib/redeem.ts `counted`)
+    // "Stimmt nicht" (lib/redeem.ts `Dispute`): the venue objected; not counted unless we answered `counts: true`.
+    dispute: v.optional(
+      v.object({ reason: v.union(v.literal('absent'), v.literal('fewer'), v.literal('twice')), at: v.number(), open: v.optional(v.literal(true)), counts: v.optional(v.boolean()) }),
+    ),
+    dealTitle: v.optional(v.string()), // only once its deal is gone for good (lib/binKinds/events.ts `purgeDeal`)
   })
+    .index('by_dispute', ['dispute.open']) // the admin inbox
     .index('by_deal_day', ['dealId', 'day'])
     .index('by_deal_device_day', ['dealId', 'deviceKey', 'day'])
     .index('by_user_deal_day', ['userId', 'dealId', 'day'])
@@ -1043,6 +1049,31 @@ export default defineSchema({
     .index('by_user', ['userId'])
     .index('by_activated', ['activatedAt']) // fraud alerts (convex/alerts.ts): activations in a time window
     .index('by_organizer_show', ['organizerId', 'showUntil']), // staff's live list: activations still on a guest's screen
+
+  // A venue's month, fixed (convex/recap.ts `freeze`, docs/tech/MANAGE.md "The frozen month"): what a fee would rest on.
+  // Written once, never changed or deleted, not by a purge and not after 3 years. Nothing about a guest.
+  statements: defineTable({
+    organizerId: v.id('organizers'),
+    month: v.string(), // 'YYYY-MM'
+    venue: v.string(),
+    timezone: v.string(),
+    several: v.boolean(),
+    groups: v.number(),
+    people: v.number(),
+    rows: v.array(
+      v.object({
+        at: v.number(),
+        day: v.string(),
+        place: v.string(),
+        deal: v.union(v.string(), v.null()),
+        tier: v.union(v.string(), v.null()),
+        groupSize: v.number(),
+        perk: v.string(),
+        trial: v.boolean(),
+        struck: v.boolean(),
+      }),
+    ),
+  }).index('by_organizer_month', ['organizerId', 'month']),
 
   // The legal texts' versions after the first (docs/tech/LEGAL.md "Changing a text"). A published one is never changed or
   // deleted; one draft per text. `version`: the day it starts, so the index sorts them.

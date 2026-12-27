@@ -55,8 +55,8 @@ const MAX_MONTHS = 12;
 const monthLabel = (month: string) => `${monthNames[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 /** The file's words in the reader's language: German column names for German accounts, English for English. */
 const fileLabels = (): ExportLabels => ({
-  ...(['title', 'place', 'month', 'groups', 'people', 'weeknights', 'trials', 'yes'] as const).reduce((all, key) => ({ ...all, [key]: t(`manage.sign.export.file.${key}`) }), {} as Pick<ExportLabels, 'title' | 'place' | 'month' | 'groups' | 'people' | 'weeknights' | 'trials' | 'yes'>),
-  columns: (['date', 'time', 'night', 'site', 'deal', 'tier', 'groupSize', 'perk', 'trial'] as const).reduce((all, key) => ({ ...all, [key]: t(`manage.sign.export.file.columns.${key}`) }), {} as ExportLabels['columns']),
+  ...(['title', 'place', 'month', 'groups', 'people', 'weeknights', 'trials', 'struck', 'yes'] as const).reduce((all, key) => ({ ...all, [key]: t(`manage.sign.export.file.${key}`) }), {} as Pick<ExportLabels, 'title' | 'place' | 'month' | 'groups' | 'people' | 'weeknights' | 'trials' | 'struck' | 'yes'>),
+  columns: (['date', 'time', 'night', 'site', 'deal', 'tier', 'groupSize', 'perk', 'trial', 'struck'] as const).reduce((all, key) => ({ ...all, [key]: t(`manage.sign.export.file.columns.${key}`) }), {} as ExportLabels['columns']),
   deletedDeal: t('manage.shell.redemptions.deletedDeal'),
   monthName: monthLabel,
   weekday: (isoDay) => weekdayName(isoDay),
@@ -86,7 +86,7 @@ export function MonthFile({ org }: { org: string }) {
       toast.show(t('manage.sign.export.failed'));
     }
   };
-  const subtitle = t('manage.sign.export.month', { month: monthLabel(month.month), groups: t('manage.sign.export.groups', { count: month.groups }) });
+  const subtitle = t('manage.sign.export.month', { month: monthLabel(month.month), groups: t('manage.sign.export.groups', { count: month.groups }) }) + ` · ${t(`manage.sign.export.${month.final ? 'final' : 'running'}`)}`;
   return (
     // Arrives with its own query, at the foot of the page: it fades in and pushes nothing.
     <Appear>

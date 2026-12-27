@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { authorLd, clip, eventLd, eventLine, guideLd, placeLd, siteLd, snippet } from './structured-data.ts';
+import { authorLd, clip, eventLd, eventLine, forHtml, guideLd, hubLd, placeLd, siteLd, snippet } from './structured-data.ts';
 
 const place = { name: 'Atomino', address: 'Zietenstraße 32', lat: 50.84, lng: 12.93, town: null };
 const event = {
@@ -101,6 +101,21 @@ test('list JSON-LD: the entries in order with their own pages, the author as a p
   assert.equal(ld.numberOfItems, 2);
   assert.deepEqual(ld.itemListElement.map((x) => [x.position, x.name, x.url]), [[1, 'Kiosk 23', '/p/p1'], [2, 'Kneipenquiz', '/e/e1']]);
   assert.deepEqual(ld.author, { '@type': 'Person', name: 'Mara Lindner', url: '/by/mara-lindner', jobTitle: 'Barkeeperin', description: 'Steht seit 2019 hinter dem Tresen.', sameAs: ['https://instagram.com/mara'] });
+});
+
+test("the server's HTML leaves out a brand's round with alcohol, and only that", () => {
+  const item = (deal: { ageMin: number | null; brand?: object | null } | null) => ({ title: 'x', deal });
+  assert.equal(forHtml(null), null);
+  assert.deepEqual(forHtml(item({ ageMin: 16, brand: {} })), item(null));
+  for (const deal of [null, { ageMin: 18, brand: null }, { ageMin: null, brand: {} }]) assert.deepEqual(forHtml(item(deal)), item(deal));
+});
+
+test('hub JSON-LD: the crumbs always, the list only with events', () => {
+  const page = { path: '/in/chemnitz/today', title: 'Heute', crumbs: [{ name: 'Chemnitz', path: '/in/chemnitz' }, { name: 'Heute', path: '/in/chemnitz/today' }] };
+  assert.deepEqual(hubLd({ ...page, events: [] })['@graph'].map((x) => x['@type']), ['BreadcrumbList']);
+  const [crumbs, list] = hubLd({ ...page, events: [{ _id: 'e1', title: 'Quiz' }] })['@graph'];
+  assert.deepEqual(crumbs.itemListElement[1], { '@type': 'ListItem', position: 2, name: 'Heute', item: '/in/chemnitz/today' });
+  assert.deepEqual(list.itemListElement, [{ '@type': 'ListItem', position: 1, name: 'Quiz', url: '/e/e1' }]);
 });
 
 test('author JSON-LD: a profile page of a person; the house is an organization', () => {

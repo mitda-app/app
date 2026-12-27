@@ -17,6 +17,8 @@
   const evCard = (i, over) => ({ cityId: 'c1', title: titles[i], startsAt: day0 + (i + 1) * D + 20 * H, endsAt: null, categories: [cats[i]], setting: 'indoor', image: i % 2 ? pic('q' + i) : null, isFree: false, priceMin: 500, priceMax: 500, ageMin: null, ageMax: null, ticketUrl: null, description: null, source: 'organizer', sourceUrl: null, status: 'draft', publishAt: null, tickets: null, review: 'pending', reviewNote: null, seriesId: null, placeId: 'p1', placeName: names[i], organizerId: 'o1', organizerName: 'Atomino', dates: [{ _id: 'x' + i, startsAt: now }], look: null, gate: null, worth: i === 0 ? { doubt: 'thin', sure: 'fairly', why: 'Nur „Party“ als Titel und kein Text: Gäste wissen nicht, was sie erwartet.', rule: null } : null, ...over });
   const req = (i) => ({ _creationTime: now - 2 * D, kind: 'join', noPlace: false, userId: null, userName: null, email: 'a@example.org', placeId: null, placeName: null, lat: 50.8, lng: 12.9, located: true, venueName: names[i], address: 'Annaberger Str. 24', contactName: 'Jonas', contact: 'a@example.org', message: null, category: 'bar', nudgedAt: null, gaps: [], match: null, worth: i === 0 ? { doubt: 'offTopic', sure: 'fairly', why: 'Klingt nach einem Laden für Zubehör, nicht nach einem Ort zum Ausgehen.', rule: null } : null });
   const dealCard = { title: 'Glühwein für zwei', description: null, validWeekdays: [4, 5], validFromTime: '18:00', validToTime: '21:00', validFromDate: null, validToDate: null, ageMin: 18, ageMax: null, titleAlcoholFree: null, cap: null, perGuest: null, rules: [], finePrint: null, tiers: [{ minGroupSize: 2, perk: 'Zwei Glühwein zum Preis von einem' }, { minGroupSize: 4, perk: 'Eine Runde Plätzchen dazu' }], placeId: 'p1', placeName: 'Atomino', organizerId: 'o1', publishAt: null, look: null };
+  // A redemption as Mein Place lists it (manage/o1/redemptions).
+  const redeemed = (i, over) => ({ _id: 'rd' + i, time: now - i * 35 * M, dealTitle: 'Runde Pfeffi aufs Haus', placeName: 'Atomino', perk: '4 Pfeffi', condition: 'bei Kauf von 4 Getränken', groupSize: 4 + (i % 3), alcoholFree: false, showUntil: 0, trial: false, dispute: null, ...over });
   const entries = [
     entry(7, { lane: 'request', kind: 'join', title: 'Weltecho', venue: null }, req(0)),
     entry(6, { lane: 'request', kind: 'join', title: 'Haus Einsiedel', venue: null }, req(4)),
@@ -26,6 +28,7 @@
     entry(9, { lane: 'review', kind: 'event', title: 'Vollmondtanz' }, evCard(9, { title: 'Vollmondtanz', image: pic('q9'), description: 'Tanzen, bis der Mond weg ist.' })),
     entry(10, { lane: 'review', kind: 'deal', title: 'Glühwein für zwei' }, dealCard),
     entry(11, { lane: 'review', kind: 'placeChange', title: 'Aaltra' }, { name: 'Aaltra', address: 'Hohe Straße 33', description: null, pendingChange: { name: 'Aaltra Bar', address: 'Hohe Straße 33' }, gaps: [], organizerId: 'o1', organizerName: 'Aaltra', look: null }),
+    entry(17, { lane: 'report', kind: 'dispute', title: 'Runde Pfeffi aufs Haus' }, { ...redeemed(3), reason: 'absent', unsure: true, groups: 12, disputes: 3 }),
     entry(12, { lane: 'review', kind: 'awareness', title: 'Subbotnik' }, { kind: 'place', title: 'Subbotnik', pending: ['awareness_team', 'quiet_room'], live: [], organizerId: 'o1' }),
     entry(13, { lane: 'request', kind: 'join', title: 'Hofcafé', venue: null }, { ...req(6), venueName: 'Hofcafé', located: false, lat: 50.83, lng: 12.92, message: 'Wir machen seit März auf und würden gern mit rein.' }),
     entry(14, { lane: 'request', kind: 'join', title: 'Alte Post', venue: null }, { ...req(7), venueName: 'Alte Post', match: { _id: 'p7', name: 'Alte Post', address: 'Annaberger Str. 24', placeId: 'p7' } }),
@@ -124,6 +127,13 @@
     'guides:adminList': { guides: [0, 1].map((i) => ({ _id: 'g' + i, title: ['Umsonst und draußen', 'Erstes Date'][i], status: i ? 'draft' : 'published', authorName: 'mitda', authorId: null, itemCount: 8, first: items.slice(0, 3), checkedAt: now - i * 50 * D, slug: 'x' + i, citySlug: 'chemnitz' })), authors: [{ _id: 'au1', name: 'mitda', house: true, guideCount: 2, image: null, bio: null }] },
     'guideIdeas:list': { ideas: [], thin: [] },
     'audience:latest': null,
+    'redemptions:forOrganizer': {
+      today: [redeemed(0, { showUntil: now + 8 * M }), redeemed(1), redeemed(2, { trial: true }), redeemed(3, { dispute: { open: true, reason: 'absent', counts: false } })].map((r) => ({ ...r, live: r.showUntil > now })),
+      earlier: [redeemed(50), redeemed(90, { dispute: { open: false, reason: 'fewer', counts: true } }), redeemed(130, { dispute: { open: false, reason: 'twice', counts: false } })],
+      counts: { today: 2, week: 11, month: 34, avgGroupSize: 5.2 }, deals: [{ dealId: 'd0', title: 'Runde Pfeffi aufs Haus', placeName: 'Atomino', organizerId: 'o1', week: 11, month: 34, guestsWeek: 57, guestsMonth: 177 }], truncated: false,
+    },
+    'redemptions:staffLive': { signs: [{ placeId: 'p1', placeName: 'Atomino', color: 'sky', word: 'Otter' }], live: [{ _id: 'rd0', code: '47', nameHint: 'Le', unsure: false, trial: false }] },
+    'recap:months': [{ month: '2026-12', groups: 34, people: 177, final: false }, { month: '2026-11', groups: 28, people: 140, final: true }],
     'redemptions:adminStats': { total: { week: 48, month: 160, guestsMonth: 402 }, organizers: [0, 1, 2].map((i) => ({ organizerId: 'o' + i, name: names[i], week: 20 - i * 4, month: 70 - i * 12 })), truncated: false },
     'ai:sourceRules': [],
     // Opened things and what they hang together with (scripts for ADMIN.md "Rework v6").

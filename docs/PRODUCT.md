@@ -31,7 +31,7 @@ Deals designed for groups, not individuals. Examples:
 - **Tiered group deals:** e.g. "4 people → free round of shots, 8 people → reserved table + pitcher". **Each venue defines its own tiers, perks and conditions freely.** We don't impose a fixed scheme, so the data model must stay flexible (see [tech/DATA_MODEL.md](tech/DATA_MODEL.md#deal)).
 - **Weak-night fillers ("Dienstags-Retter"):** venues post last-minute deals for empty weekday nights. That's our B2B pitch. Rausgegangen sells tickets to already-full events. **We fill empty tables.** Venues can measure the value (redeemed groups), which makes the sales conversation easy.
 - **Free for users, no subscription.** Venues pay later per redeemed group or for visibility (performance-based). Users never pay for deals.
-- **Redemption must be trivial for staff:** the planner shows a code on their phone, staff confirm the headcount with one tap. Only the planner needs the app.
+- **Redemption must be trivial for staff:** the planner activates the deal on their own phone in front of staff, who only look. No tap per group; a venue can say "Stimmt nicht" for 7 days (owner, 2026-12-27). Only the planner needs the app.
 
 ### P2 — Sharing: link first, WhatsApp-native as fallback
 Owner insight: many people don't want to click links or switch apps when WhatsApp polls work. But the link is what brings in registrations. So we offer both, with a clear hierarchy:
@@ -189,7 +189,7 @@ Gate for city #2 (initial guess, revise with data): consistent weekly growth for
 
 1. **Performance fee per redeemed group deal** (venue pays), with a monthly cap so small venues aren't afraid of open bills. It's free for users, always.
 2. **Paid "Dienstags-Retter" pushes:** a venue pays to push its last-minute weak-night deal to matching people nearby; at most 1–2 a night per city.
-3. **Paid venue dashboard tier:** statistics ("43 groups came via mitda"), deals planned ahead, several places and team, bringing past groups back.
+3. **Paid extras for venues (open, 2026-12-27):** the plan once sold statistics, team, several places and planning ahead, but the app, /for-places and the help promise that numbers and team stay free, and planning ahead is free already. What is paid instead waits for the owner's choice; until then no new promise and no price.
 4. **Grants and public money:** the only item that can start before the gates (Capital of Culture 2025 legacy and night-culture funds, EXIST, SAB, Prototype Fund).
 5. **Labelled sponsored placement ("Anzeige")** in the feed, a rail or the Wochenend-Drop; never inside the editorial picks.
 6. **Brand sponsors that aren't venues** (e.g. transit or taxi for Heimweg, a bank for the Erstiwoche kit, a brewery for the Kneipentour); alcohol brands only to a known age of 18+ ([tech/AGE.md](tech/AGE.md)).
@@ -264,6 +264,8 @@ Venues use mitda free now; fees come later, in Chemnitz itself. The aim is that 
 - [x] Regions (decided 2026-11-28): users, places and events come from Chemnitz **and the towns around it** (Flöha, Frankenberg, Limbach-Oberfrohna, …), more cities later. A region (`cities` row) is a city plus its towns (`towns` rows); a place's town comes from its address. Cards name the town only outside the city itself; the filter sheet can narrow to one town. The app takes the region nearest to where you are or live, remembers it, and offers a switch in Konto once there are two. Chemnitz looks exactly as before. See [tech/DATA_MODEL.md](tech/DATA_MODEL.md#regions)
 - [x] Categories v2 (decided and built 2026-11-29): food places under one kind, **Essen** (`food`: restaurants and Imbiss alike, imported from OpenStreetMap), which events can carry too (a tasting, a street-food night); **Comedy** and **Kino** (`film`) split out of Kultur. "Überrasch mich" can now open an evening with dinner. Keys: `src/i18n/de.ts` → `category`
 - [x] Free now, paid later (decided 2026-12-02, §12.1): fees start in Chemnitz a set time after release, announced 2 months ahead, opt-in per venue; listing stays free for good; founding partners get a lower price for a fixed time; a monthly "Schattenrechnung" shows the value first.
+- [x] What counts for a fee (decided 2026-12-27): no staff tap; the venue can object for 7 days, we decide, and the month is fixed on the 10th of the next one. Billing details, prices and invoices are not built until there is a company. [tech/MANAGE.md](tech/MANAGE.md#the-frozen-month-2026-12-27).
+- [ ] What the paid extras for venues are (§12 item 3)
 - [ ] Deal fee model (price per group, monthly cap) and first 5–10 partner venues
 - [ ] How long after release fees start; founding-partner discount and how long it lasts
 - [ ] Legal entity before taking money

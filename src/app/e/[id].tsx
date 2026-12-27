@@ -1,12 +1,17 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import type { LoaderFunction } from 'expo-server';
+import { useLoaderData, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { useHydrated } from '@/components/motion';
 import { t } from '@/i18n';
-import { EventDetail } from '@/screens/event';
+import { EventDetail, type EventData } from '@/screens/event';
 import { trackUse } from '@/utils/funnel';
-import { appMeta, indexLive, ogImage, pageMeta, quick } from '@/utils/seo';
-import { eventLine, snippet } from '@/utils/structured-data';
+import { appMeta, ogImage, pageMeta, quick } from '@/utils/seo';
+import { eventLine, forHtml, snippet } from '@/utils/structured-data';
+
+/** The event for the first HTML (docs/tech/SEO.md): crawlers that run no script read the page too. */
+export const loader: LoaderFunction<EventData | null> = async (_request, params) => forHtml(await quick(api.events.get, { id: String(params.id) }));
 
 /** Search and link previews, rendered on the server (docs/tech/SEO.md): the event's own title and the branded card. */
 export async function generateMetadata(request: { url: string } | undefined, params: Record<string, string | string[]>) {
@@ -19,7 +24,7 @@ export async function generateMetadata(request: { url: string } | undefined, par
     // The venue's own words when there are some (as written, not the translation).
     description: event.description ? snippet(event.description) : t('event.ogDescription', { line: eventLine(event) }),
     image: ogImage('e', id),
-    index: indexLive && !event.cancelled,
+    index: !event.cancelled,
     request,
   });
 }
@@ -30,5 +35,12 @@ export default function EventRoute() {
   useEffect(() => {
     if (src === 'story') trackUse('storyOpen');
   }, [src]);
-  return <EventDetail id={id} />;
+  // The loader's event is in the server's HTML only; opened inside the running app the live query alone is faster (as `/v/<token>`).
+  const [served] = useState(!useHydrated());
+  return served ? <Served id={id} /> : <EventDetail id={id} />;
+}
+
+/** The page as the server rendered it: it starts from the event in that HTML (`loader`). */
+function Served({ id }: { id: string }) {
+  return <EventDetail id={id} initial={useLoaderData<typeof loader>()} />;
 }

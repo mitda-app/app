@@ -57,7 +57,8 @@ file). A cinema showing keeps its row without the event. A series date still to 
 
 **Series** (`purgeSeries`): all its dates, as events above, 10 per run; then its verdicts and counts.
 
-**Deal** (`purgeDeal`): its redemptions, 500 per run; then its verdicts and counts.
+**Deal** (`purgeDeal`): its trials and unused claims, 500 per run; then its verdicts and counts. Groups that were there stay
+in the venue's numbers: the row keeps the deal's name (`dealTitle`) and loses the guest and the phone.
 
 **Place** (`purgePlace`): its events (10 per run), series and deals as above; redemptions, showings, follows, sign
 scans, page hits, corrections, the outreach row (its claim code stops working), links, place vectors, walks, page

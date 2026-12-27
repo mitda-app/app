@@ -2,7 +2,7 @@
 // out, or an address we don't know, is never a dead end: what is on instead, and the app's own ways on.
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import type { Href } from 'expo-router';
+import { Stack, type Href } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -50,11 +50,13 @@ function timesText(shows: FilmPageData['showings'], cinemas: FilmPageData['cinem
  * split (owner, 2026-12-20): Tickets for the next showing, smaller and tonal, then "Wer ist mitda?", which opens the
  * evening sheet on "Wann?" (a time is chosen there, once), and Teilen as its icon.
  * Ended or unknown: `FilmEnded`. The skeleton fades into the page (MOTION.md §3).
+ * `initial`: what the web server read for the first HTML (the route's `loader`), until the live query answers; null there is "not known".
  */
-export function FilmPage({ id }: { id: string }) {
+export function FilmPage({ id, initial }: { id: string; initial?: FilmPageData | null }) {
   // Fixed per mount so the subscription isn't recreated every render; the evening sheet asks with the same clock.
   const [now] = useState(() => queryClock());
-  const film = useQuery(api.cinema.film, { id, now });
+  const live = useQuery(api.cinema.film, { id, now });
+  const film = live === undefined ? (initial ?? undefined) : live;
   return (
     <Swap id={film === undefined ? 'loading' : film?.onNow ? 'film' : 'ended'} style={{ flex: 1 }}>
       {film === undefined ? <DetailSkeleton /> : film?.onNow ? <FilmOn film={film} now={now} /> : <FilmEnded film={film} />}
@@ -158,6 +160,8 @@ function FilmEnded({ film }: { film: FilmPageData | null }) {
   const others = instead(data?.films ?? [], film);
   return (
     <Page title={film?.title ?? t('kino.title')}>
+      {/* The route's bar has no title (a film's page has its own); this page's title is the bar's. */}
+      <Stack.Screen options={{ headerTitle: undefined }} />
       {film?.poster ? (
         <View style={{ alignItems: 'center', opacity: unfitOpacity }}>
           <FilmPoster film={film} width={filmPoster.rail} />

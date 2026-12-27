@@ -5,7 +5,7 @@ import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { optionalUser } from './lib/access';
 import { dealLeft } from './lib/live';
-import { counted, dealCap, periodStart } from './lib/redeem';
+import { dealCap, given, periodStart } from './lib/redeem';
 import { ageOf, blocked, isAdult } from './lib/social';
 import { DAY, HOUR } from './lib/time';
 
@@ -78,7 +78,7 @@ export const deals = query({
         // Read until the limit is reached, no further: the answer is the same past it, and no fixed cap hides it.
         let taken = 0;
         for await (const r of ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id).gte('day', periodStart(cap.period, night)))) {
-          if (counted(r) && ++taken >= cap.count) break;
+          if (given(r) && ++taken >= cap.count) break;
         }
         return dealLeft(cap.count, cap.count - taken);
       }),

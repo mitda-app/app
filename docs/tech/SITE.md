@@ -25,6 +25,7 @@ Most visitors never see the start page: vote links, share cards and event pages 
 | `/changelog` | `Changelog` (`changelog/index.tsx`) | What changed, version by version ("Changelog" below) | Narrow it to guests or Places |
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
 | `/lists`, `/lists/<slug>`, `/by/<slug>` | `guides.tsx` | Curated lists and their authors ([GUIDES.md](GUIDES.md#web-sitemd-seomd)) | "Abstimmung starten" with the list's entries; before launch the waitlist |
+| `/in/<where>`, `/in/<where>/<topic>` | `hub/index.web.tsx` | What is on in a region or town, for whoever searches ([SEO.md](SEO.md#hub-pages)) | "Abstimmung starten" with three entries, "App holen"; before launch the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
 | any unknown path | `Lost` (`lost.tsx`, `src/app/+not-found.tsx`) | **Error pages**: the 404 (one-way sign, "Hier geht's nicht weiter.") and, from the root `ErrorBoundary` in `_layout.tsx`, the crash page (traffic cone, retry). Need no backend; native gets a plain `ScreenMessage` | "Zur Startseite" / "Noch mal versuchen" |
 | `/hello/creator` | `Creator` (`creator.tsx`) | The video guide for creators and local pages we pay to post about mitda: process, ideas, rules (ad label, music, consent, alcohol). Linked from nowhere, not in the sitemap, `noindex`, like `/hello/testflight` | "Noch Fragen?" → mail |
@@ -44,6 +45,8 @@ Shared blocks: `src/screens/site/shell.tsx` (`SitePage`, `Band`, `SiteNav`, `Sit
 ## Before launch
 
 Decided with the owner on 2026-11-28: **until the app is in a store, the site never links into the app (not even the web app) and never shows live data.** One switch, `launched` in `src/utils/app-links.ts`: true as soon as `EXPO_PUBLIC_IOS_STORE_URL` or `EXPO_PUBLIC_ANDROID_STORE_URL` is set. The site then becomes the version described below by itself; nothing else to change. (`EXPO_PUBLIC_*` is inlined at build time, so set the variable and rebuild.)
+
+**Exception** (owner, 2026-12-27): the hub pages (`/in/…`) show live data and link to `/e`, `/p` and `/f` from day one, so search engines know them by the launch.
 
 Before launch:
 

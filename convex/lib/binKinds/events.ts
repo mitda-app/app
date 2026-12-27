@@ -7,7 +7,7 @@ import { internal } from '../../_generated/api';
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import type { BinKind } from '../bin.ts';
-import { counted } from '../redeem.ts';
+import { given } from '../redeem.ts';
 import { byId, drop, dropLinks, dropReminders, forgetFinds, gone, ROWS } from './cascade.ts';
 
 /** The real purge waits for its own mutation (convex/purge.ts `item`): the bin's job never carries a Place's whole past. */
@@ -71,7 +71,18 @@ export async function purgeSeries(ctx: MutationCtx, s: Doc<'eventSeries'>) {
 }
 
 export async function purgeDeal(ctx: MutationCtx, d: Doc<'deals'>) {
-  if (!(await drop(ctx, await ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id)).take(ROWS)))) return false;
+  // Groups that were there stay in the venue's numbers and its month (a venue must not lose, or erase, what was counted):
+  // they keep the deal's name and lose the guest. Trials and unused claims go.
+  const rows = await ctx.db
+    .query('redemptions')
+    .withIndex('by_deal_day', (q) => q.eq('dealId', d._id))
+    .filter((q) => q.eq(q.field('dealTitle'), undefined))
+    .take(ROWS);
+  for (const r of rows) {
+    if (given(r)) await ctx.db.patch(r._id, { dealTitle: (r.alcoholFree && d.titleAlcoholFree) || d.title, userId: undefined, deviceKey: undefined });
+    else await ctx.db.delete(r._id);
+  }
+  if (rows.length === ROWS) return false;
   await byId(ctx, d._id);
   await gone(ctx, 'deal', d._id, { name: d.title });
   await ctx.db.delete(d._id);
@@ -80,7 +91,7 @@ export async function purgeDeal(ctx: MutationCtx, d: Doc<'deals'>) {
 
 /** Rounds given on a brand's deal are the brand's report and count against the campaign's total: it is paused, never deleted. */
 export async function checkDeal(ctx: MutationCtx, d: Doc<'deals'>) {
-  if (d.campaignId && (await ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id)).take(2000)).some(counted)) throw new ConvexError('rounds given');
+  if (d.campaignId && (await ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', d._id)).take(2000)).some(given)) throw new ConvexError('rounds given');
 }
 
 const event: BinKind<'events'> = {

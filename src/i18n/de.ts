@@ -8,6 +8,7 @@ import { de as changes } from './changes';
 import { de as evening } from './evening';
 import { de as facts } from './facts';
 import { de as guides } from './guides';
+import { de as hub } from './hub';
 import { de as hours } from './hours';
 import { de as less } from './less';
 import { de as links } from './links';
@@ -1067,6 +1068,7 @@ export const de = {
   links,
   // Curated lists, their authors and the tip: ./guides.ts
   guides,
+  hub,
   // After the vote, the app's smart link and "Was ist mitda?" (docs/tech/CONVERSION.md).
   next: {
     resultTitle: 'Wir sagen dir, wenn’s feststeht.',

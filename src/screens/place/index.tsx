@@ -75,6 +75,8 @@ export function WhereSection({ place, onRoute }: { place: Parameters<typeof useH
   );
 }
 
+export type PlaceData = NonNullable<FunctionReturnType<typeof api.places.get>>;
+
 /** How many of a place's events show before "Alle … Termine" opens the rest. */
 const EVENTS_SHOWN = 3;
 
@@ -82,7 +84,7 @@ const EVENTS_SHOWN = 3;
  * A place's programme as rows: the date as a tile, the time, the price. A long one (a cinema's fortnight) folds like the
  * opening hours: the next few, and one row that opens the rest. Also on the Place's link page (screens/place-link).
  */
-export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<FunctionReturnType<typeof api.places.get>>['events']; onOpen?: () => void }) {
+export function PlaceEvents({ events: all, onOpen }: { events: PlaceData['events']; onOpen?: () => void }) {
   const open = useOpenDetail();
   const { age } = useAge();
   const [allEvents, setAllEvents] = useState(false);
@@ -158,12 +160,14 @@ export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<Funct
 // (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
 const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
 
-export function PlaceDetail({ id }: { id: string }) {
+/** `initial`: what the web server read for the first HTML (the route's `loader`), until the live query answers; null there is "not known". */
+export function PlaceDetail({ id, initial }: { id: string; initial?: PlaceData | null }) {
   const router = useRouter();
   const startGather = useGatherStart();
   // Fixed per mount so the subscription isn't recreated every render.
   const [now] = useState(() => queryClock());
-  const place = useQuery(api.places.get, { id, now });
+  const live = useQuery(api.places.get, { id, now });
+  const place = live === undefined ? (initial ?? undefined) : live;
   const claim = useQuery(api.requests.claimState, { placeId: id });
   // Asked with the page, not a round trip after it: `LinkRail` and `FollowButton` share these subscriptions and have
   // their answer on their first render.

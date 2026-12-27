@@ -40,14 +40,14 @@ export const tabTitle = (title?: string) => (!title || /^mitda( · |$)| · mitda
 /** An app page (feed, map, settings, a sheet …): its title, and kept out of the index, as it is the same for nobody. */
 export const appMeta = (title: string): Metadata => ({ title: tabTitle(title), robots: 'noindex' });
 
-/** Event and place pages go into the index once the app is out (docs/tech/SITE.md "Before launch"); previews work before. */
+/** The curated lists, their authors and a Place's link page go into the index once the app is out (docs/tech/SEO.md "What is indexed"); previews work before. */
 export const indexLive = launched;
 
-/** One query from the server for a preview. Null on any failure or after 1.5 s: the page must not wait for it. */
-export async function quick<Q extends FunctionReference<'query'>>(query: Q, args: Q['_args']): Promise<FunctionReturnType<Q> | null> {
+/** One query from the server for a preview. Null on any failure or after `wait` ms: the page must not wait for it. */
+export async function quick<Q extends FunctionReference<'query'>>(query: Q, args: Q['_args'], wait = 1500): Promise<FunctionReturnType<Q> | null> {
   try {
     const result = new ConvexHttpClient(process.env.EXPO_PUBLIC_CONVEX_URL!).query(query, args);
-    return await Promise.race([result, new Promise<null>((done) => setTimeout(done, 1500, null))]);
+    return await Promise.race([result, new Promise<null>((done) => setTimeout(done, wait, null))]);
   } catch {
     return null;
   }

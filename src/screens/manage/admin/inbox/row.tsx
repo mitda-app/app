@@ -18,6 +18,7 @@ const ICON: Record<Entry['kind'], keyof typeof icons> = {
   page: 'link',
   gathering: 'mail',
   giveaway: 'tickets',
+  dispute: 'group',
   thread: 'crew',
   join: 'store',
   claim: 'store',
@@ -79,6 +80,8 @@ function detail(e: Entry, list = false): Line {
       return t('manage.awareness.claimed', { list: e.card.pending.map((k) => t(`awareness.signal.${k}.label`)).join(', ') });
     case 'report':
       return t(`report.${e.card.kind === 'round' ? 'round' : 'reason'}.${e.card.reason}`, { defaultValue: e.card.reason });
+    case 'dispute':
+      return dots(t(`manage.shell.redemptions.dispute.reason.${e.card.reason}`), t('manage.shell.redemptions.group', { count: e.card.groupSize }));
     case 'thread':
       return e.card.preview;
     case 'mail':

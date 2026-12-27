@@ -4,7 +4,7 @@ import { monthOf, weekdayOf } from './recap.ts';
 import { wallClock } from './time.ts';
 
 /** One activated redemption as the export shows it. `at`: when staff saw it activated; `day`: the night it counts for. */
-export type ExportRow = { at: number; day: string; place: string; deal: string | null; tier: string | null; groupSize: number; perk: string; trial: boolean };
+export type ExportRow = { at: number; day: string; place: string; deal: string | null; tier: string | null; groupSize: number; perk: string; trial: boolean; /** The Place objected and we did not overrule it (lib/redeem.ts `struck`). */ struck: boolean };
 
 /** The months that have counted groups, newest first. */
 export function monthsOf(rows: readonly { day: string; groupSize: number }[]) {
@@ -28,7 +28,8 @@ export type ExportLabels = {
   people: string;
   weeknights: string;
   trials: string;
-  columns: { date: string; time: string; night: string; site: string; deal: string; tier: string; groupSize: string; perk: string; trial: string };
+  struck: string;
+  columns: { date: string; time: string; night: string; site: string; deal: string; tier: string; groupSize: string; perk: string; trial: string; struck: string };
   yes: string;
   deletedDeal: string;
   /** "Dezember 2026" for '2026-12'. */
@@ -43,22 +44,24 @@ const two = (n: number) => String(n).padStart(2, '0');
 
 /**
  * The month as a table: a header block (the Place, the month, the totals) and a row per redemption, oldest first.
- * The totals are the recap's (lib/recap.ts `summarize`): trial runs by the venue's own team are listed, marked, and left out.
+ * The totals are the recap's (lib/recap.ts `summarize`): trial runs by the venue's own team
+ * and groups it objected to are listed, marked, and left out.
  * `several`: the venue has more than one Place, so each row names its own.
  */
 export function exportTable(data: { venue: string; month: string; timezone: string; several: boolean; rows: readonly ExportRow[] }, l: ExportLabels) {
   const rows = [...data.rows].sort((a, b) => a.at - b.at);
-  const real = rows.filter((r) => !r.trial);
+  const real = rows.filter((r) => !r.trial && !r.struck);
   const head: [string, string][] = [
     [l.place, data.venue],
     [l.month, l.monthName(data.month)],
     [l.groups, String(real.length)],
     [l.people, String(real.reduce((n, r) => n + r.groupSize, 0))],
     [l.weeknights, String(real.filter((r) => weekdayOf(r.day) <= 4).length)],
-    [l.trials, String(rows.length - real.length)],
+    [l.trials, String(rows.filter((r) => r.trial).length)],
+    [l.struck, String(rows.filter((r) => r.struck && !r.trial).length)],
   ];
   const c = l.columns;
-  const columns = [c.date, c.time, c.night, ...(data.several ? [c.site] : []), c.deal, c.tier, c.groupSize, c.perk, c.trial];
+  const columns = [c.date, c.time, c.night, ...(data.several ? [c.site] : []), c.deal, c.tier, c.groupSize, c.perk, c.trial, c.struck];
   const body = rows.map((r) => {
     const w = wallClock(r.at, data.timezone);
     return [
@@ -71,6 +74,7 @@ export function exportTable(data: { venue: string; month: string; timezone: stri
       String(r.groupSize),
       r.perk,
       r.trial ? l.yes : '',
+      r.struck ? l.yes : '',
     ];
   });
   // The list separator of the reader's spreadsheet: a semicolon on a German system (the comma is its decimal mark), a comma on an English one.

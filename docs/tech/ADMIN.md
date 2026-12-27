@@ -24,7 +24,7 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 
 | Lane | What | Decision |
 |---|---|---|
-| `report` | Open "Stimmt was nicht?" reports | Erledigt |
+| `report` | Open "Stimmt was nicht?" reports, and groups a Place says were not there (kind `dispute`, [MANAGE.md](MANAGE.md#objections-stimmt-nicht-2026-12-27)) | Erledigt |
 | `message` | A conversation where the venue wrote last. Not a lane of the app's inbox since 2026-12-02: these wait on the desk "Gespräche" (its row carries the count); the server still returns them for older builds | Answer |
 | `request` | Join and claim requests | Annehmen (join: pin + publish in the same card; an organizer without a Place: neither, [MANAGE.md](MANAGE.md#organizer-without-a-place)) / Ablehnen |
 | `review` | Events, deals, series of venues at trust level *Neu*; name/address changes; awareness claims | Freigeben / Anpassen & freigeben / Zurückgeben |

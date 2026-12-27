@@ -2,6 +2,8 @@ import type { MiddlewareFunction, MiddlewareSettings } from 'expo-server';
 
 import { api } from '@convex/_generated/api';
 import { HOUR } from '@convex/lib/time';
+import { DEFAULT_CITY } from '@/hooks/use-city';
+import { hubEntries } from '@/screens/site/hub/load';
 import { queryClock } from '@/utils/clock';
 import { indexLive, quick, siteUrl } from '@/utils/seo';
 import { liveEntries, robotsTxt, sitemapXml, STATIC_PATHS } from '@/utils/sitemap';
@@ -12,10 +14,10 @@ export const unstable_settings: MiddlewareSettings = { matcher: { methods: ['GET
 // Renamed 2026-11-28: links already out there (mails, posters, chats) keep working.
 const MOVED: Record<string, string> = { '/fuer-laeden': '/for-places', '/ueber': '/about' };
 
-/** sitemap.xml: the site pages, and once the app is out every published event and place, the curated lists and their authors (docs/tech/SEO.md). */
+/** sitemap.xml: the site pages, the hub pages that have something to show, every published event and place, and once the app is out the curated lists and their authors (docs/tech/SEO.md). */
 async function sitemap(origin: string) {
-  const live = indexLive ? await quick(api.seo.sitemap, { now: queryClock(Date.now(), HOUR) }) : null;
-  const entries: { path: string; at?: number }[] = [...STATIC_PATHS.map((path) => ({ path })), ...(live ? liveEntries(live) : [])];
+  const [live, hubs] = await Promise.all([quick(api.seo.sitemap, { now: queryClock(Date.now(), HOUR) }), hubEntries(DEFAULT_CITY)]);
+  const entries: { path: string; at?: number }[] = [...STATIC_PATHS.map((path) => ({ path })), ...hubs, ...(live ? liveEntries(indexLive ? live : { places: live.places, events: live.events }) : [])];
   return new Response(sitemapXml(origin, entries), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 

@@ -34,7 +34,7 @@ import { Media, ProofSticker, type Credit, type Kind } from '@/components/media'
 import type { Crop } from '@/utils/photo-fit';
 import { DetailState, OfflineMessage, useOffline } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
-import { slide, Swap } from '@/components/motion';
+import { slide, Swap, useHydrated } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -123,7 +123,9 @@ export function DetailPage({
   const focused = useIsFocused();
   const pane = useContext(DetailPane);
   const { width: windowWidth, height: screen } = useWindowDimensions();
-  const width = pane ?? windowWidth;
+  // After hydration: the server knows no window, and hydration never corrects a style that differs from its HTML.
+  const hydrated = useHydrated();
+  const width = pane ?? (hydrated ? windowWidth : 0);
   // Web, wider than the column: the picture is a rounded block of the column, inset like the cards below it.
   const wide = os === 'web' && width > MaxContentWidth;
   const [banner, setBanner] = useState(0);
@@ -239,7 +241,7 @@ export function DetailPage({
                   style={[
                     { overflow: 'hidden' },
                     // A short or wide window keeps the title on the first screen: the picture is cropped around its middle.
-                    os === 'ios' ? null : { maxHeight: screen * detailHeroMax, justifyContent: 'center' },
+                    os === 'ios' ? null : { maxHeight: os === 'web' ? (`${detailHeroMax * 100}vh` as `${number}%`) : screen * detailHeroMax, justifyContent: 'center' },
                     wide ? { marginTop: space.lg, marginHorizontal: space.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl } : null,
                   ]}
                   onLayout={(e) => {

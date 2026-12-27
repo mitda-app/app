@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activated, blockedUntil, blockFrom, checkId, dealCap, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
+import { activated, blockedUntil, blockFrom, canDispute, checkId, counted, dealCap, DISPUTE_MS, given, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
 
 const tiers = [
   { minGroupSize: 8, perk: 'Flasche Sekt', perkAlcoholFree: 'Pitcher Limo' },
@@ -141,4 +141,17 @@ test('blockedUntil: N nights from the activation, per deal or the whole place; t
   assert.equal(blockedUntil([row], { days: 0, scope: 'place' }, 'a', '2026-12-01'), null);
   assert.equal(blockedUntil([{ ...row, trial: true }], block, 'a', '2026-12-02'), null);
   assert.equal(blockedUntil([{ dealId: 'a', day: '2026-12-01', claimedUntil: 9 }], block, 'a', '2026-12-02'), null);
+});
+
+test('an objection takes a group out of the count until we overrule it, and only for a week', () => {
+  const row = { _creationTime: 0, activatedAt: 1000, claimedUntil: 2000 };
+  const open = { ...row, dispute: { reason: 'absent' as const, at: 1500, open: true as const } };
+  const answered = (counts: boolean) => ({ ...row, dispute: { reason: 'absent' as const, at: 1500, counts } });
+  assert.deepEqual([row, open, answered(false), answered(true), { ...row, trial: true as const }].map(counted), [true, false, false, true, false]);
+  assert.equal(given(open), true); // the round went out all the same
+  assert.equal(canDispute(row, 999 + DISPUTE_MS), true);
+  assert.equal(canDispute(row, 1000 + DISPUTE_MS), false);
+  assert.equal(canDispute(open, 2000), true); // taken back while it waits
+  assert.equal(canDispute(answered(true), 2000), false);
+  assert.equal(canDispute({ ...row, trial: true }, 2000), false);
 });

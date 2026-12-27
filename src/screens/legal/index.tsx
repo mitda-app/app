@@ -147,7 +147,7 @@ const AI: Record<'de' | 'en', Block[]> = {
     {
       heading: 'Was sie macht',
       body: [
-        '• Sie liest öffentliche Seiten von Places und Veranstaltern und findet dort Events, mit Zeit, Preis und Altersgrenze.\n• Sie fasst zusammen, worum es bei einem Event geht.\n• Sie übersetzt Beschreibungen, damit auch Leute ohne Deutsch mitkommen.\n• Sie sagt uns, wenn etwas doppelt oder unstimmig aussieht.\n• Sie erkennt, welche Places sich ähneln, damit du neue findest, die zu dir passen.\n• Sie hilft Places beim Schreiben, zum Beispiel mit einem Entwurf für die Beschreibung.\n• Sie weist uns auf öffentliche Texte und Bilder hin, die wir prüfen sollten.',
+        '• Sie liest öffentliche Seiten von Places und Veranstaltern und findet dort Events, mit Zeit, Preis und Altersgrenze.\n• Sie ergänzt, was bei einem Place noch fehlt, von seiner Website, und sucht aus öffentlichen Fotos ein passendes aus.\n• Sie fasst zusammen, worum es bei einem Event geht.\n• Sie übersetzt Beschreibungen, damit auch Leute ohne Deutsch mitkommen.\n• Sie sagt uns, wenn etwas doppelt oder unstimmig aussieht.\n• Sie erkennt, welche Places sich ähneln, damit du neue findest, die zu dir passen.\n• Sie hilft Places beim Schreiben, zum Beispiel mit einem Entwurf für die Beschreibung.\n• Sie weist uns auf öffentliche Texte und Bilder hin, die wir prüfen sollten.',
       ],
     },
     {
@@ -157,8 +157,9 @@ const AI: Record<'de' | 'en', Block[]> = {
     {
       heading: 'Was Menschen entscheiden',
       body: [
-        'KI schlägt vor, wir entscheiden. Ob eine Einladung in Entdecken erscheint, ob ein Inhalt verschwindet oder ein Konto gesperrt wird, entscheidet nie eine KI. Auch die Zusammenfassung eines gefundenen Events zeigen wir erst, wenn jemand von uns sie angesehen hat.',
-        'Zwei Dinge gehen ohne diesen Blick live: Übersetzungen und vollständige Events aus Quellen, die sich bewährt haben. Hat die KI bei so einem Event Zweifel, wartet es auf uns.',
+        'Ob eine Einladung in Entdecken erscheint, ob ein Inhalt verschwindet oder ein Konto gesperrt wird, entscheidet nie eine KI. Auch die Zusammenfassung eines gefundenen Events zeigen wir erst, wenn jemand von uns sie angesehen hat.',
+        'Anderes geht live, ohne dass jemand von uns vorher draufschaut:',
+        '• Übersetzungen.\n• Vollständige Events aus Quellen, die sich bewährt haben, und kleine Änderungen daran. Neue Events prüft die KI vorher. Hat sie Zweifel, wartet das Event auf uns. Fällt diese Prüfung aus, geht es auch ohne sie live. Absagen und deutlich verschobene Anfangszeiten sehen wir uns immer erst an.\n• Weitere Termine eines Events, das schon live ist, und Angaben, die bei einem Event noch fehlen, zum Beispiel Preis, Altersgrenze, Ticketlink oder Bild.\n• Angaben von der Website eines Place, zum Beispiel Öffnungszeiten, Preisniveau, Altersgrenze, Telefonnummer, Adresse oder Link zum Reservieren. Sie füllen nur Lücken. Was der Place oder wir eingetragen haben, bleibt.\n• Eine Beschreibung und ein Foto für Places, die noch keine haben. Die Beschreibung schreibt die KI nur, wenn der Place seine Seite bei mitda nicht selbst betreut.',
       ],
     },
     {
@@ -188,7 +189,7 @@ const AI: Record<'de' | 'en', Block[]> = {
     {
       heading: 'What it does',
       body: [
-        '• It reads public pages of places and organizers and finds events there, with time, price and age limit.\n• It sums up what an event is about.\n• It translates descriptions, so people without German can join in.\n• It tells us when something looks like a duplicate or doesn’t add up.\n• It sees which places are alike, so you find new ones that suit you.\n• It helps places with writing, for example with a draft for their description.\n• It points us to public texts and pictures we should check.',
+        '• It reads public pages of places and organizers and finds events there, with time, price and age limit.\n• It fills in what a place’s page still lacks from the place’s website, and picks a fitting photo from public ones.\n• It sums up what an event is about.\n• It translates descriptions, so people without German can join in.\n• It tells us when something looks like a duplicate or doesn’t add up.\n• It sees which places are alike, so you find new ones that suit you.\n• It helps places with writing, for example with a draft for their description.\n• It points us to public texts and pictures we should check.',
       ],
     },
     {
@@ -198,8 +199,9 @@ const AI: Record<'de' | 'en', Block[]> = {
     {
       heading: 'What people decide',
       body: [
-        'AI suggests, we decide. Whether an invitation shows in Discover, whether something is taken down or an account is blocked is never up to an AI. We also show the summary of an event we found only after one of us has looked at it.',
-        'Two things go live without that look: translations, and complete events from sources that have proven reliable. If the AI has doubts about such an event, it waits for us.',
+        'Whether an invitation shows in Discover, whether something is taken down or an account is blocked is never up to an AI. We also show the summary of an event we found only after one of us has looked at it.',
+        'Other things go live without one of us looking first:',
+        '• Translations.\n• Complete events from sources that have proven reliable, and small changes to them. The AI checks new events first. If it has doubts, the event waits for us. If that check is down, the event goes live without it. We always look at cancellations and clearly moved start times first.\n• Further dates of an event that is already live, and details an event still lacks, such as price, age limit, ticket link or picture.\n• Details from a place’s website, such as opening hours, price level, age limit, phone number, address or booking link. They only fill gaps. What the place or we entered stays.\n• A description and a photo for places that have none yet. The AI only writes the description if the place doesn’t run its own page on mitda.',
       ],
     },
     {

@@ -9,6 +9,7 @@ import { dealOut, eventOut, hideItem, pendingChanges, pendingQueue, placeChangeO
 import { awarenessQueue } from './awareness';
 import { giveawayOut, waitingGiveaways } from './giveaways';
 import { judgedOf } from './judge';
+import { openDisputes } from './redemptions';
 import { openReports, reportOut } from './reports';
 import { audit, demote, requireAdmin } from './lib/access';
 import { cached } from './lib/cache';
@@ -39,15 +40,16 @@ export const list = query({
   // `pages`: also the link pages to look at (kind 'page', since 1.50). Older builds have no card for them and send nothing.
   // `gatherings`: also people's invitations that ask to be shown in the app (kind 'gathering', since 1.51); as `pages`.
   // `giveaways`: also a new venue's giveaway that waits for our yes (kind 'giveaway', since 1.109); as `pages`.
+  // `disputes`: also the groups a venue says were not there (kind 'dispute', since 1.128); as `pages`.
   // `dates`: the dates of one found event (convex/lib/dates.ts) as one entry, its first date, every date on its card
   // (since 1.79). Older builds get one entry per date, each with only its own date.
   // `flags`: also what the model flagged on a Place's live texts and pictures (kind 'moderation', since 1.94); as `pages`.
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()), flags: v.optional(v.boolean()), giveaways: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates, flags: withFlags, giveaways: withGiveaways }) => {
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()), flags: v.optional(v.boolean()), giveaways: v.optional(v.boolean()), disputes: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates, flags: withFlags, giveaways: withGiveaways, disputes: withDisputes }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
-    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings, flags, giveaways] = await Promise.all([
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings, flags, giveaways, disputes] = await Promise.all([
       pendingQueue(ctx, N),
       pendingChanges(ctx, N),
       awarenessQueue(ctx),
@@ -94,6 +96,7 @@ export const list = query({
         : [],
       withFlags ? flagged(ctx, now) : [],
       withGiveaways ? waitingGiveaways(ctx, N) : [],
+      withDisputes ? openDisputes(ctx, N) : [],
     ]);
 
     // A flagged text on the card where its thing waits anyway; one that is live is a card of its own, not also "look".
@@ -152,6 +155,10 @@ export const list = query({
           const card = await reportOut(ctx, r);
           return entry('report', 'report', r._id, { waitingSince: r._creationTime, title: card.title ?? 'Meldung', venue: await venue(card.organizerId), card });
         }),
+      ),
+      // report: a group the venue says was not there (redemptions.dispute)
+      Promise.all(
+        disputes.map(async ({ r, card }) => entry('report', 'dispute', r._id, { waitingSince: r.dispute!.at, title: card.dealTitle ?? card.perk, venue: await venue(r.organizerId), card })),
       ),
       // message: the venue wrote last; waiting since its first message we have not read
       Promise.all(

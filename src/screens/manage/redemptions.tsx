@@ -1,22 +1,27 @@
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { DISPUTE_MS, DISPUTE_REASONS, type DisputeReason } from '@convex/lib/redeem';
 import { TICK_MS, tickSlot } from '@convex/lib/sign';
 import { MIN } from '@convex/lib/time';
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { ListRow, Section } from '@/components/form';
+import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Appear, Pop, Swap } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
+import { RouteSheet } from '@/components/route-sheet';
 import { Message } from '@/components/screen-state';
+import { Sheet } from '@/components/sheet';
 import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { colors, control, radius, signColors, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
@@ -94,6 +99,40 @@ export function Signs({ signs }: { signs: Live['signs'] }) {
   );
 }
 
+type Row = Data['earlier'][number];
+
+/**
+ * "Stimmt nicht" (docs/tech/MANAGE.md "Objections"): the group was not there, was smaller or is in the list twice. It
+ * stops counting at once; while we have not answered, the same sheet takes it back.
+ */
+function DisputeSheet({ row, onClose }: { row: Row; onClose: () => void }) {
+  const send = useMutation(api.redemptions.dispute);
+  const { busy, error, run } = useRun();
+  const [reason, setReason] = useState<DisputeReason | undefined>(row.dispute?.reason);
+  const x = (key: string) => t(`manage.shell.redemptions.dispute.${key}`);
+  const submit = (next: DisputeReason | null) => async () => {
+    if (await run(() => send({ redemptionId: row._id, reason: next }), x(next ? 'sent' : 'undone'))) onClose();
+  };
+  return (
+    <RouteSheet onClose={onClose}>
+      <Sheet
+        title={x('title')}
+        body={x('body')}
+        status={{ text: error, error: true }}
+        actions={
+          <>
+            <Button label={x('send')} busy={busy} disabled={!reason || reason === row.dispute?.reason} onPress={submit(reason ?? null)} />
+            {row.dispute ? <Button variant="plain" label={x('undo')} disabled={busy} onPress={submit(null)} /> : null}
+          </>
+        }>
+        <Section footer={`${row.perk} · ${t('manage.shell.redemptions.group', { count: row.groupSize })}`}>
+          <ChoiceChips single options={DISPUTE_REASONS.map((r) => ({ value: r, label: x(`reason.${r}`) }))} value={reason ? [reason] : []} onChange={([next]) => setReason(next)} />
+        </Section>
+      </Sheet>
+    </RouteSheet>
+  );
+}
+
 /** How redemption works, for whoever stands behind the bar. */
 export function HowItWorks() {
   return (
@@ -107,8 +146,10 @@ export function HowItWorks() {
 /**
  * Today's redemptions, newest first; the ones a guest is showing right now are marked. `limit` cuts the list on "Heute".
  * A redemption that comes in while the list is open pops (with a haptic): a guest is at the bar right now.
+ * A tap on one is "Stimmt nicht", for a week. `day`: nights before today, each row says its weekday.
  */
-export function RedemptionList({ rows, clock, live, limit }: { rows: Data['today']; clock: number; live?: Live['live']; limit?: number }) {
+export function RedemptionList({ rows, clock, live, limit, day }: { rows: Row[]; clock: number; live?: Live['live']; limit?: number; day?: boolean }) {
+  const [asking, setAsking] = useState<Row | null>(null);
   // What was there when the list opened arrives as a list (its place then decides the stagger); only what comes after is news.
   const [initial] = useState(() => new Map<string, number>(rows.map((r, i) => [r._id, i])));
   // A busy night is a long list: the first rows are mounted, the rest on demand.
@@ -121,6 +162,7 @@ export function RedemptionList({ rows, clock, live, limit }: { rows: Data['today
   return (
     // The first redemption of the day brings the list: it fades in, what is below glides.
     <Appear>
+      {asking ? <DisputeSheet row={asking} onClose={() => setAsking(null)} /> : null}
       <Section>
         {shown.map((r, i) => {
           const code = r.showUntil > clock ? live?.find((x) => x._id === r._id) : undefined;
@@ -128,10 +170,13 @@ export function RedemptionList({ rows, clock, live, limit }: { rows: Data['today
           const row = (
             <StubRow
               time={r.time}
+              day={day}
+              onPress={!r.trial && (!r.dispute || r.dispute.open) && clock - r.time < DISPUTE_MS ? () => setAsking(r) : undefined}
               marked={r.showUntil > clock}
               title={r.perk}
               subtitle={[
                 r.trial ? t('manage.shell.redemptions.trial') : null,
+                r.dispute ? t(`manage.shell.redemptions.dispute.${r.dispute.open ? 'open' : r.dispute.counts ? 'counts' : 'struck'}`) : null,
                 code?.unsure ? t('manage.shell.redemptions.unsure') : null,
                 r.dealTitle ?? t('manage.shell.redemptions.deletedDeal'),
                 r.condition,
@@ -229,6 +274,11 @@ export function ManageRedemptions({ org }: { org: string }) {
         )}
         <HowItWorks />
       </Block>
+      {data.earlier.length > 0 ? (
+        <Block title={t('manage.shell.redemptions.earlier')} hint={t('manage.shell.redemptions.dispute.hint')}>
+          <RedemptionList rows={data.earlier} clock={clock} day />
+        </Block>
+      ) : null}
       {data.deals.length > 0 ? (
         <Block title={t('manage.shell.redemptions.perDeal')}>
           <Section>

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { useHydrated } from '@/components/motion';
 import { Touchable } from '@/components/touchable';
 import { HelloWordmark } from '@/components/waving-wordmark';
 import { colors, MaxContentWidth, space } from '@/constants/theme';
@@ -40,6 +41,8 @@ export function useLinkFrame() {
 export function LinkTop({ onLayout }: { onLayout?: (height: number) => void }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  // After hydration: the server knows no window, and React throws its HTML away when the first client render differs.
+  const wide = useHydrated() && width > MaxContentWidth;
   return (
     <View
       role="banner"
@@ -50,7 +53,7 @@ export function LinkTop({ onLayout }: { onLayout?: (height: number) => void }) {
           <HelloWordmark />
         </Touchable>
         <View style={{ flex: 1 }} />
-        {width > MaxContentWidth ? <Button variant="plain" tone="secondaryLabel" accessibilityRole="link" label={t('common.toFeed')} href="/" /> : null}
+        {wide ? <Button variant="plain" tone="secondaryLabel" accessibilityRole="link" label={t('common.toFeed')} href="/" /> : null}
         <Button
           accessibilityRole="link"
           label={t(launched ? 'site.nav.app' : 'get.soonCta')}

@@ -203,7 +203,7 @@ Owner, 2026-12-27: what people send us themselves gets the model's word before a
 
 ## Adding a task
 
-0. Does "KI bei mitda" (`/legal/ai`, `AI` in `src/screens/legal/index.tsx`) still hold? It says publicly what the model does and what it never gets.
+0. Does "KI bei mitda" (`/legal/ai`, `AI` in `src/screens/legal/index.tsx`) still hold? It says publicly what the model does, what it never gets and **what goes live before a person looked**: a new path of that kind changes the list there, in both languages, in the same change.
 1. A line in `ROUTES` with model, effort and room. Its switch and its bill follow from that; its place, icon and words on the page are `GROUPS` and `TASK_ICON` in `admin/ai/model.ts` and `tasks` in `src/i18n/manage/ai.ts` (`model.test.ts` says what is missing). A topic that was only judged so far leaves `JUDGED`.
 2. Ask through `ask(ctx, task, system, input, schema, { sourceId, placeId, eventId, ok })`. With pictures: `claude(…, { meter: metered(ctx) })`. It sends something of guests, or anything the privacy text does not name: change the text first ([LEGAL.md](LEGAL.md#open-before-launch)) and put the task in `OPT_IN`. Nobody waits for it: make the action with `patient` and hand its `job` (or `job.meter`) to the ask; let `isLater(e)` through every `catch` around it, and decide the row in [Batches](#batches).
 3. Catch it: `isPaused(e)` is not a failure. Someone waiting hears `ai cap` / `ai off` (`manage.error` has the words); a job tries again at `nextDay()`.

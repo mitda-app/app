@@ -48,6 +48,7 @@ import { FlaggedText, GatheringCard, ModerationCard } from './flagged';
 import { Blocks, CategoryCard, FoundEvent, RepairCard } from './judged';
 import { WorthNote } from './verdict';
 import { BeforeAfter, category, Cells, Decide, Quote, stack, STILL, useKeys, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
+import { DisputeCard } from './dispute';
 import { GiveawayCard } from './giveaway';
 import { doubtOf, isFound, originOf, waited } from './logic';
 import { aboutOf, EntryThumb } from './row';
@@ -929,6 +930,9 @@ export function InboxCard(props: Props & { clock: number }) {
       break;
     case 'giveaway':
       body = <GiveawayCard {...p} entry={entry} clock={clock} />;
+      break;
+    case 'dispute':
+      body = <DisputeCard {...p} entry={entry} />;
       break;
     case 'placeChange':
       body = <Review {...p} entry={entry} />;

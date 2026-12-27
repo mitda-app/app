@@ -9,6 +9,7 @@ import type { Strings } from './de';
 import { en as evening } from './evening';
 import { en as facts } from './facts';
 import { en as guides } from './guides';
+import { en as hub } from './hub';
 import { en as hours } from './hours';
 import { en as less } from './less';
 import { en as links } from './links';
@@ -968,6 +969,7 @@ export const en: Strings = {
   // "Presse & Posts": ./links.ts
   links,
   guides,
+  hub,
   next: {
     resultTitle: 'We’ll tell you when it’s settled.',
     resultBody: 'One email once it’s decided. Nothing else.',

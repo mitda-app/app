@@ -2,22 +2,25 @@
 // page, and the founding partners on /for-places. No price anywhere: nothing here knows one.
 import { v } from 'convex/values';
 
-import { query, type QueryCtx } from './_generated/server';
-import type { Id } from './_generated/dataModel';
+import { internal } from './_generated/api';
+import { internalMutation, query, type QueryCtx } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
 import { requireRole } from './lib/access';
 import { cityBySlug } from './lib/city';
 import { env } from './lib/env';
 import { imageFor } from './lib/images';
-import { DEMAND_MIN_PLANS, foundingNumber, PROOF_MIN_PARTNERS, summarize } from './lib/recap';
+import { claimKey, clearClaim } from './lib/inbox';
+import { DEMAND_MIN_PLANS, dueMonths, foundingNumber, monthOf, PROOF_MIN_PARTNERS, summarize } from './lib/recap';
 import { monthsOf, type ExportRow } from './lib/recapCsv';
 import { MAX_VOTE_ROWS } from './lib/plan';
-import { activated, counted } from './lib/redeem';
-import { DAY, fromWallClock, nightOf } from './lib/time';
+import { activated, counted, struck } from './lib/redeem';
+import { CITY_TZ, DAY, fromWallClock, nightOf } from './lib/time';
 
 // shortcut: counted on read like redemptions.forOrganizer; move to a daily rollup when a venue nears these bounds.
 const SCAN = 5000;
 const ORGS = 1000;
 const FOLLOWS = 5000;
+const MONTHS = 24; // fixed months read for the picker, which shows twelve
 const VOTE_PLANS = 200; // shortcut: voters are counted over the city's newest 200 plans of the week; a rollup past that
 
 const announcedAt = () => (env.FEES_ANNOUNCED_AT ? Number(env.FEES_ANNOUNCED_AT) : null);
@@ -97,50 +100,108 @@ export const forOrganizer = query({
 
 /**
  * "Monat als Datei": the months this venue has counted groups in, newest first. Staff may read it, like the counts.
- * shortcut: counted on read over the venue's last SCAN redemptions; a venue past that needs the daily rollup first.
+ * `final`: the month is fixed and its numbers no longer change.
+ * shortcut: the running months are counted on read over the venue's last SCAN redemptions.
  */
 export const months = query({
   args: { organizerId: v.id('organizers') },
   handler: async (ctx, { organizerId }) => {
     await requireRole(ctx, organizerId, 'staff');
     const raw = await ctx.db.query('redemptions').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).order('desc').take(SCAN);
-    return monthsOf(raw.filter(counted));
+    const fixed = await ctx.db.query('statements').withIndex('by_organizer_month', (q) => q.eq('organizerId', organizerId)).order('desc').take(MONTHS);
+    const closed = new Set(fixed.map((s) => s.month));
+    return [
+      ...monthsOf(raw.filter((r) => counted(r) && !closed.has(monthOf(r.day)))).map((m) => ({ ...m, final: false })),
+      ...fixed.filter((s) => s.groups > 0).map((s) => ({ month: s.month, groups: s.groups, people: s.people, final: true })),
+    ].sort((a, b) => (a.month < b.month ? 1 : -1));
+  },
+});
+
+/** Every activated redemption of the venue in `month`, as the file and the fixed month hold it. Nothing about a guest. */
+async function monthOfVenue(ctx: QueryCtx, organizer: Doc<'organizers'>, timezone: string, month: string) {
+  const [y, m] = month.split('-').map(Number);
+  // A night belongs to the day it began on, and a claim can sit a while before it is activated: a day of slack on both ends.
+  const from = fromWallClock(y, m, 1, 0, timezone) - DAY;
+  const to = fromWallClock(y, m + 1, 1, 0, timezone) + DAY;
+  const raw = await ctx.db
+    .query('redemptions')
+    .withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id).gt('_creationTime', from).lt('_creationTime', to))
+    .take(SCAN);
+  const mine = raw.filter((r) => activated(r) && monthOf(r.day) === month);
+  const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id)).collect();
+  const placeName = new Map(places.map((p) => [p._id as string, p.name]));
+  const deals = new Map(await Promise.all([...new Set(mine.map((r) => r.dealId))].map(async (id) => [id as string, (await ctx.db.get(id))?.title ?? null] as const)));
+  const rows: ExportRow[] = mine.map((r) => ({
+    at: r.activatedAt ?? r._creationTime,
+    day: r.day,
+    place: placeName.get(r.placeId) ?? '',
+    deal: deals.get(r.dealId) ?? r.dealTitle ?? null,
+    tier: r.condition ?? null,
+    groupSize: r.groupSize,
+    perk: r.perk,
+    trial: r.trial === true,
+    struck: struck(r),
+  }));
+  return { mine, several: places.length > 1, rows, truncated: raw.length === SCAN };
+}
+
+/**
+ * Daily (convex/crons.ts): fixes the months that are over (lib/recap.ts `dueMonths`), one venue per run so that one that
+ * fails holds up no other; it is tried again the next day.
+ */
+export const freezeDue = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    for (const o of await ctx.db.query('organizers').take(ORGS)) {
+      const timezone = (await ctx.db.get(o.cityId))?.timezone ?? CITY_TZ;
+      for (const month of dueMonths(nightOf(now, timezone))) {
+        if (month < monthOf(nightOf(o._creationTime, timezone))) continue;
+        const done = await ctx.db.query('statements').withIndex('by_organizer_month', (q) => q.eq('organizerId', o._id).eq('month', month)).first();
+        if (!done) await ctx.scheduler.runAfter(0, internal.recap.freeze, { organizerId: o._id, month });
+      }
+    }
+  },
+});
+
+/**
+ * Writes one venue's month down for good (`statements`). An objection we never answered is settled for the venue: the
+ * group stays out, here and in the live numbers.
+ * shortcut: the rows sit in one document (1 MB), enough for some 3000 groups a month; split them per week past that.
+ */
+export const freeze = internalMutation({
+  args: { organizerId: v.id('organizers'), month: v.string() },
+  handler: async (ctx, { organizerId, month }) => {
+    const organizer = await ctx.db.get(organizerId);
+    if (!organizer || (await ctx.db.query('statements').withIndex('by_organizer_month', (q) => q.eq('organizerId', organizerId).eq('month', month)).first())) return;
+    const timezone = (await ctx.db.get(organizer.cityId))?.timezone ?? CITY_TZ;
+    const { mine, several, rows, truncated } = await monthOfVenue(ctx, organizer, timezone, month);
+    if (truncated) throw new Error(`month too big to fix: ${organizerId} ${month}`); // half a month must never pass for a whole one
+    for (const r of mine) {
+      if (!r.dispute?.open) continue;
+      await ctx.db.patch(r._id, { dispute: { reason: r.dispute.reason, at: r.dispute.at, counts: false } });
+      await clearClaim(ctx, claimKey('report', r._id));
+    }
+    const real = mine.filter(counted);
+    await ctx.db.insert('statements', { organizerId, month, venue: organizer.name, timezone, several, groups: real.length, people: real.reduce((n, r) => n + r.groupSize, 0), rows });
   },
 });
 
 /**
  * One month ('YYYY-MM') for the file (convex/lib/recapCsv.ts): every activated redemption with its deal, tier, group size
- * and perk, trial runs marked. Nothing about a guest: no name, no account, no device.
+ * and perk, trial runs and objections marked. A fixed month comes as it was written down. Nothing about a guest.
  */
 export const exportMonth = query({
   args: { organizerId: v.id('organizers'), month: v.string() },
   handler: async (ctx, { organizerId, month }) => {
     const { organizer } = await requireRole(ctx, organizerId, 'staff');
     const city = await ctx.db.get(organizer.cityId);
-    const [y, m] = month.split('-').map(Number);
+    const m = Number(month.slice(5));
     if (!city || !/^\d{4}-\d{2}$/.test(month) || m < 1 || m > 12) return null;
-    // A night belongs to the day it began on, and a claim can sit a while before it is activated: a day of slack on both ends.
-    const from = fromWallClock(y, m, 1, 0, city.timezone) - DAY;
-    const to = fromWallClock(y, m + 1, 1, 0, city.timezone) + DAY;
-    const raw = await ctx.db
-      .query('redemptions')
-      .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', from).lt('_creationTime', to))
-      .take(SCAN);
-    const mine = raw.filter((r) => activated(r) && r.day.slice(0, 7) === month);
-    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).collect();
-    const placeName = new Map(places.map((p) => [p._id as string, p.name]));
-    const deals = new Map(await Promise.all([...new Set(mine.map((r) => r.dealId))].map(async (id) => [id as string, (await ctx.db.get(id))?.title ?? null] as const)));
-    const rows: ExportRow[] = mine.map((r) => ({
-      at: r.activatedAt ?? r._creationTime,
-      day: r.day,
-      place: placeName.get(r.placeId) ?? '',
-      deal: deals.get(r.dealId) ?? null,
-      tier: r.condition ?? null,
-      groupSize: r.groupSize,
-      perk: r.perk,
-      trial: r.trial === true,
-    }));
-    return { venue: organizer.name, month, timezone: city.timezone, several: places.length > 1, rows, truncated: raw.length === SCAN };
+    const fixed = await ctx.db.query('statements').withIndex('by_organizer_month', (q) => q.eq('organizerId', organizerId).eq('month', month)).first();
+    if (fixed) return { venue: fixed.venue, month, timezone: fixed.timezone, several: fixed.several, rows: fixed.rows, truncated: false };
+    const { several, rows, truncated } = await monthOfVenue(ctx, organizer, city.timezone, month);
+    return { venue: organizer.name, month, timezone: city.timezone, several, rows, truncated };
   },
 });
 

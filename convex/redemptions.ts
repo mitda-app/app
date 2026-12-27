@@ -5,22 +5,25 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { authUserId, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
+import { audit, authUserId, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
 import { roundGiven } from './campaigns';
 import { dealValidAt } from './lib/deals';
 import { deviceKey, deviceStatus } from './lib/device';
 import { flagOn } from './flags';
 import { env } from './lib/env';
+import { claimKey, clearClaim } from './lib/inbox';
 import { hit } from './lib/rateLimit';
 import {
   activated,
   blockedUntil,
   blockFrom,
+  canDispute,
   checkId,
   CLAIM_MS,
   counted,
   dealBlock,
   dealCap,
+  DISPUTE_MS,
   guestLimit,
   locationVerdict,
   nearVenue,
@@ -32,6 +35,7 @@ import {
   SHOW_MS,
   tally,
   TRIAL_MAX,
+  struck,
   trialsUsed,
   used,
   type Limit,
@@ -65,9 +69,8 @@ function group<K>(rows: Row[], key: (r: Row) => K) {
   return out;
 }
 
-/** The title the guest saw: the variant's for an alcohol-free redemption. null once the deal is deleted. */
-const titleOf = (deal: Doc<'deals'> | null | undefined, alcoholFree: boolean) =>
-  (alcoholFree && deal?.titleAlcoholFree) || deal?.title || null;
+/** The title the guest saw: the variant's for an alcohol-free redemption, the name the row kept once the deal is gone. */
+const titleOf = (deal: Doc<'deals'> | null | undefined, r: Row) => (r.alcoholFree && deal?.titleAlcoholFree) || deal?.title || r.dealTitle || null;
 
 /** Deal titles and place names for a list of redemptions, and the per-deal numbers of 7 / 30 days. */
 async function withNames(ctx: QueryCtx, rows: Row[]) {
@@ -76,7 +79,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
     [...group(rows.filter(counted), (r) => r.dealId)]
       .map(([dealId, rs]) => ({
         dealId,
-        title: deals.get(dealId)?.title ?? null,
+        title: deals.get(dealId)?.title ?? rs[0].dealTitle ?? null,
         placeName: places.get(rs[0].placeId)?.name ?? null,
         organizerId: rs[0].organizerId ?? null,
         ...tally(rs, now),
@@ -85,7 +88,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
   const row = (r: Row) => ({
     _id: r._id,
     time: r.activatedAt ?? r._creationTime,
-    dealTitle: titleOf(deals.get(r.dealId), r.alcoholFree),
+    dealTitle: titleOf(deals.get(r.dealId), r),
     placeName: places.get(r.placeId)?.name ?? null,
     perk: r.perk,
     condition: r.condition ?? null,
@@ -93,6 +96,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
     alcoholFree: r.alcoholFree,
     showUntil: r.showUntil ?? 0,
     trial: r.trial ?? false, // the venue's own team trying the flow: shown marked, counted nowhere
+    dispute: r.dispute ? { open: !!r.dispute.open, reason: r.dispute.reason, counts: !struck(r) } : null,
   });
   return { deals, places, perDeal, row };
 }
@@ -474,11 +478,15 @@ export const forOrganizer = query({
     const day = city && nightOf(now, city.timezone);
     // The list shows a trial (marked); the numbers leave it out.
     const today = rows.filter((r) => r.day === day).map((r) => ({ ...row(r), live: (r.showUntil ?? 0) > now }));
+    // The nights before that a group can still be objected to ("Stimmt nicht"), and the answers to those that were.
+    // shortcut: the newest 300; page them once a venue has more than 40 groups a night.
+    const earlier = rows.filter((r) => r.day !== day && !r.trial && (r.activatedAt ?? r._creationTime) > now - DISPUTE_MS).slice(0, 300).map(row);
     const t = tally(rows.filter(counted), now);
     return {
       today,
+      earlier,
       counts: {
-        today: today.filter((r) => !r.trial).length,
+        today: today.filter((r) => !r.trial && r.dispute?.counts !== false).length,
         week: t.week,
         month: t.month,
         // Over 30 days, one decimal; null without redemptions.
@@ -487,6 +495,61 @@ export const forOrganizer = query({
       deals: perDeal(now),
       truncated: raw.length === SCAN,
     };
+  },
+});
+
+/**
+ * "Stimmt nicht": the venue says a group was not there, was smaller or is in the list twice. It stops counting at once and
+ * waits in our inbox. `reason` null takes an objection back while it waits. Any member of the team: they were at the bar.
+ */
+export const dispute = mutation({
+  args: { redemptionId: v.id('redemptions'), reason: v.union(v.literal('absent'), v.literal('fewer'), v.literal('twice'), v.null()) },
+  handler: async (ctx, { redemptionId, reason }) => {
+    const r = await ctx.db.get(redemptionId);
+    if (!r?.organizerId) throw new ConvexError('not found');
+    const access = await requireRole(ctx, r.organizerId, 'staff');
+    const now = Date.now();
+    if (!canDispute(r, now)) throw new ConvexError('dispute closed');
+    if (reason === null && !r.dispute) return;
+    await hit(ctx, 'dispute:' + access.user._id, 60, HOUR);
+    await ctx.db.patch(r._id, { dispute: reason ? { reason, at: r.dispute?.at ?? now, open: true } : undefined });
+    if (!reason) await clearClaim(ctx, claimKey('report', r._id));
+    await audit(ctx, access, reason ? 'redemption.dispute' : 'redemption.undispute', { organizerId: r.organizerId, target: r._id, detail: reason ?? undefined });
+  },
+});
+
+/** The admin inbox's cards (convex/inbox.ts, lane `report`): the objections that wait for our answer. */
+export async function openDisputes(ctx: QueryCtx, n: number) {
+  const rows = await ctx.db
+    .query('redemptions')
+    .withIndex('by_dispute', (q) => q.eq('dispute.open', true))
+    .take(n);
+  const { row } = await withNames(ctx, rows);
+  return Promise.all(
+    rows.map(async (r) => {
+      // How often this venue objects: one group is a mistake at the bar, half of them is a pattern.
+      const month = (
+        await ctx.db
+          .query('redemptions')
+          .withIndex('by_organizer', (q) => q.eq('organizerId', r.organizerId).gt('_creationTime', r._creationTime - 30 * DAY))
+          .take(LIMIT_SCAN)
+      ).filter((x) => activated(x) && !x.trial);
+      return { r, card: { ...row(r), reason: r.dispute!.reason, unsure: r.locationFlag !== undefined, groups: month.length, disputes: month.filter((x) => x.dispute).length } };
+    }),
+  );
+}
+
+/** Our answer to an objection: the group counts after all, or it stays out. */
+export const judge = mutation({
+  args: { id: v.id('redemptions'), counts: v.boolean() },
+  handler: async (ctx, { id, counts }) => {
+    const user = await requireAdmin(ctx);
+    const r = await ctx.db.get(id);
+    if (!r?.dispute) throw new ConvexError('not found');
+    if (!r.dispute.open) return; // the other admin was faster, or the month is fixed
+    await ctx.db.patch(id, { dispute: { reason: r.dispute.reason, at: r.dispute.at, counts } });
+    await clearClaim(ctx, claimKey('report', id));
+    await audit(ctx, { user }, counts ? 'admin.redemption.counts' : 'admin.redemption.struck', { organizerId: r.organizerId, target: id });
   },
 });
 

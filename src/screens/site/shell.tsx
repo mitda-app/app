@@ -263,6 +263,7 @@ export function SiteFooter({ style, foot }: { style?: StyleProp<ViewStyle>; foot
                   <SiteLink href="/for-brands" label={t('partners.nav.brand')} />
                 </View>
                 <View>
+                  <SiteLink href="/in/chemnitz" label={t('hub.foot')} />
                   <SiteLink href="/about" label={t('site.nav.about')} />
                   <SiteLink href="/help" label={t('site.help.nav')} />
                   <SiteLink href="/press" label={t('site.press.nav')} />

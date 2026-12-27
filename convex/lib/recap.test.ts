@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { foundingNumber, monthBefore, summarize, weekdayOf } from './recap.ts';
+import { dueMonths, FREEZE_DAY, foundingNumber, monthBefore, summarize, weekdayOf } from './recap.ts';
+import { DISPUTE_MS } from './redeem.ts';
 
 test('monthBefore wraps the year', () => {
   assert.equal(monthBefore('2026-12'), '2026-11');
@@ -42,4 +43,11 @@ test('foundingNumber: order of acceptance, house excluded, cut at the announceme
   assert.equal(foundingNumber(all[0], all, null), null);
   assert.equal(foundingNumber(all[3], all, 25), null);
   assert.equal(foundingNumber(all[1], all, 25), 1);
+});
+
+test('a month is fixed from the 10th of the next one, after its last objection could come', () => {
+  assert.deepEqual(dueMonths('2027-01-09'), ['2026-11', '2026-10']);
+  assert.deepEqual(dueMonths('2027-01-10'), ['2026-12', '2026-11']);
+  // The last night ends on the 1st at 06:00, plus the days to object.
+  assert.ok(1 + DISPUTE_MS / 86_400_000 + 1 < FREEZE_DAY);
 });

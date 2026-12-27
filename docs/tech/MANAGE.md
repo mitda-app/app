@@ -17,7 +17,7 @@ Product context: [../PRODUCT.md §3 P1, P5, §6.5, §7](../PRODUCT.md). Decided 
 | Admin (us) | `users.isAdmin` | Everything; passes every role check as owner ("act as venue", logged with `asAdmin`) |
 | Owner | `memberships.role = 'owner'` | Everything for the organizer, incl. team invites |
 | Manager | `'manager'` | Places, events, deals, series |
-| Staff | `'staff'` | Reads today's redemptions and the sign of the night ("Heute"), nothing else |
+| Staff | `'staff'` | Reads the redemptions and the sign of the night ("Heute") and may say one is not right ([Objections](#objections-stimmt-nicht-2026-12-27)), nothing else |
 
 Checks live **only on the server**: every manage/admin function starts with `requireRole` / `requireAdmin` from `convex/lib/access.ts`, and every mutation writes an `auditLog` row via `audit` (deleted after 3 years by the daily `plans.cleanup` cron). The UI hides, it never protects.
 
@@ -94,12 +94,20 @@ Mock-up: [v145-karte-schild.html](../design/mockups/v145-karte-schild.html), sec
 - **Where the numbers show:** on the sign page, "Scans · letzte 30 Tage" with Tür and Tisch side by side ("Noch keine Scans. Häng’s auf." before the first); on "Heute" the tile "Schild-Scans in 30 Tagen" among the numbers, only once there are scans (`scans.total`).
 - **Limits:** the redirect is the app's page, not a server redirect, so a guest waits for the page to load before the Place shows; Android and iOS open `/s/` in the browser (no app link for it). Guests behind one IP (the bar's Wi-Fi) count as one scan per sign and day, so the numbers are a lower bound. A phone on the web prints through the same hidden frame, which iOS Safari may print as the whole page.
 
+## The frozen month (2026-12-27)
+
+From the 10th (`FREEZE_DAY`, `convex/lib/recap.ts`) a venue's last month is written into `statements`, once (`recap.freezeDue` daily, then `recap.freeze` per venue): venue name, groups, people and every row of the file. By then every objection is in (7 days) and we had two days to answer. Nothing changes or deletes a statement: no purge, no 3-year clean-up. It holds nothing about a guest and no price.
+
+- `recap.months` and `recap.exportMonth` answer from the statement once there is one; the file's row says "steht fest", before that "steht am 10. des Folgemonats fest".
+- **A deleted deal no longer takes its groups along:** the bin's purge keeps given redemptions with the deal's name (`dealTitle`) and without the guest ([BIN.md](BIN.md)). Only deleting a Place (admins) still removes rows of a month that is not fixed yet.
+- A month too big to read whole is not fixed and the job reports an error, so half a month never passes for a whole one.
+
 ## The month as a file (2026-12-07)
 
 Owner decision: a CSV everywhere and a print view on the web, for the Vorstand or the accountant.
 
 - **Where:** the redemptions page (`/manage/[org]/redemptions`), block "Monat als Datei" (`MonthFile` in `recap.tsx`), for each of the last twelve months that has counted groups (`recap.months`); "Dein Monat" on "Heute" has a row that leads there. "Tabelle (CSV)" opens the share sheet on a phone and downloads on the web; "Drucken oder als PDF sichern" is web only (the browser's print dialog saves the PDF).
-- **What is in it** (`convex/lib/recapCsv.ts`, pure, tested; data from `recap.exportMonth`): a header block (the Place, the month, groups, people, groups Monday to Thursday, trial runs) and one row per activated redemption: date and time of the activation in the city's time, the night it counts for (a Saturday 00:30 belongs to Friday), the deal, the tier, the group size, the perk, and "Probelauf" for the venue's own team. Trial rows are listed and left out of every sum, as in the recap. A venue with several Places gets a Place column. No guest name, account or device.
+- **What is in it** (`convex/lib/recapCsv.ts`, pure, tested; data from `recap.exportMonth`): a header block (the Place, the month, groups, people, groups Monday to Thursday, trial runs) and one row per activated redemption: date and time of the activation in the city's time, the night it counts for (a Saturday 00:30 belongs to Friday), the deal, the tier, the group size, the perk, "Probelauf" for the venue's own team and "Stimmt nicht" for a group it objected to (also left out of every sum). Trial rows are listed and left out of every sum, as in the recap. A venue with several Places gets a Place column. No guest name, account or device.
 - **Format:** CRLF and a UTF-8 byte order mark (Excel only reads UTF-8 umlauts with the mark; Numbers reads both). A German app writes semicolons (Excel on a German system splits on them, the comma is its decimal mark), German column names and dates (07.12.2026); an English app writes commas (what an English Excel splits on), English names and ISO dates. A cell that begins like a formula gets an apostrophe.
 - **Limits:** counted on read like the recap (`SCAN` rows per month and for the list of months). Months older than the last twelve with groups are not offered.
 
@@ -325,6 +333,15 @@ Decided with the owner on 2026-11-27. No staff code, no scanning: the guest acti
 Blocked activations return `{ blocked }` instead of throwing, so the security event is kept (a throw rolls it back). Everything else (too far, run out) still throws.
 
 **Counting.** Only activated redemptions count: the venue's "Heute" and numbers, admin stats, hype, taste and (later) the per-group fee. Rows from before claims count as activated. The venue sees activations live on "Heute" and as counts (today, 7 days, 30 days, average group size); staff may read them. Admins see raw numbers for everything.
+
+#### Objections: "Stimmt nicht" (2026-12-27)
+
+Owner, 2026-12-27: no staff tap per group; the venue can object instead. A tap on a redemption (list on "Heute", and "Letzte 7 Tage" on the redemptions page) opens a sheet with three reasons (`DISPUTE_REASONS`: not there, fewer, listed twice). Anyone in the team may, for 7 days after the activation (`DISPUTE_MS`), never on a trial. Pure rules in `convex/lib/redeem.ts`, tested.
+
+- `redemptions.dispute` sets `dispute` = `{ reason, at, open }`: the group stops counting at once (`counted`), everywhere. The same sheet takes it back while it waits.
+- It waits in the admin inbox (lane `report`, kind `dispute`, `inbox/dispute.tsx`) with the group size the guest gave, the location signal and how many of its groups this venue disputed in 30 days. `redemptions.judge`: "Zählt nicht" or "Zählt doch". The venue reads the answer on the row. An answered one can't be disputed again.
+- `given` is the round that went out, disputed or not: a deal's total limit, "Fast weg" and the brand-deal delete lock use it, not `counted`.
+- An objection nobody answered by the time the month is fixed is settled for the venue.
 
 **Trials.** A claim by a member of the place's organizer, or by an admin, is a trial (`redemptions.trial`, set at the claim): the full flow, marked "Probelauf" on the guest's claim screen and on the staff list, and left out of everything that counts (`counted` in `convex/lib/redeem.ts`): the venue's numbers and per-deal counts, the monthly recap, admin stats, the Numbers page, hype, "Fast weg" and the deal's total limit. The per-guest limit still holds, and a place takes at most 3 trials a night (`TRIAL_MAX`, error `trial limit`).
 

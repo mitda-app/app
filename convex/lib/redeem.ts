@@ -107,11 +107,26 @@ type Row = { claimedUntil?: number; activatedAt?: number };
 /** Activated, or from before claims existed (no `claimedUntil`). Only these count in stats and fees. */
 export const activated = (r: Row) => r.activatedAt !== undefined || r.claimedUntil === undefined;
 
+/** A real guest's activation: the round went out. A trial is the venue's own team (or an admin) trying the flow. */
+export const given = (r: Row & { trial?: true }) => activated(r) && !r.trial;
+
 /**
- * A real guest's activation: what the numbers, the recap and a fee count. A trial is the venue's own team (or an admin)
- * trying the flow: it runs like any other and is marked for staff, and counts nowhere.
+ * "Stimmt nicht" (docs/tech/MANAGE.md "Objections"): the venue says a group was not there. `counts` is our answer, unset
+ * while it waits (`open`).
  */
-export const counted = (r: Row & { trial?: true }) => activated(r) && !r.trial;
+export const DISPUTE_REASONS = ['absent', 'fewer', 'twice'] as const;
+export type DisputeReason = (typeof DISPUTE_REASONS)[number];
+export type Dispute = { reason: DisputeReason; at: number; open?: true; counts?: boolean };
+/** How long after the activation a venue can object. Shorter than FREEZE_DAY (lib/recap.ts), so every objection is in before the month is fixed. */
+export const DISPUTE_MS = 7 * DAY;
+export const canDispute = (r: Row & { _creationTime: number; trial?: true; dispute?: Dispute }, now: number) =>
+  given(r) && (!r.dispute || !!r.dispute.open) && now - (r.activatedAt ?? r._creationTime) < DISPUTE_MS;
+
+/** An objection holds until we say the group counts after all. */
+export const struck = (r: { dispute?: Dispute }) => !!r.dispute && r.dispute.counts !== true;
+
+/** What the numbers, the recap and a fee count: a round given that the venue does not dispute. */
+export const counted = (r: Row & { trial?: true; dispute?: Dispute }) => given(r) && !struck(r);
 
 /** A trial skips the venue's total limit and is never counted, so it has one of its own: this many per place and night. */
 export const TRIAL_MAX = 3;

@@ -10,6 +10,45 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.129.0',
+    date: '2026-12-27',
+    de: 'Was ist los? Jetzt auch im Browser',
+    en: 'What’s on? Now in the browser too',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Neue Seiten auf mitda.de zeigen, was heute, am Wochenende und im Kino geht, was nichts kostet und welche Places noch offen haben.', en: 'New pages on mitda.de show what’s on today, at the weekend and at the cinema, what’s free and which places are still open.' },
+      { kind: 'new', for: 'guests', de: 'Ist in deiner Stadt wenig los, steht dort, was als Nächstes kommt und was in der Nähe geht.', en: 'When your town is quiet, its page shows what comes next and what’s on nearby.' },
+    ],
+  },
+  {
+    version: '1.128.0',
+    date: '2026-12-27',
+    de: 'Zahlen, auf die ein Place sich verlassen kann',
+    en: 'Numbers a Place can rely on',
+    changes: [
+      { kind: 'new', for: 'places', de: 'War eine Gruppe gar nicht da, waren es weniger oder steht sie doppelt in der Liste? Tipp sie unter „Einlösungen“ an, bis zu 7 Tage danach. Sie zählt sofort nicht mehr mit, und wir sehen es uns an.', en: 'A group that wasn’t there, was smaller or is listed twice? Tap it under “Redemptions”, up to 7 days later. It stops counting right away and we take a look.' },
+      { kind: 'new', for: 'places', de: 'Am 10. steht der Vormonat fest. Danach ändern sich seine Zahlen nicht mehr.', en: 'On the 10th the month before is final. Its numbers no longer change after that.' },
+      { kind: 'fixed', for: 'places', de: 'Löschst du einen Deal, bleiben die Gruppen, die damit da waren, in deinen Zahlen.', en: 'If you delete a deal, the groups that came with it stay in your numbers.' },
+    ],
+  },
+  {
+    version: '1.127.3',
+    date: '2026-12-27',
+    de: 'Links im Browser sind sofort da',
+    en: 'Links open right away in the browser',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Schickt dir jemand ein Event, einen Place oder einen Film, steht im Browser gleich alles da, statt erst zu laden.', en: 'When someone sends you an event, a place or a film, the page is there at once in the browser instead of loading first.' },
+    ],
+  },
+  {
+    version: '1.127.2',
+    date: '2026-12-27',
+    de: 'Was KI bei uns allein darf',
+    en: 'What AI may do on its own here',
+    changes: [
+      { kind: 'fixed', for: 'guests', de: '„KI bei mitda“ hat zu wenig genannt. Jetzt steht dort auch, welche Angaben, Beschreibungen und Fotos live gehen, ohne dass jemand von uns vorher draufschaut.', en: '“AI at mitda” left things out. It now also says which details, descriptions and photos go live without one of us looking first.' },
+    ],
+  },
   { version: '1.127.1', date: '2026-12-27', quiet: true },
   {
     version: '1.127.0',

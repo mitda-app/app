@@ -15,6 +15,18 @@ export function monthBefore(month: string) {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
+/**
+ * A month is fixed (convex/recap.ts `freeze`) from this day of the next one: every objection is in (lib/redeem.ts
+ * DISPUTE_MS after its last night), and we had two days to answer.
+ */
+export const FREEZE_DAY = 10;
+/** The months to fix by `tonight`, newest first: the last one that is due, and the one before in case the job stood still. */
+export function dueMonths(tonight: string) {
+  const before = monthBefore(monthOf(tonight));
+  const last = Number(tonight.slice(8)) >= FREEZE_DAY ? before : monthBefore(before);
+  return [last, monthBefore(last)];
+}
+
 /** Weekday of a night key, 1 = Mon … 7 = Sun (the night's own date, so Friday night after midnight is still Friday). */
 export const weekdayOf = (night: string) => {
   const [y, m, d] = night.split('-').map(Number);

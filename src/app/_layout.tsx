@@ -273,6 +273,9 @@ function RootLayout() {
           {/* Curated lists (docs/tech/GUIDES.md): "Alle Listen", one list (a shared link too), and who wrote it as a sheet. */}
           {/* On the web the first two are pages of the public site (its own nav, no bar), and so is the author's profile everywhere. */}
           <Stack.Screen name="lists/index" options={{ title: t('guides.title'), headerShown: process.env.EXPO_OS !== 'web' }} />
+          {/* The hub pages (docs/tech/SEO.md): pages of the public site on the web; the app goes on to Entdecken. */}
+          <Stack.Screen name="in/[where]/index" options={{ headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="in/[where]/[topic]" options={{ headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="lists/[slug]" options={{ title: t('guides.label'), ...linkPage }} />
           <Stack.Screen name="author" options={{ title: t('guides.author.title'), ...sheetScreenOptions }} />
           <Stack.Screen name="by/[slug]" options={{ title: t('site.lists.writes'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
@@ -280,6 +283,10 @@ function RootLayout() {
           {/* A Place's link page, and on the web every unknown one-word address: the 404, which brings the site's own header. */}
           <Stack.Screen name="[handle]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
+          {/* Their bar carries no title: without this the server's HTML has the route's name ("e/[id]") as its first heading. */}
+          <Stack.Screen name="e/[id]" options={{ headerTitle: noBarTitle }} />
+          <Stack.Screen name="p/[id]" options={{ headerTitle: noBarTitle }} />
+          <Stack.Screen name="f/[id]" options={{ headerTitle: noBarTitle }} />
           <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />
           <Stack.Screen name="g/[token]" options={{ title: t('gather.page.title'), ...linkPage }} />
           {/* A Verlosung (convex/giveaways.ts): "Wer kommt mit?", and one page for the friend's link and everything after it. */}

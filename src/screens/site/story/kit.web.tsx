@@ -84,9 +84,9 @@ export function Story({ style, children }: { style?: CSSProperties; children: Re
 }
 
 /** `own`: the hero brings its own fixed ground (`nav`: ink text on it, or the ink ground's); without it it is the canvas, light or dark. `pic`: the height of the picture on its fold; the text stands in the middle of what is left. */
-export function Hero({ own, nav = 'paper', pic = '0px', children }: { own?: string; nav?: 'paper' | 'ink'; pic?: string; children: ReactNode }) {
+export function Hero({ own, nav = 'paper', pic = '0px', className = '', children }: { own?: string; nav?: 'paper' | 'ink'; pic?: string; className?: string; children: ReactNode }) {
   return (
-    <section className={`hero go${own ? ` ${nav}` : ' canvas'}`} style={{ background: own, ...vars({ '--pic': pic }) }}>
+    <section className={`hero go${own ? ` ${nav}` : ' canvas'} ${className}`} style={{ background: own, ...vars({ '--pic': pic }) }}>
       <div className="top">
         <SiteNav tone={own ? nav : 'canvas'} />
       </div>
@@ -195,7 +195,7 @@ export function Questions({ base, keys, links }: { base: string; keys: readonly 
 }
 
 /** A link inside the site that looks like the page's button: a real anchor, without a page load. */
-export function Go({ href, className = 'btn', label, style, children }: { href: string; className?: string; /** What a screen reader hears when the content is a drawing. */ label?: string; style?: CSSProperties; children: ReactNode }) {
+export function Go({ href, className = 'btn', label, current, style, children }: { href: string; /** It leads to the page you are on. */ current?: boolean; className?: string; /** What a screen reader hears when the content is a drawing. */ label?: string; style?: CSSProperties; children: ReactNode }) {
   const router = useRouter();
   const open = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -203,7 +203,7 @@ export function Go({ href, className = 'btn', label, style, children }: { href: 
     router.push(href as Href);
   };
   return (
-    <a href={href} className={className} aria-label={label} style={style} onClick={open}>
+    <a href={href} className={className || undefined} aria-label={label} aria-current={current ? 'page' : undefined} style={style} onClick={open}>
       {children}
     </a>
   );
