@@ -53,9 +53,10 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
   const back = useBack();
   const lane = viewLane(laneParam);
   // The finds only where this view can show one.
-  const { ready, all, complete, claims, open } = useInbox({ finds: !!entryKey?.startsWith('find:') || (!venue && (lane === 'all' || lane === 'find' || lane === 'complete')) });
+  const { ready, all, later, complete, claims, open } = useInbox({ finds: !!entryKey?.startsWith('find:') || (!venue && (lane === 'all' || lane === 'find' || lane === 'complete')) });
   const clock = useNow();
-  const { found, kept } = useEntry(lane === 'complete' ? [...complete, ...all] : all, entryKey);
+  // `later`: a search hit behind the first questions opens here too.
+  const { found, kept } = useEntry([...(lane === 'complete' ? complete : []), ...all, ...later], entryKey);
   // The key this page decided: its tile stays while the next page comes in.
   const [left, setLeft] = useState<string>();
   const entry = found ?? (left === entryKey ? kept : undefined);

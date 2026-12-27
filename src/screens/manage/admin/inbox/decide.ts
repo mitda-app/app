@@ -154,6 +154,8 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
     },
     [inbox, queue, places, unsorted, repairs, ready, now],
   );
+  /** The questions `all` holds back (`ASKS`): a search looks through them too, and their page finds them. */
+  const later = useMemo<Entry[]>(() => (ready && queue && queue.length > ASKS ? findEntries(queue.slice(ASKS), [], [], [], now) : []), [queue, ready, now]);
   /** The new places with nothing missing, also those `all` holds back (`ASKS`): the "Vollständige Places" filter's own list. */
   const complete = useMemo<Entry[]>(
     () => (ready && queue && places ? findEntries(queue.filter((r) => r.complete), places.places.filter((p) => p.complete), [], [], now).sort((a, b) => b.urgency - a.urgency) : []),
@@ -164,7 +166,7 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const counts = inbox && questions !== undefined && places ? viewCounts(inbox.counts, inbox.entries.filter(isFound).length, questions, places.total) : null;
   /** Everything that is still there, whatever the list shows of it. */
   const open = counts ? VIEW_LANES.reduce((sum, l) => sum + counts[l], 0) : undefined;
-  return { ready, inbox, queue, places, questions, counts, open, all, complete, claims };
+  return { ready, inbox, queue, places, questions, counts, open, all, later, complete, claims };
 }
 
 /** A waiting event's dates (convex/lib/dates.ts): every date its card stands for, the entry's own first; [] for anything else. */

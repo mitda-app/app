@@ -70,7 +70,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   const settle = useDecide();
   const { city } = useCity(); // a new event goes to the admin's current region
   // The page waits for all of it, so nothing arrives above what is already showing (`counts`).
-  const { inbox, queue, places, questions, counts, open: left, all, complete, claims } = useInbox();
+  const { inbox, queue, places, questions, counts, open: left, all, later, complete, claims } = useInbox();
   const { stamp, done } = useHeld();
   // Only moves the words ("wartet seit …") and lets claims run out; a row re-renders when its words change.
   const clock = useNow();
@@ -101,7 +101,9 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   if (counts && !clear && !hadWork) setHadWork(true);
 
   const [text, setText] = useState('');
-  const visible = inView({ all, complete }, lane, venue).filter((e) => matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
+  // A search also finds the questions waiting behind the first `ASKS`.
+  const pool = text && later.length ? [...all, ...later].sort((a, b) => b.urgency - a.urgency) : all;
+  const visible = inView({ all: pool, complete }, lane, venue).filter((e) => matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
   // Entries another admin has open are skipped when moving on; the open one always counts.
   const held = heldNow(claims, clock);
   const free = visible.filter((e) => !held.has(e.key) || e.key === picked).map((e) => e.key);

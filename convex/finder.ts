@@ -11,7 +11,7 @@ import { allPlaces } from './admin';
 import { ask, nextDay } from './ai';
 import { patient } from './batch';
 import { readCinema } from './cinema';
-import { townIdFor } from './cities';
+import { townIdFor, townsOf } from './cities';
 import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { gateFacts } from './judge';
 import { settle, soon } from './lib/batch';
@@ -26,7 +26,7 @@ import { isLater, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RUL
 import { saidParts, titleIs } from './lib/subtitle';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
-import { MAPS_READ_HOURS } from './lib/maps';
+import { CITY_RADIUS, MAPS_READ_HOURS, TOWN_RADIUS } from './lib/maps';
 import { leftOut, type Memory } from './lib/memory';
 import { tryHit } from './lib/rateLimit';
 import { mayRepair } from './lib/repair';
@@ -81,13 +81,15 @@ export const tick = internalMutation({
   },
 });
 
-type SourceRead = (Doc<'sources'> & { city: { lat: number; lng: number } }) | null;
+type SourceRead = (Doc<'sources'> & { city: { lat: number; lng: number }; towns: { name: string; lat: number; lng: number }[] }) | null;
 export const source = internalQuery({
   args: { sourceId: v.id('sources') },
   handler: async (ctx, { sourceId }): Promise<SourceRead> => {
     const s = await ctx.db.get(sourceId);
     const city = s && (await ctx.db.get(s.cityId));
-    return s && city ? { ...s, city: { lat: city.lat, lng: city.lng } } : null;
+    if (!s || !city) return null;
+    const towns = s.kind === 'osm' || s.kind === 'maps' ? (await townsOf(ctx, s.cityId)).map((t) => ({ name: t.name, lat: t.lat, lng: t.lng })) : [];
+    return { ...s, city: { lat: city.lat, lng: city.lng }, towns };
   },
 });
 
@@ -155,8 +157,7 @@ export const WEBSITE_SCHEMA = {
 
 // The public Overpass servers are often busy (502, 504, 429): the next one is asked, in this order.
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-// shortcut: 7 km around the city's centre, so the towns of the region are not covered; add a query per town when they matter.
-export const OSM_RADIUS = 7000; // also Google Maps' (convex/maps.ts): both sources cover the same ground
+// 7 km around the city's centre and 4 km around each town of the region (owner, 2026-12-27), as Google Maps searches.
 const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'pub', hookah_lounge: 'shisha', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'restaurant', fast_food: 'snack', cinema: 'film', theatre: 'theater', arts_centre: 'culture' };
 
 // Things to do, under OSM's `leisure` key. shortcut: no climbing halls (a `sports_centre` with `sport=climbing`, among
@@ -165,9 +166,13 @@ const OSM_LEISURE: Record<string, string> = { ...Object.fromEntries(['escape_gam
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
-async function overpass(city: { lat: number; lng: number }): Promise<Spot[]> {
-  const around = `(around:${OSM_RADIUS},${city.lat},${city.lng})`;
-  const query = `[out:json][timeout:90];(nwr${around}[amenity~"^(${Object.keys(OSM_CATEGORY).join('|')})$"][name];nwr${around}[leisure~"^(${Object.keys(OSM_LEISURE).join('|')})$"][name];);out tags center;`;
+async function overpass(city: { lat: number; lng: number }, towns: { lat: number; lng: number }[]): Promise<Spot[]> {
+  const grounds = [{ ...city, radius: CITY_RADIUS }, ...towns.map((t) => ({ ...t, radius: TOWN_RADIUS }))];
+  const asks = grounds.map(({ lat, lng, radius }) => {
+    const around = `(around:${radius},${lat},${lng})`;
+    return `nwr${around}[amenity~"^(${Object.keys(OSM_CATEGORY).join('|')})$"][name];nwr${around}[leisure~"^(${Object.keys(OSM_LEISURE).join('|')})$"][name];`;
+  });
+  const query = `[out:json][timeout:90];(${asks.join('')});out tags center;`;
   let elements: Element[] | undefined;
   let error = 'unreachable';
   for (const server of OVERPASS) {
@@ -224,7 +229,7 @@ export const read = patient(
     await ctx.runMutation(internal.finder.working, { sourceId, step: 'read' });
     try {
       if (s.kind === 'osm') {
-        await ctx.runMutation(internal.finder.ingestSpots, { sourceId, spots: await overpass(s.city), at });
+        await ctx.runMutation(internal.finder.ingestSpots, { sourceId, spots: await overpass(s.city, s.towns), at });
         return;
       }
       // Google Maps: one search after the other, each its own action (convex/maps.ts), then the place panels.

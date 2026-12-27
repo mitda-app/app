@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { PLACE_CATEGORIES } from './categories.ts';
-import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, SEARCH_WORDS, SEARCHES, searchProblems } from './maps.ts';
-import { CITY_TZ, wallClock } from './time.ts';
+import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, SEARCH_WORDS, SEARCHES, searchPlan, searchProblems, TOWN_WORDS, TOWNS_PER_DAY, townsOfDay } from './maps.ts';
+import { CITY_TZ, DAY, HOUR, wallClock } from './time.ts';
 
 const item = (lines: string[]) => ({ key: '0x1:0x2', name: 'X', lat: 50.8, lng: 12.9, lines });
 
@@ -177,4 +177,20 @@ test('what was wrong with a round of panels, in words', () => {
   assert.deepEqual(panelProblems({ ...round, hours: 0 }), ['Bei 60 Places fehlte überall: Öffnungszeiten. Vielleicht hat Google die Seite umgebaut.']);
   assert.deepEqual(panelProblems({ ...round, read: 3, hours: 0 }), []);
   assert.deepEqual(panelProblems({ ...round, failed: 40 }), ['40 von 102 Places ließen sich nicht lesen.']);
+});
+
+test('the towns of the region take turns, the city is searched every day (2026-12-27)', () => {
+  const towns = ['Zschopau', 'Augustusburg', 'Flöha', 'Mittweida', 'Oederan'].map((name, i) => ({ name, lat: 50 + i, lng: 13 }));
+  const days = Array.from({ length: 5 }, (_, d) => townsOfDay(towns, d * DAY + 12 * HOUR).map((t) => t.name));
+  for (const day of days) assert.equal(day.length, TOWNS_PER_DAY);
+  assert.deepEqual(days[0], ['Augustusburg', 'Flöha']); // in order of name
+  assert.deepEqual(new Set(days.flat()), new Set(towns.map((t) => t.name))); // every town within a few days
+  assert.deepEqual(townsOfDay([towns[0]], 0), [towns[0]]); // one town: no double search
+  assert.deepEqual(townsOfDay([], 0), []);
+
+  const plan = searchPlan({ lat: 50.83, lng: 12.92 }, towns, 0);
+  assert.equal(plan.length, SEARCH_WORDS.length + TOWNS_PER_DAY * TOWN_WORDS.length);
+  assert.equal(TOWN_WORDS.length, Object.keys(SEARCHES).length); // one word per kind
+  assert.deepEqual(plan.at(-1), { q: `${TOWN_WORDS.at(-1)} · Flöha`, word: TOWN_WORDS.at(-1), lat: 52, lng: 13, radius: 4000 });
+  assert.equal(searchPlan({ lat: 50.83, lng: 12.92 }, [], 0).length, SEARCH_WORDS.length);
 });

@@ -33,6 +33,29 @@ export const SEARCHES: Partial<Record<CategoryKey, string[]>> = {
 };
 export const SEARCH_WORDS = Object.values(SEARCHES).flat();
 
+// The towns of the region (owner, 2026-12-27): a few each day, in turn, so Google sees not much more than the city's
+// searches; each with one word per kind, as a town's lists are short. OpenStreetMap asks for all of them at once.
+export const TOWN_WORDS = Object.values(SEARCHES).map((words) => words[0]);
+export const TOWNS_PER_DAY = 2;
+export const CITY_RADIUS = 7000; // around the city's centre, the ground OpenStreetMap covers too
+export const TOWN_RADIUS = 4000; // around a town's centre: a town of the region is a few km across
+
+type Point = { lat: number; lng: number };
+export type MapsSearch = Point & { q: string; word: string; radius: number };
+
+/** The towns whose turn it is on the day of `at`: in order of name, TOWNS_PER_DAY a day, round and round. */
+export function townsOfDay<T extends { name: string }>(towns: T[], at: number): T[] {
+  const sorted = [...towns].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const day = Math.floor(at / (24 * HOUR));
+  return [...new Set(Array.from({ length: Math.min(TOWNS_PER_DAY, sorted.length) }, (_, i) => sorted[(day * TOWNS_PER_DAY + i) % sorted.length]))];
+}
+
+/** One read's searches: every word around the city, then the day's towns ("Bar · Flöha" in the report). */
+export const searchPlan = (city: Point, towns: (Point & { name: string })[], at: number): MapsSearch[] => [
+  ...SEARCH_WORDS.map((word) => ({ q: word, word, lat: city.lat, lng: city.lng, radius: CITY_RADIUS })),
+  ...townsOfDay(towns, at).flatMap((t) => TOWN_WORDS.map((word) => ({ q: `${word} · ${t.name}`, word, lat: t.lat, lng: t.lng, radius: TOWN_RADIUS }))),
+];
+
 // Trades and shops around our kinds ("Veranstaltungsplaner", "Shishaladen", "Gastronomiebedarf"): never a place to go to.
 const TRADE = /(bedarf|planer|dienstleistung|lieferant|verleih|laden|geschäft|handel|hersteller|agentur|service)\b|getränkelieferdienst|^park(haus|platz)/i;
 

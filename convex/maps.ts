@@ -1,7 +1,7 @@
 // The Google Maps source (docs/tech/FINDS.md "Google Maps"): read like OpenStreetMap's, once a day, through the same
 // spots pipeline (finds.ts `takeSpot`, `fillPlace`). Convex cannot run a browser, so our own small service does
 // (scripts/maps-browser.mjs, MAPS_URL on the internal network, like the route planner's TRANSIT_URL).
-// 1. `search`: the words of lib/maps.ts `SEARCHES` around the city, each its own action, one after the other: new places,
+// 1. `search`: the words of lib/maps.ts `SEARCHES` around the city, then the day's towns (`searchPlan`), each its own action, one after the other: new places,
 //    places we have, places closed for good. What each brought is written down (`sources.report`), and what is wrong told.
 // 2. `lookup`: then up to LOOKUPS place panels, the longest unread first (again after 30 days): of our published places,
 //    and of the places Maps found that are not ours yet, so a "Neuer Place" card is complete before anyone decides and
@@ -14,7 +14,7 @@ import type { Id } from './_generated/dataModel';
 import { action, internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx } from './_generated/server';
 import { allPlaces } from './admin';
 import { ask, metered } from './ai';
-import { BROWSER, htmlOf, OSM_RADIUS, PLACE_KINDS, readFailed, readOk } from './finder';
+import { BROWSER, htmlOf, PLACE_KINDS, readFailed, readOk } from './finder';
 import { copiesOf, pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { requireAdmin } from './lib/access';
 import { env } from './lib/env';
@@ -22,7 +22,7 @@ import { pageText } from './lib/extract';
 import { fetchChecked } from './lib/fetchChecked';
 import { picture } from './lib/instagram';
 import { readPhone } from './lib/manage';
-import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, SEARCH_WORDS, searchProblems, type MapsItem, type PanelReport } from './lib/maps';
+import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, searchPlan, searchProblems, type MapsItem, type PanelReport } from './lib/maps';
 import { NEARBY_M, placeMatch } from './lib/match';
 import { nameMatches } from './lib/osmHours';
 import { tryHit } from './lib/rateLimit';
@@ -75,7 +75,7 @@ const tally = v.object({ seen: v.array(v.string()), kinds: v.record(v.string(), 
 type Tally = Infer<typeof tally>;
 
 /**
- * One search of the chain (`step` into SEARCH_WORDS); the last one closes the read and plans the panels. A search that
+ * One search of the chain (`step` into lib/maps.ts `searchPlan`: the city's words, then the day's towns); the last one closes the read and plans the panels. A search that
  * fails is tried once more (`again`), then costs only its own places; the read fails when every search did, or at once
  * when Google says no: the rest would only knock again. A newer read ("Jetzt lesen") ends an older one's chain (`report.at`).
  */
@@ -84,16 +84,19 @@ export const search = internalAction({
   handler: async (ctx, { sourceId, at, step, count, failed = 0, again, so = { seen: [], kinds: {}, labels: [], minor: 0 } }) => {
     const s = await ctx.runQuery(internal.finder.source, { sourceId });
     if (!s || !s.active || (step > 0 && s.report?.at !== at)) return;
-    const q = SEARCH_WORDS[step];
-    await ctx.runMutation(internal.finder.working, { sourceId, step: 'search', name: q, done: step, total: SEARCH_WORDS.length });
+    const plan = searchPlan(s.city, s.towns, at);
+    const here = plan[step];
+    if (!here) return;
+    const { q } = here;
+    await ctx.runMutation(internal.finder.working, { sourceId, step: 'search', name: q, done: step, total: plan.length });
     const spots: Spot[] = [];
     const [seen, kinds, labels] = [new Set(so.seen), { ...so.kinds }, new Map(so.labels.map((l) => [l.label, l.n]))];
     let { minor } = so;
     let report: Infer<typeof searchReport>;
     try {
-      const { items, complete, limited } = await browser<{ items: MapsItem[]; complete?: boolean; limited?: boolean }>('/search', { q, lat: s.city.lat, lng: s.city.lng });
+      const { items, complete, limited } = await browser<{ items: MapsItem[]; complete?: boolean; limited?: boolean }>('/search', { q: here.word, lat: here.lat, lng: here.lng });
       for (const item of items) {
-        if (metersBetween(item, s.city) > OSM_RADIUS) continue; // outside the ground OpenStreetMap covers too
+        if (metersBetween(item, here) > here.radius) continue; // outside the ground OpenStreetMap covers too
         const { label, address, closed, ratings, priceLevel } = listItem(item);
         const category = mapsCategory(label);
         const first = !seen.has(item.key);
@@ -113,13 +116,13 @@ export const search = internalAction({
       console.warn(`maps: "${q}" failed`, e);
       const no = code === 'maps blocked' || code === 'maps off';
       if (!no && !again) return void (await ctx.scheduler.runAfter(RETRY_MS, internal.maps.search, { sourceId, at, step, count, failed, again: true, so }));
-      if (no || ++failed >= SEARCH_WORDS.length) {
+      if (no || ++failed >= plan.length) {
         await ctx.runMutation(internal.finder.failed, { sourceId, error: code, detail: [`Suche „${q}“`, detail].filter(Boolean).join(': '), at });
         return;
       }
       report = { q, found: 0, kept: 0, error: problemText(code, detail) };
     }
-    const last = step + 1 >= SEARCH_WORDS.length;
+    const last = step + 1 >= plan.length;
     const places = Object.values(kinds).reduce((a, n) => a + n, 0);
     const now: Tally = { seen: [...seen], kinds, labels: [...labels].map(([label, n]) => ({ label, n })), minor };
     const on = await ctx.runMutation(internal.maps.ingest, { sourceId, spots, at, count: places, last, step, search: report, so: { ...now, seen: [] } });

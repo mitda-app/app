@@ -10,6 +10,16 @@ export type Release = { version: string; /** YYYY-MM-DD */ date: string } & ({ q
 export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.124.0',
+    date: '2026-12-27',
+    de: 'Auch die Orte rundum',
+    en: 'The towns around too',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Wir suchen jetzt auch in den Orten rund um die Stadt nach Bars, Cafés, Kinos und mehr. Nach und nach kommen sie dazu.', en: 'We now also look for bars, cafés, cinemas and more in the towns around the city. They are added bit by bit.' },
+    ],
+  },
+  { version: '1.123.2', date: '2026-12-27', quiet: true },
   { version: '1.123.1', date: '2026-12-27', quiet: true },
   { version: '1.123.0', date: '2026-12-27', quiet: true },
   {
