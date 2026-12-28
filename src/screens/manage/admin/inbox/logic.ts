@@ -7,11 +7,19 @@ import { DAY, HOUR, MIN } from '../../../../../convex/lib/time.ts';
 export const VIEW_LANES = ['report', 'request', 'review', 'find', 'look', 'mail'] as const;
 export type ViewLane = (typeof VIEW_LANES)[number];
 
-/** What the list can show: a lane, everything, or the new places with nothing missing (`complete`, a filter across the finds, not a lane). */
-export type InboxView = ViewLane | 'all' | 'complete';
+/** What an entry is about: the list's filter chips, in their order (owner, 2026-12-27). Reports, requests and mails are a lane and a topic in one. */
+export const TOPICS = ['event', 'place', 'deal', 'request', 'report', 'gathering', 'giveaway', 'source', 'mail'] as const;
+export type Topic = (typeof TOPICS)[number];
+export const isTopic = (view: string): view is Topic => TOPICS.some((x) => x === view);
+
+/** What the list can show: a topic, everything, the new places with nothing missing (`complete`), or a lane (a link from "Heute" or Quellen; it has no chip of its own). */
+export type InboxView = Topic | ViewLane | 'all' | 'complete';
 
 /** The view an address names (`?lane=`); anything else is all of them. */
-export const viewLane = (param: string | undefined): InboxView => (param === 'complete' ? param : (VIEW_LANES.find((l) => l === param) ?? 'all'));
+export const viewLane = (param: string | undefined): InboxView => (param === 'complete' ? param : ([...TOPICS, ...VIEW_LANES].find((l) => l === param) ?? 'all'));
+
+/** Whether a view can show what the finds queries bring (questions, found places, categories, repairs). */
+export const showsFinds = (view: InboxView) => ['all', 'complete', 'find', 'event', 'place', 'source'].includes(view);
 
 /**
  * The main decision a swipe on a row stands for, where it needs no second look; null: open the entry.
@@ -53,6 +61,36 @@ export const flagOf = (e: { card: object }) => (e.card as { look?: { kinds: read
 /** A waiting event a source found: nobody sent it, so it is discarded, not returned, and it sits in the Funde lane. */
 export const isFound = (e: Laned) => e.kind === 'event' && e.lane === 'review' && 'source' in e.card && !OWN_SOURCES.includes(String(e.card.source));
 export const laneOf = (e: Laned) => (isFound(e) ? 'find' : e.lane) as ViewLane;
+
+/** The one topic an entry is under. */
+export function topicOf(e: Laned): Topic {
+  const card = e.card as { kind?: string; of?: string };
+  switch (e.kind) {
+    case 'event':
+    case 'series':
+    case 'category':
+      return 'event';
+    case 'place':
+    case 'placeChange':
+    case 'page':
+    case 'foundPlace':
+      return 'place';
+    case 'deal':
+    case 'gathering':
+    case 'giveaway':
+      return e.kind;
+    case 'repair':
+      return 'source';
+    // A question, a sign or a flagged text belongs to the thing it is about.
+    case 'ask':
+    case 'awareness':
+      return card.kind === 'place' ? 'place' : 'event';
+    case 'moderation':
+      return card.of === 'place' || card.of === 'deal' ? card.of : 'event';
+    default:
+      return e.lane as 'report' | 'request' | 'mail';
+  }
+}
 
 export type Origin = { key: 'venue' | 'manual' | 'sample' | 'form' | 'person' | 'maps' | 'osm' | 'found' | 'ours'; source?: string };
 

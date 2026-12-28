@@ -13,7 +13,7 @@ import { IconButton } from '@/components/icon-button';
 import { PageMenu, type PageMenuItem } from '@/components/page-menu';
 import { ThemedView } from '@/components/themed-view';
 import { WebTabs } from '@/components/web-tabs';
-import { tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
+import { tabBarInset, tabLabel, useBrand, useStackScreenOptions } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { countText } from '@/utils/format';
@@ -75,7 +75,7 @@ export function VenueTabs({ org }: { org: string }) {
   }
   return (
     // Same bar as the app's own tabs (src/app/(tabs)/_layout.tsx).
-    <NativeTabs tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected}>
+    <NativeTabs tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected} labelStyle={tabLabel}>
       <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Icon sf="bolt.fill" md="bolt" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.today')}</NativeTabs.Trigger.Label>

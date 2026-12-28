@@ -21,7 +21,7 @@ import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
 import { holder, type Held } from './held';
-import { flagOf, laneOf, VIEW_LANES, viewCounts, isFound, without, type InboxView } from './logic';
+import { flagOf, isTopic, laneOf, topicOf, VIEW_LANES, viewCounts, isFound, without, type InboxView } from './logic';
 
 export type Inbox = FunctionReturnType<typeof api.inbox.list>;
 type Served = Inbox['entries'][number];
@@ -154,8 +154,11 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
     },
     [inbox, queue, places, unsorted, repairs, ready, now],
   );
-  /** The questions `all` holds back (`ASKS`): a search looks through them too, and their page finds them. */
-  const later = useMemo<Entry[]>(() => (ready && queue && queue.length > ASKS ? findEntries(queue.slice(ASKS), [], [], [], now) : []), [queue, ready, now]);
+  /** With the questions `all` holds back (`ASKS`): a topic and a search look through them too, and their page finds them. */
+  const whole = useMemo<Entry[]>(
+    () => (ready && queue && queue.length > ASKS ? [...all, ...findEntries(queue.slice(ASKS), [], [], [], now)].sort((a, b) => b.urgency - a.urgency) : all),
+    [all, queue, ready, now],
+  );
   /** The new places with nothing missing, also those `all` holds back (`ASKS`): the "Vollständige Places" filter's own list. */
   const complete = useMemo<Entry[]>(
     () => (ready && queue && places ? findEntries(queue.filter((r) => r.complete), places.places.filter((p) => p.complete), [], [], now).sort((a, b) => b.urgency - a.urgency) : []),
@@ -166,7 +169,7 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const counts = inbox && questions !== undefined && places ? viewCounts(inbox.counts, inbox.entries.filter(isFound).length, questions, places.total) : null;
   /** Everything that is still there, whatever the list shows of it. */
   const open = counts ? VIEW_LANES.reduce((sum, l) => sum + counts[l], 0) : undefined;
-  return { ready, inbox, queue, places, questions, counts, open, all, later, complete, claims };
+  return { ready, inbox, queue, places, questions, counts, open, all, whole, complete, claims };
 }
 
 /** A waiting event's dates (convex/lib/dates.ts): every date its card stands for, the entry's own first; [] for anything else. */
@@ -178,9 +181,11 @@ export const waitingFrom = (all: Entry[], organizerId: string) =>
 
 /** Whose entry it is, for the `venue` filter: the venue it belongs to (a conversation's too). */
 export const venueOf = (e: Entry) => e.venue?.id ?? (e.kind === 'thread' ? e.card.organizerId : null);
-/** The entries under this lane and venue filter. */
-export const inView = ({ all, complete }: { all: Entry[]; complete: Entry[] }, lane: InboxView, venue?: string) =>
-  (lane === 'complete' ? complete : all).filter((e) => (lane === 'all' || lane === 'complete' || laneOf(e) === lane) && (!venue || venueOf(e) === venue));
+/** The entries under this view (./logic.ts `InboxView`) and venue filter. */
+export const inView = ({ all, whole, complete }: { all: Entry[]; whole: Entry[]; complete: Entry[] }, view: InboxView, venue?: string) =>
+  (view === 'complete' ? complete : isTopic(view) ? whole : all).filter(
+    (e) => (view === 'all' || view === 'complete' || (isTopic(view) ? topicOf(e) : laneOf(e)) === view) && (!venue || venueOf(e) === venue),
+  );
 
 /** The entries another admin has open right now (key → their name, null when unknown). */
 export function heldNow(claims: FunctionReturnType<typeof api.inbox.claims> | undefined, clock: number) {

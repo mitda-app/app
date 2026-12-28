@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import type { DayStripProps } from '@/components/day-strip';
-import { space } from '@/constants/theme';
+import { space, type } from '@/constants/theme';
 import { useEdgeFade, useRevealStrip } from '@/components/scroll-hint';
 import { haptic } from '@/utils/haptics';
 
@@ -56,7 +56,7 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
                   onChange(o.value);
                 }}>
                 <FilterChip.Label>
-                  <Text>{o.label}</Text>
+                  <Text style={type.label}>{o.label}</Text>
                 </FilterChip.Label>
               </FilterChip>
             ))}

@@ -15,6 +15,7 @@ import { action, internalAction, internalMutation, internalQuery, type ActionCtx
 import { allPlaces } from './admin';
 import { ask, metered } from './ai';
 import { BROWSER, htmlOf, PLACE_KINDS, readFailed, readOk } from './finder';
+import { fitPlaces } from './judge';
 import { copiesOf, pendingPlaces, takeSpot, tellAdmins, type Spot } from './finds';
 import { requireAdmin } from './lib/access';
 import { tombsOf } from './lib/binKinds/cascade';
@@ -26,6 +27,7 @@ import { picture } from './lib/instagram';
 import { readPhone } from './lib/manage';
 import { fullAddress, holidayWeek, isMinor, listItem, mapsCategory, mapsLinkParts, mapsWeek, osmHoursOf, panelProblems, panelTimes, placeKind, searchPlan, searchProblems, type MapsItem, type PanelReport } from './lib/maps';
 import { NEARBY_M, placeMatch } from './lib/match';
+import type { Memory } from './lib/memory';
 import { nameMatches } from './lib/osmHours';
 import { tryHit } from './lib/rateLimit';
 import { claude } from './lib/reader';
@@ -99,7 +101,7 @@ export const search = internalAction({
       const { items, complete, limited } = await browser<{ items: MapsItem[]; complete?: boolean; limited?: boolean }>('/search', { q: here.word, lat: here.lat, lng: here.lng });
       for (const item of items) {
         if (metersBetween(item, here) > here.radius) continue; // outside the ground OpenStreetMap covers too
-        const { label, address, closed, ratings, priceLevel } = listItem(item);
+        const { label, address, closed, rating, ratings, priceLevel } = listItem(item);
         const category = mapsCategory(label);
         const first = !seen.has(item.key);
         seen.add(item.key);
@@ -109,7 +111,7 @@ export const search = internalAction({
         } else if (!closed && isMinor(category, ratings)) minor += Number(first);
         else {
           if (first) kinds[category] = (kinds[category] ?? 0) + 1;
-          spots.push({ key: item.key, name: item.name.slice(0, 80), lat: item.lat, lng: item.lng, category, ...(address && { address }), ...(priceLevel && { priceLevel }), ...(closed && { closed }) });
+          spots.push({ key: item.key, name: item.name.slice(0, 80), lat: item.lat, lng: item.lng, category, ...(address && { address }), ...(priceLevel && { priceLevel }), rating, ratings, ...(closed && { closed }) });
         }
       }
       report = { q, found: items.length, kept: spots.length, ...(complete === false && { cut: limited ? ('limited' as const) : ('stuck' as const) }) };
@@ -129,7 +131,10 @@ export const search = internalAction({
     const now: Tally = { seen: [...seen], kinds, labels: [...labels].map(([label, n]) => ({ label, n })), minor };
     const on = await ctx.runMutation(internal.maps.ingest, { sourceId, spots, at, count: places, last, step, search: report, so: { ...now, seen: [] } });
     if (!on) return;
-    if (last) await ctx.runMutation(internal.maps.planLookups, { sourceId });
+    if (last) {
+      await fitPlaces(ctx); // first: a place left out needs no panel
+      await ctx.runMutation(internal.maps.planLookups, { sourceId });
+    }
     else await ctx.scheduler.runAfter(SEARCH_GAP_MS, internal.maps.search, { sourceId, at, step: step + 1, count: places, failed, so: now });
   },
 });
@@ -153,7 +158,7 @@ export const ingest = internalMutation({
       if (seen.has(listed.key)) continue;
       seen.add(listed.key);
       // A list entry says less than the place's panel: what a panel read stays; the list adds only "closed for good", and
-      // the kind where what stays is none of ours (any more), and the price, which only the list shows.
+      // the kind where what stays is none of ours (any more), and what only the list shows (price, rating).
       const old = await ctx.db
         .query('finds')
         .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId).eq('key', listed.key))
@@ -163,7 +168,7 @@ export const ingest = internalMutation({
         await ctx.db.insert('finds', { cityId: s.cityId, sourceId, key: listed.key, spot: listed, seenAt: Date.now(), quiet: true });
         continue;
       }
-      const spot = old?.spot?.readAt ? { ...old.spot, category: placeKind(old.spot.category) ?? listed.category, priceLevel: listed.priceLevel ?? old.spot.priceLevel, closed: listed.closed || old.spot.closed || undefined } : listed;
+      const spot = old?.spot?.readAt ? { ...old.spot, category: placeKind(old.spot.category) ?? listed.category, priceLevel: listed.priceLevel ?? old.spot.priceLevel, rating: listed.rating ?? old.spot.rating, ratings: listed.ratings ?? old.spot.ratings, closed: listed.closed || old.spot.closed || undefined } : listed;
       asked += Number((await takeSpot(ctx, s, spot, places, pending)) === 'asked');
     }
     const old = s.report;
@@ -220,15 +225,16 @@ export const planLookups = internalMutation({
   },
 });
 
-type Photo = { url: string; author: string; authorUrl: string; storageId?: Id<'_storage'> };
+type Photo = { url: string; author: string; authorUrl: string; storageId?: Id<'_storage'>; shows?: string };
 type Panel = { key: string; name: string; lat: number; lng: number; category?: string; address?: string; plus?: string; website?: string; phone?: string; hours?: string[]; closed?: boolean; photos?: Photo[]; photo?: Photo };
 
 const PHOTO_PICKS = 4; // the photos a "Neuer Place" card offers to pick from
 const PHOTO_PROMPT = `You are given numbered photos of one venue (a bar, club, café, restaurant, cinema or stage), posted by people on a map service or shown on its own website. Pick the photos that best show a guest what this place is like, for the venue's card in an app that tells people where to go tonight.
 Best: the place itself, its room and atmosphere from inside, or its front, entrance or beer garden from outside; sharp, well lit, wide enough to recognise the place; the kind of place it is (a bar's counter, a club's floor, a cinema's hall, a stage).
 Never pick: a photo where a person is the subject or faces can be recognised close up; a menu, price list, flyer, poster, sign, receipt or screenshot; a logo; a single dish or drink close up (only if nothing else shows a café or restaurant); toilets, car parks or streets where the venue cannot be told; blurry, dark, tilted or heavily filtered photos.
-Answer the numbers of up to ${PHOTO_PICKS} acceptable photos, best first. When none is acceptable, answer an empty list.`;
-const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'array', items: { type: 'integer' } } }, required: ['best'], additionalProperties: false };
+Go by what our editors picked instead of the first photo earlier, when it is given.
+Answer up to ${PHOTO_PICKS} acceptable photos, best first, each with its number n and what it shows: two to six plain German words on the subject and the view, never a person's look ("Gastraum mit Theke", "Fassade am Abend", "Biergarten von oben"). When none is acceptable, answer an empty list.`;
+const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'array', items: { type: 'object', properties: { n: { type: 'integer' }, shows: { type: 'string' } }, required: ['n', 'shows'], additionalProperties: false } } }, required: ['best'], additionalProperties: false };
 
 /**
  * The photos to offer for a place, best first: the model's picks of the panel's photos (small copies, `=w512`). Without
@@ -236,16 +242,17 @@ const PHOTO_SCHEMA = { type: 'object', properties: { best: { type: 'array', item
  * none from the model: none fits. `small`: the address of a small copy; a Place's own website has none, so there
  * `maxBytes` keeps the pictures in memory few (convex/draftPage.ts).
  */
-export async function bestPhotos<T extends { url: string }>(ctx: ActionCtx, name: string, photos: T[], small = (url: string) => sized(url, 512, 384), maxBytes?: number): Promise<{ photos: T[]; error?: string }> {
+export async function bestPhotos<T extends { url: string }>(ctx: ActionCtx, name: string, photos: T[], small = (url: string) => sized(url, 512, 384), maxBytes?: number): Promise<{ photos: (T & { shows?: string })[]; error?: string }> {
   if (photos.length === 0) return { photos: [] };
   try {
     const parts = await Promise.all(photos.map((p) => picture(small(p.url), maxBytes)));
     const shown = photos.filter((_, i) => parts[i].length > 0);
     if (shown.length === 0) return { photos: [], error: 'Keins der Fotos ließ sich laden' };
-    const input = [{ type: 'text' as const, text: `Venue: ${name}` }, ...parts.filter((x) => x.length > 0).flatMap((x, i) => [{ type: 'text' as const, text: `Photo ${i}:` }, ...x])];
-    const { best } = await claude<{ best?: unknown }>('photos', PHOTO_PROMPT, input, PHOTO_SCHEMA, { meter: metered(ctx) });
-    const picks = [...new Set(Array.isArray(best) ? best : [])].filter((i): i is number => Number.isInteger(i) && i >= 0 && i < shown.length);
-    return { photos: picks.slice(0, PHOTO_PICKS).map((i) => shown[i]) };
+    const memory: Memory = await ctx.runQuery(internal.ai.recall, { task: 'photos' });
+    const input = [{ type: 'text' as const, text: [memory.seen, `Venue: ${name}`].filter(Boolean).join('\n\n') }, ...parts.filter((x) => x.length > 0).flatMap((x, i) => [{ type: 'text' as const, text: `Photo ${i}:` }, ...x])];
+    const { best } = await claude<{ best?: unknown }>('photos', [PHOTO_PROMPT, memory.rules].filter(Boolean).join('\n\n'), input, PHOTO_SCHEMA, { meter: metered(ctx) });
+    const said = new Map((Array.isArray(best) ? (best as { n: number; shows: string }[]) : []).filter((b) => shown[b.n]).map((b) => [b.n, b.shows.trim().slice(0, 80)]));
+    return { photos: [...said].slice(0, PHOTO_PICKS).map(([n, shows]) => ({ ...shown[n], ...(shows && { shows }) })) };
   } catch (e) {
     console.warn(`maps: photos of "${name}" not judged`, e);
     const { code, detail } = errorParts(e);
@@ -304,7 +311,7 @@ function spotOf(p: Panel, now: number): { spot: Spot; soon: boolean } {
   const [category, website, phone, address] = [mapsCategory(p.category), webOf(p.website), readPhone(p.phone), fullAddress(p.address, p.plus)];
   // Credited to who took it, linked to their Maps profile: "Foto: Marcel (Google Maps)".
   const usable = (x: Photo) => !!webOf(x.url)?.startsWith('https://') && !!webOf(x.authorUrl) && !!x.author;
-  const image = (x: Photo) => ({ url: x.url, creator: `${x.author.slice(0, 60)} (Google Maps)`, pageUrl: x.authorUrl, ...(x.storageId && { storageId: x.storageId }) });
+  const image = (x: Photo) => ({ url: x.url, creator: `${x.author.slice(0, 60)} (Google Maps)`, pageUrl: x.authorUrl, ...(x.storageId && { storageId: x.storageId }), ...(x.shows && { shows: x.shows }) });
   const photos = (p.photos ?? []).filter(usable).map(image);
   const photo = p.photo && usable(p.photo) ? image(p.photo) : undefined;
   // Also a week with so many holidays that nothing of it is taken (Christmas): it would have no hours for 30 days.
@@ -411,7 +418,8 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
     const picked = fresh?.photos?.find((x) => x.url === found.spot!.image?.url);
     // A bakery the search "Café" found is a café to us: the panel's own label wins only when it is a kind of ours.
     const category = fresh?.category ?? placeKind(found.spot!.category);
-    const spot = fresh ? { ...fresh, category, ...(found.spot!.priceLevel && { priceLevel: found.spot!.priceLevel }), ...(picked && { image: picked }) } : { ...found.spot!, readAt: now };
+    const { priceLevel, rating, ratings } = found.spot!; // only the list shows these
+    const spot = fresh ? { ...fresh, category, priceLevel, rating, ratings, ...(picked && { image: picked }) } : { ...found.spot!, readAt: now };
     // The card's earlier copies go with the photos they showed; never once the place is ours (`fillPlace` may have taken one).
     const keep = new Set(copiesOf(spot));
     if (!found.placeId) for (const old of copiesOf(found.spot)) if (!keep.has(old)) await ctx.storage.delete(old);
@@ -449,13 +457,14 @@ async function takePanel(ctx: MutationCtx, sourceId: Id<'sources'>, placeId: Id<
  * One-off, after a change to what a panel brings (1.69.0: the card's photo, a holiday's week; 1.80.0: the week before
  * a holiday, photos the viewer was too slow for; 1.111.0: hours behind "Weitere Öffnungszeiten"): every place Maps found that is not ours yet is read again at the next
  * round, first, and then our own places. A card stays meanwhile (a `readAt` of 1 is "read").
- * `npx convex run maps:reread`, then "Jetzt lesen" on the source, or wait for the daily read.
+ * `npx convex run maps:reread`: the next hourly round in the daytime reads the source, or "Jetzt lesen" at once.
  */
 export const reread = internalMutation({
   args: {},
   handler: async (ctx) => {
     const finds = await ctx.db.query('finds').take(10_000);
     const sources = new Set((await ctx.db.query('sources').take(500)).filter((s) => s.kind === 'maps').map((s) => s._id));
+    for (const id of sources) await ctx.db.patch(id, { checkedAt: undefined }); // due (finder.ts `tick`)
     let n = 0;
     for (const f of finds) {
       if (!f.sourceId || !sources.has(f.sourceId) || f.placeId || !f.spot?.readAt) continue;

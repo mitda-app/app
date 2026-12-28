@@ -19,7 +19,7 @@ import { translateLater } from './descriptions';
 import { validHours } from './lib/hours';
 import { notifyOrganizer, notifyUser } from './lib/notify';
 import { factText, fixOf } from './lib/memory';
-import { creatorOf, note } from './lib/note';
+import { creatorOf, note, noteShown } from './lib/note';
 import { placeGaps } from './lib/placeGaps';
 import { entrance, hours as hoursValidator, hypeOverride, setting, tier } from './schema';
 import { imageArgs, imageDoc, publishThen } from './manage';
@@ -883,6 +883,7 @@ export async function patchPlace(
   };
   await ctx.db.patch(placeId, patch);
   await noteOrigins(ctx, place, 'admin', user._id);
+  if (status && status !== place.status) await noteShown(ctx, place, status === 'published', user._id);
   await lookAt(ctx, { asAdmin: true, userId: user._id }, 'place', place, placeId);
   if (described) await translateLater(ctx, 'places', placeId);
   if (pictured) await mirrorImages(ctx, [{ table: 'places', id: placeId }]); // imageDoc already dropped a replaced copy
@@ -994,6 +995,7 @@ export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideK
     title = place.name;
     // places.reviewNote belongs to name/address changes, so the reason lives in the audit and activity rows only.
     await ctx.db.patch(place._id, { status: 'hidden', unseen: undefined });
+    await noteShown(ctx, place, false, user._id);
   }
   await settle(ctx, id, false, user._id);
   await clearClaim(ctx, claimKey('look', id));

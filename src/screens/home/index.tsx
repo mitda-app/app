@@ -1,4 +1,3 @@
-import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useAction } from 'convex/react';
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,6 +11,7 @@ import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { clockAt, toHome, type Connection, type HomeAnswer, type LatLng, type Spot } from '@convex/lib/transit';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
+import { DateDialog } from '@/components/date-dialog';
 import { DetailChapter, DetailScroll } from '@/components/detail';
 import { MenuPill } from '@/components/menu-pill';
 import { DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
@@ -442,11 +442,10 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
       {/* Android: "Uhrzeit" opens the system's time dialog straight away. Out of the flow, so it adds no gap. */}
       {dialog && time !== undefined ? (
         <View style={{ position: 'absolute' }}>
-          <DateTimePicker
+          <DateDialog
             value={new Date(fieldValue(time))}
             mode="time"
-            is24Hour
-            onValueChange={(_, d) => {
+            onPick={(d) => {
               pick(pageKey, fromField(anchor, d.getTime()));
               setDialog(false);
             }}

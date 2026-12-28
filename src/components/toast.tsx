@@ -13,6 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
 import { colors, duration, iconSize, liquidGlass, manageLayout, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
+import { TextTheme } from '../../modules/tip-anchor';
 
 type ToastApi = { show(text: string, opts?: { undo?: () => void; /** The brand hand waves in front (friendly moments only, never errors). */ hand?: boolean }): void };
 type Shown = { id: number; text: string; undo?: () => void; hand?: boolean };
@@ -167,7 +168,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           ) : null}
           {SnackbarHost ? (
             <Host matchContents={{ vertical: true }} style={{ width: '100%', maxWidth: MaxContentWidth }}>
-              <SnackbarHost ref={snackbar} />
+              <TextTheme>
+                <SnackbarHost ref={snackbar} />
+              </TextTheme>
             </Host>
           ) : toast ? (
             <Animated.View key={toast.id} entering={rise} exiting={fadeOut} role={web ? undefined : 'status'} accessibilityLiveRegion={web ? undefined : 'polite'} style={{ maxWidth: Math.min(MaxContentWidth, room) }}>

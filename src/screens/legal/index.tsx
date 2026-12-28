@@ -123,7 +123,7 @@ const CREDITS: Block[] = [
   },
   {
     heading: 'Schriften',
-    body: ['Unbounded und DM Sans, beide unter der SIL Open Font License 1.1, über Google Fonts.'],
+    body: ['Unbounded und DM Sans, beide unter der SIL Open Font License 1.1, über Google Fonts. DM Sans nutzen wir auch in einer eigenen, angepassten Version mit gleich breiten Ziffern, unter derselben Lizenz.'],
   },
   {
     heading: 'Karte',

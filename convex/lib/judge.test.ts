@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { around, gateInput, gateItems, obvious, readGate, readTwins, ruleNamed } from './judge.ts';
+import { around, decidedOf, gateInput, gateItems, obvious, readGate, readPlaces, readTwins, ruleNamed, shorter } from './judge.ts';
 
 const at = (iso: string) => Date.parse(`${iso}:00+01:00`);
 const fact = (title: string, start = '2026-12-31T20:00', over = {}) => ({ key: `${title}|${start}`, title, startsAt: at(start), ...over });
@@ -55,4 +55,30 @@ test('readTwins and the rule an answer names', () => {
   const rules = [{ text: 'Kurse fragen.' }, { text: '„@“ heißt „im“.' }];
   assert.equal(ruleNamed(a?.rule, rules), rules[1]);
   assert.equal(ruleNamed('', rules), undefined);
+});
+
+test('decidedOf: refused and taken by the last word, taken under the name it got', () => {
+  const place = (now: string) => [{ field: 'place', was: 'new', now }];
+  const rows = [
+    { title: 'Café Eins', fields: place('taken back') },
+    { title: 'star Tankstelle', fields: place('refused') },
+    { title: 'star Tankstelle', fields: place('refused') },
+    { title: 'Luxor Chemnitz', fields: [{ field: 'name', was: 'Luxor Chemnitz', now: 'Luxor' }] },
+    { title: 'Weltecho', fields: [] },
+    { title: 'Café Eins', fields: place('refused') },
+  ];
+  assert.deepEqual(decidedOf(rows), { refused: ['star Tankstelle'], taken: ['Café Eins', 'Luxor', 'Weltecho'], renamed: [{ from: 'Luxor Chemnitz', to: 'Luxor' }] });
+});
+
+test('shorter: words left out, never one added, swapped or all of them', () => {
+  assert.equal(shorter('Bull’s Eye Sportsbar - Chemnitz', 'Bull’s Eye Sportsbar'), 'Bull’s Eye Sportsbar');
+  assert.equal(shorter('Emils 1910 Chemnitz Siegmar', 'Emils 1910 Siegmar'), 'Emils 1910 Siegmar');
+  assert.equal(shorter('Janssen - Chemnitz', 'Janssen -'), 'Janssen');
+  for (const said of ['Weltecho Chemnitz', 'Weltecho', 'Bar Weltecho', 'Chemnitz Weltecho Bar', '', '-', null]) assert.equal(shorter('Weltecho', said), undefined);
+});
+
+test('readPlaces: a guess leaves nothing out, a missing answer is none', () => {
+  const row = (n: number, over = {}) => ({ n, out: true, name: 'X', sure: 'sure', why: 'Tankstelle.', rule: '', ...over });
+  const got = readPlaces({ places: [row(1), row(2, { sure: 'unsure', name: 'Luxor', nameWhy: 'Stadt weggelassen.' }), row(4, { out: 'yes' })] }, ['star Tankstelle', 'Luxor Chemnitz', 'Y', 'Z']);
+  assert.deepEqual(got, [{ sure: 'sure', why: 'Tankstelle.', out: true }, { sure: 'unsure', why: 'Tankstelle.', out: false, name: 'Luxor', nameWhy: 'Stadt weggelassen.' }, undefined, undefined]);
 });

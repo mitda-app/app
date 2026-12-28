@@ -32,7 +32,7 @@ export const de = {
     repair: { name: 'Quellen reparieren', about: 'Sucht die neue Programmseite, wenn eine Quelle kaputt ist.', on: 'Sucht von selbst', off: 'Aus: Kaputte Links findest du selbst.', quiet: 'Noch nichts vorgeschlagen' },
     duplicates: { name: 'Doppelte erkennen', about: 'Sagt, ob zwei Einträge dasselbe sind.', on: 'Schaut mit', off: 'Aus: Du entscheidest ohne ihren Rat.', quiet: 'Noch nichts entschieden' },
     categories: { name: 'Kategorien', about: 'Wählt beim Lesen, was für ein Event es ist.', on: '', off: '', quiet: 'Passiert beim Lesen' },
-    places: { name: 'Neue Places', about: 'Was du bei neuen Places änderst.', on: '', off: '', quiet: 'Noch ohne KI' },
+    places: { name: 'Neue Places', about: 'Kürzt Namen und lässt weg, was du immer ablehnst.', on: 'Sortiert vor', off: 'Aus: Jeder gefundene Place landet im Eingang.', quiet: 'Noch nichts entschieden' },
     photos: { name: 'Fotos auswählen', about: 'Sucht die besten Fotos eines Places aus.', on: 'Wählt von selbst', off: 'Aus: Es bleibt bei der Reihenfolge der Karte.', quiet: 'Noch nichts entschieden' },
     hours: { name: 'Öffnungszeiten', about: 'Macht aus einem Satz eine Woche.', on: 'Füllt aus', off: 'Aus: Zeiten trägt jeder selbst ein.', quiet: 'Noch nichts entschieden' },
     draft: { name: 'Entwürfe schreiben', about: 'Schreibt Beschreibungen für Places, Events und Deals.', on: 'Schreibt mit', off: 'Aus: Texte schreibt jeder selbst.', quiet: 'Noch nichts entschieden' },
@@ -77,14 +77,15 @@ export const de = {
     removeBody: 'Sie lernt sie auch nicht wieder. Zum Pausieren reicht der Schalter.',
   },
   field: {
-    ...{ title: 'Titel', startsAt: 'Beginn', endsAt: 'Ende', place: 'Place', price: 'Preis', age: 'Alter', fitAge: 'Passt für', ticketUrl: 'Tickets', picture: 'Bild', photo: 'Foto', categories: 'Kategorie', kind: 'Art' },
+    ...{ title: 'Titel', startsAt: 'Beginn', endsAt: 'Ende', place: 'Place', price: 'Preis', age: 'Alter', fitAge: 'Passt für', ticketUrl: 'Tickets', picture: 'Bild', photo: 'Foto', shows: 'Motiv', categories: 'Kategorie', kind: 'Art' },
     ...{ hours: 'Zeiten', description: 'Text', url: 'Link', event: 'Fund', gone: 'Auf der Seite', same: 'Zwei Einträge', name: 'Name', address: 'Adresse', phone: 'Telefon', website: 'Website', intro: 'Einleitung', doubt: 'Zweifel', flag: 'Auffällig', list: 'Liste', entries: 'Einträge' },
   } as Record<string, string>,
   // A stored code in words; every other value is shown as it is.
   value: {
     ...{ new: 'neu', misread: 'falsch gelesen', discarded: 'verworfen', refused: 'nicht aufgenommen', gone: 'weg', on: 'findet statt', same: 'dasselbe', other: 'zwei verschiedene' },
     // What the gate doubts (convex/lib/judge.ts `DOUBTS`).
-    ...{ none: 'kann live gehen', date: 'Datum fraglich', course: 'Kurs', hours: 'Öffnungszeiten', ad: 'Werbung', private: 'nicht öffentlich', kids: 'für Kinder', facts: 'Angaben passen nicht', unclear: 'unklar' },
+    ...{ none: 'kann live gehen', date: 'Datum fraglich', course: 'Kurs', hours: 'Öffnungszeiten', ad: 'Werbung', private: 'nicht öffentlich', kids: 'für Kinder', facts: 'Angaben passen nicht', unclear: 'unklar', unwanted: 'nicht gewollt' },
+    ...{ 'left out': 'weggelassen', 'taken back': 'zurückgeholt', shown: 'wieder gezeigt' },
     // What the moderation flags (convex/lib/moderation.ts `FLAGS`).
     ...{ phone: 'Telefonnummer', mail: 'Mailadresse', link: 'Link', address: 'Adresse', personal: 'Privates', insult: 'Beleidigung', hate: 'gegen eine Gruppe', sexual: 'sexuell', threat: 'Gewalt', illegal: 'verboten', children: 'Kinder im Bild' },
   } as Record<string, string>,
@@ -159,7 +160,7 @@ export const en: typeof de = {
     repair: { name: 'Repairing sources', about: 'Looks for the new events page when a source is broken.', on: 'Looks by itself', off: 'Off: you find broken links yourself.', quiet: 'Nothing proposed yet' },
     duplicates: { name: 'Spotting duplicates', about: 'Says whether two entries are the same.', on: 'Gives its view', off: 'Off: you decide without its advice.', quiet: 'Nothing decided yet' },
     categories: { name: 'Categories', about: 'Picks what kind of event it is while reading.', on: '', off: '', quiet: 'Happens while reading' },
-    places: { name: 'New places', about: 'What you change on new places.', on: '', off: '', quiet: 'Without AI so far' },
+    places: { name: 'New places', about: 'Shortens names and leaves out what you always turn down.', on: 'Sorts them first', off: 'Off: every place found lands in the inbox.', quiet: 'Nothing decided yet' },
     photos: { name: 'Picking photos', about: 'Picks a place’s best photos.', on: 'Picks by itself', off: 'Off: the map’s own order stays.', quiet: 'Nothing decided yet' },
     hours: { name: 'Opening hours', about: 'Turns a sentence into a week.', on: 'Fills them in', off: 'Off: everyone enters hours by hand.', quiet: 'Nothing decided yet' },
     draft: { name: 'Writing drafts', about: 'Writes descriptions for places, events and deals.', on: 'Helps writing', off: 'Off: everyone writes their own texts.', quiet: 'Nothing decided yet' },
@@ -204,12 +205,13 @@ export const en: typeof de = {
     removeBody: 'It will not learn it again either. To pause it, the switch is enough.',
   },
   field: {
-    ...{ title: 'Title', startsAt: 'Start', endsAt: 'End', place: 'Place', price: 'Price', age: 'Age', fitAge: 'Suits', ticketUrl: 'Tickets', picture: 'Picture', photo: 'Photo', categories: 'Category', kind: 'Kind' },
+    ...{ title: 'Title', startsAt: 'Start', endsAt: 'End', place: 'Place', price: 'Price', age: 'Age', fitAge: 'Suits', ticketUrl: 'Tickets', picture: 'Picture', photo: 'Photo', shows: 'Subject', categories: 'Category', kind: 'Kind' },
     ...{ hours: 'Hours', description: 'Text', url: 'Link', event: 'Find', gone: 'On the page', same: 'Two entries', name: 'Name', address: 'Address', phone: 'Phone', website: 'Website', intro: 'Intro', doubt: 'Doubt', flag: 'Flagged', list: 'List', entries: 'Entries' },
   },
   value: {
     ...{ new: 'new', misread: 'misread', discarded: 'discarded', refused: 'not taken in', gone: 'gone', on: 'takes place', same: 'the same', other: 'two different ones' },
-    ...{ none: 'can go live', date: 'date in doubt', course: 'course', hours: 'opening hours', ad: 'advertising', private: 'not public', kids: 'for children', facts: 'details do not fit', unclear: 'unclear' },
+    ...{ none: 'can go live', date: 'date in doubt', course: 'course', hours: 'opening hours', ad: 'advertising', private: 'not public', kids: 'for children', facts: 'details do not fit', unclear: 'unclear', unwanted: 'not wanted' },
+    ...{ 'left out': 'left out', 'taken back': 'brought back', shown: 'shown again' },
     ...{ phone: 'phone number', mail: 'mail address', link: 'link', address: 'address', personal: 'private details', insult: 'insult', hate: 'against a group', sexual: 'sexual', threat: 'violence', illegal: 'forbidden', children: 'children in the picture' },
   },
   nothing: 'nothing',

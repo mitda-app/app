@@ -13,14 +13,15 @@ test('a list entry as Maps shows it (2026-12-17)', () => {
   assert.deepEqual(listItem(item(['4,5(958)', 'Irish Pub ·  · Brückenstraße 17/Terminal 3 / Stadthalle', 'Irish Pub mit Whiskey und Livemusik', 'Geöffnet · Schließt um 00:00'])), {
     label: 'Irish Pub',
     address: 'Brückenstraße 17/Terminal 3 / Stadthalle',
+    rating: 4.5,
     ratings: 958,
     closed: false,
   });
-  assert.deepEqual(listItem(item(['4,1(88)', 'Bar · 10–20 € · Hartmannstraße 7d', 'Dauerhaft geschlossen'])), { label: 'Bar', address: 'Hartmannstraße 7d', ratings: 88, closed: true, priceLevel: 2 });
+  assert.deepEqual(listItem(item(['4,1(88)', 'Bar · 10–20 € · Hartmannstraße 7d', 'Dauerhaft geschlossen'])), { label: 'Bar', address: 'Hartmannstraße 7d', rating: 4.1, ratings: 88, closed: true, priceLevel: 2 });
   for (const [said, level] of [['1–10 €', 1], ['€€', 2], ['20–30 €', 2], ['30–40 €', 3], ['Mehr als 100 €', 3], ['', undefined]] as const) assert.equal(listItem(item(['4,1(88)', `Bar · ${said} · Weg 7`])).priceLevel, level);
   assert.deepEqual(listItem(item(['Kino', 'Geschlossen · Öffnet Fr um 18:00'])), { label: undefined, address: undefined, ratings: undefined, closed: false });
   // Without a street the label stands alone (2026-12-25).
-  assert.deepEqual(listItem(item(['4,5(2.445)', 'Öffentlicher Park', 'Rund um die Uhr geöffnet'])), { label: 'Öffentlicher Park', address: undefined, ratings: 2445, closed: false });
+  assert.deepEqual(listItem(item(['4,5(2.445)', 'Öffentlicher Park', 'Rund um die Uhr geöffnet'])), { label: 'Öffentlicher Park', address: undefined, rating: 4.5, ratings: 2445, closed: false });
   assert.deepEqual(listItem(item(['Keine Rezensionen', 'Park'])), { label: 'Park', address: undefined, ratings: 0, closed: false });
   assert.equal(listItem(item(['4,5(846)', '4-Sterne-Hotel', '120 €'])).label, undefined);
 });

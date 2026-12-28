@@ -16,7 +16,7 @@ import { cached } from './lib/cache';
 import { CATEGORY_KEYS } from './lib/categories';
 import { imageFor } from './lib/images';
 import { text } from './lib/manage';
-import { groupsOf, JUDGED, LEARNS, mayTell, memoryFor, newRules, notesToRules, PROFILE, READS, RULE_MAX, RULES_PROMPT, RULES_SCHEMA, rulesInput, skipOf, skipRule, skipsAt, type Memory, type Topic } from './lib/memory';
+import { changedIn, cutsOf, groupsOf, JUDGED, LEARNS, mayTell, memoryFor, newRules, notesToRules, PROFILE, READS, RULE_MAX, RULES_PROMPT, RULES_SCHEMA, rulesInput, skipOf, skipRule, skipsAt, TALLIED, TITLED, type Memory, type Topic } from './lib/memory';
 import { creatorOf } from './lib/note';
 import { claude, isLater, ROUTES, type Asked, type Meter, type Task } from './lib/reader';
 import { fold } from './lib/search';
@@ -94,18 +94,23 @@ export const recall = internalQuery({
     const topics: readonly string[] = READS[task as Task] ?? [];
     if (topics.length === 0) return { rules: '', seen: '', key: '' };
     const at: Scope = eventId ? { sourceId: (await creatorOf(ctx, eventId))?.source._id, placeId: (await ctx.db.get(eventId))?.placeId } : scope;
+    const titled = TITLED.includes(task);
     const changed = () => ctx.db.query('aiCorrections');
     const [rules, bySource, byPlace, ...byTopic] = await Promise.all([
       Promise.all([allRules(ctx), at.placeId && topics.includes(PROFILE) ? linesOfPlace(ctx, at.placeId) : []]).then((x) => x.flat()),
       at.sourceId ? changed().withIndex('by_source', (q) => q.eq('sourceId', at.sourceId).eq('changed', true)).order('desc').take(NEAR) : [],
       at.placeId ? changed().withIndex('by_place', (q) => q.eq('placeId', at.placeId).eq('changed', true)).order('desc').take(NEAR) : [],
-      ...topics.map((t) => changed().withIndex('by_changed', (q) => q.eq('task', t).eq('changed', true)).order('desc').take(NEAR)),
+      ...[...new Set([...topics, ...(titled ? TITLED : [])])].map((t) => changed().withIndex('by_changed', (q) => q.eq('task', t).eq('changed', true)).order('desc').take(NEAR)),
     ]);
-    const seen = new Map([...bySource, ...byPlace, ...byTopic.flat()].filter((c) => topics.includes(c.task) && mayTell(c, at)).map((c) => [c._id, c]));
-    const told = rules.filter((r) => r.on && !r.deleted && topics.includes(r.task));
+    const all = [...bySource, ...byPlace, ...byTopic.flat()];
+    // Of the other task that reads titles only the titles.
+    const titles = titled ? all.filter((c) => TITLED.includes(c.task)).map((c) => ({ ...c, fields: c.fields.filter((f) => f.field === 'title') })) : [];
+    const seen = new Map([...titles, ...all.filter((c) => topics.includes(c.task) && mayTell(c, at))].map((c) => [c._id, c]));
+    // The gate hears what this source is to leave out: only the reader leaves out, and a calendar or a cinema's feed has none.
+    const told = [...rules.filter((r) => r.on && !r.deleted && topics.includes(r.task)), ...(task === 'gate' ? skipsAt(rules, at) : [])];
     // What this source leaves out goes to the reader as a list of its own, so it is not said twice.
     const skips = task === 'listing' ? skipsAt(rules, at) : [];
-    return { ...memoryFor(at, told.filter((r) => !skips.includes(r)), [...seen.values()]), skip: skips.map((r) => skipOf(r.text)!) };
+    return { ...memoryFor(at, told.filter((r) => !skips.includes(r)), [...seen.values()]), skip: skips.map((r) => skipOf(r.text)!), ...(titled && { cuts: cutsOf(titles) }) };
   },
 });
 
@@ -183,7 +188,8 @@ export const toLearn = internalQuery({
         .withIndex('by_changed', (q) => q.eq('task', task).eq('changed', true))
         .order('desc')
         .take(500);
-      for (const g of groupsOf(rows.filter((r) => !r.learned))) {
+      const fresh = rows.filter((r) => !r.learned).map((r) => ({ ...r, fields: r.fields.filter((f) => !TALLIED.includes(f.field)) }));
+      for (const g of groupsOf(fresh.filter((r) => changedIn(r.fields)))) {
         const [source, place] = [g.sourceId && (await ctx.db.get(g.sourceId)), g.placeId && (await ctx.db.get(g.placeId))];
         const known = rules.filter((r) => r.task === task && (!r.sourceId || r.sourceId === g.sourceId) && (!r.placeId || r.placeId === g.placeId));
         out.push({

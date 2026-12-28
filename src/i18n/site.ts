@@ -378,8 +378,8 @@ export const de = {
       },
       fonts: {
         display: { sample: 'Rausgehen.', name: 'Unbounded ExtraBold', use: 'für Überschriften, kurz und groß.' },
-        body: { sample: 'Mit deinen Leuten.', name: 'DM Sans', use: 'für alles, was man liest.' },
-        link: 'Kostenlos laden', get: '%{name} kostenlos laden',
+        body: { sample: 'Mit deinen Leuten.', name: 'DM Sans', use: 'für alles, was man liest. Auf Android und im Browser nutzen wir eine eigene, angepasste Version: Darin sind alle Ziffern gleich breit.' },
+        link: 'Original kostenlos laden', get: '%{name}: Original kostenlos laden',
       },
       name: { title: 'mitda, immer klein.', lead: 'Auch am Satzanfang und in Überschriften. Ein Wort, und ohne s am Ende.' },
       pairs: {
@@ -941,8 +941,8 @@ export const en: typeof de = {
       },
       fonts: {
         display: { sample: 'Go out.', name: 'Unbounded ExtraBold', use: 'for headlines, short and big.' },
-        body: { sample: 'With your people.', name: 'DM Sans', use: 'for everything you read.' },
-        link: 'Free download', get: 'Download %{name} for free',
+        body: { sample: 'With your people.', name: 'DM Sans', use: 'for everything you read. On Android and in the browser we use a modified copy of our own, in which all digits are the same width.' },
+        link: 'Download the original for free', get: '%{name}: download the original for free',
       },
       name: { title: 'mitda, always lowercase.', lead: 'Also at the start of a sentence and in headlines. One word, and no s at the end.' },
       pairs: {

@@ -163,8 +163,8 @@ Six colour families for the twelve categories, so the feed and the map are colou
 | Font | Where | Why |
 |---|---|---|
 | **Unbounded ExtraBold** (OFL, Google Fonts) | Display titles only: hero titles, deal headline, Drop title, share-card headline, wordmark (for now) | Wide, chunky, bold. Carries the brand in a single glance. |
-| **System font** (SF Pro / Roboto) | Everything functional in the app: body, buttons, lists, navigation | Native, legible, scales with text size (design rule 1 + 6). |
-| **DM Sans** (OFL, Google Fonts) | Body text on brand surfaces outside native screens: web voting page, share cards, social, print | Geometric like Unbounded, but narrow and quiet. Doesn't compete with it. Install it when the first of these surfaces is built. |
+| **San Francisco** (the system's) | Everything functional in the app on iOS: body, buttons, lists, navigation | Native, legible, scales with text size (design rule 1 + 6). |
+| **DM Sans** (OFL, Google Fonts) | The same on Android and the web (owner, 2026-12-28), and the public site, share cards, social, print | Geometric like Unbounded, but narrow and quiet. Doesn't compete with it. |
 
 - Unbounded is **very wide**. Use it for short lines (≤ 3–4 words per line). Long names wrap early, so check real German titles ("Kneipenquiz im Weltecho") at large text sizes.
 - No second loud font (no Space Grotesk, no serif). Unbounded does the shouting alone.

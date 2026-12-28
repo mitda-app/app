@@ -45,6 +45,7 @@ class TipAnchorModule : Module() {
 
     // iOS reports false below 17; Android always draws its own tooltip.
     Constant("supported") { true }
+    Constant("textTheme") { true }
 
     View(TipAnchorView::class) {
       Events("onDismiss")
@@ -56,6 +57,8 @@ class TipAnchorModule : Module() {
       OnViewDidUpdateProps { view: TipAnchorView -> view.sync() }
       OnViewDestroys { view: TipAnchorView -> view.hide() }
     }
+
+    View(TextThemeView::class) {}
   }
 }
 
@@ -162,27 +165,29 @@ private fun RichTooltip(title: String, message: String, onClose: () -> Unit) {
     else -> lightColorScheme()
   }
   MaterialTheme(colorScheme = scheme) {
-    Surface(
-      // Outer 4dp: room for the shadow inside the popup window, and the M3 gap to the anchor.
-      modifier = Modifier.padding(4.dp).widthIn(max = 320.dp),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surfaceContainer,
-      shadowElevation = 3.dp, // M3 elevation level 2
-    ) {
-      // M3 rich tooltip: 12 top, 16 sides, 8 bottom (the text button brings its own padding).
-      Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
-        if (title.isNotEmpty()) {
-          Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(
-          message,
-          modifier = Modifier.padding(top = 4.dp),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // Offset by the button's own 12dp inset so its label lines up with the text.
-        TextButton(onClick = onClose, modifier = Modifier.padding(top = 4.dp).offset(x = (-12).dp)) {
-          Text(stringResource(android.R.string.ok))
+    TextTheme {
+      Surface(
+        // Outer 4dp: room for the shadow inside the popup window, and the M3 gap to the anchor.
+        modifier = Modifier.padding(4.dp).widthIn(max = 320.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 3.dp, // M3 elevation level 2
+      ) {
+        // M3 rich tooltip: 12 top, 16 sides, 8 bottom (the text button brings its own padding).
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+          if (title.isNotEmpty()) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Text(
+            message,
+            modifier = Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          // Offset by the button's own 12dp inset so its label lines up with the text.
+          TextButton(onClick = onClose, modifier = Modifier.padding(top = 4.dp).offset(x = (-12).dp)) {
+            Text(stringResource(android.R.string.ok))
+          }
         }
       }
     }

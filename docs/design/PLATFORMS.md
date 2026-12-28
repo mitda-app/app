@@ -8,7 +8,7 @@
 | | iOS | Android | Web |
 |---|---|---|---|
 | Design language | Apple HIG, **Liquid Glass** (iOS 26+, refined in iOS 27) | **Material 3 Expressive** | Neutral brand baseline (no OS imitation) |
-| Font | SF Pro (system) | Roboto / Google Sans Flex (system) | System font stack; DM Sans on brand surfaces (vote page) |
+| Font | SF Pro (system) | DM Sans, in iOS's sizes and weights | DM Sans, in iOS's sizes and weights |
 | Brand display font | Unbounded ExtraBold (hero only) | same | same |
 | Colors | UIKit semantic colors (`Color.ios.*`) | **Dynamic color** (`Color.android.dynamic.*`), Android 12+. `colors` is a getter object read per current scheme; the root layout remounts screens on a scheme switch (`key={scheme}` in `src/app/_layout.tsx`) | Hex fallbacks from theme; brand palette as CSS variables (`src/global.css`) |
 | Icons | SF Symbols | Material Symbols | Material Symbols |
@@ -85,9 +85,9 @@ Glass is a **functional layer that floats above content**: tab bar, headers/tool
 
 Web exists mainly for **shared links** (`/e/:id`, `/p/:id`, vote page) opened from WhatsApp in a mobile browser. It must load instantly and look like the brand, not like a fake app.
 
-- Same tokens, hex fallbacks. System font stack, brand display font for hero titles.
+- Same tokens, hex fallbacks. DM Sans, brand display font for hero titles.
 - No imitation of iOS glass or Material chrome. Bars are solid, no blur.
-- Sheets have no swipe on web, so `Sheet` shows a close button there; Escape and a click on the scrim close it. Body text on brand surfaces (vote page) is DM Sans, loaded on web only.
+- Sheets have no swipe on web, so `Sheet` shows a close button there; Escape and a click on the scrim close it.
 - Mobile-first layout, max content width 720px centered on desktop. The public site (`/hello`, `/about`, `/for-places`) is the exception: full-width bands, a column up to `WideBreakpoint`, type that grows with the window ([SITE.md](../tech/SITE.md)). On the web it has its own nav instead of the stack's bar.
 - Focus ring and hover layer: `src/global.css` "Focus and hover". Share: Web Share API on phones only, a desktop copies the link. One h1 per page, from the page content.
 - Every public page has a clear "In der App öffnen" (smart app banner / universal link) without blocking the content.

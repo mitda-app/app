@@ -11,6 +11,38 @@ export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.135.1',
+    date: '2026-12-28',
+    de: 'Unsere Schrift, auch auf dem Startbildschirm',
+    en: 'Our typeface, on your home screen too',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Auf Android haben jetzt auch die Widgets, die Auswahl von Datum und Uhrzeit und die kurzen Meldungen unten unsere Schrift.', en: 'On Android, the widgets, the date and time pickers and the short messages at the bottom now use our typeface too.' },
+    ],
+  },
+  { version: '1.135.0', date: '2026-12-28', quiet: true },
+  {
+    version: '1.134.0',
+    date: '2026-12-28',
+    de: 'Eine Schrift, die besser zu uns passt',
+    en: 'A typeface that suits us better',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Auf Android und im Browser haben alle Texte jetzt unsere eigene Schrift. Sie ist etwas größer und kräftiger.', en: 'On Android and in the browser, all text now uses our own typeface. It’s a little larger and stronger.' },
+    ],
+  },
+  {
+    version: '1.133.1',
+    date: '2026-12-28',
+    de: 'Überschriften, die man sieht',
+    en: 'Headings you can see',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Überschriften wie „Wie komm ich heim?“ sind auf Android und im Browser jetzt fett.', en: 'Headings like “How do I get home?” are now bold on Android and in the browser.' },
+    ],
+  },
+  { version: '1.133.0', date: '2026-12-27', quiet: true },
+  { version: '1.132.0', date: '2026-12-27', quiet: true },
+  { version: '1.131.0', date: '2026-12-27', quiet: true },
+  { version: '1.130.0', date: '2026-12-27', quiet: true },
+  {
     version: '1.129.0',
     date: '2026-12-27',
     de: 'Was ist los? Jetzt auch im Browser',

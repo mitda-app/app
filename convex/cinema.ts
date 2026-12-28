@@ -8,7 +8,9 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, internalQuery, mutation, query, type ActionCtx } from './_generated/server';
+import type { Job } from './batch';
 import { readFailed, readOk } from './finder';
+import { gateFacts } from './judge';
 import { aboutOf, ADS_MIN, CINESTAR, cinestarOf, readFeed, type FeedCinema, type FeedFilm } from './lib/cinema';
 import { EATS, PUBS } from './lib/categories';
 import { cityBySlug } from './lib/city';
@@ -41,7 +43,7 @@ async function json<T>(url: string): Promise<T> {
 }
 
 /** Reads a CineStar source; throws an error code for the finder's `failed` (finder.read catches it). */
-export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, tz: string) {
+export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, tz: string, job: Job) {
   const named = cinestarOf(s.url ?? '');
   if (!named) throw new Error('cinema feed changed');
   const cinemas = await json<FeedCinema[]>(`${CINESTAR}/api/cinema/`);
@@ -70,7 +72,8 @@ export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, 
     }));
   // Specials further out are still listed: not "Verschwunden" (finds.markGone).
   const listed = specials.filter((x) => x.startsAt >= at + SPECIALS_AHEAD).map((x) => x.key);
-  if (facts.length) await ctx.runMutation(internal.finder.ingest, { sourceId: s._id, facts, reader: 'cinestar', listed, at });
+  const judged = await gateFacts(ctx, s, facts, '', job, at);
+  if (facts.length) await ctx.runMutation(internal.finder.ingest, { sourceId: s._id, facts, judged, reader: 'cinestar', listed, at });
 
   // Runtime, first name of the cast and our copy of the poster: once per film, read from its own page in the feed.
   const known = new Map((await ctx.runQuery(internal.cinema.known, { keys: films.map((f) => f.key) })).map((k) => [k.key, k]));

@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 
 import type { CardAction } from '@/components/card-menu';
+import { type } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 export type { CardAction } from '@/components/card-menu';
@@ -50,7 +51,7 @@ export function useCardMenu(actions: readonly CardAction[]) {
                         a.onPress();
                       }}>
                       <DropdownMenuItem.Text>
-                        <Text>{a.title}</Text>
+                        <Text style={type.body}>{a.title}</Text>
                       </DropdownMenuItem.Text>
                     </DropdownMenuItem>
                   ))}

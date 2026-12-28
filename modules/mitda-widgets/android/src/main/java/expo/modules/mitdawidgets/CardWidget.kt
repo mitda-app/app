@@ -8,8 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.LocalSize
@@ -29,12 +27,9 @@ import kotlinx.coroutines.launch
 // (CardView.kt); what a card says and when is decided in the app (src/widgets/core.ts) and kept in WidgetStore.
 
 private val TICK = longPreferencesKey("tick")
-private val SMALL = DpSize(110.dp, 110.dp)
-// The least a four-cell widget is wide.
-private val WIDE = DpSize(250.dp, 110.dp)
 
 open class CardWidget(private val kind: String) : GlanceAppWidget() {
-  override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
+  override val sizeMode: SizeMode = SizeMode.Exact // the text is drawn to its room (WidgetText)
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     // Also after a restart or an app update, when the alarm is gone and the system asks for a redraw.
@@ -42,7 +37,7 @@ open class CardWidget(private val kind: String) : GlanceAppWidget() {
     provideContent {
       // Read so that a tick (Widgets.refresh) composes again: the card is picked by the clock at each composition.
       currentState(TICK)
-      CardView(context, WidgetStore.current(context, kind, System.currentTimeMillis()), LocalSize.current.width >= WIDE.width)
+      CardView(context, WidgetStore.current(context, kind, System.currentTimeMillis()), LocalSize.current)
     }
   }
 }

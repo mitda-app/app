@@ -1,8 +1,8 @@
-// Every page of the admin area once: the desk's sidebar, the phone's Mehr and the search read it (./side.tsx, ./more.tsx,
+// Every page of the admin area once: the desk's sidebar, Mehr (at the desk "Alle Seiten") and the search read it (./side.tsx, ./more.tsx,
 // ./search/). `label`: the page's own title. `routes`: the names of its routes under app/manage/admin, without the group.
 import type { icons } from '@/constants/theme';
 
-export const GROUPS = ['daily', 'out', 'in', 'system'] as const;
+export const GROUPS = ['daily', 'out', 'in', 'people', 'system'] as const;
 type Page = { key: string; group: (typeof GROUPS)[number]; path: string; icon: keyof typeof icons; label: string; routes: readonly string[] };
 
 const at = (page = '') => `/manage/admin${page && `/${page}`}`;
@@ -21,15 +21,15 @@ export const PAGES = [
   { key: 'sources', group: 'in', path: at('sources'), icon: 'language', label: 'manage.frame.more.sources', routes: ['sources', 'source'] },
   { key: 'misses', group: 'in', path: at('misses'), icon: 'empty', label: 'manage.watch.misses.title', routes: ['misses'] },
   { key: 'outreach', group: 'in', path: at('outreach'), icon: 'approachable', label: 'manage.outreach.title', routes: ['outreach'] },
-  { key: 'numbers', group: 'system', path: at('numbers'), icon: 'chart', label: 'manage.admin.nav.numbers', routes: ['numbers'] },
-  { key: 'users', group: 'system', path: at('users'), icon: 'group', label: 'manage.frame.more.users', routes: ['users'] },
+  { key: 'numbers', group: 'people', path: at('numbers'), icon: 'chart', label: 'manage.admin.nav.numbers', routes: ['numbers'] },
+  { key: 'users', group: 'people', path: at('users'), icon: 'group', label: 'manage.frame.more.users', routes: ['users'] },
+  { key: 'audience', group: 'people', path: at('audience'), icon: 'eye', label: 'manage.audience.title', routes: ['audience'] },
+  { key: 'replies', group: 'people', path: at('replies'), icon: 'feedback', label: 'manage.frame.more.repliesShort', routes: ['replies'] },
   { key: 'ai', group: 'system', path: at('ai'), icon: 'ai', label: 'manage.ai.title', routes: ['ai'] },
-  { key: 'audience', group: 'system', path: at('audience'), icon: 'eye', label: 'manage.audience.title', routes: ['audience'] },
   { key: 'jobs', group: 'system', path: at('jobs'), icon: 'refresh', label: 'manage.watch.jobs.title', routes: ['jobs'] },
   { key: 'mails', group: 'system', path: at('mails'), icon: 'mail', label: 'manage.mails.title', routes: ['mails'] },
   { key: 'flags', group: 'system', path: at('flags'), icon: 'power', label: 'manage.flags.title', routes: ['flags'] },
   { key: 'legal', group: 'system', path: at('legal'), icon: 'terms', label: 'manage.legal.title', routes: ['legal'] },
-  { key: 'replies', group: 'system', path: at('replies'), icon: 'feedback', label: 'manage.frame.more.repliesShort', routes: ['replies'] },
   { key: 'log', group: 'system', path: at('log'), icon: 'history', label: 'manage.frame.more.log', routes: ['log'] },
   { key: 'bin', group: 'system', path: at('bin'), icon: 'trash', label: 'bin.title', routes: ['bin'] },
   { key: 'setup', group: 'system', path: at('setup'), icon: 'settings', label: 'manage.frame.more.setup', routes: ['setup'] },

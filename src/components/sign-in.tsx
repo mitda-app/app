@@ -27,7 +27,7 @@ import { StoryCard, type StoryRow } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { control, iconSize, markSize, providerButton, providerFixed, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
+import { control, iconSize, markSize, providerButton, providerFixed, radius, space, stickerTilt, textFont, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { useFlag } from '@/utils/flags';
@@ -474,7 +474,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
                 <ThemedText style={{ color: muted }}>
                   {before}
                   {/* design-ok: the address stands out as a bold span inside the sentence */}
-                  <Text style={{ color: fg, fontWeight: '600' }}>{sentTo}</Text>
+                  <Text style={{ color: fg, ...textFont(600) }}>{sentTo}</Text>
                   {after}
                 </ThemedText>
                 <ThemedText variant="subhead" style={{ color: muted }}>

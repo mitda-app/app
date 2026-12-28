@@ -237,7 +237,7 @@ export const read = patient(
       // Google Maps: one search after the other, each its own action (convex/maps.ts), then the place panels.
       if (s.kind === 'maps') return void (await ctx.scheduler.runAfter(0, internal.maps.search, { sourceId, at, step: 0, count: 0 }));
       // A cinema's own feed (convex/cinema.ts): films become the programme, special screenings come back here as facts.
-      if (cinestarOf(s.url ?? '')) return void (await readCinema(ctx, s, at, CITY_TZ));
+      if (cinestarOf(s.url ?? '')) return void (await readCinema(ctx, s, at, CITY_TZ, job));
       // An Instagram account (lib/instagram.ts): its latest posts become the page. The pictures are only read when a
       // post or a caption is new, so an unchanged account costs one call to Meta and none to the model.
       const handle = instagramHandle(s.url ?? '');
@@ -333,7 +333,7 @@ export const detail = patient(
         };
         const raw = await ask<Detail>(ctx, 'detail', [DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema, { ok, eventId, job });
         said = detailFacts(raw, text, markup, base);
-        if (split) parts = saidParts(title, raw.name, raw.subtitle);
+        if (split) parts = saidParts(title, raw.name, raw.subtitle, (await job.once(`cuts:${eventId}`, (): Promise<Memory> => ctx.runQuery(internal.ai.recall, { task: 'detail', eventId }))).cuts);
         asked = true;
       } catch (e) {
         if (isLater(e)) throw e;

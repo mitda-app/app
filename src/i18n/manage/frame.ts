@@ -2,7 +2,7 @@
 export const de = {
   nav: { label: 'Admin-Bereiche', today: 'Heute', inbox: 'Eingang', program: 'Programm', organizers: 'Place-Konten', more: 'Mehr' },
   // The groups of the sidebar and of Mehr (screens/manage/admin/pages.ts)
-  group: { out: 'Rausgeben', in: 'Reinholen', system: 'Betrieb' },
+  group: { out: 'Rausgeben', in: 'Reinholen', people: 'Leute', system: 'Betrieb' },
   // The one list (screens/manage/admin/list.tsx)
   list: {
     all: 'Alle',
@@ -29,6 +29,8 @@ export const de = {
   waiting: { one: '1 wartet im Eingang', other: '%{count} warten im Eingang' },
   more: {
     needs: 'Braucht dich',
+    // Mehr at the desk
+    all: 'Alle Seiten',
     setup: 'Einrichtung',
     setupHint: 'Brauchst du selten: einmal beim Start einer Stadt, danach nur zum Nachziehen.',
     drop: 'Wochenend-Drop',
@@ -43,7 +45,7 @@ export const de = {
 
 export const en: typeof de = {
   nav: { label: 'Admin sections', today: 'Today', inbox: 'Inbox', program: 'Programme', organizers: 'Place accounts', more: 'More' },
-  group: { out: 'Send out', in: 'Bring in', system: 'Operations' },
+  group: { out: 'Send out', in: 'Bring in', people: 'People', system: 'Operations' },
   list: {
     all: 'All',
     count: '%{label} %{n}',
@@ -68,6 +70,7 @@ export const en: typeof de = {
   waiting: { one: '1 waiting in the inbox', other: '%{count} waiting in the inbox' },
   more: {
     needs: 'Needs you',
+    all: 'All pages',
     setup: 'Setup',
     setupHint: 'Rarely needed: once when a city starts, then only to catch up.',
     drop: 'Weekend drop',

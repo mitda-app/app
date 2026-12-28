@@ -187,6 +187,10 @@ Mock-ups: `docs/design/mockups/plaene-polish.html` (round 1, the whole tab, phon
 - **Still counting:** the hero's deal line says "Noch 1, dann: …" after the plan is fixed. The coin's "Festmachen" ends in the same toast as the plain one. "Gesammelt" replaces the count-dependent block title.
 - **Open (stages 2 and 3):** the blue "+" in the bar with one "Was startest du?" sheet (then "Überrasch mich" leaves "Deins"), one plan sheet from every entry ending on the vote page, the vote page's pinned bar, "Zurück" instead of the confirm on removing, the desk frame (list and pane with vote, invitation and round panes). The crew head comes from `crew-rework.html`.
 
+## Owner decisions (2026-12-28)
+
+**DM Sans is the text font on Android and the web,** in iOS's sizes and weights; iOS keeps San Francisco. It wins over "system fonts" in decision 1 of 2026-11-25. [FOUNDATIONS.md](FOUNDATIONS.md#typography)
+
 ## Personality
 
 **Bold, but friendly.** Audience: 18–30 (Gen Z), mostly students. Think "a friend who knows every bar in town", not "a city portal". Full brand: [BRAND.md](BRAND.md).

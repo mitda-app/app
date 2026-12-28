@@ -3,10 +3,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changedIn, factText, fixOf, groupsOf, leftOut, MEMORY_MAX, mayTell, memoryFor, mergeFixes, newRules, notesToRules, RULE_MAX, skipOf, skipRule, skipsAt, textFixes, topicOf, type Seen } from './memory.ts';
+import { changedIn, cutsOf, factText, fixOf, groupsOf, leftOut, MEMORY_MAX, mayTell, memoryFor, mergeFixes, newRules, notesToRules, RULE_MAX, skipOf, skipRule, skipsAt, textFixes, topicOf, type Seen } from './memory.ts';
 
 const fix = (field: string, was: string, now: string) => ({ field, was, now });
 const seen = (title: string, over: Partial<Seen> = {}): Seen => ({ title, fields: [fix('startsAt', '19:00', '20:00')], at: 0, ...over });
+
+test('a word taken out of two titles may be lost from now on; one title, a swap or a word moved teaches none', () => {
+  const title = (was: string, now: string) => ({ fields: [fix('title', was, now)] });
+  assert.deepEqual(cutsOf([title('Baumesse Chemnitz', 'Baumesse'), title('Hochzeitsmesse in Chemnitz', 'Hochzeitsmesse')]), ['chemnitz']);
+  assert.deepEqual(cutsOf([title('Baumesse Chemnitz', 'Baumesse'), title('Baumesse Chemnitz', 'Baumesse')]), []); // two dates of one event
+  assert.deepEqual(cutsOf([title('Baumesse Chemnitz', 'Messe'), title('Quiz Chemnitz', 'Chemnitz · Quiz'), title('Jazz Chemnitz', '')]), []);
+});
+
+test('which photo was taken is told by what it shows, never by its number', () => {
+  const at = memoryFor({}, [], [seen('Weltecho', { fields: [fix('photo', '1', '2'), fix('shows', 'Fassade', 'Gastraum mit Theke')] }), seen('Aaltra', { fields: [fix('photo', '1', '3')] })]).seen;
+  assert.match(at, /shows "Fassade" -> "Gastraum mit Theke"/);
+  assert.doesNotMatch(at, /photo|Aaltra/);
+});
 
 test('a decision made in steps is one: the first answer of the machine beside the last of the person', () => {
   const first = [fix('startsAt', '19:00', '20:00')];

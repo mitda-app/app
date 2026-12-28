@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import type { ShareMenuProps } from '@/components/share-menu';
-import { colors, type icons } from '@/constants/theme';
+import { colors, type icons, type } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
@@ -43,11 +43,11 @@ export function ShareMenu({ trigger, stretch, onLink, onStory, onText }: ShareMe
                     </RNHostView>
                   </DropdownMenuItem.LeadingIcon>
                   <DropdownMenuItem.Text>
-                    <Text>{item.title}</Text>
+                    <Text style={type.body}>{item.title}</Text>
                   </DropdownMenuItem.Text>
                   {item.hint ? (
                     <DropdownMenuItem.SupportingText>
-                      <Text>{item.hint}</Text>
+                      <Text style={type.subhead}>{item.hint}</Text>
                     </DropdownMenuItem.SupportingText>
                   ) : null}
                 </DropdownMenuItem>

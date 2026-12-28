@@ -2,7 +2,7 @@ import type { Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { WebTabs } from '@/components/web-tabs';
-import { icons, useBrand } from '@/constants/theme';
+import { icons, tabLabel, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { DESTINATIONS, ThingHost, useWide } from '@/screens/manage/admin/panes';
 import { AdminSide } from '@/screens/manage/admin/side';
@@ -46,7 +46,7 @@ function Tabs() {
     );
   }
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected}>
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected} labelStyle={tabLabel}>
       <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Icon sf={icons.home.ios} md={icons.home.android} />
         <NativeTabs.Trigger.Label>{t('manage.frame.nav.today')}</NativeTabs.Trigger.Label>

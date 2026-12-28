@@ -9,7 +9,7 @@ import type { Memory } from './memory.ts';
 import { CITY_TZ } from './time.ts';
 
 export const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
-const READER = 'v8:'; // part of a page's hash: raise it when the prompt, the model or what we make of its answer changes, and every page is read once more
+const READER = 'v9:'; // part of a page's hash: raise it when the prompt, the model or what we make of its answer changes, and every page is read once more
 
 export const sha = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -32,7 +32,7 @@ export const CATEGORY_MEANINGS = `music: a concert, live music. party: a DJ or c
 export const CATEGORY_RULE = `- categories: your own judgement, the one exception to "only what the text states": 1 to 3 of ${EVENT_CATEGORIES.join(', ')} that say best what this event is, from its title and what the text says about it. Always give at least one, the closest fit, and a second or third only when the event really is that too. ${CATEGORY_MEANINGS}`;
 
 // The title's two parts (lib/subtitle.ts): code takes them only when both stand in the title and together make it up.
-export const NAME_RULE = `- name and subtitle: the parts of the title, for a title that is two things in one: the event's own name, and a second part (a label before it like "Familienkino:" or "LIVE:", or a tagline, description, tour or edition after it). name: the short name people would call it by. subtitle: the rest. Both copied character for character from the title: no word added, changed or left out, only the separator between them (":", "-", "|") and a date fall away. "Good Feeling - Die 2010er Party": name "Good Feeling", subtitle "Die 2010er Party". "Familienkino: Wildwood": name "Wildwood", subtitle "Familienkino". When the title is one name ("Rock - Pop Night", "Tatort: Chemnitz"), name is the whole title and subtitle is left out.`;
+export const NAME_RULE = `- name and subtitle: the parts of the title, for a title that is two things in one: the event's own name, and a second part (a label before it like "Familienkino:" or "LIVE:", or a tagline, description, tour or edition after it). name: the short name people would call it by. subtitle: the rest. Both copied character for character from the title: no word added, changed or left out, only the separator between them (":", "-", "|") and a date fall away, and a word our editors took out of earlier titles (it is then in neither part), unless the name means nothing without it. "Good Feeling - Die 2010er Party": name "Good Feeling", subtitle "Die 2010er Party". "Familienkino: Wildwood": name "Wildwood", subtitle "Familienkino". When the title is one name ("Rock - Pop Night", "Tatort: Chemnitz"), name is the whole title and subtitle is left out.`;
 
 const PROMPT = `You extract public events from the text of a venue's or a city's website. ${PAGE_NOTE}
 Return every upcoming event the text lists with a date, each one, to the last: a long programme has a hundred and more, and the last is worth as much as the first. Never stop early, never return a sample, never sum up several dates as one. Rules:
@@ -107,6 +107,7 @@ export const ROUTES = {
   draft: { model: TIERS[1], effort: 'medium', maxTokens: 4_000 }, // German copy that people read
   gate: { model: TIERS[0], effort: 'medium', maxTokens: 24_000 }, // found events before they go live, up to 40 at once (convex/judge.ts)
   duplicates: { model: TIERS[0], effort: 'medium', maxTokens: 8_000 }, // is a "Doppelt?" one thing (convex/judge.ts)
+  places: { model: TIERS[0], effort: 'medium', maxTokens: 16_000 }, // which found places nobody is asked about, and their short names, up to 40 at once (convex/judge.ts)
   moderation: { model: TIERS[0], effort: 'medium', maxTokens: 4_000 }, // a public text or picture before an admin looks, one an ask (convex/moderation.ts). Off until an admin turns it on (`OPT_IN` in lib/aiCost.ts)
   worth: { model: TIERS[0], effort: 'medium', maxTokens: 4_000 }, // is what someone sent us worth taking in, one an ask (convex/worth.ts). Off until an admin turns it on
   repair: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // which link of a site is its new events page (convex/repair.ts)
@@ -238,7 +239,7 @@ export async function readPage(
     return r.filter((x) => !backed(x, text, markup)).length * 2 <= r.length;
   };
   const reads = events(await claude('listing', PROMPT, `Today is ${today}.\n\n${brief && brief + '\n\n'}TEXT:\n${markup}`, SCHEMA, { ...use, meter, ok })).map((r) => nearestYear(r, text, today));
-  const read = readFacts(reads, text, markup, CITY_TZ, url);
+  const read = readFacts(reads, text, markup, CITY_TZ, url, memory?.cuts);
   const unbacked = reads.filter((r) => !backed(r, text, markup));
   // A past date it could not back is nothing we miss: no warning for it.
   return { facts: read, reader: 'llm', dropped: unbacked.filter((r) => !(r.date < today)).length, text, hash, unbacked };

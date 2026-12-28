@@ -8,8 +8,9 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -33,9 +34,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 // `widgetPaint` in src/constants/theme.ts (src/widgets/android.test.ts keeps these equal): a widget is content, so it
@@ -58,9 +56,13 @@ private const val RING = 2
 // 4×2: the lead's pane beside the programme, and the photo tile beside the text.
 private val PANE = 150.dp
 private val TILE = 132.dp
+// From the edge to the words, both sides.
+private val EDGE = 14.dp
+// The least a four-cell widget is wide.
+private val WIDE = 250.dp
 
-/** What the text stands on: its colour, the same set quieter, and the bubble and ring of a picture on it. */
-private class Tone(val fg: ColorProvider, val quiet: ColorProvider, val bubble: ColorProvider, val ring: ColorProvider)
+/** What the text stands on: its colour, how strong the quieter one is ([quiet]: that colour, for icons), and the bubble and ring of a picture on it. */
+private class Tone(val fg: ColorProvider, val quiet: ColorProvider, val quietAlpha: Float, val bubble: ColorProvider, val ring: ColorProvider)
 
 private fun hex(value: String, fallback: Color): Color = try { Color(android.graphics.Color.parseColor(value)) } catch (e: IllegalArgumentException) { fallback }
 
@@ -73,11 +75,13 @@ private fun hex(value: String, fallback: Color): Color = try { Color(android.gra
  * and the deal's hem at the foot.
  * 4×2: Heute Abend puts the lead in a pane beside the next two; a `tile` card shows its photo beside the text with who
  * is coming on it; Crew lists a row per person.
- * System type in sp, so it follows the text size setting. The whole widget is one tap target.
+ * The app's own font, drawn by `WidgetText` in sp, so it follows the text size setting; it has to be told its room, which
+ * is why the width goes down with the parts. The whole widget is one tap target.
  */
 @Composable
-fun CardView(context: Context, card: Card, wide: Boolean) {
-  val poster = Tone(dayNight(Ink, Flamingo), dayNight(Ink.copy(alpha = QUIET), Flamingo.copy(alpha = QUIET)), dayNight(Bubble, BubbleDark), dayNight(Flamingo, Ink))
+fun CardView(context: Context, card: Card, size: DpSize) {
+  val wide = size.width >= WIDE
+  val poster = Tone(dayNight(Ink, Flamingo), dayNight(Ink.copy(alpha = QUIET), Flamingo.copy(alpha = QUIET)), QUIET, dayNight(Bubble, BubbleDark), dayNight(Flamingo, Ink))
   // The system rounds a widget from Android 12 on; before that the poster is a drawable that has the corners itself.
   val ground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
     GlanceModifier.cornerRadius(R.dimen.mitda_widget_radius).background(dayNight(Flamingo, Ink))
@@ -87,38 +91,40 @@ fun CardView(context: Context, card: Card, wide: Boolean) {
   Box(modifier = ground.fillMaxSize().appWidgetBackground().clickable(actionStartActivity(open(context, card.url)))) {
     val tile = if (wide && card.tile) card.image?.let { Photos.load(it, PHOTO_PX) } else null
     when {
-      wide && card.people.isNotEmpty() -> People(context, card, poster)
+      wide && card.people.isNotEmpty() -> People(context, card, poster, size.width - EDGE * 2)
       wide && card.rows.isNotEmpty() -> Row(modifier = GlanceModifier.fillMaxSize()) {
-        Box(modifier = GlanceModifier.width(PANE).fillMaxHeight()) { Lead(context, card, poster) }
-        Programme(card, poster)
+        Box(modifier = GlanceModifier.width(PANE).fillMaxHeight()) { Lead(context, card, poster, PANE) }
+        Programme(context, card, poster, size.width - PANE - EDGE * 2)
       }
       wide && card.tile && (tile != null || card.faces.isNotEmpty()) -> Row(modifier = GlanceModifier.fillMaxSize()) {
-        Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) { Words(context, card, poster, null, false) }
+        Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+          Words(context, card, poster, null, false, size.width - EDGE * 2 - if (tile != null) TILE else facesWidth(card.faces.size, card.facesMore, 32) + EDGE * 2)
+        }
         if (tile != null) {
           Box(modifier = GlanceModifier.width(TILE).fillMaxHeight().padding(top = 10.dp, bottom = 10.dp, end = 10.dp)) {
             Box(modifier = GlanceModifier.fillMaxSize().cornerRadius(16.dp), contentAlignment = Alignment.BottomStart) {
               Image(ImageProvider(tile), contentDescription = null, modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
               // On a photo: the bubbles are the poster's ground, ringed in white.
-              Box(modifier = GlanceModifier.padding(8.dp)) { Faces(card.faces, card.facesMore, 30, Tone(poster.fg, poster.quiet, poster.ring, ColorProvider(White))) }
+              Box(modifier = GlanceModifier.padding(8.dp)) { Faces(card.faces, card.facesMore, 30, Tone(poster.fg, poster.quiet, QUIET, poster.ring, ColorProvider(White))) }
             }
           }
         } else {
           Box(modifier = GlanceModifier.fillMaxHeight().padding(14.dp), contentAlignment = Alignment.BottomEnd) { Faces(card.faces, card.facesMore, 32, poster) }
         }
       }
-      else -> Lead(context, card, poster)
+      else -> Lead(context, card, poster, size.width)
     }
   }
 }
 
 /** A card on its own ground, with the deal's hem: a whole 2×2, and the left pane of Heute Abend's 4×2. */
 @Composable
-private fun Lead(context: Context, card: Card, poster: Tone) {
+private fun Lead(context: Context, card: Card, poster: Tone, width: Dp) {
   val photo = if (card.tile) null else card.image?.let { Photos.load(it, PHOTO_PX) }
   val art = if (photo == null) card.art else null
   val tone = when {
-    photo != null -> Tone(ColorProvider(White), ColorProvider(White.copy(alpha = 0.86f)), ColorProvider(Bubble), ColorProvider(White))
-    art != null -> hex(art.on, Ink).let { on -> Tone(ColorProvider(on), ColorProvider(on.copy(alpha = QUIET)), ColorProvider(Bubble), ColorProvider(hex(art.bg, Flamingo))) }
+    photo != null -> Tone(ColorProvider(White), ColorProvider(White.copy(alpha = 0.86f)), 0.86f, ColorProvider(Bubble), ColorProvider(White))
+    art != null -> hex(art.on, Ink).let { on -> Tone(ColorProvider(on), ColorProvider(on.copy(alpha = QUIET)), QUIET, ColorProvider(Bubble), ColorProvider(hex(art.bg, Flamingo))) }
     else -> poster
   }
   Box(modifier = GlanceModifier.fillMaxSize()) {
@@ -131,23 +137,24 @@ private fun Lead(context: Context, card: Card, poster: Tone) {
       Image(ImageProvider(R.drawable.mitda_widget_art_dot), contentDescription = null, modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = ColorFilter.tint(tone.fg))
     }
     Column(modifier = GlanceModifier.fillMaxSize()) {
-      Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) { Words(context, card, tone, if (photo != null) card.credit else null, !card.tile) }
+      Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) { Words(context, card, tone, if (photo != null) card.credit else null, !card.tile, width - EDGE * 2) }
       // The hem of the app's cards: the deal's sign and words, the group size at the end. Plum in light and dark.
       if (card.dealLabel != null) {
         Row(modifier = GlanceModifier.fillMaxWidth().background(R.color.mitda_widget_deal).padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(context, "sell", 13, ColorProvider(White))
-          Text(card.dealLabel, modifier = GlanceModifier.defaultWeight().padding(start = 5.dp), style = TextStyle(color = ColorProvider(White), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-          if (card.dealSize != null) Text(card.dealSize, style = TextStyle(color = ColorProvider(White), fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+          val sign = 18.dp
+          val end = card.dealSize?.let { textWidth(context, it, 12, Weight.BOLD) + 4.dp } ?: 0.dp
+          WidgetText(card.dealLabel, 12, Weight.STRONG, ColorProvider(White), width - EDGE * 2 - sign - end, GlanceModifier.defaultWeight().padding(start = 5.dp))
+          if (card.dealSize != null) WidgetText(card.dealSize, 12, Weight.BOLD, ColorProvider(White), end)
         }
       }
     }
   }
 }
 
-/** The words of a card, top to bottom. [credit]: the photo's, as the chip of the app's pictures. [faces]: with the people's pictures on top. */
+/** The words of a card, top to bottom. [credit]: the photo's, as the chip of the app's pictures. [faces]: with the people's pictures on top. [room]: the width of the words. */
 @Composable
-private fun Words(context: Context, card: Card, tone: Tone, credit: String?, faces: Boolean) {
-  val small = TextStyle(color = tone.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+private fun Words(context: Context, card: Card, tone: Tone, credit: String?, faces: Boolean, room: Dp) {
   Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 13.dp)) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
       if (faces && (card.faces.isNotEmpty() || card.facesMore > 0)) {
@@ -158,7 +165,7 @@ private fun Words(context: Context, card: Card, tone: Tone, credit: String?, fac
       Spacer(modifier = GlanceModifier.defaultWeight())
       if (credit != null) {
         Box(modifier = GlanceModifier.cornerRadius(99.dp).background(ColorProvider(Credit)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-          Text(credit, style = TextStyle(color = ColorProvider(White), fontSize = 11.sp), maxLines = 1)
+          WidgetText(credit, 11, Weight.REGULAR, ColorProvider(White), room - 16.dp - if (faces) facesWidth(card.faces.size, card.facesMore, 44) else 28.dp)
         }
       }
     }
@@ -168,64 +175,67 @@ private fun Words(context: Context, card: Card, tone: Tone, credit: String?, fac
           Icon(context, card.labelIcon, 14, tone.quiet)
           Spacer(modifier = GlanceModifier.width(4.dp))
         }
-        Text(card.label, style = small.copy(color = tone.quiet), maxLines = 1)
+        WidgetText(card.label, 13, Weight.STRONG, tone.fg, room - 18.dp, alpha = tone.quietAlpha)
       }
-      Figure(card, tone)
+      Figure(context, card, tone, room)
     }
     Spacer(modifier = GlanceModifier.defaultWeight())
-    if (card.label == null) Figure(card, tone)
-    if (card.title.isNotEmpty()) Text(card.title, style = TextStyle(color = if (card.quiet) tone.quiet else tone.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-    Meta(card.time, card.where, tone.fg, tone.fg)
+    if (card.label == null) Figure(context, card, tone, room)
+    WidgetText(card.title, 17, Weight.BOLD, tone.fg, room, alpha = if (card.quiet) tone.quietAlpha else 1f, maxLines = 2)
+    Meta(context, card.time, card.where, tone.fg, 1f, room)
     if (card.line != null) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         if (card.lineIcon != null) {
           Icon(context, card.lineIcon, 14, tone.quiet)
           Spacer(modifier = GlanceModifier.width(4.dp))
         }
-        Text(card.line, style = small.copy(color = tone.quiet), maxLines = 1)
+        WidgetText(card.line, 13, Weight.STRONG, tone.fg, room - 18.dp, alpha = tone.quietAlpha)
       }
     }
-    for (line in card.more) Text(line, style = small, maxLines = 1)
+    for (line in card.more) WidgetText(line, 13, Weight.STRONG, tone.fg, room)
   }
 }
 
 /** The big figure: a time, or a count with its word beside it. */
 @Composable
-private fun Figure(card: Card, tone: Tone) {
+private fun Figure(context: Context, card: Card, tone: Tone, room: Dp) {
   if (card.big == null) return
   Row(verticalAlignment = Alignment.Bottom) {
-    Text(card.big, style = TextStyle(color = tone.fg, fontSize = 30.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-    if (card.bigNote != null) Text(card.bigNote, modifier = GlanceModifier.padding(start = 6.dp, bottom = 5.dp), style = TextStyle(color = tone.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+    WidgetText(card.big, 30, Weight.BOLD, tone.fg, room)
+    if (card.bigNote != null) WidgetText(card.bigNote, 14, Weight.BOLD, tone.fg, room - textWidth(context, card.big, 30, Weight.BOLD) - 6.dp, GlanceModifier.padding(start = 6.dp, bottom = 5.dp))
   }
 }
 
 /** As `EventMeta` on the app's cards: the time strong, then where. */
 @Composable
-private fun Meta(time: String?, where: String?, strong: ColorProvider, soft: ColorProvider) {
+private fun Meta(context: Context, time: String?, where: String?, color: ColorProvider, soft: Float, room: Dp) {
   if (time == null && where == null) return
   Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    if (time != null) Text(time, modifier = GlanceModifier.padding(end = 6.dp), style = TextStyle(color = strong, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-    if (where != null) Text(where, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+    if (time != null) WidgetText(time, 13, Weight.BOLD, color, room, GlanceModifier.padding(end = 6.dp))
+    val left = room - if (time != null) textWidth(context, time, 13, Weight.BOLD) + 6.dp else 0.dp
+    if (where != null) WidgetText(where, 13, Weight.STRONG, color, left, GlanceModifier.defaultWeight(), soft)
   }
 }
 
 /** Heute Abend in 4×2, beside the lead: what else is on, a deal as the plum group-size mark of the app's rows. */
 @Composable
-private fun Programme(card: Card, tone: Tone) {
+private fun Programme(context: Context, card: Card, tone: Tone, room: Dp) {
   Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
-    if (card.rowsLabel != null) Text(card.rowsLabel, modifier = GlanceModifier.padding(bottom = 6.dp), style = TextStyle(color = tone.quiet, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+    if (card.rowsLabel != null) WidgetText(card.rowsLabel, 12, Weight.STRONG, tone.fg, room, GlanceModifier.padding(bottom = 6.dp), tone.quietAlpha)
     for (row in card.rows) {
       Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(row.title, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = tone.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        // The mark's own padding, and the gap before it.
+        val mark = row.deal?.let { textWidth(context, it, 11, Weight.BOLD) + 18.dp } ?: 0.dp
+        WidgetText(row.title, 14, Weight.BOLD, tone.fg, room - mark, GlanceModifier.defaultWeight())
         if (row.deal != null) {
           Box(modifier = GlanceModifier.padding(start = 6.dp)) {
             Box(modifier = GlanceModifier.background(ImageProvider(R.drawable.mitda_widget_badge)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-              Text(row.deal, style = TextStyle(color = ColorProvider(White), fontSize = 11.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+              WidgetText(row.deal, 11, Weight.BOLD, ColorProvider(White), mark)
             }
           }
         }
       }
-      Meta(row.time.ifEmpty { null }, row.where.ifEmpty { null }, tone.fg, tone.quiet)
+      Meta(context, row.time.ifEmpty { null }, row.where.ifEmpty { null }, tone.fg, tone.quietAlpha, room)
       Spacer(modifier = GlanceModifier.height(7.dp))
     }
   }
@@ -233,20 +243,23 @@ private fun Programme(card: Card, tone: Tone) {
 
 /** Crew in 4×2: the count, then a row per person with what they said. */
 @Composable
-private fun People(context: Context, card: Card, tone: Tone) {
+private fun People(context: Context, card: Card, tone: Tone, room: Dp) {
   Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 11.dp)) {
     Row(modifier = GlanceModifier.padding(bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
       if (card.labelIcon != null) {
         Icon(context, card.labelIcon, 14, tone.quiet)
         Spacer(modifier = GlanceModifier.width(5.dp))
       }
-      Text(listOfNotNull(card.big, card.bigNote).joinToString(" "), style = TextStyle(color = tone.quiet, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+      WidgetText(listOfNotNull(card.big, card.bigNote).joinToString(" "), 12, Weight.STRONG, tone.fg, room - 19.dp, alpha = tone.quietAlpha)
     }
     for (person in card.people) {
       Row(modifier = GlanceModifier.fillMaxWidth().height(33.dp), verticalAlignment = Alignment.CenterVertically) {
         Faces(person.faces, 0, 26, tone)
-        Text(person.name, modifier = GlanceModifier.defaultWeight().padding(start = 9.dp), style = TextStyle(color = tone.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-        Text(person.line, modifier = GlanceModifier.padding(start = 8.dp), style = TextStyle(color = tone.quiet, fontSize = 13.sp), maxLines = 1)
+        val words = room - facesWidth(person.faces.size, 0, 26) - 17.dp
+        // What they said leaves the name at least two fifths of the row.
+        val line = minOf(textWidth(context, person.line, 13, Weight.REGULAR), words * 0.6f)
+        WidgetText(person.name, 14, Weight.BOLD, tone.fg, words - line, GlanceModifier.defaultWeight().padding(start = 9.dp))
+        WidgetText(person.line, 13, Weight.REGULAR, tone.fg, line, GlanceModifier.padding(start = 8.dp), tone.quietAlpha)
       }
     }
   }
@@ -277,12 +290,18 @@ private fun Faces(uris: List<String>, more: Int, dp: Int, tone: Tone) {
           if (picture != null) {
             Image(ImageProvider(picture), contentDescription = null, modifier = GlanceModifier.size((dp * 0.8f).dp))
           } else if (i >= uris.size) {
-            Text("+$more", style = TextStyle(color = tone.fg, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            WidgetText("+$more", 12, Weight.STRONG, tone.fg, dp.dp)
           }
         }
       }
     }
   }
+}
+
+/** How wide `Faces` is. */
+private fun facesWidth(count: Int, more: Int, dp: Int): Dp {
+  val all = count + if (more > 0) 1 else 0
+  return if (all == 0) 0.dp else (dp * (1 - OVERLAP) * (all - 1) + dp + 2 * RING).dp
 }
 
 /** The app at the card's deep link, as the Heimweg notification opens it (modules/heimweg-live). */

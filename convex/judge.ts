@@ -1,13 +1,14 @@
 // What the model judges before a person looks (docs/tech/AI.md "Judgements"): the gate for found events, the "Doppelt?"
-// judge, and the category it is not sure of. It only ever advises or holds back: nothing here publishes what waits,
-// discards or merges. The prompts and what of an answer counts are lib/judge.ts.
+// judge, the category it is not sure of, and which found places nobody needs to be asked about. It only ever advises or
+// holds back: nothing here publishes what waits, discards or merges; a place left out stays listed at its source. The prompts and what of an answer counts are lib/judge.ts.
+import type { FunctionReturnType } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type QueryCtx } from './_generated/server';
 import { eventOut } from './admin';
-import { ask, metered } from './ai';
+import { ask, metered, rulesOfSource } from './ai';
 import { patient, plain, type Job } from './batch';
 import { OWN_SOURCES } from './finds';
 import { audit, requireAdmin } from './lib/access';
@@ -17,13 +18,14 @@ import { EVENT_CATEGORIES } from './lib/categories';
 import type { Fact } from './lib/extract';
 import { marked } from './lib/facts';
 import { noteEdit } from './lib/findStats';
-import { GATE_PROMPT, GATE_SCHEMA, gateInput, gateItems, obvious, readGate, readTwins, ruleNamed, TWINS_PROMPT, TWINS_SCHEMA, twinsInput, type Gate, type GateItem, type Pair, type Side } from './lib/judge';
+import { decidedOf, GATE_PROMPT, GATE_SCHEMA, gateInput, gateItems, obvious, PLACES_PROMPT, PLACES_SCHEMA, placesInput, readGate, readPlaces, readTwins, ruleNamed, TWINS_PROMPT, TWINS_SCHEMA, twinsInput, type Decided, type FoundPlace, type Gate, type GateItem, type Pair, type Side } from './lib/judge';
+import { skipOf } from './lib/memory';
 import { note } from './lib/note';
 import { isLater } from './lib/reader';
 import { errorParts, isPaused } from './lib/sourceProblem';
-import { CITY_TZ, localDate } from './lib/time';
+import { CITY_TZ, localDate, MIN } from './lib/time';
 import { metersBetween } from '../src/utils/near';
-import { gate as gateV, guess as guessV, twin as twinV } from './schema';
+import { fit as fitV, gate as gateV, guess as guessV, twin as twinV } from './schema';
 
 type Get = ReturnType<typeof cached>;
 type Scope = { sourceId?: Id<'sources'>; placeId?: Id<'places'> };
@@ -41,7 +43,7 @@ export const rulesNamed = internalQuery({
   args: { task: v.string(), named: v.array(v.string()) },
   handler: async (ctx, { task, named }) => {
     // shortcut: all rules, as convex/ai.ts reads them; fine for some hundred short rows
-    const rules = (await ctx.db.query('aiRules').take(2000)).filter((r) => r.on && !r.deleted && (r.task === task || r.task === 'categories'));
+    const rules = (await ctx.db.query('aiRules').take(2000)).filter((r) => r.on && !r.deleted && (r.task === task || r.task === 'categories' || (task === 'gate' && !!skipOf(r.text))));
     return named.map((n) => ruleNamed(n, rules)?._id ?? null);
   },
 });
@@ -126,11 +128,13 @@ async function eventSide(ctx: QueryCtx, id: Id<'events'> | undefined): Promise<S
 type Draft = { eventId: Id<'events'>; sourceId: Id<'sources'>; placeId?: Id<'places'>; startsAt: number; item: GateItem; as: string };
 type Twins = { findId: Id<'finds'>; sourceId?: Id<'sources'>; startsAt?: number; pair: Pair; as: string };
 
-/** A found draft nobody judged yet, as the gate sees it; else null. */
+/** A found draft nobody judged yet, or not since its source got a new "Weglassen: …", as the gate sees it; else null. */
 async function draftOf(ctx: QueryCtx, e: Doc<'events'>): Promise<Draft | null> {
   if (e.review !== 'pending' || OWN_SOURCES.includes(e.source) || e.startsAt < Date.now()) return null;
   const find = await foundBy(ctx, e._id);
-  if (!find?.sourceId || !find.fact || find.gate) return null;
+  if (!find?.sourceId || !find.fact) return null;
+  // shortcut: a rule that is changed or switched on again counts for new events only; rows do not say when they changed
+  if (find.gate && !(await rulesOfSource(ctx, find.sourceId)).some((r) => r.on && !r.deleted && !!skipOf(r.text) && r._creationTime > find.gate!.at)) return null;
   const [item] = gateItems([{ ...find.fact, key: find._id, venue: (await placeName(ctx, e.placeId)) ?? find.fact.venue, categories: e.categories, description: e.description }], '');
   return { eventId: e._id, sourceId: find.sourceId, placeId: e.placeId, startsAt: e.startsAt, item, as: JSON.stringify(item) };
 }
@@ -245,7 +249,27 @@ export const run = internalAction({
     const { drafts, pairs }: Todo = await ctx.runQuery(internal.judge.todo, {});
     const mine = { drafts: drafts.filter((d) => now || isSoon(d)), pairs: pairs.filter((p) => now || isSoon(p)) };
     if (mine.drafts.length + mine.pairs.length < drafts.length + pairs.length) await ctx.scheduler.runAfter(0, internal.judge.rest, {});
-    return judgeAll(ctx, mine, plain(ctx));
+    const done = await judgeAll(ctx, mine, plain(ctx));
+    await fitPlaces(ctx);
+    return done;
+  },
+});
+
+/**
+ * One-off, after a change to what the gate goes by (1.132.0: the "Weglassen" rules): every found draft that waits loses
+ * its judgement and gets a new one. `npx convex run judge:regate`, then `judge:run '{"now":true}'` or the next hour.
+ */
+export const regate = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let n = 0;
+    for (const e of await ctx.db.query('events').withIndex('by_review', (q) => q.eq('review', 'pending')).take(1000)) {
+      const find = OWN_SOURCES.includes(e.source) ? null : await foundBy(ctx, e._id);
+      if (!find?.gate) continue;
+      await ctx.db.patch(find._id, { gate: undefined, category: undefined });
+      n++;
+    }
+    return n;
   },
 });
 
@@ -262,6 +286,119 @@ export const rest = patient(
     return judgeAll(ctx, mine, job);
   },
 );
+
+// --- Found places nobody was asked about yet, or that still wait for an answer ---
+
+const PLACES_MAX = 1000; // a run; the rest is the next hour's
+const AT_ONCE = 4; // asks side by side: one takes ~25 s, 650 places one after the other took 8 min (2026-12-28)
+const PLACES_MS = 5 * MIN; // then it stops: an action ends after 10 min, and a Maps search plans its panels after this
+/** May the model still decide about it? Not once it is ours, answered, or an admin worked on its card (`fix`, also set by `finds.askAgain`). */
+const undecided = (f: Doc<'finds'>) => !!f.spot && !f.spot.closed && !f.placeId && !f.otherPlaceId && !f.quiet && !f.fix && (!f.ask || f.ask === 'new');
+
+/** Places to look at: new ones, and all that wait once an admin decided about one or wrote a rule since. By source, with what the admins decided so far. */
+export const placesTodo = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<{ sources: { sourceId: Id<'sources'>; places: (FoundPlace & { findId: Id<'finds'> })[] }[]; decided: Decided }> => {
+    const rows = await ctx.db
+      .query('aiCorrections')
+      .withIndex('by_task', (q) => q.eq('task', 'places'))
+      .order('desc')
+      .take(400);
+    // shortcut: a rule that is changed or switched off counts from the next decision on; rows do not say when they changed
+    const rule = await ctx.db
+      .query('aiRules')
+      .withIndex('by_task', (q) => q.eq('task', 'places'))
+      .order('desc')
+      .first();
+    const since = Math.max(rows[0]?.at ?? 0, rule?._creationTime ?? 0);
+    let left = PLACES_MAX;
+    const sources = [];
+    for (const s of (await ctx.db.query('sources').take(500)).filter((s) => (s.kind === 'maps' || s.kind === 'osm') && s.active && !s.binnedAt)) {
+      const finds = await ctx.db
+        .query('finds')
+        .withIndex('by_source_key', (q) => q.eq('sourceId', s._id))
+        .take(5000);
+      const mine = finds.filter((f) => undecided(f) && (f.fit?.at ?? 0) <= since).slice(0, left);
+      left -= mine.length;
+      if (mine.length > 0) sources.push({ sourceId: s._id, places: mine.map(({ _id, spot }) => ({ findId: _id, name: spot!.name, kind: spot!.category, address: spot!.address, website: spot!.website, rating: spot!.rating, ratings: spot!.ratings })) });
+    }
+    return { sources, decided: decidedOf(rows) };
+  },
+});
+
+export const keepPlaces = internalMutation({
+  args: { places: v.array(v.object({ findId: v.id('finds'), name: v.string(), out: v.boolean(), fit: fitV })) },
+  handler: async (ctx, { places }) => {
+    // Read again here: an admin may have answered it, or the source renamed it, while the answer was out.
+    for (const { findId, name, out, fit } of places) {
+      const f = await ctx.db.get(findId);
+      if (f && undecided(f) && f.spot!.name === name) await ctx.db.patch(findId, { fit, ...(out && { quiet: true, outAt: fit.at, ask: undefined, askedAt: undefined }) });
+    }
+  },
+});
+
+/**
+ * Which found places the admins need not be asked about, going by what they refused before, and what the others are
+ * called without the town (`finds.fit`). After every Google Maps search and hourly (`run`). Never throws: off, over the
+ * cap or not answering, every place is asked about as it is.
+ */
+export async function fitPlaces(ctx: ActionCtx) {
+  const at = Date.now(); // before the reading: a decision made meanwhile has them looked at again
+  try {
+    const { sources, decided }: FunctionReturnType<typeof internal.judge.placesTodo> = await ctx.runQuery(internal.judge.placesTodo, {});
+    for (const { sourceId, places } of sources) {
+      const batches = Array.from({ length: Math.ceil(places.length / BATCH) }, (_, n) => places.slice(n * BATCH, (n + 1) * BATCH));
+      const one = async (some: typeof places) => {
+        const read = (a: unknown) => readPlaces(a, some.map((p) => p.name));
+        const said = await ask(ctx, 'places', PLACES_PROMPT, placesInput(some, decided), PLACES_SCHEMA, { sourceId, ok: (a) => read(a).every(Boolean) }).catch(orNone);
+        const got = await withRules(ctx, 'places', read(said));
+        await ctx.runMutation(internal.judge.keepPlaces, {
+          places: some.map((p, n) => {
+            const { out = false, ...fit } = got[n] ?? {};
+            return { findId: p.findId, name: p.name, out, fit: { ...fit, at } };
+          }),
+        });
+      };
+      for (let i = 0; i < batches.length && Date.now() - at < PLACES_MS; i += AT_ONCE) await Promise.all(batches.slice(i, i + AT_ONCE).map(one));
+    }
+  } catch (e) {
+    if (!isPaused(e)) console.warn('judge: found places not sorted', e);
+  }
+}
+
+/**
+ * What the model did here on its own and nobody decided about yet, each with why (a source's page): places it left out,
+ * names it shortened, events it holds back. Answered, a thing is the admins' and leaves the list.
+ */
+export const changes = query({
+  args: { sourceId: v.id('sources') },
+  handler: async (ctx, { sourceId }) => {
+    await requireAdmin(ctx);
+    const get = cached(ctx);
+    const finds = () => ctx.db.query('finds');
+    const [out, renamed, doubted] = await Promise.all([
+      finds().withIndex('by_out', (q) => q.eq('sourceId', sourceId).gt('outAt', 0)).order('desc').take(500),
+      finds().withIndex('by_renamed', (q) => q.eq('sourceId', sourceId).gt('fit.name', '')).take(500),
+      finds().withIndex('by_doubt', (q) => q.eq('sourceId', sourceId).gt('gate.doubt', '')).take(200),
+    ]);
+    const held = new Map<string, { _id: Id<'events'>; title: string; startsAt: number; dates: number; doubt: string; why: string | null; rule: string | null }>();
+    for (const f of doubted) {
+      const e = f.eventId ? await ctx.db.get(f.eventId) : null;
+      if (!e || e.review !== 'pending' || e.binnedAt || e.startsAt < Date.now()) continue;
+      const key = e.dates ?? e._id; // the dates of one event are one card in the inbox too
+      const first = held.get(key);
+      const said = await verdictOut(get, f.gate);
+      const row = first && first.startsAt <= e.startsAt ? first : { _id: e._id, title: e.title, startsAt: e.startsAt, doubt: f.gate!.doubt!, why: said?.why ?? null, rule: said?.rule ? (skipOf(said.rule.text) ?? said.rule.text) : null };
+      held.set(key, { ...row, dates: (first?.dates ?? 0) + 1 });
+    }
+    return {
+      // One that is ours by now (added by hand) is no longer left out.
+      left: out.filter((f) => !f.placeId).map((f) => ({ _id: f._id, name: f.spot?.name ?? '', address: f.spot?.address ?? null, why: f.fit?.why || null })),
+      names: renamed.filter(undecided).map((f) => ({ _id: f._id, name: f.fit!.name!, was: f.spot!.name, why: f.fit!.nameWhy ?? null })),
+      held: [...held.values()].sort((a, b) => a.startsAt - b.startsAt),
+    };
+  },
+});
 
 // --- What the inbox shows ---
 

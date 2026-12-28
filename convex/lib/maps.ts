@@ -89,8 +89,7 @@ export const mapsCategory = (label: string | undefined) => (label && !TRADE.test
 export const placeKind = (category: string | undefined) => (PLACE_CATEGORIES.includes(category as CategoryKey) ? category : undefined);
 
 // Anyone can add a "Park" or a "Museum" to Google Maps: a single tree, a stage door, a signal box (seen 2026-12-25). One
-// with fewer ratings than this is left out. Places to eat and drink are not: a new bar has none yet. The number is only
-// compared here, never kept.
+// with fewer ratings than this is left out. Places to eat and drink are not: a new bar has none yet.
 const MIN_RATINGS: Record<string, number> = { park: 20, museum: 5, culture: 5, venue: 5, theater: 5, film: 5, club: 5, play: 5, sport: 5 };
 
 /** Too little known to be a place of its kind. Without a readable number it is not judged. */
@@ -99,7 +98,7 @@ export const isMinor = (category: string, ratings: number | undefined) => rating
 export type MapsItem = { key: string; name: string; lat: number; lng: number; lines: string[] };
 
 const STATUS = /^(Geöffnet|Geschlossen|Öffnet|Schließt|Vorübergehend|Dauerhaft|Rund um die Uhr)/;
-const RATING = /^(?:\d,\d\s*\(([\d.]+)\)|Keine Rezensionen)/; // "4,5(1.958)"
+const RATING = /^(?:(\d,\d)\s*\(([\d.]+)\)|Keine Rezensionen)/; // "4,5(1.958)"
 
 /** "10–20 €" (per person) or "€€" as our level. */
 function priceOf(s: string) {
@@ -121,9 +120,11 @@ export function listItem(item: MapsItem) {
   const parts = (line ?? '').split('·').map((s) => s.trim()).filter(Boolean);
   const priceLevel = parts.slice(1).map(priceOf).find((n) => n);
   const street = parts.length > 1 ? parts[parts.length - 1] : undefined;
+  const [, stars, count] = (rating >= 0 && RATING.exec(item.lines[rating])) || [];
   return {
     label: parts[0],
-    ratings: rating < 0 ? undefined : Number(RATING.exec(item.lines[rating])![1]?.replace(/\./g, '') ?? 0),
+    ...(stars && { rating: Number(stars.replace(',', '.')) }),
+    ratings: rating < 0 ? undefined : Number(count?.replace(/\./g, '') ?? 0),
     ...(priceLevel && { priceLevel }),
     address: street && /\d/.test(street) && !/€/.test(street) ? street.slice(0, 200) : undefined,
     closed: item.lines.some((l) => /Dauerhaft geschlossen/.test(l)),

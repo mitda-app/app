@@ -31,7 +31,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
-import { formatAgo, formatDate, formatDayMonth, formatShort, formatTime } from '@/utils/format';
+import { formatAgo, formatDate, formatDayDate, formatDayMonth, formatShort, formatTime } from '@/utils/format';
 
 import { useBinned } from '../bin';
 import { AddRow, Block, DangerButton, NotFound } from '../page';
@@ -39,8 +39,9 @@ import { Diff, Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
 import { a, RuleRow, RuleSheet, type Rule } from './ai/kit';
 import { shortValue } from './ai/model';
+import { itemPage } from './inbox/pages';
 import { ItemList } from './list';
-import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
 import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
@@ -198,6 +199,61 @@ function MapsReport({ report }: { report: NonNullable<Source['report']> }) {
   );
 }
 
+type Changes = FunctionReturnType<typeof api.judge.changes>;
+const FIRST = 5; // rows of each kind before "Mehr anzeigen"
+const STEP = 30;
+
+/** One kind of what the KI did: how many, what that means, and the rows, a few at a time. */
+function Done<T extends { _id: string }>({ kind, rows, row }: { kind: 'leftOut' | 'names' | 'held'; rows: T[]; row: (r: T) => ReactNode }) {
+  const [shown, setShown] = useState(FIRST);
+  if (rows.length === 0) return null;
+  return (
+    <Block title={g(`${kind}.title`, { count: rows.length })} hint={g(`${kind}.hint`)}>
+      <Section>{rows.slice(0, shown).map(row)}</Section>
+      {rows.length > shown ? <Button variant="plain" label={g('more', { count: rows.length - shown })} onPress={() => setShown(shown + STEP)} /> : null}
+    </Block>
+  );
+}
+
+/** What the KI did here on its own, each with its reason and the way back (convex/judge.ts `changes`). */
+function AiChanges({ changes: { left, names, held } }: { changes: Changes }) {
+  const router = useRouter();
+  const askAgain = useMutation(api.finds.askAgain);
+  const keepName = useMutation(api.finds.keepName);
+  const act = useRowAction();
+  const wide = useWide();
+  // Beside the words at the desk, under them on a phone, where it would leave them half the row.
+  const undo = (label: string, spoken: string, run: () => void) => ({ [wide ? 'trailing' : 'below']: <Button variant="plain" label={label} accessibilityLabel={spoken} onPress={run} /> });
+  return (
+    <>
+      <Done
+        kind="held"
+        rows={held}
+        row={(r) => (
+          <ListRow
+            key={r._id}
+            leading={<ThumbIcon icon="calendar" />}
+            meta={dots(formatDayDate(r.startsAt), r.dates > 1 && g('held.dates', { count: r.dates }))}
+            title={r.title}
+            subtitle={[t(`manage.inbox.doubt.${r.doubt}`, { defaultValue: t('manage.inbox.doubt.unclear') }), r.rule && g('held.rule', { rule: r.rule }), r.why].filter(Boolean).join('\n')}
+            onPress={() => router.push(wide ? (`/manage/admin/inbox?lane=find&id=${encodeURIComponent(`review:${r._id}`)}` as Href) : itemPage(`review:${r._id}`, 'find'))}
+          />
+        )}
+      />
+      <Done
+        kind="leftOut"
+        rows={left}
+        row={(r) => <ListRow key={r._id} leading={<ThumbIcon icon="block" />} title={r.name} subtitle={[r.why, r.address].filter(Boolean).join('\n')} {...undo(g('leftOut.again'), g('leftOut.againFor', { name: r.name }), () => void act(() => askAgain({ findId: r._id }), g('leftOut.back')))} />}
+      />
+      <Done
+        kind="names"
+        rows={names}
+        row={(r) => <ListRow key={r._id} leading={<ThumbIcon icon="edit" />} title={r.name} subtitle={[g('names.was', { name: r.was }), r.why].filter(Boolean).join('\n')} {...undo(g('names.undo'), g('names.undoFor', { name: r.was }), () => void act(() => keepName({ findId: r._id }), g('names.back')))} />}
+      />
+    </>
+  );
+}
+
 const path = (id: string) => `/manage/admin/source/${id}`;
 
 /** The list: who needs a person first, then who runs, then who rests. What went live by itself is in the Verlauf. */
@@ -254,18 +310,19 @@ function List({ initial }: { initial?: string }) {
 export function SourcePane({ id, swap, done }: PaneProps) {
   const sources = useQuery(api.finds.sources, {});
   const rules = useQuery(api.ai.sourceRules, id === 'new' ? 'skip' : { sourceId: id as Id<'sources'> });
+  const source = sources?.find((s) => s._id === id);
+  const changes = useQuery(api.judge.changes, source ? { sourceId: source._id } : 'skip');
   const { city } = useCity(); // the admin's current region (Account): where a new source reads
   if (id === 'new') return city ? <NewSource cityId={city._id} swap={swap} /> : <ListSkeleton />;
-  const source = sources?.find((s) => s._id === id);
   if (sources && !source) return <NotFound back={g('title')} onBack={() => done(true)} />;
-  if (!source || !rules) return <ListSkeleton />;
-  return <Opened s={source} rules={rules} onGone={() => done(true)} />;
+  if (!source || !rules || !changes) return <ListSkeleton />;
+  return <Opened s={source} rules={rules} changes={changes} onGone={() => done(true)} />;
 }
 
 type Editing = 'name' | 'place' | 'categories';
 
 /** One source: how it is doing, what was repaired and learned, its settings. */
-function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => void }) {
+function Opened({ s, rules, changes, onGone }: { s: Source; rules: Rule[]; changes: Changes; onGone: () => void }) {
   const router = useRouter();
   const save = useSave(s);
   const setAuto = useMutation(api.finds.setAuto);
@@ -305,6 +362,7 @@ function Opened({ s, rules, onGone }: { s: Source; rules: Rule[]; onGone: () => 
           </Appear>
         ) : null}
       </View>
+      <AiChanges changes={changes} />
       {s.report ? <MapsReport report={s.report} /> : null}
       {s.repair ? (
         <Section>

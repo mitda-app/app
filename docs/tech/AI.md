@@ -105,7 +105,7 @@ Since 2026-12-22 what nobody waits for goes through Anthropic's [Message Batches
 
 One row per decision of a person about something the machine said: the topic, source and Place, a title, `fields` with both answers side by side (`was`, `now`), who and when. Nothing changed = "blieb so". What belongs to one thing (`target`: an event with all its dates, a Place, a drop) is one decision, however many saves it took: the machine's first answer stays, the person's last one counts, and approving an event whose start was corrected leaves it a corrected one.
 
-A **topic** is a task of `ROUTES` or a judgement no ask is behind yet: `categories` (part of the page reads' and the gate's answer), `places` ("Neuer Place"). A found event's fact counts for `listing` when the listing said it, else for `detail`; its text counts for `draft`.
+A **topic** is a task of `ROUTES` or a judgement no ask is behind: `categories` (part of the page reads' and the gate's answer). `places` ("Neuer Place") was one until 1.130.0: decisions were written down and nothing read them. A found event's fact counts for `listing` when the listing said it, else for `detail`; its text counts for `draft`.
 
 | Where | Topic | Written by |
 |---|---|---|
@@ -115,6 +115,9 @@ A **topic** is a task of `ROUTES` or a judgement no ask is behind yet: `categori
 | "Doppelt?": the model's answer (none yet: "the same", as the shortlist said) beside the admin's | `duplicates` | `finds.decide` |
 | A found event the gate had a word on, approved or discarded. Clean and discarded without a reason is left out: it says nothing about its like | `gate` | `noteFound` |
 | One tap on "Was ist es?": the first guess beside the pick; "Zurück" takes it back | `categories` | `judge.sort`, `judge.unsort` |
+| A found Place renamed, hidden, deleted or brought back by an admin later (1.132.0; hidden counts as a no to "Neuer Place") | `places` | `noteFacts`, `noteShown` |
+| An event's title a source wrote, changed by an admin (1.132.0) | `detail` | `noteFacts` |
+| Hours read from a pasted sentence, as saved; titled with that sentence | `hours` | `noteWritten` |
 | "Neuer Place", with what was corrected on the card and the photo picked | `places`, `photos` | `finds.decide` → `notePlace` |
 | The ages a found event suits | `detail` | `admin.rankEvent` |
 | What its website sounded like (`places.websiteKind`) beside the categories a person chose | `site` | `noteFacts` |
@@ -135,7 +138,12 @@ A **topic** is a task of `ROUTES` or a judgement no ask is behind yet: `categori
 
 The active rules, then up to six corrections: the same source first, then the same Place, then the topic in general, newest first; 2,500 characters at most together. Rules are instructions. Corrections hold words from web pages, so they are one quoted line each under a heading that says they are data. Whether an event was discarded is left out: "Nur dieses Event nicht" must not cost its like; that reaches the model through the source's skip list and the rules.
 
-`READS` says which topics a task reads: `listing`, `detail` and `gate` (all three with `categories`), `duplicates`, `moderation`, `site`, `draft`, `post` (both with the Place's own lines), `translate`, `repair`, `guides`. Only the part that is the source's or its Place's own is in the page's hash: a correction or rule there has that one page read again, a rule for everywhere none.
+`READS` says which topics a task reads: `listing`, `detail` and `gate` (all three with `categories`), `duplicates`, `places`, `photos`, `hours`, `moderation`, `site`, `draft`, `post` (both with the Place's own lines), `translate`, `repair`, `guides`. Only the part that is the source's or its Place's own is in the page's hash: a correction or rule there has that one page read again, a rule for everywhere none.
+
+**Checked 2026-12-27** (owner: "are there other cases where it is learning, but the learnings aren't respected?"): `places`, `photos` and `hours` were written down and read by no ask; "Weglassen: …" did nothing where code reads the page (a calendar, structured data, CineStar's feed). A new topic needs both ends: who writes it, and its line in `READS`. `flyer`, `legal`, `audience` and `rules` get no corrections and learn nothing.
+
+- **Titles** (1.132.0): a title corrected at `listing` or `detail` is told to both. A word taken out of two different titles (`cutsOf`) may be left out of a name by the model (`saidParts` `cuts`); any other lost word still voids its split. shortcut: where code reads the page, a title that lost a word reads as "changed" when the source changes something else about the event.
+- **Photos** (1.132.0): the model says what each photo it picks shows (`shows`), and the pick is told as "Fassade" -> "Gastraum mit Theke". The number (`photo`) is only counted. Picks from before have no words and teach nothing.
 
 ### Rules (`aiRules`)
 
@@ -144,7 +152,7 @@ One plain German sentence each, for everywhere, a source, a Place or a category.
 - An admin can write one, change it, switch it off or delete it. A rule a person wrote, changed or switched off is never touched again by the weekly run; an untouched learned one may be replaced by a better wording.
 - A deleted rule stays as a marked row: the run is told not to write it again, the same words are refused in code, and a correction is only learned from once. Deleting puts it in the [bin](BIN.md) first (marked deleted already): for 30 days "Wiederherstellen" brings it back, then it stays marked for good.
 - By hand: `npx convex run ai:learn '{"now":true}'` (without `now` it may wait for a [batch](#batches)).
-- **"Weglassen: Parkscheine"** (`skipOf`): a source's or Place's own rule that begins like this is followed by code as well. A title with that word is left out of pages no model reads (iCal, structured data), and the reader gets the word on its own list (`readPage` `skip`) instead of among the rules. Switched off or deleted, it stops at the next read. "Verwerfen" with words at a found event writes one (`leaveOut`).
+- **"Weglassen: Parkscheine"** (`skipOf`): a source's or Place's own rule that begins like this is followed by code as well. A title with that word is left out of pages no model reads (iCal, structured data), and the reader gets the word on its own list (`readPage` `skip`) instead of among the rules. Switched off or deleted, it stops at the next read. "Verwerfen" with words at a found event writes one (`leaveOut`). **The gate reads them too** (1.132.0; owner, 2026-12-27: "only flag it"): where no model reads the page a sentence like "Keine Events für Kinder" matches no title, so the event comes in, is held back with the doubt `unwanted` ("Wolltest du hier weglassen") and the rule beside it, and an admin decides. A new rule has the source's waiting drafts judged again within the hour; `npx convex run judge:regate` has all of them judged again.
 - **A source's old notes and skip list** (`sources.notes`, `sources.skip`) are rules since 1.90: `npx convex run ai:moveNotes`, once after the deploy, safe to run again. A line of the notes is a rule, a line over 200 characters is split at its sentences. Nothing is lost: until it ran, and for an older build that still saves them, the reader follows the two fields as before. A page with notes is read once more after it.
 
 ## Judgements
@@ -155,6 +163,16 @@ Owner, 2026-12-21: the model may hold back and advise; it never publishes what w
 - **What goes in** are the facts and up to 400 characters of the page around the title, one JSON object a line. All of it is strangers' text: the prompt says so, and only a verdict out of fixed words and one sentence (links cut out, 240 characters) comes back. An Instagram post's words are left out, since the sentence quotes and is kept (Meta's terms).
 - **Off, over the cap, or not answering:** everything goes on as without it. A source that may publish does, a card has no verdict. `judge.run` (hourly, and after every read that asked something) judges what still waits, most of it in a [batch](#batches). An ask that was paid for and gave nothing usable is not repeated.
 - **Scored** by `npm run judge:check` (`convex/lib/fixtures/judge.json`: 26 events, most of them off the reader's saved pages, and 10 pairs; labelled by Claude, not checked by a person). 2026-12-21, Haiku 5.5 at medium, four runs: held back or let through as labelled 97 of 104 (95 for the labelled reason), category open or not 36 of 36, pairs 39 of 40; $0.006 a run. Sonnet 5.6 at low, two runs just before the last wording of the prompt: 48 of 52, 18 of 18, 20 of 20; $0.065 a run. Seven of Haiku's nine misses, and all of Sonnet's, are two events whose label is itself arguable (public skating, the theatre's open foyer), so Haiku does it. Run it before and after every change to a prompt.
+
+### Found places
+
+`judge.fitPlaces` (1.130.0), task `places`, Haiku, up to 40 places an ask, always direct: which found places nobody needs to be asked about, and what they are called.
+
+- **It learns at once, not only on Mondays.** Beside the rules, every ask brings the admins' own decisions (`decidedOf`): up to 120 names each refused, taken and renamed, the newest first. Six corrections (`memoryFor`) were too few to show a kind.
+- **When:** after every Google Maps search, before the panels are planned, and in the hourly `judge.run`: places nobody looked at, and all that wait as soon as an admin decided about one, or wrote a rule for "Neue Places", since. Nothing new: no ask. One run takes 1,000 places.
+- **Left out** needs a kind refused at least twice and hardly ever taken, a rule, or plainly no place to go out (a flat, a stage door). A guess (`unsure`) leaves nothing out. It is the one judgement that acts without a person, so each stays listed at its source with the reason and a way back; what an admin brought back or corrected on its card is never touched again.
+- **A name** may only lose words (`shorter`), never gain or swap one. An admin's correction of it is learned from beside the model's word.
+- Not scored yet: `judge:check` has no cases for it.
 
 ## Moderation
 

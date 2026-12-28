@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
 import type { MenuPillProps } from '@/components/menu-pill';
-import { colors, selectFade as fade, space, useBrand } from '@/constants/theme';
+import { colors, selectFade as fade, space, type, useBrand } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 /**
@@ -25,7 +25,7 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
       <Box>
         <FilterChip selected={active} onClick={() => setOpen(true)} colors={{ selectedContainerColor: brand.selected, selectedLabelColor: brand.onSelected }}>
           <FilterChip.Label>
-            <Text>{label}</Text>
+            <Text style={type.label}>{label}</Text>
           </FilterChip.Label>
           <FilterChip.TrailingIcon>
             <RNHostView matchContents>
@@ -41,7 +41,7 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
               {i > 0 ? <Spacer modifiers={[height(space.xxs)]} /> : null}
               <DropdownMenuGroup shapes={{ index: i, count: sections.length }}>
                 {section.title ? (
-                  <Text color={colors.secondaryLabel} style={{ typography: 'labelMedium' }} modifiers={[padding(space.md, space.sm, space.md, space.xs)]}>
+                  <Text color={colors.secondaryLabel} style={type.captionStrong} modifiers={[padding(space.md, space.sm, space.md, space.xs)]}>
                     {section.title}
                   </Text>
                 ) : null}
@@ -58,7 +58,7 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
                         if (!keepOpen) close();
                       }}>
                       <SelectableDropdownMenuItem.Text>
-                        <Text>{o.label}</Text>
+                        <Text style={type.body}>{o.label}</Text>
                       </SelectableDropdownMenuItem.Text>
                       {/* Always there and faded, so ticking a multi-select option never moves its text. */}
                       <SelectableDropdownMenuItem.LeadingIcon>

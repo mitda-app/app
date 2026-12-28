@@ -21,7 +21,7 @@ import { InfoCard } from '../page';
 import { useRowAction } from './actions';
 import { InboxCard, type CardKeys } from './inbox/cards';
 import { ASKS, clearStamp, heldNow, inView, setJoined, useDecide, useDecisions, useHeld, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
-import { bulkable, keyAction, nextKey, step, swipeOf, typing, VIEW_LANES, viewLane, type InboxView } from './inbox/logic';
+import { bulkable, isTopic, keyAction, nextKey, step, swipeOf, topicOf, TOPICS, typing, VIEW_LANES, viewLane, type InboxView, type Topic } from './inbox/logic';
 import { itemPage } from './inbox/pages';
 import { aboutOf, entryItem, rowLines, swipeLabel, TickRow } from './inbox/row';
 import { Progress, Stamp } from './inbox/stamp';
@@ -55,7 +55,7 @@ function AllDone({ play }: { play: boolean }) {
 
 /**
  * /manage/admin/inbox: the Eingang (docs/tech/ADMIN.md "Inbox", "Rework v6"). One list as on every page, most urgent first,
- * filtered by lane (`lane`, in the address; `complete`: the new places with nothing missing) and by venue (`venue`); nothing opens by itself. A row opens the entry
+ * filtered by what an entry is about (`lane`, in the address; `complete`: the new places with nothing missing; a lane from a link) and by venue (`venue`); nothing opens by itself. A row opens the entry
  * (`id`, in the address): in the panel at the desk, as its own page on a phone (./inbox/pages.tsx `AdminInboxItem`).
  * After a decision the next entry takes its place. Desk: J/K/A/R/E/S; phone: a swipe is the main decision.
  * Claims are their own query, so an open or a renewal does not resend the list (./inbox/decide.ts `useInbox`).
@@ -70,7 +70,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   const settle = useDecide();
   const { city } = useCity(); // a new event goes to the admin's current region
   // The page waits for all of it, so nothing arrives above what is already showing (`counts`).
-  const { inbox, queue, places, questions, counts, open: left, all, later, complete, claims } = useInbox();
+  const { inbox, queue, places, questions, counts, open: left, all, whole, complete, claims } = useInbox();
   const { stamp, done } = useHeld();
   // Only moves the words ("wartet seit …") and lets claims run out; a row re-renders when its words change.
   const clock = useNow();
@@ -102,8 +102,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
 
   const [text, setText] = useState('');
   // A search also finds the questions waiting behind the first `ASKS`.
-  const pool = text && later.length ? [...all, ...later].sort((a, b) => b.urgency - a.urgency) : all;
-  const visible = inView({ all: pool, complete }, lane, venue).filter((e) => matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
+  const visible = inView({ all: text ? whole : all, whole, complete }, lane, venue).filter((e) => matches(text, [e.title, e.venue?.name, text ? rowLines(e, clock) : undefined]));
   // Entries another admin has open are skipped when moving on; the open one always counts.
   const held = heldNow(claims, clock);
   const free = visible.filter((e) => !held.has(e.key) || e.key === picked).map((e) => e.key);
@@ -175,7 +174,13 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   };
 
   const venueName = all.find((e) => venueOf(e) === venue)?.venue?.name ?? t('manage.inbox.someVenue');
-  const lanes = counts ? VIEW_LANES.filter((l) => counts[l] > 0 || l === lane) : [];
+  // What each chip would show, plus the found places the server holds back.
+  const countOf = (topic: Topic) => whole.filter((e) => topicOf(e) === topic).length + (topic === 'place' && places ? places.total - places.places.length : 0);
+  const filters: { tag: InboxView; label: string; count: number }[] = TOPICS.map((tag) => ({ tag, label: t(`manage.inbox.topic.${tag}`), count: countOf(tag) }));
+  filters.splice(2, 0, { tag: 'complete', label: t('manage.inbox.lane.complete'), count: complete.length }); // beside the Places it is a part of
+  // A lane a link opened: its chip is there until it is taken off.
+  const linked = VIEW_LANES.find((l) => l === lane && !isTopic(l));
+  if (linked) filters.unshift({ tag: linked, label: t(`manage.inbox.lane.${linked}`), count: counts?.[linked] ?? 0 });
   // What needs a decision: not what is live already (`look`, found places).
   const waiting = counts ? VIEW_LANES.reduce((sum, l) => sum + (l === 'look' ? 0 : counts[l]), 0) - (places?.total ?? 0) : 0;
   const cut = (lane === 'all' || lane === 'find') && !venue && (queue?.length ?? 0) > ASKS;
@@ -185,10 +190,10 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
       fixed
       names={{ when: t('manage.inbox.since') }}
       onSearch={setText}
-      filters={[...lanes.map((l) => ({ tag: l as InboxView, label: t(`manage.inbox.lane.${l}`), count: counts?.[l] ?? 0 })), { tag: 'complete', label: t('manage.inbox.lane.complete'), count: complete.length }]}
+      filters={filters}
       tag={lane === 'all' ? undefined : lane}
       onTag={(l) => pickLane(viewLane(l))}
-      total={all.length}
+      total={TOPICS.reduce((sum, topic) => sum + countOf(topic), 0)}
       tools={
         <>
           {venue ? <Chip label={t('manage.inbox.venueChip', { name: venueName })} selected onPress={() => router.setParams({ venue: undefined })} /> : null}

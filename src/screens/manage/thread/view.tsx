@@ -21,7 +21,7 @@ import { Appear, fadeIn, slide, useHydrated } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { avatar, brandArt, brandSurface, chat, colors, control, liquidGlass, radius, space, tabBarInset, useBrand, type icons } from '@/constants/theme';
+import { avatar, brandArt, brandSurface, chat, colors, control, type icons, liquidGlass, radius, space, tabBarInset, textFont, useBrand } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { ago } from '@/utils/ago';
@@ -255,15 +255,17 @@ function Photos({ photos, corners }: { photos: { name: string; url: string }[]; 
 const URL_RE = /(https?:\/\/[^\s<>"')\]]+|www\.[^\s<>"')\]]+|[\w.+-]+@[\w-]+\.[\w.-]+)/g;
 const hrefOf = (s: string) => (s.includes('@') && !s.includes('/') ? `mailto:${s}` : s.startsWith('www.') ? `https://${s}` : s);
 
+type SpanLook = { tone?: 'secondaryLabel'; font?: ReturnType<typeof textFont> };
+
 /** Text with its addresses and links tappable, inside a `ThemedText`. */
-function Linked({ text, href, tone }: { text: string; href?: string; tone?: 'secondaryLabel' }) {
-  if (href) return <Link href={href} tone={tone}>{text}</Link>;
-  return text.split(URL_RE).map((part, i) => (i % 2 === 1 ? <Link key={i} href={hrefOf(part)} tone={tone}>{part}</Link> : part));
+function Linked({ text, href, ...look }: { text: string; href?: string } & SpanLook) {
+  if (href) return <Link href={href} {...look}>{text}</Link>;
+  return text.split(URL_RE).map((part, i) => (i % 2 === 1 ? <Link key={i} href={hrefOf(part)} {...look}>{part}</Link> : part));
 }
 
-function Link({ href, tone, children }: { href: string; tone?: 'secondaryLabel'; children: ReactNode }) {
+function Link({ href, tone, font, children }: { href: string; children: ReactNode } & SpanLook) {
   return (
-    <ThemedText tone={tone} accessibilityRole="link" onPress={() => void Linking.openURL(href)} style={{ textDecorationLine: 'underline' }}>
+    <ThemedText tone={tone} accessibilityRole="link" onPress={() => void Linking.openURL(href)} style={[font, { textDecorationLine: 'underline' }]}>
       {children}
     </ThemedText>
   );
@@ -290,14 +292,16 @@ export function RichMail({ blocks }: { blocks: Rich }) {
   return (
     <View style={{ gap: space.sm }}>
       {blocks.map((b, i) => {
-        // A nested text sets its own colour, so the block's tone goes on every span.
+        // A nested text sets its own colour and font, so the block's go on every span.
         const tone = b.kind === 'quote' ? 'secondaryLabel' : undefined;
-        const spans = b.spans.map((sp, j) => (
-          // design-ok: the mail's own emphasis, inside a paragraph of the body type
-          <ThemedText key={j} tone={tone} style={sp.b || sp.i ? { fontWeight: sp.b ? 'bold' : undefined, fontStyle: sp.i ? 'italic' : undefined } : undefined}>
-            <Linked text={sp.text} href={sp.href} tone={tone} />
-          </ThemedText>
-        ));
+        const spans = b.spans.map((sp, j) => {
+          const font = sp.b ? textFont(700) : b.kind === 'h' ? textFont(600) : undefined;
+          return (
+            <ThemedText key={j} tone={tone} style={[font, sp.i && { fontStyle: 'italic' }]}>
+              <Linked text={sp.text} href={sp.href} tone={tone} font={font} />
+            </ThemedText>
+          );
+        });
         if (b.kind === 'h') return <ThemedText key={i} variant="headline" selectable>{spans}</ThemedText>;
         if (b.kind === 'quote')
           return (

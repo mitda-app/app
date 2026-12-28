@@ -52,10 +52,18 @@ async function fixFor(ctx: QueryCtx, fact: string, before: Doc<'places'> | Doc<'
  * A person saved or confirmed `facts` of an event or a place (called by lib/facts.ts `noteOrigins`, before it marks them
  * as theirs): those whose value was still the model's are decisions about it. The value is taken from the row, not from
  * the find: its `fact` is what the source says by now.
+ * `admin`: one of us changed them. Then a name the source wrote counts too: which words we take out of it is ours to
+ * teach, while a venue that renames itself teaches nothing about others.
  */
-export async function noteFacts(ctx: MutationCtx, before: Doc<'places'> | Doc<'events'>, after: Doc<'places'> | Doc<'events'>, facts: readonly string[], by: Id<'users'>) {
+export async function noteFacts(ctx: MutationCtx, before: Doc<'places'> | Doc<'events'>, after: Doc<'places'> | Doc<'events'>, facts: readonly string[], by: Id<'users'>, admin = false) {
   const ai = (fact: string) => after.origins?.[fact] === 'ai';
+  const written = (fact: string) => admin && facts.includes(fact) && after.origins?.[fact] === 'source';
   if ('title' in after) {
+    if (written('title')) {
+      const fix = await fixFor(ctx, 'title', before, after);
+      // The event's own page is where such a title is split (finder.ts `detail`).
+      if (changedIn([fix])) await note(ctx, { task: 'detail', by, title: after.title, target: eventTarget(after), fields: [fix], sourceId: (await creatorOf(ctx, after._id))?.source._id, placeId: after.placeId });
+    }
     // A draft the form just asked for says more about its text than the summary it replaced.
     const drafted = facts.includes('description') && (await noteWritten(ctx, by, 'draft', after.title, after.description, { placeId: after.placeId }));
     const theirs = facts.filter((f) => ai(f) && !(drafted && f === 'description'));
@@ -68,6 +76,7 @@ export async function noteFacts(ctx: MutationCtx, before: Doc<'places'> | Doc<'e
     return;
   }
   const at = { by, title: after.name, placeId: after._id };
+  if (written('name') && 'name' in before && before.name !== after.name) await note(ctx, { ...at, task: 'places', target: after._id, fields: [{ field: 'name', was: before.name, now: after.name }] });
   if (facts.includes('description')) await noteWritten(ctx, by, 'draft', after.name, after.description, at);
   if (facts.includes('hours')) await noteWritten(ctx, by, 'hours', '', hoursText(after.hours), at);
   // What its website sounded like is only shown beside the categories (`places.websiteKind`): the first person to decide them answers it.
@@ -110,6 +119,17 @@ export async function noteChange(ctx: MutationCtx, source: Doc<'sources'> | null
   await note(ctx, { task: 'listing', by, title: shown.title, fields, sourceId: source._id, placeId: shown.placeId });
 }
 
+/** An admin took a Place a source found out of the app, or put it back: the same word as a no to "Neuer Place", later. A venue's own Place says nothing about found ones. */
+export async function noteShown(ctx: MutationCtx, place: Doc<'places'>, shown: boolean, by: Id<'users'>) {
+  const finds = await ctx.db
+    .query('finds')
+    .withIndex('by_place', (q) => q.eq('placeId', place._id))
+    .take(20);
+  const find = finds.find((f) => f.sourceId && f.spot);
+  if (!find) return;
+  await note(ctx, { task: 'places', by, title: place.name, target: place._id, fields: [{ field: 'place', was: 'new', now: shown ? 'shown' : 'refused' }], sourceId: find.sourceId, placeId: place._id });
+}
+
 /** A "Neuer Place" answered: what the source said beside what the card's editors made of it, and which photo was taken of those the model picked. */
 export async function notePlace(ctx: MutationCtx, find: Doc<'finds'>, yes: boolean, by: Id<'users'>, placeId?: Id<'places'>) {
   const { spot, fix = {} } = find;
@@ -120,9 +140,12 @@ export async function notePlace(ctx: MutationCtx, find: Doc<'finds'>, yes: boole
   const now: Record<string, string> = { categories: (fix.categories ?? []).join(', '), hours: hoursText(fix.hours) };
   const text = (x: unknown) => (x === undefined || x === null ? '' : String(x));
   const fields = Object.keys(fix).map((k) => ({ field: k, was: was[k] ?? text(spot[k as keyof typeof spot]), now: now[k] ?? text(fix[k as keyof typeof fix]) }));
-  await note(ctx, { ...base, task: 'places', fields: yes ? fields : [{ field: 'place', was: 'new', now: 'refused' }] });
+  await note(ctx, { ...base, task: 'places', target: placeId, fields: yes ? fields : [{ field: 'place', was: 'new', now: 'refused' }] });
   const taken = spot.photos?.findIndex((p) => p.url === spot.image?.url) ?? -1;
-  if (yes && taken >= 0) await note(ctx, { ...base, task: 'photos', fields: [{ field: 'photo', was: '1', now: String(taken + 1) }] });
+  if (!yes || taken < 0) return;
+  // What the two show is what can be learned (the number is for counting); without the source, as the lesson is about photos, not about Maps.
+  const [first, picked] = [spot.photos![0].shows, spot.photos![taken].shows];
+  await note(ctx, { ...base, sourceId: undefined, task: 'photos', fields: [{ field: 'photo', was: '1', now: String(taken + 1) }, ...(first && picked ? [{ field: 'shows', was: first, now: picked }] : [])] });
 }
 
 /** A report was right, about a value that is still the model's: wrong, and what is right is not known here. */
@@ -143,9 +166,9 @@ export async function noteReport(ctx: MutationCtx, r: Doc<'reports'>, by: Id<'us
 export const WRITTEN_KEEP = 3 * HOUR; // a form open longer than this is another day's work
 
 /** The model wrote into a form that is not saved yet: kept until it is, to see what the person made of it. */
-export async function wrote(ctx: MutationCtx, by: Id<'users'>, task: 'draft' | 'hours', title: string, text: string) {
+export async function wrote(ctx: MutationCtx, by: Id<'users'>, task: 'draft' | 'hours', title: string, text: string, of?: string) {
   await takeWritten(ctx, by, task, title); // "Anpassen" writes it again: the newest counts
-  await ctx.db.insert('aiWritten', { by, task, title: fold(title.trim()), text });
+  await ctx.db.insert('aiWritten', { by, task, title: fold(title.trim()), text, ...(of && { of }) });
 }
 
 async function takeWritten(ctx: MutationCtx, by: Id<'users'>, task: string, title: string) {
@@ -154,13 +177,15 @@ async function takeWritten(ctx: MutationCtx, by: Id<'users'>, task: string, titl
     .withIndex('by_user', (q) => q.eq('by', by).eq('task', task).eq('title', fold(title.trim())))
     .first();
   if (row) await ctx.db.delete(row._id);
-  return row && row._creationTime > Date.now() - WRITTEN_KEEP ? row.text : null;
+  return row && row._creationTime > Date.now() - WRITTEN_KEEP ? row : null;
 }
 
 /** Call when a form with such a field is saved: was it the model's text, and what is it now? False when the model wrote none for it. */
 export async function noteWritten(ctx: MutationCtx, by: Id<'users'>, task: 'draft' | 'hours', title: string, now: string | undefined, at: { title?: string; placeId?: Id<'places'> }) {
-  const was = await takeWritten(ctx, by, task, title);
-  if (was === null) return false;
-  await note(ctx, { task, by, title: at.title ?? title, fields: [{ field: task === 'draft' ? 'description' : 'hours', was, now: now?.trim() ?? '' }], placeId: at.placeId });
+  const row = await takeWritten(ctx, by, task, title);
+  if (row === null) return false;
+  const was = row.text;
+  // Hours are told under the words they were read from: a week alone does not say what was misread.
+  await note(ctx, { task, by, title: row.of ?? at.title ?? title, fields: [{ field: task === 'draft' ? 'description' : 'hours', was, now: now?.trim() ?? '' }], placeId: at.placeId });
   return true;
 }

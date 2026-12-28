@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bulkable, dueIn, isFound, keyAction, lacks, laneOf, marked, nextKey, originOf, shortUrl, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
+import { bulkable, dueIn, isFound, keyAction, lacks, laneOf, marked, nextKey, originOf, shortUrl, step, swipeOf, topicOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -105,7 +105,17 @@ test('a row names what the feed would lack', () => {
   assert.deepEqual(lacks({ ...full, priceMin: null, isFree: true, categories: [] }), ['categories']); // free needs no price
 });
 
-test('the address names a lane, anything else is all of them', () => {
+test('an entry is under the thing it is about', () => {
+  const of = (lane: string, kind: string, card: object = {}) => topicOf({ lane, kind, card });
+  assert.deepEqual([of('review', 'event'), of('look', 'series'), of('find', 'category')], ['event', 'event', 'event']);
+  assert.deepEqual([of('review', 'placeChange'), of('look', 'page'), of('find', 'foundPlace')], ['place', 'place', 'place']);
+  assert.deepEqual([of('find', 'ask', { kind: 'place' }), of('find', 'ask', { kind: 'event' }), of('review', 'awareness', { kind: 'place' })], ['place', 'event', 'place']);
+  assert.deepEqual([of('review', 'moderation', { of: 'series' }), of('review', 'moderation', { of: 'deal' }), of('review', 'moderation', { of: 'place' })], ['event', 'deal', 'place']);
+  assert.deepEqual([of('request', 'claim'), of('report', 'dispute'), of('mail', 'mail'), of('find', 'repair')], ['request', 'report', 'mail', 'source']);
+});
+
+test('the address names a topic or a lane, anything else is all of them', () => {
+  assert.equal(viewLane('event'), 'event');
   assert.equal(viewLane('find'), 'find');
   assert.equal(viewLane('complete'), 'complete');
   assert.equal(viewLane('nope'), 'all');

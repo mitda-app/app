@@ -15,6 +15,7 @@ import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
+import { DateDialog } from '@/components/date-dialog';
 import { Icon } from '@/components/icon';
 import { Appear, fadeIn, fadeOut, slide, Swap, useHydrated } from '@/components/motion';
 import { pageContent } from '@/components/page';
@@ -129,7 +130,7 @@ const smallTile = { width: control.sm, height: control.sm, borderRadius: radius.
  * green, `wait` yellow, `act` red) when the row's state matters; `family` is the dashboard's colour for a kind.
  * @use The leading of a menu or dashboard row that has no picture: through `Section` `tiles` (quiet, or the row's `light`), or as `ListRow` `leading` with the `family` said (the dashboard). The mark of a card that asks for something, with `light`.
  * @not A row that has a picture, a time or a face (`Thumb`, `Stub`, `AvatarStack`). A button (`IconButton`). A colour picked for looks: on the guest side a colour is a state, and the row's line says the same in words.
- * @limit One size (`control.lg`); `small` (`control.sm`) only in a table row at the desk. `light` only for a state that is true right now; `act` only while the person can do something about it.
+ * @limit One size (`control.lg`); `small` (`control.sm`) only in a table row or the page list at the desk. `light` only for a state that is true right now; `act` only while the person can do something about it.
  */
 export function ThumbIcon({ icon, family, light, small }: { icon: keyof typeof icons; family?: CategoryFamily; light?: Light; small?: boolean | 'mini' }) {
   const bg = light ? lightColors[light] : family ? categoryColors[family].soft : undefined;
@@ -842,12 +843,11 @@ export function DateTimeField({
       </View>
       <Caption error={error} />
       {os === 'android' && step ? (
-        <DateTimePicker
+        <DateDialog
           value={date}
           mode={step}
-          is24Hour
           minimumDate={minimumDate}
-          onValueChange={(_, d) => {
+          onPick={(d) => {
             set(d);
             // Android has no combined picker: the date dialog is followed by the time dialog.
             setStep(step === 'date' && mode === 'datetime' ? 'time' : undefined);

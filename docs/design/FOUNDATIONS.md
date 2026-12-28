@@ -95,24 +95,24 @@ An allow-list (owner, 2026-11-30): a text or icon colour may sit on a surface on
 
 ## Typography
 
-System fonts for everything functional. **One brand display font** for hero moments only.
+One text font for everything functional: the system's (San Francisco) on iOS, **DM Sans on Android and the web**, in the same sizes and weights (owner, 2026-12-28: they are to look as on iOS). **One brand display font** for hero moments only.
 
 ### Roles
 
 Sizes are at the default text size. Everything scales with the user's setting (Dynamic Type / Android font scale).
 
-| Role (`variant`) | iOS (HIG style) | Android (M3 role) | Use |
+| Role (`variant`) | iOS (HIG style) | Android, web | Use |
 |---|---|---|---|
 | `poster` | 44/50 (Android, web: 55), **Unbounded ExtraBold**, −0.5 tracking (web: −1) | same | The poster headline on sign-in and setup ("Bist du mitda?"), the number of a hero `Stepper` |
 | `display` | 34/41, same font, no tracking (web: −0.5) | 36/44, same font | Screen titles (tab roots, pushed consumer pages), `ask` sheet titles |
 | `displaySmall` | 24/28, same font (Android, web: 30), no tracking (web: −0.3) | same | Deal headline, `moment` sheet titles, `editorial` section headers |
 | `displayStub` | 17/22, same font | same | The time on feed cards ("ticket stub"), short numbers only |
-| `title` | 22/28 Bold (title2) | 24/32 Regular (headlineSmall) | Section titles inside content |
-| `headline` | 17/22 Semibold (headline) | 16/24 Medium (titleMedium) | Card titles, row titles |
-| `body` | 17/22 Regular (body) | 16/24 Regular (bodyLarge) | Running text |
-| `subhead` | 15/20 Regular (subheadline) | 14/20 Regular (bodyMedium) | Meta (time · venue), descriptions |
-| `label` | 15/20 Semibold | 14/20 Medium (labelLarge) | Buttons, chips, badges |
-| `caption` | 12/16 Regular (caption1) | 12/16 Regular (bodySmall) | Fine print (deal conditions, attribution) |
+| `title` | 22/28 Bold (title2) | same | Section titles inside content |
+| `headline` | 17/22 Semibold (headline) | same | Card titles, row titles |
+| `body` | 17/22 Regular (body) | same | Running text |
+| `subhead` | 15/20 Regular (subheadline) | same | Meta (time · venue), descriptions |
+| `label` | 15/20 Semibold | same | Buttons, chips, badges |
+| `caption` | 12/16 Regular (caption1) | same | Fine print (deal conditions, attribution) |
 | `captionStrong` | 12/16 Semibold | same | Pills and stickers on pictures (kind pill, proof sticker), the perk on a rail card's deal hem |
 
 - **Screen titles** (owner, 2026-11-26; same rule as [PLATFORMS.md](PLATFORMS.md#navigation-structure)). No native large titles anywhere. Tab roots: `display` title at the top of the content, scrolling away with it, only controls pinned (`TitledScreen`, owner 2026-11-27), no native bar (Suche's carries only the search field). Pushed consumer pages: native bar with only the back button; `Page` sets `title` (back labels, web tab) with `headerTitle: ''` and shows the name once as a `display` title in the content (`PageTitle`, `accessibilityRole="header"`). Dashboard and admin pages: a tab root like the app's (display title, empty bar), a pushed page the native bar title and no display title (owner, 2026-12-07). Never both a bar title and a display title.
@@ -126,7 +126,7 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 
 - **Unbounded** (OFL, Google Fonts): wide, chunky, bold (owner decision 2026-11-25, see [BRAND.md](BRAND.md#type)). It's very wide, so keep display lines short and check long German titles at large text sizes.
 - One weight (ExtraBold 800) from `@expo-google-fonts/unbounded`, loaded with `useFonts` in the root layout (native waits for it; web doesn't block). Family name `Unbounded_800ExtraBold` on all platforms. Set weight via `fontFamily`, never `fontWeight`.
-- Body text on brand surfaces outside native screens (web voting page, share cards) uses **DM Sans** (`@expo-google-fonts/dm-sans`, Regular and Bold, loaded on web only; `BRAND_BODY_FONT` / `BRAND_BODY_FONT_BOLD`). Inside the app everything else stays the system font.
+- **DM Sans** (Regular, SemiBold, Bold) comes from `src/constants/fonts.ts`; iOS does not bundle it. It has a file per weight: set a weight with `textFont(400 | 600 | 700)`, never `fontWeight` (a second, faked bold on top). A text nested in a bolder one sets its own weight again. A Compose `Text` gets a role as `style` (`type.label`, menus `type.body`), a native tab bar `tabLabel`, the bars' titles come from `navigationTheme`. Our files are a copy with fixed-width digits, which DM Sans lacks (`scripts/build-fonts.py`), so `tabular-nums` works as on iOS. Material parts that take no font (the date and time dialogs of `DateDialog`, the snackbar, the tip) get it from `TextTheme` (`modules/tip-anchor`), right inside their `Host`. The Android widgets draw their text as pictures (`WidgetText.kt`). Only the system's own surfaces keep its font: notifications, the Heimweg notification included, and the widget picker's previews.
 - Only for the display roles (`poster`, `display`, `displaySmall`, `displayStub`). Never body text, buttons or the native bar.
 - **The public site** (`/hello`, `/about`, `/for-places`; [SITE.md](../tech/SITE.md)) has its own three sizes, `siteType` in the theme, passed as `style`: `shout` (the one-word answer, "Doch."), `pitch` (a page's or a band's headline) and `lead` (the one paragraph under a headline, with `brandBody`). On the web they grow with the window (CSS `clamp()`); native gets fixed sizes. Its layout values are `site`: `band` (room above and below a band), `measure` (the widest line of running text), `column` / `wide` (the narrowest a step tile / an answer gets before its row wraps), `rail` (room kept for the event rail while it loads). `brandBody` / `brandBodyBold` are DM Sans on the web and nothing on native. Each block of the start page has its own value set: `siteHero`, `siteBoard`, `sitePicks`, `sitePhone` and `siteShell` (with `cost`, the venue page's "Was es kostet": the width from which its comparison is one table, and the partners' pictures). `siteStory` holds the partner pages' own colours (what a brand gives away, the pale drawings) and sizes. The poster's colours by the clock are `sitePhase` (the hours) and `sitePoster` (day, dusk and night). On the web, text on a poster takes `onPoster`, which holds CSS variables; native gets the day values.
 - Exception to rule 6: `display` may use `maxFontSizeMultiplier={1.6}` (huge hero text pushes content off-screen at AX sizes). Everything else scales without a cap.

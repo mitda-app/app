@@ -10,8 +10,10 @@ export const de = {
   // Lanes and filters
   all: 'Alle',
   lane: { report: 'Meldungen', message: 'Nachrichten', request: 'Anfragen', review: 'Prüfen', find: 'Funde', look: 'Anschauen', mail: 'Mails', complete: 'Vollständige Places' },
+  // The filter chips: what an entry is about (inbox/logic.ts `TOPICS`)
+  topic: { event: 'Events', place: 'Places', deal: 'Deals', request: 'Place-Konten', report: 'Meldungen', gathering: 'Einladungen', giveaway: 'Verlosungen', source: 'Quellen', mail: 'Mails' },
   laneEmpty: 'Hier wartet gerade nichts.',
-  laneEmptyBody: 'Schau in den anderen Spuren oder unter „Alle“.',
+  laneEmptyBody: 'Schau bei den anderen Filtern oder unter „Alle“.',
   venueChip: 'Nur %{name}',
   someVenue: 'dieser Place',
 
@@ -261,6 +263,8 @@ export const de = {
     ours: 'Herkunft: zwei Einträge von uns',
   },
   perGuest: { day: '%{count}× pro Gast am Tag', week: '%{count}× pro Gast in der Woche', month: '%{count}× pro Gast im Monat', ever: '%{count}× pro Gast insgesamt' },
+  rating: { one: '%{stars} von 5 (1 Bewertung)', other: '%{stars} von 5 (%{count} Bewertungen)' },
+  noRating: 'Noch keine',
   cell: {
     perk: 'Vorteil',
     when: 'Gilt',
@@ -295,6 +299,9 @@ export const de = {
     hours: 'Öffnungszeiten',
     phone: 'Telefon',
     picture: 'Foto',
+    rating: 'Bewertung bei Google',
+    listedAs: 'Name bei der Quelle',
+    nameWhy: 'Warum gekürzt',
     website: 'Website',
     starts: 'Beginn',
     attached: 'Dazu',
@@ -406,6 +413,7 @@ export const de = {
     private: 'Offen für alle?',
     kids: 'Nur für Kinder?',
     facts: 'Passen die Angaben?',
+    unwanted: 'Wolltest du hier weglassen',
     unclear: 'Was ist das genau?',
     thin: 'Zu wenig, um es zu verstehen?',
     offTopic: 'Hat das mit Ausgehen zu tun?',
@@ -424,6 +432,11 @@ export const de = {
     paused: 'Pausiert',
     noStats: 'Noch nichts freigegeben',
     share: '%{share} %',
+    // What the KI did at a source by itself, each with why
+    more: 'Mehr anzeigen (%{count})',
+    held: { title: 'Angehalten (%{count})', hint: 'Hier hatte die KI Zweifel. Du entscheidest im Eingang.', dates: '%{count} Termine', rule: 'Deine Regel: „%{rule}“' },
+    leftOut: { title: 'Weggelassen (%{count})', hint: 'Danach fragt dich die KI nicht mehr. „Doch fragen“ holt es in den Eingang.', again: 'Doch fragen', againFor: 'Doch nach %{name} fragen', back: 'Kommt in den Eingang' },
+    names: { title: 'Namen gekürzt (%{count})', hint: 'So stehen sie im Eingang. Machst du es rückgängig, merkt sich die KI das.', was: 'Vorher: %{name}', undo: 'Rückgängig', undoFor: 'Wieder %{name}', back: 'Heißt wieder wie vorher' },
     // Google Maps: what the last read brought
     report: {
       kinds: 'Was gefunden wurde',
@@ -478,8 +491,9 @@ export const en: typeof de = {
 
   all: 'All',
   lane: { report: 'Reports', message: 'Messages', request: 'Requests', review: 'Review', find: 'Finds', look: 'Look over', mail: 'Mail', complete: 'Complete places' },
+  topic: { event: 'Events', place: 'Places', deal: 'Deals', request: 'Place accounts', report: 'Reports', gathering: 'Invitations', giveaway: 'Giveaways', source: 'Sources', mail: 'Mail' },
   laneEmpty: 'Nothing waits here right now.',
-  laneEmptyBody: 'Check the other lanes or “All”.',
+  laneEmptyBody: 'Check the other filters or “All”.',
   venueChip: 'Only %{name}',
   someVenue: 'this place',
 
@@ -709,7 +723,12 @@ export const en: typeof de = {
     ours: 'Origin: two entries of ours',
   },
   perGuest: { day: '%{count}× per guest a day', week: '%{count}× per guest a week', month: '%{count}× per guest a month', ever: '%{count}× per guest in total' },
+  rating: { one: '%{stars} out of 5 (1 rating)', other: '%{stars} out of 5 (%{count} ratings)' },
+  noRating: 'None yet',
   cell: {
+    rating: 'Rating on Google',
+    listedAs: 'Name at the source',
+    nameWhy: 'Why shortened',
     perk: 'Perk',
     when: 'Valid',
     period: 'Period',
@@ -846,6 +865,7 @@ export const en: typeof de = {
     private: 'Open to everyone?',
     kids: 'Only for children?',
     facts: 'Do the details fit?',
+    unwanted: 'You wanted this left out here',
     unclear: 'What exactly is it?',
     thin: 'Too little to tell what it is?',
     offTopic: 'Is this about going out?',
@@ -863,6 +883,10 @@ export const en: typeof de = {
     paused: 'Paused',
     noStats: 'Nothing approved yet',
     share: '%{share} %',
+    more: 'Show more (%{count})',
+    held: { title: 'Held back (%{count})', hint: 'The AI had doubts here. You decide in the inbox.', dates: '%{count} dates', rule: 'Your rule: “%{rule}”' },
+    leftOut: { title: 'Left out (%{count})', hint: 'The AI no longer asks you about these. “Ask me anyway” brings one to the inbox.', again: 'Ask me anyway', againFor: 'Ask me about %{name} anyway', back: 'On its way to the inbox' },
+    names: { title: 'Names shortened (%{count})', hint: 'This is how they stand in the inbox. Undo one and the AI remembers.', was: 'Before: %{name}', undo: 'Undo', undoFor: 'Back to %{name}', back: 'Has its old name again' },
     report: {
       kinds: 'What was found',
       kindsHint: { one: '1 place too small: hardly any ratings', other: '%{count} places too small: hardly any ratings' },

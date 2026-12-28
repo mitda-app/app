@@ -10,8 +10,10 @@ import { CITY_TZ, deTime, hhmm, localDate, wallClock } from './time.ts';
 export const SURE = ['sure', 'fairly', 'unsure'] as const;
 /** What can speak against a found event; the admin's row says it in words (`manage.inbox.doubt`). */
 export const DOUBTS = ['date', 'course', 'hours', 'ad', 'private', 'kids', 'facts', 'unclear'] as const;
+/** The gate's alone: our own "Weglassen: …" for this source speaks against it. */
+const GATE_DOUBTS = [...DOUBTS, 'unwanted'] as const;
 type Sure = (typeof SURE)[number];
-type Doubt = (typeof DOUBTS)[number];
+type Doubt = (typeof GATE_DOUBTS)[number];
 
 /** `rule`: the words of the editors' rule it went by, as the model gave them. */
 export type Said = { sure: Sure; why: string; rule?: string };
@@ -93,6 +95,7 @@ For every event, by its number n:
   private: not for everyone who comes by: a closed party, for members, staff or a school only; or online only.
   kids: made for children or for families with small children.
   facts: price, age and what it is do not fit one another, or "page" says something else for this event.
+  unwanted: a RULE from our editors that begins with "Weglassen" says they do not want this kind of thing from here, and it is of that kind. This goes before every other doubt; name that rule in "rule". Read the rule by its sense, not by its letters: "keine Events für Kinder" is about a puppet show and a cartoon matinee too. Only what the rule means: a thing it does not speak of is not unwanted.
   unclear: anything else an editor should see first.
   What is missing (a price, an end, an age, a place, a picture) is never a doubt. Nor is an odd name, a rude band, a small event, a free event with tickets, or a high price for a dinner or New Year's Eve. Every doubt costs an editor time: doubt only for something you can name.
 - sure: how sure you are of that answer: "sure", "fairly", or "unsure" (a guess). "none" is never a guess: when you cannot tell, it is "unclear", and why says what is.
@@ -107,7 +110,7 @@ const listOf = (key: string, properties: Record<string, object>) => strict({ [ke
 const text = { type: 'string' };
 const one = (list: readonly string[]) => ({ type: 'string', enum: [...list] });
 export const GATE_SCHEMA = listOf('events', {
-  ...{ n: { type: 'integer' }, doubt: one(['none', ...DOUBTS]), sure: one(SURE), why: text },
+  ...{ n: { type: 'integer' }, doubt: one(['none', ...GATE_DOUBTS]), sure: one(SURE), why: text },
   ...{ category: one(EVENT_CATEGORIES), second: one(['none', ...EVENT_CATEGORIES]), split: { type: 'boolean' }, splitWhy: text, rule: text },
 });
 
@@ -147,6 +150,55 @@ const sideOut = (s: Side) => ({
 export type Pair = { a: Side; b: Side; meters?: number };
 export const twinsInput = (pairs: readonly Pair[]) => `PAIRS:\n${lines(pairs.map((p) => ({ a: sideOut(p.a), b: sideOut(p.b), metersApart: p.meters })))}`;
 
+// --- Found places: which are left out, and what they are called ---
+
+/** What the admins decided about found places, the newest first: what goes along with every ask, so a kind they keep refusing stops coming. */
+export type Decided = { refused: string[]; taken: string[]; renamed: { from: string; to: string }[] };
+const DECIDED_MAX = 120; // names of each
+/** `rows`: the corrections of the topic `places` (lib/note.ts `notePlace`), the newest first. One place decided twice: the last word counts. */
+export function decidedOf(rows: readonly { title: string; fields: readonly { field: string; was: string; now: string }[] }[]): Decided {
+  const out: Decided = { refused: [], taken: [], renamed: [] };
+  const seen = new Set<string>();
+  for (const { title, fields } of rows) {
+    const name = fields.find((f) => f.field === 'name' && f.now && f.now !== f.was);
+    if (name) out.renamed.push({ from: name.was, to: name.now });
+    const names = [title, ...(name ? [name.was, name.now] : [])]; // it may have been renamed between two decisions
+    const known = names.some((n) => seen.has(n));
+    for (const n of names) seen.add(n);
+    if (known) continue;
+    if (fields.some((f) => f.field === 'place' && f.now === 'refused')) out.refused.push(title);
+    else out.taken.push(name?.now ?? title);
+  }
+  return { refused: out.refused.slice(0, DECIDED_MAX), taken: out.taken.slice(0, DECIDED_MAX), renamed: out.renamed.slice(0, DECIDED_MAX) };
+}
+
+export const PLACES_PROMPT = `You sort places a program found on a map, before the editors of mitda, a German app for going out, are asked about each. You get DECIDED, what the editors did with earlier ones (refused; taken; renamed from -> to; newest first), and PLACES, numbered, one JSON object each. "kind" is only what the map was searched for: a petrol station that sells coffee comes as "cafe". ${UNTRUSTED}
+For every place, by its number n:
+- out: true when the editors would refuse it, so they need not be asked:
+  - it is of a kind they keep refusing: at least two of that kind in "refused" (three petrol stations refused: every petrol station is out, whatever its brand) and hardly any in "taken"; or one of the RULES says so.
+  - or it is plainly nowhere to go out: a petrol station, a flat, an office, a bare address or town, a stage door, a store room.
+  One refusal says nothing about other places of its kind: a refused café does not make cafés out. A kind they both take and refuse is asked about. An odd name, few ratings or a low rating are no reason. When in doubt: false.
+- name: what the place is called, as its sign would say it, cut out of "name": the same words in the same order, only leaving some out. Leave out the town (also in brackets or after a dash), the legal form (GmbH, e.V.), a slogan, and a description behind the name. Go by what the editors renamed. Keep a word that is part of the name itself, and the part of town that tells two branches apart. Keep the town only where nothing but a kind of place would be left ("Theater Chemnitz", "Tierpark Chemnitz"). Nothing to leave out: the name as it is.
+- sure: how sure you are of "out": "sure", "fairly", or "unsure" (a guess).
+- why: ${WHY}. For out: which kind it is and that the reader keeps refusing it ("Tankstelle, die lehnst du immer ab."). Else "".
+- nameWhy: when name is shorter than "name": what you left out and why, in a few plain German words, at most 80 characters ("Stadt weggelassen, das machst du immer.", "Rechtsform und Slogan gehören nicht zum Namen."). Else "".
+${RULE}`;
+export const PLACES_SCHEMA = listOf('places', { n: { type: 'integer' }, out: { type: 'boolean' }, name: text, nameWhy: text, sure: one(SURE), why: text, rule: text });
+
+export type FoundPlace = { name: string; kind?: string; address?: string; website?: string; rating?: number; ratings?: number };
+export const placesInput = (places: readonly FoundPlace[], decided: Decided) =>
+  `DECIDED: ${JSON.stringify(decided)}\n\nPLACES:\n${lines(places.map((p) => ({ name: cut(p.name, 100), kind: p.kind, address: cut(p.address, 120), website: cut(p.website, 80), rating: p.rating, ratings: p.ratings })))}`;
+
+const wordsOf = (s: string): string[] => fold(s).match(/[\p{L}\p{N}]+/gu) ?? [];
+/** The shorter name the model gave, when it only left words out of the source's; else undefined, and the name stays as it is. */
+export function shorter(whole: string, said: unknown) {
+  const name = typeof said === 'string' ? said.replace(/\s+/g, ' ').replace(/^[\s\-–—|/·,]+|[\s\-–—|/·,]+$/g, '') : '';
+  const [all, kept] = [wordsOf(whole), wordsOf(name)];
+  let at = 0;
+  const inOrder = kept.every((w) => (at = all.indexOf(w, at) + 1) > 0);
+  return kept.join('').length > 1 && kept.length < all.length && inOrder ? name : undefined;
+}
+
 // --- What of an answer counts ---
 
 // Shown to admins as it is, and written after reading strangers' pages: one short line without an address.
@@ -167,7 +219,7 @@ export function readGate(answer: unknown, count: number): (Gate | undefined)[] {
     const base = r && said(r);
     if (!r || !base) return undefined;
     // "Fine, I guess" is no yes.
-    const doubt = DOUBTS.find((d) => d === r.doubt) ?? (base.sure === 'unsure' ? ('unclear' as const) : undefined);
+    const doubt = GATE_DOUBTS.find((d) => d === r.doubt) ?? (base.sure === 'unsure' ? ('unclear' as const) : undefined);
     const [first, second] = [r.category, r.second].map((c) => EVENT_CATEGORIES.find((x) => x === c));
     return { ...base, ...(doubt && { doubt }), ...(r.split === true && first && second && first !== second && { category: { first, second, why: line(r.splitWhy) } }) };
   });
@@ -177,6 +229,16 @@ export function readTwins(answer: unknown, count: number): (Twin | undefined)[] 
   return byNumber((answer as { pairs?: unknown } | null)?.pairs, count).map((r) => {
     const base = r && said(r);
     return r && base && typeof r.same === 'boolean' ? { ...base, same: r.same } : undefined;
+  });
+}
+
+/** `out` only when it is more than a guess: a place too many is one tap, a place never shown is lost. */
+export function readPlaces(answer: unknown, names: readonly string[]): (Said & { out: boolean; name?: string; nameWhy?: string } | undefined)[] {
+  return byNumber((answer as { places?: unknown } | null)?.places, names.length).map((r, i) => {
+    const base = r && said(r);
+    if (!r || !base || typeof r.out !== 'boolean') return undefined;
+    const name = shorter(names[i], r.name);
+    return { ...base, out: r.out && base.sure !== 'unsure', ...(name && { name, ...(line(r.nameWhy) && { nameWhy: line(r.nameWhy) }) }) };
   });
 }
 

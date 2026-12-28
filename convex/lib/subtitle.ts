@@ -77,15 +77,18 @@ export function splitTitle(raw: string): Parts {
   return { title: whole.slice(0, MAX_TITLE) };
 }
 
-/** Do `title` and `subtitle` together make up `whole`? Only separators, quotes and a date may be left over. */
-export function covers(whole: string, title: string, subtitle?: string) {
+/** `s` without the words in `cuts` (folded, lib/memory.ts `cutsOf`). */
+const without = (s: string, cuts: readonly string[]) => (cuts.length ? s.replace(/[\p{L}\p{N}]+/gu, (w) => (cuts.includes(fold(w)) ? '' : w)) : s);
+
+/** Do `title` and `subtitle` together make up `whole`? Only separators, quotes, a date and words our editors take out (`cuts`) may be left over. */
+export function covers(whole: string, title: string, subtitle?: string, cuts: readonly string[] = []) {
   let rest = whole.replace(/\s+/g, ' ');
   for (const part of subtitle ? [title, subtitle] : [title]) {
     const at = rest.indexOf(part);
     if (!part || at < 0) return false;
     rest = `${rest.slice(0, at)} | ${rest.slice(at + part.length)}`;
   }
-  const left = rest.replace(new RegExp(`[${QUOTES}’'\\s\\-–—|/·•:,;.()]+`, 'g'), ' ').trim();
+  const left = without(rest, cuts).replace(new RegExp(`[${QUOTES}’'\\s\\-–—|/·•:,;.()]+`, 'g'), ' ').trim();
   return !left || dateOnly(left);
 }
 
@@ -93,16 +96,17 @@ export function covers(whole: string, title: string, subtitle?: string) {
  * What the model says the title's parts are, when the written title backs it: both copied out of it, and together all
  * of it (`covers`), so no word is invented and none is lost. `name` alone that is the whole title: the model says it is
  * one name. `name` alone at the start or the end: the rest is the subtitle. Anything else: undefined (the heuristic decides).
+ * `cuts`: words that may be lost all the same, because our editors keep taking them out.
  */
-export function saidParts(written: string, name: unknown, subtitle: unknown): { name: string; subtitle?: string } | undefined {
+export function saidParts(written: string, name: unknown, subtitle: unknown, cuts: readonly string[] = []): { name: string; subtitle?: string } | undefined {
   const tidy = (x: unknown) => (typeof x === 'string' ? strip(x.replace(/\s+/g, ' ').trim()) : '');
   const [whole, n] = [written.replace(/\s+/g, ' ').trim(), tidy(name)];
   if (letters(n) < 2 || n.length > MAX_TITLE || !whole.includes(n)) return undefined;
   const at = whole.indexOf(n);
   const rest = at === 0 ? whole.slice(n.length) : at + n.length === whole.length ? whole.slice(0, at) : '';
   const sub = tidy(subtitle) || strip(rest);
-  if (!sub || dateOnly(sub)) return covers(whole, n) ? { name: n } : undefined;
-  return sub.length <= MAX_SUBTITLE && sub !== n && covers(whole, n, sub) ? { name: n, subtitle: sub } : undefined;
+  if (!letters(without(sub, cuts)) || dateOnly(sub)) return covers(whole, n, undefined, cuts) ? { name: n } : undefined;
+  return sub.length <= MAX_SUBTITLE && sub !== n && covers(whole, n, sub, cuts) ? { name: n, subtitle: sub } : undefined;
 }
 
 type Said = { title: string; name?: string; subtitle?: string };
@@ -114,7 +118,8 @@ export const partsOf = (f: Said): Parts => (f.name ? { title: f.name, ...(f.subt
  * Does the event's title still read as the source's? Whole (older events, or someone who wants it whole), or a split
  * of it, whoever cut it and wherever: so a better heuristic or another answer of the model never looks like a change.
  */
-export function titleIs(e: { title: string; subtitle?: string }, f: { title: string }) {
+export function titleIs(e: { title: string; subtitle?: string }, f: Said) {
+  if (f.name && e.title === f.name && (e.subtitle ?? '') === (f.subtitle ?? '')) return true; // the model's reading of it, which may have lost a word (`cuts`)
   const whole = f.title.replace(/\s+/g, ' ').trim();
   if (!e.subtitle && [whole, f.title.trim()].some((t) => t.slice(0, MAX_TITLE) === e.title.trim())) return true;
   return covers(whole, e.title.trim(), e.subtitle?.trim());

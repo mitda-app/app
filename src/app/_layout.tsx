@@ -1,6 +1,4 @@
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
-import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
-import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { useFonts } from '@expo-google-fonts/unbounded/useFonts';
 import { Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded/800ExtraBold';
 import { Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
@@ -22,6 +20,7 @@ import { TermsAsk } from '@/screens/legal/sheets';
 import { TonightHint } from '@/components/tonight-hint';
 import { ToastProvider } from '@/components/toast';
 import { UpdateGate } from '@/components/update-gate';
+import { bodyFonts } from '@/constants/fonts';
 import { colors, navigationTheme, noBarTitle, sheetScreenOptions, useStackScreenOptions } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
@@ -58,8 +57,7 @@ const storage =
     ? undefined
     : { getItem: SecureStore.getItemAsync, setItem: SecureStore.setItemAsync, removeItem: SecureStore.deleteItemAsync };
 
-// The DM Sans body font is only used on the web vote page (BRAND.md), so native doesn't load it.
-const fonts = process.env.EXPO_OS === 'web' ? { Unbounded_800ExtraBold, DMSans_400Regular, DMSans_700Bold } : { Unbounded_800ExtraBold };
+const fonts = { Unbounded_800ExtraBold, ...bodyFonts };
 
 /**
  * Anything that throws and no route catches: the site's error page on the web (docs/tech/SITE.md "Error pages"), a retry
@@ -83,7 +81,7 @@ function RootLayout() {
   useEffect(() => {
     if (process.env.EXPO_OS === 'android') void SystemUI.setBackgroundColorAsync(colors.background);
   }, [colorScheme]);
-  // Native: hold the first frame (splash stays up) until the display font is ready. Web never blocks on fonts.
+  // Native: hold the first frame (splash stays up) until the fonts are ready. Web never blocks on fonts.
   if (!fontsLoaded && process.env.EXPO_OS !== 'web') return null;
 
   return (

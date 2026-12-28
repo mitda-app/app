@@ -14,7 +14,7 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
-import { t } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatDateTime, formatDayDate, formatLong, formatPrice } from '@/utils/format';
 
@@ -33,6 +33,7 @@ const noKeys = () => {};
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const c = (key: string) => t(`manage.inbox.cell.${key}`);
 const PICTURE = 2; // width / height of a found place's photo
+const stars = new Intl.NumberFormat(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const THUMB = 4 / 3; // width / height of the photos to pick from below it
 const field = (k: string) => f(`field.${k}`, { defaultValue: k });
 const mapsUrl = (p: { name: string; address?: string | null; lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address || `${p.lat},${p.lng}`}`)}`;
@@ -175,11 +176,17 @@ function Duplicate({ r, title, more, reply, onKeys, wide, locked }: { r: Row; ti
 }
 
 /** What the source says about something we do not have yet: only what it said, every value unchecked. */
-function newCells(r: Row): Cell[] {
+function newCells(r: Row): (Cell | false)[] {
   if (r.spot) {
     const s = r.spot;
     // Its other facts are the place's own cells, each corrected in place before it is taken in (`SpotFacts`).
-    return [{ label: c('picture'), value: s.image?.creator, state: 'guess', onPress: s.image ? web(s.image.pageUrl) : undefined }];
+    return [
+      // Google's, for the decision only: guests never see it.
+      r.source?.kind === 'maps' && { label: c('rating'), value: s.rating !== undefined ? t('manage.inbox.rating', { stars: stars.format(s.rating), count: s.ratings ?? 0 }) : s.ratings === 0 && t('manage.inbox.noRating') },
+      // The name was shortened by the KI: what the source wrote, and why. Not once an admin set it.
+      ...(r.listedAs && r.fix?.name === undefined ? [{ label: c('listedAs'), value: r.listedAs }, { label: c('nameWhy'), value: r.nameWhy }] : []),
+      { label: c('picture'), value: s.image?.creator, state: 'guess', onPress: s.image ? web(s.image.pageUrl) : undefined },
+    ];
   }
   if (!r.fact) return [];
   const x = r.fact;

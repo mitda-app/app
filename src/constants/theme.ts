@@ -114,14 +114,15 @@ function useNativeBrand(): typeof brandWeb {
 export const useBrand = web ? () => brandWeb : useNativeBrand;
 
 /**
- * React Navigation's theme: on Android and the web its bars, page and transition backdrop take our canvas, not its own
- * white and grey. iOS keeps the stock themes (its bars are Liquid Glass).
+ * React Navigation's theme: on Android and the web its bars, page and transition backdrop take our canvas and font, not its own
+ * white, grey and Roboto. iOS keeps the stock themes (its bars are Liquid Glass).
  */
 export function navigationTheme(dark: boolean): Theme {
   const base = dark ? DarkTheme : DefaultTheme;
   if (ios) return base;
   const own = { background: colors.background, card: colors.background, text: colors.label, border: colors.separator } as Record<string, string>;
-  return { ...base, colors: { ...base.colors, ...own } };
+  const font = (weight: 400 | 600 | 700) => ({ fontFamily: textFont(weight).fontFamily!, fontWeight: '400' as const });
+  return { ...base, colors: { ...base.colors, ...own }, fonts: { regular: font(400), medium: font(600), bold: font(700), heavy: font(700) } };
 }
 
 /**
@@ -182,12 +183,22 @@ export const mapCamera = { fit: 600 } as const;
 
 /** Bundled in the root layout via useFonts; the key doubles as the family name on every platform. */
 const DISPLAY_FONT = 'Unbounded_800ExtraBold';
-/** Body font on brand surfaces outside native screens (web vote page, BRAND.md "Type"). Web only. */
-const BRAND_BODY_FONT = 'DMSans_400Regular';
-const BRAND_BODY_FONT_BOLD = 'DMSans_700Bold';
-/** Running text on a brand surface (vote page, the public site): DM Sans on the web, the system font on native. */
-export const brandBody = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT } as const) : undefined;
-export const brandBodyBold = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT_BOLD } as const) : undefined;
+const TEXT_FONTS = { 400: 'DMSans_400Regular', 600: 'DMSans_600SemiBold', 700: 'DMSans_700Bold' } as const;
+/**
+ * The text font at a weight: iOS its own (San Francisco), Android and web DM Sans (owner, 2026-12-28; BRAND.md "Type").
+ * DM Sans has a file per weight, so never a `fontWeight` beside it: the platform would fake a second bold on top.
+ * Web: the fallbacks draw until the file is there.
+ */
+export function textFont(weight: keyof typeof TEXT_FONTS): { fontFamily?: string; fontWeight?: '600' | '700' } {
+  // iOS at 400: nothing, so a span inside a bolder line keeps that line's weight.
+  if (ios) return weight === 400 ? {} : { fontWeight: weight === 600 ? '600' : '700' };
+  return { fontFamily: web ? `${TEXT_FONTS[weight]}, system-ui, sans-serif` : TEXT_FONTS[weight] };
+}
+/** The labels of a native tab bar; iOS draws its own. */
+export const tabLabel = android ? textFont(600) : undefined;
+/** Running text on a brand surface (vote page, the public site), over any role: regular or bold on the web, the role's own on native. */
+export const brandBody = web ? textFont(400) : undefined;
+export const brandBodyBold = web ? textFont(700) : undefined;
 
 export type CategoryFamily = Exclude<keyof typeof categoryColors, 'on'>;
 /** A group's colour family: every category of it wears it, so a group's chip and its categories read as one. */
@@ -290,7 +301,7 @@ export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, ca
 // (react-native-web wraps text with `overflow-wrap: break-word`). Display text only, and only words of 8+ letters, so a
 // line still breaks between words first ("Raus-gehen.", never "im-mer").
 const hyphenate = (web ? { hyphens: 'auto', hyphenateLimitChars: '8 4 4' } : {}) as TextStyle;
-/** Text roles: iOS = HIG text styles, Android/web = M3 roles. Sizes scale with the user's text size. */
+/** Text roles: the HIG text styles on every platform (owner, 2026-12-28), in `textFont`. Sizes scale with the user's text size. */
 export const type = {
   display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: web ? -0.5 : 0, ...hyphenate },
   /** The poster headline on sign-in and setup ("Bist du mitda?", "Lena ist mitda."). Android and web: Unbounded's line box is 1.24 em, a tighter one clips descenders there. */
@@ -301,14 +312,14 @@ export const type = {
   displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: ios ? 28 : 30, letterSpacing: web ? -0.3 : 0, ...hyphenate },
   /** Brand display font for short numbers: the time on feed cards ("ticket stub"). */
   displayStub: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
-  title: ios ? { fontSize: 22, lineHeight: 28, fontWeight: '700' } : { fontSize: 24, lineHeight: 32, fontWeight: '400' },
-  headline: ios ? { fontSize: 17, lineHeight: 22, fontWeight: '600' } : { fontSize: 16, lineHeight: 24, fontWeight: '500' },
-  body: ios ? { fontSize: 17, lineHeight: 22 } : { fontSize: 16, lineHeight: 24 },
-  subhead: ios ? { fontSize: 15, lineHeight: 20 } : { fontSize: 14, lineHeight: 20 },
-  label: ios ? { fontSize: 15, lineHeight: 20, fontWeight: '600' } : { fontSize: 14, lineHeight: 20, fontWeight: '500' },
-  caption: { fontSize: 12, lineHeight: 16 },
+  title: { ...textFont(700), fontSize: 22, lineHeight: 28 },
+  headline: { ...textFont(600), fontSize: 17, lineHeight: 22 },
+  body: { ...textFont(400), fontSize: 17, lineHeight: 22 },
+  subhead: { ...textFont(400), fontSize: 15, lineHeight: 20 },
+  label: { ...textFont(600), fontSize: 15, lineHeight: 20 },
+  caption: { ...textFont(400), fontSize: 12, lineHeight: 16 },
   /** Pills and stickers on pictures. */
-  captionStrong: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  captionStrong: { ...textFont(600), fontSize: 12, lineHeight: 16 },
 } as const satisfies Record<string, TextStyle>;
 
 // A size that grows with the window on the web (CSS clamp, which react-native-web passes through); native gets `native`.
@@ -685,12 +696,12 @@ export const WideBreakpoint = 1000;
 export const MaxWideWidth = 1240;
 /**
  * The dashboard (src/screens/manage). `nav` / `list`: the wide layout's section nav and list column. `map`: a pin map's
- * height in a form. `navRow`: a page's row in the admin's sidebar (a mouse, never a finger). `pane`: the panel an
+ * height in a form. `pane`: the panel an
  * opened thing stands in. `mini`: a relation's picture in a table. `search`, `end`: a table's
  * search field, and the column its badge and control stand in. `day`: a day of the week calendar at its narrowest. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
  * loading heading and of a row's two lines.
  */
-export const manageLayout = { nav: 216, navRow: 32, list: 420, pane: 448, mini: 28, search: 280, end: 132, day: 140, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, factLine: 44, peek: 160, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+export const manageLayout = { nav: 216, list: 420, pane: 448, mini: 28, search: 280, end: 132, day: 140, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, factLine: 44, peek: 160, skeleton: { heading: 20, title: 18, line: 14 } } as const;
 /** The sign page of Mein Place (screens/manage/door-sign.tsx): the well's fixed height, and the A4 and A6 sheets' widths in it. */
 export const signPreview = { well: 274, door: 182, table: 138 } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
@@ -1208,6 +1219,7 @@ export const icons = {
   filter: icon('line.3.horizontal.decrease', 'filter_list'),
   copy: icon('doc.on.doc.fill', 'content_copy'),
   more: icon('ellipsis', 'more_horiz'),
+  apps: icon('square.grid.2x2.fill', 'apps'), // every page of the admin area
   pause: icon('pause.fill', 'pause'),
   history: icon('clock.arrow.circlepath', 'history'),
   person: icon('person.fill', 'person'),

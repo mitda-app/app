@@ -183,7 +183,7 @@ export async function noteOrigins(ctx: MutationCtx, before: Doc<'places'> | Doc<
   if (!after) return;
   const facts = [...new Set([...touched(before, after), ...also])];
   if (facts.length === 0) return;
-  if (userId) await noteFacts(ctx, before, after, facts, userId);
+  if (userId) await noteFacts(ctx, before, after, facts, userId, by === 'admin');
   await ctx.db.patch(id, { origins: marked(after.origins, facts, by) });
 }
 

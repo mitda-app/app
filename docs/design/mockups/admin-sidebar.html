@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Admin sidebar: three directions</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<!-- Round 1, 2026-12-27. Owner: "The sidebar in the admin dashboard is very cluttered." C picked and built the same day (1.133.0). All data is made up.
+     A and B share one grouping (AREAS); C keeps today's groups (GROUPS). Same 25 pages everywhere (PAGES). -->
+<style>
+.app{--bg:#FFFCFD;--side:#F8F3F5;--sf:#F7F1F4;--up:#fff;--fill:#EEE6EA;--sep:#E0D6DB;--l:#2A0A1E;--l2:rgba(42,10,30,.7);--blue:#004AFD;--on:#2A0A1E;--onfg:#FAC7E1;
+  position:relative;height:668px;overflow:hidden;display:grid;grid-template-columns:216px minmax(0,1fr);border:1px solid var(--sep);border-radius:16px;background:var(--bg);color:var(--l);font:14px/1.35 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+.dark .app{--bg:#0D090B;--side:#070506;--sf:#1C1619;--up:#2A2227;--fill:#382F34;--sep:#3A3035;--l:#FFF5FA;--l2:rgba(255,245,250,.7);--blue:#3A67FF;--on:#FAC7E1;--onfg:#2A0A1E}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:2px solid #3A67FF;outline-offset:2px}
+.ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;font-style:normal;flex:none;width:1em;overflow:hidden}
+section{margin:0 0 44px}
+section>h2{font:700 19px/1.25 Unbounded,system-ui;letter-spacing:-.02em;margin:0 0 6px}
+section>p{margin:0 0 14px;max-width:62ch;line-height:1.5}
+.mode{display:inline-flex;gap:6px;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--secondary,#eee);color:var(--secondary-foreground,#222);font-weight:600;margin-bottom:22px}
+.mode .ic{font-size:18px}
+/* sidebar */
+.side{position:relative;background:var(--side);border-right:1px solid var(--sep);display:flex;flex-direction:column;min-height:0;z-index:3}
+.logo{font:800 20px Unbounded,system-ui;letter-spacing:-.04em;padding:20px 20px 14px}
+.find{display:flex;align-items:center;gap:8px;height:38px;margin:0 12px 14px;padding:0 12px;border-radius:19px;background:var(--fill);color:var(--l2)}
+.find .ic{font-size:18px}.find kbd{margin-left:auto;font:600 11px system-ui}
+.nav{position:relative;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;flex-direction:column}
+.pill{position:absolute;left:8px;right:8px;top:0;border-radius:12px;background:var(--on);transition:transform .38s cubic-bezier(.3,1.25,.5,1),height .3s}
+.row{position:relative;display:flex;align-items:center;gap:12px;width:100%;height:40px;flex:none;padding:0 12px;border-radius:12px;font-weight:600;transition:color .2s}
+.row:hover:not(.on){background:var(--fill)}
+.row.on{color:var(--onfg)}
+.row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.sub{height:32px;padding-left:44px;font-weight:500;color:var(--l2)}.row.sub.on{color:var(--onfg);font-weight:600}
+.row .chev{font-size:18px;color:var(--l2);transition:transform .3s}.row[aria-expanded=true] .chev{transform:rotate(180deg)}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.3,1.1,.5,1);flex:none}.fold.open{grid-template-rows:1fr}
+.fold>div{overflow:hidden;min-height:0;visibility:hidden;transition:visibility .34s}.fold.open>div{visibility:visible}
+.gap{flex:1}
+.foot{border-top:1px solid var(--sep);margin:8px;padding-top:8px}
+.foot .row{font-weight:500;color:var(--l2)}
+.cap{padding:18px 12px 6px;font-size:12px;font-weight:600;color:var(--l2)}
+.n{min-width:22px;height:20px;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700;display:grid;place-items:center;color:#2A0A1E;background:#FFE9A3}
+.n.act{background:#FFC2C4}
+/* page */
+.main{position:relative;min-width:0;padding:22px 24px;overflow:hidden}
+.tabs{display:flex;gap:13px;font-size:13px;letter-spacing:-.01em;border-bottom:1px solid var(--sep);margin:0 0 20px;overflow-x:auto;scrollbar-width:none;position:relative}
+.tabs[hidden]{display:none}.tabs.none{border-color:transparent;height:41px}
+.tabs button{display:flex;align-items:center;gap:7px;height:40px;white-space:nowrap;font-weight:600;color:var(--l2);flex:none}
+.tabs button.on{color:var(--l)}.tabs button:hover{color:var(--l)}
+.tabs i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;background:var(--on);transition:transform .38s cubic-bezier(.3,1.25,.5,1),width .3s}
+.main h1{font:800 27px/1.15 Unbounded,system-ui;letter-spacing:-.03em;margin:0 0 4px}
+.line{color:var(--l2);margin:0 0 18px}
+.it{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--sep)}
+.it .th{width:38px;height:38px;border-radius:11px;background:var(--fill);display:grid;place-items:center;flex:none}
+.it.act .th{background:#FFC2C4;color:#2A0A1E}.it.wait .th{background:#FFE9A3;color:#2A0A1E}
+.it b{font-weight:600;flex:1;min-width:0}.it span{color:var(--l2);text-align:right}
+.body{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(5px)}}
+/* C: all pages */
+.all{position:absolute;inset:0;z-index:2;background:var(--bg);padding:22px 24px;overflow-y:auto;opacity:0;visibility:hidden;transform:translateX(-14px);transition:opacity .2s,transform .32s cubic-bezier(.3,1.15,.5,1),visibility .2s}
+.all.open{opacity:1;visibility:visible;transform:none}
+.all .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:22px 20px;margin-top:18px}
+.all h3{font-size:13px;font-weight:600;color:var(--l2);margin:0 0 4px 10px}
+.all .row{padding:0 10px}
+@media(max-width:600px){.app{grid-template-columns:200px 460px;overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<button class="mode" id="mode" aria-pressed="false"><i class="ic" aria-hidden="true">dark_mode</i><span>Dark</span></button>
+
+<section>
+  <h2>A. Eight areas, pages as tabs</h2>
+  <p>The sidebar never grows. The pages that belong together sit as tabs over the page. A number on an area adds up what is inside it.</p>
+  <div class="app" data-v="A"></div>
+</section>
+<section>
+  <h2>B. Eight areas that unfold</h2>
+  <p>The same areas, but the pages open inside the sidebar, one area at a time. Everything stays on the left, and rows below move when you switch.</p>
+  <div class="app" data-v="B"></div>
+</section>
+<section>
+  <h2>C. Your five, plus what needs you</h2>
+  <p>The five daily pages stay. Below them only pages with trouble or work, and they leave once it is done. All the others are behind “Alle Seiten”.</p>
+  <div class="app" data-v="C"></div>
+</section>
+
+<script>
+// key: [name, icon, line, rows "name|state|light"]
+const PAGES = {
+  today: ['Heute', 'home', 'Sonntag, 27. Dezember', ['Wetter holen|Hängt|act', 'Theater am Fluss|Hakt|act', '12 warten im Eingang|seit 5 Tagen|wait']],
+  inbox: ['Eingang', 'inbox', '12 brauchen dich', ['Kellerkonzert|Zum Freigeben|wait', 'Café Lindgrün|Anfrage|wait', 'Falsche Uhrzeit|Meldung|wait']],
+  talk: ['Nachrichten', 'chat', '2 brauchen dich', ['Café Lindgrün|vor 9 Std.|wait', 'Studio Nord|gestern|wait', 'Kulturhof|Beantwortet']],
+  replies: ['Antworten', 'chat_bubble', '3 Einträge', ['Bild fehlt|Rückgabe', 'Willkommen|Nachricht', 'Datum unklar|Rückgabe']],
+  program: ['Programm', 'event', 'Mo., Fr. sind dünn.', ['Kellerkonzert|Heute, 20:00', 'Flohmarkt|Morgen, 10:00', 'Kneipenquiz|Di., 19:30']],
+  sources: ['Quellen', 'language', '2 brauchen dich', ['Theater am Fluss|Hakt|act', 'Google Maps|Hakt|act', 'Kulturhof|Läuft']],
+  misses: ['Nicht gefunden', 'search_off', '3 Einträge', ['Bouldern|9-mal gesucht', 'Karaoke|6-mal gesucht', 'Töpfern|4-mal gesucht']],
+  organizers: ['Place-Konten', 'storefront', '3 Einträge', ['Café Lindgrün|Aktiv', 'Studio Nord|Aktiv', 'Kulturhof|Fast fertig']],
+  outreach: ['Akquise', 'front_hand', '2 brauchen dich', ['Bar Zwei|Nochmal fragen|wait', 'Halle 9|Nochmal fragen|wait', 'Teeladen|Angefragt']],
+  drop: ['Wochenend-Drop', 'auto_awesome', 'Der nächste kommt am Freitag.', ['Schnee drauf|Fr., 16:00', 'Zwischen den Jahren|Draußen', 'Glühwein, letzte Runde|Draußen']],
+  announcements: ['Ankündigungen', 'notifications', '2 Einträge', ['Silvester|Läuft', 'Neu: Einladungen|Vorbei']],
+  guides: ['Listen', 'list', '3 Einträge', ['Silvesterpartys|Draußen', 'Mit Kindern|Draußen', 'Umsonst|Entwurf']],
+  links: ['Presse & Posts', 'link', '2 Einträge', ['Stadtmagazin, Januar|In Entdecken', 'Post vom Kulturhof|Nur am Place']],
+  campaigns: ['Kampagnen', 'local_bar', '1 Eintrag', ['Winterlimo|Läuft']],
+  numbers: ['Zahlen', 'bar_chart', 'Diese Woche', ['Seiten geöffnet|1.240', 'Pläne gemacht|86', 'Deals eingelöst|31']],
+  users: ['Leute', 'groups', '3 Einträge', ['Mara|seit Montag', 'Jonte|seit November', 'Alex|seit Oktober']],
+  audience: ['Testpublikum', 'visibility', 'Zuletzt gestern gefragt', ['Studentin, 22|3 Hinweise', 'Familie mit zwei Kindern|1 Hinweis']],
+  jobs: ['Abläufe', 'refresh', '1 braucht dich', ['Wetter holen|Hängt|act', 'Events lesen|vor 4 Min.', 'Bilder holen|vor 12 Min.']],
+  mails: ['Mails', 'mail', '1 braucht dich', ['Anmeldecode|Kam nicht an|act', 'Wochenrückblick|Angekommen', 'Einladung|Angekommen']],
+  ai: ['KI', 'psychology', 'Läuft, heute 0,84 $', ['Programmseiten lesen|An', 'Funde prüfen|An', 'Texte übersetzen|An']],
+  log: ['Verlauf', 'history', 'Heute', ['Event freigegeben|09:12', 'Place geändert|08:50', 'Schalter umgelegt|08:41']],
+  bin: ['Papierkorb', 'delete', '2 Einträge', ['Altes Quiz|noch 12 Tage', 'Test-Place|noch 28 Tage']],
+  flags: ['Schalter', 'power_settings_new', '3 Einträge', ['Einladungen|An', 'Verlosungen|Aus', 'Kino|An']],
+  legal: ['Rechtstexte', 'description', '3 Einträge', ['Datenschutz|Aktuell', 'AGB|Aktuell', 'Partnerbedingungen|Aktuell']],
+  setup: ['Einrichtung', 'settings', 'Brauchst du selten.', ['Stadt anlegen|Fertig', 'Places holen|Fertig']],
+};
+const SIG = { inbox: ['wait', 12], talk: ['wait', 2], sources: ['act', 2], outreach: ['wait', 2], jobs: ['act', 1], mails: ['act', 1] };
+const AREAS = [
+  ['Heute', 'home', ['today']],
+  ['Eingang', 'inbox', ['inbox', 'talk', 'replies']],
+  ['Programm', 'event', ['program', 'sources', 'misses']],
+  ['Places', 'storefront', ['organizers', 'outreach']],
+  ['Rausgeben', 'campaign', ['drop', 'announcements', 'guides', 'links', 'campaigns']],
+  ['Zahlen & Leute', 'bar_chart', ['numbers', 'users', 'audience']],
+  ['Betrieb', 'monitor_heart', ['jobs', 'mails', 'ai', 'log', 'bin']],
+  ['Einrichtung', 'settings', ['flags', 'legal', 'setup']],
+];
+const DAILY = ['today', 'inbox', 'talk', 'program', 'organizers'];
+const GROUPS = [
+  ['Rausgeben', ['drop', 'announcements', 'guides', 'links', 'campaigns']],
+  ['Reinholen', ['sources', 'misses', 'outreach']],
+  ['Leute', ['numbers', 'users', 'audience', 'replies']],
+  ['Betrieb', ['jobs', 'mails', 'ai', 'log', 'bin', 'flags', 'legal', 'setup']],
+];
+console.assert(new Set(AREAS.flatMap((a) => a[2])).size === 25 && new Set([...DAILY, ...GROUPS.flatMap((g) => g[1])]).size === 25, 'every page once');
+
+const ic = (n, c = '') => `<i class="ic ${c}" aria-hidden="true">${n}</i>`;
+const num = (s) => (s ? `<em class="n ${s[0]}" style="font-style:normal" aria-label="${s[1]} ${s[0] === 'act' ? 'haken' : 'warten'}">${s[1]}</em>` : '');
+// An area: red wins, and the number adds up only what has that colour.
+const sum = (keys) => { const all = keys.map((k) => SIG[k]).filter(Boolean); const kind = all.some((s) => s[0] === 'act') ? 'act' : 'wait'; const n = all.filter((s) => s[0] === kind).reduce((a, s) => a + s[1], 0); return n ? [kind, n] : null; };
+const areaOf = (k) => AREAS.findIndex((a) => a[2].includes(k));
+const row = (k, cls = '') => `<button class="row ${cls}" data-go="${k}">${cls === 'sub' ? '' : ic(PAGES[k][1])}<span>${PAGES[k][0]}</span>${num(SIG[k])}</button>`;
+
+function mount(app) {
+  const v = app.dataset.v;
+  let at = 'today', open = -1, all = false;
+  const nav = v === 'A'
+    ? AREAS.map((a, i) => (i === 6 ? '<div class="gap"></div>' : '') + `<button class="row" data-area="${i}">${ic(a[1])}<span>${a[0]}</span>${num(sum(a[2]))}</button>`).join('')
+    : v === 'B'
+      ? AREAS.map((a, i) => a[2].length === 1 ? row(a[2][0]) : `<button class="row" data-fold="${i}" aria-expanded="false">${ic(a[1])}<span>${a[0]}</span><b data-sum="${i}">${num(sum(a[2]))}</b>${ic('expand_more', 'chev')}</button><div class="fold" data-in="${i}"><div>${a[2].map((k) => row(k, 'sub')).join('')}</div></div>`).join('')
+      : DAILY.map((k) => row(k)).join('') + '<div class="cap">Braucht dich</div>' + Object.keys(SIG).filter((k) => !DAILY.includes(k)).sort((a, b) => (SIG[a][0] > SIG[b][0] ? 1 : -1)).map((k) => row(k)).join('') + '<div class="gap"></div><button class="row" data-all aria-expanded="false">' + ic('apps') + '<span>Alle Seiten</span></button>';
+  app.innerHTML = `<nav class="side" aria-label="Admin-Bereiche"><div class="logo">mitda</div><div class="find">${ic('search')}Suche<kbd>Ctrl K</kbd></div><div class="nav"><div class="pill"></div>${nav}</div><div class="foot"><button class="row">${ic('arrow_back')}<span>Zur Übersicht</span></button></div></nav>
+    <div class="main"><div class="tabs" hidden></div><div class="body"></div>${v === 'C' ? `<div class="all"><h1>Alle Seiten.</h1><div class="cols">${GROUPS.map(([n, ks]) => `<div><h3>${n}</h3>${ks.map((k) => row(k)).join('')}</div>`).join('')}</div></div>` : ''}</div>`;
+  const $ = (s) => app.querySelector(s), $$ = (s) => [...app.querySelectorAll(s)];
+  const pill = $('.pill'), tabs = $('.tabs');
+
+  const place = () => {
+    const on = $('.nav .row.on');
+    pill.style.opacity = on ? 1 : 0;
+    if (!on) return;
+    pill.style.height = on.offsetHeight + 'px';
+    pill.style.transform = `translateY(${on.getBoundingClientRect().top - $('.nav').getBoundingClientRect().top + $('.nav').scrollTop}px)`;
+  };
+  const follow = () => { const end = performance.now() + 420; pill.style.transitionDuration = '0s'; const f = () => { place(); if (performance.now() < end) requestAnimationFrame(f); else pill.style.transitionDuration = ''; }; f(); };
+  const draw = (fresh) => {
+    const [name, icon, line, rows] = PAGES[at], area = AREAS[areaOf(at)];
+    $$('.nav .row').forEach((r) => {
+      const on = r.dataset.go === at || (v === 'A' && +r.dataset.area === areaOf(at)) || ('all' in r.dataset && !$$('.nav [data-go]').some((x) => x.dataset.go === at));
+      r.classList.toggle('on', on); on ? r.setAttribute('aria-current', 'page') : r.removeAttribute('aria-current');
+    });
+    if (v === 'B') {
+      $$('[data-fold]').forEach((r) => r.setAttribute('aria-expanded', +r.dataset.fold === open));
+      $$('.fold').forEach((f) => f.classList.toggle('open', +f.dataset.in === open));
+      $$('[data-sum]').forEach((s) => (s.style.visibility = +s.dataset.sum === open ? 'hidden' : ''));
+    }
+    if (v === 'C') {
+      const more = $('[data-all]'); more.setAttribute('aria-expanded', all);
+      more.querySelector('span').textContent = more.classList.contains('on') && !all ? name : 'Alle Seiten';
+      $('.all').classList.toggle('open', all);
+    }
+    if (v === 'A') {
+      tabs.hidden = false; // Heute keeps the room, so every title stands at the same height
+      tabs.classList.toggle('none', area[2].length < 2);
+      if (tabs.dataset.a !== area[0]) { tabs.dataset.a = area[0]; tabs.innerHTML = area[2].length < 2 ? '' : area[2].map((k) => `<button data-go="${k}">${PAGES[k][0]}${num(SIG[k])}</button>`).join('') + '<i></i>'; }
+      tabs.querySelectorAll('button').forEach((b) => { const on = b.dataset.go === at; b.classList.toggle('on', on); if (on) { const bar = tabs.querySelector('i'); bar.style.width = b.offsetWidth + 'px'; bar.style.transform = `translateX(${b.offsetLeft}px)`; } });
+    }
+    if (fresh) {
+      const b = $('.body'), next = b.cloneNode();
+      next.innerHTML = `<h1>${name}.</h1><p class="line">${line}</p>` + rows.map((r) => { const [t, s, l = ''] = r.split('|'); return `<div class="it ${l}"><div class="th">${ic(icon)}</div><b>${t}</b><span>${s}</span></div>`; }).join('');
+      b.replaceWith(next);
+    }
+    v === 'B' ? follow() : place();
+  };
+  const go = (k) => { at = k; all = false; if (v === 'B') open = AREAS[areaOf(k)][2].length > 1 ? areaOf(k) : -1; draw(true); };
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.go) go(d.go);
+    else if (d.area) go(AREAS[d.area][2][0]);
+    else if (d.fold) { const i = +d.fold; if (open === i) { open = -1; draw(); } else go(AREAS[i][2][0]); }
+    else if ('all' in d) { all = !all; draw(); }
+  });
+  app.go = go; app.showAll = () => { all = true; draw(); };
+  go({ A: 'sources', B: 'sources', C: 'inbox' }[v]);
+  document.fonts.ready.then(() => draw());
+  new ResizeObserver(() => place()).observe($('.nav'));
+}
+document.querySelectorAll('.app').forEach(mount);
+const mode = document.getElementById('mode');
+const setMode = (dark) => { document.body.classList.toggle('dark', dark); mode.setAttribute('aria-pressed', dark); mode.querySelector('span').textContent = dark ? 'Light' : 'Dark'; mode.querySelector('.ic').textContent = dark ? 'light_mode' : 'dark_mode'; };
+mode.onclick = () => setMode(!document.body.classList.contains('dark'));
+</script>
+</html>

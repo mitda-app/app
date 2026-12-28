@@ -19,7 +19,7 @@ import { PinField } from '../pin';
 import { AdminChat, type ThreadAbout } from '../thread';
 import { accepted, InboxCard } from './cards';
 import { heldNow, inView, useDecisions, useInbox, waitingFrom, type Entry, type EntryOf } from './decide';
-import { nextKey, viewLane } from './logic';
+import { nextKey, showsFinds, viewLane } from './logic';
 import { aboutOf, kindOf } from './row';
 import { Progress, Stamp } from './stamp';
 
@@ -53,16 +53,16 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
   const back = useBack();
   const lane = viewLane(laneParam);
   // The finds only where this view can show one.
-  const { ready, all, later, complete, claims, open } = useInbox({ finds: !!entryKey?.startsWith('find:') || (!venue && (lane === 'all' || lane === 'find' || lane === 'complete')) });
+  const { ready, all, whole, complete, claims, open } = useInbox({ finds: !!entryKey?.startsWith('find:') || (!venue && showsFinds(lane)) });
   const clock = useNow();
-  // `later`: a search hit behind the first questions opens here too.
-  const { found, kept } = useEntry([...(lane === 'complete' ? complete : []), ...all, ...later], entryKey);
+  // `whole`: a search hit behind the first questions opens here too.
+  const { found, kept } = useEntry([...(lane === 'complete' ? complete : []), ...whole], entryKey);
   // The key this page decided: its tile stays while the next page comes in.
   const [left, setLeft] = useState<string>();
   const entry = found ?? (left === entryKey ? kept : undefined);
   const about = entry && aboutOf(entry);
   const held = heldNow(claims, clock);
-  const free = inView({ all, complete }, lane, venue).filter((e) => !held.has(e.key) || e.key === entryKey).map((e) => e.key);
+  const free = inView({ all, whole, complete }, lane, venue).filter((e) => !held.has(e.key) || e.key === entryKey).map((e) => e.key);
   const next = entryKey ? nextKey(free, entryKey) : free[0];
   const go = () => (next ? router.replace(itemPage(next, laneParam, venue)) : back());
   // How many items of this venue wait in review: "Alle von … freigeben" on the tile from 2.

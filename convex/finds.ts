@@ -23,7 +23,7 @@ import { deleteLinksOf } from './links';
 import type { Fact } from './lib/extract';
 import { fetchableUrl, imageFor } from './lib/images';
 import { eventFacts, marked, noteOrigins, originsOf, placeFacts, ruleFor, unsaid } from './lib/facts';
-import { note, noteChange, noteFacts, notePlace, noteWritten } from './lib/note';
+import { note, noteChange, noteFacts, notePlace, noteShown, noteWritten } from './lib/note';
 import { countFind, noteEdit } from './lib/findStats';
 import { validHours } from './lib/hours';
 import { checkCoords, checkEvent, checkPhone, checkUrl, labels, text } from './lib/manage';
@@ -487,9 +487,10 @@ export const checkPlace = mutation({
     const find = await ctx.db.get(findId);
     if (!find?.placeId || !find.spot) throw new ConvexError('not found');
     await ctx.db.patch(findId, { checkedAt: Date.now(), quiet: hide || undefined });
+    const place = await ctx.db.get(find.placeId);
     if (hide) await ctx.db.patch(find.placeId, { status: 'hidden' });
-    const place = hide ? null : await ctx.db.get(find.placeId);
-    if (place) await noteFacts(ctx, place, place, ['hours', 'categories'], user._id);
+    if (place && hide) await noteShown(ctx, place, false, user._id);
+    else if (place) await noteFacts(ctx, place, place, ['hours', 'categories'], user._id);
     await audit(ctx, { user }, hide ? 'admin.place.hide' : 'admin.place.check', { target: find.placeId });
   },
 });
@@ -797,6 +798,9 @@ const placeBrief = async (ctx: QueryCtx, id: Id<'places'> | undefined) => {
   return p && { _id: p._id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, status: p.status, categories: p.categories, binned: !!p.binnedAt };
 };
 
+/** A found place under the name it would get: without the town and the like, where the model cut them off (convex/judge.ts `fitPlaces`). */
+const named = (f: Find) => f.spot && { ...f.spot, name: f.fit?.name ?? f.spot.name };
+
 /** A spot's hours as a week: Google Maps' own, else OpenStreetMap's read. */
 const weekOf = (spot: Spot) => spot.week ?? (spot.hours ? (parseOpeningHours(spot.hours) ?? undefined) : undefined);
 /** A "Neuer Place" with nothing missing on its card (the inbox's filter "Vollständige Places"). */
@@ -847,7 +851,9 @@ export const queue = query({
           source: source ? { name: source.name, kind: source.kind, url: f.fact?.url ?? (source.kind === 'maps' && f.key ? mapsPlaceUrl(f.key) : source.url) ?? null, auto: source.auto } : null,
           fact: f.fact ?? null,
           // `week`: OpenStreetMap's hours too as a week, for the card's hours editor.
-          spot: f.spot ? { ...f.spot, week: weekOf(f.spot) } : null,
+          spot: f.spot ? { ...named(f)!, week: weekOf(f.spot) } : null,
+          listedAs: f.fit?.name ? (f.spot?.name ?? null) : null, // the source's own name, when `spot` has a shorter one
+          nameWhy: (f.fit?.name && f.fit.nameWhy) || null, // why the model shortened it
           complete: isComplete(f),
           fix: f.fix ?? null, // 'new': what an admin corrected on the card (`fixSpot`); it wins over `spot`
           picture: f.spot?.image?.storageId ? await ctx.storage.getUrl(f.spot.image.storageId) : null, // our copy of the spot's photo (convex/maps.ts)
@@ -1031,11 +1037,12 @@ export const decide = mutation({
       if (event && source?.reader === 'llm') await note(ctx, { task: 'listing', by: user._id, title: event.title, fields: [{ field: 'gone', was: 'gone', now: yes ? 'gone' : 'on' }], sourceId: source._id, placeId: event.placeId });
       await ctx.db.patch(findId, done);
     } else if (find.ask === 'new') {
-      if (!find.spot) throw new ConvexError('not pending');
+      const found = named(find);
+      if (!found) throw new ConvexError('not pending');
       // What the admin corrected on the card comes in with the place, as an admin's own values. The website first: the
       // source's is read at once (`fillPlace`), and a corrected one must be the one that is read.
       const { fix } = find;
-      const spot = fix?.website === undefined ? find.spot : { ...find.spot, website: fix.website ?? undefined };
+      const spot = fix?.website === undefined ? found : { ...found, website: fix.website ?? undefined };
       const placeId = yes ? await placeFromSpot(ctx, find.cityId, spot, { now: true }, spotKind(source)) : undefined;
       if (placeId && fix) {
         await patchPlace(ctx, user, { placeId, ...fix });
@@ -1044,7 +1051,7 @@ export const decide = mutation({
         await ctx.db.patch(placeId, { origins: marked((await ctx.db.get(placeId))?.origins, facts, 'admin') });
       }
       target = placeId;
-      await notePlace(ctx, find, yes, user._id, placeId);
+      await notePlace(ctx, { ...find, spot: found }, yes, user._id, placeId);
       await ctx.db.patch(findId, { ...done, placeId });
     } else if (find.sourceId && source) {
       // A source's fact or spot against an entry of ours.
@@ -1095,6 +1102,34 @@ export const decide = mutation({
       await ctx.db.patch(findId, { spot });
     }
     await audit(ctx, { user }, `admin.find.${find.ask}.${yes ? 'yes' : 'no'}`, { target, detail: find.fact?.title ?? find.spot?.name });
+  },
+});
+
+/** "Doch fragen": a place the model left out is asked about after all, and never left out again (its `fix` is there from now on). One whose panel was not read yet waits for it, as a new one does. */
+export const askAgain = mutation({
+  args: { findId: v.id('finds') },
+  handler: async (ctx, { findId }) => {
+    const user = await requireAdmin(ctx);
+    const find = await ctx.db.get(findId);
+    if (!find?.outAt || !find.spot) throw new ConvexError('not found');
+    const waits = (await ctx.db.get(find.sourceId!))?.kind === 'maps' && !find.spot.readAt;
+    await ctx.db.patch(findId, { quiet: undefined, outAt: undefined, fix: find.fix ?? {}, ...(!waits && !find.placeId && ask('new')) });
+    await note(ctx, { task: 'places', by: user._id, title: find.spot.name, fields: [{ field: 'place', was: 'left out', now: 'taken back' }], sourceId: find.sourceId });
+    await audit(ctx, { user }, 'admin.find.again', { target: findId, detail: find.spot.name });
+  },
+});
+
+/** "Rückgängig" at a name the model shortened: the source's stands again, as an admin's own value, and the model learns it. */
+export const keepName = mutation({
+  args: { findId: v.id('finds') },
+  handler: async (ctx, { findId }) => {
+    const user = await requireAdmin(ctx);
+    const find = await ctx.db.get(findId);
+    if (!find?.spot || !find.fit?.name || find.placeId || find.fix?.name) throw new ConvexError('not pending');
+    const { name } = find.spot;
+    await ctx.db.patch(findId, { fix: { ...find.fix, name } });
+    await note(ctx, { task: 'places', by: user._id, title: name, fields: [{ field: 'name', was: find.fit.name, now: name }], sourceId: find.sourceId });
+    await audit(ctx, { user }, 'admin.find.name', { target: findId, detail: `${find.fit.name}>${name}` });
   },
 });
 

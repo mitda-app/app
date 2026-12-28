@@ -8,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import type { PageBell, PageMenuItem } from '@/components/page-menu';
-import { colors, radius, space, useBrand } from '@/constants/theme';
+import { colors, radius, space, type, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
@@ -57,7 +57,7 @@ function More({ items, onMedia, add }: { items: PageMenuItem[]; onMedia?: boolea
                     </RNHostView>
                   </DropdownMenuItem.LeadingIcon>
                   <DropdownMenuItem.Text>
-                    <Text>{item.title}</Text>
+                    <Text style={type.body}>{item.title}</Text>
                   </DropdownMenuItem.Text>
                 </DropdownMenuItem>
               ))}

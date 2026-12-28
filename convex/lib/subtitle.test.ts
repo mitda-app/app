@@ -103,6 +103,16 @@ test('saidParts: the model’s parts only when the written title backs them', ()
   assert.equal(saidParts(t, undefined, 'Die 2010er Party'), undefined);
 });
 
+test('saidParts: a word our editors keep taking out may be lost, no other', () => {
+  const cuts = ['chemnitz'];
+  assert.deepEqual(saidParts('Baumesse Chemnitz', 'Baumesse', '', cuts), { name: 'Baumesse' });
+  assert.deepEqual(saidParts('inspiration liebe - Hochzeitsmesse Chemnitz', 'inspiration liebe', 'Hochzeitsmesse', cuts), { name: 'inspiration liebe', subtitle: 'Hochzeitsmesse' });
+  assert.deepEqual(saidParts('NINERS Chemnitz', 'NINERS Chemnitz', '', cuts), { name: 'NINERS Chemnitz' }); // the model keeps it where it belongs
+  assert.equal(saidParts('Baumesse Chemnitz abgesagt', 'Baumesse', '', cuts)?.subtitle, 'Chemnitz abgesagt');
+  assert.deepEqual(saidParts('Baumesse Chemnitz', 'Baumesse', ''), { name: 'Baumesse', subtitle: 'Chemnitz' });
+  assert.ok(titleIs({ title: 'Baumesse' }, { title: 'Baumesse Chemnitz', name: 'Baumesse' }));
+});
+
 test('partsOf and titleIs', () => {
   const f = { title: 'Good Feeling - Die 2010er Party Dez 26' };
   assert.deepEqual(partsOf(f), { title: 'Good Feeling', subtitle: 'Die 2010er Party Dez 26' });

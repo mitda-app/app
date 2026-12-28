@@ -103,8 +103,8 @@ export const allowDraft = internalMutation({
 
 /** What the model just wrote into a form, until the form is saved (lib/note.ts). */
 export const keepWritten = internalMutation({
-  args: { task: v.union(v.literal('draft'), v.literal('hours')), title: v.string(), text: v.string() },
-  handler: async (ctx, { task, title, text }) => wrote(ctx, (await requireUser(ctx, true))._id, task, title, text),
+  args: { task: v.union(v.literal('draft'), v.literal('hours')), title: v.string(), text: v.string(), of: v.optional(v.string()) },
+  handler: async (ctx, { task, title, text, of }) => wrote(ctx, (await requireUser(ctx, true))._id, task, title, text, of),
 });
 
 // Someone waits for the answer: the cap or a switch says so in its own words, everything else is `code`.
@@ -154,13 +154,13 @@ export const hours = action({
     await ctx.runMutation(internal.descriptions.allowDraft, {});
     const said = await ask(ctx, 'hours', HOURS_PROMPT, input, HOURS_SCHEMA).catch((e) => Promise.reject(failed(e, 'hours', 'no hours')));
     if (eventsOnlyFromText(said)) {
-      await ctx.runMutation(internal.descriptions.keepWritten, { task: 'hours', title: '', text: hoursText(EVENTS_ONLY) });
+      await ctx.runMutation(internal.descriptions.keepWritten, { task: 'hours', title: '', text: hoursText(EVENTS_ONLY), of: input.slice(0, 120) });
       return { week: EVENTS_ONLY.week.map(() => null), eventsOnly: true };
     }
     const week = hoursFromText(said);
     if (!week) throw new ConvexError('no hours');
     const unset = week.flatMap((d, i) => (d ? [] : [i]));
-    await ctx.runMutation(internal.descriptions.keepWritten, { task: 'hours', title: '', text: osmHoursOf(week.map((d) => d ?? []), unset) });
+    await ctx.runMutation(internal.descriptions.keepWritten, { task: 'hours', title: '', text: osmHoursOf(week.map((d) => d ?? []), unset), of: input.slice(0, 120) });
     return { week };
   },
 });

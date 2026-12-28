@@ -6,6 +6,7 @@ import type { Doc } from './_generated/dataModel';
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
 import { gateManager, requireAdmin, requireRole, requireUser } from './lib/access';
+import { noteShown } from './lib/note';
 import { binItem, isKind, itemOf, organizerOf, purgeRow, restoreRow, teamKind } from './lib/bin';
 
 /** Who may touch a thing of this kind of this organizer: admins always, a team (manager) its own events, series and deals. */
@@ -25,6 +26,7 @@ export const put = mutation({
     const doc = await itemOf(ctx, kind, id);
     if (!doc) throw new ConvexError('not found');
     const who = await allowed(ctx, kind, await organizerOf(ctx, kind, doc));
+    if (kind === 'place' && who.asAdmin) await noteShown(ctx, doc as unknown as Doc<'places'>, false, who.user._id);
     return binItem(ctx, who, kind, doc);
   },
 });
@@ -41,6 +43,8 @@ export const restore = mutation({
   handler: async (ctx, { binId }) => {
     const { row, who } = await rowOf(ctx, binId);
     await restoreRow(ctx, who, row);
+    const place = row.kind === 'place' && who.asAdmin ? await ctx.db.get(row.itemId as Doc<'places'>['_id']) : null;
+    if (place) await noteShown(ctx, place, true, who.user._id);
     return { kind: row.kind, itemId: row.itemId };
   },
 });

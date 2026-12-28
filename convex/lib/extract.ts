@@ -434,7 +434,7 @@ function extras(r: Pick<Read, 'url' | 'ticketUrl' | 'image' | 'free' | 'priceMin
  * on its own and dropped (the event stays) when the page does not say it (`extras`), also "cancelled" without such a
  * word and a category we don't have.
  */
-export function readFacts(reads: Read[], text: string, markup: string, tz: string, base: string): Fact[] {
+export function readFacts(reads: Read[], text: string, markup: string, tz: string, base: string, cuts: readonly string[] = []): Fact[] {
   const page = marks(markup);
   const facts = reads.flatMap((r): Fact[] => {
     if (!backed(r, text, markup)) return [];
@@ -458,7 +458,7 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
         // date is then a new event. Key by the link (and re-key the old finds) when that hurts.
         key: madeKey(title, start.at, tz),
         title,
-        ...saidParts(title, r.name, r.subtitle), // name + subtitle, only when the written title backs them
+        ...saidParts(title, r.name, r.subtitle, cuts), // name + subtitle, only when the written title backs them
         startsAt: start.at,
         ...(start.noTime && { noTime: true }),
         ...(end !== undefined && { endsAt: end }),

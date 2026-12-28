@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ButtonMenuProps } from '@/components/button-menu';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { colors } from '@/constants/theme';
+import { colors, type } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 export type { ButtonMenuItem, ButtonMenuProps } from '@/components/button-menu';
@@ -38,7 +38,7 @@ export function ButtonMenu({ icon, label, items, disabled }: ButtonMenuProps) {
                     </RNHostView>
                   </DropdownMenuItem.LeadingIcon>
                   <DropdownMenuItem.Text>
-                    <Text>{item.title}</Text>
+                    <Text style={type.body}>{item.title}</Text>
                   </DropdownMenuItem.Text>
                 </DropdownMenuItem>
               ))}

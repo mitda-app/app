@@ -134,7 +134,8 @@ export const fact = v.object({
   imageCredit: v.optional(v.string()),
 });
 // A place as OpenStreetMap or Google Maps has it. key = 'node/123' (OSM), '0x47a7…:0x8d66…' (Maps).
-const spotPhoto = v.object({ url: v.string(), creator: v.string(), pageUrl: v.string(), storageId: v.optional(v.id('_storage')) });
+// `shows`: what the model saw on it, in a few words: what the admin's pick is learned from (lib/note.ts `notePlace`).
+const spotPhoto = v.object({ url: v.string(), creator: v.string(), pageUrl: v.string(), storageId: v.optional(v.id('_storage')), shows: v.optional(v.string()) });
 // What a venue's website says of it besides hours and events (lib/extract.ts `SiteSaid`).
 export const siteFields = {
   ...{ setting: v.optional(setting), priceLevel: v.optional(v.number()), tags: v.optional(v.array(v.string())), ageMin: v.optional(v.number()), ageMax: v.optional(v.number()) },
@@ -155,6 +156,8 @@ export const spot = v.object({
   week: v.optional(v.array(hourRanges)), // the week's hours, read from the place panel
   phone: v.optional(v.string()), // '+49…'
   priceLevel: v.optional(v.number()), // 1–3, from the list's "10–20 €"
+  rating: v.optional(v.number()), // Google's stars and how many gave them, from the list: for admins on the "Neuer Place" card, never a guest's
+  ratings: v.optional(v.number()), // 0: "Keine Rezensionen"
   closed: v.optional(v.boolean()), // "Dauerhaft geschlossen"
   readAt: v.optional(v.number()), // when its place panel was read (convex/maps.ts `took`): what the daily list leaves alone
   // The photo the place gets, with its author; `storageId`: our copy, for the "Neuer Place" card (clients load only copies).
@@ -237,6 +240,8 @@ const verdict = { at: v.number(), sure, why: v.optional(v.string()), rule: v.opt
 /** May it go live unseen? `doubt`: what speaks against it (lib/judge.ts `DOUBTS`); none = nothing. */
 export const gate = v.object({ ...verdict, doubt: v.optional(v.string()) });
 export const twin = v.object({ ...verdict, same: v.optional(v.boolean()) });
+/** A found place before anyone is asked: `name`: what is left of the source's once the town and the like are cut off. Left out: `finds.outAt`. */
+export const fit = v.object({ ...verdict, name: v.optional(v.string()), nameWhy: v.optional(v.string()) });
 /** What the model has against a public text or picture (lib/moderation.ts `Look`); no `kinds` = nothing. `marks`: passages of that text. */
 export const look = v.object({ ...verdict, kinds: v.array(v.string()), marks: v.array(v.string()) });
 /** Two categories that fit about equally: a person picks. */
@@ -1574,6 +1579,8 @@ export default defineSchema({
     // The model's word on it (convex/judge.ts): the gate, 'duplicate': one thing or two, and a category it was not sure of.
     gate: v.optional(gate),
     twin: v.optional(twin),
+    fit: v.optional(fit),
+    outAt: v.optional(v.number()), // a found place the model left out (`quiet` then), going by what the admins refuse: listed at its source, to take back (finds.askAgain)
     category: v.optional(guess), // open until a person set the event's categories (`origins`)
     unsortedAt: v.optional(v.number()), // went live unseen with such a category: its start, for the inbox (judge.unsorted)
   })
@@ -1583,7 +1590,10 @@ export default defineSchema({
     .index('by_event', ['eventId'])
     .index('by_place', ['placeId'])
     .index('by_auto', ['autoAt'])
-    .index('by_unsorted', ['unsortedAt']),
+    .index('by_unsorted', ['unsortedAt'])
+    .index('by_out', ['sourceId', 'outAt'])
+    .index('by_renamed', ['sourceId', 'fit.name'])
+    .index('by_doubt', ['sourceId', 'gate.doubt']),
   // Apple's public sign-in keys (one row), so the native Apple sign-in mutation can check tokens without fetching (convex/auth.ts).
   appleKeys: defineTable({ keys: v.array(v.any()), fetchedAt: v.number() }),
   // The same for Google's keys (Android's account sheet), and the nonces its ID tokens must carry: handed out by
@@ -1829,7 +1839,7 @@ export default defineSchema({
     by: v.id('users'),
   }).index('by_place', ['placeId']),
   // What the model wrote into a form that is not saved yet, to compare with what is saved (convex/lib/note.ts `wrote`). Gone after a day.
-  aiWritten: defineTable({ by: v.id('users'), task: v.string(), title: v.string(), text: v.string() }).index('by_user', ['by', 'task', 'title']),
+  aiWritten: defineTable({ by: v.id('users'), task: v.string(), title: v.string(), text: v.string(), /** hours: the words they were read from */ of: v.optional(v.string()) }).index('by_user', ['by', 'task', 'title']),
 
   // Our own update server (convex/updates.ts, docs/tech/RELEASE.md §3). The newest row per channel, platform and native
   // code is what builds get. `manifest`: the JSON they download; null = a roll-back to the bundle inside the build.

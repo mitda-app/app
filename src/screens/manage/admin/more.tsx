@@ -1,5 +1,6 @@
 import { useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { ListRow, Section } from '@/components/form';
@@ -15,7 +16,7 @@ import { formatDayDate } from '@/utils/format';
 import { Block } from '../page';
 import { dollars } from './ai/kit';
 import { GROUPS, PAGES, type PageKey } from './pages';
-import { AdminScreen, StateBadge, ThumbIcon } from './panes';
+import { AdminScreen, StateBadge, ThumbIcon, useWide } from './panes';
 import { signalText, useSignals } from './signals';
 import { useMisses } from './watch';
 
@@ -23,11 +24,13 @@ type Page = (typeof PAGES)[number];
 const REST = GROUPS.filter((g) => g !== 'daily');
 
 /**
- * /manage/admin/more: the phone's way to every page that is no tab (the desk has them in its sidebar). First the pages
- * where something broke or waits, then all of them in their groups, each with the one thing worth knowing at its end.
+ * /manage/admin/more: every page that is no tab, in its group, each with the one thing worth knowing at its end. Phone
+ * ("Mehr"): the search and the pages where something broke or waits come first. Desk ("Alle Seiten"): the sidebar has
+ * both already, so only the groups, in two columns.
  */
 export function AdminMore() {
   const router = useRouter();
+  const wide = useWide();
   const { slug } = useCity();
   const now = useNow();
   const { signals, ai, jobs } = useSignals();
@@ -52,7 +55,7 @@ export function AdminMore() {
     return (
       <ListRow
         key={page.key}
-        leading={<ThumbIcon icon={page.icon} light={signal?.kind} />}
+        leading={<ThumbIcon icon={page.icon} light={signal?.kind} small={wide} />}
         title={t(page.label)}
         trailing={
           signal ? (
@@ -69,7 +72,24 @@ export function AdminMore() {
   };
   const rest = PAGES.filter((p) => p.group !== 'daily' || p.key === 'talk');
   const needs = rest.filter((p) => signals[p.key]).sort((a, b) => Number(signals[b.key]!.kind === 'act') - Number(signals[a.key]!.kind === 'act'));
+  const group = (g: (typeof REST)[number]) => (
+    <Block key={g} title={t(`manage.frame.group.${g}`)}>
+      <Section>{rest.filter((p) => p.group === g).map(row)}</Section>
+    </Block>
+  );
 
+  if (wide)
+    return (
+      <AdminScreen title={t('manage.frame.more.all')} section="more">
+        <View style={{ flexDirection: 'row', gap: space.xl }}>
+          {[0, 1].map((column) => (
+            <View key={column} style={{ flex: 1, minWidth: 0, gap: space.xl }}>
+              {REST.filter((_, i) => i % 2 === column).map(group)}
+            </View>
+          ))}
+        </View>
+      </AdminScreen>
+    );
   return (
     <AdminScreen title={t('manage.frame.nav.more')} section="more">
       {/* The search everywhere, as large as it is useful here: it finds every page by name too. */}
@@ -86,11 +106,7 @@ export function AdminMore() {
           <Section>{needs.map(row)}</Section>
         </Block>
       ) : null}
-      {REST.map((g) => (
-        <Block key={g} title={t(`manage.frame.group.${g}`)}>
-          <Section>{rest.filter((p) => p.group === g).map(row)}</Section>
-        </Block>
-      ))}
+      {REST.map(group)}
     </AdminScreen>
   );
 }

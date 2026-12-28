@@ -2,7 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { AppInRail } from '@/components/app-banner';
 import { WebTabs, type WebTab } from '@/components/web-tabs';
-import { useBrand } from '@/constants/theme';
+import { tabLabel, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { useDesk } from '@/screens/desk';
 import { GuestRail } from '@/screens/desk/rail';
@@ -36,7 +36,7 @@ export default function TabsLayout() {
   }
   return (
     // Selected tab: the selected colour, not system blue. Android keeps its dynamic colours.
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected}>
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected} labelStyle={tabLabel}>
       <NativeTabs.Trigger name="(feed)">
         <NativeTabs.Trigger.Icon sf="sparkles" md="explore" />
         <NativeTabs.Trigger.Label>{t('feed.title')}</NativeTabs.Trigger.Label>
