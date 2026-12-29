@@ -11,7 +11,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { GUIDE_MAX_ITEMS, GUIDE_MIN_LIVE } from '@convex/lib/guides';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
+import { ChoiceChips, Field, ListRow, Section, ThumbIcon, useLeaveGuard } from '@/components/form';
 import { Photo } from '@/components/media';
 import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
@@ -26,7 +26,7 @@ import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { errorCode, errorKey, errorText } from '@/utils/manage-error';
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
+import { pickChecked } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
 import { useBinned } from '../bin';
@@ -35,7 +35,7 @@ import { useRowAction } from './actions';
 import { IdeaPane, ThinPane } from './guide-ideas';
 import { authorPath, ideaPath, isStale, moved, paneOf, thinPath } from './guides-model';
 import { ItemList, type Item } from './list';
-import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
+import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, useDesk, type PaneProps } from './panes';
 import { Candidates, keyOf, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Lists = FunctionReturnType<typeof api.guides.adminList>;
@@ -67,7 +67,7 @@ function Portrait({ uri, small }: { uri: string | null; small?: boolean }) {
 // --- A list ---
 
 function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: Author[] } & Pick<PaneProps, 'swap' | 'done'>) {
-  const wide = useWide();
+  const wide = useDesk();
   const toast = useToast();
   const act = useRowAction();
   const { busy, error, run } = useRun(errorOf);
@@ -217,7 +217,7 @@ function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: A
 // --- An author ---
 
 function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PaneProps, 'swap' | 'done'>) {
-  const wide = useWide();
+  const wide = useDesk();
   const { busy, error, run } = useRun(errorOf);
   const picture = useRun();
   const saveAuthor = useMutation(api.guides.saveAuthor);
@@ -244,10 +244,8 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
   const upload = async () => {
     picture.setError(undefined);
     // Picked outside `run`: closing the picker is not a success.
-    const file = await pickImage().catch((e) => void picture.fail(errorText(e)));
+    const file = await pickChecked(picture.fail);
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return picture.fail(t('manage.shell.image.badType'));
-    if (file.size > MAX_IMAGE_BYTES) return picture.fail(t('manage.shell.image.tooBig'));
     setUploading(true);
     await picture.run(async () => {
       setImageId(await file.upload(await uploadUrl({})));
@@ -310,17 +308,17 @@ function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PanePro
         <DangerButton
           label={g('author.delete')}
           onPress={() =>
-                confirm({
-                  title: g('deleteConfirm', { name: author.name }),
-                  body: t('bin.body'),
-                  action: g('author.delete'),
-                  onConfirm: async () => {
-                    if (!(await run(() => removeAuthor({ authorId: author._id }), (r) => void binned(r)))) return;
-                    allow();
-                    done(true);
-                  },
-                })
-              }
+            confirm({
+              title: g('deleteConfirm', { name: author.name }),
+              body: t('bin.body'),
+              action: g('author.delete'),
+              onConfirm: async () => {
+                if (!(await run(() => removeAuthor({ authorId: author._id }), (r) => void binned(r)))) return;
+                allow();
+                done(true);
+              },
+            })
+          }
         />
       )}
     </>

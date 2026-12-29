@@ -11,14 +11,16 @@ import { forgetWays, keepWay } from '@/utils/kept-night-store';
 // The home stop stays on this device (docs/tech/TRANSIT.md "Privacy"); like useAge, every hook subscribes to one value.
 const device = deviceValue(savedHome(), (h) => saveHome(h ?? null));
 
+const setHome = (next: HomeStop | null) => {
+  answers.clear();
+  ways.clear();
+  forgetWays();
+  device.set(next ?? undefined);
+};
+export const forgetHome = () => setHome(null);
+
 export function useHomeStop() {
   const home = useSyncExternalStore(device.subscribe, device.get, () => undefined);
-  const setHome = (next: HomeStop | null) => {
-    answers.clear();
-    ways.clear();
-    forgetWays();
-    device.set(next ?? undefined);
-  };
   return { home, setHome };
 }
 

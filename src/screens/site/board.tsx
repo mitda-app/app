@@ -85,7 +85,7 @@ function Row({ item, name, at, now, days, still }: { item: FeedItem | null; name
   const day = item && days ? formatDay(item.startsAt) : null;
   const what = item ? item.title.split(' ') : [NBSP];
   const where = item?.place ? item.place.name.split(' ') : [NBSP];
-  const status = item ? statusOf(item.startsAt, now) : null;
+  const status = item ? statusOf(item.startsAt, now, item.endsAt) : null;
   const state = status ? (status.running ? t('site.board.running') : t('site.board.soon', { min: status.min })) : null;
   // The time's characters lead, the words follow from left to right, the status lands last.
   const whatAt = at + time.length;

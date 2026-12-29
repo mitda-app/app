@@ -31,7 +31,7 @@ import { formatDayDate, formatShort, formatStamp } from '@/utils/format';
 
 import { useBinned } from '../bin';
 import { DangerButton, NotFound, SegmentedRow } from '../page';
-import { copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
+import { clean, copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
 import { ItemList } from './list';
 import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, SearchField, Submit, useSelection, type PaneProps } from './panes';
 
@@ -46,7 +46,6 @@ type English = { title: string; body: string; button: string; after: { title: st
 
 const a = (key: string, options?: Record<string, unknown>) => t(`manage.announce.${key}`, options);
 const path = (id: string) => `/manage/admin/announcements/${id}`;
-const clean = (text: string) => text.trim() || undefined;
 const SHOWN = 8; // rows of a search in the link sheet
 
 type RowState = 'draft' | 'soon' | 'on' | 'over';
@@ -90,21 +89,21 @@ const Done = ({ onClose }: { onClose: () => void }) => <Button label={t('common.
 /** The drawing as tiles, by season. */
 function ArtSheet({ draft, set, onClose }: SheetProps) {
   return (
-      <Sheet title={a('art')} actions={<Done onClose={onClose} />}>
-        {/* By season, so the one for the moment is found without reading them all. */}
-        {(Object.keys(ART_GROUPS) as (keyof typeof ART_GROUPS)[]).map((group) => (
-          <View key={group} style={{ gap: space.sm }}>
-            <ThemedText variant="headline">{a(`artGroups.${group}`)}</ThemedText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {ART_GROUPS[group].map((art) => (
-                <Touchable key={art} onPress={() => set({ art })} accessibilityRole="radio" accessibilityLabel={a(`arts.${art}`)} accessibilityState={{ checked: art === draft.art }}>
-                  <ArtThumb art={art} tile picked={art === draft.art} />
-                </Touchable>
-              ))}
-            </View>
+    <Sheet title={a('art')} actions={<Done onClose={onClose} />}>
+      {/* By season, so the one for the moment is found without reading them all. */}
+      {(Object.keys(ART_GROUPS) as (keyof typeof ART_GROUPS)[]).map((group) => (
+        <View key={group} style={{ gap: space.sm }}>
+          <ThemedText variant="headline">{a(`artGroups.${group}`)}</ThemedText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {ART_GROUPS[group].map((art) => (
+              <Touchable key={art} onPress={() => set({ art })} accessibilityRole="radio" accessibilityLabel={a(`arts.${art}`)} accessibilityState={{ checked: art === draft.art }}>
+                <ArtThumb art={art} tile picked={art === draft.art} />
+              </Touchable>
+            ))}
           </View>
-        ))}
-      </Sheet>
+        </View>
+      ))}
+    </Sheet>
   );
 }
 
@@ -135,16 +134,16 @@ function TextSheet({ draft, set, onClose, zero, en, setEn }: SheetProps & { zero
   const english = zero ? en.after : en;
   const writeEn = (patch: { title?: string; body?: string }) => setEn(zero ? { ...en, after: { ...en.after, ...patch } } : { ...en, ...patch });
   return (
-      <Sheet title={a(zero ? 'textZero' : 'text')} actions={<Done onClose={onClose} />}>
-        <Section footer={zero ? a('zeroHint') : undefined}>
-          <Field label={a('big')} hint={zero ? undefined : a('bigHint')} value={words.title} onChangeText={(title) => write({ title })} maxLength={80} />
-          <Field label={a('small')} value={words.body} onChangeText={(body) => write({ body })} multiline maxLength={200} />
-        </Section>
-        <Section title={a('english')} footer={a('englishHint')}>
-          <Field label={a('big')} value={english.title} onChangeText={(title) => writeEn({ title })} maxLength={120} />
-          <Field label={a('small')} value={english.body} onChangeText={(body) => writeEn({ body })} multiline maxLength={300} />
-        </Section>
-      </Sheet>
+    <Sheet title={a(zero ? 'textZero' : 'text')} actions={<Done onClose={onClose} />}>
+      <Section footer={zero ? a('zeroHint') : undefined}>
+        <Field label={a('big')} hint={zero ? undefined : a('bigHint')} value={words.title} onChangeText={(title) => write({ title })} maxLength={80} />
+        <Field label={a('small')} value={words.body} onChangeText={(body) => write({ body })} multiline maxLength={200} />
+      </Section>
+      <Section title={a('english')} footer={a('englishHint')}>
+        <Field label={a('big')} value={english.title} onChangeText={(title) => writeEn({ title })} maxLength={120} />
+        <Field label={a('small')} value={english.body} onChangeText={(body) => writeEn({ body })} multiline maxLength={300} />
+      </Section>
+    </Sheet>
   );
 }
 
@@ -212,109 +211,109 @@ function LinkSheet({ draft, set, onClose, zero, now, setTarget }: SheetProps & {
 
   const title = typeof step === 'object' ? a('offer') : step === 'kinds' ? a(zero ? 'linkTitleZero' : 'linkTitle') : a(`kinds.${step}.title`);
   return (
-      <Sheet
-        title={title}
-        body={typeof step === 'object' ? formatStamp(step.offer) : undefined}
-        actions={
-          typeof step === 'object' ? (
-            <Button
-              icon="time"
-              label={a('offerApply')}
-              onPress={() => {
-                set({ counts: true, to: step.offer });
-                onClose();
-              }}
-            />
-          ) : step === 'own' ? (
-            <Button label={a('ownApply')} disabled={!isLink(own.trim())} onPress={() => pick(own.trim(), null)} />
-          ) : step === 'kinds' ? (
-            <Done onClose={onClose} />
-          ) : undefined
-        }>
-        {step === 'kinds' ? (
-          <>
-            <Section>
-              <Field label={a('button')} value={words.button} onChangeText={(button) => write({ button })} maxLength={30} />
-            </Section>
-            <Section>
-              {KINDS.map(([kind, icon]) => (
-                <ListRow key={kind} icon={icon} title={a(`kinds.${kind}.title`)} subtitle={a(`kinds.${kind}.hint`)} accessory={kind === 'none' ? null : 'chevron'} onPress={() => choose(kind)} />
-              ))}
-            </Section>
-          </>
-        ) : step === 'event' || step === 'place' ? (
-          <Finder kind={step} citySlug={draft.citySlug || slug} now={now} onPick={pick} />
-        ) : step === 'guide' ? (
-          !guides ? (
-            <ListSkeleton rows={3} />
-          ) : (
-            <Section>
-              {guides.guides.filter((g) => g.status === 'published').length === 0 ? <Message icon="list" title={a('guidesNone')} /> : null}
-              {guides.guides
-                .filter((g) => g.status === 'published')
-                .map((g) => (
-                  <ListRow key={g._id} icon="list" title={g.title} subtitle={g.authorName || undefined} accessory={null} onPress={() => pick(`/lists/${g.slug}`, { kind: 'guide', name: g.title, startsAt: null, gone: false })} />
-                ))}
-            </Section>
-          )
-        ) : step === 'page' ? (
-          <ChoiceChips single options={PAGES[draft.audience].map(([key, url]) => ({ value: url as string, label: a(`pages.${key}`) }))} value={[words.url]} onChange={([url]) => url && pick(url, null)} />
+    <Sheet
+      title={title}
+      body={typeof step === 'object' ? formatStamp(step.offer) : undefined}
+      actions={
+        typeof step === 'object' ? (
+          <Button
+            icon="time"
+            label={a('offerApply')}
+            onPress={() => {
+              set({ counts: true, to: step.offer });
+              onClose();
+            }}
+          />
         ) : step === 'own' ? (
-          <Section footer={a('ownHint')}>
-            <Field label={a('own')} value={own} onChangeText={setOwn} maxLength={300} autoCapitalize="none" />
+          <Button label={a('ownApply')} disabled={!isLink(own.trim())} onPress={() => pick(own.trim(), null)} />
+        ) : step === 'kinds' ? (
+          <Done onClose={onClose} />
+        ) : undefined
+      }>
+      {step === 'kinds' ? (
+        <>
+          <Section>
+            <Field label={a('button')} value={words.button} onChangeText={(button) => write({ button })} maxLength={30} />
           </Section>
-        ) : null}
-      </Sheet>
+          <Section>
+            {KINDS.map(([kind, icon]) => (
+              <ListRow key={kind} icon={icon} title={a(`kinds.${kind}.title`)} subtitle={a(`kinds.${kind}.hint`)} accessory={kind === 'none' ? null : 'chevron'} onPress={() => choose(kind)} />
+            ))}
+          </Section>
+        </>
+      ) : step === 'event' || step === 'place' ? (
+        <Finder kind={step} citySlug={draft.citySlug || slug} now={now} onPick={pick} />
+      ) : step === 'guide' ? (
+        !guides ? (
+          <ListSkeleton rows={3} />
+        ) : (
+          <Section>
+            {guides.guides.filter((g) => g.status === 'published').length === 0 ? <Message icon="list" title={a('guidesNone')} /> : null}
+            {guides.guides
+              .filter((g) => g.status === 'published')
+              .map((g) => (
+                <ListRow key={g._id} icon="list" title={g.title} subtitle={g.authorName || undefined} accessory={null} onPress={() => pick(`/lists/${g.slug}`, { kind: 'guide', name: g.title, startsAt: null, gone: false })} />
+              ))}
+          </Section>
+        )
+      ) : step === 'page' ? (
+        <ChoiceChips single options={PAGES[draft.audience].map(([key, url]) => ({ value: url as string, label: a(`pages.${key}`) }))} value={[words.url]} onChange={([url]) => url && pick(url, null)} />
+      ) : step === 'own' ? (
+        <Section footer={a('ownHint')}>
+          <Field label={a('own')} value={own} onChangeText={setOwn} maxLength={300} autoCapitalize="none" />
+        </Section>
+      ) : null}
+    </Sheet>
   );
 }
 
 /** Who gets it: guests or venues, one region or all, and from which version on. */
 function WhoSheet({ draft, set, onClose, regions }: SheetProps & { regions: { value: string; label: string }[] }) {
   return (
-      <Sheet title={a('who')} actions={<Done onClose={onClose} />}>
-        <SegmentedRow options={AUDIENCES.map((value) => ({ value, label: a(`audience.${value}`) }))} value={draft.audience} onChange={(audience: Audience) => set({ audience })} />
-        {/* Venues always have an account. */}
-        {draft.audience === 'guests' ? (
-          <ChoiceChips single options={(['', 'yes', 'no'] as const).map((value) => ({ value, label: a(`account.${value || 'all'}`) }))} value={[draft.account]} onChange={([next]) => set({ account: next ?? '' })} />
-        ) : null}
-        <ChoiceChips single options={regions} value={[draft.citySlug]} onChange={([next]) => set({ citySlug: next ?? '' })} />
-        {/* Either, both (a range) or none: one announcement reaches every version on one side of a release. */}
-        <Section title={a('versions')} footer={a('versionsHint')}>
-          <Field label={a('minVersion')} value={draft.minVersion} onChangeText={(minVersion) => set({ minVersion })} placeholder={Constants.expoConfig?.version} maxLength={14} autoCapitalize="none" />
-          <Field label={a('belowVersion')} value={draft.belowVersion} onChangeText={(belowVersion) => set({ belowVersion })} placeholder={Constants.expoConfig?.version} maxLength={14} autoCapitalize="none" />
-        </Section>
-      </Sheet>
+    <Sheet title={a('who')} actions={<Done onClose={onClose} />}>
+      <SegmentedRow options={AUDIENCES.map((value) => ({ value, label: a(`audience.${value}`) }))} value={draft.audience} onChange={(audience: Audience) => set({ audience })} />
+      {/* Venues always have an account. */}
+      {draft.audience === 'guests' ? (
+        <ChoiceChips single options={(['', 'yes', 'no'] as const).map((value) => ({ value, label: a(`account.${value || 'all'}`) }))} value={[draft.account]} onChange={([next]) => set({ account: next ?? '' })} />
+      ) : null}
+      <ChoiceChips single options={regions} value={[draft.citySlug]} onChange={([next]) => set({ citySlug: next ?? '' })} />
+      {/* Either, both (a range) or none: one announcement reaches every version on one side of a release. */}
+      <Section title={a('versions')} footer={a('versionsHint')}>
+        <Field label={a('minVersion')} value={draft.minVersion} onChangeText={(minVersion) => set({ minVersion })} placeholder={Constants.expoConfig?.version} maxLength={14} autoCapitalize="none" />
+        <Field label={a('belowVersion')} value={draft.belowVersion} onChangeText={(belowVersion) => set({ belowVersion })} placeholder={Constants.expoConfig?.version} maxLength={14} autoCapitalize="none" />
+      </Section>
+    </Sheet>
   );
 }
 
 /** When it runs, in words: a date only where no choice fits. And whether it can be closed. */
 function WhenSheet({ draft, set, onClose, now, startsAt, endsAt }: SheetProps & { now: number; startsAt: number; endsAt: number }) {
   return (
-      <Sheet title={a('when')} actions={<Done onClose={onClose} />}>
-        <Section title={a('startLabel')}>
-          <ChoiceChips
-            single
-            options={startModes(now).map((value) => ({ value, label: a(`starts.${value}`) }))}
-            value={[draft.start.mode]}
-            onChange={([mode]) => mode && set({ start: { mode, at: startAt(mode, now, startsAt) } })}
-          />
-          {draft.start.mode === 'date' ? <DateTimeField label={a('startLabel')} value={draft.start.at} onChange={(at) => set({ start: { mode: 'date', at } })} mode="datetime" /> : null}
-        </Section>
-        <Section title={a('endLabel')}>
-          <ChoiceChips
-            single
-            options={endModes(draft.counts).map((value) => ({ value, label: a(`ends.${value}`) }))}
-            value={[draft.end.mode === 'count' && !draft.counts ? 'day' : draft.end.mode]}
-            onChange={([mode]) => mode && set({ end: { mode, at: endsAt } })}
-          />
-          {draft.end.mode === 'date' ? (
-            <DateTimeField label={a('endLabel')} value={draft.end.at} onChange={(at) => set({ end: { mode: 'date', at } })} mode="datetime" error={endsAt > startsAt ? undefined : a('untilError')} />
-          ) : null}
-        </Section>
-        <Section>
-          <SwitchRow icon="close" label={a('closable')} hint={a('closableHint')} value={draft.closable} onValueChange={(closable) => set({ closable })} />
-        </Section>
-      </Sheet>
+    <Sheet title={a('when')} actions={<Done onClose={onClose} />}>
+      <Section title={a('startLabel')}>
+        <ChoiceChips
+          single
+          options={startModes(now).map((value) => ({ value, label: a(`starts.${value}`) }))}
+          value={[draft.start.mode]}
+          onChange={([mode]) => mode && set({ start: { mode, at: startAt(mode, now, startsAt) } })}
+        />
+        {draft.start.mode === 'date' ? <DateTimeField label={a('startLabel')} value={draft.start.at} onChange={(at) => set({ start: { mode: 'date', at } })} mode="datetime" /> : null}
+      </Section>
+      <Section title={a('endLabel')}>
+        <ChoiceChips
+          single
+          options={endModes(draft.counts).map((value) => ({ value, label: a(`ends.${value}`) }))}
+          value={[draft.end.mode === 'count' && !draft.counts ? 'day' : draft.end.mode]}
+          onChange={([mode]) => mode && set({ end: { mode, at: endsAt } })}
+        />
+        {draft.end.mode === 'date' ? (
+          <DateTimeField label={a('endLabel')} value={draft.end.at} onChange={(at) => set({ end: { mode: 'date', at } })} mode="datetime" error={endsAt > startsAt ? undefined : a('untilError')} />
+        ) : null}
+      </Section>
+      <Section>
+        <SwitchRow icon="close" label={a('closable')} hint={a('closableHint')} value={draft.closable} onValueChange={(closable) => set({ closable })} />
+      </Section>
+    </Sheet>
   );
 }
 
@@ -447,8 +446,7 @@ export function AnnounceSheet({ part }: { part?: string }) {
   return <PublishSheet b={b} />;
 }
 
-/** How many accounts the push would go to; skipped while there is none to send. */
-// The clock rounded, so the count moves on without a new subscription each minute; the last count stays while it does.
+/** How many accounts the push would go to; skipped while there is none to send. The clock is rounded, so the count moves on without a new subscription each minute; the last count stays while it does. */
 const useReach = (draft: Draft, unsent: boolean, now: number) => {
   const on = draft.push && unsent;
   return useKept(useQuery(api.announcements.reach, on ? { audience: draft.audience, citySlug: draft.citySlug || undefined, now: queryClock(now) } : 'skip'), on && `${draft.audience}:${draft.citySlug}`);
@@ -481,17 +479,17 @@ function Editor({ stored, from = stored, initial, now, swap, done }: { stored?: 
     },
     [mine],
   );
-  const [clean, setClean] = useState(() => snap(initial, { main: from?.target ?? null, after: from?.afterTarget ?? null }, null));
+  const [savedSnap, setSavedSnap] = useState(() => snap(initial, { main: from?.target ?? null, after: from?.afterTarget ?? null }, null));
   // What the server knows changes under an open builder: the model's English arrives, the push goes out.
   useEffect(() => change({ stored }), [stored]);
   const open = (part: Part) => router.push({ pathname: '/announce-sheet', params: { part } } as unknown as Href);
   const b = useBuilder();
-  const allow = useLeaveGuard(!!b && snap(b.draft, b.targets, b.typed) !== clean);
+  const allow = useLeaveGuard(!!b && snap(b.draft, b.targets, b.typed) !== savedSnap);
   useEffect(() => {
     told.saved = (id) => {
       change({ typed: null });
       const saved = builder.get();
-      if (saved) setClean(snap(saved.draft, saved.targets, saved.typed));
+      if (saved) setSavedSnap(snap(saved.draft, saved.targets, saved.typed));
       if (!stored) {
         allow();
         swap(id);

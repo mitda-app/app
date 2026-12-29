@@ -1,5 +1,19 @@
-// Scanning a stranger's HTML (mails, fetched pages) in linear time. A regex like /<style\b[\s\S]*?<\/style>/ or
+// Scanning a stranger's HTML (mails, fetched pages) in linear time, and its entities. A regex like /<style\b[\s\S]*?<\/style>/ or
 // /<[^>]*>/ rescans to the end from every opener that never closes: seconds on a crafted page. Pure, no imports.
+
+// Named entities German pages still use; numeric ones are decoded as they are. A name added here changes what every
+// source's page reads as (its hash), so each would be read by the model once more.
+const ENTITIES: Record<string, string> = {
+  ...{ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', euro: '€' },
+  ...{ auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è' },
+};
+export const decodeEntities = (s: string) =>
+  s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
+    if (e === 'shy') return '';
+    if (e[0] !== '#') return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? all;
+    const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
+  });
 
 /** `fn` applied to `html` up to its last '>', the rest kept as it is: no tag ends past it, so no tag regex can match there. */
 export function upToLastTag(html: string, fn: (head: string) => string) {

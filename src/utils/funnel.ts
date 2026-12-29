@@ -8,7 +8,7 @@ import { countingOn } from '@/utils/counting';
 import { exposed, goalsReached, parseJson, parseSeen, type Seen } from '@/utils/flags-core';
 import { CONVEX_HTTP as SITE } from '@/utils/origins';
 
-export type FunnelStep = (typeof FUNNEL_STEPS)[number];
+type FunnelStep = (typeof FUNNEL_STEPS)[number];
 
 
 /**

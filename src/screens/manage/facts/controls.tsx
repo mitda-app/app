@@ -13,10 +13,10 @@ import { GROUP_KEYS, groupOf } from '@/utils/categories';
 import { presetOf } from '@/utils/presets';
 
 import { AwarenessSection } from '../awareness';
+import { options } from '../choices';
 import { AgeSections } from '../content/shared';
 import { DescriptionField, type DraftFacts } from '../description';
 import { imageArgs, imageOf, ImageSection, type ImageState } from '../image';
-import { options } from '../place';
 import type { ControlProps, Edit } from './kit';
 
 /** A one-line text fact as a labelled field. `labelKey`: the field's label. */

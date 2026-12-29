@@ -13,9 +13,9 @@ import { parseAnswer, parseJson, parseValues, readFlag, validValue, type Answer,
 import { trackExposure } from '@/utils/funnel';
 
 /** Release flags and kill switches: on or off. */
-export type SwitchKey = { [K in FlagKey]: (typeof FLAGS)[K]['kind'] extends 'experiment' ? never : K }[FlagKey];
+type SwitchKey = { [K in FlagKey]: (typeof FLAGS)[K]['kind'] extends 'experiment' ? never : K }[FlagKey];
 /** Experiments: one of their variants. */
-export type ExperimentKey = Exclude<FlagKey, SwitchKey>;
+type ExperimentKey = Exclude<FlagKey, SwitchKey>;
 
 const SNAPSHOT = 'mitda.flags';
 const OVERRIDE = 'mitda.flags.override';

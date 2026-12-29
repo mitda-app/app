@@ -23,12 +23,6 @@ import { KnowBlock } from './suggest/know';
 import { useRowAction } from './admin/actions';
 import { BLOCK_DAYS, type DealBlock } from '@convex/lib/redeem';
 
-export const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
-
-/** Known keys plus whatever the place already has, so saving never drops a label we have no copy for. */
-export const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
-  [...new Set([...known, ...current])].map((value) => ({ value, label: t(scope === 'tag' ? `facts.tag.${value}.label` : `category.${value}`, { defaultValue: value }) }));
-
 /**
  * The tab "Place" (/manage/[org]/place) and /manage/[org]/place/[id], which opens on that place: the place as a tile of
  * fact cells, each filled or changed where it is and saved on its own (docs/tech/ADMIN.md "The fact contract"; a cell

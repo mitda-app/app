@@ -19,8 +19,8 @@ import { legBetween, walkMinutes, type Candidate } from './lib/surprise';
 import { DAY, HOUR } from './lib/time';
 import { isToken } from './lib/token';
 import type { Mode } from './lib/transit';
+import { eveningStop, travelMode as mode } from './schema';
 import { walksOf } from './walks';
-const mode = v.union(v.literal('walk'), v.literal('transit'), v.literal('car'));
 
 type Stop = Doc<'evenings'>['stops'][number];
 
@@ -30,9 +30,7 @@ const byToken = (ctx: QueryCtx, token: string) =>
     .withIndex('by_token', (q) => q.eq('shareToken', token))
     .unique();
 
-/** The published event (with its published place) or place behind a stop; null once taken down. */
-const itemOf = (ctx: QueryCtx, stop: Pick<Stop, 'kind' | 'id'>) => publishedItem(ctx, stop);
-type Item = NonNullable<Awaited<ReturnType<typeof itemOf>>>;
+type Item = NonNullable<Awaited<ReturnType<typeof publishedItem>>>;
 
 const coordsOf = (item: Item | null) => (item?.kind === 'place' ? item.place : item?.place) ?? null;
 // shortcut: legBetween / walkMinutes read only the id and the coordinates; build a real Candidate if they read more.
@@ -47,7 +45,7 @@ const pin = (stop: Stop, item: Item | null) => ({ id: coordsOf(item)?._id ?? sto
 export const create = mutation({
   args: {
     citySlug: v.string(),
-    stops: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), at: v.number(), end: v.optional(v.number()), mode: v.optional(mode) })),
+    stops: v.array(eveningStop),
     guestToken: v.optional(v.string()),
     name: v.optional(v.string()),
   },
@@ -57,7 +55,7 @@ export const create = mutation({
     const city = await cityBySlug(ctx, citySlug);
     if (!city) throw new ConvexError('unknown city');
     const { stops, endsAt } = checkStops(args.stops, Date.now());
-    const items = await Promise.all(stops.map((s) => itemOf(ctx, s)));
+    const items = await Promise.all(stops.map((s) => publishedItem(ctx, s)));
     for (const item of items) {
       if (!item) throw new ConvexError('unknown item');
       if ((item.kind === 'place' ? item.place : item.event).cityId !== city._id) throw new ConvexError('mixed cities');
@@ -102,7 +100,7 @@ export const get = query({
   handler: async (ctx, { token, guestToken }) => {
     const evening = await byToken(ctx, token);
     if (!evening) return null;
-    const [city, items] = await Promise.all([ctx.db.get(evening.cityId), Promise.all(evening.stops.map((s) => itemOf(ctx, s)))]);
+    const [city, items] = await Promise.all([ctx.db.get(evening.cityId), Promise.all(evening.stops.map((s) => publishedItem(ctx, s)))]);
     if (!city) return null;
     const walk = await walksOf(ctx, items.flatMap((x) => coordsOf(x)?._id ?? []));
     const stops = await Promise.all(
@@ -159,7 +157,7 @@ export const mine = query({
       .slice(0, 20);
     return Promise.all(
       evenings.map(async (evening) => {
-        const items = (await Promise.all(evening.stops.map((s) => itemOf(ctx, s)))).filter((x) => x !== null);
+        const items = (await Promise.all(evening.stops.map((s) => publishedItem(ctx, s)))).filter((x) => x !== null);
         const first = items[0];
         return {
           token: evening.shareToken,

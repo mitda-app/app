@@ -4,6 +4,7 @@ import { brandSurface, categoryColors, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { PHOTO, SOURCE } from './city';
+import { FIRM } from './keys';
 import { CONTACT, SiteLink, SitePage } from './shell';
 import { vars } from './story/art';
 import { Go, Hero, Line, Story, uri, Words } from './story/kit.web';
@@ -18,12 +19,6 @@ const SIDES: { side: 'guest' | 'partner'; href: string; icons: IconName[] }[] = 
 /** Who pays, the ones who do first. */
 const EARN = ['brands', 'places', 'org', 'guests'] as const;
 const FOUR = ['a', 'b', 'c', 'd'] as const;
-const FIRM = [
-  { key: 'founded', icon: 'person' },
-  { key: 'built', icon: 'settings' },
-  { key: 'server', icon: 'shield' },
-  { key: 'reply', icon: 'mail' },
-] as const;
 
 /** The city's houses from left to right: how wide, how high, in windows. Each window lights up at the second or the last line. */
 const HOUSES = [[4, 5], [3, 8], [5, 4], [2, 11], [5, 6], [3, 9], [6, 5], [2, 13], [4, 7], [5, 4], [3, 10], [4, 6], [6, 4], [3, 8]] as const;

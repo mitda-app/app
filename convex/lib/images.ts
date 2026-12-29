@@ -1,6 +1,7 @@
 import type { Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import type { Stock } from './stock';
+import { DAY } from './time.ts';
 
 type Crop = { x: number; y: number; zoom: number; fit?: 'fill' | 'whole' };
 type WithImage = {
@@ -17,6 +18,17 @@ type WithImage = {
 // The client's picker takes these too (src/utils/pick-image.ts re-exports them). No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/**
+ * A picture somebody just uploaded, or null. The upload URL accepts anything, so this checks what actually arrived. Only
+ * from the last day: an older file may be another entry's (a former member knows its id), and replacing or deleting this
+ * entry would delete it there.
+ * shortcut: freshness, not ownership; record the organizer per upload (an `uploads` table) to close the last day too.
+ */
+export async function freshUpload(ctx: QueryCtx, id: Id<'_storage'>) {
+  const file = await ctx.db.system.get(id);
+  return file && IMAGE_TYPES.includes(file.contentType ?? '') && file.size <= MAX_IMAGE_BYTES && file._creationTime >= Date.now() - DAY ? file : null;
+}
+
 /** Furthest a framed picture zooms in (src/screens/manage/photo-crop.tsx steps up to it). */
 export const MAX_ZOOM = 3;
 

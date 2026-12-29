@@ -1,7 +1,6 @@
 // OpenStreetMap `opening_hours` → our week (docs/tech/DATA_MODEL.md#opening-hours). Pure.
 // Reads the common subset only and returns null for everything else: no hours are better than guessed ones.
 import type { Range } from './hours.ts';
-import { fold } from './search.ts';
 
 const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const DAY = '(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)';
@@ -53,13 +52,4 @@ export function parseOpeningHours(value: string): Range[][] | null {
     for (const d of days) week[d] = ranges as Range[];
   }
   return week.some((day) => day.length > 0) ? week : null;
-}
-
-const norm = (name: string) => fold(name).replace(/[^a-z0-9]/g, '');
-
-/** Loose name match: the same once case, accents, spaces and punctuation are gone, or one contains the other ("Weltecho" ~ "Café Weltecho"). */
-export function nameMatches(a: string, b: string) {
-  const [x, y] = [norm(a), norm(b)];
-  if (!x || !y) return false;
-  return x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)));
 }

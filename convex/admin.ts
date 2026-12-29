@@ -6,17 +6,16 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { announce } from './follows';
 import { eventChanged } from './changes';
-import { audit, claimable, countApproval, demote, isTrusted, requireAdmin, tellLevel } from './lib/access';
+import { audit, claimable, countApproval, demote, requireAdmin, tellLevel } from './lib/access';
 import { dealAgeMin } from './lib/age';
 import { cached } from './lib/cache';
 import { countFind } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, imageFor } from './lib/images';
 import { claim } from './lib/awareness';
 import { noteOrigins, ruleFor } from './lib/facts';
-import { checkCoords, checkPhone, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeAges, placeChange, text } from './lib/manage';
+import { checkCoords, checkReason, checkSite, checkUrl, placeChange, placeEdits, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
-import { validHours } from './lib/hours';
 import { notifyOrganizer, notifyUser } from './lib/notify';
 import { factText, fixOf } from './lib/memory';
 import { creatorOf, note, noteShown } from './lib/note';
@@ -651,36 +650,22 @@ export const approveAllFrom = mutation({
   args: { organizerId: v.id('organizers') },
   handler: async (ctx, { organizerId }) => {
     const user = await requireAdmin(ctx);
-    // shortcut: looks at the venue's newest 1000 events, 100 places (50 deals each) and 200 series; the call can simply
-    // be repeated when a venue ever has more waiting.
-    const [events, series, places] = await Promise.all([
-      ctx.db
-        .query('events')
-        .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizerId))
-        .order('desc')
-        .take(1000),
+    // shortcut: the 1000 waiting events and deals that come first, of every venue, and the venue's first 200 series (an
+    // ended one may still wait, and `pendingQueue` has the active ones).
+    const [[, events, deals], series] = await Promise.all([
+      pendingQueue(ctx, 1000),
       ctx.db
         .query('eventSeries')
         .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
         .take(200),
-      ctx.db
-        .query('places')
-        .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
-        .take(100),
     ]);
-    const deals = await Promise.all(
-      places.map((p) =>
-        ctx.db
-          .query('deals')
-          .withIndex('by_place_status', (q) => q.eq('placeId', p._id))
-          .take(50),
-      ),
-    );
+    const get = cached(ctx);
+    const ours = await Promise.all(deals.map(async (d) => (await get(d.placeId))?.organizerId === organizerId));
     // What the moderation flagged is not released in passing: it keeps its own card.
     const held = new Set((await flagged(ctx, Date.now())).filter((f) => f.waits).map((f) => f.row.targetId));
     const mine = {
-      event: events.filter((e) => e.review === 'pending' && !held.has(e._id)),
-      deal: deals.flat().filter((d) => d.review === 'pending' && !held.has(d._id)),
+      event: events.filter((e) => e.organizerId === organizerId && !held.has(e._id)),
+      deal: deals.filter((d, i) => ours[i] && !held.has(d._id)),
       series: series.filter((s) => s.review === 'pending' && !held.has(s._id)),
     };
     for (const kind of ['event', 'deal', 'series'] as const) {
@@ -694,30 +679,13 @@ export const approveAllFrom = mutation({
   },
 });
 
+/** The accounts to pick or filter by. */
 export const organizers = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    // shortcut: the newest 200 organizers, two indexed reads each (counts cap at 1000); keep counters on the organizer
-    // past that
+    // shortcut: the newest 200 organizers; search them on the server past that
     const rows = await ctx.db.query('organizers').order('desc').take(200);
-    const counts = await Promise.all(
-      rows.map((o) =>
-        Promise.all([
-          ctx.db
-            .query('memberships')
-            .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
-            .take(1000),
-          ctx.db
-            .query('places')
-            .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
-            .filter((q) => q.eq(q.field('binnedAt'), undefined))
-            .take(1000),
-        ]),
-      ),
-    );
-    const members = new Map(rows.map((o, i) => [o._id, counts[i][0].length]));
-    const owned = new Map(rows.map((o, i) => [o._id, counts[i][1].length]));
     return rows.map((o) => ({
       _id: o._id,
       cityId: o.cityId,
@@ -725,13 +693,7 @@ export const organizers = query({
       contactName: o.contactName,
       contact: o.contact,
       status: o.status,
-      approvedCount: o.approvedCount,
-      trusted: isTrusted(o),
-      trust: trustOf(o), // 'new' | 'trusted' | 'partner'
-      trustSet: o.trust ?? null, // what an admin (or a demotion) set; null = automatic
       isHouse: o.isHouse ?? false,
-      memberCount: members.get(o._id) ?? 0,
-      placeCount: owned.get(o._id) ?? 0,
     }));
   },
 });
@@ -801,20 +763,19 @@ const placeArgs = {
 
 export const updatePlace = mutation({
   args: placeArgs,
-  handler: async (ctx, args) => patchPlace(ctx, await requireAdmin(ctx), args),
+  handler: async (ctx, args) => adminPatchPlace(ctx, await requireAdmin(ctx), args),
 });
 
 /**
  * An admin's change of a place, by the editor (`updatePlace`) or by one fact (`facts.patchPlace`, which also sends
  * `website`: null removes it, and `awareness`: every ticked signal, live at once).
  */
-export async function patchPlace(
+export async function adminPatchPlace(
   ctx: MutationCtx,
   user: Doc<'users'>,
-  { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, description: rawDescription, website, bookingUrl, phone, awareness, ageMin, ageMax, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; bookingUrl?: string | null; phone?: string | null; awareness?: string[]; ageMin?: number | null; ageMax?: number | null },
+  { placeId, lat, lng, radiusM, entrances, status, verified, image, description: rawDescription, website, awareness, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; bookingUrl?: string | null; phone?: string | null; awareness?: string[]; ageMin?: number | null; ageMax?: number | null },
 ) {
   checkCoords(lat, lng);
-  if (hours && !validHours(hours)) throw new ConvexError('bad hours');
   const place = await ctx.db.get(placeId);
   if (!place) throw new ConvexError('no place');
   if (place.binnedAt) throw new ConvexError('binned'); // nothing changes in the bin (convex/bin.ts): "Wiederherstellen" first
@@ -851,14 +812,7 @@ export async function patchPlace(
       descriptionAlt: undefined,
       ...(Object.keys(identity).length === 0 && { pendingChange: placeChange(place, place.pendingChange, { description: null }) }),
     }),
-    ...(args.categories && {
-      categories: labels(args.categories, 10, 'bad categories'),
-    }),
-    ...(args.setting && { setting: args.setting }),
-    ...(args.priceLevel !== undefined && {
-      priceLevel: checkPriceLevel(args.priceLevel),
-    }),
-    ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
+    ...placeEdits(place, args),
     ...(args.imageUrl !== undefined && imageUrl !== place.imageUrl && { imageUrl, imageCopyId: undefined, imageCrop: undefined }), // a new link gets a new copy, unframed
     ...(args.imageCrop !== undefined && { imageCrop: cleanCrop(args.imageCrop) }),
     ...(args.imageHidden !== undefined && {
@@ -870,15 +824,9 @@ export async function patchPlace(
     ...(args.hypeOverride !== undefined && {
       hypeOverride: args.hypeOverride ?? undefined,
     }),
-    // Edited hours lose the OSM source mark, as in the venue form.
     ...pictured,
-    ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.eventsOnly && { eventsOnly: true as const }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
     // Another site is one nobody read yet: the finder reads it on its next round (finds.ts `fillPlace`).
     ...(link !== undefined && link !== (place.website ?? null) && { website: link ?? undefined, websiteAt: undefined, websiteKind: undefined }),
-    // "Reservieren" on the place's deals (lib/deals.ts publicDeal); null removes.
-    ...(bookingUrl !== undefined && { bookingUrl: checkUrl(bookingUrl ?? undefined) }),
-    ...(phone !== undefined && { phone: checkPhone(phone ?? undefined) }),
-    ...placeAges(place, { ageMin, ageMax }),
     ...(awareness && claim(awareness, [], true)),
   };
   await ctx.db.patch(placeId, patch);
@@ -958,6 +906,7 @@ export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideK
     organizerId = event.organizerId;
     title = event.title;
     await ctx.db.patch(event._id, { status: 'hidden', reviewNote, unseen: undefined });
+    await eventChanged(ctx, event); // whoever planned it hears that it is off
   } else if (kind === 'deal') {
     const dealId = ctx.db.normalizeId('deals', id);
     const deal = dealId ? await ctx.db.get(dealId) : null;
@@ -986,7 +935,10 @@ export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideK
       .order('desc')
       .take(200);
     const now = Date.now();
-    await Promise.all(dates.filter((e) => e.startsAt > now && !e.detached && e.status === 'published').map((e) => ctx.db.patch(e._id, { status: 'hidden' })));
+    for (const e of dates.filter((e) => e.startsAt > now && !e.detached && e.status === 'published')) {
+      await ctx.db.patch(e._id, { status: 'hidden' });
+      await eventChanged(ctx, e);
+    }
   } else {
     const placeId = ctx.db.normalizeId('places', id);
     const place = placeId ? await ctx.db.get(placeId) : null;

@@ -7,17 +7,18 @@ import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalMutation, internalQuery, mutation, query, type ActionCtx } from './_generated/server';
+import { internalMutation, internalQuery, mutation, query, type ActionCtx, type QueryCtx } from './_generated/server';
 import type { Job } from './batch';
 import { readFailed, readOk } from './finder';
 import { gateFacts } from './judge';
 import { aboutOf, ADS_MIN, CINESTAR, cinestarOf, readFeed, type FeedCinema, type FeedFilm } from './lib/cinema';
+import { cached } from './lib/cache';
 import { EATS, PUBS } from './lib/categories';
 import { cityBySlug } from './lib/city';
 import { dealAt } from './lib/deals';
 import { confirmedHours, hoursState, openAt } from './lib/hours';
 import { imageFor } from './lib/images';
-import { fetchChecked } from './lib/fetchChecked';
+import { BROWSER, fetchChecked } from './lib/fetchChecked';
 import { caller, countersOf, tryHits } from './lib/rateLimit';
 import { DAY, fromWallClock, HOUR, MIN, wallClock } from './lib/time';
 import { copy, mirrorImages } from './mirror';
@@ -26,14 +27,10 @@ import { planDeal } from './plans';
 const AHEAD = 14 * DAY; // the programme a cinema has published; further out is mostly empty
 const SPECIALS_AHEAD = 42 * DAY; // the finder's own window (finder.ts `AHEAD`)
 const MAX_FILM_READS = 30; // runtime and poster per new film, per read: the rest come with the next read
-const JSON_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  Accept: 'application/json',
-  'Accept-Language': 'de-DE,de;q=0.9',
-};
+const READS_AT_ONCE = 5;
 
 async function json<T>(url: string): Promise<T> {
-  const got = await fetchChecked(url, JSON_HEADERS);
+  const got = await fetchChecked(url, { ...BROWSER, Accept: 'application/json' });
   if (!got) throw new Error('unreachable');
   if (!got.res.ok) throw new Error(`http ${got.res.status}`);
   // The feed is not a published interface: a change of shape is a failed read the admins hear about, never an empty programme.
@@ -46,6 +43,7 @@ async function json<T>(url: string): Promise<T> {
 export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, tz: string, job: Job) {
   const named = cinestarOf(s.url ?? '');
   if (!named) throw new Error('cinema feed changed');
+  if (!s.placeId) throw new Error('no place'); // before anything is asked for or taken in: the programme has nowhere to go
   const cinemas = await json<FeedCinema[]>(`${CINESTAR}/api/cinema/`);
   if (!Array.isArray(cinemas)) throw new Error('cinema feed changed');
   const cinema = cinemas.find((c) => ('id' in named ? c.id === named.id : c.slug === named.slug || `kino-${c.slug}` === named.slug));
@@ -77,12 +75,9 @@ export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, 
 
   // Runtime, first name of the cast and our copy of the poster: once per film, read from its own page in the feed.
   const known = new Map((await ctx.runQuery(internal.cinema.known, { keys: films.map((f) => f.key) })).map((k) => [k.key, k]));
-  let reads = 0;
   const extra = new Map<string, { minutes?: number; cast?: string; people?: string[]; director?: string; year?: number; country?: string; about?: string; aboutBy?: string; posterId?: Id<'_storage'> }>();
-  for (const f of films) {
+  const readFilm = async (f: (typeof films)[number]) => {
     const k = known.get(f.key);
-    if (k?.read || reads >= MAX_FILM_READS) continue;
-    reads++;
     const movie = await json<{ duration?: number | string; productionYear?: number | string; productionCountry?: string; teaser?: unknown; claim?: unknown; unmappedStars?: { casts?: string[]; directors?: string[] } }>(`${CINESTAR}/api/movie/${f.movie}/`).catch(() => null);
     const names = (list: unknown) => (Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string' && !!c.trim()).map((c) => c.trim().slice(0, 60)) : []);
     const people = names(movie?.unmappedStars?.casts).slice(0, 5);
@@ -95,7 +90,9 @@ export async function readCinema(ctx: ActionCtx, s: Doc<'sources'>, at: number, 
       ...(movie && { people, director: names(movie.unmappedStars?.directors)[0], year: year > 1880 && year < 2100 ? year : undefined, country: typeof movie.productionCountry === 'string' ? movie.productionCountry.slice(0, 60) || undefined : undefined, ...aboutOf(movie.teaser, movie.claim) }),
       posterId,
     });
-  }
+  };
+  const unread = films.filter((f) => !known.get(f.key)?.read).slice(0, MAX_FILM_READS);
+  for (let i = 0; i < unread.length; i += READS_AT_ONCE) await Promise.all(unread.slice(i, i + READS_AT_ONCE).map(readFilm));
   await ctx.runMutation(internal.cinema.store, {
     sourceId: s._id,
     at,
@@ -234,6 +231,24 @@ function dayWindow(offset: number, now: number, tz: string): [number, number] {
   return [from, fromWallClock(w.y, w.m, (w.h < 6 ? w.d - 1 : w.d) + offset + 1, 6, tz)];
 }
 
+/** A cinema as the programme and a film's page show it. `weekday`: the day shown, for its cheap day; a film's page has no one day. */
+async function cinemaOut(ctx: QueryCtx, p: Doc<'places'>, weekday?: number) {
+  const sources = await ctx.db
+    .query('sources')
+    .withIndex('by_place', (q) => q.eq('placeId', p._id))
+    .filter((q) => q.eq(q.field('binnedAt'), undefined))
+    .take(20);
+  const discountDay = sources.find((s) => s.discountDay)?.discountDay ?? null;
+  return { _id: p._id, name: p.name, lat: p.lat, lng: p.lng, discountDay, kinotag: discountDay === weekday };
+}
+const showingOut = (x: Doc<'showings'>, film: Doc<'films'>) => ({ _id: x._id, startsAt: x.startsAt, endsAt: endOfShowing(x.startsAt, film.minutes) ?? null, ov: x.ov, placeId: x.placeId, ticketUrl: x.ticketUrl ?? null, eventId: x.eventId ?? null });
+/** The showings at cinemas guests can see, and those cinemas, each once. */
+async function atCinemas(get: ReturnType<typeof cached>, rows: Doc<'showings'>[]) {
+  const at = await Promise.all(rows.map(async (x) => ({ x, place: await get(x.placeId) })));
+  const live = at.flatMap(({ x, place }) => (place?.status === 'published' ? [{ x, place }] : []));
+  return { live: live.map(({ x }) => x), cinemas: [...new Map(live.map(({ place }) => [place._id, place])).values()] };
+}
+
 /**
  * The programme of one day: its films, each with the showings still ahead, by the next start. `placeId`: one cinema's.
  * `age`: films above the viewer's age are left out, as everywhere. A cinema's `kinotag`: the day is its cheap day.
@@ -255,36 +270,22 @@ export const programme = query({
           .query('showings')
           .withIndex('by_city_start', (q) => q.eq('cityId', city._id).gte('startsAt', from).lt('startsAt', to))
           .take(1000);
-    const films = new Map<Id<'films'>, Doc<'films'> | null>();
-    const places = new Map<Id<'places'>, Doc<'places'> | null>();
-    for (const x of rows) {
-      if (!films.has(x.filmId)) films.set(x.filmId, await ctx.db.get(x.filmId));
-      if (!places.has(x.placeId)) places.set(x.placeId, await ctx.db.get(x.placeId));
-    }
+    const get = cached(ctx);
+    const { live, cinemas } = await atCinemas(get, rows);
+    const films = await Promise.all(live.map((x) => get(x.filmId)));
     const out = new Map<Id<'films'>, { film: Doc<'films'>; showings: typeof rows }>();
-    for (const x of rows) {
-      const film = films.get(x.filmId);
-      if (!film || places.get(x.placeId)?.status !== 'published') continue;
+    for (const [i, x] of live.entries()) {
+      const film = films[i];
+      if (!film) continue;
       if (age !== undefined && film.fsk !== undefined && film.fsk > age) continue;
       const entry = out.get(film._id) ?? { film, showings: [] };
       entry.showings.push(x);
       out.set(film._id, entry);
     }
     const weekday = wallClock(dayFrom + 12 * HOUR, city.timezone).weekday;
-    const cinemas = await Promise.all(
-      [...places.values()].flatMap((p) => (p?.status === 'published' ? [p] : [])).map(async (p) => {
-        const sources = await ctx.db
-          .query('sources')
-          .withIndex('by_place', (q) => q.eq('placeId', p._id))
-          .filter((q) => q.eq(q.field('binnedAt'), undefined))
-          .take(20);
-        const discountDay = sources.find((s) => s.discountDay)?.discountDay ?? null;
-        return { _id: p._id, name: p.name, lat: p.lat, lng: p.lng, discountDay, kinotag: discountDay === weekday };
-      }),
-    );
     return {
       day: dayFrom,
-      cinemas,
+      cinemas: await Promise.all(cinemas.map((p) => cinemaOut(ctx, p, weekday))),
       films: await Promise.all(
         [...out.values()]
           .sort((a, b) => a.showings[0].startsAt - b.showings[0].startsAt)
@@ -299,7 +300,7 @@ export const programme = query({
             isNew: film.week === 1,
             url: film.url ?? null,
             poster: film.posterId ? await ctx.storage.getUrl(film.posterId) : null,
-            showings: showings.map((x) => ({ _id: x._id, startsAt: x.startsAt, endsAt: endOfShowing(x.startsAt, film.minutes) ?? null, ov: x.ov, placeId: x.placeId, ticketUrl: x.ticketUrl ?? null, eventId: x.eventId ?? null })),
+            showings: showings.map((x) => showingOut(x, film)),
           })),
       ),
     };
@@ -409,15 +410,7 @@ export const film = query({
       .withIndex('by_film', (q) => q.eq('filmId', f._id))
       .take(500);
     const ahead = rows.filter((x) => x.startsAt > now - 5 * MIN).sort((a, b) => a.startsAt - b.startsAt);
-    const places = new Map<Id<'places'>, Doc<'places'> | null>();
-    for (const x of ahead) if (!places.has(x.placeId)) places.set(x.placeId, await ctx.db.get(x.placeId));
-    const live = ahead.filter((x) => places.get(x.placeId)?.status === 'published');
-    const cinemas = await Promise.all(
-      [...places.values()].flatMap((p) => (p?.status === 'published' ? [p] : [])).map(async (p) => {
-        const source = (await ctx.db.query('sources').withIndex('by_place', (q) => q.eq('placeId', p._id)).take(20)).find((s) => s.discountDay && !s.binnedAt);
-        return { _id: p._id, name: p.name, lat: p.lat, lng: p.lng, discountDay: source?.discountDay ?? null, kinotag: false };
-      }),
-    );
+    const { live, cinemas } = await atCinemas(cached(ctx), ahead);
     return {
       _id: f._id,
       title: f.title,
@@ -436,8 +429,8 @@ export const film = query({
       url: f.url ?? null,
       poster: f.posterId ? await ctx.storage.getUrl(f.posterId) : null,
       onNow: live.length > 0,
-      cinemas,
-      showings: live.map((x) => ({ _id: x._id, startsAt: x.startsAt, endsAt: endOfShowing(x.startsAt, f.minutes) ?? null, ov: x.ov, placeId: x.placeId, ticketUrl: x.ticketUrl ?? null, eventId: x.eventId ?? null })),
+      cinemas: await Promise.all(cinemas.map((p) => cinemaOut(ctx, p))),
+      showings: live.map((x) => showingOut(x, f)),
     };
   },
 });

@@ -30,7 +30,7 @@ export function CampaignReport({ token }: { token: string }) {
 }
 
 /** The page for given data. `report`: undefined while it loads (the page's frame alone: the answer is fast), null for a dead link. */
-export function CampaignReportView({ report }: { report: Report | null | undefined }) {
+function CampaignReportView({ report }: { report: Report | null | undefined }) {
   if (report === null) return <Lost kind="missing" />;
   return (
     <SitePage top="canvas">

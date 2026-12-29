@@ -2,20 +2,16 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { fitsAge } from '@convex/lib/age';
 import { AboutText } from '@/components/about-text';
 import { Button } from '@/components/button';
 import { DealBox, useDealClaim } from '@/components/deal-box';
-import { ListRow, Section } from '@/components/form';
+import { FoldRow, ListRow, Section } from '@/components/form';
 import { FactChips, tagKeys } from '@/components/facts';
 import { GuidesOn, GuideTip } from '@/components/guide';
-import { DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf, useOpenDetail } from '@/components/detail';
-import { Icon } from '@/components/icon';
-import { IconButton } from '@/components/icon-button';
+import { DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf, useOpenDetail, usePlanBar } from '@/components/detail';
 import { JsonLd } from '@/components/json-ld';
 import { hoursLabel, useHoursRows } from '@/components/hours';
 import { reportItem } from '@/components/legal';
@@ -24,9 +20,8 @@ import { PhotoCredit } from '@/components/media';
 import { Appear, slide, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
 import { StaggerIn } from '@/components/stagger-in';
-import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, colors, unfitOpacity, useBrand } from '@/constants/theme';
+import { categoryColor } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useHomeStop } from '@/hooks/use-home';
 import { useNearText } from '@/hooks/use-near';
@@ -38,7 +33,7 @@ import { useGatherStart } from '@/screens/gather/start';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
-import { alsoLine, formatDate, formatDay, formatDayOfMonth, formatPrice, formatPriceLevel, formatRun, formatShort, formatTime } from '@/utils/format';
+import { formatDate, formatPriceLevel, formatRun, formatShort } from '@/utils/format';
 import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { useHereMenu } from '@/screens/here/action';
@@ -46,14 +41,14 @@ import { useGoBack } from '@/components/sheet';
 import { WayHome } from '@/screens/home';
 import { SaveButton, useSave } from '@/screens/list';
 import { PlaceProgramme } from '@/screens/kino/place-programme';
-import { useAddToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { entranceName, useRoute } from '@/utils/place-route';
-import { useInPlan } from '@/utils/plan-tray';
 import { placeLd } from '@/utils/structured-data';
 import { learn } from '@/utils/tips';
 import { pickActions } from '@/utils/detail-actions';
 import { openInMaps, showOnMap } from '@/utils/share';
+
+import { PlaceEventRow } from './event-row';
 
 /** One way into a big site: its name, how far it is (once a position is known), and the maps app at that point. */
 function EntranceRow({ place, name, at }: { place: string; name: string; at: { lat: number; lng: number } }) {
@@ -93,72 +88,26 @@ export function PlaceEvents({ events: all, onOpen }: { events: PlaceData['events
   return (
     <Animated.View layout={slide}>
       <Section tiles>
-        {events.map((e, i) => {
-          const fits = fitsAge(e, age);
-          const price = formatPrice(e);
-          // Simply on (over several days): "bis So" instead of a time, as on the cards.
-          const run = formatRun(e);
-          return (
-            <StaggerIn key={e._id} index={i}>
-              {/* Outside the viewer's age: greyed, with the badge saying why (docs/tech/AGE.md). */}
-              <View style={fits ? undefined : { opacity: unfitOpacity }}>
-                <ListRow
-                  accessibilityRole="link"
-                  accessibilityLabel={fits ? undefined : [e.title, run ?? formatShort(e.startsAt), t('feed.ageNoFit')].join(', ')}
-                  // The date as a tile in the event's category colour; the row says the time.
-                  leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
-                  meta={run ?? formatTime(e.startsAt)}
-                  title={e.title}
-                  // One event on several dates once, its later ones quietly under it (mock-up termine.html).
-                  subtitle={alsoLine(e.also, e.startsAt) ?? undefined}
-                  badges={
-                    fits
-                      ? undefined
-                      : [
-                          ...(e.ageMin != null ? [{ label: t('feed.age', { age: e.ageMin }), tone: 'default' as const }] : []),
-                          ...(e.ageMax != null ? [{ label: t('feed.ageMax', { age: e.ageMax }), tone: 'default' as const }] : []),
-                        ]
-                  }
-                  trailing={
-                    price ? (
-                      <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-                        {price}
-                      </ThemedText>
-                    ) : undefined
-                  }
-                  onPress={() => {
-                    onOpen?.();
-                    open('e', e._id);
-                  }}
-                />
-              </View>
-            </StaggerIn>
-          );
-        })}
+        {events.map((e, i) => (
+          <StaggerIn key={e._id} index={i}>
+            <PlaceEventRow
+              event={e}
+              age={age}
+              onPress={() => {
+                onOpen?.();
+                open('e', e._id);
+              }}
+            />
+          </StaggerIn>
+        ))}
         {/* The same row opens and closes the list, like the hours' week. */}
         {all.length > EVENTS_SHOWN + 1 ? (
-          <ListRow
-            key="all"
-            icon="calendar"
-            title={folded ? t('place.allEvents', { count: all.length }) : t('place.fewerEvents')}
-            expanded={!folded}
-            accessory={null}
-            trailing={
-              <View style={{ transform: [{ rotate: folded ? '0deg' : '180deg' }] }}>
-                <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
-              </View>
-            }
-            onPress={() => setAllEvents(folded)}
-          />
+          <FoldRow key="all" icon="calendar" title={folded ? t('place.allEvents', { count: all.length }) : t('place.fewerEvents')} open={!folded} onPress={() => setAllEvents(folded)} />
         ) : null}
       </Section>
     </Animated.View>
   );
 }
-
-// shortcut: busyLabel reads the clock itself; the `clock` arg only makes the compiler run it again each minute
-// (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
-const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
 
 /** `initial`: what the web server read for the first HTML (the route's `loader`), until the live query answers; null there is "not known". */
 export function PlaceDetail({ id, initial }: { id: string; initial?: PlaceData | null }) {
@@ -177,12 +126,10 @@ export function PlaceDetail({ id, initial }: { id: string; initial?: PlaceData |
   const near = useNearText(place);
   const route = useRoute(place);
   const save = useSave({ kind: 'place', id: place?._id ?? id, name: place?.name });
-  const inPlan = useInPlan(place?._id ?? id);
-  const addToPlan = useAddToPlan();
-  const brand = useBrand();
   const shareLink = useShareLink();
   // The deal as this viewer sees it, and its claim: the page's bar and its deal section read the same one.
   const dealClaim = useDealClaim(place?.deal);
+  const planBar = usePlanBar(place?._id ?? id, 'place', dealClaim?.action ? { icon: 'deal', ...dealClaim.action, busy: !dealClaim.action.onPress } : null);
   // The transit data credit only once the way home can show a connection (a home is set).
   const { home } = useHomeStop();
   useSeen(place?._id);
@@ -218,7 +165,7 @@ export function PlaceDetail({ id, initial }: { id: string; initial?: PlaceData |
   const gates = place.entrances ?? [];
   // Social proof is a sticker on the picture; a page without one keeps it in the eyebrow.
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
-  const proof = busyAt(place, clock) ?? (place.proof ? t(`proof.${place.proof}`) : null);
+  const proof = busyLabel(place, clock) ?? (place.proof ? t(`proof.${place.proof}`) : null);
 
   const share = () => void shareLink(`/p/${place._id}`, place.name);
   // The quick actions under the title, in their fixed places: Route · Folgen · Website · Teilen, as on an event page.
@@ -244,27 +191,7 @@ export function PlaceDetail({ id, initial }: { id: string; initial?: PlaceData |
               {/* The one filled button of the page: the deal while it can be claimed (owner, 2026-12-01), else the plan,
                   as on an event page (a place can be an option of a plan, docs/tech/SHARING.md "Places in a plan"). The
                   route is a quick action under the title. Under the deal the plan keeps its icon. */}
-              {dealClaim?.action ? (
-                <>
-                  <Button icon="deal" label={dealClaim.action.label} style={{ flex: 1 }} onPress={dealClaim.action.onPress} busy={!dealClaim.action.onPress} />
-                  <IconButton
-                    icon={inPlan ? 'inPlan' : 'addToPlan'}
-                    label={inPlan ? t('plan.inPlan') : t('plan.add')}
-                    iconSize="body"
-                    color={inPlan ? brand.selected : undefined}
-                    accessibilityState={{ checked: inPlan }}
-                    onPress={() => addToPlan(place._id, 'place')}
-                  />
-                </>
-              ) : (
-                <Button
-                  icon={inPlan ? 'inPlan' : 'addToPlan'}
-                  label={inPlan ? t('plan.inPlan') : t('plan.add')}
-                  accessibilityState={{ checked: inPlan }}
-                  style={{ flex: 1 }}
-                  onPress={() => addToPlan(place._id, 'place')}
-                />
-              )}
+              {planBar}
               <SaveButton kind="place" id={place._id} name={place.name} />
             </>
           }
@@ -330,9 +257,9 @@ export function PlaceDetail({ id, initial }: { id: string; initial?: PlaceData |
             <ListRow icon="group" title={t('gather.here')} subtitle={t(dealClaim ? 'gather.hereHint' : 'gather.hereHintPlain')} onPress={() => startGather(`place=${place._id}&placeName=${encodeURIComponent(place.name)}`)} />
           </Section>
 
-          {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
           {/* A cinema's films of the day, a chapter of its own; nothing for any other place (src/screens/kino/place-programme.tsx). */}
           {place.categories.includes('film') ? <PlaceProgramme placeId={place._id} /> : null}
+          {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
           {place.events.length ? <DetailChapter title={t('facts.chapter.on')} /> : null}
           {place.events.length ? <PlaceEvents events={place.events} /> : null}
 

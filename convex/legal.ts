@@ -338,7 +338,7 @@ export const tellAccounts = internalMutation({
     const news = all[0];
     if (news.version === FIRST.version) return null; // nothing ever changed
     const page = await ctx.db.query('users').paginate({ cursor: cursor ?? null, numItems: ACCOUNTS });
-        for (const u of page.page) {
+    for (const u of page.page) {
       if (u.bannedAt || partnerState(asParty(u), news.version, now) === 'yes' || termsBlock(asParty(u), now)) continue;
       const known = u.termsNotice?.version === news.version ? u.termsNotice : undefined;
       if (!known) {
@@ -353,7 +353,8 @@ export const tellAccounts = internalMutation({
         await pushTo(ctx, [u._id], 'account.termsSoon', { from, name: u.name }, '/terms-update');
       }
       const unseen = known.at === undefined && !known.mails.length && now - (known.since ?? 0) >= MAIL_AFTER;
-      if (mails >= MAILS || known.bounced || !(unseen || (soon && known.how === 'mail'))) continue;
+      // The reminder does not wait for tomorrow's share: it is marked as sent above, and the last word before the gate.
+      if (known.bounced || !(soon ? known.how === 'mail' : unseen && mails < MAILS)) continue;
       const email = await mailOf(ctx, u._id);
       if (!email) continue;
       const lang = langOf(u.lang);

@@ -12,7 +12,6 @@ import { imageFor } from './lib/images';
 import { fromWallClock, localDate, wallClock } from './lib/time';
 
 const ROWS = 500; // events one status may have in one week
-// Not a source's: a venue's, an admin's, the seed's (the same list as convex/finds.ts).
 
 /**
  * One city's week as the Programm page shows it: seven city-local days from the day `from` falls on, each with its

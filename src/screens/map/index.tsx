@@ -16,7 +16,7 @@ import { colors, mapCard, MaxContentWidth, radius, shadow, space, tabBarInset } 
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 import { DayBar } from '@/screens/feed/day-bar';
-import { kmIn, originOf, placeCentre, placeIn, townIn, townsWithin } from '@/screens/feed/filters';
+import { scopeOf, whereCentre, whereIn } from '@/screens/feed/filters';
 import { useFeed } from '@/screens/feed/use-feed';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
@@ -93,19 +93,17 @@ export function MapScreen() {
   useTabUse('tabMap');
   const { pos: me, from } = useNear();
   const [centre, setCentre] = useState<LatLng>();
-  // Another place picked (the pin on the bar): the camera flies there, like the locate button (set during render, as below).
-  const place = placeIn(filters, slug);
-  const placeKey = JSON.stringify([slug, place]);
-  const [placed, setPlaced] = useState(placeKey);
-  if (placed !== placeKey && region.city) {
-    setPlaced(placeKey);
-    const at = placeCentre(place, region.city, from);
+  // Another "where" picked (the pin on the bar): the camera flies there, like the locate button (set during render, as below).
+  const where = whereIn(filters, slug);
+  const whereKey = JSON.stringify([slug, where]);
+  const [flownWhere, setFlownWhere] = useState(whereKey);
+  if (flownWhere !== whereKey && region.city) {
+    setFlownWhere(whereKey);
+    const at = whereCentre(where, region.city, from);
     if (at) setCentre(at);
   }
-  // The region's Places, in the town or distance step the feed is narrowed to (the same args as `useFeed`).
-  const km = kmIn(filters, slug);
-  const towns = km !== undefined && region.city ? townsWithin(region.city, originOf(region.city, from), km) : undefined;
-  const all = useKept(useQuery(api.map.places, { citySlug: slug, now, town: townIn(filters, slug), towns }), placeKey);
+  // The region's Places, in the town or distance step the feed is narrowed to.
+  const all = useKept(useQuery(api.map.places, { ...scopeOf(filters, slug, region.city, from), now }), whereKey);
   const target = useLocalSearchParams<{ focus?: string; lat?: string; lng?: string; name?: string; radius?: string }>();
   const spot = useMemo(
     () =>

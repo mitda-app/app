@@ -1,4 +1,4 @@
-import { PlaceSheet } from '@/screens/feed/place-sheet';
+import { WhereSheet } from '@/screens/feed/place-sheet';
 import { t } from '@/i18n';
 import { appMeta } from '@/utils/seo';
 
@@ -7,4 +7,4 @@ export function generateMetadata() {
   return appMeta(t('filter.placeOpen'));
 }
 
-export default PlaceSheet;
+export default WhereSheet;

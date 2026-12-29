@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { space, visitCard } from '@/constants/theme';
 import type { Crop } from '@/utils/photo-fit';
 
-export type NightPicture = { image: string | null; credit?: Credit | null; crop?: Crop | null; kind: Kind; seed: string; categories: string[] };
+type NightPicture = { image: string | null; credit?: Credit | null; crop?: Crop | null; kind: Kind; seed: string; categories: string[] };
 
 /**
  * The night's picture (the photo, or the category's brand art) with a line, the title and what follows (`children`) on

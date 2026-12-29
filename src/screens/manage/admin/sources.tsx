@@ -17,7 +17,7 @@ import { CITY_TZ, DAY, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Badge } from '@/components/badge';
-import { ChoiceChips, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { ChoiceChips, Field, ListRow, Section, SwitchRow, ThumbIcon, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Message } from '@/components/screen-state';
@@ -39,16 +39,16 @@ import { Diff, Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
 import { a, RuleRow, RuleSheet, type Rule } from './ai/kit';
 import { shortValue } from './ai/model';
+import { category } from './inbox/kit';
 import { itemPage } from './inbox/pages';
 import { ItemList } from './list';
-import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, useDesk, type PaneProps } from './panes';
 import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
 
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const g = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.sources.${key}`, options);
-const category = (c: string) => t(`category.${c}`, { defaultValue: c });
 const saved = () => t('manage.admin.saved');
 /** An address as a person says it: "klangkeller.de/kalender". */
 const shown = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -221,7 +221,7 @@ function AiChanges({ changes: { left, names, held } }: { changes: Changes }) {
   const askAgain = useMutation(api.finds.askAgain);
   const keepName = useMutation(api.finds.keepName);
   const act = useRowAction();
-  const wide = useWide();
+  const wide = useDesk();
   // Beside the words at the desk, under them on a phone, where it would leave them half the row.
   const undo = (label: string, spoken: string, run: () => void) => ({ [wide ? 'trailing' : 'below']: <Button variant="plain" label={label} accessibilityLabel={spoken} onPress={run} /> });
   return (
@@ -275,33 +275,33 @@ function List({ initial }: { initial?: string }) {
       {!sources ? (
         <ListSkeleton />
       ) : (
-          <ItemList
-            names={{ when: t('manage.frame.col.read') }}
-            filters={[
-              { tag: 'runs', label: a('source.runs') },
-              { tag: 'resting', label: a('source.resting') },
-            ]}
-            selected={selected}
-            empty={<Message icon="calm-blob" title={g('emptyTitle')} body={g('empty')} action={add} />}
-            items={rows.map((s) => {
-              const tag = !s.active ? 'resting' : s.repair || troubled(s) ? 'needs' : 'runs';
-              const [read, same] = [readAgo(s, now), share(s)];
-              return {
-                key: s._id,
-                lead: (small) => <Lead s={s} small={small} />,
-                title: s.name,
-                line: workLine(s) ?? (tag === 'needs' ? (s.repair ? a('source.newPage') : sourceCause(s)) : dots(found(s), sourceCause(s), same && `${a('source.unchanged')}: ${same}`)),
-                find: s.url ? shown(s.url) : undefined,
-                with: [s.placeId && { kind: 'place', id: s.placeId, title: s.placeName ?? '', image: s.image, categories: s.categories }],
-                when: read ?? g('never'),
-                at: s.checkedAt,
-                badge: s.repair ? { label: a('source.inInbox'), tone: 'wait' } : tag === 'needs' ? { label: a('source.stuck'), tone: 'alert' } : tag === 'runs' && fresh(s, now) ? { label: a('source.repaired'), tone: 'live' } : null,
-                tags: [tag],
-                faded: tag === 'resting' ? true : undefined,
-                onPress: () => open(s._id),
-              };
-            })}
-          />
+        <ItemList
+          names={{ when: t('manage.frame.col.read') }}
+          filters={[
+            { tag: 'runs', label: a('source.runs') },
+            { tag: 'resting', label: a('source.resting') },
+          ]}
+          selected={selected}
+          empty={<Message icon="calm-blob" title={g('emptyTitle')} body={g('empty')} action={add} />}
+          items={rows.map((s) => {
+            const tag = !s.active ? 'resting' : s.repair || troubled(s) ? 'needs' : 'runs';
+            const [read, same] = [readAgo(s, now), share(s)];
+            return {
+              key: s._id,
+              lead: (small) => <Lead s={s} small={small} />,
+              title: s.name,
+              line: workLine(s) ?? (tag === 'needs' ? (s.repair ? a('source.newPage') : sourceCause(s)) : dots(found(s), sourceCause(s), same && `${a('source.unchanged')}: ${same}`)),
+              find: s.url ? shown(s.url) : undefined,
+              with: [s.placeId && { kind: 'place', id: s.placeId, title: s.placeName ?? '', image: s.image, categories: s.categories }],
+              when: read ?? g('never'),
+              at: s.checkedAt,
+              badge: s.repair ? { label: a('source.inInbox'), tone: 'wait' } : tag === 'needs' ? { label: a('source.stuck'), tone: 'alert' } : tag === 'runs' && fresh(s, now) ? { label: a('source.repaired'), tone: 'live' } : null,
+              tags: [tag],
+              faded: tag === 'resting' ? true : undefined,
+              onPress: () => open(s._id),
+            };
+          })}
+        />
       )}
     </AdminScreen>
   );

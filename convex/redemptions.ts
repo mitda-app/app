@@ -14,12 +14,14 @@ import { env } from './lib/env';
 import { claimKey, clearClaim } from './lib/inbox';
 import { hit } from './lib/rateLimit';
 import {
+  ACTIVATIONS_PER_HOUR,
   activated,
   blockedUntil,
   blockFrom,
   canDispute,
   checkId,
   CLAIM_MS,
+  CLAIMS_PER_HOUR,
   counted,
   dealBlock,
   dealCap,
@@ -105,31 +107,23 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
  * The guest's rows of this deal, and everyone's, in the period of each limit. With `device`, also the rows other accounts
  * claimed on this phone: the per-guest limit holds per device too, so a second account doesn't get the deal again.
  */
-async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, place: Doc<'places'>, userId: Id<'users'>, night: string, device?: string) {
+async function limitRows(ctx: QueryCtx, { deal, place, userId, night, device }: { deal: Doc<'deals'>; place: Doc<'places'>; userId: Id<'users'>; night: string; device?: string }) {
   const guest = guestLimit(deal);
   const cap = dealCap(deal);
   const from = periodStart(guest.period, night);
-  const mine = await ctx.db
-    .query('redemptions')
-    .withIndex('by_user_deal_day', (q) => q.eq('userId', userId).eq('dealId', deal._id).gte('day', from))
-    .take(LIMIT_SCAN);
-  const onDevice = device
-    ? await ctx.db
-        .query('redemptions')
-        .withIndex('by_deal_device_day', (q) => q.eq('dealId', deal._id).eq('deviceKey', device).gte('day', from))
-        .take(LIMIT_SCAN)
-    : [];
-  const others = onDevice.filter((r) => r.userId !== userId);
   // The blocker looks at the guest's and the phone's rows at the whole place: it may close all of its deals.
   const block = dealBlock(place);
   const since = blockFrom(block, night);
-  const atPlace = block.days > 0
-    ? [
-        ...(await ctx.db.query('redemptions').withIndex('by_user_place_day', (q) => q.eq('userId', userId).eq('placeId', place._id).gte('day', since)).take(LIMIT_SCAN)),
-        ...(device ? await ctx.db.query('redemptions').withIndex('by_device_place_day', (q) => q.eq('deviceKey', device).eq('placeId', place._id).gte('day', since)).take(LIMIT_SCAN) : []),
-      ]
-    : [];
-  return { guest, cap, mine, others, all: cap ? await capRows(ctx, deal._id, cap, night) : [], blocked: blockedUntil(atPlace, block, deal._id, night) };
+  const rows = () => ctx.db.query('redemptions');
+  const [mine, onDevice, atPlace, deviceAtPlace, all] = await Promise.all([
+    rows().withIndex('by_user_deal_day', (q) => q.eq('userId', userId).eq('dealId', deal._id).gte('day', from)).take(LIMIT_SCAN),
+    device ? rows().withIndex('by_deal_device_day', (q) => q.eq('dealId', deal._id).eq('deviceKey', device).gte('day', from)).take(LIMIT_SCAN) : [],
+    block.days > 0 ? rows().withIndex('by_user_place_day', (q) => q.eq('userId', userId).eq('placeId', place._id).gte('day', since)).take(LIMIT_SCAN) : [],
+    block.days > 0 && device ? rows().withIndex('by_device_place_day', (q) => q.eq('deviceKey', device).eq('placeId', place._id).gte('day', since)).take(LIMIT_SCAN) : [],
+    cap ? capRows(ctx, deal._id, cap, night) : [],
+  ]);
+  const others = onDevice.filter((r) => r.userId !== userId);
+  return { guest, cap, mine, others, all, blocked: blockedUntil([...atPlace, ...deviceAtPlace], block, deal._id, night) };
 }
 
 // A trial takes nothing out of the venue's total: its team trying the flow must not use up the guests' spots.
@@ -170,6 +164,12 @@ async function load(ctx: QueryCtx, dealId: Id<'deals'>) {
 const live = (deal: Doc<'deals'>, place: Doc<'places'>) => deal.status === 'active' && !deal.review && place.status === 'published';
 
 /**
+ * A claim keeps its 15 minutes: a pause, "Heute zu", an edit that goes back to review or the end of the deal's hours
+ * must not take it from a group that stands at the bar. What we hid and what was deleted is gone at once.
+ */
+const honoured = (deal: Doc<'deals'>, place: Doc<'places'>) => deal.review !== 'rejected' && !deal.binnedAt && place.status === 'published';
+
+/**
  * Claim a deal for a group: holds a spot in the limits for CLAIM_MS, from anywhere. Claiming again while a claim or
  * activation of this deal is open returns that one, so reopening the screen works.
  */
@@ -187,7 +187,7 @@ export const claim = mutation({
     const { deal, place, city } = await load(ctx, dealId);
     const now = Date.now();
     const night = nightOf(now, city.timezone);
-    const s = standing(await limitRows(ctx, deal, place, user._id, night, device), now, night);
+    const s = standing(await limitRows(ctx, { deal, place, userId: user._id, night, device }), now, night);
     if (s.open) return s.open._id;
 
     // Kill switch (docs/tech/FLAGS.md): off, every build gets the error it already shows for a deal that is gone.
@@ -198,7 +198,7 @@ export const claim = mutation({
     if (s.again !== null) throw new ConvexError('limit reached');
     if (s.left === 0) throw new ConvexError('sold out');
     // Counts new claims only: a throw above rolls the counter back, and reopening returned earlier.
-    await hit(ctx, 'redeem:' + user._id, 10, HOUR);
+    await hit(ctx, 'redeem:' + user._id, CLAIMS_PER_HOUR, HOUR);
     // The venue's own team, or one of us, trying the flow: a trial (lib/redeem.ts `counted`).
     const trial = !!user.isAdmin || (!!place.organizerId && !!(await membershipOf(ctx, user._id, place.organizerId)));
     if (trial) {
@@ -257,11 +257,10 @@ export const activate = mutation({
     if (r.claimedUntil! <= now) throw new ConvexError('claim expired');
     const { deal, place, city } = await load(ctx, r.dealId);
     // Kill switch (docs/tech/FLAGS.md): off, every build gets the error it already shows for a deal that is gone.
-    if (!live(deal, place) || !(await flagOn(ctx, 'dealClaims'))) throw new ConvexError('deal unavailable');
-    if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
+    if (!honoured(deal, place) || !(await flagOn(ctx, 'dealClaims'))) throw new ConvexError('deal unavailable');
     // Rate-limited apart from claims. A 'too far' throw rolls the count back: older builds need it as a throw, and the
     // venue's edge is no secret (`get` sends the position and radius), so probing it gains nothing.
-    await hit(ctx, 'activate:' + r.userId, 20, HOUR);
+    await hit(ctx, 'activate:' + r.userId, ACTIVATIONS_PER_HOUR, HOUR);
     const verdict = locationVerdict(place, { lat, lng, accuracy, timestamp, mocked, platform }, now);
     const event = { userId: r.userId, deviceKey: r.deviceKey, placeId: place._id };
     if (verdict.kind === 'mocked' || verdict.kind === 'suspect') {
@@ -303,7 +302,7 @@ export const forDeal = query({
       const cap = dealCap(deal);
       return { left: spotsLeft(cap, cap ? await capRows(ctx, dealId, cap, night) : [], now), open: null, again: null };
     }
-    const s = standing(await limitRows(ctx, deal, place, userId, night), now, night);
+    const s = standing(await limitRows(ctx, { deal, place, userId, night }), now, night);
     return { left: s.left, again: s.again, open: s.open && { _id: s.open._id, activated: activated(s.open) } };
   },
 });
@@ -525,18 +524,24 @@ export async function openDisputes(ctx: QueryCtx, n: number) {
     .withIndex('by_dispute', (q) => q.eq('dispute.open', true))
     .take(n);
   const { row } = await withNames(ctx, rows);
-  return Promise.all(
-    rows.map(async (r) => {
-      // How often this venue objects: one group is a mistake at the bar, half of them is a pattern.
-      const month = (
-        await ctx.db
+  // Each venue read once, from the earliest of its objections' windows on. shortcut: LIMIT_SCAN redemptions for all of them; read per objection again once a venue passes that in two months.
+  const venues = new Map(
+    await Promise.all(
+      [...group(rows, (r) => r.organizerId)].map(async ([organizerId, own]) => {
+        const since = Math.min(...own.map((r) => r._creationTime)) - 30 * DAY;
+        const theirs = await ctx.db
           .query('redemptions')
-          .withIndex('by_organizer', (q) => q.eq('organizerId', r.organizerId).gt('_creationTime', r._creationTime - 30 * DAY))
-          .take(LIMIT_SCAN)
-      ).filter((x) => activated(x) && !x.trial);
-      return { r, card: { ...row(r), reason: r.dispute!.reason, unsure: r.locationFlag !== undefined, groups: month.length, disputes: month.filter((x) => x.dispute).length } };
-    }),
+          .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', since))
+          .take(LIMIT_SCAN);
+        return [organizerId, theirs.filter((x) => activated(x) && !x.trial)] as const;
+      }),
+    ),
   );
+  return rows.map((r) => {
+    // How often this venue objects: one group is a mistake at the bar, half of them is a pattern.
+    const month = venues.get(r.organizerId)!.filter((x) => x._creationTime > r._creationTime - 30 * DAY);
+    return { r, card: { ...row(r), reason: r.dispute!.reason, unsure: r.locationFlag !== undefined, groups: month.length, disputes: month.filter((x) => x.dispute).length } };
+  });
 }
 
 /** Our answer to an objection: the group counts after all, or it stays out. */

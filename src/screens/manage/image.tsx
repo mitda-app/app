@@ -10,9 +10,8 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { errorText } from '@/utils/manage-error';
 import { imageQuality, type Crop } from '@/utils/photo-fit';
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
+import { pickChecked } from '@/utils/pick-image';
 
 import { DangerButton, Submit } from './page';
 import { PhotoCrop } from './photo-crop';
@@ -60,10 +59,8 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
   const upload = async () => {
     setError(undefined);
     // Picked outside `run`: closing the picker is not a success.
-    const file = await pickImage().catch((e) => void fail(errorText(e)));
+    const file = await pickChecked(fail);
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return fail(t('manage.shell.image.badType'));
-    if (file.size > MAX_IMAGE_BYTES) return fail(t('manage.shell.image.tooBig'));
     // shortcut: checked here only (a mutation can't read a picture's pixels) and a pasted link is not measured; read the file's header in an action if that ever matters.
     const quality = imageQuality(file.width, file.height);
     if (quality === 'bad') return fail(t('manage.shell.image.tooSmall'));

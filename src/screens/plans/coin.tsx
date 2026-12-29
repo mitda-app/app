@@ -39,6 +39,17 @@ export function tossFor(plan: PlanView) {
   router.push('/coin' as Href);
 }
 
+/**
+ * The one ending of "Festmachen", by the coin or the plain confirm (./actions.ts): what stands now and that everyone
+ * hears of it. No way back: a fixed plan stays fixed.
+ */
+export function fixedDone(plan: PlanView, title: string | undefined) {
+  toast.show(t('plans.fixed', { title }));
+  // The vote link did its job: a good moment for the store review (docs/tech/REVIEWS.md).
+  if (plan.voters >= 2) noteReview('fixed');
+  askReview();
+}
+
 /** One face of the coin: the option's own picture (or its brand art) in a flamingo rim. */
 function Face({ option, back }: { option: Option; back?: boolean }) {
   return (
@@ -195,11 +206,7 @@ export function CoinSheet() {
     run(() => lock({ token: plan.token, guestToken: guestToken(), winnerId: winner._id })).then((ok) => {
       if (!ok) return;
       close();
-      // The one ending of every commit, as the plain "Festmachen" has it (actions.ts).
-      toast.show(t('plans.fixed', { title: winner.title }));
-      // As the plain confirm does: the vote link did its job (docs/tech/REVIEWS.md).
-      if (plan.voters >= 2) noteReview('fixed');
-      askReview();
+      fixedDone(plan, winner.title);
     });
   const decided = toss > 0 && landed;
 

@@ -111,6 +111,7 @@ export const ROUTES = {
   moderation: { model: TIERS[0], effort: 'medium', maxTokens: 4_000 }, // a public text or picture before an admin looks, one an ask (convex/moderation.ts). Off until an admin turns it on (`OPT_IN` in lib/aiCost.ts)
   worth: { model: TIERS[0], effort: 'medium', maxTokens: 4_000 }, // is what someone sent us worth taking in, one an ask (convex/worth.ts). Off until an admin turns it on
   repair: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // which link of a site is its new events page (convex/repair.ts)
+  note: { model: TIERS[1], effort: 'medium', maxTokens: 6_000 }, // what an admin wrote when taking a place in, carried out (convex/placeNote.ts)
   post: { model: TIERS[1], effort: 'low', maxTokens: 4_000 }, // the Place's own post, story and WhatsApp text (convex/posts.ts)
   legal: { model: TIERS[2], effort: 'medium', maxTokens: 8_000 }, // "Kurz gesagt" and what changed in a legal text (convex/legal.ts `write`): a few a year, every word must hold
   guides: { model: TIERS[1], effort: 'low', maxTokens: 8_000 }, // which themes of our data make a list, and its words (convex/guideIdeas.ts)

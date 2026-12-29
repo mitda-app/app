@@ -1,39 +1,36 @@
 // The cards the KI has a word on (docs/design/mockups/ai-admin.html §2): a found event with what the gate says about it,
 // a live event whose category it was not sure of, and the new page it found for a broken source. Head, then titled
 // blocks: what it thinks, what it is about. "Doppelt?" is ./finds.tsx.
+import { useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { api } from '@convex/_generated/api';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
-import { ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { formatDate, formatDateTime, formatDayMonth, formatPrice } from '@/utils/format';
 import { errorCode } from '@/utils/manage-error';
 
-import { EventFacts, type EventTileState } from '../../facts/event';
+import { EventFacts, eventLacks, type EventTileState } from '../../facts/event';
 import { factHref } from '../../facts/model';
 import { Actions, Block, StubRow } from '../../page';
 import { Diff } from '../../tile';
-import { dots, PaneHead, Thumb, ThumbIcon } from '../panes';
+import { dots, PaneHead } from '../panes';
 import { countDone, useSettle, useDecisions, type EntryOf } from './decide';
-import { category, Cells, Decide, KeyLine, useKeys, web, type KindProps } from './kit';
+import { category, Cells, Decide, KeyLine, quiet, useKeys, web, type KindProps } from './kit';
 import { shortUrl } from './logic';
 import { CategoryPick, useSort, Verdict } from './verdict';
 
 const v = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.verdict.${key}`, options);
 const c = (key: string) => t(`manage.inbox.cell.${key}`);
-const quiet = (text: string) => (
-  <ThemedText variant="subhead" tone="secondaryLabel">
-    {text}
-  </ThemedText>
-);
 
 /** The blocks of a card, as far apart as a page's. */
 export const Blocks = ({ children }: { children: ReactNode }) => <View style={{ gap: pageContent.gap }}>{children}</View>;
@@ -44,7 +41,8 @@ export const Blocks = ({ children }: { children: ReactNode }) => <View style={{ 
  */
 export function FoundEvent({ entry, subtitle, top, note, locked, actions }: { entry: EntryOf<'event'>; subtitle?: string; top?: ReactNode; note?: string | false | null; locked: boolean; actions: (state: EventTileState) => ReactNode }) {
   const e = entry.card;
-  const [state, setState] = useState<EventTileState>({ card: undefined, dirty: false, missing: [] });
+  // The same subscription as the cells': the actions are never a frame behind them.
+  const card = useQuery(api.facts.event, { eventId: entry.id });
   const gate = 'gate' in e ? e.gate : null;
   const guess = 'guess' in e ? e.guess : null;
   return (
@@ -60,15 +58,15 @@ export function FoundEvent({ entry, subtitle, top, note, locked, actions }: { en
       ) : null}
       {top}
       {/* The gate's word is the verdict; its facts only say what they lack. */}
-      <EventFacts eventId={entry.id} onState={setState} title={v('read')} calm={!!gate} />
+      <EventFacts eventId={entry.id} title={v('read')} calm={!!gate} />
       {note ? quiet(note) : null}
       {e.sourceUrl ? (
         <Section>
           {/* Which source: the card's origin line. Here: how it was read. */}
-          <ListRow icon="external" title={t('manage.admin.finds.openSource')} subtitle={state.card?.reader ? t(`manage.admin.finds.reader.${state.card.reader}`, { defaultValue: state.card.reader }) : undefined} onPress={web(e.sourceUrl)} />
+          <ListRow icon="external" title={t('manage.admin.finds.openSource')} subtitle={card?.reader ? t(`manage.admin.finds.reader.${card.reader}`, { defaultValue: card.reader }) : undefined} onPress={web(e.sourceUrl)} />
         </Section>
       ) : null}
-      {actions(state)}
+      {actions({ card, missing: eventLacks(card) })}
     </Blocks>
   );
 }
@@ -99,17 +97,17 @@ export function CategoryCard({ entry, onDecided, onKeys, wide, locked }: KindPro
         <CategoryPick guess={guess} eventId={e._id} picked={picked} onPick={choose} locked={locked} />
       </Block>
       <Block title={v('event')}>
-          <Cells
-            cells={[
-              { label: c('starts'), value: formatDateTime(e.startsAt) },
-              { label: c('price'), value: formatPrice(e) },
-              { label: c('description'), value: e.description, wide: true, lines: 8 },
-            ]}
-          />
-          <Actions>
-            <Button variant="plain" label={t('manage.inbox.view')} onPress={() => router.push(`/manage/admin/event/${e._id}` as Href)} />
-            {e.sourceUrl ? <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} onPress={web(e.sourceUrl)} /> : null}
-          </Actions>
+        <Cells
+          cells={[
+            { label: c('starts'), value: formatDateTime(e.startsAt) },
+            { label: c('price'), value: formatPrice(e) },
+            { label: c('description'), value: e.description, wide: true, lines: 8 },
+          ]}
+        />
+        <Actions>
+          <Button variant="plain" label={t('manage.inbox.view')} onPress={() => router.push(`/manage/admin/event/${e._id}` as Href)} />
+          {e.sourceUrl ? <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} onPress={web(e.sourceUrl)} /> : null}
+        </Actions>
       </Block>
       {locked ? null : <KeyLine wide={wide} keys={[['first', first], ['second', second], ['edit', v('otherCategory')]]} />}
     </Blocks>

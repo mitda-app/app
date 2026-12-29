@@ -1,6 +1,9 @@
-// Headless Chrome over CDP, shared by scripts/site-shot.mjs and scripts/ux-drive.mjs.
+// Headless Chrome over CDP, for the screenshot scripts (site-shot, admin-tour, store-shots, ux-drive, social/render) and
+// for scripts/maps-browser.mjs, which runs on the server (maps/Dockerfile): a change to `launchChrome` or `connect` ships.
+import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -48,4 +51,60 @@ export async function connect(webSocketDebuggerUrl) {
       ws.send(JSON.stringify({ id, method, params }));
     });
   return { ws, send };
+}
+
+/** Connects to Chrome's page: the one it has, else a new one. */
+export async function openPage(port) {
+  const tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+  const tab = tabs.find((t) => t.type === 'page') ?? (await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json());
+  return connect(tab.webSocketDebuggerUrl);
+}
+
+/** An expression, true once React runs: while Metro rebuilds, the server's HTML stands unhydrated for a while (no fonts, no data). */
+export const HYDRATED = `[...document.querySelectorAll('body *')].slice(0, 400).some((e) => Object.keys(e).some((k) => k.startsWith('__reactFiber')))`;
+
+/** Writes what the page shows as a PNG, and returns it. */
+export async function shoot(send, file) {
+  const png = Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+  writeFileSync(file, png);
+  return png;
+}
+
+/** Chrome may still hold its profile for a moment (EBUSY): a leftover temp folder is fine. */
+export function dropProfile(dir) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  } catch {}
+}
+
+export function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
+/**
+ * Runs `run` while no other script holds the lock: two Chromes at once make Metro answer "Requiring unknown module".
+ * The file names its owner's process, so a lock is taken over only when that one is gone (a crashed run).
+ */
+export async function withLock(run, lock = join(tmpdir(), 'mitda-chrome.lock')) {
+  for (;;) {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+    }
+    await sleep(1000);
+    const owner = existsSync(lock) && Number(readFileSync(lock, 'utf8'));
+    if (owner !== false && !(owner > 0 && alive(owner))) rmSync(lock, { force: true });
+  }
+  try {
+    return await run();
+  } finally {
+    rmSync(lock, { force: true });
+  }
 }

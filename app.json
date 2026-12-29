@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.135.1",
+    "version": "1.137.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",

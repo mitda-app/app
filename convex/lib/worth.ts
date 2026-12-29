@@ -2,10 +2,8 @@
 // invitation that asks for Entdecken, a Place's own event, series or deal, a request to list a new Place. The gate's
 // checks (lib/judge.ts) and one more: would people go out for this. Pure: what goes in, the prompt, what of an answer
 // counts. Asking and storing is convex/worth.ts; scripts/judge-check.mjs scores it. It only advises: a person decides.
-import { euroText } from './euro.ts';
-import { DOUBTS, RULE, said, strict, SURE, UNTRUSTED, WHY, type Said } from './judge.ts';
+import { cut, day, DAYS, DOUBTS, price, RULE, said, strict, SURE, UNTRUSTED, WHY, type Said } from './judge.ts';
 import { takeContacts } from './moderation.ts';
-import { CITY_TZ, deTime, localDate, wallClock } from './time.ts';
 
 export const WORTH_KINDS = ['gathering', 'event', 'series', 'deal', 'request'] as const;
 export type WorthKind = (typeof WORTH_KINDS)[number];
@@ -17,10 +15,6 @@ export type Worth = Said & { doubt?: WorthDoubt };
 /** One entry as the model sees it: public facts only. Never a host's or a contact's name, a mail, a phone, a home's address. */
 export type WorthItem = { kind: WorthKind; title: string } & Record<string, string | number | boolean | string[] | undefined>;
 
-const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const day = (ms: number) => `${DAYS[wallClock(ms, CITY_TZ).weekday - 1]} ${localDate(ms, CITY_TZ)} ${deTime(ms, CITY_TZ)}`;
-const cut = (s: string | undefined, n: number) => s?.slice(0, n) || undefined;
-const price = (x: { isFree?: boolean; priceMin?: number; priceMax?: number }) => (x.isFree ? 'free' : x.priceMin === undefined ? undefined : [...new Set([x.priceMin, x.priceMax ?? x.priceMin])].map(euroText).join(' – '));
 // A sender's own words: numbers, mail addresses and links are no business of the model's.
 const clean = (s: string | undefined, n: number) => cut(s && takeContacts({ text: s }).parts.text, n);
 

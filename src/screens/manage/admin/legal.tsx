@@ -11,8 +11,9 @@ import { apply } from '@convex/lib/legalProposals';
 import { changedSections, firstDay, LEGAL_DOCS, longDate, startOf, SUMMARY_MAX, versionDate, type LegalDoc } from '@convex/lib/terms';
 import { MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { DateTimeField, Field, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { DateTimeField, Field, ListRow, Section, SwitchRow, ThumbIcon, useLeaveGuard } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
+import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -24,7 +25,6 @@ import { DangerButton, NotFound } from '../page';
 import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 import { useOpenThing } from './thing';
-import { ThumbIcon } from './thumb';
 
 type Stored = FunctionReturnType<typeof api.legal.adminGet>;
 type Partner = FunctionReturnType<typeof api.legal.partners>[number];
@@ -49,7 +49,7 @@ const partnerLine = (p: Partner) =>
 /** Who has yet to agree to the newest Partnerbedingungen, who nobody reached first; the rest as a count. */
 function Partners() {
   const open = useOpenThing();
-  const rows = useQuery(api.legal.partners, { now: useClock() });
+  const rows = useKept(useQuery(api.legal.partners, { now: useClock() }));
   if (!rows) return <ListSkeleton rows={3} thumb={false} />;
   const waiting = rows.filter((p) => p.state !== 'yes' && p.state !== 'new');
   const count = (state: Partner['state']) => rows.filter((p) => p.state === state).length;
@@ -65,7 +65,7 @@ function Partners() {
 
 /** How the accounts stand with the newest Nutzungsbedingungen: counts only, nobody is called about it. */
 function Accounts() {
-  const n = useQuery(api.legal.accounts, { now: useClock() });
+  const n = useKept(useQuery(api.legal.accounts, { now: useClock() }));
   if (!n) return <ListSkeleton rows={3} thumb={false} />;
   const rows = [
     ['told', 'time'],
@@ -216,7 +216,7 @@ export function LegalPane({ id, done }: PaneProps) {
 
 function List({ initial }: { initial?: string }) {
   const { selected, open, swap, done } = useSelection(initial, path);
-  const rows = useQuery(api.legal.adminList, { now: useClock() });
+  const rows = useKept(useQuery(api.legal.adminList, { now: useClock() }));
   return (
     <AdminScreen title={a('title')} section="legal" thing={selected ? { kind: 'legal', id: selected } : undefined} detail={selected ? <LegalPane id={selected} swap={swap} done={done} /> : null}>
       {!rows ? (

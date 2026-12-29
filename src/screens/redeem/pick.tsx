@@ -15,8 +15,9 @@ import { t } from '@/i18n';
 import { deviceId } from '@/utils/device';
 import { trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
+import { errorCode } from '@/utils/manage-error';
 
-import { currentOffer, redeemCode, redeemError } from './offer';
+import { currentOffer, redeemError } from './offer';
 
 /**
  * Claim a deal (/redeem, docs/tech/MANAGE.md "Redemption"; owner, 2026-12-01): a neutral question as the title and the
@@ -74,7 +75,7 @@ export function RedeemSheet() {
       haptic.success();
       router.replace(`/redeem/${id}` as Href);
     } catch (e) {
-      const code = redeemCode(e);
+      const code = errorCode(e);
       // The age sheet fixes it; the guest comes back through the deal.
       if (code === 'age needed') return router.replace('/age?from=deal' as Href);
       // The session ended while the sheet was open: sign in over it, then tap again.

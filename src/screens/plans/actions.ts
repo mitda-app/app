@@ -5,12 +5,11 @@ import { api } from '@convex/_generated/api';
 import { leading } from '@convex/lib/plan';
 import { useToast } from '@/components/toast';
 import { t } from '@/i18n';
-import { tieOfTwo, tossFor } from '@/screens/plans/coin';
+import { fixedDone, tieOfTwo, tossFor } from '@/screens/plans/coin';
 import type { PlanView } from '@/screens/vote/options';
 import { confirm } from '@/utils/confirm';
 import { forgetPlan, guestToken } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
-import { askReview, noteReview } from '@/utils/store-review';
 
 /**
  * What can be done to a plan as a whole, the same from the "Pläne" tab and the vote page. Both ask first (`confirm`).
@@ -37,14 +36,10 @@ export function usePlanActions() {
             body: t('plans.fixConfirm', { title: leading(plan.options)?.title }),
             action: t('plans.fix'),
             destructive: false,
-            // The one ending: what stands now and that everyone hears of it. No way back: a fixed plan stays fixed.
             onConfirm: () =>
               lock({ token: plan.token, guestToken: device }).then(() => {
                 haptic.success();
-                toast.show(t('plans.fixed', { title: leading(plan.options)?.title }));
-                // The vote link did its job: a good moment for the store review (docs/tech/REVIEWS.md).
-                if (plan.voters >= 2) noteReview('fixed');
-                askReview();
+                fixedDone(plan, leading(plan.options)?.title);
               }, failed),
           }),
     /** `done` runs once it is gone: leave the page, or re-read the device's plans. */

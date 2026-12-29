@@ -5,18 +5,18 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { eventCard } from './feed';
 import { flagOn } from './flags';
-import { audit, authUserId, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
+import { audit, authUserId, gateManager, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
 import { fitsAge } from './lib/age';
 import { deviceKey, deviceStatus } from './lib/device';
 import { balance, checkGiveaway, confirmBy, drawOrder, fill, KEEP_MS, keeps, lastCall, latestDraw, MAX_COUNT, MAX_PEOPLE } from './lib/giveaway';
 import { claimKey, clearClaim } from './lib/inbox';
 import { newestText } from './lib/legal';
 import { checkReason } from './lib/manage';
-import { notifyOrganizer, pushTo } from './lib/notify';
+import { notifyOrganizer, pushTo, tellAdmins } from './lib/notify';
 import { newShareToken } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { ageOf, firstName, MEET_MIN_AGE } from './lib/social';
-import { CITY_TZ, DAY, HOUR, nightOf } from './lib/time';
+import { CITY_TZ, DAY, HOUR, MIN, nightOf } from './lib/time';
 import { neverOnline } from './lib/terms';
 import { isToken } from './lib/token';
 import { trustOf } from './lib/trust';
@@ -65,10 +65,11 @@ const newest = (ctx: QueryCtx, eventId: Id<'events'>) =>
     .order('desc')
     .first();
 
+const isCurrent = (g: Giveaway) => g.status !== 'off' && g.status !== 'rejected';
 /** The one of an event that counts. A stopped or refused one makes room for the next, so only the newest can be it. */
 async function current(ctx: QueryCtx, eventId: Id<'events'>) {
   const g = await newest(ctx, eventId);
-  return g && g.status !== 'off' && g.status !== 'rejected' ? g : null;
+  return g && isCurrent(g) ? g : null;
 }
 
 /** Who may take part: the highest of the giveaway's limit, the event's and the house's, and never under 14 (Nutzungsbedingungen § 2). */
@@ -280,7 +281,7 @@ export const leave = mutation({
   args: { giveawayId: v.id('giveaways') },
   handler: async (ctx, { giveawayId }) => {
     const user = await requireUser(ctx, true);
-    const [g, own] = [await ctx.db.get(giveawayId), await memberOf(ctx, giveawayId, user._id)];
+    const [g, own] = await Promise.all([ctx.db.get(giveawayId), memberOf(ctx, giveawayId, user._id)]);
     if (!g || !own) return;
     if (g.status !== 'open') throw new ConvexError('giveaway closed');
     await removeMember(ctx, own);
@@ -292,7 +293,7 @@ export const answer = mutation({
   args: { giveawayId: v.id('giveaways'), yes: v.boolean() },
   handler: async (ctx, { giveawayId, yes }) => {
     const user = await requireUser(ctx, true);
-    const [g, own] = [await ctx.db.get(giveawayId), await memberOf(ctx, giveawayId, user._id)];
+    const [g, own] = await Promise.all([ctx.db.get(giveawayId), memberOf(ctx, giveawayId, user._id)]);
     const entry = own && (await ctx.db.get(own.entryId));
     if (!g || !own || !entry || (g.status !== 'drawn' && g.status !== 'ended')) throw new ConvexError('giveaway closed');
     if (own.answer === (yes ? 'yes' : 'no')) return;
@@ -405,7 +406,8 @@ async function switchOff(ctx: MutationCtx, g: Giveaway) {
   if (event?.giveaway) await ctx.db.patch(event._id, { giveaway: undefined });
 }
 
-/** Every minute (convex/crons.ts): draws what is due and ends the waves whose time is up, one giveaway per run. */
+const LATE = 10 * MIN;
+/** Every minute (convex/crons.ts): a run of its own (`step`) for each giveaway that is due, so one that fails holds up no other. */
 export const tick = internalMutation({
   args: {},
   returns: v.null(),
@@ -414,16 +416,30 @@ export const tick = internalMutation({
     const due = await ctx.db
       .query('giveaways')
       .withIndex('by_next', (q) => q.gt('nextAt', 0).lte('nextAt', now))
-      .take(2);
-    const g = due[0];
-    if (!g) return null;
+      .take(100);
+    for (const g of due) {
+      await ctx.scheduler.runAfter(0, internal.giveaways.step, { giveawayId: g._id });
+      // Its step failed again and again: this job itself still runs well, so its watch (convex/jobs.ts) says nothing.
+      if (now - g.nextAt! > LATE && (await tryHit(ctx, `alert:giveaway:${g._id}`, 1, DAY))) await tellAdmins(ctx, { title: 'Eine Verlosung hängt', body: g.prize }, `/manage/admin/event/${g.eventId}`);
+    }
+    return null;
+  },
+});
+
+/** Draws one giveaway that is due, or ends its wave whose time is up. Looks at `nextAt` again: a second run finds nothing to do. */
+export const step = internalMutation({
+  args: { giveawayId: v.id('giveaways') },
+  returns: v.null(),
+  handler: async (ctx, { giveawayId }) => {
+    const now = Date.now();
+    const g = await ctx.db.get(giveawayId);
+    if (!g?.nextAt || g.nextAt > now) return null;
     const event = await ctx.db.get(g.eventId);
     if (!event || event.status === 'cancelled') await switchOff(ctx, g);
     // Hidden or back in review: it waits for the event to come back, and ends with it.
     else if (event.status !== 'published') await (now >= lastCall(event.startsAt) ? switchOff(ctx, g) : ctx.db.patch(g._id, { nextAt: now + HOUR }));
     else if (g.status === 'open') await draw(ctx, g, event, now);
     else await settle(ctx, g, event, now);
-    if (due.length > 1) await ctx.scheduler.runAfter(0, internal.giveaways.tick, {});
     return null;
   },
 });
@@ -492,12 +508,6 @@ export async function leaveGiveaways(ctx: MutationCtx, userId: Id<'users'>, max:
 
 // --- The venue's side ---
 
-async function venueOf(ctx: QueryCtx, organizerId: string, need: 'manager' | 'staff') {
-  const id = ctx.db.normalizeId('organizers', organizerId);
-  if (!id) throw new ConvexError('forbidden');
-  return requireRole(ctx, id, need);
-}
-
 async function venueEvent(ctx: QueryCtx, organizerId: Id<'organizers'>, eventId: string) {
   const id = ctx.db.normalizeId('events', eventId);
   const event = id && (await ctx.db.get(id));
@@ -520,10 +530,10 @@ const mayOffer = async (ctx: QueryCtx, who: Awaited<ReturnType<typeof requireRol
 export const forVenue = query({
   args: { organizerId: v.string(), eventId: v.string() },
   handler: async (ctx, { organizerId, eventId }) => {
-    const who = await venueOf(ctx, organizerId, 'staff');
+    const who = await gateManager(ctx, organizerId, 'staff');
     const event = await venueEvent(ctx, who.organizer._id, eventId);
     const g = await newest(ctx, event._id);
-    const live = g && g.status !== 'off' && g.status !== 'rejected' ? g : null;
+    const live = g && isCurrent(g) ? g : null;
     return {
       may: await mayOffer(ctx, who),
       event: { _id: event._id, title: event.title, startsAt: event.startsAt, status: event.status, ageMin: (await agesOf(ctx, {}, event)).ageMin },
@@ -537,7 +547,7 @@ export const forVenue = query({
 export const create = mutation({
   args: { organizerId: v.string(), eventId: v.string(), giveaway: NEW },
   handler: async (ctx, { organizerId, eventId, giveaway }) => {
-    const who = await venueOf(ctx, organizerId, 'manager');
+    const who = await gateManager(ctx, organizerId);
     const event = await venueEvent(ctx, who.organizer._id, eventId);
     if (!(await flagOn(ctx, 'giveaways')) || event.status !== 'published' || !(await mayOffer(ctx, who))) throw new ConvexError('bad status');
     if (await current(ctx, event._id)) throw new ConvexError('exists');
@@ -612,7 +622,7 @@ async function doorOf(ctx: QueryCtx, event: Doc<'events'>) {
 export const door = query({
   args: { organizerId: v.string(), eventId: v.string() },
   handler: async (ctx, { organizerId, eventId }) => {
-    const { organizer } = await venueOf(ctx, organizerId, 'staff');
+    const { organizer } = await gateManager(ctx, organizerId, 'staff');
     return doorOf(ctx, await venueEvent(ctx, organizer._id, eventId));
   },
 });
@@ -621,7 +631,7 @@ export const door = query({
 export const tonight = query({
   args: { organizerId: v.string(), now: v.number() },
   handler: async (ctx, { organizerId, now }) => {
-    const { organizer } = await venueOf(ctx, organizerId, 'staff');
+    const { organizer } = await gateManager(ctx, organizerId, 'staff');
     const tz = (await ctx.db.get(organizer.cityId))?.timezone ?? CITY_TZ;
     const near = await ctx.db
       .query('events')

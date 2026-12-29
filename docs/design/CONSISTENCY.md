@@ -1188,7 +1188,7 @@ Read-only audit of `src/screens/*`, `src/app/*`, `src/screens/manage/**` against
 
 #### Five mutation runners
 - **A:** `useRun` (`src/hooks/use-run.ts:15`), 38 files.
-- **B:** `useRowAction` `src/screens/manage/admin/actions.tsx:20`, `useRoundAction` `src/screens/round/action.ts:15`, `useListRun` (`src/screens/list/index.tsx:301`), own `busy`/`error` state in `src/screens/redeem/pick.tsx:32-70`, `src/screens/redeem/live.tsx:219-259`, `src/screens/crew/index.tsx:189-202`, `src/screens/home/index.tsx:185-213`, `src/screens/share/index.tsx:197-209`, `src/screens/setup/index.tsx:347-356`.
+- **B:** `useRowAction` `src/screens/manage/admin/actions.tsx:20`, `useRoundAction` `src/screens/round/action.ts:15`, own `busy`/`error` state in `src/screens/redeem/pick.tsx:32-70`, `src/screens/redeem/live.tsx:219-259`, `src/screens/crew/index.tsx:189-202`, `src/screens/home/index.tsx:185-213`, `src/screens/share/index.tsx:197-209`, `src/screens/setup/index.tsx:347-356`.
 - **Rule:** Known in AUDIT (`useRun` gaps). New here: crew notify, companion, share sheet and setup are not on that list.
 - **Suggest:** Close the `useRun` gaps (error mapper, redirect before the haptic, toast mode), then delete the copies.
 - **Severity:** medium

@@ -8,7 +8,7 @@ import { Media } from '@/components/media';
 import { colors, radius, space } from '@/constants/theme';
 import { queryClock } from '@/utils/clock';
 import { formatShort } from '@/utils/format';
-import type { Crop } from '@/utils/photo-fit';
+import { thumbImage, type Crop } from '@/utils/photo-fit';
 import { planFace, planKinds, usePlanTray } from '@/utils/plan-tray';
 
 /** One pick in the plan tray, ready to draw. `gone`: taken down since it was picked. */
@@ -50,8 +50,7 @@ export function usePlanItems(): PlanItem[] {
     const a = answers[id] as Answer | null | undefined | Error;
     if (a === undefined || a instanceof Error) return [];
     if (a === null) return [{ id, kind, image: null, categories: [], gone: true }];
-    // No stock photo in a thumbnail: its licence wants the credit beside it, and there is no room (as in the feed's rows). A picture from the venue's own page (credit without a licence) shows.
-    return [{ id, kind, title: a.title ?? a.name, meta: meta(a.startsAt, a.place?.name), image: a.noImage || a.credit?.license ? null : (a.image ?? null), categories: a.categories ?? [], crop: a.crop }];
+    return [{ id, kind, title: a.title ?? a.name, meta: meta(a.startsAt, a.place?.name), image: thumbImage(a), categories: a.categories ?? [], crop: a.crop }];
   });
 }
 

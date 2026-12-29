@@ -4,7 +4,7 @@ import type { FunctionReturnType } from 'convex/server';
 import type { Href } from 'expo-router';
 
 import { api } from '@convex/_generated/api';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { useKept } from '@/hooks/use-kept';
@@ -12,7 +12,6 @@ import { i18n, t } from '@/i18n';
 
 import { Block, Columns, PageSkeleton } from '../page';
 import { NoteBox, type Note } from '../tile';
-import { ThumbIcon } from './panes';
 
 const m = (key: string, options?: Record<string, unknown>) => t(`manage.mails.${key}`, options);
 const percent = new Intl.NumberFormat(i18n.locale, { style: 'percent', maximumFractionDigits: 1 });

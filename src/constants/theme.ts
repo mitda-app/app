@@ -150,8 +150,8 @@ export const mapPalette = {
   light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF', raised: canvas.light.surfaceRaised, onRaised: canvas.light.label, raisedLine: canvas.light.tertiaryLabel },
   dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF', raised: canvas.dark.surfaceRaised, onRaised: canvas.dark.label, raisedLine: canvas.dark.secondaryLabel },
 } as const;
-/** MapLibre pins (Android circles, web markers). A deal pin is bigger with a thicker ring: its colour is the category's. */
-export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dealScale: 1.3, focusRadius: 13, focusStroke: 3, focusScale: 1.6, winRadius: 17, winStroke: 3 } as const;
+/** MapLibre pins (Android and web circles). A deal pin is bigger with a thicker ring: its colour is the category's. */
+export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, focusRadius: 13, focusStroke: 3, winRadius: 17, winStroke: 3 } as const;
 /**
  * A Place with nothing on that day (EventMap): a small dot in the base map's own label grey (`mapBase.minorLabel`) with a
  * ring in `mapPalette.raised`, so it reads as tappable. `dim`: its opacity while the Place is closed. `zoom`: the
@@ -282,19 +282,19 @@ const providerWeb = (provider: keyof typeof providerPalette): ProviderColors => 
 export const providerFixed: Record<keyof typeof providerPalette, ProviderColors> = providerPalette;
 export const providerButton: Record<keyof typeof providerPalette, ProviderColors> = web ? { apple: providerWeb('apple'), google: providerWeb('google') } : providerPalette;
 
-/** Interest stickers sit slightly crooked; a picked one straightens up. */
 /** Interest stickers on the account card run as a one-line marquee, in points per second. */
 export const marquee = { speed: 28 } as const;
 
+/** Interest stickers sit slightly crooked; a picked one straightens up. */
 export const stickerTilt = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg', '1.5deg'] as const;
 /** Cards waiting under the top one of a stack ("Wie war's?"): how each leans. */
 export const cardStack = { tilt: ['-3deg', '2deg'] } as const;
-/** …and bob gently, each on its own beat (`period` + index × `stagger`). `cascade`: average gap between stickers when all get picked at once.
- * `off`/`on`: a picked sticker grows ~6 %. Both stay below 1 so the text is only ever scaled down (scaling up blurs it). */
 /** A sticker's colour disc with its mark (`md`: an interest, `sm`: the small ones under the name at setup's end), and the name sticker of setup: its height and its picture. */
 export const sticker = { disc: 36, discSm: 24, tag: 80, tagDisc: 56 } as const;
 /** How long typing must rest before the name sticker shows the picture picked from the name (ms). */
 export const nameRest = 550;
+/** Interest stickers bob gently, each on its own beat (`period` + index × `stagger`). `cascade`: average gap between stickers when all get picked at once.
+ * `off`/`on`: a picked sticker grows ~6 %. Both stay below 1 so the text is only ever scaled down (scaling up blurs it). */
 export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, cascade: 70, off: 0.93, on: 0.99 } as const;
 
 // Web: a word wider than the line hyphenates in the page's language (`<html lang>`) instead of breaking anywhere
@@ -336,23 +336,22 @@ export const siteType = {
   lead: { fontSize: fluid(17, 2.1, 22, 17), lineHeight: fluid(25, 3.1, 32, 22) },
 } as const;
 /**
- * The site's layout: `band` = room above and below a band, `measure` = the widest a line of running text gets,
- * `column` / `wide` = the narrowest a step tile / an answer gets before the row wraps (so the layout needs no
- * window width and renders the same on the server), `rail` = the room kept for the event rail while it loads.
- */
-/**
  * The Chemnitz photo card (src/screens/site/city.tsx): how tall it stands and the ink scrim its text sits on. The scrim
  * keeps flamingo text above 7:1 over the brightest part of the photo it covers.
  */
 export const siteCity = {
   minHeight: fluid(420, 48, 620, 420),
-  scrim: 'linear-gradient(180deg, rgba(42,10,30,0) 25%, rgba(42,10,30,.55) 55%, rgba(42,10,30,.92) 100%)',
-  scrimNative: 'rgba(42,10,30,0.6)',
-  /** px the photo reaches past the card above and below: room for its parallax (`para` -4 = 48 px each way). */
+  scrim: 'rgba(42,10,30,0.6)',
+  /** px the photo reaches past the card above and below, so it is cut a little closer. */
   drift: 56,
 } as const;
 
-/** `cardRadius`: the corner of a card that is a band of its own (the city photo, the welcome card); native: `radius.xxl`, the app's cards. `stack`: below this window width the waitlist's field and button stack. */
+/**
+ * The site's layout: `band` = room above and below a band, `measure` = the widest a line of running text gets,
+ * `column` / `wide` = the narrowest a step tile / an answer gets before the row wraps (so the layout needs no
+ * window width and renders the same on the server), `rail` = the room kept for the event rail while it loads.
+ * `cardRadius`: the corner of a card that is a band of its own (the city photo, the welcome card); native: `radius.xxl`, the app's cards. `stack`: below this window width the waitlist's field and button stack.
+ */
 export const site = { band: fluid(48, 7, 88, 48), measure: 600, column: 260, wide: 360, rail: 216, cardRadius: web ? 42 : 28, stack: 359 } as const;
 
 /**
@@ -387,40 +386,8 @@ export const siteMotion = {
   curtain: { mark: 260, wide: 700, wider: 1200, lift: 520, giveUp: 8000, hand: 96, hold: 420 },
 } as const;
 
-/**
- * The phone that tells a "how it works" on the public site (src/screens/site/phone.tsx). `screen` × `height`: the room a
- * screen is drawn for; the frame keeps the width and gives up height on a short window, never below `min`. `bezel` and
- * `radius`: the body around it, `shadow` under it. `top`: where it sticks, `gap` to the step under it. `card`: the least
- * height of a step's card on a phone (the frame takes what is left of the window). `dwell`: how far apart the steps
- * are, in % of the window's height (the scrolling one screen gets), `last` the same for the last one on a phone, `lead`
- * how far before its place a rising card takes over there. `wide`: from this window width on the steps stand beside
- * the phone, which gets a column `rail` wide. `swap` / `leave` ms, `travel` px and `blur` px of a screen coming and going,
- * `beat` ms between the pieces of a screen's own arrival. `mark`: a progress dot.
- */
-export const sitePhone = {
-  screen: 280,
-  height: 560,
-  min: 320,
-  bezel: 8,
-  radius: 44,
-  shadow: '0 24px 48px rgba(42, 10, 30, 0.2)',
-  top: 16,
-  gap: 12,
-  card: 208,
-  dwell: 24,
-  last: 12,
-  lead: 30,
-  wide: 900,
-  rail: 400,
-  swap: 320,
-  leave: 180,
-  travel: 10,
-  blur: 6,
-  beat: 90,
-  mark: 6,
-  stepTitle: { fontFamily: DISPLAY_FONT, fontSize: fluid(24, 2.6, 36, 24), lineHeight: fluid(28, 3.1, 42, 28), letterSpacing: -0.3 },
-  stepBody: { fontSize: fluid(16, 1.5, 20, 16), lineHeight: fluid(24, 2.2, 30, 24) },
-} as const;
+/** A phone's body on the public site (src/screens/site/hero.tsx): `screen` = the width of its screen on /get, `bezel` and `radius` = the body around it, `shadow` under it. */
+export const sitePhone = { screen: 280, bezel: 8, radius: 44, shadow: '0 24px 48px rgba(42, 10, 30, 0.2)' } as const;
 
 /**
  * The start page's hero (src/screens/site/hero.tsx; mock-up docs/design/mockups/hallo-hero-7.html): the headline
@@ -737,7 +704,6 @@ export function useStackScreenOptions() {
 
 /** iOS 26+: the system draws the sheet as Liquid Glass when our content has no background of its own. */
 export const liquidGlass = ios && isLiquidGlassAvailable();
-export const glassSheet = liquidGlass;
 
 /**
  * Every sheet route (COMPONENTS.md "Sheet"): fits its content, has a grabber, and the OS owns the transition.
@@ -750,7 +716,7 @@ export const sheetScreenOptions = {
   sheetAllowedDetents: 'fitToContents',
   sheetGrabberVisible: true,
   animation: 'default',
-  ...((glassSheet || process.env.EXPO_OS === 'web') && { contentStyle: { backgroundColor: 'transparent' } }),
+  ...((liquidGlass || process.env.EXPO_OS === 'web') && { contentStyle: { backgroundColor: 'transparent' } }),
   ...(process.env.EXPO_OS === 'android' && {
     sheetCornerRadius: radius.xxl,
     contentStyle: liveStyle({
@@ -773,7 +739,6 @@ export const touchTarget = ios ? 44 : 48;
 /** Control heights. `sm`: chips and pills (hitSlop makes up the touch target). `md`: buttons. `lg`: brand-screen buttons and inputs, steppers' hero buttons. */
 export const control = { sm: touchTarget - space.sm, md: touchTarget, lg: touchTarget + space.sm, slop: space.xs } as const;
 
-/** `hold`: HoldToConfirm fill. `toast` / `toastUndo`: how long a toast stays (with an undo the user has to decide and reach). */
 /** A photo shown whole in a frame of another shape sits on a blurred, filled copy of itself (`Photo`, media.tsx); `zoom` pushes the blur's soft edges out of the frame. */
 export const photoBackdrop = { blur: 24, zoom: 1.2 } as const;
 /**
@@ -828,6 +793,7 @@ export const livePaint = {
 /** The framing editor (src/screens/manage/photo-crop.tsx): the photo is at most `maxHeight` tall, the focus ring `ring` wide, a screen reader moves the focus by `step`. */
 export const photoCrop = { maxHeight: 360, ring: 32, step: 0.1 } as const;
 
+/** `hold`: HoldToConfirm fill. `toast` / `toastUndo`: how long a toast stays (with an undo the user has to decide and reach). */
 export const duration = { press: 120, small: 180, enter: 250, image: 200, hold: 1200, toast: 4000, toastUndo: 8000 } as const;
 /** Setup's ending ("Lena ist mitda."): how long the moment stands alone before the one question rises under it. */
 export const moment = { alone: 1400 } as const;
@@ -979,8 +945,8 @@ export const blob = {
   halo: { x: 208, y: 208, d: 416 },
   body: { y: -107, d: 221, sx: 1.032, sy: 0.968 },
   hand: { d: 44 },
-  arm: { x: 54, y: -59, hx: 43, hy: 55.5, reach: 7.5 },
-  eyes: { y: -87, gap: 41, w: 18, h: 12, top: 6, bottom: 3 },
+  arm: { x: 54, y: -59, hx: 43, hy: 55.5 },
+  eyes: { y: -87, gap: 41 },
   mouth: { y: -85, w: 36, h: 22, top: 3, bottom: 18 },
   shine: { small: { x: 43, y: -216, d: 30 }, big: { x: 90, y: -156, d: 64 } },
   dx: -4,
@@ -1000,8 +966,6 @@ export const blob = {
     back: [0.3, 0, 0.35, 1.25],
     dart: [0.3, 0, 0.15, 1],
   },
-  // How long he stays after a reaction in the middle of the screen (`BlobMomentProvider`) before he leaves.
-  moment: 500,
   /**
    * Each act: per moving part, keys `[to, ms, curve]` played one after the other from wherever the part is. A hold is
    * a key to the same value. Parts: `armL`/`armR` (radians, about the shoulder; up is + for the left, − for the right),
@@ -1141,7 +1105,7 @@ export const blob = {
       armR: [[0.35, 90, 'out'], [-0.2, 200], [0, 260]],
     },
   },
-  size: { illustration: 168, duo: 150, card: 120, visit: 104, toast: 56 },
+  size: { illustration: 168, duo: 150 },
 } as const;
 
 /** Swiping a dismissible card away (MOTION.md §4): past this share of its width, or flung faster than this (pt/s). */

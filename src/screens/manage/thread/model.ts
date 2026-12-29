@@ -1,6 +1,9 @@
 // Pure pieces of a conversation (docs/tech/ADMIN.md "Conversations"): the `?about=` param, day groups, where an item opens.
 import { fromWallClock, localDate, wallClock } from '../../../../convex/lib/time.ts';
 
+/** We are Felix and Leon to a venue ("Was kostet mitda?" shows the same two). */
+export const TEAM = ['Felix', 'Leon'];
+
 export const ABOUT_KINDS = ['event', 'deal', 'series', 'place', 'request'] as const;
 /** The item a message is about. */
 export type About = { kind: (typeof ABOUT_KINDS)[number]; id: string; title: string };
@@ -54,6 +57,9 @@ export function aboutPath(a: { kind: string; id: string }, side: { admin: boolea
   if (side.admin && a.kind === 'place') return `/manage/admin/place/${a.id}`;
   return side.org ? `/manage/${side.org}/${a.kind}/${a.id}` : null;
 }
+
+/** Links and mail addresses in a plain text, for `split` (every second part is one). The mark that ends a sentence is not part of the link before it. */
+export const URL_RE = /(https?:\/\/[^\s<>"')\]]*[^\s<>"')\].,;:!?]|www\.[^\s<>"')\]]*[^\s<>"')\].,;:!?]|[\w.+-]+@[\w-]+\.[\w.-]*[\w-])/g;
 
 const RUN_GAP = 5 * 60_000; // a pause longer than this starts a new run, with its own time
 

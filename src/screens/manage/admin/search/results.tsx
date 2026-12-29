@@ -5,19 +5,20 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { FLAG_KEYS, specOf } from '@convex/lib/flags';
 import { matches, MIN_QUERY } from '@convex/lib/search';
-import { Section } from '@/components/form';
+import { Section, ThumbIcon } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { space, type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 
-import { ListSkeleton, Thumb } from '../../page';
+import { ListSkeleton } from '../../page';
 import { PAGES } from '../pages';
-import { ItemRow, ThumbIcon } from '../panes';
+import { ItemRow } from '../panes';
 import { groupHits, hitBadge, KIND_ICON, type Hit } from './hits';
 
 // What an admin starts from anywhere: a new thing opens its own page.

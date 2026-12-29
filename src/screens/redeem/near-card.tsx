@@ -14,9 +14,12 @@ import { formatDistance } from '@/utils/format';
 import { metersTo, type Site } from '@/utils/near';
 import { useRoute } from '@/utils/place-route';
 
-export type Venue = Site & { name: string; address: string };
+type Venue = Site & { name: string; address: string };
 type Kind = 'locating' | 'ask' | 'denied' | 'coarse' | 'far' | 'near';
 type Row = { key: string; icon: keyof typeof icons; color: ColorValue; title: string; subtitle?: string; trailing?: ReactNode };
+
+/** "Approximate" on Android, "Precise Location" off on an iPhone. */
+export const isCoarse = (perm: Location.LocationPermissionResponse | null | undefined) => perm?.android?.accuracy === 'coarse' || perm?.ios?.accuracy === 'reduced';
 
 /**
  * Where the guest is against the venue while a claim waits (owner, 2026-12-01): the claimed screen asks for the position
@@ -27,8 +30,8 @@ export function useVenueNear(venue: Venue | null) {
   const [perm, request, get] = Location.useForegroundPermissions({ request: true });
   const [fix, setFix] = useState<Location.LocationObject>();
   const granted = !!perm?.granted;
-  // Android's "approximate" is kilometres off: it would say "far" at the bar.
-  const coarse = perm?.android?.accuracy === 'coarse';
+  // An approximate position is kilometres off: it would say "far" at the bar.
+  const coarse = isCoarse(perm);
   // Back from the settings: the answer may have changed there.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && void get());

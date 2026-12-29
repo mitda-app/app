@@ -6,10 +6,11 @@ import { ageAt } from '@convex/lib/age';
 import { useMe } from '@/hooks/use-me';
 import type { Birth } from '@/utils/age';
 import { deviceValue } from '@/utils/device-value';
-import { saveBirth, savedBirth } from '@/utils/guest';
+import { phoneOwner, saveBirth, savedBirth } from '@/utils/guest';
 
 // Every useAge() subscribes to the one device value.
 const device = deviceValue(savedBirth(), (b) => saveBirth(b ?? null));
+export const forgetBirth = () => device.set(undefined);
 // One upload per account and session, however many components use the hook.
 let pushedFor: string | undefined;
 
@@ -26,12 +27,13 @@ export function useAge() {
   // Fixed per mount: an age only changes once a month.
   const [now] = useState(() => Date.now());
 
-  // Answered as a guest, signed in later: the account takes the device's answer.
+  // Answered as a guest, signed in later: the account takes the device's answer. Not what another account left here:
+  // the server locks the age group with the first answer.
   // shortcut: an answer removed on another phone comes back from this one; store a "removed" marker if that matters.
   const userId = me?._id;
   const onAccount = !!account;
   useEffect(() => {
-    if (!userId || onAccount || !onDevice || pushedFor === userId) return;
+    if (!userId || onAccount || !onDevice || pushedFor === userId || (phoneOwner() ?? userId) !== userId) return;
     pushedFor = userId;
     update({ birth: onDevice }).catch(() => {});
   }, [userId, onAccount, onDevice, update]);

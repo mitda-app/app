@@ -1,11 +1,11 @@
 // Shake to shuffle (src/hooks/use-shake.ts): a deliberate shake is a few hard jolts close together. Walking, a bump in
 // the tram or putting the phone down is one jolt at most, and stays far below the force.
 /** Acceleration in g (1 = the phone at rest) a reading must pass to count as a jolt. */
-export const SHAKE_FORCE = 2.2;
+const SHAKE_FORCE = 2.2;
 /** Jolts closer than this are one jolt (the same swing seen by several readings). */
 export const SHAKE_GAP_MS = 120;
 /** This many jolts inside the window are a shake. */
-export const SHAKE_JOLTS = 3;
+const SHAKE_JOLTS = 3;
 export const SHAKE_WINDOW_MS = 1000;
 /** After a shake, the next one counts only after this long: one shake, one shuffle. */
 export const SHAKE_REST_MS = 1500;

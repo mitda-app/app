@@ -1,4 +1,4 @@
-// The cards of the "Pläne" tab: what is next (the hero), a running vote, and the small poster of the rails.
+// The cards of the "Pläne" tab: what is next (the hero) and a running vote.
 import type { FunctionReturnType } from 'convex/server';
 import { Link, useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
@@ -14,27 +14,23 @@ import { Button } from '@/components/button';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { ShareButton } from '@/components/share-button';
-import { stubLine } from '@/components/card-frame';
-import { phaseLabel } from '@/hooks/use-tonight';
 import type { Credit, Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
-import { RailCard } from '@/components/rail-card';
 import { RollingNumber } from '@/components/rolling-number';
 import { StatusLine } from '@/components/status-line';
 import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { useCity } from '@/hooks/use-city';
-import { useNow } from '@/hooks/use-now';
 import { useWayHome } from '@/hooks/use-home';
 import { useShareLink } from '@/hooks/use-share-link';
 import { colors, planCard, space, visitCard } from '@/constants/theme';
 import { t } from '@/i18n';
-import { people } from '@/screens/crew';
 import { optionPath, optionWhere, useVote, VoteOptions } from '@/screens/vote/options';
-import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
+import { openPlaceInMaps } from '@/utils/entry';
 import { formatShort, formatTime } from '@/utils/format';
+import { people } from '@/utils/people';
 
 import { planEntry, type CalendarStop } from './calendar';
 import { EveningRows } from './evening-rows';
@@ -45,8 +41,6 @@ import { missingFor } from '@convex/lib/social';
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
 /** What `Media` needs of an entry, as the queries hand it out. */
 type Picture = { image: string | null; credit?: Credit | null; crop?: Crop | null; noImage: boolean; categories: string[] };
-/** A saved event or place, or something on tonight (a feed row: `runsUntil` set = simply on, `startsAt` is no time to print). */
-export type PosterItem = Picture & { kind: Kind; _id: string; title: string; startsAt: number | null; runsUntil?: number | null; placeName: string | null };
 /**
  * Something that stands: the winner of a fixed plan (an event or a place), or a round you are in. `key` = the plan's
  * token or the round's id; `_id` = the event or place it goes to.
@@ -281,35 +275,5 @@ export function VoteCard({ plan, ready, onFix, onRemove }: { plan: Plan; ready?:
         </Animated.View>
       </View>
     </SwipeAction>
-  );
-}
-
-/** A small poster for a rail: picture, title, one line. iOS: the picture zooms into the detail page, long-press peeks. */
-export function RailPoster({ item, signal }: { item: PosterItem; signal?: string[] }) {
-  const event = item.kind === 'event';
-  const place = event ? item.placeName : item.title;
-  const share = useShareLink();
-  // While it is on (or about to be), the state stands alone: "Läuft gerade · Transit", not "Läuft gerade 23:00".
-  // A moving clock, so "Gleich los" turns into "Läuft gerade" on a rail left on screen.
-  const clock = useNow();
-  const when = item.startsAt != null ? (phaseLabel({ startsAt: item.startsAt, runsUntil: item.runsUntil }, clock) ?? stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil })) : null;
-  return (
-    <RailCard
-      href={event ? eventHref(item._id) : placeHref(item._id)}
-      kind={item.kind}
-      id={item._id}
-      title={item.title}
-      image={item.image}
-      credit={item.credit}
-      crop={item.crop}
-      noImage={item.noImage}
-      categories={item.categories}
-      line={when ? [when, item.placeName].filter(Boolean).join(' · ') : t('kind.place')}
-      signal={signal}
-      actions={[
-        { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/${event ? 'e' : 'p'}/${item._id}`, item.title) },
-        ...(place ? [{ title: t('action.maps'), icon: 'map' as const, onPress: () => void openPlaceInMaps(place, null) }] : []),
-      ]}
-    />
   );
 }

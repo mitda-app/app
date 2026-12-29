@@ -12,10 +12,10 @@ const now = 1000 * DAY;
 
 test('every cron is watched, and nothing else', () => {
   const crons = readFileSync(join(import.meta.dirname, '..', 'crons.ts'), 'utf8');
-  const watched = [...crons.matchAll(/watched\('(?:mutation|action)', '([^']+)'/g)].map((m) => m[1]);
+  const watched = [...crons.matchAll(/^(?:daily|mondays|hourly|every)\('([^']+)'/gm)].map((m) => m[1]);
   assert.deepEqual(watched.sort(), [...JOB_NAMES].sort());
   // The watch itself is the one job that is not wrapped.
-  assert.equal([...crons.matchAll(/^crons\.\w+\(/gm)].length, watched.length + 1);
+  assert.equal([...crons.matchAll(/^crons\.\w+\(/gm)].length, 1);
 });
 
 test('late: its rhythm plus a grace', () => {

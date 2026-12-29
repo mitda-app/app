@@ -30,6 +30,8 @@ export type BinKind<T extends TableNames = TableNames> = {
   check?: (ctx: MutationCtx, doc: Doc<T>) => Promise<void>;
   /** What goes into the bin with it and comes back with it: a Place's events, series and deals. */
   children?: (ctx: MutationCtx, doc: Doc<T>) => Promise<{ kind: BinKindName; doc: Binnable }[]>;
+  /** Runs after it went off (also as a child), with the row as it was: people who planned it hear about it. */
+  binned?: (ctx: MutationCtx, before: Doc<T>) => Promise<void>;
   /** Runs after it is back (re-announce, re-index). */
   restored?: (ctx: MutationCtx, doc: Doc<T>) => Promise<void>;
   /** Deletes it for good with everything that points at it: no row may keep its id. Runs in one mutation per item. */
@@ -60,6 +62,7 @@ const unsaved = (save: Record<string, unknown>) => Object.fromEntries(Object.ent
 async function takeOff(ctx: MutationCtx, kind: BinKindName, doc: Binnable, now: number) {
   const patch = kindOf(kind).out(doc as never) as Record<string, unknown>;
   await ctx.db.patch(doc._id as Id<TableNames>, { ...patch, binnedAt: now } as never);
+  await kindOf(kind).binned?.(ctx, doc as never);
   return saved(doc, patch);
 }
 
@@ -96,12 +99,8 @@ export async function restoreRow(ctx: MutationCtx, who: { user: Doc<'users'>; as
   await audit(ctx, who, `${row.kind}.restore`, { organizerId: row.organizerId, target: row.itemId, detail: row.title });
 }
 
-/** Gone for good: children first, then the thing, then the row. */
+/** Gone for good: the thing, then the row. What went in with it goes with its purge (convex/purge.ts), not by a job each. */
 export async function purgeRow(ctx: MutationCtx, row: Doc<'bin'>) {
-  for (const c of row.children ?? []) {
-    const doc = await itemOf(ctx, c.kind, c.itemId);
-    if (doc) await kindOf(c.kind).purge(ctx, doc as never);
-  }
   const doc = await itemOf(ctx, row.kind, row.itemId);
   if (doc) await kindOf(row.kind).purge(ctx, doc as never);
   await ctx.db.delete(row._id);
@@ -109,5 +108,4 @@ export async function purgeRow(ctx: MutationCtx, row: Doc<'bin'>) {
 
 /** Does its organizer's team bin and restore it too (role manager), or only admins? */
 export const teamKind = (kind: string) => kindOf(kind).team;
-export const titleOf = (kind: string, doc: Binnable) => kindOf(kind).title(doc as never);
 export const organizerOf = async (ctx: QueryCtx, kind: string, doc: Binnable) => kindOf(kind).organizerId(ctx, doc as never);

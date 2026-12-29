@@ -41,7 +41,7 @@
 | `ListRow` | `numberOfLines`, checkbox mode, an expand chevron, a dimmed state, a read/unread weight | `router.push`; save-sheet check rows and `ExpandRow` (dashboard) are still hand-built |
 | `IconButton` | `onLongPress`, hint, accessibility actions, a selected-state transition | `SaveButton` is still its own pressable; the plan "+" snaps |
 | `Button` / `Icon` | A transition when icon or label changes (save, follow) | Snaps |
-| `useRun` | Custom error mapper, intercepting an error before the haptic, error-as-toast mode | `useListRun` (list), `useRowAction` (dashboard, should move to `src/hooks`), `round/action.ts` and `redeem/pick.tsx` keep their own |
+| `useRun` | Custom error mapper, intercepting an error before the haptic, error-as-toast mode | `useRowAction` (dashboard, should move to `src/hooks`), `round/action.ts` and `redeem/pick.tsx` keep their own |
 | `Field` | `ref`, `returnKeyType`, `style` | See vote name field above |
 | `SwitchRow` | `disabled`, badge | — |
 | `Message` | A compact variant for use inside a `Section` | Tall empty states on place and home |

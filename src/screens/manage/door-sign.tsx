@@ -18,6 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, radius, shadow, signPreview, space, touchTarget } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { CONVEX_HTTP } from '@/utils/origins';
 import { printHtml } from '@/utils/print';
 
@@ -61,7 +62,7 @@ async function print(url: string, source: SignSource, bw: boolean) {
 export function ManageSign({ org, placeId }: { org: string; placeId: string }) {
   const router = useRouter();
   // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const sign = useQuery(api.scans.forPlace, { organizerId: org, placeId, now });
   const ensureCode = useMutation(api.scans.ensureCode);
   const { offline, retry } = useOffline(sign === undefined);

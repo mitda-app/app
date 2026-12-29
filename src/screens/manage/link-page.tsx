@@ -6,7 +6,6 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { siteName } from '@convex/lib/socials';
-import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@convex/lib/images';
 import { isUrl, LABEL_MAX, LEADS, LINE_MAX, LINK_KINDS, MAX_LINKS, newLinkId, type Lead, type LinkKind, type PageLink } from '@convex/lib/placePage';
 import { Button } from '@/components/button';
 import { Card, SectionHeader } from '@/components/card';
@@ -27,8 +26,8 @@ import { avatar, categoryColor, categoryColors, colors, onSoft, outlinedField, r
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { LINK_ICONS, linkLabel, PlaceLinkBody, type LinkPlace } from '@/screens/place-link';
-import { errorText } from '@/utils/manage-error';
-import { pickImage } from '@/utils/pick-image';
+import { queryClock } from '@/utils/clock';
+import { pickChecked } from '@/utils/pick-image';
 import { copyLink, publicUrl } from '@/utils/share';
 
 import { AddRow, NotFound, Page, PageSkeleton, SegmentedRow } from './page';
@@ -43,7 +42,7 @@ type Settings = NonNullable<ReturnType<typeof useQuery<typeof api.placePage.forP
 export function ManageLink({ org, placeId }: { org: string; placeId: string }) {
   const router = useRouter();
   // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const page = useQuery(api.placePage.forPlace, { organizerId: org, placeId, now });
   const { offline, retry } = useOffline(page === undefined);
   const title = t('manage.link.row');
@@ -124,7 +123,7 @@ const TOPS = LEADS.map((value) => ({ value, label: t(`manage.link.lead.${value}`
  * One link, new or to change: its kind, its words when the kind has none of ours, where it leads. For one that is on
  * the list already also its place in the order, and the way off the list.
  */
-function LinkSheet({ link, at, of, onApply, onMove, onRemove, onClose }: { link: PageLink | null; at: number; of: number; onApply: (link: PageLink) => void; onMove: (by: -1 | 1) => void; onRemove: () => void; onClose: () => void }) {
+function PageLinkSheet({ link, at, of, onApply, onMove, onRemove, onClose }: { link: PageLink | null; at: number; of: number; onApply: (link: PageLink) => void; onMove: (by: -1 | 1) => void; onRemove: () => void; onClose: () => void }) {
   const [kind, setKind] = useState<LinkKind>(link?.kind ?? 'menu');
   const [label, setLabel] = useState(link?.label ?? '');
   const [url, setUrl] = useState(link?.url ?? '');
@@ -172,8 +171,8 @@ function LinkSheet({ link, at, of, onApply, onMove, onRemove, onClose }: { link:
         </Section>
         {link && of > 1 ? (
           <Section>
-            {at > 0 ? <ListRow icon="chevronDown" title={t('manage.link.sheet.up')} accessory={null} onPress={() => onMove(-1)} /> : null}
-            {at < of - 1 ? <ListRow icon="chevronDown" title={t('manage.link.sheet.down')} accessory={null} onPress={() => onMove(1)} /> : null}
+            {at > 0 ? <ListRow icon="moveUp" title={t('manage.link.sheet.up')} accessory={null} onPress={() => onMove(-1)} /> : null}
+            {at < of - 1 ? <ListRow icon="moveDown" title={t('manage.link.sheet.down')} accessory={null} onPress={() => onMove(1)} /> : null}
           </Section>
         ) : null}
       </Sheet>
@@ -208,10 +207,8 @@ function LinkForm({ org, placeId, page, now }: { org: string; placeId: string; p
 
   const pickLogo = async () => {
     // Picked outside `run`: closing the picker is not a success.
-    const file = await pickImage().catch((e) => void fail(errorText(e)));
+    const file = await pickChecked(fail);
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return fail(t('manage.shell.image.badType'));
-    if (file.size > MAX_IMAGE_BYTES) return fail(t('manage.shell.image.tooBig'));
     setUploading(true);
     await run(async () => setLogo({ id: (await file.upload(await uploadUrl({ organizerId: org }))) as Id<'_storage'>, uri: file.uri }));
     setUploading(false);
@@ -229,7 +226,7 @@ function LinkForm({ org, placeId, page, now }: { org: string; placeId: string; p
   };
 
   // The page as it will be, from what the form holds right now.
-  const preview = { ...page.view, handle: handle || (page.handle ?? ''), preview: false, color: /^#[0-9a-f]{6}$/i.test(color.trim()) ? color.trim() : null, line: line.trim() || null, lead, logo: logoUri, links, bookingUrl: page.bookingUrl, phone: page.phone } as LinkPlace;
+  const preview = { ...page.view, handle: handle || (page.handle ?? ''), preview: false, color: HEX.test(color.trim()) ? color.trim() : null, line: line.trim() || null, lead, logo: logoUri, links, bookingUrl: page.bookingUrl, phone: page.phone } as LinkPlace;
   const handleHint =
     !handle ? t('manage.link.handleEmpty')
     : handle === page.handle ? t('manage.link.handleHint', { link: shown(`/@${handle}`) })
@@ -369,7 +366,7 @@ function LinkForm({ org, placeId, page, now }: { org: string; placeId: string; p
         ) : null}
       </FormScreen>
       {editing ? (
-        <LinkSheet
+        <PageLinkSheet
           key={editing}
           link={links[index] ?? null}
           at={index}

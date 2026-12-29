@@ -4,9 +4,9 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { WebTabs } from '@/components/web-tabs';
 import { icons, tabLabel, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
-import { DESTINATIONS, ThingHost, useWide } from '@/screens/manage/admin/panes';
+import { DESTINATIONS, ThingHost, useDesk } from '@/screens/manage/admin/panes';
 import { AdminSide } from '@/screens/manage/admin/side';
-import { useDigest, useSignals } from '@/screens/manage/admin/signals';
+import { useSignals } from '@/screens/manage/admin/signals';
 import { showThing } from '@/screens/manage/admin/things';
 import { countText } from '@/utils/format';
 
@@ -27,9 +27,10 @@ export default function AdminLayout() {
 
 function Tabs() {
   const brand = useBrand();
-  const waiting = useDigest()?.total ?? 0;
-  const broken = useSignals().problems.length;
-  const wide = useWide();
+  const { digest, problems } = useSignals();
+  const waiting = digest?.total ?? 0;
+  const broken = problems.length;
+  const wide = useDesk();
   if (process.env.EXPO_OS === 'web') {
     return (
       <WebTabs

@@ -6,7 +6,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { lookFor } from './moderation';
 import { worthFor } from './worth';
-import { mailOf } from './lib/address';
+import { normalEmail } from './lib/loginCode';
 import { tasteFor } from './taste';
 
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
@@ -42,8 +42,6 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
     return table ? named(table, key) : GONE;
   };
   const learned = await tasteFor(ctx, userId);
-  const address = (await mailOf(ctx, userId))?.toLowerCase();
-  const mails = address ? await ctx.db.query('mails').withIndex('by_to', (q) => q.eq('to', address)).order('desc').take(500) : [];
   const item = (x: { eventId?: string; placeId?: string }) => (x.eventId ? named('events', x.eventId) : named('places', x.placeId));
   const all = <T>(rows: T[], out: (row: T) => Promise<Record<string, unknown>> | Record<string, unknown>) => Promise.all(rows.map(out));
   const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks' | 'crewAsks' | 'signIns' | 'messages'>(table: T, n: number) =>
@@ -78,6 +76,10 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>, device?: Dev
       by('signIns', 10),
       by('messages', 2000),
     ]);
+
+  // Every address the account proved, as its deletion takes them (users.removeUser).
+  const addresses = new Set([...emails.map((e: { email: string }) => e.email), ...signIns.flatMap((s) => s.email ?? [])].map(normalEmail));
+  const mails = (await Promise.all([...addresses].map((to) => ctx.db.query('mails').withIndex('by_to', (q) => q.eq('to', to)).order('desc').take(500)))).flat();
 
   const data = {
     Hinweis: [

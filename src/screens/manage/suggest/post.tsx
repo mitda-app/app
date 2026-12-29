@@ -36,7 +36,7 @@ const p = (key: string, options?: Record<string, unknown>) => t<string>(`manage.
 
 export type PostEvent = NonNullable<FunctionReturnType<typeof api.posts.forEvent>>;
 type Texts = Partial<Record<Style, PostTexts>>;
-type Known = PostEvent['known'][number];
+type KnownLine = PostEvent['known'][number];
 
 /** The event with what its texts need, for a manager of its venue; null or undefined for everyone else. */
 export function usePostEvent(eventId: string): PostEvent | null | undefined {
@@ -49,7 +49,7 @@ export function usePostEvent(eventId: string): PostEvent | null | undefined {
 const KINDS = POST_KINDS.map((value) => ({ value, label: p(`kind.${value}`) }));
 
 /** Why a text is what it is: the line about the Place behind it, else that it says only what the event does. */
-function whyOf(kind: PostKind, text: string, known: readonly Known[], short: boolean): { text: string; line?: Known } {
+function whyOf(kind: PostKind, text: string, known: readonly KnownLine[], short: boolean): { text: string; line?: KnownLine } {
   if (kind !== 'post') return { text: p(`why.${kind}`) };
   const word = known.find((l) => wordOf(l.key) && text.includes(wordOf(l.key)![1]));
   if (word) return { text: p('why.word', { word: wordOf(word.key)![1] }), line: word };
@@ -130,7 +130,7 @@ export function PostSheet({ event, onClose }: { event: PostEvent; onClose: () =>
   const [priced, setPriced] = useState(false);
   const [draft, setDraft] = useState('');
   const [mine, setMine] = useState<string[]>([]); // which texts are theirs by now
-  const [line, setLine] = useState<Known>();
+  const [line, setLine] = useState<KnownLine>();
   const [story, setStory] = useState(false); // Instagram is here and takes a sticker
 
   const load = (styled: boolean) => writing.run(() => write({ eventId: event.eventId, styled }), (r) => void setTexts(r as Texts));
@@ -197,7 +197,7 @@ export function PostSheet({ event, onClose }: { event: PostEvent; onClose: () =>
           onBack={back}
           onDone={() => {
             back();
-            void load(false); // what they said about themselves changes the texts
+            void load(short || loose); // what they said about themselves changes the texts
           }}
         />
       </RouteSheet>
@@ -242,7 +242,7 @@ export function PostSheet({ event, onClose }: { event: PostEvent; onClose: () =>
     );
   }
 
-  const why: { text: string; line?: Known } = !text
+  const why: { text: string; line?: KnownLine } = !text
     ? { text: writing.error ? ' ' : p('writing') }
     : writing.busy
       ? { text: p('changing') }

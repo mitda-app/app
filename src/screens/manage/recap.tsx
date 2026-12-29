@@ -20,7 +20,7 @@ import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { formatCents, monthNames, weekdayName } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { printHtml } from '@/utils/print';
-import { saveCsv } from '@/utils/save-csv';
+import { saveFile } from '@/utils/save-file';
 
 import { Block } from './page';
 
@@ -76,14 +76,17 @@ export function MonthFile({ org }: { org: string }) {
   if (!months || months.length === 0) return null;
   const month = months.find((m) => m.month === picked) ?? months[0];
   // Asked when the file is wanted, so the page holds no second copy of a month it only lists.
+  const failed = () => {
+    haptic.error();
+    toast.show(t('manage.sign.export.failed'));
+  };
   const make = (hand: (table: ReturnType<typeof exportTable>) => Promise<void>) => async () => {
     try {
       const data = await convex.query(api.recap.exportMonth, { organizerId: org as Id<'organizers'>, month: month.month });
-      if (!data) throw new Error('month');
+      if (!data) return failed();
       await hand(exportTable(data, fileLabels()));
     } catch {
-      haptic.error();
-      toast.show(t('manage.sign.export.failed'));
+      failed();
     }
   };
   const subtitle = t('manage.sign.export.month', { month: monthLabel(month.month), groups: t('manage.sign.export.groups', { count: month.groups }) }) + ` · ${t(`manage.sign.export.${month.final ? 'final' : 'running'}`)}`;
@@ -97,7 +100,7 @@ export function MonthFile({ org }: { org: string }) {
           </Section>
         ) : null}
         <Section>
-          <ListRow icon="file" title={t('manage.sign.export.csv')} subtitle={`${subtitle} · ${t('manage.sign.export.csvHint')}`} onPress={make((table) => saveCsv(t('manage.sign.export.fileName', { month: month.month }), toCsv(table)))} />
+          <ListRow icon="file" title={t('manage.sign.export.csv')} subtitle={`${subtitle} · ${t('manage.sign.export.csvHint')}`} onPress={make((table) => saveFile(t('manage.sign.export.fileName', { month: month.month }), toCsv(table), 'csv'))} />
           {/* The browser's print dialog saves a PDF; a phone's share sheet has no such page. */}
           {process.env.EXPO_OS === 'web' ? <ListRow icon="print" title={t('manage.sign.export.print')} subtitle={subtitle} onPress={make((table) => printHtml(toHtml(table)))} /> : null}
         </Section>

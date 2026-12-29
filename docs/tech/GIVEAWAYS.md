@@ -17,7 +17,7 @@ A Place or organizer gives away a number of things ("10 Tickets") for one event.
 - **Balanced lots.** With equal lots, leftovers only ever fit small entries: with 10 tickets and 80 people, somebody alone won 17 % of the time, a group of five 9 %. `balance` draws a few thousand times in memory and corrects the weight per entry size until every size wins equally often (12.5 % each in that example), with everything still given out. Where a leftover fits no group at all, small entries still win more.
 - **One order for good.** `drawOrder` sorts the entries once with a secure random source; `giveawayDraws` keeps that order and the weights. Nobody can redraw. `fill` walks down it and takes everyone who fits.
 - **Waves.** Winners have a day to say yes, or half the time left until the event if that is less (`confirmBy`). What is not confirmed goes to the next entries in the order that fit. The last call is 4 hours before the start (`LAST_CALL`); then the status is `ended`.
-- `giveaways.tick` runs every minute and does whatever is due (`nextAt`), one giveaway per run.
+- `giveaways.tick` runs every minute and starts a run of `giveaways.step` for each giveaway that is due (`nextAt`), so one that fails holds up no other. One that is still due after 10 minutes is told to the admins.
 
 ## Limits
 

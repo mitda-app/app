@@ -10,7 +10,7 @@ const os = process.env.EXPO_OS;
 const press = { duration: duration.press, easing: ease.out };
 const external = (href: string) => /^[a-z][a-z\d+.-]*:/i.test(href);
 
-export type TouchableProps = Omit<PressableProps, 'style'> & {
+type TouchableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   /** Full-width rows highlight instead of scaling (a scaling row reads as the screen squishing). */
   row?: boolean;

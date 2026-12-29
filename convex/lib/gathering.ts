@@ -1,6 +1,7 @@
 // Einladungen (docs/tech/INVITATIONS.md): what a person starts themselves. Pure rules, shared by server and app.
 import { ConvexError } from 'convex/values';
 
+import { MOVED_MS } from './changes.ts';
 import { isEmail } from './loginCode.ts';
 import { text } from './manage.ts';
 import { checkPublicName } from './names.ts';
@@ -13,7 +14,6 @@ export type GatherCategory = (typeof GATHER_CATEGORIES)[number];
 
 export const ANSWERS = ['yes', 'maybe', 'no'] as const;
 export type Answer = (typeof ANSWERS)[number];
-export const isAnswer = (s: string): s is Answer => (ANSWERS as readonly string[]).includes(s);
 
 /** How many answers one invitation takes: a party, not a festival. */
 export const MAX_REPLIES = 60;
@@ -105,4 +105,4 @@ export function publishAfter(now: Publish | undefined, ask: boolean | undefined,
 
 /** A change the people who said yes or maybe must hear of: the start moved by 30 minutes or more, or the place changed. */
 export const isNews = (before: { startsAt: number; where: string }, after: { startsAt: number; where: string }) =>
-  Math.abs(before.startsAt - after.startsAt) >= 30 * 60_000 || before.where !== after.where;
+  Math.abs(before.startsAt - after.startsAt) >= MOVED_MS || before.where !== after.where;

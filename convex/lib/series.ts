@@ -1,9 +1,6 @@
 // Dates of a repeating event (docs/tech/MANAGE.md). Pure: calendar maths on plain Y-M-D days,
-// a timezone only enters in startMs / localDate.
-import { DAY, fromWallClock, isHHMM, localDate } from './time.ts';
-
-/** The calendar date of `ms` in `tz`, 'YYYY-MM-DD'. */
-export { localDate };
+// a timezone only enters in startMs.
+import { DAY, fromWallClock } from './time.ts';
 
 export type Rule = {
   freq: 'weekly' | 'biweekly' | 'monthly';
@@ -23,8 +20,6 @@ const weekdayOf = (day: number) => ((((day + 3) % 7) + 7) % 7) + 1;
 export function isDate(s: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(toDay(s)) && fromDay(toDay(s)) === s;
 }
-
-export const isTime = isHHMM;
 
 export const addDays = (date: string, n: number) => fromDay(toDay(date) + n);
 

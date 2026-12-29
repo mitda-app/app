@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { IconButton } from '@/components/icon-button';
-import { mapArea, mapCamera, mapCluster, mapPin, mapZoom, space, tabBarInset, touchTarget, useBrand } from '@/constants/theme';
+import { brandPalette } from '@/constants/palette';
+import { mapArea, mapCamera, mapCluster, mapPin, mapZoom, space, tabBarInset, touchTarget } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
 import { t } from '@/i18n';
@@ -35,11 +36,11 @@ async function openCluster(map: MapLibreMap, cluster: number, at: [number, numbe
  */
 export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topInset = 0, me, centre, focus, cover, controls, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
-  const brand = useBrand();
   const ref = useRef<HTMLElement>(null);
   const [map, setMap] = useState<MapLibreMap>();
   const [styled, setStyled] = useState<MapLibreMap>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const brand = brandPalette[scheme]; // the values: a map layer cannot read a CSS variable
   const start = useMapCentre();
   const reduced = useReducedMotion();
   const fine = useFinePointer();

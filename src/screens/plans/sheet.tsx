@@ -158,7 +158,7 @@ export function PlanSheet() {
     clearPlan();
     toast.show(t('plan.cleared'), { undo: () => restorePlan(kept.list, kept.placeIds) });
   };
-  const fine = [firstTime ? null : t(count === 1 ? 'plan.fineOne' : 'plan.fine'), t('plan.fineCrew')].filter(Boolean).join(' ');
+  const fine = firstTime ? undefined : t(count === 1 ? 'plan.fineOne' : 'plan.fine');
   // Each step's blocks in one column of their own, so the swap takes them as one piece and the sheet's spacing stays.
   const column = { gap: space.lg } as const;
   const actions = { gap: space.sm } as const;

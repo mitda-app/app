@@ -146,7 +146,7 @@ Where the build chose inside the spec, or left something out.
 
 ### Rework of 2026-11-30 (owner: "edit everything natively, fewer jumps")
 
-- **Funde:** found events are filled in and approved in place, new events added from the same form (FINDS.md "Filling in and adding by hand").
+- **Funde:** found events are filled in and approved in place, new events added from a short form (FINDS.md "Filling in and adding by hand").
 - **Place editor** (`admin/place.tsx`): the address field suggests addresses and a pick sets the pin; the pin field has "Pin auf die Adresse" (also in the join card); opening hours and picture upload are here now (`admin.updatePlace` takes `hours` and `image`, the venue form's picture group), so the profile gaps are filled without the venue form. "Mehr" has *Neues Event hier* (the venue form with the place picked, `event/new?place=`), the venue's admin page, and *Als Venue bearbeiten*.
 - **Inhalte:** an event row says what the feed lacks (*Ohne Ort*, *Ohne Kategorie*); the row sheet jumps to the place of an event or deal and starts an event at a place.
 - **Templates:** "Was für ein Event?" above the event and series fields, "Vorlage" above the place categories (`src/utils/presets.ts`). A template sets categories (and age, entry, setting, price level, tags where they fit); the chip of the template the categories match shows as picked.

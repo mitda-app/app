@@ -4,9 +4,10 @@ import * as ImagePicker from 'expo-image-picker';
 import type { Id } from '@convex/_generated/dataModel';
 
 // The server's own rules (convex/manage.ts imageDoc checks them again).
-import { IMAGE_TYPES } from '@convex/lib/images';
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@convex/lib/images';
+import { t } from '@/i18n';
 
-export { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@convex/lib/images';
+import { errorText } from './manage-error';
 
 /** Convex answers an upload with `{ storageId }`. */
 function storageId(status: number, body: string) {
@@ -29,7 +30,7 @@ async function uploadUri(url: string, uri: string, type: string) {
  * browser's file dialog; null when cancelled.
  * `uri` shows it at once, `upload` POSTs it to a URL from `api.manage.generateImageUploadUrl`.
  */
-export async function pickImage() {
+async function pickImage() {
   if (process.env.EXPO_OS === 'web') {
     const file = await new Promise<globalThis.File | undefined>((resolve) => {
       const input = document.createElement('input');
@@ -68,6 +69,16 @@ export async function pickImage() {
     height: asset.height,
     upload: (url: string) => uploadUri(url, asset.uri, type),
   };
+}
+
+/** One picture the server will take: its type and size are checked here. Null when cancelled or refused; `fail` (a form's own) has then said why. */
+export async function pickChecked(fail: (message: string) => void) {
+  const file = await pickImage().catch((e) => fail(errorText(e)));
+  if (!file) return null;
+  const bad = !IMAGE_TYPES.includes(file.type) ? 'badType' : file.size > MAX_IMAGE_BYTES ? 'tooBig' : null;
+  if (!bad) return file;
+  fail(t(`manage.shell.image.${bad}`));
+  return null;
 }
 
 /**

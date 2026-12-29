@@ -1,7 +1,7 @@
 // Search everywhere (docs/tech/ADMIN.md "Shape"): the hits of `adminSearch.find`, grouped by kind, and where each one leads.
 // Pure, so `node --test` runs it (hits.test.ts).
 
-export const KINDS = ['page', 'action', 'venue', 'place', 'event', 'deal', 'user', 'source', 'flag'] as const;
+const KINDS = ['page', 'action', 'venue', 'place', 'event', 'deal', 'user', 'source', 'flag'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Hit = { kind: Kind; id: string; title: string; subtitle: string | null; organizerId: string | null; status: string | null; /** Its photo; undefined from a backend that does not send it yet. */ image?: string | null; categories?: string[]; /** A page's or action's own icon and address (`local`). */ icon?: string; path?: string };
 

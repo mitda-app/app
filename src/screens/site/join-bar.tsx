@@ -1,5 +1,6 @@
-// The site's sticky action (the start page before launch, /for-places) (docs/tech/SITE.md): once the hero's waitlist is scrolled away, a pill
-// at the bottom of the window takes the visitor to the closing one. Gone again while either form is in view. Web only.
+// The site's sticky action (docs/tech/SITE.md): on the start page before launch, the /for-… pages, the hub pages and a list's
+// page. Once the hero's action is scrolled away, a pill at the bottom of the window takes the visitor to the closing one.
+// Gone again while either is in view. Web only.
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -8,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { brandBodyBold, brandSurface, radius, shadow, site, siteMotion as sm, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { Css } from './motion';
+import { calm, Css } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
 // Hidden: past its inline transform, and its children too. Unseen in place it swallowed the clicks of what stands under it.
@@ -25,7 +26,7 @@ export function jumpTo(id: string) {
   if (!web) return;
   const form = document.getElementById(id);
   // A form taller than the window starts at its top; centred, its question would be out of sight.
-  form?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: form.offsetHeight > innerHeight ? 'start' : 'center' });
+  form?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: form.offsetHeight > innerHeight ? 'start' : 'center' });
   form?.querySelector<HTMLElement>('input,button,[tabindex="0"]')?.focus({ preventScroll: true });
 }
 

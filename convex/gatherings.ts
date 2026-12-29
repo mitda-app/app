@@ -310,7 +310,7 @@ export const update = mutation({
     else if (publish === 'asked') await lookSoon(ctx, g._id);
     if (!isNews({ startsAt: g.startsAt, where: whereBefore }, { startsAt: times.startsAt, where: whereNow })) return;
     const city = await ctx.db.get(g.cityId);
-    await pushTo(ctx, await coming(ctx, g), 'gathering.changed', { title: args.title ?? g.title, at: times.startsAt, tz: city?.timezone ?? CITY_TZ, place: (await whereLabel(ctx, where)) || undefined }, `/g/${token}`);
+    await pushTo(ctx, await coming(ctx, g), 'gathering.changed', { title: args.title ?? g.title, at: times.startsAt, now: Date.now(), tz: city?.timezone ?? CITY_TZ, place: (await whereLabel(ctx, where)) || undefined }, `/g/${token}`);
   },
 });
 
@@ -319,7 +319,8 @@ async function callOff(ctx: MutationCtx, g: Gathering, byHost: boolean) {
   // The address has no use any more.
   await forget(ctx, g._id);
   await ctx.db.patch(g._id, { status: 'cancelled', ...(g.where.kind === 'home' && { where: { kind: 'home' as const } }) });
-  await pushTo(ctx, await coming(ctx, g), 'gathering.cancelled', { title: g.title, name: byHost ? g.hostName : undefined }, `/g/${g.shareToken}`);
+  const city = await ctx.db.get(g.cityId);
+  await pushTo(ctx, await coming(ctx, g), 'gathering.cancelled', { title: g.title, name: byHost ? g.hostName : undefined, at: g.startsAt, now: Date.now(), tz: city?.timezone ?? CITY_TZ }, `/g/${g.shareToken}`);
 }
 
 /** "Absagen": the page stays and says so, nobody can answer any more, and everyone signed in who said yes or maybe hears it. */
@@ -370,11 +371,11 @@ export const open = query({
     if (!city) return [];
     const found = await ctx.db
       .query('gatherings')
-      .withIndex('by_publish', (q) => q.eq('publish', 'public').gte('startsAt', from).lt('startsAt', to))
+      .withIndex('by_city_publish', (q) => q.eq('cityId', city._id).eq('publish', 'public').gte('startsAt', from).lt('startsAt', to))
       .take(60);
     return Promise.all(
       found
-        .filter((g) => g.cityId === city._id && g.status === 'open')
+        .filter((g) => g.status === 'open')
         .slice(0, 20)
         .map(async (g) => ({
           token: g.shareToken,

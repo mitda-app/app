@@ -19,7 +19,7 @@ export type HeimwegAttributes = { title: string /* event or place name */; home:
 export type Saved = { id: string; attrs: HeimwegAttributes; state: HeimwegState; target?: string };
 
 /** iOS ends a Live Activity after 8 h: a surface starts only when the departure is closer than that. */
-export const LIVE_AHEAD_MS = 8 * HOUR;
+const LIVE_AHEAD_MS = 8 * HOUR;
 /** Worth starting now: the departure is ahead, and near enough. */
 export const startable = (s: HeimwegState, now: number) => s.departs >= now && s.departs - now <= LIVE_AHEAD_MS;
 

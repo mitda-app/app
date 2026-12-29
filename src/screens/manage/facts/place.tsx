@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { PLACE_FACTS, type FactInfo, type PlaceCard, type PlaceFact } from '@convex/lib/facts';
+import { PLACE_FACTS, ruleFor, type FactInfo, type PlaceCard, type PlaceFact } from '@convex/lib/facts';
 import type { Hours } from '@convex/lib/hours';
 import { Card } from '@/components/card';
 import { ChoiceChips, Section } from '@/components/form';
@@ -18,23 +18,23 @@ import { PLACE_PRESETS } from '@/utils/presets';
 
 import { AddressField } from '../address-field';
 import { PinField } from '../admin/pin';
+import { options, SETTINGS } from '../choices';
 import { useHours } from '../hours';
 import { SegmentedRow, Thumb } from '../page';
-import { options, SETTINGS } from '../place';
 import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
-import { fact, FactCells, HeadSkeleton, type Calm, type ControlProps, type Spec } from './kit';
+import { fact, FactCells, HeadSkeleton, missingOf, type Calm, type ControlProps, type Spec } from './kit';
 import { host, PLACE_KEYS } from './model';
 
-/** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
-export type PlaceTileState = { card: PlaceCard | null | undefined; dirty: boolean; missing: string[] };
+/** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. */
+type PlaceTileState = { card: PlaceCard | null | undefined; missing: string[] };
 
 export type Args = Omit<FunctionArgs<typeof api.facts.patchPlace>, 'placeId'>;
 type Props<D> = ControlProps<PlaceCard, D>;
 const one = <D,>(spec: Parameters<typeof fact<PlaceCard, Args, D>>[0] & { fact: PlaceFact }) => fact<PlaceCard, Args, D>(spec);
 
-// A place: its kind first, then what goes on there (the place forms' order).
+// A place: its kind first, then what goes on there.
 const KINDS = [...VENUE_KINDS, ...CATEGORIES.filter((c) => !VENUE_KINDS.includes(c))];
 const priceLevel = (level: number) => '€'.repeat(level) || t('manage.facts.value.noPrice');
 const venue = (card: PlaceCard) => card.side === 'venue';
@@ -64,7 +64,7 @@ function TagsControl({ card, draft, set }: Props<string[]>) {
 }
 
 type HoursDraft = { hours: Hours | null; bad: boolean };
-/** The place form's hours editor. It holds its own state, so it hands its value up as it changes. */
+/** The hours editor (../hours). It holds its own state, so it hands its value up as it changes. */
 function HoursControl({ draft, set }: Props<HoursDraft>) {
   const [start] = useState(draft.hours);
   const edit = useHours(start);
@@ -232,11 +232,11 @@ export const SPECS = PLACE_FACTS.map((name) => FACTS.find((f) => f.fact === name
 
 /**
  * Every fact of a place as cells; a tap opens that fact's editor (`factHref('place', placeId, fact)`). Self-loading
- * (`facts.place`). `onState`: the card and its missing facts, for the caller's actions.
+ * (`facts.place`).
  */
-export function PlaceFacts({ placeId, onState, calm }: { placeId: string; onState?: (state: PlaceTileState) => void; calm?: Calm }): ReactNode {
+export function PlaceFacts({ placeId, calm }: { placeId: string; calm?: Calm }): ReactNode {
   const card = useQuery(api.facts.place, { placeId });
-  return <FactCells kind="place" id={placeId} card={card} specs={SPECS} onState={onState} calm={calm} />;
+  return <FactCells kind="place" id={placeId} card={card} specs={SPECS} calm={calm} />;
 }
 
 /** The body of /fact for a place: one fact's editor over the live card, saved on its own (`facts.patchPlace`). */
@@ -249,35 +249,69 @@ export function PlaceFactEditor({ placeId, fact: name }: { placeId: string; fact
 // --- A place a source found and nobody took in yet ("Neuer Place" in the Eingang, docs/tech/FINDS.md) ---
 
 type Found = FunctionReturnType<typeof api.finds.queue>[number];
-// What a source can say of a place: the facts its card shows and an admin may correct before taking it in.
-const SPOT_FACTS = ['name', 'address', 'pin', 'categories', 'hours', 'website', 'phone'] as const;
+// What a source and the place's website can say of it: the facts its card shows and an admin may correct before taking it in.
+const SPOT_FACTS = ['name', 'address', 'pin', 'categories', 'tags', 'hours', 'age', 'description', 'website', 'booking', 'phone', 'awareness', 'setting', 'priceLevel'] as const;
 const SPOT_SPECS = SPECS.filter((s) => (SPOT_FACTS as readonly string[]).includes(s.fact));
 
 /**
  * The found place as a place's card, so its cells and editors are the place's own: the source's values with the
- * admin's corrections over them (`finds.fixSpot`). The source's are guesses until someone looked.
+ * admin's corrections over them (`finds.fixSpot`), and what its website adds (`site`, read before anyone decides). All
+ * but the corrections are guesses until someone looked.
  */
-export function spotCard(r: Found): PlaceCard | null {
+function spotCard(r: Found): PlaceCard | null {
   const s = r.spot;
   if (!s) return null;
   const x = r.fix ?? {};
-  const card = {
-    ...{ _id: r._id, side: 'admin', organizerId: null, organizerName: null, status: 'hidden' },
+  const w: NonNullable<Found['site']> = r.site ?? {};
+  const rule = ruleFor(s.category);
+  const card: Omit<PlaceCard, 'facts'> = {
+    _id: r._id as string as Id<'places'>, // the find stands in for the place it may become
+    side: 'admin',
+    organizerId: null,
+    organizerName: null,
+    status: 'hidden',
     name: x.name ?? s.name,
-    address: x.address ?? s.address ?? '',
+    address: x.address ?? s.address ?? w.address ?? '',
     lat: x.lat ?? s.lat,
     lng: x.lng ?? s.lng,
-    categories: x.categories ?? (s.category ? [s.category] : []),
-    hours: x.hours !== undefined ? x.hours : s.week ? { week: s.week } : null,
+    categories: x.categories ?? w.categories ?? (s.category ? [s.category] : []),
+    hours: x.hours !== undefined ? x.hours : s.week ? { week: s.week } : (w.hours ?? null),
     website: x.website !== undefined ? x.website : (s.website ?? null),
-    phone: x.phone !== undefined ? x.phone : (s.phone ?? null),
-    ...{ tags: [], setting: 'indoor', priceLevel: 2, ageMin: null, ageMax: null, description: null, bookingUrl: null, canBook: true, awareness: [], awarenessPending: [], awarenessNote: null },
-    ...{ image: r.picture, pendingChange: null, reviewNote: null, gaps: [], verifiedAt: 0 },
+    phone: x.phone !== undefined ? x.phone : (s.phone ?? w.phone ?? null),
+    tags: x.tags ?? w.tags ?? [],
+    setting: x.setting ?? w.setting ?? rule.setting,
+    priceLevel: x.priceLevel ?? w.priceLevel ?? s.priceLevel ?? rule.priceLevel,
+    ageMin: x.ageMin !== undefined ? x.ageMin : (w.ageMin ?? null),
+    ageMax: x.ageMax !== undefined ? x.ageMax : (w.ageMax ?? null),
+    description: (x.description ?? w.description) || null,
+    bookingUrl: x.bookingUrl !== undefined ? x.bookingUrl : (w.bookingUrl ?? null),
+    awareness: x.awareness ?? w.awareness ?? [],
+    canBook: true,
+    awarenessPending: [],
+    awarenessNote: null,
+    image: r.picture,
+    imageUrl: null,
+    imageId: null,
+    imageHidden: false,
+    imageCrop: null,
+    imagePreview: null,
+    pendingChange: null,
+    reviewNote: null,
+    gaps: [],
+    verifiedAt: 0,
   };
-  const has: Record<(typeof SPOT_FACTS)[number], boolean> = { name: true, address: !!card.address, pin: true, categories: card.categories.length > 0, hours: !!card.hours, website: !!card.website, phone: !!card.phone };
-  const fact = (f: (typeof SPOT_FACTS)[number]): FactInfo =>
-    (f === 'pin' ? 'lat' : f) in x ? { state: 'ok', origin: 'admin' } : has[f] ? { state: 'guess', origin: 'source' } : f === 'website' || f === 'phone' ? { state: 'ok' } : { state: 'missing' };
-  return { ...card, facts: Object.fromEntries(SPOT_FACTS.map((f) => [f, fact(f)])) } as unknown as PlaceCard;
+  const has: Record<(typeof SPOT_FACTS)[number], boolean> = { name: true, address: !!card.address, pin: true, categories: card.categories.length > 0, hours: !!card.hours, website: !!card.website, phone: !!card.phone, tags: card.tags.length > 0, age: card.ageMin !== null || card.ageMax !== null, description: !!card.description, booking: !!card.bookingUrl, awareness: card.awareness.length > 0, setting: true, priceLevel: true };
+  const KEY: Partial<Record<(typeof SPOT_FACTS)[number], string>> = { pin: 'lat', age: 'ageMin', booking: 'bookingUrl' };
+  const NEEDED: readonly string[] = ['address', 'categories', 'hours']; // as `foundComplete`; the rest may be empty
+  const fact = (f: (typeof SPOT_FACTS)[number]): FactInfo => {
+    const key = KEY[f] ?? f;
+    if (key in x || (f === 'age' && 'ageMax' in x)) return { state: 'ok', origin: 'admin' };
+    if (!has[f]) return { state: NEEDED.includes(f) ? 'missing' : 'ok' };
+    if (key in w || (f === 'age' && 'ageMax' in w)) return { state: 'guess', origin: 'ai' };
+    return { state: 'guess', origin: f === 'setting' || (f === 'priceLevel' && !s.priceLevel) ? 'default' : 'source' };
+  };
+  // What a source cannot say is no gap of the find.
+  return { ...card, facts: { ...(Object.fromEntries(PLACE_FACTS.map((f) => [f, { state: 'ok' }])) as PlaceCard['facts']), ...Object.fromEntries(SPOT_FACTS.map((f) => [f, fact(f)])) } };
 }
 
 /** The found place's facts as cells; a tap opens that fact's editor (`factHref('spot', findId, fact)`). */
@@ -291,11 +325,14 @@ export function SpotFactEditor({ findId, fact: name }: { findId: string; fact: s
   const fix = useMutation(api.finds.fixSpot);
   const row = queue?.find((r) => r._id === findId);
   const card = queue === undefined ? undefined : row ? spotCard(row) : null;
-  const agreed = (c: PlaceCard, f: string | undefined): Args =>
-    ({ name: { name: c.name }, address: { address: c.address }, pin: { lat: c.lat, lng: c.lng }, categories: { categories: c.categories }, hours: { hours: c.hours }, website: { website: c.website }, phone: { phone: c.phone } })[f ?? ''] ?? {};
+  // The shown value as the editor would save it.
+  const agreed = (c: PlaceCard, f: string | undefined): Args => {
+    const edit = SPOT_SPECS.find((s) => s.fact === f)?.edit;
+    return edit ? edit.args(edit.initial(c), c) : {};
+  };
   const patch = async (sent: Args) => {
-    const { name: n, address, lat, lng, categories, hours, website, phone } = { ...sent, ...(card && agreed(card, sent.confirm?.[0])) };
-    await fix({ findId: findId as Id<'finds'>, name: n, address, lat, lng, categories, hours, website, phone });
+    const { expect: _, confirm, image: __, ...facts } = sent;
+    await fix({ findId: findId as Id<'finds'>, ...facts, ...(card && (agreed(card, confirm?.[0]) as typeof facts)) });
     return {};
   };
   return <FactEditor card={card} specs={SPOT_SPECS} name={name} patch={patch} />;
@@ -309,10 +346,9 @@ export function SpotFactEditor({ findId, fact: name }: { findId: string; fact: s
 export function PlaceTile({ placeId, kind, note, top, calm, children }: { placeId: string; kind?: string; note?: Note | null; /** Before its facts: what a yes would change. */ top?: ReactNode; /** Something else is wrong with it: no "Alles da." over its facts. */ calm?: Calm; children?: ReactNode | ((state: PlaceTileState) => ReactNode) }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.place, { placeId });
-  const [state, setState] = useState<PlaceTileState>({ card: undefined, dirty: false, missing: [] });
-  const facts = <PlaceFacts placeId={placeId} onState={setState} calm={calm ?? !!note} />;
+  const facts = <PlaceFacts placeId={placeId} calm={calm ?? !!note} />;
   // Plain actions wait for the card; a function is told there is none.
-  const actions = typeof children === 'function' ? children({ ...state, card }) : card ? children : null;
+  const actions = typeof children === 'function' ? children({ card, missing: missingOf(card, SPECS) }) : card ? children : null;
   if (!card) {
     return (
       <Card>

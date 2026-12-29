@@ -15,6 +15,7 @@ import { Chip } from '@/components/chip';
 import { IconButton } from '@/components/icon-button';
 import { Appear, slide, Swap } from '@/components/motion';
 import { OnSoft, ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { Touchable } from '@/components/touchable';
 import { categoryColors, colors, control, lightColors, manageLayout, radius, space, touchTarget, unfitOpacity, useBrand } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
@@ -24,7 +25,7 @@ import { t } from '@/i18n';
 import { countText, formatDay, formatDayDate, formatDayMonth, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
-import { Actions, ListSkeleton, Stub, Thumb } from '../../page';
+import { Actions, ListSkeleton, Stub } from '../../page';
 import { useRowAction } from '../actions';
 import { dots, PageLine, StaggerRow } from '../panes';
 import { atDay, dayIndex, density, weekStart } from './week';
@@ -33,7 +34,7 @@ type Data = FunctionReturnType<typeof api.program.week>;
 type Day = Data['days'][number];
 type Summary = Day['events'][number];
 /** The filters of the page, as far as a week's card can answer them. */
-export type WeekFilter = { review: boolean; noImage: boolean; status?: string; organizerId?: string };
+type WeekFilter = { review: boolean; noImage: boolean; status?: string; organizerId?: string };
 
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.program.${key}`, options);
 // Events in a column of the calendar before "+ n weitere".

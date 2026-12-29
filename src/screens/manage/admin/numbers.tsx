@@ -1,29 +1,31 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { DAY } from '@convex/lib/time';
+import { DAY, HOUR } from '@convex/lib/time';
 import { cardSurface } from '@/components/card';
 import { Chip } from '@/components/chip';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { RollingNumber } from '@/components/rolling-number';
 import { ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { Touchable } from '@/components/touchable';
 import { categoryColors, colors, manageLayout, radius, space, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { formatDay, formatDayMonth } from '@/utils/format';
 
 import { Block, Columns, ListSkeleton, PageSkeleton } from '../page';
 import { MailNumbers } from './mail-numbers';
-import { AdminScreen, Thumb, ThumbIcon, useWide } from './panes';
+import { AdminScreen, useDesk } from './panes';
 
 type Overview = FunctionReturnType<typeof api.adminContent.overview>;
 type Pulse = FunctionReturnType<typeof api.pulse.adminStats>;
@@ -239,7 +241,7 @@ type Tile = { icon: keyof typeof icons; value: number; label: string; before?: n
 
 /** The four numbers that matter on one surface, each with its mark and what it was the span before. */
 function Headline({ tiles }: { tiles: readonly Tile[] }) {
-  const wide = useWide();
+  const wide = useDesk();
   return (
     <View style={[cardSurface, { flexDirection: 'row', flexWrap: 'wrap' }]}>
       {tiles.map((x) => (
@@ -276,18 +278,13 @@ export function AdminNumbers() {
   const router = useRouter();
   // The people numbers move with the clock ("online" is the last 15 minutes of it), so theirs ticks; the last answer
   // stays up while the next one loads.
-  const [clock, setClock] = useState(() => queryClock());
+  const clock = queryClock(useNow());
   const [view, setView] = useState<(typeof VIEWS)[number]>('people');
-  useEffect(() => {
-    const id = setInterval(() => setClock(queryClock()), 60_000);
-    return () => clearInterval(id);
-  }, []);
-  const fresh = useQuery(api.pulse.adminStats, { now: clock });
-  // The same rounded clock: they move on with it, and the last answer stays up while the next one loads.
-  const overview = useKept(useQuery(api.adminContent.overview, { now: clock }));
-  const stats = useKept(useQuery(api.redemptions.adminStats, { now: clock }));
-  const [pulse, setPulse] = useState(fresh);
-  if (fresh && fresh !== pulse) setPulse(fresh);
+  const pulse = useKept(useQuery(api.pulse.adminStats, { now: clock }));
+  // One view's own numbers each: asked while it is open, and what it had stays for the way back.
+  const overview = useKept(useQuery(api.adminContent.overview, view === 'programme' ? { now: queryClock(clock, HOUR) } : 'skip'));
+  const stats = useKept(useQuery(api.redemptions.adminStats, view === 'deals' ? { now: clock } : 'skip'));
+  const waits = view === 'programme' ? !overview : view !== 'deals' && view !== 'mails' && !pulse;
   // Before the first install is counted every people number is 0: one line says so, and the charts of nothing stay away.
   const empty = pulse?.installs === 0 || !pulse?.days.length;
   const today = pulse?.days.at(-1);
@@ -310,11 +307,11 @@ export function AdminNumbers() {
           <Chip key={v} label={t(`manage.more.numbers.view.${v}`)} selected={v === view} onPress={() => setView(v)} />
         ))}
       </View>
-      {!overview || !pulse ? (
+      {waits ? (
         <PageSkeleton />
       ) : (
         <Swap id={view} style={{ gap: pageContent.gap }}>
-          {view === 'people' ? (
+          {view === 'people' && pulse ? (
             <>
               <Block title={t('manage.more.numbers.people')} hint={empty ? t('manage.admin.pulse.empty') : pulse.truncated ? t('manage.admin.pulse.truncated') : undefined}>
                 <Headline tiles={tiles} />
@@ -337,7 +334,7 @@ export function AdminNumbers() {
             </>
           ) : view === 'mails' ? (
             <MailNumbers now={clock} />
-          ) : view === 'plans' ? (
+          ) : view === 'plans' && pulse ? (
             // Counted on their own, so they show before the first install is: which way plans go out, and what the page does with them.
             <Columns
               left={
@@ -368,7 +365,7 @@ export function AdminNumbers() {
                 </Block>
               }
             />
-          ) : view === 'programme' ? (
+          ) : view === 'programme' && overview ? (
             <>
               {overview.coverage.map((city) => (
                 <Block key={city.cityId} title={overview.coverage.length > 1 ? `${t('manage.more.numbers.programme')}: ${city.cityName}` : t('manage.more.numbers.programme')} hint={thinLine(city.days)}>
@@ -410,7 +407,7 @@ export function AdminNumbers() {
                 </Section>
               ) : null}
             </Block>
-          ) : (
+          ) : pulse ? (
             <Columns
               left={
                 <>
@@ -489,7 +486,7 @@ export function AdminNumbers() {
                 )
               }
             />
-          )}
+          ) : null}
         </Swap>
       )}
     </AdminScreen>

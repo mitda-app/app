@@ -1,9 +1,12 @@
 // Pure input checks for the venue dashboard (convex/manage.ts). Limits: docs/tech/MANAGE.md.
 import { ConvexError } from 'convex/values';
 
+import type { Doc } from '../_generated/dataModel';
+
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
-import { badAlcoholWords } from './alcohol.ts';
+import { badAlcoholWords, guessAgeMin } from './alcohol.ts';
 import { checkDescription } from './description.ts';
+import { validHours } from './hours.ts';
 import type { Slot } from './program.ts';
 import { DAY, endOf, isHHMM } from './time.ts';
 
@@ -125,6 +128,9 @@ export type EventInput = {
 };
 
 export const MAX_SLOTS = 150;
+export const MAX_TIERS = 6;
+/** The highest "so often per guest" of a deal. */
+export const MAX_PER_GUEST = 50;
 
 /**
  * The programme, sorted by start; undefined for none. An act starts while the event runs (`endOf`: no end = EVENT_MS),
@@ -160,6 +166,30 @@ export function placeAges(p: { ageMin?: number; ageMax?: number }, sent: { ageMi
   if (sent.ageMin === undefined && sent.ageMax === undefined) return {};
   const end = (x: number | null | undefined, stored: number | undefined) => (x === undefined ? stored : (x ?? undefined));
   return checkAges(end(sent.ageMin, p.ageMin), end(sent.ageMax, p.ageMax));
+}
+
+type PlaceEdits = Partial<Pick<Doc<'places'>, 'categories' | 'setting' | 'priceLevel' | 'tags'>> & {
+  bookingUrl?: string | null; // null removes; both are for "Reservieren" on a deal (lib/deals.ts publicDeal)
+  phone?: string | null;
+  ageMin?: number | null; // the age lock; null clears that end
+  ageMax?: number | null;
+  hours?: NonNullable<Doc<'places'>['hours']> | null;
+};
+
+/** The place fields an admin's and a venue's save treat alike (`adminPatchPlace`, `venuePatchPlace`), checked; only what was sent. */
+export function placeEdits(p: { ageMin?: number; ageMax?: number }, a: PlaceEdits) {
+  if (a.hours && !validHours(a.hours)) throw new ConvexError('bad hours');
+  return {
+    ...(a.categories && { categories: labels(a.categories, 10, 'bad categories') }),
+    ...(a.setting && { setting: a.setting }),
+    ...(a.priceLevel !== undefined && { priceLevel: checkPriceLevel(a.priceLevel) }),
+    ...(a.tags && { tags: labels(a.tags, 20, 'bad tags') }),
+    ...(a.bookingUrl !== undefined && { bookingUrl: checkUrl(a.bookingUrl ?? undefined) }),
+    ...(a.phone !== undefined && { phone: checkPhone(a.phone ?? undefined) }),
+    ...placeAges(p, a),
+    // Edited hours are a person's own: the mark of where they were imported from (`source`) goes.
+    ...(a.hours !== undefined && { hours: a.hours ? { week: a.hours.week, ...(a.hours.unset?.length && { unset: a.hours.unset }), ...(a.hours.eventsOnly && { eventsOnly: true as const }), ...(a.hours.exceptions?.length && { exceptions: a.hours.exceptions }) } : undefined }),
+  };
 }
 
 /** Checked event fields. Optional keys are always present (undefined = unset), so a patch clears them; `description` only when sent. */
@@ -220,6 +250,7 @@ export type DealInput = {
   rules?: DealRule[];
   finePrint?: string;
   ageMin?: number; // 16 or 18; unset = no alcohol (docs/tech/AGE.md)
+  ageSure?: boolean; // the venue was asked and says `ageMin` is right although the text sounds stronger; not stored
   titleAlcoholFree?: string;
   tiers: { minGroupSize: number; perk: string; perkAlcoholFree?: string; condition?: string; price?: number; regularPrice?: number }[];
 };
@@ -238,7 +269,7 @@ export function checkDeal(d: DealInput) {
   const date = (n: number | undefined) => n === undefined || Number.isSafeInteger(n);
   if (!date(d.validFromDate) || !date(d.validToDate)) throw new ConvexError('bad dates');
   if (d.validFromDate !== undefined && d.validToDate !== undefined && d.validToDate < d.validFromDate) throw new ConvexError('bad dates');
-  if (d.perGuest && !(limitCount(d.perGuest.count) && d.perGuest.count <= 50)) throw new ConvexError('bad limit');
+  if (d.perGuest && !(limitCount(d.perGuest.count) && d.perGuest.count <= MAX_PER_GUEST)) throw new ConvexError('bad limit');
   if (d.cap && !limitCount(d.cap.count)) throw new ConvexError('bad limit');
   const rules = DEAL_RULES.filter((r) => d.rules?.includes(r));
   const finePrint = d.finePrint?.trim() || undefined;
@@ -247,7 +278,9 @@ export function checkDeal(d: DealInput) {
   const titleAlcoholFree = d.titleAlcoholFree?.trim() ? text(d.titleAlcoholFree, 2, 80, 'bad alcohol-free') : undefined;
   if (titleAlcoholFree && d.ageMin === undefined) throw new ConvexError('bad alcohol-free');
   if (d.ageMin !== undefined && badAlcoholWords([d.title, description, ...d.tiers.map((t) => t.perk)].join(' | '))) throw new ConvexError('bad alcohol words');
-  if (d.tiers.length < 1 || d.tiers.length > 6) throw new ConvexError('bad tiers');
+  // Shots in the text of a deal "without alcohol": the venue has to say that it is right (the keywords also hit "nur kurze Zeit").
+  if (!d.ageSure && (d.ageMin ?? 0) < (guessAgeMin([d.title, description, ...d.tiers.map((t) => t.perk)].join(' ')) ?? 0)) throw new ConvexError('alcohol unclear');
+  if (d.tiers.length < 1 || d.tiers.length > MAX_TIERS) throw new ConvexError('bad tiers');
   const tiers = d.tiers
     .map((t) => {
       if (!Number.isInteger(t.minGroupSize) || t.minGroupSize < 2 || t.minGroupSize > 50) throw new ConvexError('bad tiers');

@@ -5,6 +5,8 @@ export const de = {
   delete: 'Löschen',
   ask: '„%{title}“ löschen?',
   body: 'Es liegt 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen.',
+  // Events and series that are out: added to `body` (docs/tech/BIN.md "Who hears of it").
+  tells: { event: 'Steht es noch an, bekommt eine Absage, wer es mit Konto eingeplant oder gemerkt hat.', series: 'Alle kommenden Termine gehen mit. Wer einen davon mit Konto eingeplant oder gemerkt hat, bekommt eine Absage.' },
   done: 'Im Papierkorb. 30 Tage wiederherstellbar.',
   restore: 'Wiederherstellen',
   restored: 'Wiederhergestellt.',
@@ -45,7 +47,7 @@ export const de = {
     other: { one: '1 weiteres', other: '%{count} weitere' },
   },
   place: {
-    body: 'Seine Events, Serien und Deals gehen mit. Alles liegt 30 Tage im Papierkorb und kommt zusammen zurück.',
+    body: 'Seine Events, Serien und Deals gehen mit. Alles liegt 30 Tage im Papierkorb und kommt zusammen zurück. Wer ein kommendes Event mit Konto eingeplant oder gemerkt hat, bekommt eine Absage.',
     among: 'Darunter %{list}.',
     and: ' und ',
     events: { one: '1 kommendes Event', other: '%{count} kommende Events' },
@@ -61,6 +63,7 @@ export const en: typeof de = {
   delete: 'Delete',
   ask: 'Delete “%{title}”?',
   body: 'It stays in the bin for 30 days. Until then you can restore it.',
+  tells: { event: 'If it is still ahead, whoever planned or saved it with an account is told that it’s off.', series: 'All coming dates go with it. Whoever planned or saved one with an account is told that it’s off.' },
   done: 'In the bin. Restorable for 30 days.',
   restore: 'Restore',
   restored: 'Restored.',
@@ -101,7 +104,7 @@ export const en: typeof de = {
     other: { one: '1 more', other: '%{count} more' },
   },
   place: {
-    body: 'Its events, series and deals go with it. Everything stays in the bin for 30 days and comes back together.',
+    body: 'Its events, series and deals go with it. Everything stays in the bin for 30 days and comes back together. Whoever planned or saved a coming event with an account is told that it’s off.',
     among: 'Among them %{list}.',
     and: ' and ',
     events: { one: '1 upcoming event', other: '%{count} upcoming events' },

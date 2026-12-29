@@ -26,6 +26,7 @@ const write = (key: string, value: unknown) => {
 
 export const keptPlans = (now = Date.now()) => parsePlans(read(PLANS), now);
 export const keepPlans = (plans: Parameters<typeof fixedOf>[0], rounds: Parameters<typeof fixedOf>[1]) => write(PLANS, { at: Date.now(), items: fixedOf(plans, rounds, Date.now()) });
+export const forgetPlans = () => write(PLANS, null);
 
 export const keptDeal = (now = Date.now()) => parseDeal(read(DEAL), now);
 /** The server's answer for one redemption: kept while it runs, forgotten once it is over or gone. */

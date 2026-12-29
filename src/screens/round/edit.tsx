@@ -45,7 +45,7 @@ const titles: Record<What, [string, string?]> = {
  */
 export function RoundEditSheet() {
   const { id, what: raw } = useLocalSearchParams<{ id?: string; what?: string }>();
-  const what: What = raw && raw in titles ? (raw as What) : 'say';
+  const what: What = raw && Object.hasOwn(titles, raw) ? (raw as What) : 'say';
   const close = useGoBack();
   const round = useQuery(api.rounds.get, id ? roundArgs(id) : 'skip');
   // No bars to pre-drink in for a round of under-18s (the server offers and takes none either).

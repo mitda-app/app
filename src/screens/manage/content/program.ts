@@ -16,7 +16,7 @@ export function addDays(day: number, days: number): number {
   return d.getTime();
 }
 
-export type TierProblem = 'duplicate' | 'perk' | 'price';
+type TierProblem = 'duplicate' | 'perk' | 'price';
 /**
  * What is wrong with each tier, in the order given (same rules as convex/lib/manage.ts checkDeal):
  * a group size used twice, a perk shorter than 2 characters, a regular price that isn't above the price.

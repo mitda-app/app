@@ -12,10 +12,8 @@ const PATHS = ['/v/*', '/a/*', '/e/*', '/p/*', '/auth/*', '/invite/*', '/l/*', '
 const dir = join(process.argv[2] ?? 'public', '.well-known');
 mkdirSync(dir, { recursive: true });
 
-if (APPLE_TEAM_ID) {
-  const details = [{ appIDs: [`${APPLE_TEAM_ID}.${ID}`], components: PATHS.map((p) => ({ '/': p })) }];
-  writeFileSync(join(dir, 'apple-app-site-association'), JSON.stringify({ applinks: { details } }, null, 2));
-} else console.warn('APPLE_TEAM_ID not set: skipped apple-app-site-association');
+const details = [{ appIDs: [`${APPLE_TEAM_ID}.${ID}`], components: PATHS.map((p) => ({ '/': p })) }];
+writeFileSync(join(dir, 'apple-app-site-association'), JSON.stringify({ applinks: { details } }, null, 2));
 
 if (ANDROID_CERT_SHA256) {
   // One or more fingerprints, comma-separated (Play's app signing key; add the build service's key for builds installed outside Play).

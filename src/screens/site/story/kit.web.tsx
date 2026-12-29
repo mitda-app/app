@@ -8,11 +8,11 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSPropert
 import { siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { Css } from '../motion';
+import { calm, Css } from '../motion';
 import { Band, Faq, Pitch, SiteNav } from '../shell';
 import { Product, vars } from './art';
 import { STORY_CSS } from './css';
-import { calm, follow, scrollerOf } from './scroll';
+import { follow, scrollerOf } from './scroll';
 
 export const uri = (file: number) => Asset.fromModule(file).uri;
 const FRIENDS = [
@@ -26,7 +26,6 @@ const [W, H] = siteStory.faces;
 export const Friend = ({ n, className, i }: { n: 0 | 1 | 2 | 3; className?: string; i?: number }) => (
   <img src={uri(FRIENDS[n])} width={W} height={H} alt="" className={className} style={i === undefined ? undefined : vars({ '--i': i })} />
 );
-export const SOFA = uri(require('@/assets/images/illustrations/lips-sofa.png'));
 /** An app screenshot as a CSS background. */
 export const shot = (file: number, rest: string) => ({ background: `url(${uri(file)}) ${rest}` });
 export const MAP = require('@/assets/images/site-hero-map.jpg');
@@ -200,7 +199,7 @@ export function Go({ href, className = 'btn', label, current, style, children }:
   const open = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
-    router.push(href as Href);
+    if (!current) router.push(href as Href);
   };
   return (
     <a href={href} className={className || undefined} aria-label={label} aria-current={current ? 'page' : undefined} style={style} onClick={open}>

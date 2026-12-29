@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { askable, asks, dedupe, duringEvent, revierOf, sure, wasThere, wasAway, isYesterday, jobNight, nightBounds, pick, planGoers, pushes, stronger, wasNear, wentAlong, HINTS, MAX_CARDS } from './visits.ts';
+import { askable, asks, dedupe, nearWindow, revierOf, sure, wasThere, wasAway, isYesterday, jobNight, nightBounds, pick, planGoers, pushes, stronger, wasNear, wentAlong, HINTS, MAX_CARDS } from './visits.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -102,11 +102,11 @@ test('near: at the place while the event runs', () => {
   const site = { lat: 50.8323, lng: 12.9253 };
   const there = { lat: 50.8331, lng: 12.9253 }; // ~90 m north
   const away = { lat: 50.8423, lng: 12.9253 }; // ~1.1 km
-  assert.equal(duringEvent(event, event.startsAt - 31 * 60_000), false);
-  assert.equal(duringEvent(event, event.startsAt - 29 * 60_000), true);
-  assert.equal(duringEvent(event, event.startsAt + 2 * HOUR), true); // no end: 2 h (EVENT_MS)
-  assert.equal(duringEvent(event, event.startsAt + 2 * HOUR + 1), false);
-  assert.equal(duringEvent({ ...event, endsAt: event.startsAt + 2 * HOUR }, event.startsAt + 3 * HOUR), false);
+  assert.equal(nearWindow(event, event.startsAt - 31 * 60_000), false);
+  assert.equal(nearWindow(event, event.startsAt - 29 * 60_000), true);
+  assert.equal(nearWindow(event, event.startsAt + 2 * HOUR), true); // no end: 2 h (EVENT_MS)
+  assert.equal(nearWindow(event, event.startsAt + 2 * HOUR + 1), false);
+  assert.equal(nearWindow({ ...event, endsAt: event.startsAt + 2 * HOUR }, event.startsAt + 3 * HOUR), false);
   assert.equal(wasNear(event, site, there, event.startsAt + HOUR), true);
   assert.equal(wasNear(event, site, away, event.startsAt + HOUR), false);
   assert.equal(wasNear(event, { ...site, radiusM: 1000 }, away, event.startsAt + HOUR), true); // a big site reaches further

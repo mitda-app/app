@@ -22,6 +22,7 @@ export const READS: Partial<Record<Task, readonly Topic[]>> = {
   detail: ['detail', 'categories'],
   site: ['site'],
   draft: ['draft', PROFILE],
+  note: ['draft', 'site'], // it writes descriptions and sets facts; what it did is no topic of its own
   post: ['post', PROFILE],
   translate: ['translate'],
   repair: ['repair'],
@@ -175,7 +176,7 @@ export function memoryFor(at: Scope, rules: readonly Told[], seen: readonly Seen
 
 /** The tasks that say what an event is called. A title corrected at one of them is told to both. */
 export const TITLED: readonly string[] = ['listing', 'detail'] satisfies Task[];
-const wordsOf = (s: string): string[] => fold(s).match(/[\p{L}\p{N}]+/gu) ?? [];
+export const wordsOf = (s: string): string[] => fold(s).match(/[\p{L}\p{N}]+/gu) ?? [];
 /** Words that were only taken out of two titles or more ("Baumesse Chemnitz" → "Baumesse"): what a title may lose from now on (lib/subtitle.ts `saidParts`). */
 export function cutsOf(rows: readonly { fields: readonly Fix[] }[]): string[] {
   const titles = new Map(rows.flatMap((r) => r.fields).filter((f) => f.field === 'title' && f.now && f.now !== f.was).map((f) => [f.was, f.now]));

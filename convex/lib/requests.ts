@@ -1,5 +1,6 @@
 // Join requests (docs/tech/MANAGE.md "Public join form"). Pure, so node:test loads it.
 import { fold } from './search.ts';
+import { HOUR } from './time.ts';
 
 type Listed = { _id: string; cityId: string; name: string; address: string; status: string };
 
@@ -13,7 +14,7 @@ export function sameName<P extends Listed>(places: P[], cityId: string, name: st
 }
 
 /** How long after sending the lead flow on /for-places may still add a name, a phone number and a note (`requests.more`). */
-export const FOLLOW_UP_MS = 60 * 60 * 1000;
+export const FOLLOW_UP_MS = HOUR;
 
 /** Whether `requests.more` may still add to this request: it waits, it is this address's, and it was just sent. */
 export function followUpOpen(row: { status: string; email?: string; _creationTime: number } | null, email: string, now: number) {

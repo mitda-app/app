@@ -6,8 +6,9 @@ import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { reviewBadge, Section, SwitchRow } from '@/components/form';
+import { reviewBadge, Section, SwitchRow, ThumbIcon } from '@/components/form';
 import { openLink, sourceText } from '@/components/link-card';
+import { Thumb } from '@/components/thumb';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -18,7 +19,7 @@ import { DangerButton, NotFound } from '../page';
 import { ReasonSheet, useRowAction } from './actions';
 import { DealFacts, seriesCells } from './inbox/cards';
 import { Cells } from './inbox/kit';
-import { Dock, ListSkeleton, PaneHead, Thumb, ThumbIcon, type PaneProps } from './panes';
+import { Dock, ListSkeleton, PaneHead, type PaneProps } from './panes';
 
 const x = (key: string) => t(`manage.thing.${key}`);
 const HIDE_REASONS = (['wrongInfo', 'outdated', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
@@ -76,6 +77,7 @@ function Doing({ kind, id, title, organizerId, waits, done }: { kind: 'deal' | '
           title={t('manage.admin.hideTitle', { name: title })}
           presets={HIDE_REASONS}
           action={t('manage.admin.hide')}
+          hint={[t('manage.admin.reasonHint'), kind === 'series' && t('bin.tells.series')].filter(Boolean).join(' ')}
           onClose={() => setAsking(false)}
           onSubmit={(reason) => {
             setAsking(false);

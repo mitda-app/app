@@ -6,7 +6,8 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { HOME_SEATS, MAX_REPLIES } from '@convex/lib/gathering';
 import { isEmail } from '@convex/lib/loginCode';
-import { DAY, HOUR } from '@convex/lib/time';
+import { atOn } from '@convex/lib/plan';
+import { HOUR, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { Swap } from '@/components/motion';
@@ -66,6 +67,7 @@ export function GatherPublishSheet() {
   const title = typed.title ?? g.title;
   const about = typed.about ?? g.note ?? '';
   const endsAt = typed.endsAt ?? g.endsAt ?? g.startsAt + 3 * HOUR;
+  const end = wallClock(endsAt, g.tz);
   const district = typed.district ?? sent?.district ?? '';
   const most = home ? HOME_SEATS : MAX_REPLIES;
   const seats = Math.min(most, typed.seats ?? sent?.maxGuests ?? 10);
@@ -105,11 +107,12 @@ export function GatherPublishSheet() {
           <DateTimeField
             mode="time"
             label={a('listing.end')}
-            value={endsAt}
+            // The field speaks device time, the invitation city time (as in ../plans/day-and-time.tsx).
+            value={new Date(g.startsAt).setHours(end.h, end.min, 0, 0)}
             // The end is a time of day: on the start's day, or the day after when it is past midnight.
             onChange={(ms) => {
-              const end = new Date(g.startsAt).setHours(new Date(ms).getHours(), new Date(ms).getMinutes(), 0, 0);
-              set({ endsAt: end > g.startsAt ? end : end + DAY });
+              const on = (day: number) => atOn(g.startsAt, g.tz, day, new Date(ms).getHours(), new Date(ms).getMinutes());
+              set({ endsAt: on(0) > g.startsAt ? on(0) : on(1) });
             }}
           />
           {home ? <Field label={a('listing.district')} value={district} onChangeText={(v) => set({ district: v })} placeholder={a('listing.districtPlaceholder')} autoCapitalize="words" maxLength={40} /> : null}

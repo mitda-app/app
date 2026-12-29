@@ -22,11 +22,12 @@ import { useRowAction } from './actions';
 import { InboxCard, type CardKeys } from './inbox/cards';
 import { ASKS, clearStamp, heldNow, inView, setJoined, useDecide, useDecisions, useHeld, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
 import { bulkable, isTopic, keyAction, nextKey, step, swipeOf, topicOf, TOPICS, typing, VIEW_LANES, viewLane, type InboxView, type Topic } from './inbox/logic';
+import { PlaceNotes } from './inbox/notes';
 import { itemPage } from './inbox/pages';
 import { aboutOf, entryItem, rowLines, swipeLabel, TickRow } from './inbox/row';
 import { Progress, Stamp } from './inbox/stamp';
 import { ItemList } from './list';
-import { AdminScreen, Dock, LIST_STEP, ListSkeleton, StaggerRow, useWide } from './panes';
+import { AdminScreen, Dock, LIST_STEP, ListSkeleton, StaggerRow, useDesk } from './panes';
 import { remember } from './thing';
 
 const web = process.env.EXPO_OS === 'web';
@@ -64,7 +65,7 @@ function AllDone({ play }: { play: boolean }) {
  */
 export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: string }) {
   const router = useRouter();
-  const wide = useWide();
+  const wide = useDesk();
   const run = useRowAction();
   const decisions = useDecisions();
   const settle = useDecide();
@@ -106,7 +107,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
   // Entries another admin has open are skipped when moving on; the open one always counts.
   const held = heldNow(claims, clock);
   const free = visible.filter((e) => !held.has(e.key) || e.key === picked).map((e) => e.key);
-  const brandMoment = clear && lane === 'all' && !venue && !text;
+  const brandMoment = clear && lane === 'all' && !venue;
   const selected = wide && visible.some((e) => e.key === picked) ? picked : undefined;
   const open = visible.find((e) => e.key === selected);
   // The way back from a relation says the entry's name.
@@ -240,7 +241,6 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
     </>
   );
 
-
   return (
     <AdminScreen
       title={t('manage.inbox.title')}
@@ -282,6 +282,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
           />
         </Appear>
       ) : null}
+      <PlaceNotes />
       {help && wide ? <KeyHelp /> : null}
       <Swap id={!counts ? 'loading' : ticked && many.length > 0 ? 'many' : brandMoment ? 'done' : 'rows'} style={{ gap: space.xl }}>
         {!counts ? (
@@ -290,15 +291,18 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
           tickRows
         ) : brandMoment ? (
           <>
-            <AllDone play={hadWork} />
-            {visible.length > 0 ? (
+            {/* A search takes their place; the list with its field stays the same one, or the typed text would go. */}
+            {text ? null : <AllDone play={hadWork} />}
+            {visible.length > 0 || text ? (
               <>
-                <View style={{ gap: space.xxs }}>
-                  <SectionHeader title={t('manage.inbox.leftToLook')} />
-                  <ThemedText variant="subhead" tone="secondaryLabel">
-                    {t('manage.inbox.leftToLookHint')}
-                  </ThemedText>
-                </View>
+                {text ? null : (
+                  <View style={{ gap: space.xxs }}>
+                    <SectionHeader title={t('manage.inbox.leftToLook')} />
+                    <ThemedText variant="subhead" tone="secondaryLabel">
+                      {t('manage.inbox.leftToLookHint')}
+                    </ThemedText>
+                  </View>
+                )}
                 {list}
               </>
             ) : null}

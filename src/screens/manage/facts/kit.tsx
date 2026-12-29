@@ -3,7 +3,7 @@
 // show; a tap opens the fact's editor on its own surface (./editor, the route /fact). The draft, the save with
 // `expect`, the undo and "inzwischen geändert" are here, once.
 import { router, type Href } from 'expo-router';
-import { memo, useContext, useEffect, useEffectEvent, useState, type ComponentType } from 'react';
+import { memo, useContext, useState, type ComponentType } from 'react';
 import { View } from 'react-native';
 
 import { expectOf, type FactInfo, type Side } from '@convex/lib/facts';
@@ -78,6 +78,8 @@ const f = (key: string) => t(`manage.facts.${key}`);
 export const label = (name: string) => f(`label.${name}`);
 const e = (key: string, options?: Record<string, unknown>) => t(`manage.facts.edit.${key}`, options);
 export const OK: FactInfo = { state: 'ok' };
+/** The labels of what a card lacks, for the decisions of its tile; none while it loads. */
+export const missingOf = <C extends CardBase>(card: C | null | undefined, specs: readonly Spec<C, any>[]) => (card ? missingFacts(specs.map((s) => s.fact), card.facts).map(label) : []);
 /** Whose value it is when not this side's own; for a missing one, why. A venue reads "Vorschlag" where we say which machine it was. */
 export const originOf = (card: CardBase, info: FactInfo) =>
   card.side === 'venue' && (info.origin === 'ai' || info.why === 'aiNone')
@@ -187,8 +189,28 @@ const Cell = memo(function Cell({ href, ...cell }: CellProps) {
 });
 
 const FACT_ICON: Record<string, keyof typeof icons> = {
-  ...{ name: 'store', title: 'edit', address: 'home', pin: 'place', place: 'place', categories: 'deal', tags: 'check', hours: 'time', startsAt: 'calendar', endsAt: 'time' },
-  ...{ picture: 'image', description: 'terms', website: 'language', booking: 'calendar', phone: 'call', awareness: 'shield', setting: 'skyPartly', priceLevel: 'costs', price: 'tickets', age: 'idCard', ticketUrl: 'link', program: 'list' },
+  name: 'store',
+  title: 'edit',
+  address: 'home',
+  pin: 'place',
+  place: 'place',
+  categories: 'deal',
+  tags: 'check',
+  hours: 'time',
+  startsAt: 'calendar',
+  endsAt: 'time',
+  picture: 'image',
+  description: 'terms',
+  website: 'language',
+  booking: 'calendar',
+  phone: 'call',
+  awareness: 'shield',
+  setting: 'skyPartly',
+  priceLevel: 'costs',
+  price: 'tickets',
+  age: 'idCard',
+  ticketUrl: 'link',
+  program: 'list',
 };
 // What a value alone does not say ("Vorhanden", "50.8300, 12.9200"): its row names it.
 const NAMED = new Set(['name', 'title', 'endsAt', 'pin', 'tags', 'picture', 'priceLevel', 'awareness', 'booking', 'ticketUrl', 'program']);
@@ -290,7 +312,6 @@ function FactRows<C extends CardBase>({ card, specs, hrefOf, calm, title }: { ca
  * Every fact of `specs` as a cell, in that order, never one left out. The cells only show: a tap on one this side may
  * edit opens its editor on its own surface (`factHref`), nothing is ever appended here. `card`: the live card;
  * undefined shows the skeleton, null a quiet "gone". `link`: a cell whose tap goes somewhere else (the programme).
- * `onState`: the card and the labels of the missing facts, for the caller's decision buttons (`dirty` is always false).
  * In the admin's panel they are rows (`FactRows`): `calm` leaves out its "Alles da." where something else is wrong,
  * `title` names the rows.
  */
@@ -300,7 +321,6 @@ export function FactCells<C extends CardBase>({
   card,
   specs,
   link,
-  onState,
   calm,
   title,
 }: {
@@ -310,16 +330,10 @@ export function FactCells<C extends CardBase>({
   // `any`: the cells never patch.
   specs: readonly Spec<C, any>[];
   link?: (fact: string, card: C) => Href | undefined;
-  onState?: (state: { card: C | null | undefined; dirty: boolean; missing: string[] }) => void;
   calm?: Calm;
   title?: string;
 }) {
   const inPane = !!useContext(InPane);
-  const missing = card ? missingFacts(specs.map((s) => s.fact), card.facts).map(label) : [];
-  const report = useEffectEvent(() => onState?.({ card, dirty: false, missing }));
-  const missingKey = missing.join('|');
-  useEffect(() => report(), [card, missingKey]);
-
   if (card === undefined) return <CellsSkeleton />;
   if (card === null) return <Message icon="eyeOff" title={t('manage.facts.gone')} />;
 

@@ -23,38 +23,37 @@ export type FeedRange = 'tonight' | 'tomorrow' | 'weekend' | 'week' | `day${2 | 
 export const nightOffset = (range: FeedRange) =>
   range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : range.startsWith('day') ? Number(range.slice(3)) : null;
 
-const fmtCache = new Map<string, Intl.DateTimeFormat>();
-function fmt(tz: string) {
-  let f = fmtCache.get(tz);
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      weekday: 'short',
-    });
-    fmtCache.set(tz, f);
+const QUARTER = 15 * MIN;
+const OFFSETS_MAX = 5000; // per zone: 52 days of quarter hours
+const zones = new Map<string, { format: Intl.DateTimeFormat; offsets: Map<number, number> }>();
+
+/**
+ * What `tz` is ahead of UTC at `ms`. Intl costs about 20 µs a call and lists ask thousands of times, so it is asked once per quarter hour.
+ * shortcut: an offset that changes inside a quarter hour is seen up to 15 minutes late (today's zones all change on one); key by the minute if one ever does not.
+ */
+function offsetAt(ms: number, tz: string) {
+  let zone = zones.get(tz);
+  if (!zone) {
+    const format = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    zones.set(tz, (zone = { format, offsets: new Map() }));
   }
-  return f;
+  const at = Math.floor(ms / QUARTER) * QUARTER;
+  let offset = zone.offsets.get(at);
+  if (offset === undefined) {
+    const p = Object.fromEntries(zone.format.formatToParts(at).map((x) => [x.type, +x.value]));
+    offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - at;
+    if (zone.offsets.size >= OFFSETS_MAX) zone.offsets.clear();
+    zone.offsets.set(at, offset);
+  }
+  return offset;
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Wall-clock parts of `ms` in `tz`. weekday: 1 = Mon … 7 = Sun. */
 export function wallClock(ms: number, tz: string) {
-  const p = Object.fromEntries(fmt(tz).formatToParts(ms).map((x) => [x.type, x.value]));
-  return {
-    y: +p.year,
-    m: +p.month,
-    d: +p.day,
-    h: +p.hour,
-    min: +p.minute,
-    weekday: WEEKDAYS.indexOf(p.weekday) + 1,
-  };
+  const t = new Date(ms + offsetAt(ms, tz));
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), min: t.getUTCMinutes(), weekday: t.getUTCDay() || 7 };
 }
 
 /** UTC ms for a wall-clock time in `tz`. Day overflow (d = 32) is normalised. */
@@ -134,6 +133,16 @@ export function feedWindow(range: FeedRange, now: number, tz: string): [number, 
   const start = fromWallClock(w.y, w.m, w.d + toFriday, 17, tz);
   const end = fromWallClock(w.y, w.m, w.d + toFriday + 3, 6, tz);
   return [Math.max(now, start), end];
+}
+
+const NIGHTS = ['tonight', 'tomorrow', 'day2', 'day3', 'day4', 'day5', 'day6'] as const;
+/** The day strip's entry for the night `at` belongs to, seen from `now`; null when it is over or past the strip. */
+export const rangeOf = (at: number, now: number, tz: string) => NIGHTS.find((r) => nightOf(nightDay(nightOffset(r)!, now, tz), tz) === nightOf(at, tz)) ?? null;
+/** What was picked at `then`, seen from `now`: the same date under its new name, or tonight once it is over. */
+export function sameDay<R extends Exclude<FeedRange, 'week'>>(range: R, then: number, now: number, tz: string) {
+  const n = nightOffset(range);
+  if (n === null) return feedWindow(range, then, tz)[1] > now ? range : 'tonight';
+  return rangeOf(nightDay(n, then, tz), now, tz) ?? 'tonight';
 }
 
 /** Noon of the calendar day on which the night `offset` nights after "tonight" starts: for its weekday and date label. */

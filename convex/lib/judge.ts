@@ -3,6 +3,7 @@
 // an answer counts. Asking and storing is convex/judge.ts; scripts/judge-check.mjs scores it on real cases.
 import { EVENT_CATEGORIES } from './categories.ts';
 import { euroText } from './euro.ts';
+import { wordsOf } from './memory.ts';
 import { CATEGORY_MEANINGS } from './reader.ts';
 import { fold } from './search.ts';
 import { CITY_TZ, deTime, hhmm, localDate, wallClock } from './time.ts';
@@ -114,11 +115,11 @@ export const GATE_SCHEMA = listOf('events', {
   ...{ category: one(EVENT_CATEGORIES), second: one(['none', ...EVENT_CATEGORIES]), split: { type: 'boolean' }, splitWhy: text, rule: text },
 });
 
-const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const day = (ms: number, noTime?: boolean) => `${DAYS[wallClock(ms, CITY_TZ).weekday - 1]} ${localDate(ms, CITY_TZ)}${noTime ? '' : ` ${deTime(ms, CITY_TZ)}`}`;
-const price = (x: { isFree?: boolean; priceMin?: number; priceMax?: number }) => (x.isFree ? 'free' : x.priceMin === undefined ? undefined : [...new Set([x.priceMin, x.priceMax ?? x.priceMin])].map(euroText).join(' – '));
+export const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+export const day = (ms: number, noTime?: boolean) => `${DAYS[wallClock(ms, CITY_TZ).weekday - 1]} ${localDate(ms, CITY_TZ)}${noTime ? '' : ` ${deTime(ms, CITY_TZ)}`}`;
+export const price = (x: { isFree?: boolean; priceMin?: number; priceMax?: number }) => (x.isFree ? 'free' : x.priceMin === undefined ? undefined : [...new Set([x.priceMin, x.priceMax ?? x.priceMin])].map(euroText).join(' – '));
 const MANY = 8; // dates of one event spelled out; the rest is a number
-const cut = (s: string | undefined, n: number) => s?.slice(0, n) || undefined;
+export const cut = (s: string | undefined, n: number) => s?.slice(0, n) || undefined;
 
 // One JSON object a line: whatever a page says stays inside its string.
 const lines = (rows: readonly object[]) => rows.map((r, i) => JSON.stringify({ n: i + 1, ...r })).join('\n');
@@ -189,7 +190,6 @@ export type FoundPlace = { name: string; kind?: string; address?: string; websit
 export const placesInput = (places: readonly FoundPlace[], decided: Decided) =>
   `DECIDED: ${JSON.stringify(decided)}\n\nPLACES:\n${lines(places.map((p) => ({ name: cut(p.name, 100), kind: p.kind, address: cut(p.address, 120), website: cut(p.website, 80), rating: p.rating, ratings: p.ratings })))}`;
 
-const wordsOf = (s: string): string[] => fold(s).match(/[\p{L}\p{N}]+/gu) ?? [];
 /** The shorter name the model gave, when it only left words out of the source's; else undefined, and the name stays as it is. */
 export function shorter(whole: string, said: unknown) {
   const name = typeof said === 'string' ? said.replace(/\s+/g, ' ').replace(/^[\s\-–—|/·,]+|[\s\-–—|/·,]+$/g, '') : '';

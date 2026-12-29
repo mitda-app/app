@@ -403,7 +403,7 @@ export const lock = mutation({
 
     const told = new Set([plan.creatorId, ...votes.map((vote) => vote.userId)].filter((id): id is Id<'users'> => id !== undefined && id !== userId));
     // A place that won is the title itself: just the time then. An account no push reaches (a web voter) gets the result by mail.
-    await pushTo(ctx, [...told], 'plan.fixed', { title: winner.title, place: winner.placeName ?? undefined, at: winner.startsAt, tz: city?.timezone ?? CITY_TZ }, `/v/${token}`);
+    await pushTo(ctx, [...told], 'plan.fixed', { title: winner.title, place: winner.placeName ?? undefined, at: winner.startsAt, now: Date.now(), tz: city?.timezone ?? CITY_TZ }, `/v/${token}`);
   },
 });
 

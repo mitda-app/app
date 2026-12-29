@@ -162,7 +162,8 @@ export const get = query({
       .withIndex('by_token', (q) => q.eq('shareToken', token))
       .unique();
     if (!list) return null;
-    const [owner, get] = [await ctx.db.get(list.ownerId), cached(ctx)];
+    const owner = await ctx.db.get(list.ownerId);
+    const get = cached(ctx);
     const rows = await Promise.all(
       list.items.map(async (item) => {
         const r = await publishedItem(ctx, item);

@@ -28,7 +28,7 @@ import { CITY_TZ, fromWallClock, localDate, wallClock } from './lib/time';
 const today = () => localDate(Date.now(), CITY_TZ);
 const SHARDS = 4; // rows a day's count of one task and model is spread over: reads side by side would else wait for one row
 
-async function settingsOf(ctx: QueryCtx): Promise<Settings> {
+export async function settingsOf(ctx: QueryCtx): Promise<Settings> {
   const row = await ctx.db.query('aiSettings').first();
   return withOptIn(row ? { on: row.on, cap: row.cap, off: row.off, optIn: row.optIn } : DEFAULTS);
 }
@@ -124,6 +124,22 @@ export async function ask<T = unknown>(ctx: ActionCtx, task: Task, system: strin
 export function nextDay() {
   const w = wallClock(Date.now(), CITY_TZ);
   return fromWallClock(w.y, w.m, w.d + 1, 0, CITY_TZ, 5 + Math.floor(Math.random() * 55));
+}
+
+/**
+ * For a text nobody waits for (`translate` in descriptions, drop and announcements): the answer, or null. No key (dev,
+ * self-hosted without the model): nothing, the original shows. The cap or a switch: `again` sets the same job for
+ * `nextDay()`. Else: logged, the next save tries again.
+ */
+export async function askLater(what: string, again: () => Promise<unknown>, asked: Promise<unknown>) {
+  try {
+    return await asked;
+  } catch (e) {
+    if (isLater(e)) throw e; // its batch is on the way (batch.ts)
+    if (isPaused(e)) await again();
+    else if ((e as Error).message !== 'no key') console.warn(`${what} failed`, (e as Error).message);
+    return null;
+  }
 }
 
 // --- The rules ---

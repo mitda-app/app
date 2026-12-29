@@ -1,11 +1,10 @@
 import type { Href } from 'expo-router';
-import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { isOverEvent } from '@convex/lib/plan';
 import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
-import { useToast } from '@/components/toast';
+import { useErrorToast } from '@/components/toast';
 import { space } from '@/constants/theme';
 import type { MyGiveaway } from '@/hooks/use-giveaway';
 import { useShareLink } from '@/hooks/use-share-link';
@@ -31,13 +30,10 @@ export const asksMe = (x: MyGiveaway, now: number) => standing(x.entry.outcome, 
 export function GiveawayPlanCard({ item, now }: { item: MyGiveaway; now: number }) {
   const { entry } = item;
   const state = standing(entry.outcome, item, now);
-  const toast = useToast();
   const shareLink = useShareLink();
   const on = useFlag('giveaways');
   const { leave, busy, error } = useGiveawayActions();
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
   const open = state === 'in' && !!openGiveaway(item, now);
   const share = () => void shareLink(entryPath(entry.token), t('giveaway.shareTitle', { title: item.event.title }));
   return (

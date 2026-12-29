@@ -40,7 +40,7 @@ import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
 import { openNearby, openRoute, openTransitRoute } from '@/utils/share';
-const label = (s: Spot) => (s.area ? `${s.name}, ${s.area}` : s.name);
+const spotLabel = (s: Spot) => (s.area ? `${s.name}, ${s.area}` : s.name);
 /** Street and number, or the stop without its leading town ("Wurzen, Bahnhof" → "Bahnhof"); a town stays itself. */
 const short = (s: Spot) => {
   const [head, ...rest] = s.name.split(/,\s*/);
@@ -109,7 +109,7 @@ function HomeStopSheet() {
     }
     const at = { lat: position.coords.latitude, lng: position.coords.longitude };
     const spot = await here({ at, guestToken: guestToken() }).catch(() => null);
-    pick({ name: spot ? label(spot) : t('home.myLocation'), short: spot ? short(spot) : undefined, ...at });
+    pick({ name: spot ? spotLabel(spot) : t('home.myLocation'), short: spot ? short(spot) : undefined, ...at });
     setLocating(false);
   };
 
@@ -164,7 +164,7 @@ function HomeStopSheet() {
           ) : (
             <Section tiles>
               {shown.map((s) => (
-                <ListRow key={`${s.name}|${s.area}|${s.lat}`} icon={spotIcon[s.kind]} title={s.name} subtitle={s.area || undefined} onPress={() => pick({ name: label(s), short: short(s), lat: s.lat, lng: s.lng, ...(s.kind === 'stop' && { stop: true }) })} />
+                <ListRow key={`${s.name}|${s.area}|${s.lat}`} icon={spotIcon[s.kind]} title={s.name} subtitle={s.area || undefined} onPress={() => pick({ name: spotLabel(s), short: short(s), lat: s.lat, lng: s.lng, ...(s.kind === 'stop' && { stop: true }) })} />
               ))}
             </Section>
           )}
@@ -199,13 +199,13 @@ function Companion({ answer: card, ...props }: Parameters<typeof useHeimweg>[0] 
   const { on, available, answer, turnOn, turnOff } = useHeimweg(props);
   const [busy, setBusy] = useState(false);
   if (!available || (!on && !canRemind(card))) return null;
-  // The label says what happens ("Erinnere mich um 01:39"), so it needs no hint; without a push time ahead, the general one.
+  // The label says what happens ("Erinnere mich um 01:39"), so the hint only adds what the server keeps for it; without a push time ahead, the general one too.
   // Off: the card's answer, which is what the switch would set. On: the reminder's own (the server re-checks it, and
   // it may be set for another moment than the card shows now), so the label never names a push that will not come.
   const shown = on ? (answer ?? card) : card;
   const at = remindAt(shown);
   const label = at ? t(on ? 'home.remindingAt' : 'home.remindAt', { time: formatTime(at) }) : t('home.companion');
-  const hint = on ? (heimwegSupported() ? t('home.companionLive') : undefined) : at ? undefined : t('home.companionHint');
+  const hint = [on ? heimwegSupported() && t('home.companionLive') : !at && t('home.companionHint'), t('home.companionStored')].filter(Boolean).join(' ');
   const toggle = async (next: boolean) => {
     if (busy) return;
     setBusy(true);
@@ -240,7 +240,7 @@ type Moment = 'now' | 'end' | 'time';
 // The time picked per page ("Uhrzeit"), for this session: the system's dialog (Android) or the sheet (iOS, web) writes
 // it, the card reads it.
 const picked = deviceValue<Record<string, number>>({});
-const pick = (key: string, at: number) => picked.set({ ...picked.get(), [key]: at });
+const pickTime = (key: string, at: number) => picked.set({ ...picked.get(), [key]: at });
 const STEP = 5 * MIN;
 /** The picker speaks device time, the timetable city time: the city's hour and minute go in and come back the same way (as in the plan's "Wann?"). */
 const fieldValue = (at: number) => {
@@ -259,7 +259,7 @@ function WhenSheet({ when, pageKey, anchor }: { when: number; pageKey: string; a
   return (
     <Sheet title={t('home.when')} actions={<Button label={t('common.done')} onPress={close} />}>
       <Section>
-        <DateTimeField mode="time" label={t('home.whenTime')} value={fieldValue(at)} onChange={(ms) => pick(pageKey, fromField(anchor, ms))} />
+        <DateTimeField mode="time" label={t('home.whenTime')} value={fieldValue(at)} onChange={(ms) => pickTime(pageKey, fromField(anchor, ms))} />
       </Section>
     </Sheet>
   );
@@ -341,7 +341,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
     if (next !== 'time') return;
     // The third part shows a time at once (an hour before the end, else in an hour); the picker opens to change it.
     const start = time ?? Math.ceil(Math.max(now, end !== undefined ? end - HOUR : now + HOUR) / STEP) * STEP;
-    if (time === undefined) pick(pageKey, start);
+    if (time === undefined) pickTime(pageKey, start);
     if (process.env.EXPO_OS === 'android') setDialog(true);
     else router.push({ pathname: '/home', params: { when: String(start), key: pageKey, anchor: String(anchor) } });
   };
@@ -360,7 +360,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
   const a = shown?.answer;
   // The connection the row is about: the next one, the last one before the moment, or the first in the morning.
   const ride = a?.kind === 'next' ? a.next : a?.kind === 'before' ? a.last : a?.kind === 'gone' ? a.first : undefined;
-  const from_ = (c: Connection) => ({ time: formatTime(c.departs), stop: stopName(c.stop, cityName) });
+  const stopWords = (c: Connection) => ({ time: formatTime(c.departs), stop: stopName(c.stop, cityName) });
   // Quiet lines under the title, one per fact.
   const lines = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join('\n') || undefined;
   // Every answer opens the route: the maps app has live times and the alternatives. iOS keeps Google Maps on a long-press.
@@ -381,7 +381,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
     <ListRow
       {...open}
       above={<Leave c={a.next} />}
-      title={t('home.goFrom', from_(a.next))}
+      title={t('home.goFrom', stopWords(a.next))}
       subtitle={lines(a.next.walkMin > 0 && t('home.walkToStop', { min: a.next.walkMin }), a.last && t('home.lastToday', { time: formatTime(a.last.departs) }))}
     />
   ) : a.kind === 'before' ? (
@@ -389,7 +389,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
     <ListRow
       {...open}
       above={<Leave c={a.last} />}
-      title={t('home.lastFrom', from_(a.last))}
+      title={t('home.lastFrom', stopWords(a.last))}
       subtitle={lines(
         t(shown.mode === 'end' ? 'home.beforeEnd' : 'home.beforeTime', { time: formatTime(shown.at) }),
         a.first && t('home.firstMorning', { time: formatTime(a.first.departs) }),
@@ -397,7 +397,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
     />
   ) : a.kind === 'gone' ? (
     // Nothing tonight: said plainly, the first one in the morning as the way out.
-    <ListRow {...open} icon="transit" title={t('home.unknown')} subtitle={t('home.firstFrom', from_(a.first))} />
+    <ListRow {...open} icon="transit" title={t('home.unknown')} subtitle={t('home.firstFrom', stopWords(a.first))} />
   ) : a.kind === 'walk' ? (
     // Home is close: the walk in the same ticket as a departure; the row opens walking directions (no Google long-press: it would be transit).
     <ListRow {...open} onPress={walkRoute} longPress={undefined} above={<Stub icon="walk" big={t('home.walkMin', { min: a.walkMin })} beside={t('home.walk')} />} />
@@ -446,7 +446,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
             value={new Date(fieldValue(time))}
             mode="time"
             onPick={(d) => {
-              pick(pageKey, fromField(anchor, d.getTime()));
+              pickTime(pageKey, fromField(anchor, d.getTime()));
               setDialog(false);
             }}
             onDismiss={() => setDialog(false)}

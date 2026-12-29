@@ -63,7 +63,11 @@ export async function dealAt(ctx: QueryCtx, placeId: Id<'places'>, ms: number, t
  * opens). Never one that has ended or not begun: the claim would refuse it.
  */
 export async function dealOn(ctx: QueryCtx, placeId: Id<'places'>, ms: number, tz: string) {
-  const deals = await activeDeals(ctx, placeId);
+  return pageDeal(await activeDeals(ctx, placeId), ms, tz);
+}
+
+/** `dealOn`'s choice from a place's active deals that are already read. */
+export function pageDeal<T extends DealWindow & { _creationTime: number }>(deals: readonly T[], ms: number, tz: string): T | null {
   return pickDeal(deals, ms, tz) ?? deals.filter((d) => dealPhase(d, ms, tz) === null).sort(byPriority)[0] ?? null;
 }
 
@@ -86,7 +90,7 @@ function dealDay(deal: DealWindow, ms: number, tz: string) {
   // The morning after 06:00 of a window that began the night before.
   const morning = from > to && at <= to;
   if (from <= to ? at < from || at > to : at < from && !morning) return null;
-  // Calendar arithmetic needs no time zone: one formatToParts per call, as `dealIn` and `shadowedBy` call this per half hour.
+  // Calendar arithmetic needs no time zone: one `wallClock` per call, as `dealIn` and `shadowedBy` call this per half hour.
   const day = new Date(Date.UTC(w.y, w.m - 1, w.d - (w.h < NIGHT_CUT_H ? 1 : 0) - (morning ? 1 : 0)));
   return { date: day.toISOString().slice(0, 10), weekday: day.getUTCDay() || 7 };
 }

@@ -17,7 +17,7 @@ const google = new Map<string, { token: string; until: number }>(); // by scope
 const b64url = (s: string) => Buffer.from(s).toString('base64url');
 
 /** OAuth access token for a Google API from a service-account key JSON (JWT bearer grant, no googleapis SDK). Also FCM's (pushNative.ts). */
-export async function googleToken(serviceAccount: string, scope: string) {
+export async function serviceToken(serviceAccount: string, scope: string) {
   const cached = google.get(scope);
   if (cached && cached.until > Date.now()) return cached.token;
   const sa = JSON.parse(serviceAccount) as { client_email: string; private_key: string };
@@ -40,7 +40,7 @@ export async function googleToken(serviceAccount: string, scope: string) {
 async function decodePlay(token: string) {
   const res = await fetch(`https://playintegrity.googleapis.com/v1/${env.ANDROID_PACKAGE}:decodeIntegrityToken`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${await googleToken(env.PLAY_INTEGRITY_SERVICE_ACCOUNT, 'https://www.googleapis.com/auth/playintegrity')}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${await serviceToken(env.PLAY_INTEGRITY_SERVICE_ACCOUNT, 'https://www.googleapis.com/auth/playintegrity')}`, 'content-type': 'application/json' },
     body: JSON.stringify({ integrity_token: token }),
   });
   // 400 = a token Google can't decode (forged or for another app): a real failure, not an outage.

@@ -4,73 +4,17 @@
 // account they can open (team.adminInvite, acceptInvite). Both run as they are against a small database in memory: a
 // slip here locks an owner out or lets a stranger in, and nobody would notice before it hurts.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { test } from 'node:test';
 
-import { build } from 'esbuild';
+import { bundle, world as database } from '../scripts/lib/convex-fake.mjs';
 
 const DAY = 86_400_000;
 Object.assign(process.env, { SITE_URL: 'https://mitda.de', RESEND_API_KEY: 'k', AUTH_EMAIL_FROM: 'x@mitda.de' });
-const dir = mkdtempSync(join(tmpdir(), 'team-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
-
-await build({
-  stdin: {
-    contents: "export { acceptInvite, adminAdd, adminInvite, invite } from './team'; export { assignPlace } from './adminContent';",
-    resolveDir: fileURLToPath(new URL('.', import.meta.url)),
-    loader: 'ts',
-  },
-  outfile: join(dir, 'team.mjs'),
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'error',
-  loader: { '.wasm': 'empty', '.ttf': 'empty' },
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
-  plugins: [
-    {
-      name: 'signed-in',
-      setup(b) {
-        b.onResolve({ filter: /^@convex-dev\/auth\/server$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
-        b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const getAuthUserId = async (ctx) => ctx.me ?? null;' }));
-      },
-    },
-  ],
-});
 type Row = Record<string, any>;
-const fns: Record<string, { _handler: (ctx: Row, args: Row) => Promise<any> }> = await import(pathToFileURL(join(dir, 'team.mjs')).href);
+const fns: Record<string, { _handler: (ctx: Row, args: Row) => Promise<any> }> = await bundle("export { acceptInvite, adminAdd, adminInvite, invite } from './team'; export { assignPlace } from './adminContent';");
 
 function world() {
-  const tables: Record<string, Row[]> = {};
-  const of = (t: string) => (tables[t] ??= []);
-  let n = 0;
-  const find = (id: string) => of(id.split(':')[0]).find((r) => r._id === id);
-  const db = {
-    query: (t: string) => {
-      let rows = [...of(t)];
-      const q: Row = { eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q) };
-      const self: Row = {
-        withIndex: (_: string, f?: (q: Row) => unknown) => (f?.(q), self),
-        order: () => self,
-        take: async (k: number) => rows.slice(0, k),
-        collect: async () => rows,
-        first: async () => rows[0] ?? null,
-        unique: async () => rows[0] ?? null,
-      };
-      return self;
-    },
-    get: async (id: string) => find(id) ?? null,
-    insert: async (t: string, doc: Row) => {
-      const _id = `${t}:${++n}`;
-      of(t).push({ _id, _creationTime: Date.now(), ...doc });
-      return _id;
-    },
-    patch: async (id: string, p: Row) => void Object.assign(find(id)!, p),
-    delete: async (id: string) => void of(id.split(':')[0]).splice(of(id.split(':')[0]).indexOf(find(id)!), 1),
-  };
+  const { db, of } = database();
   const mails: string[] = [];
   const scheduler = { runAfter: async (_: number, __: unknown, args: Row) => void (args.to && mails.push(args.to[0])) };
   const call = (me: string, name: string, args: Row) => fns[name]._handler({ db, scheduler, me, runQuery: async () => null, runMutation: async () => null }, args);
@@ -120,7 +64,7 @@ test('assignPlace: admins only, never to a suspended account or one of another r
   const placeId = await s.db.insert('places', { cityId: s.cityId, name: 'Bar' });
   await refused(s.call(s.old, 'assignPlace', { placeId, organizerId: s.a }), 'forbidden');
   await refused(s.call(s.admin, 'assignPlace', { placeId, organizerId: await s.account('S', { status: 'suspended' }) }), 'bad status');
-  await refused(s.call(s.admin, 'assignPlace', { placeId, organizerId: await s.account('F', { cityId: 'cities:99' }) }), 'bad place');
+  await refused(s.call(s.admin, 'assignPlace', { placeId, organizerId: await s.account('F', { cityId: 'cities_99' }) }), 'bad place');
 });
 
 test('a moved seat: the new account gets the role, the old one is out, its address was told, the link is spent', async () => {

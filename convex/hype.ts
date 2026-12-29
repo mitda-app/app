@@ -5,6 +5,7 @@ import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, type MutationCtx } from './_generated/server';
 import { eventsIn } from './feed';
+import { publishedPlaces } from './lib/city';
 import { counted } from './lib/redeem';
 import { alsoLiked, HALF_LIFE, heirsOf, levels, tally, WINDOW, type Hype, type Signal } from './lib/hype';
 import { commitments } from './lib/live';
@@ -71,7 +72,7 @@ export const recompute = internalMutation({
     const perCity = await Promise.all(
       (await ctx.db.query('cities').collect()).map(async (city) => {
         const [p, e] = await Promise.all([
-          ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP),
+          publishedPlaces(ctx, city._id),
           eventsIn(ctx, city._id, now, now + EVENTS_AHEAD),
         ]);
         for (const x of p) known.set(x._id, { isEvent: false, doc: x, organizerId: x.organizerId });
@@ -118,18 +119,18 @@ export const recompute = internalMutation({
       toEvent(id, signal, person, at);
       if (k.placeId) onPlace(k.placeId, signal, person, at);
     };
-    const [redemptions, plans, votes, follows, lists, rounds] = await Promise.all([
+    const [redemptions, plans, votes, follows, lists, rounds, visits] = await Promise.all([
       ctx.db.query('redemptions').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP),
       ctx.db.query('plans').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP),
       ctx.db.query('votes').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP),
       ctx.db.query('follows').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP),
       ctx.db.query('lists').order('desc').take(CAP),
       ctx.db.query('rounds').withIndex('by_start', (q) => q.gte('startsAt', now)).take(CAP),
+      ctx.db.query('visits').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP),
     ]);
     for (const r of redemptions) if (counted(r)) onPlace(r.placeId, 'redeem', r.userId, r._creationTime);
     // "War super" the morning after (docs/tech/VISITS.md) speaks for the place, also when it was an event there, and
     // for the next dates of that event's series. shortcut: dated by the row, not the answer.
-    const visits = await ctx.db.query('visits').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP);
     for (const visit of visits) {
       if (visit.rating !== 'super') continue;
       if (visit.placeId) onPlace(visit.placeId, 'super', visit.userId, visit._creationTime);
@@ -176,7 +177,7 @@ export const recompute = internalMutation({
     const stale = await ctx.db.query('opens').withIndex('by_day', (q) => q.lt('day', firstDay)).take(500);
     await Promise.all(stale.map((o) => ctx.db.delete(o._id)));
 
-    const capped = [redemptions, plans, votes, follows, lists, rounds].some((rows) => rows.length === CAP) || opens.length === OPENS_CAP;
+    const capped = [redemptions, plans, votes, follows, lists, rounds, visits].some((rows) => rows.length === CAP) || opens.length === OPENS_CAP;
     if (capped) console.warn('hype: a signal table hit CAP, the scores are from a sample (see the shortcut note)');
 
     const patches: Promise<void>[] = [];

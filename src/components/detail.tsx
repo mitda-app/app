@@ -2,7 +2,7 @@ import { GlassView } from 'expo-glass-effect';
 import { Link, Stack, useIsFocused, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
-import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, {
   interpolate,
@@ -31,7 +31,9 @@ import { Fab, FloatingToolbar } from '@/components/fab';
 import { Icon } from '@/components/icon';
 import { Touchable } from '@/components/touchable';
 import { Media, ProofSticker, type Credit, type Kind } from '@/components/media';
+import { addToPlan } from '@/utils/add-to-plan';
 import type { Crop } from '@/utils/photo-fit';
+import { useInPlan } from '@/utils/plan-tray';
 import { DetailState, OfflineMessage, useOffline } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { slide, Swap, useHydrated } from '@/components/motion';
@@ -41,7 +43,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
 import { ZoomHero } from '@/components/zoom-hero';
 import { TipSpot } from '@/components/tip';
-import { bump } from '@/utils/tips';
+import { bump, count } from '@/utils/tips';
 import { actionBarInset, colors, control, icons, detailArt, fab, detailHero, detailHeroMax, detailScrim, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space, spring, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 
@@ -136,7 +138,10 @@ export function DetailPage({
   // Toasts sit above the action bar, never on its buttons (the bar's height counts the home indicator; the toast adds it itself).
   useToastClearance(Math.max(0, barHeight - insets.bottom));
   // Pages with a picture seen so far, counted once per page, for the double-tap tip.
-  const [pictures] = useState(() => (hero && onDoubleTap ? bump('doubleTap') : 0));
+  const [pictures] = useState(() => (hero && onDoubleTap ? count('doubleTap') + 1 : 0));
+  useEffect(() => {
+    if (pictures) bump('doubleTap');
+  }, [pictures]);
   const ref = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useScrollViewOffset(ref);
   const height = useSharedValue(0);
@@ -390,6 +395,26 @@ export function ActionBar({ bottom, children }: { bottom: number; children: Reac
   );
 }
 
+
+/**
+ * The plan in the bar of an event or place page, beside `main` (a deal, a giveaway) as an icon, else as the one filled
+ * button. A hook that returns the buttons, not a component: `splitBar` has to see them.
+ */
+export function usePlanBar(id: string, kind: 'place' | undefined, main: { icon: keyof typeof icons; label: string; onPress?: () => void; busy?: boolean } | null) {
+  const brand = useBrand();
+  const inPlan = useInPlan(id);
+  const icon = inPlan ? 'inPlan' : 'addToPlan';
+  const label = t(inPlan ? 'plan.inPlan' : 'plan.add');
+  const toggle = () => addToPlan(id, kind);
+  return main ? (
+    <>
+      <Button icon={main.icon} label={main.label} style={{ flex: 1 }} onPress={main.onPress} busy={main.busy} />
+      <IconButton icon={icon} label={label} iconSize="body" color={inPlan ? brand.selected : undefined} accessibilityState={{ checked: inPlan }} onPress={toggle} />
+    </>
+  ) : (
+    <Button icon={icon} label={label} accessibilityState={{ checked: inPlan }} style={{ flex: 1 }} onPress={toggle} />
+  );
+}
 
 /**
  * Android: the bar's filled `Button` (its main action) and the rest. Screens pass the bar as plain buttons for every

@@ -10,7 +10,7 @@ import { mailOf } from './lib/address';
 import { env } from './lib/env';
 import { noticeMail } from './lib/mail';
 import { canOff, offToken } from './lib/mailOff';
-import { channelFor, copyOf, isPushKey, langOf, pushText, wants, type Lang, type SendKind } from './lib/notify';
+import { channelFor, copyOf, isPushKey, isUrgent, langOf, pushText, wants, type Lang, type SendKind } from './lib/notify';
 import { isExpoToken, isPushToken, mailTo, pushSend } from './lib/send';
 
 const CHUNK = 100; // users per batch in pushToUsers
@@ -30,6 +30,8 @@ export const registerPushToken = mutation({
       .query('pushTokens')
       .withIndex('by_token', (q) => q.eq('token', token))
       .first();
+    // Nearly every start: nothing changed.
+    if (row && row.userId === user._id && row.platform === platform && JSON.stringify(row.channels) === JSON.stringify(channels)) return null;
     // One device, one user: a token that belonged to someone else moves to whoever is signed in now.
     if (row) await ctx.db.patch(row._id, { userId: user._id, platform, channels });
     else await ctx.db.insert('pushTokens', { userId: user._id, token, platform, channels });
@@ -163,8 +165,8 @@ function urlOf(ctx: QueryCtx, n: { kind: string; organizerId?: Id<'organizers'>;
   return n.organizerId ? `/manage/${n.organizerId}` : '/manage';
 }
 
-// No plain notice mail: a conversation message is mailed once by threads.deliver (with its reply address), changed terms by legal.tell; admins get push only.
-const OWN_MAIL = (kind: string) => kind === 'message.new' || kind.startsWith('terms.') || kind.startsWith('admin.');
+// No plain notice mail: a conversation message is mailed once by threads.fanOut (with its reply address), changed terms by legal.tell; admins get push only.
+const hasOwnMail = (kind: string) => kind === 'message.new' || kind.startsWith('terms.') || kind.startsWith('admin.');
 
 export const load = internalQuery({
   args: { notificationId: v.id('notifications') },
@@ -180,7 +182,7 @@ export const load = internalQuery({
       url: urlOf(ctx, n),
       devices: await devicesOf(ctx, n.userId, 'default'),
       // The sign-in link's address, or the one Apple or Google verified (lib/address.ts).
-      email: OWN_MAIL(n.kind) || (canOff(n.kind) && user?.mailOff?.includes('notice')) ? null : await mailOf(ctx, n.userId),
+      email: hasOwnMail(n.kind) || (canOff(n.kind) && user?.mailOff?.includes('notice')) ? null : await mailOf(ctx, n.userId),
       userId: n.userId,
     };
   },
@@ -215,9 +217,9 @@ export const dropTokens = internalMutation({
 });
 
 /** Never throws. shortcut: no retry and no receipt polling; add both when a missed push starts to matter. */
-async function sendPush(ctx: ActionCtx, devices: Device[], title: string, body: string, url: string) {
+async function sendPush(ctx: ActionCtx, devices: Device[], title: string, body: string, url: string, urgent = false) {
   // No channel named: the build's default one, as before channels were sent (a build without the channel still shows the push).
-  const dead = await pushSend(ctx, devices.map(({ to, channelId }) => ({ to, title, body, data: { url }, ...(channelId && { channelId }) })));
+  const dead = await pushSend(ctx, devices.map(({ to, channelId }) => ({ to, title, body, data: { url }, ...(channelId && { channelId }), ...(urgent && { sound: 'default' }) })));
   if (dead.length) await ctx.runMutation(internal.notify.dropTokens, { tokens: dead }).catch((e) => console.error('notify.dropTokens failed', e));
 }
 
@@ -264,7 +266,7 @@ export const pushToUsers = internalAction({
         const people = await ctx.runQuery(internal.notify.recipients, { userIds: userIds.slice(i, i + CHUNK), kind, mail: mails });
         for (const lang of ['de', 'en'] as const) {
           const devices = people.filter((p) => p.lang === lang).flatMap((p) => p.devices);
-          if (devices.length) await sendPush(ctx, devices, textIn(lang).title, textIn(lang).body, url);
+          if (devices.length) await sendPush(ctx, devices, textIn(lang).title, textIn(lang).body, url, isUrgent(key, args));
         }
         for (const p of people) {
           const { title, body, mail } = textIn(p.lang);

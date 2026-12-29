@@ -6,12 +6,13 @@ import { t } from '@/i18n';
 
 import { linkName } from '../ask-note';
 import { JoinBar, jumpTo } from '../join-bar';
+import { PARTNER_FAQ } from '../keys';
+import { calm } from '../motion';
 import { SitePage } from '../shell';
 import { Bite, Star, vars } from './art';
 import { FEED, Film, Friend, Goods, Hero, Line, MAP, Marked, Opening, Phone, Questions, shot, Story, Turn } from './kit.web';
 import { BrandAsk, KINDS } from './lead';
 import { Ending } from './mark.web';
-import { calm } from './scroll';
 import { Talk, Why } from './why.web';
 
 const k = (key: string, v?: object) => t(`partners.brand.${key}`, v);
@@ -417,7 +418,7 @@ export function Brands() {
           ]}
         />
 
-        <Questions base="partners.brand.faq" keys={['cost', 'goods', 'age', 'ad']} />
+        <Questions base="partners.brand.faq" keys={PARTNER_FAQ.brand} />
 
         <Ending id="join" className="form brand">
           <h2>

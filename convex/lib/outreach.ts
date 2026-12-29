@@ -1,5 +1,7 @@
 // Winning Places before launch (docs/tech/OUTREACH.md): where a Place stands, who is next, and the release's version.
 // Pure, so it runs in node tests.
+import { DAY } from './time.ts';
+import { CODE_ALPHABET, randomCode } from './token.ts';
 
 /**
  * The picture release's wording, as shown on mitda.de/claim/<code> (`site.claim.terms` in src/i18n/site.ts and
@@ -15,7 +17,6 @@ export const RELEASE_VERSION = 1;
  * 'mail' is safe where they wrote first or agreed, and the owner's risk otherwise; the sheet says so.
  */
 export const CHANNELS = ['visit', 'post', 'reply', 'mail'] as const;
-export type Channel = (typeof CHANNELS)[number];
 
 export type Stage = 'open' | 'asked' | 'yes' | 'account' | 'no';
 
@@ -29,7 +30,6 @@ export function stageOf(row: Row | null | undefined, hasAccount: boolean): Stage
 }
 
 export const FOLLOW_UP_DAYS = 5;
-const DAY = 24 * 60 * 60 * 1000;
 
 /** Asked, no answer for five days: time to try once more. */
 export function isDue(row: Row | null | undefined, hasAccount: boolean, now: number) {
@@ -55,16 +55,14 @@ export function todayPicks<P extends Pick>(rows: P[], now: number, limit = 5): P
     .slice(0, limit);
 }
 
-/** Letters and digits nobody mixes up when typing an address off a card (as on the sign, convex/lib/scans.ts). */
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const CODE_LENGTH = 10; // 31^10: the code alone lets its holder answer for the Place, so it must not be guessable
 
-export const newCode = (random: () => number) => Array.from({ length: CODE_LENGTH }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join('');
+export const newCode = (random: () => number) => randomCode(CODE_LENGTH, random);
 
 /** A typed or scanned code: lower case, nothing but the alphabet, the right length. null = no code. */
 export function parseCode(raw: string) {
   const s = raw.trim().toLowerCase();
-  return s.length === CODE_LENGTH && [...s].every((c) => ALPHABET.includes(c)) ? s : null;
+  return s.length === CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c)) ? s : null;
 }
 
 export const LOG_MAX = 50;

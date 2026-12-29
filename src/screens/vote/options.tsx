@@ -24,13 +24,14 @@ import { useAge } from '@/hooks/use-age';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
-import { people } from '@/screens/crew';
 import { perkFrom } from '@/utils/deal-note';
 import { formatPrice, formatPriceLevel, formatShort } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { nightWeekday } from '@/utils/night';
+import { thumbImage } from '@/utils/photo-fit';
+import { people } from '@/utils/people';
 import { postVote, type VoteError } from '@/utils/site';
 
 export type PlanView = NonNullable<FunctionReturnType<typeof api.plans.get>>;
@@ -76,22 +77,17 @@ export const dealOf = (o: Pick<PlanView['options'][number], 'deal'>, age: number
 };
 
 /** Why the server did not take an answer, one honest line each: "try again" only where trying again can work. */
-const refusal = (failed: VoteError) =>
-  failed === 'rate limited'
-    ? t('vote.rateLimited')
-    : failed === 'plan closed'
-      ? t('vote.closed')
-      : failed === 'plan over'
-        ? t('ask.refusedOver')
-        : failed === 'plan full'
-          ? t('ask.full', { count: MAX_VOTERS })
-          : failed === 'name 1–30 chars'
-            ? t('ask.badName')
-            : failed === 'bad words' || failed === 'no contact'
-              ? t(failed === 'bad words' ? 'social.names.rude' : 'social.names.contact')
-            : failed === 'network'
-              ? t('ask.offline')
-              : t('vote.error');
+const refusals: Record<VoteError, () => string> = {
+  'rate limited': () => t('vote.rateLimited'),
+  'plan closed': () => t('vote.closed'),
+  'plan over': () => t('ask.refusedOver'),
+  'plan full': () => t('ask.full', { count: MAX_VOTERS }),
+  'name 1–30 chars': () => t('ask.badName'),
+  'bad words': () => t('social.names.rude'),
+  'no contact': () => t('social.names.contact'),
+  network: () => t('ask.offline'),
+  other: () => t('vote.error'),
+};
 
 /** What one person says to a plan: the options they would come to, or that they can't come at all. */
 type Answer = { picks: string[]; out: boolean };
@@ -130,7 +126,7 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
     if (failed) {
       haptic.error();
       setTapped(undefined);
-      return setError(refusal(failed));
+      return setError(refusals[failed]());
     }
     saveName(name);
     if (answer.out) track('out');
@@ -370,7 +366,7 @@ export function VoteOptions({ plan, vote, flat, onShare, over }: { plan: PlanVie
               style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: actions ? (ios ? space.sm : 0) : space.lg }}>
               <Animated.View layout={slide} style={{ width: planCard.thumb, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {/* A stock photo needs its credit, unreadable on a picture this small: those get the brand art (as the feed's rows do). */}
-                <Media image={o.noImage || o.credit?.license ? null : o.image} crop={o.crop} kind={o.kind} seed={o._id} categories={o.categories} aspect={1} />
+                <Media image={thumbImage(o)} crop={o.crop} kind={o.kind} seed={o._id} categories={o.categories} aspect={1} />
               </Animated.View>
               {/* The web's picked card is white, where the page's white fills vanish: ink tints keep the pills and the bar's track. */}
               <OnSoft.Provider value={web && on}>

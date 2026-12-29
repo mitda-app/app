@@ -8,7 +8,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { patchPlace as adminPatchPlace } from './admin';
+import { adminPatchPlace } from './admin';
 import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
 import { answerHours, waitingHours } from './draftPage';
@@ -22,7 +22,7 @@ import { noteEdit } from './lib/findStats';
 import { imageFor } from './lib/images';
 import { checkEvent, newDescription, publishState } from './lib/manage';
 import { placeGaps } from './lib/placeGaps';
-import { eventAwareness, imageArgs, imageDoc, imageOut, patchPlace as venuePatchPlace } from './manage';
+import { eventAwareness, imageArgs, imageDoc, imageOut, venuePatchPlace } from './manage';
 import { lookAt } from './moderation';
 import { mirrorImages } from './mirror';
 import { hours as hoursValidator, setting } from './schema';

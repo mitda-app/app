@@ -29,18 +29,23 @@ const CHANNELS = [CHANNEL.default, ...PUSH_KINDS.map((kind) => CHANNEL[kind])];
 // Ids of builds before 1.45. Nothing was ever sent on them, and Android lists channels by id: the new ids sort in the settings' order.
 const OLD_CHANNELS = ['drop', 'plans', 'places'];
 
+let made: Promise<unknown> | undefined;
 /**
  * Android channels, one per kind of push with the names of Einstellungen → Mitteilungen (SYSTEM_INTEGRATION.md), made
  * when <Push /> mounts so they exist before the permission prompt on Android 13+. `default` is for what has no switch.
+ * Once per start: <Push /> and the token both ask for them.
  */
 async function ensureChannels() {
   if (os !== 'android') return;
   const make = (id: string, name: string, description: string) => Notifications.setNotificationChannelAsync(id, { name, description, importance: AndroidImportance.DEFAULT });
-  await Promise.all([
+  made ??= Promise.all([
     make(CHANNEL.default, t('push.default.name'), t('push.default.hint')),
     ...PUSH_KINDS.map((kind) => make(CHANNEL[kind], t(`notifications.${kind}.label`), t(`notifications.${kind}.hint`))),
     ...OLD_CHANNELS.map((id) => Notifications.deleteNotificationChannelAsync(id)),
-  ]).catch(() => {});
+  ]).catch(() => {
+    made = undefined; // the next call tries again
+  });
+  await made;
 }
 // Set by <Push /> while someone is signed in, so the plain functions below work from any screen.
 let register: ((args: { token: string; platform: Platform; channels?: string[] }) => Promise<null>) | undefined;

@@ -34,10 +34,9 @@ import { learn } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
 
 type Deal = NonNullable<NonNullable<FunctionReturnType<typeof api.places.get>>['deal']>;
-export type Tier = { minGroupSize: number; perk: string; /** "Ab 18", "Anzeige": behind the perk. */ pill?: string; condition?: string | null; price?: number | null; regularPrice?: number | null };
+type Tier = { minGroupSize: number; perk: string; /** "Ab 18", "Anzeige": behind the perk. */ pill?: string; condition?: string | null; price?: number | null; regularPrice?: number | null };
 
 const web = process.env.EXPO_OS === 'web';
-// `again` is a night ('2026-12-01'): read as UTC so the date never shifts.
 
 /**
  * The deal of an event or place page as this viewer sees it, and what can be done with it (owner, 2026-12-01: the claim
@@ -105,7 +104,8 @@ export function useDealClaim(deal: Deal | null | undefined) {
         : t('redeem.notNow')
       : standing?.again != null
         ? standing.again
-          ? t('deal.again', { date: formatDayDate(Date.parse(standing.again)) })
+          ? // A night ('2026-12-01'), read as UTC so the date never shifts.
+            t('deal.again', { date: formatDayDate(Date.parse(standing.again)) })
           : t('deal.used')
         : left === 0
           ? t('deal.soldOut')
@@ -138,7 +138,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
     revealAge: () => router.push('/age?from=deal' as Href),
   };
 }
-export type DealClaim = NonNullable<ReturnType<typeof useDealClaim>>;
+type DealClaim = NonNullable<ReturnType<typeof useDealClaim>>;
 
 /**
  * The group deal on an event or place page (owner, 2026-12-01, "deals rework"): the deal's name as the section title,

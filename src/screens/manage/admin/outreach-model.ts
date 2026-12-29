@@ -7,7 +7,7 @@ import type { api } from '@convex/_generated/api';
 export type OutreachList = FunctionReturnType<typeof api.outreach.list>;
 export type OutreachPlace = OutreachList['places'][number];
 export type OutreachDetail = NonNullable<FunctionReturnType<typeof api.outreach.detail>>;
-export type Stage = OutreachPlace['stage'];
+type Stage = OutreachPlace['stage'];
 /** The ways we approach a Place (`CHANNELS` in convex/lib/outreach.ts). 'mail' is written and sent from the sheet. */
 export type Way = 'visit' | 'post' | 'reply' | 'mail';
 

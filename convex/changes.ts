@@ -1,12 +1,12 @@
-// Changes to events (docs/tech/SOCIAL.md): a push (or a mail, where no push reaches) to everyone involved when an event is cancelled, its start moves by
-// 30 minutes or more, or it gets another place. Every mutation that writes an event calls `eventChanged`.
+// Changes to events (docs/tech/SOCIAL.md): a push (or a mail, where no push reaches) to everyone involved when an event is cancelled, deleted or
+// hidden, its start moves by 30 minutes or more, or it gets another place. Every mutation that writes an event calls `eventChanged`.
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/server';
 import { giveawayFollows, takingPart } from './giveaways';
-import { changeOf, DEBOUNCE_MS, type Known } from './lib/changes';
+import { changeOf, DEBOUNCE_MS, isOff, type Known } from './lib/changes';
 import { eventReminders } from './homeReminders';
 import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
@@ -20,8 +20,9 @@ const PLAN_SCAN = 1000;
 const LIST_PAGE = 1000;
 const ROUNDS = 200;
 
-const isPublic = (e: Doc<'events'>) => e.status === 'published' || e.status === 'cancelled';
-const stateOf = (e: Doc<'events'>): Known & { placeId?: Id<'places'> } => ({ startsAt: e.startsAt, placeId: e.placeId, cancelled: e.status === 'cancelled' });
+/** People can be told how it stands: on, or off (`isOff`). A draft is back in review: nobody knows yet. */
+const isSettled = (e: Doc<'events'>) => e.status !== 'draft';
+const stateOf = (e: Doc<'events'>): Known & { placeId?: Id<'places'> } => ({ startsAt: e.startsAt, placeId: e.placeId, cancelled: isOff(e) });
 
 /**
  * Call after every write that may change an event's start, place or status, with the row as it was before.
@@ -32,19 +33,21 @@ export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
   const after = await ctx.db.get(before._id);
   if (!after) return;
   // The way-home reminders set for it follow at once: one of them may be due before the notice (docs/tech/TRANSIT.md).
-  await eventReminders(ctx, before, after);
+  // Deleted or hidden: with the notice (`flush`), so "Rückgängig" in time leaves them alone.
+  if (after.status !== 'hidden') await eventReminders(ctx, before, after);
   // Rounds keep a copy of the start (for their index): it moves with the event.
   if (after.startsAt !== before.startsAt) await syncRoundStarts(ctx, after);
-  if (after.startsAt !== before.startsAt || after.status !== before.status) await giveawayFollows(ctx, after);
+  // A hidden event's giveaway waits for it to come back (giveaways.tick).
+  if (after.status !== 'hidden' && (after.startsAt !== before.startsAt || after.status !== before.status)) await giveawayFollows(ctx, after);
   if (after.changeKnown) {
     // A notice is due. Its run is already scheduled unless the event was out of sight (back in review) until now.
-    if (isPublic(before)) return;
+    if (isSettled(before)) return;
   } else {
-    if (!isPublic(before) || before.startsAt <= Date.now()) return;
-    if (isPublic(after) && !changeOf(stateOf(before), stateOf(after))) return;
+    if (!isSettled(before) || before.startsAt <= Date.now()) return;
+    if (isSettled(after) && !changeOf(stateOf(before), stateOf(after))) return;
     await ctx.db.patch(after._id, { changeKnown: stateOf(before) });
   }
-  if (isPublic(after)) await ctx.scheduler.runAfter(DEBOUNCE_MS, internal.changes.flush, { eventId: after._id });
+  if (isSettled(after)) await ctx.scheduler.runAfter(DEBOUNCE_MS, internal.changes.flush, { eventId: after._id });
 }
 
 /** Signed-in people who planned or voted with the event, or are in a round there ("Pläne und Runden"), each once. */
@@ -98,7 +101,7 @@ export const flush = internalMutation({
   handler: async (ctx, { eventId }) => {
     const e = await ctx.db.get(eventId);
     const known = e?.changeKnown;
-    if (!e || !known || !isPublic(e)) return null; // in review or hidden: `eventChanged` schedules again when it is back
+    if (!e || !known || !isSettled(e)) return null; // in review: `eventChanged` schedules again when it is back
     const now = Date.now();
     // Over by both the old and the new start (e.g. it sat in review for days): nobody needs to hear.
     const over = Math.max(known.startsAt, e.startsAt) < now - DEBOUNCE_MS;
@@ -106,6 +109,7 @@ export const flush = internalMutation({
     const moved = change && change.kind !== 'event.cancelled';
     await ctx.db.patch(e._id, { changeKnown: undefined, ...(moved && { changed: { at: now, time: change.time, place: change.place } }) });
     if (!change) return null;
+    if (e.status === 'hidden') await eventReminders(ctx, e, e);
 
     const found = e.placeId ? await ctx.db.get(e.placeId) : null;
     const place = found?.status === 'published' ? found.name : undefined;

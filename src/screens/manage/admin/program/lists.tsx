@@ -5,17 +5,18 @@ import { useMemo, useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { reviewBadge, type BadgeSpec } from '@/components/form';
+import { reviewBadge, ThumbIcon, type BadgeSpec } from '@/components/form';
 import { Message } from '@/components/screen-state';
+import { Thumb } from '@/components/thumb';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatStamp, formatWeekdays } from '@/utils/format';
 
 import { ItemList, type Item } from '../list';
-import { dots, ListSkeleton, Thumb, ThumbIcon } from '../panes';
+import { dots, ListSkeleton } from '../panes';
 
 export type Kind = 'events' | 'series' | 'deals' | 'places';
-export type Filter = { search: string; status?: string; organizerId?: Id<'organizers'>; noImage: boolean; stale: boolean; review: boolean; gaps: boolean };
+type Filter = { search: string; status?: string; organizerId?: Id<'organizers'>; noImage: boolean; stale: boolean; review: boolean; gaps: boolean };
 type Row = {
   id: string;
   title: string;
@@ -104,35 +105,35 @@ export function Rows({ view, filter, selected, open, onReset, onNew }: { view: K
 
   const filtered = !!(search || status || organizerId || filter.noImage || filter.stale || filter.review || filter.gaps);
   return (
-      <ItemList
-        // Another list starts at the top again. Search and filters are the page's: they ask the server.
-        key={view}
-        search={false}
-        selected={selected}
-        footer={rows.length >= 200 ? t('manage.admin.rowsCapped', { count: rows.length }) : undefined}
-        empty={
-          <Message
-            icon="cheeky-blob"
-            title={t('manage.admin.noResults')}
-            body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.noResultsEmpty')}
-            action={filtered && view !== 'events' ? { label: t('manage.admin.resetFilters'), onPress: onReset } : view === 'events' ? undefined : { label: t('manage.admin.newEntry'), onPress: onNew }}
-          />
-        }
-        items={rows.map((row) => {
-          const [badge, ...rest] = row.badges.filter((x): x is BadgeSpec => !!x);
-          const more = rest.map((x) => x.label);
-          return {
-            key: row.id,
-            lead: row.thumb,
-            title: row.title,
-            line: dots(row.subtitle, ...more),
-            with: row.with,
-            at: row.at,
-            badge: badge ?? null,
-            faded: row.hidden || undefined,
-            onPress: () => open(row.id),
-          };
-        })}
-      />
+    <ItemList
+      // Another list starts at the top again. Search and filters are the page's: they ask the server.
+      key={view}
+      search={false}
+      selected={selected}
+      footer={rows.length >= 200 ? t('manage.admin.rowsCapped', { count: rows.length }) : undefined}
+      empty={
+        <Message
+          icon="cheeky-blob"
+          title={t('manage.admin.noResults')}
+          body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.noResultsEmpty')}
+          action={filtered && view !== 'events' ? { label: t('manage.admin.resetFilters'), onPress: onReset } : view === 'events' ? undefined : { label: t('manage.admin.newEntry'), onPress: onNew }}
+        />
+      }
+      items={rows.map((row) => {
+        const [badge, ...rest] = row.badges.filter((x): x is BadgeSpec => !!x);
+        const more = rest.map((x) => x.label);
+        return {
+          key: row.id,
+          lead: row.thumb,
+          title: row.title,
+          line: dots(row.subtitle, ...more),
+          with: row.with,
+          at: row.at,
+          badge: badge ?? null,
+          faded: row.hidden || undefined,
+          onPress: () => open(row.id),
+        };
+      })}
+    />
   );
 }

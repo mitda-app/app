@@ -24,7 +24,7 @@ import { forgetSearch, setRecentSearches, useRecentSearches } from './recents';
 const WORDS = IDEAS.map((x) => x.word);
 
 /** Where the search is narrowed to, as the search itself sends it. */
-export type Scope = { citySlug: string; town?: (typeof api.search.find)['_args']['town']; towns?: (typeof api.search.find)['_args']['towns'] };
+type Scope = { citySlug: string; town?: (typeof api.search.find)['_args']['town']; towns?: (typeof api.search.find)['_args']['towns'] };
 
 /**
  * The search tab before anything is typed (mock-up v145-suche-karte, "Suche"): "Zuletzt gesucht" from this device and

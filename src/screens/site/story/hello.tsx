@@ -2,9 +2,7 @@
 import { t } from '@/i18n';
 
 import { Features } from '../features';
-import { PhoneStory } from '../phone';
-import { FindScreen, GoScreen, VoteScreen } from '../screens';
-import { Band, Closing, Pitch } from '../shell';
+import { Band, Closing, Pitch, Steps } from '../shell';
 
 export function HelloStory() {
   return (
@@ -12,11 +10,11 @@ export function HelloStory() {
       <Features />
       <Band tone="soft">
         <Pitch>{t('site.how.title')}</Pitch>
-        <PhoneStory
+        <Steps
           steps={[
-            { title: t('site.how.find'), body: t('site.how.findBody'), family: 'blue', screen: <FindScreen items={[]} /> },
-            { title: t('site.how.vote'), body: t('site.how.voteBody'), family: 'yellow', screen: <VoteScreen items={[]} /> },
-            { title: t('site.how.go'), body: t('site.how.goBody'), family: 'green', screen: <GoScreen items={[]} /> },
+            { title: t('site.how.find'), body: t('site.how.findBody'), family: 'blue' },
+            { title: t('site.how.vote'), body: t('site.how.voteBody'), family: 'yellow' },
+            { title: t('site.how.go'), body: t('site.how.goBody'), family: 'green' },
           ]}
         />
       </Band>

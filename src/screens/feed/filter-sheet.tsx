@@ -54,7 +54,7 @@ export const chips = { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm } a
 
 /**
  * Entdecken's filters (/filter), opened by the button next to the day strip: the kind, then "Kategorie" (several),
- * "Preis" (one), "Extras" and "Für dich". Where has its own button and sheet (`PlaceSheet`), and Zurücksetzen leaves
+ * "Preis" (one), "Extras" and "Für dich". Where has its own button and sheet (`WhereSheet`), and Zurücksetzen leaves
  * it. Every change applies at once to the feed underneath; the pinned button says how much is left and closes.
  * A modal page (owner, 1.45): five groups do not fit the iOS sheet, which cannot scroll. The bar is solid and holds
  * only the close button and Zurücksetzen, the title is in the content. Web: the house dialog, which scrolls its body

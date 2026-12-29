@@ -6,7 +6,7 @@ import { useWindowDimensions, type StyleProp, type ViewStyle } from 'react-nativ
 import { categoryColor, icons, mapArea, mapCluster, mapPalette, mapQuiet, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
-import { centreFor, clusterPins, ME_ZOOM, zoomAt, type Pin } from '@/utils/map-pins';
+import { centreFor, centreOut, clusterPins, ME_ZOOM, zoomAt, type Pin } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 import type { LatLng } from '@/utils/near';
 
@@ -64,7 +64,7 @@ const ART = {
  * @limit The camera never moves on a prop change, except for a new `centre`, a `focus` with `cover` (the pin moves into the free room), a tap on a cluster (it zooms in) and, on Android and web, the fit to the day's pins. Android and web take their buttons through `controls` (`MapControl`); iOS keeps the locate button in the
  *   pinned row.
  */
-export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0, me, centre, focus, cover, style }: EventMapProps) {
+export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topInset = 0, me, centre, focus, cover, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
   const brand = useBrand();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -119,9 +119,11 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
     onPinPress?.(id);
   };
 
-  // All pins are clustered, then only what is near the screen is drawn: the clusters hold still while the map is dragged.
+  // All quiet pins are clustered, then only what is near the screen is drawn: the clusters hold still while the map is dragged.
   const level = Math.floor(zoom);
-  const drawn = useMemo(() => clusterPins(pins, level, mapQuiet.zoom, mapCluster.reach, focus), [pins, level, focus]);
+  // The quiet ones by themselves: the day's pins arrive in steps, and the clusters must not be worked out again for each.
+  const quiet = useMemo(() => clusterPins(centreOut(all.filter((p) => p.quiet), start), level, mapQuiet.zoom, mapCluster.reach, focus), [all, start, level, focus]);
+  const drawn = play ? { pins: [...quiet.pins, ...pins.filter((p) => !p.quiet)], clusters: quiet.clusters } : { pins: [], clusters: [] };
   const latSpan = lngSpan * (height / width) * Math.cos((view.lat * Math.PI) / 180);
   const near = (p: LatLng) => Math.abs(p.lng - view.lng) <= lngSpan * (0.5 + AROUND) && Math.abs(p.lat - view.lat) <= latSpan * (0.5 + AROUND);
   const shown = drawn.pins.filter((p) => p.id === focus || near(p));

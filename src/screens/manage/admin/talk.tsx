@@ -7,9 +7,11 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { CITY_TZ, DAY, localDate } from '@convex/lib/time';
 import { Button } from '@/components/button';
+import { ThumbIcon } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/screen-state';
 import { SwipeAction } from '@/components/swipe-action';
+import { Thumb } from '@/components/thumb';
 import { colors, space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
@@ -19,7 +21,7 @@ import { dayName } from '../thread/model';
 import { useRowAction } from './actions';
 import { itemPage } from './inbox/pages';
 import { ItemList, type Item } from './list';
-import { AdminScreen, ListSkeleton, PaneHead, Thumb, ThumbIcon, useSelection, useWide, type PaneProps } from './panes';
+import { AdminScreen, ListSkeleton, PaneHead, useSelection, useDesk, type PaneProps } from './panes';
 import { Connected } from './thing';
 import { AdminChat } from './thread';
 
@@ -75,7 +77,7 @@ function Head({ data, onDone, onUnread }: { data: Talk; onDone: () => void; onUn
 
 /** One conversation: its head, the messages, the bar to answer. It scrolls by itself (./panes.tsx `Panel`, ./things.tsx). */
 export function TalkPane({ id, done, onDone }: PaneProps & { onDone?: () => void }) {
-  const wide = useWide();
+  const wide = useDesk();
   const run = useRowAction();
   const read = useMutation(api.threads.adminRead);
   return (
@@ -101,7 +103,7 @@ export function AdminTalk() {
   const run = useRowAction();
   const read = useMutation(api.threads.adminRead);
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { wide, selected, open, swap, done } = useSelection(id, path);
+  const { selected, open, swap, done } = useSelection(id, path);
   const now = useNow();
   const rows = useQuery(api.threads.adminList, { filter: 'all' });
   // A read answer to an old mail can fall out of the newest 200; an open one never does.
@@ -139,7 +141,7 @@ export function AdminTalk() {
       section="talk"
       add={{ label: t('manage.talk.newMail.open'), onPress: () => router.push('/manage/admin/mail' as Href) }}
       thing={selected ? { kind: 'thread', id: selected } : undefined}
-      detail={wide && selected ? <TalkPane key={selected} id={selected} swap={swap} done={done} onDone={next} /> : null}>
+      detail={selected ? <TalkPane key={selected} id={selected} swap={swap} done={done} onDone={next} /> : null}>
       {!all ? (
         <ListSkeleton rows={6} />
       ) : (

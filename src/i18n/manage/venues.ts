@@ -9,16 +9,7 @@ export const de = {
   move: { us: 'Wir sind dran', venue: 'Der Place ist dran', none: 'Läuft' },
   ours: 'Wir',
   // Where a venue stands (convex/lib/journey.ts), for us: the venue's own card says the same in its words.
-  stage: {
-    hidden: 'Place noch nicht live',
-    profile: 'Profil unvollständig',
-    first: 'Noch nichts eingestellt',
-    review: 'Einträge in Prüfung',
-    trust: 'Auf dem Weg zu „Vertraut“',
-    live: 'Läuft',
-  },
   stuck: { today: 'seit heute', yesterday: 'hängt seit gestern', days: 'hängt seit %{count} Tagen' },
-  waitingOn: { us: 'wartet auf uns', venue: 'wartet auf den Place' },
   level: { new: 'Neu', trusted: 'Vertraut', partner: 'Partner' },
   suspended: 'Gesperrt',
   // The journey as a row of marks (the steps' names: manage.shell.journey)
@@ -26,7 +17,6 @@ export const de = {
   steps: '%{done} von %{total} Schritten geschafft',
   stepsOpen: '%{done} von %{total} Schritten geschafft, offen: %{open}',
   // The next step (venues/status.ts `nextStep`): whose move, what, and the button
-  who: { us: 'Wartet auf uns', venue: 'Wartet auf den Place' },
   what: {
     place: 'Noch kein Place angelegt',
     publish: 'Place ist noch nicht live',
@@ -55,7 +45,6 @@ export const de = {
     review: { one: '1 Eintrag prüfen', other: '%{count} Einträge prüfen' },
     answer: 'Antworten',
     remind: 'Erinnern',
-    fill: 'Selbst ergänzen',
     event: 'Event anlegen',
   },
   publishTitle: '%{name} veröffentlichen?',
@@ -136,7 +125,7 @@ export const de = {
   reactivateConfirm: '%{name} wieder freischalten?',
   reactivateBody: 'Das Team kann wieder einstellen, was es will.',
   reactivateAction: 'Freischalten',
-  menu: { place: 'Place: Sichtbarkeit, Pin, Einordnung', guestPage: 'Seite für Gäste', assign: 'Bestehenden Place zuordnen', newPlace: 'Neuen Place anlegen' },
+  menu: { guestPage: 'Seite für Gäste', assign: 'Bestehenden Place zuordnen', newPlace: 'Neuen Place anlegen' },
   // Place and Place-Konto brought together (venues/assign.tsx)
   assign: {
     accountTitle: 'Wer führt %{place}?',
@@ -225,7 +214,6 @@ export const de = {
     hypeSaved: 'Gespeichert.',
     kind: 'Art',
     createHint: 'Alles Weitere trägst du danach direkt am Place ein.',
-    venue: 'Zum Place-Konto',
     guestPage: 'Seite für Gäste',
   },
 };
@@ -238,22 +226,12 @@ export const en: typeof de = {
   empty: 'No place accounts yet',
   move: { us: 'Our move', venue: 'The place’s move', none: 'Running' },
   ours: 'Us',
-  stage: {
-    hidden: 'Place not visible yet',
-    profile: 'Profile incomplete',
-    first: 'Nothing posted yet',
-    review: 'Entries in review',
-    trust: 'On the way to “Trusted”',
-    live: 'Running',
-  },
   stuck: { today: 'since today', yesterday: 'stuck since yesterday', days: 'stuck for %{count} days' },
-  waitingOn: { us: 'waiting on us', venue: 'waiting on the place' },
   level: { new: 'New', trusted: 'Trusted', partner: 'Partner' },
   suspended: 'Suspended',
   journeyTrusted: 'Everything goes live at once',
   steps: '%{done} of %{total} steps done',
   stepsOpen: '%{done} of %{total} steps done, open: %{open}',
-  who: { us: 'Waiting on us', venue: 'Waiting on the place' },
   what: {
     place: 'No place yet',
     publish: 'Place is not visible yet',
@@ -282,7 +260,6 @@ export const en: typeof de = {
     review: { one: 'Review 1 entry', other: 'Review %{count} entries' },
     answer: 'Answer',
     remind: 'Remind',
-    fill: 'Fill in myself',
     event: 'Create event',
   },
   publishTitle: 'Publish %{name}?',
@@ -362,7 +339,7 @@ export const en: typeof de = {
   reactivateConfirm: 'Reactivate %{name}?',
   reactivateBody: 'The team can post again.',
   reactivateAction: 'Reactivate',
-  menu: { place: 'Place: visibility, pin, ranking', guestPage: 'Guest page', assign: 'Assign an existing Place', newPlace: 'Create a new Place' },
+  menu: { guestPage: 'Guest page', assign: 'Assign an existing Place', newPlace: 'Create a new Place' },
   assign: {
     accountTitle: 'Who runs %{place}?',
     now: 'Right now: the Place account %{name}',
@@ -448,7 +425,6 @@ export const en: typeof de = {
     hypeSaved: 'Saved.',
     kind: 'Kind',
     createHint: 'You fill in everything else on the place itself afterwards.',
-    venue: 'To the place account',
     guestPage: 'Guest page',
   },
 };

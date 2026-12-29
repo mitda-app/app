@@ -14,12 +14,13 @@ import { Button } from '@/components/button';
 import { CancelledLine, DecisionLine, DetailEyebrow, DetailMissing, DetailPage, heroOf } from '@/components/detail';
 import { Field, ListRow, Section } from '@/components/form';
 import { reportItem } from '@/components/legal';
-import { slide, Swap } from '@/components/motion';
+import { slide } from '@/components/motion';
 import { PageTitle } from '@/components/page';
 import type { PageMenuItem } from '@/components/page-menu';
 import { Segmented } from '@/components/segmented';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
+import { useErrorToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
 import { categoryColor, space } from '@/constants/theme';
 import { firstName, useMe } from '@/hooks/use-me';
@@ -33,7 +34,7 @@ import { openInMaps } from '@/utils/share';
 
 import { gatherError } from './sheet';
 
-export type Gathering = NonNullable<FunctionReturnType<typeof api.gatherings.get>>;
+type Gathering = NonNullable<FunctionReturnType<typeof api.gatherings.get>>;
 const web = process.env.EXPO_OS === 'web';
 const SAID = { yes: 'gather.page.saidYes', maybe: 'gather.page.saidMaybe', no: 'gather.page.saidNo' } as const;
 const YOU = { yes: 'gather.page.youYes', maybe: 'gather.page.youMaybe', no: 'gather.page.youNo' } as const;
@@ -56,16 +57,12 @@ export const whereLine = (g: Pick<Gathering, 'where' | 'hostName' | 'mine' | 'di
 export function GatherPage({ token }: { token: string }) {
   const [device] = useState(guestToken);
   const g = useQuery(api.gatherings.get, { token, guestToken: device });
-  // The host calls it off or a guest leaves: the page goes back with what it had, never a flash of "gone".
-  const [kept, setKept] = useState(g);
-  if (g && g !== kept) setKept(g);
   const found = !!g;
   useEffect(() => {
     if (found) rememberGathering(token);
   }, [found, token]);
-  const shown = g ?? (g === null ? kept : undefined);
-  if (!shown) return <DetailMissing loading={g === undefined} title={t('gather.page.notFound')} />;
-  return <Content g={shown} device={device} />;
+  if (!g) return <DetailMissing loading={g === undefined} title={t('gather.page.notFound')} />;
+  return <Content g={g} device={device} />;
 }
 
 function Content({ g, device }: { g: Gathering; device: string }) {
@@ -73,7 +70,8 @@ function Content({ g, device }: { g: Gathering; device: string }) {
   const goBack = useGoBack();
   const shareLink = useShareLink();
   const me = useMe();
-  const { run, busy } = useRun(gatherError);
+  const { run, busy, error } = useRun(gatherError);
+  useErrorToast(error);
   const reply = useMutation(api.gatherings.reply);
   const leave = useMutation(api.gatherings.leave);
   const cancel = useMutation(api.gatherings.cancel);
@@ -101,7 +99,6 @@ function Content({ g, device }: { g: Gathering; device: string }) {
       title: t('gather.page.cancelTitle'),
       body: t('gather.page.cancelConfirm'),
       action: t('gather.page.cancel'),
-      cancel: t('common.cancel'),
       onConfirm: () => void run(() => cancel({ token, guestToken: device }), t('gather.page.cancelled')),
     });
   const takeOut = (who: { id: Id<'gatheringReplies'>; name: string }) =>
@@ -109,7 +106,6 @@ function Content({ g, device }: { g: Gathering; device: string }) {
       title: t('gather.page.kickTitle', { name: who.name }),
       body: t('gather.page.kickConfirm', { name: who.name }),
       action: t('gather.page.kick'),
-      cancel: t('common.cancel'),
       onConfirm: () => void run(() => kick({ token, guestToken: device, replyId: who.id }), t('gather.page.kicked', { name: who.name })),
     });
   const forget = async () => {
@@ -313,11 +309,9 @@ export function GatherNameSheet() {
   };
   return (
     <Sheet title={t('gather.page.askName')} status={{ text: error, error: true }} actions={<Button label={t(`gather.page.${a}`)} busy={busy} disabled={!name.trim()} onPress={send} />}>
-      <Swap id="name">
-        <Section>
-          <Field label={t('account.name')} value={name} onChangeText={setName} onSubmit={send} placeholder={t('vote.namePlaceholder')} autoCapitalize="words" autoComplete="given-name" maxLength={30} />
-        </Section>
-      </Swap>
+      <Section>
+        <Field label={t('account.name')} value={name} onChangeText={setName} onSubmit={send} placeholder={t('vote.namePlaceholder')} autoCapitalize="words" autoComplete="given-name" maxLength={30} />
+      </Section>
     </Sheet>
   );
 }

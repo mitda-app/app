@@ -9,7 +9,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from './_generated/server';
 import { ask, metered } from './ai';
-import { addSource, BROWSER, htmlOf, PLACE_KINDS, WEBSITE_PROMPT, WEBSITE_SCHEMA } from './finder';
+import { addSource, PLACE_KINDS, WEBSITE_PROMPT, WEBSITE_SCHEMA } from './finder';
 import { audit, needsReview } from './lib/access';
 import { signals } from './lib/awareness';
 import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, ownText } from './lib/describe';
@@ -17,7 +17,7 @@ import { checkDescription } from './lib/description';
 import { comingUp, DRAFT_FACTS, draftHas as has, MORE_FACTS, labelOf, pictureCandidates, sourceOf, subPages, VOICE_PROPS, VOICE_RULE, type Coming, type DraftFact } from './lib/draftPage';
 import { listsEvents, pageMarkup, pageText, siteSaid, uniqueFacts, websiteFacts } from './lib/extract';
 import { marked, placeFacts, unsaid } from './lib/facts';
-import { fetchChecked } from './lib/fetchChecked';
+import { pageHtml } from './lib/fetchChecked';
 import { validHours, type Hours } from './lib/hours';
 import { flyerText, INSTAGRAM_NOTE, instagramAccount, instagramHandle, postsHtml } from './lib/instagram';
 import { readPreview } from './lib/links';
@@ -29,7 +29,7 @@ import { hit } from './lib/rateLimit';
 import { MAX_MARKUP, readPage } from './lib/reader';
 import { errorParts, isPaused } from './lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, localDate, MIN } from './lib/time';
-import { patchPlace } from './manage';
+import { venuePatchPlace } from './manage';
 import { bestPhotos } from './maps';
 import { gatePlace, learnLine } from './profile';
 import { hours as hoursV, setting as settingV, siteFields } from './schema';
@@ -39,7 +39,6 @@ const PER_DAY = 10; // per Place: one alone must not use up the day's AI budget 
 const GIVE_UP = 5 * MIN; // a read that died must not leave the sheet waiting
 const PICTURE_BYTES = 2 * 1024 * 1024;
 
-type Draft = Doc<'placeDrafts'>;
 const draftOf = (ctx: QueryCtx, placeId: Id<'places'>) =>
   ctx.db
     .query('placeDrafts')
@@ -137,9 +136,8 @@ type Found = Partial<Omit<FunctionArgs<typeof internal.draftPage.put>, 'placeId'
 type Page = { url: string; html: string; text: string; markup: string };
 
 async function pageOf(url: string): Promise<Page | null> {
-  const got = await fetchChecked(url, BROWSER).catch(() => null);
-  const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
-  return got && html ? { url: got.url, html, text: pageText(html), markup: pageMarkup(html, got.url).slice(0, MAX_MARKUP / 2) } : null;
+  const got = await pageHtml(url);
+  return got && { ...got, text: pageText(got.html), markup: pageMarkup(got.html, got.url).slice(0, MAX_MARKUP / 2) };
 }
 
 /** The site's first page and the few of its pages that say what we are after. */
@@ -325,13 +323,13 @@ export const take = mutation({
     const looked = new Set(d.opened);
     const kept: string[] = settledByPeople(place); // set by hand meanwhile: theirs wins
     const free = (f: string) => !kept.includes(f);
-    // A booking link is ours to set for a Place we still review (manage.ts `patchPlace`).
+    // A booking link is ours to set for a Place we still review (manage.ts `venuePatchPlace`).
     const more = MORE_FACTS.filter((f) => has(d, f) && free(f) && !(f === 'booking' && needsReview(access)));
     const { setting, priceLevel, tags, ageMin, ageMax, bookingUrl, phone, awareness } = d;
     const values = { setting: { setting }, priceLevel: { priceLevel }, tags: { tags }, age: { ageMin, ageMax }, booking: { bookingUrl }, phone: { phone }, awareness: { awareness } };
-    const taken: Parameters<typeof patchPlace>[3] = Object.assign({}, ...more.map((f) => values[f]));
+    const taken: Parameters<typeof venuePatchPlace>[3] = Object.assign({}, ...more.map((f) => values[f]));
     const image = d.picture && free('picture') ? { image: { imageUrl: d.picture, imageCrop: null } } : {};
-    const { waiting } = await patchPlace(
+    const { waiting } = await venuePatchPlace(
       ctx,
       access,
       place,

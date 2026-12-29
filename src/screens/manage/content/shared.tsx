@@ -1,7 +1,7 @@
 // Shared by the event, deal and series forms.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { MIN_QUERY } from '@convex/lib/search';
@@ -12,6 +12,7 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useRested } from '@/hooks/use-rested';
 import type { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -20,8 +21,8 @@ import { DAY, HOUR } from '@/utils/manage-dates';
 
 import { EVENT_CATEGORIES } from '@/utils/categories';
 import { EVENT_PRESETS, presetOf } from '@/utils/presets';
+import { options, SETTINGS } from '../choices';
 import { DangerButton, InfoCard, SegmentedRow } from '../page';
-import { options, SETTINGS } from '../place';
 
 /** The organizer's places for the place chips; undefined while loading. */
 export const usePlaces = (org: string) => useQuery(api.manage.places, { organizerId: org });
@@ -84,7 +85,7 @@ export function SkipButton({ date, skipped, run }: { date: FunctionArgs<typeof a
   );
 }
 
-export type Outcome = 'published' | 'pending' | 'draft';
+type Outcome = 'published' | 'pending' | 'draft';
 /** What a create / update mutation's return means for the venue. */
 export const outcomeOf = (r: { status?: string; review: string | null }): Outcome =>
   r.review === 'pending' ? 'pending' : r.status === 'draft' ? 'draft' : 'published';
@@ -93,8 +94,19 @@ export const outcomeOf = (r: { status?: string; review: string | null }): Outcom
 export const savedText = (outcome: Outcome, wasLive: boolean, publishAt?: number | null) =>
   outcome === 'draft' && publishAt ? t('manage.content.done.scheduled', { date: formatDateTime(publishAt) }) : wasLive && outcome === 'published' ? t('manage.shell.saved') : t(`manage.content.done.${outcome}`);
 
+/**
+ * What an event's or a deal's form offers for the item as it stands. `waiting`: not out yet, it can still wait for its
+ * moment. `canDraft`: a private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
+ */
+export function publishState(existing: { status: string; review: string | null } | undefined, publishAt: number | undefined) {
+  const waiting = !existing || existing.status === 'draft';
+  const canDraft = waiting && !existing?.review;
+  const rejected = existing?.review === 'rejected';
+  return { waiting, canDraft, rejected, submitLabel: t(rejected ? 'manage.content.resubmit' : canDraft && publishAt !== undefined ? 'manage.content.later.submit' : canDraft ? 'manage.content.publish' : 'common.save') };
+}
+
 /** The moment `PublishLater` starts from: tomorrow at ten, or in an hour when the event begins before that. */
-export function firstPublishAt(now: number, before: number | undefined) {
+function firstPublishAt(now: number, before: number | undefined) {
   const morning = new Date(now + DAY).setHours(10, 0, 0, 0);
   return before === undefined || morning < before ? morning : Math.ceil((now + HOUR) / HOUR) * HOUR;
 }
@@ -179,12 +191,7 @@ export function EventPlace({ org, places, value, onChange, onOther }: { org: str
 
 function PlaceSearchSheet({ org, onClose, onPick }: { org: string; onClose: () => void; onPick: (place: HostPlace) => void }) {
   const [search, setSearch] = useState('');
-  // Asked once the typing pauses, as the quick form's place search (admin/quick-event.tsx `PlacePicker`).
-  const [text, setText] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setText(search.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const text = useRested(search);
   const asked = text.length >= MIN_QUERY;
   const hits = useKept(useQuery(api.manage.searchPlaces, asked ? { organizerId: org, text } : 'skip'), asked);
   const shown = asked && search.trim().length >= MIN_QUERY ? hits : undefined;
@@ -253,11 +260,10 @@ export const detailsOf = (s: Source | undefined, places: Places): Details => ({
   description: s?.description ?? '',
 });
 
-/** Mutation args: unset optionals are undefined, which Convex leaves out. */
 /** The age range is upside down: the forms fail with 'manage.error.badAge' before calling the server. */
 export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== undefined && d.ageMax < d.ageMin;
 
-/** `had`: the item had a description, so an emptied field is sent as '' (clears it); otherwise an empty one is left out. */
+/** Mutation args: unset optionals are undefined, which Convex leaves out. `had`: the item had a description, so an emptied field is sent as '' (clears it); otherwise an empty one is left out. */
 export const detailArgs = (d: Details, had?: string | null) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined, description: d.description.trim() ? d.description : had ? '' : undefined });
 
 const CATEGORIES = [...EVENT_CATEGORIES];

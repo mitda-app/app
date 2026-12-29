@@ -25,7 +25,7 @@ export function useStaff() {
   const staff = useStaffAccount();
   return useGuestView() ? null : staff;
 }
-export type Staff = NonNullable<ReturnType<typeof useStaff>>;
+type Staff = NonNullable<ReturnType<typeof useStaff>>;
 
 /** May this viewer act on a thing of this organizer or Place? Admins on everything, a team on its own. */
 export const canManage = (staff: Staff | null, of: { organizerId?: string | null; placeId?: string | null }) =>

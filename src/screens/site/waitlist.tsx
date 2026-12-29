@@ -3,22 +3,21 @@
 import { useMutation } from 'convex/react';
 import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { BlobDuo } from '@/components/blob';
-import { Button } from '@/components/button';
 import { MailTypo, useMailTypo } from '@/components/mail-typo';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { blob, brandBody, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
+import { blob, brandBody, onPoster, site, space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
 
-import { Css, m } from './motion';
+import { Pill, pillWidth } from './venue-search';
 
 const ERRORS: Record<string, string> = { 'bad email': 'auth.errorEmail', 'disposable email': 'auth.errorDisposable', 'rate limited': 'auth.errorTooMany' };
 
@@ -57,29 +56,24 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
       </Appear>,
     );
   return held(
-    <View style={{ gap: space.md, width: '100%', maxWidth: site.wide * 1.6, ...(center ? { alignSelf: 'center' } : null) }}>
-      <Css css={CSS} />
+    <View style={{ gap: space.md, width: '100%', maxWidth: pillWidth, ...(center ? { alignSelf: 'center' } : null) }}>
       <StatusLine text={error} error align={center ? 'center' : 'left'} />
-      {/* One pill: the field with the button inside it. A narrow window stacks them (CSS below). */}
-      <View {...m('wait-row')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.xs, borderRadius: radius.full, backgroundColor: onPoster.card, boxShadow: shadow.floating }}>
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          onSubmitEditing={send}
-          accessibilityLabel={t('site.wait.label')}
-          placeholder={t('site.wait.placeholder')}
-          placeholderTextColor={onPoster.secondaryLabel}
-          inputMode="email"
-          keyboardType="email-address"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-          enterKeyHint="send"
-          {...m('wait-field')}
-          style={[type.body, brandBody, { flex: 1, minWidth: 0, minHeight: control.lg, paddingHorizontal: space.lg, color: onPoster.label }]}
-        />
-        <Button label={t('site.wait.cta')} onPress={send} busy={busy} style={{ minHeight: control.lg }} />
-      </View>
+      <Pill
+        tone="poster"
+        value={email}
+        onChangeText={setEmail}
+        onSubmit={send}
+        busy={busy}
+        label={t('site.wait.label')}
+        placeholder={t('site.wait.placeholder')}
+        cta={t('site.wait.cta')}
+        inputMode="email"
+        keyboardType="email-address"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+        enterKeyHint="send"
+      />
       <MailTypo typo={typo} color={onPoster.label as string} />
       {/* What the address is for, in one line: four reassurances under one field read as doubt. Art. 8 DSGVO: consent counts from 16, said where it is given. Art. 13: the privacy text right there too (docs/tech/LEGAL.md). */}
       <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }, align]}>
@@ -91,10 +85,3 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
     </View>
   );
 }
-
-// The pill keeps the focus ring (the field inside has none of its own); below `site.stack` px field and button stack (side by side the button would squeeze the address).
-const CSS = `
-[data-m=wait-row]:focus-within{outline:${siteShell.ring.width}px solid var(--site-fg);outline-offset:${siteShell.ring.offset}px}
-[data-m=site] [data-m=wait-field]:focus-visible{outline:none}
-@media (max-width:${site.stack}px){div[data-m=wait-row]{flex-direction:column!important;align-items:stretch!important;border-radius:${radius.xxl}px!important}}
-`;

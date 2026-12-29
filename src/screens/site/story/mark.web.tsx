@@ -8,7 +8,7 @@ import motion from '@/assets/motion/wordmark.json';
 import { brandPalette } from '@/constants/palette';
 import { brandSurface } from '@/constants/theme';
 
-import { calm } from './scroll';
+import { calm } from '../motion';
 
 const FRAME = 1000 / motion.fps;
 const HOLD = 600; // ms the finished wordmark stands before it goes

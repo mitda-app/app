@@ -22,6 +22,7 @@ import { t } from '@/i18n';
 import { placeHref } from '@/utils/entry';
 import { formatDay, formatDayMonth, nightKey } from '@/utils/format';
 import { people } from '@/utils/people';
+import { thumbImage } from '@/utils/photo-fit';
 
 type Revier = NonNullable<FunctionReturnType<typeof api.visits.revier>>;
 type Spot = Revier['places'][number];
@@ -66,7 +67,7 @@ function SpotRow({ place, now }: { place: Spot; now: number }) {
     <ListRow
       leading={
         <View style={{ width: timelineRow.thumb, borderRadius: radius.sm, borderCurve: 'continuous', overflow: 'hidden' }}>
-          <Media image={place.noImage || place.credit?.license ? null : place.image} crop={place.crop} kind="place" seed={place.placeId} categories={place.categories} aspect={1} />
+          <Media image={thumbImage(place)} crop={place.crop} kind="place" seed={place.placeId} categories={place.categories} aspect={1} />
         </View>
       }
       title={place.town ? `${place.name} · ${place.town}` : place.name}

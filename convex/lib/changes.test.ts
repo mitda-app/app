@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changeOf, whenLabel } from './changes.ts';
+import { changeOf, isOff, whenLabel } from './changes.ts';
 
 const MIN = 60_000;
 const TZ = 'Europe/Berlin';
@@ -38,6 +38,10 @@ test('back where it was, or already known as cancelled: nothing', () => {
   assert.equal(changeOf(off, { ...off, startsAt: T + 60 * MIN }), null);
   assert.equal(changeOf(off, known), null); // un-cancelling alone is silent
   assert.equal(changeOf(off, { ...known, startsAt: T + 60 * MIN })?.kind, 'event.moved');
+});
+
+test('deleted or hidden is off like cancelled, back in review is not', () => {
+  assert.deepEqual(['published', 'cancelled', 'hidden', 'draft'].map((status) => isOff({ status })), [false, true, true, false]);
 });
 
 test('whenLabel: weekday and time in the city, the date once it is a week away', () => {

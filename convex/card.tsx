@@ -282,7 +282,7 @@ function Poster({ kicker, title, line, image }: { kicker: string; title: string;
         padding: 64,
         color: INK,
         fontFamily: 'DM Sans',
-        backgroundImage: `radial-gradient(120% 90% at 100% 100%, ${PLUM} 0%, #D98BB5 35%, #FAC7E1 70%)`,
+        backgroundImage: ground('120% 90%'),
         position: 'relative',
       }}>
       {image && (
@@ -292,7 +292,7 @@ function Poster({ kicker, title, line, image }: { kicker: string; title: string;
       )}
       <div style={{ display: 'flex', flexDirection: 'column', width: image ? 600 : 860 }}>
         <div style={{ display: 'flex' }}>
-          <div style={{ display: 'flex', backgroundColor: INK, color: '#FAC7E1', borderRadius: 999, padding: '10px 22px', fontSize: 26 }}>{kicker}</div>
+          <div style={{ display: 'flex', backgroundColor: INK, color: FLAMINGO, borderRadius: 999, padding: '10px 22px', fontSize: 26 }}>{kicker}</div>
         </div>
         <div style={{ fontFamily: 'Unbounded', fontSize: size, lineHeight: 1.05, marginTop: 32, display: 'block', lineClamp: 3 }}>{title}</div>
         <div style={{ fontSize: 30, marginTop: 24, opacity: 0.8, display: 'block', lineClamp: 2 }}>{line}</div>

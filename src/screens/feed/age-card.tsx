@@ -36,7 +36,7 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
   return (
     <PosterCard>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
-        <ThemedText variant={compact ? 'displaySmall' : 'display'} accessibilityRole="header" aria-level={2} style={{ color: poster.fg, flex: 1 }}>
+        <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={2} style={{ color: poster.fg, flex: 1 }}>
           {t('age.cardTitle')}
         </ThemedText>
         <IconButton
@@ -49,23 +49,10 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
           style={{ margin: -space.md }}
         />
       </View>
-      <ThemedText variant={compact ? 'subhead' : 'body'} style={{ color: poster.muted }}>
+      <ThemedText variant="subhead" style={{ color: poster.muted }}>
         {t('age.card')}
       </ThemedText>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space.md,
-          flexWrap: 'wrap',
-        }}>
-        <Button label={t('age.cardCta')} onPress={open} />
-        {compact ? null : (
-          <ThemedText variant="caption" style={{ color: poster.muted, flexShrink: 1 }}>
-            {t('age.cardHint')}
-          </ThemedText>
-        )}
-      </View>
+      <Button label={t('age.cardCta')} onPress={open} style={{ alignSelf: 'flex-start' }} />
     </PosterCard>
   );
 }

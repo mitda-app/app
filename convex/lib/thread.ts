@@ -4,19 +4,14 @@ import { makeFunctionReference } from 'convex/server';
 
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
+import { newToken } from './token.ts';
 
 /** The item a message is about; `kind` as in notices: 'event' | 'deal' | 'series' | 'place' | 'request'. */
 export type About = { kind: string; id: string; title: string };
 export type NewMessage = Pick<Doc<'messages'>, 'from' | 'body'> & Partial<Pick<Doc<'messages'>, 'userId' | 'via' | 'raw' | 'about' | 'attachments' | 'subject' | 'sender' | 'choices' | 'rich' | 'plain'>>;
 
 // By name: keeps this file out of the api type cycle (as lib/notify.ts does).
-const deliver = makeFunctionReference<'action', { messageId: Id<'messages'> }>('threads:deliver');
-
-/** 128 random bits as base64url: the local part of a thread's reply address. */
-export function newToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+const fanOut = makeFunctionReference<'mutation', { messageId: Id<'messages'> }>('threads:fanOut');
 
 /** The venue's conversation (or, before it is a venue, the request's; or a mail contact's, by lowercase address), created on first use. */
 export async function threadFor(ctx: MutationCtx, of: { organizerId: Id<'organizers'> } | { requestId: Id<'requests'> } | { email: string }) {
@@ -33,7 +28,7 @@ export async function threadFor(ctx: MutationCtx, of: { organizerId: Id<'organiz
 
 /**
  * Adds a message and keeps the thread's counters: a venue's message is unread for us, ours and system lines are unread
- * for the venue. Push and mail go out after the mutation commits (`threads.deliver`); pass `quiet` for a line nobody
+ * for the venue. Push and mail go out after the mutation commits (`threads.fanOut`); pass `quiet` for a line nobody
  * needs to be told about.
  */
 export async function post(ctx: MutationCtx, thread: Doc<'threads'>, m: NewMessage, quiet = false) {
@@ -43,7 +38,7 @@ export async function post(ctx: MutationCtx, thread: Doc<'threads'>, m: NewMessa
     lastFrom: m.from,
     ...(m.from === 'venue' ? { adminUnread: thread.adminUnread + 1 } : { venueUnread: thread.venueUnread + 1 }),
   });
-  if (!quiet) await ctx.scheduler.runAfter(0, deliver, { messageId });
+  if (!quiet) await ctx.scheduler.runAfter(0, fanOut, { messageId });
   return messageId;
 }
 

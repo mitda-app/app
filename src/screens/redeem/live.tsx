@@ -40,11 +40,12 @@ import { queryClock } from '@/utils/clock';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { keepDeal, keptDeal } from '@/utils/kept-night-store';
+import { errorCode } from '@/utils/manage-error';
 import { noteReview } from '@/utils/store-review';
 
 import { FIX_WAIT_MS, SEND_WAIT_MS, usableFix, within } from './fix';
-import { NearCard, useVenueNear } from './near-card';
-import { dealTerms, redeemCode, redeemError } from './offer';
+import { isCoarse, NearCard, useVenueNear } from './near-card';
+import { dealTerms, redeemError } from './offer';
 import { ScrollEdge } from '../../../modules/scroll-edge';
 import { perkText } from '@convex/lib/perk';
 
@@ -216,7 +217,7 @@ function ClaimedScreen({ r, ringSize, close, stand }: { r: Redemption; ringSize:
   const cancel = useMutation(api.redemptions.cancel);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
-  // Before the backend sends them (an app newer than its server): no position card, the tier from the row alone.
+  // Null once the place or the deal is deleted: no position card, the tier from the row alone.
   const venue = r.place ?? null;
   const near = useVenueNear(venue);
   const online = useConvexConnectionState().isWebSocketConnected;
@@ -240,8 +241,8 @@ function ClaimedScreen({ r, ringSize, close, stand }: { r: Redemption; ringSize:
     // the compiler skips a component with one.
     const asked = await Location.requestForegroundPermissionsAsync().catch(() => null);
     if (!asked?.granted) return stop('location denied');
-    // Android's "approximate" is kilometres off: the distance check would fail without saying why.
-    if (asked.android?.accuracy === 'coarse') return stop('location coarse');
+    // An approximate position is kilometres off: the distance check would fail without saying why.
+    if (isCoarse(asked)) return stop('location coarse');
     try {
       spot = await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), FIX_WAIT_MS);
     } catch (e) {
@@ -274,18 +275,20 @@ function ClaimedScreen({ r, ringSize, close, stand }: { r: Redemption; ringSize:
     } catch (e) {
       haptic.error();
       // No answer in time: the connection went. If the call still arrives, the screen turns live by itself.
-      setFailed(e instanceof Error && e.message === 'timeout' ? 'offline' : redeemCode(e));
+      setFailed(e instanceof Error && e.message === 'timeout' ? 'offline' : errorCode(e));
     }
     setBusy(false);
   };
   const release = async () => {
+    setBusy(true);
     try {
       await cancel({ redemptionId: r._id });
       releaseDealLive(r._id);
       close();
     } catch (e) {
       haptic.error();
-      setFailed(redeemCode(e));
+      setFailed(errorCode(e));
+      setBusy(false);
     }
   };
   const size = Math.min(ringSize, timeRing.claimed);
@@ -322,7 +325,7 @@ function ClaimedScreen({ r, ringSize, close, stand }: { r: Redemption; ringSize:
           <View style={{ flex: 1 }} />
           {/* Under the thumb. The card above says what to do and what went wrong, so nothing here comes or goes. */}
           <Animated.View layout={slide} style={{ gap: space.sm }}>
-            {/* Without the card (an older backend) the error has no other place. */}
+            {/* Without the card (the place is deleted) the error has no other place. */}
             {!venue && error ? (
               <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
                 {error}
@@ -331,7 +334,7 @@ function ClaimedScreen({ r, ringSize, close, stand }: { r: Redemption; ringSize:
             <HoldToConfirm
               holdLabel={t('redeem.claimed.hold')}
               label={t('redeem.claimed.activate')}
-              ask={{ title: t('redeem.claimed.askTitle'), body: t('redeem.claimed.askBody'), yes: t('redeem.claimed.yes'), cancel: t('common.cancel') }}
+              ask={{ title: t('redeem.claimed.askTitle'), body: t('redeem.claimed.askBody'), yes: t('redeem.claimed.yes') }}
               busy={busy}
               onConfirm={go}
             />

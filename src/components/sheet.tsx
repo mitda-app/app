@@ -1,24 +1,22 @@
-import MaskedView from '@react-native-masked-view/masked-view';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BottomSheet } from '@expo/ui';
-import { BackHandler, Keyboard, ScrollView, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { BackHandler, Keyboard, ScrollView, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
 import { Swap } from '@/components/motion';
+import { Masked } from '@/components/scroll-hint';
 import { SheetModal } from '@/components/sheet-modal';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space, WideBreakpoint } from '@/constants/theme';
+import { colors, liquidGlass, MaxContentWidth, radius, sheetFrame, space, WideBreakpoint } from '@/constants/theme';
 import { t } from '@/i18n';
 import { titleVariant } from '@/utils/title-fit';
 
 import { titleBreak } from './screen-title';
 
 const os = process.env.EXPO_OS;
-// The library's own types predate React 19's JSX checks.
-const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle; maskElement: ReactElement; children: ReactNode }>;
 /** How far a tall sheet's content runs out softly at the scroller's two ends (owner, 2026-12-15: never simply cut off). */
 const FADE = space.xl;
 /** iOS: the scroller's soft ends as a real alpha mask, as the sheet is glass and has no colour to fade to (`EdgeMask`). */
@@ -221,9 +219,9 @@ export function Sheet({
           // Tall: the scroller's soft top end stands in this room, and its content starts clear of it.
           paddingTop: space.xxl - (tall && os === 'ios' ? FADE : 0),
           // iOS 26 floats the sheet with its own margin over the home indicator: less room under the last line.
-          paddingBottom: glassSheet ? space.lg : space.xl,
+          paddingBottom: liquidGlass ? space.lg : space.xl,
           // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
-          backgroundColor: glassSheet ? undefined : colors.background,
+          backgroundColor: liquidGlass ? undefined : colors.background,
           // A set height, not a limit: the scroller inside takes what is left of it and cannot collapse.
           ...(tall && { height: room }),
         }}>

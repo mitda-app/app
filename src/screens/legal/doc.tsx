@@ -11,7 +11,7 @@ import { blocksOf, FIRST, neverOnline, startOf, versionDate, type LegalDoc } fro
 import { ListRow, Section } from '@/components/form';
 import { useHydrated } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { i18n, t } from '@/i18n';
+import { appLang, i18n, t } from '@/i18n';
 
 import { LegalPage } from './index';
 
@@ -29,7 +29,7 @@ function View({ doc, initial }: { doc: LegalDoc; /** What the server put in the 
     const timer = setTimeout(() => setLate(true), PATIENCE);
     return () => clearTimeout(timer);
   }, []);
-  const lang = i18n.locale === 'en' ? 'en' : 'de';
+  const lang = appLang();
   // A soft hyphen, so the long German title breaks into two full-size lines ("Nutzungs-/bedingungen"), never mid-syllable.
   const title = t(`settings.${doc}`).replace('bedingungen', '­bedingungen');
   const data = live === undefined && !v ? (initial ?? undefined) : live;

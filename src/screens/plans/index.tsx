@@ -13,9 +13,8 @@ import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { Block, cardSurface } from '@/components/card';
 import { DetailFooter } from '@/components/detail';
-import { ListRow, Section } from '@/components/form';
+import { FoldRow, ListRow, Section } from '@/components/form';
 import { GuideRail } from '@/components/guide';
-import { Icon } from '@/components/icon';
 import { Appear, skeletonOut, slide, Spotlight, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
@@ -38,7 +37,7 @@ import { useGate } from '@/hooks/use-nudge';
 import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
-import { people, useSignals } from '@/screens/crew';
+import { useSignals } from '@/screens/crew';
 import { whereLine } from '@/screens/gather/page';
 import { GatherStart } from '@/screens/gather/start';
 import { FeedRow } from '@/screens/feed/event-card';
@@ -51,11 +50,12 @@ import { formatDay, formatDayOfMonth, formatShort, formatTime, nightKey } from '
 import { guestToken, rememberedEvenings, rememberedGatherings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { keepPlans } from '@/utils/kept-night-store';
+import { people } from '@/utils/people';
 import { usePlanCount } from '@/utils/plan-tray';
 import { holdNeeds, needOf, type Need } from '@/utils/plans-tab';
 
 import { useKept } from '@/hooks/use-kept';
-import { fixedPath, NextCard, VoteCard, type Fixed, type Plan, type PosterItem } from './cards';
+import { fixedPath, NextCard, VoteCard, type Fixed, type Plan } from './cards';
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
@@ -69,12 +69,9 @@ import { perkText } from '@convex/lib/perk';
 const ROW = control.lg + space.lg;
 // The tab is not a history: the newest few codes are enough to reopen tonight's.
 const CODES_SHOWN = 5;
-const SAVED_SHOWN = 8;
 const STARTER_SHOWN = 3;
-/** The groups that lived on Konto before Pläne v2; Konto's nudge sends people here (`?focus=people`). */
-const MOVED_FROM_ACCOUNT = ['mine'];
 // "Demnächst" folds after this many days.
-const WEEK_DAYS = 3;
+const DAYS_SHOWN = 3;
 // On the `Appear` around a card that grows while it shows (a name, the way home): the card's edge slides with what is below it.
 const cardClip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurface.borderCurve, overflow: 'hidden' } as const;
 
@@ -141,10 +138,13 @@ export function PlansScreen() {
   const [eveningTokens, setEveningTokens] = useState(rememberedEvenings);
   // Einladungen this device made or opened (src/screens/gather), kept the same way.
   const [gatherTokens, setGatherTokens] = useState(rememberedGatherings);
+  // Another one after signing out (src/utils/forget-person.ts).
+  const [device, setDevice] = useState(guestToken);
   // "in 3 Std" counts down while the tab is on screen; back on it, the clock catches up at once.
   const now = useNow(60_000, focused);
   useFocusEffect(
     useCallback(() => {
+      setDevice(guestToken());
       const next = rememberedPlans();
       setTokens((prev) => (prev.join() === next.join() ? prev : next));
       const nextEvenings = rememberedEvenings();
@@ -157,13 +157,12 @@ export function PlansScreen() {
   const hour = queryClock(now, HOUR);
 
   const account = isAuthenticated ? {} : 'skip';
-  const [device] = useState(guestToken);
   // Kept: a plan made or removed changes `tokens`, and the tab must not blink back to its skeleton for that.
-  const plans = useKept(useQuery(api.plans.mine, { tokens, guestToken: device }));
+  const plans = useKept(useQuery(api.plans.mine, { tokens, guestToken: device }), device);
   // Upcoming only; the hour, like the other queries. Evenings whose stops are all gone have nothing to show.
-  const evenings = useKept(useQuery(api.evenings.mine, { tokens: eveningTokens, guestToken: device, now: hour }))?.filter((e) => e.titles.length > 0);
+  const evenings = useKept(useQuery(api.evenings.mine, { tokens: eveningTokens, guestToken: device, now: hour }), device)?.filter((e) => e.titles.length > 0);
   // Einladungen (docs/tech/INVITATIONS.md): mine and the ones I was invited to, until their evening is over.
-  const gatherings = useKept(useQuery(api.gatherings.mine, { tokens: gatherTokens, guestToken: device }))?.filter((g) => !isOverEvent(g, now));
+  const gatherings = useKept(useQuery(api.gatherings.mine, { tokens: gatherTokens, guestToken: device }), device)?.filter((g) => !isOverEvent(g, now));
   const rounds = useKept(useQuery(api.rounds.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const lists = useQuery(api.lists.mine, account);
   const codes = useKept(useQuery(api.redemptions.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
@@ -244,7 +243,8 @@ export function PlansScreen() {
   const answered = voting.filter((p) => placed[p.token] === 'none');
   const waiting = (rounds ?? []).filter((r) => r.my === 'pending');
   const savedCount = (lists ?? []).reduce((n, l) => n + l.count, 0);
-  const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now)).slice(0, SAVED_SHOWN);
+  // The first saved thing that is not over names the "Gemerkt" row.
+  const saved = (lists ?? []).flatMap((l) => l.preview).find((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now));
 
   // Nothing planned or collected: the tab offers a start instead (PRODUCT: useful to one person alone). What is only
   // saved is no plan (owner, 2026-12-16: the tab stood nearly empty with one saved thing): it keeps its tile under the start.
@@ -333,13 +333,6 @@ export function PlansScreen() {
     <Appear key={x._id}>
       <GiveawayPlanCard item={x} now={now} />
     </Appear>
-  );
-
-  // A chapter of the tab: a titled block, as on Konto and in "Mein Place" (owner, 2026-12-17).
-  const chapter = (title: string, body: ReactNode, accessory?: ReactNode) => (
-    <Block title={title} accessory={accessory}>
-      {body}
-    </Block>
   );
 
   // Who of the crew is out tonight, with my own switch (or "Bin daheim" late at night). It belongs to the evening: under
@@ -434,8 +427,8 @@ export function PlansScreen() {
     else days.push({ key: k, items: [d] });
   }
   // Long weeks fold after three days, with the same row that opens them again as a place page's events.
-  const weekFolded = days.length > WEEK_DAYS + 1 && !allWeek;
-  const shownDays = weekFolded ? days.slice(0, WEEK_DAYS) : days;
+  const weekFolded = days.length > DAYS_SHOWN + 1 && !allWeek;
+  const shownDays = weekFolded ? days.slice(0, DAYS_SHOWN) : days;
   // A guest, or nobody's age yet, only learns that there are rounds: one row that asks first.
   const openAsk =
     open?.has && open.viewer === 'guest' ? (
@@ -458,7 +451,7 @@ export function PlansScreen() {
   // its own row and reopens its screen. Signed out, Crew and Folge ich show too: their pages ask for the sign-in
   // themselves. "Überrasch mich" is the starter's button while the tab is empty, a row here after that.
   const mine = [
-    savedCount > 0 ? <ListRow key="saved" icon="saved" title={t('plans.saved')} subtitle={saved[0]?.title} trailing={count(savedCount)} href={'/saved' as Href} /> : null,
+    savedCount > 0 ? <ListRow key="saved" icon="saved" title={t('plans.saved')} subtitle={saved?.title} trailing={count(savedCount)} href={'/saved' as Href} /> : null,
     ...shownCodes.map((r) => (
       <ListRow
         key={r._id}
@@ -477,7 +470,8 @@ export function PlansScreen() {
   ].filter((row) => row !== null);
 
   // The chapters in the order someone asks them: what is next, what waits on me, what is collected, what runs, what is
-  // coming, then what I keep here and the small print. Each is only there when it has something to show.
+  // coming, then what I keep here and the small print. Each is only there when it has something to show, most as a titled
+  // block, as on Konto and in "Mein Place" (owner, 2026-12-17).
   const groups: { key: string; node: ReactNode }[] = [];
   const group = (key: string, show: boolean, node: () => ReactNode) => show && groups.push({ key, node: node() });
 
@@ -495,9 +489,8 @@ export function PlansScreen() {
   // have not answered. No count and no "all done": answered, the group is simply gone on the next visit.
   const askers = crewAsks ?? [];
   const wins = (giveaways ?? []).filter((x) => asksMe(x, now));
-  group('needs', wins.length + toFix.length + asking.length + askers.length + toAnswer.length > 0, () =>
-    chapter(
-      t('plans.needs'),
+  group('needs', wins.length + toFix.length + asking.length + askers.length + toAnswer.length > 0, () => (
+    <Block title={t('plans.needs')}>
       <View style={{ gap: space.sm }}>
         {/* A win runs out, a vote does not: it stands first. */}
         {wins.map(giveawayCard)}
@@ -537,9 +530,9 @@ export function PlansScreen() {
           </Appear>
         ) : null}
         {toAnswer.map(voteCard)}
-      </View>,
-    ),
-  );
+      </View>
+    </Block>
+  ));
 
   // What is collected for the next vote, item by item (W17), with "Wer ist mitda?" under it.
   group('tray', trayCount > 0, () => <TrayRows draft={draft} />);
@@ -547,9 +540,8 @@ export function PlansScreen() {
   // Votes I have answered: they still run, live.
   // Under them, what happens next: the account hears when it is fixed. A guest gets that as the row's offer (the
   // sign-in sheet), so the page keeps its shape at sign-in (mock-up signup-rework-2.html, 3b).
-  group('running', answered.length > 0, () =>
-    chapter(
-      t('plans.running'),
+  group('running', answered.length > 0, () => (
+    <Block title={t('plans.running')}>
       <View style={{ gap: space.sm }}>
         {answered.map(voteCard)}
         {isAuthenticated ? (
@@ -561,16 +553,19 @@ export function PlansScreen() {
             <ListRow icon="bell" title={t('plans.tellMe')} accessory="chevron" onPress={() => gate('vote')} />
           </Section>
         )}
-      </View>,
-    ),
-  );
+      </View>
+    </Block>
+  ));
 
   const drawn = (giveaways ?? []).filter((x) => !asksMe(x, now));
-  group('giveaways', drawn.length > 0, () => chapter(t('giveaway.plans'), <View style={{ gap: space.lg }}>{drawn.map(giveawayCard)}</View>));
+  group('giveaways', drawn.length > 0, () => (
+    <Block title={t('giveaway.plans')}>
+      <View style={{ gap: space.lg }}>{drawn.map(giveawayCard)}</View>
+    </Block>
+  ));
 
-  group('week', dated.length > 0 || !!openAsk || (!!crewBlock && !crewWithHero), () =>
-    chapter(
-      t('plans.week'),
+  group('week', dated.length > 0 || !!openAsk || (!!crewBlock && !crewWithHero), () => (
+    <Block title={t('plans.week')}>
       <View style={{ gap: space.sm }}>
         {!crewWithHero && crewBlock ? <Appear>{crewBlock}</Appear> : null}
         {dated.length > 0 || openAsk ? (
@@ -581,64 +576,53 @@ export function PlansScreen() {
                   x.row(i === 0 ? dateTile(x.startsAt, d.items[0].categories) : <View style={{ width: timelineRow.thumb }} />),
                 ),
               )}
-              {days.length > WEEK_DAYS + 1 ? (
-                <ListRow
-                  key="all"
-                  icon="calendar"
-                  title={weekFolded ? t('plans.weekAll', { count: dated.length }) : t('plans.weekFewer')}
-                  expanded={!weekFolded}
-                  accessory={null}
-                  trailing={
-                    <View style={{ transform: [{ rotate: weekFolded ? '0deg' : '180deg' }] }}>
-                      <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
-                    </View>
-                  }
-                  onPress={() => setAllWeek(weekFolded)}
-                />
+              {days.length > DAYS_SHOWN + 1 ? (
+                <FoldRow key="all" icon="calendar" title={weekFolded ? t('plans.weekAll', { count: dated.length }) : t('plans.weekFewer')} open={!weekFolded} onPress={() => setAllWeek(weekFolded)} />
               ) : null}
               {openAsk}
             </Section>
           </Animated.View>
         ) : null}
-      </View>,
-    ),
-  );
+      </View>
+    </Block>
+  ));
 
-  group('evenings', !!evenings?.length, () =>
-    chapter(
-      t('eveningPage.mine'),
+  group('evenings', !!evenings?.length, () => (
+    <Block title={t('eveningPage.mine')}>
       <Rail>
         {evenings!.map((e) => (
           <EveningCard key={e.token} evening={e} />
         ))}
-      </Rail>,
-    ),
-  );
+      </Rail>
+    </Block>
+  ));
 
   // Nothing planned yet: the poster says how a plan begins, and the rows under it are where.
   group('starter', starter, () => <StoryCard crew={['calm']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')} />);
 
   // After midnight the feed's word for what is left of the night. The feed's own rows, each with its +.
-  group('picks', showPicks && best.length > 0, () =>
-    chapter(
-      t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight'),
+  group('picks', showPicks && best.length > 0, () => (
+    <Block title={t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight')}>
       <View style={{ gap: space.sm }}>
         {best.map((e) => (
           <FeedRow key={e._id} item={e} age={age} signal={signals.events[e._id]} />
         ))}
-      </View>,
-    ),
-  );
+      </View>
+    </Block>
+  ));
 
-  group('mine', mine.length > 0, () =>
-    chapter(
-      t('plans.mine'),
-      <Section tiles>{mine}</Section>,
-    ),
-  );
+  group('mine', mine.length > 0, () => (
+    <Block title={t('plans.mine')}>
+      <Section tiles>{mine}</Section>
+    </Block>
+  ));
 
   group('guides', !!guides?.length, () => (
-    <Appear>{chapter(t('guides.rail'), <GuideRail guides={guides!} play={focused} />, <Button variant="plain" label={t('guides.all')} href={'/lists' as Href} />)}</Appear>
+    <Appear>
+      <Block title={t('guides.rail')} accessory={<Button variant="plain" label={t('guides.all')} href={'/lists' as Href} />}>
+        <GuideRail guides={guides!} play={focused} />
+      </Block>
+    </Appear>
   ));
 
   // What is over, folded: the same fold row as "Demnächst" has, the plans above it once open.
@@ -662,19 +646,7 @@ export function PlansScreen() {
               );
             })
           : null}
-        <ListRow
-          key="fold"
-          icon="history"
-          title={t('plans.past', { count: past.length })}
-          expanded={pastOpen}
-          accessory={null}
-          trailing={
-            <View style={{ transform: [{ rotate: pastOpen ? '180deg' : '0deg' }] }}>
-              <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
-            </View>
-          }
-          onPress={() => setPastOpen(!pastOpen)}
-        />
+        <FoldRow key="fold" icon="history" title={t('plans.past', { count: past.length })} open={pastOpen} onPress={() => setPastOpen(!pastOpen)} />
       </Section>
     </Animated.View>
   ));
@@ -705,13 +677,13 @@ export function PlansScreen() {
   const visitsAt = firstAfter === -1 ? groups.length : firstAfter;
   const shown = [...groups.slice(0, visitsAt), { key: 'visits', node: <VisitCards afterSuper={(visit, done) => <Again visit={visit} done={done} />} /> }, ...groups.slice(visitsAt)];
 
-  const spotKeys = focus === 'people' ? groups.filter((g) => MOVED_FROM_ACCOUNT.includes(g.key)).map((g) => g.key) : [];
-  const firstSpot = spotKeys[0];
+  // "Deins" lived on Konto before Pläne v2.
+  const spotMine = focus === 'people' && groups.some((g) => g.key === 'mine');
   useEffect(() => {
-    if (!ready || !focused || !firstSpot) return;
+    if (!ready || !focused || !spotMine) return;
     // After the groups have laid out and started to arrive.
     const id = setTimeout(() => {
-      const y = tops.current[firstSpot];
+      const y = tops.current.mine;
       // A quarter screen of room above, so the group sits clear of the pinned title.
       if (y !== undefined)
         scroll.current?.scrollTo({
@@ -722,7 +694,7 @@ export function PlansScreen() {
       router.setParams({ focus: undefined });
     }, duration.enter);
     return () => clearTimeout(id);
-  }, [ready, focused, firstSpot, router, height, scroll]);
+  }, [ready, focused, spotMine, router, height, scroll]);
   // Back to 0 once the halo is gone, so a group that shows up later doesn't light up on arrival.
   useEffect(() => {
     if (!spot) return;
@@ -761,7 +733,7 @@ export function PlansScreen() {
             shown.map(({ key, node }, i) => (
               <Appear key={key} onLayout={(e) => (tops.current[key] = e.nativeEvent.layout.y)}>
                 <StaggerIn index={i} play={focused}>
-                  {MOVED_FROM_ACCOUNT.includes(key) ? <Spotlight play={spot}>{node}</Spotlight> : node}
+                  {key === 'mine' ? <Spotlight play={spot}>{node}</Spotlight> : node}
                 </StaggerIn>
               </Appear>
             ))

@@ -7,7 +7,7 @@ import { api } from '@convex/_generated/api';
 import { JOBS } from '@convex/lib/jobs';
 import { DAY, HOUR, MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ListRow, Section, type BadgeSpec } from '@/components/form';
+import { ListRow, Section, ThumbIcon, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/screen-state';
 import { useCity } from '@/hooks/use-city';
@@ -21,7 +21,7 @@ import { Block, NotFound } from '../page';
 import { Fact, Facts } from '../tile';
 import { useRowAction } from './actions';
 import { ItemList } from './list';
-import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, useSelection, type PaneProps } from './panes';
 import { kindName, RelPicture, useOpenThing } from './thing';
 
 const w = (key: string, options?: Record<string, unknown>) => t(`manage.watch.${key}`, options);
@@ -155,7 +155,7 @@ export function MissPane({ id, done }: PaneProps) {
   const openThing = useOpenThing();
   const { slug, misses } = useMisses();
   const forget = useMutation(api.adminSearch.forgetMiss);
-  const hits = useQuery(api.adminSearch.find, { text: id, now: queryClock(useNow()) });
+  const hits = useKept(useQuery(api.adminSearch.find, { text: id, now: queryClock(useNow()) }), id);
   const miss = misses?.find((m) => m.text === id);
   if (!misses) return <ListSkeleton rows={3} />;
   if (!miss) return <NotFound back={w('misses.title')} onBack={() => done(true)} />;

@@ -8,9 +8,9 @@ import { SocialMark } from '@/components/social-links';
 import { brandSurface, categoryColors, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { calm } from '../motion';
 import { vars } from './art';
 import { Phone } from './kit.web';
-import { calm } from './scroll';
 
 const k = (key: string) => t(`partners.places.link.${key}`);
 const COLOURS = (['yellow', 'violet', 'green', 'pink', 'blue', 'orange'] as const).map((c) => categoryColors[c].soft);

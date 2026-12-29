@@ -29,7 +29,7 @@ import {
 } from "@/components/motion";
 import { pageContent } from "@/components/page";
 import { ThemedText } from "@/components/themed-text";
-import { useToast } from "@/components/toast";
+import { useErrorToast } from "@/components/toast";
 import { cardStack, colors, space, spring } from "@/constants/theme";
 import { useKept } from "@/hooks/use-kept";
 import { useGate } from "@/hooks/use-nudge";
@@ -149,22 +149,22 @@ export function VisitCards({
 }) {
   const { isAuthenticated } = useConvexAuth();
   const gate = useGate();
-  const toast = useToast();
   const { run, error } = useRun();
   const reduce = useReducedMotion();
   // As the tab itself: on focus re-read the device's plans and the clock (by the hour, so the query stays cached).
   const [tokens, setTokens] = useState(rememberedPlans);
   const [now, setNow] = useState(thisHour);
+  const [device, setDevice] = useState(guestToken);
   useFocusEffect(
     useCallback(() => {
       const next = rememberedPlans();
       setTokens((prev) => (prev.join() === next.join() ? prev : next));
       setNow(thisHour());
+      setDevice(guestToken());
     }, []),
   );
-  const [device] = useState(guestToken);
   const args = { tokens, guestToken: device, now };
-  const pending = useKept(useQuery(api.visits.pending, args));
+  const pending = useKept(useQuery(api.visits.pending, args), device);
   // The card leaves with the tap; the server's answer only confirms it.
   const answer = useMutation(api.visits.answer).withOptimisticUpdate(
     (local, { visitId, token }) => {
@@ -236,10 +236,7 @@ export function VisitCards({
   useEffect(() => {
     if (isAuthenticated) sendKept();
   }, [isAuthenticated]); // once per sign-in
-  // A card has no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
 
   const cards = [
     ...offers,

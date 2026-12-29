@@ -1,7 +1,7 @@
 import { useConvexAuth, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -17,7 +17,7 @@ import { PageTitle } from '@/components/page';
 import { useGoBack } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { TimeRing } from '@/components/time-ring';
-import { useToast } from '@/components/toast';
+import { useErrorToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
 import { brandSurface, onSoft, space, timeRing } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
@@ -34,7 +34,7 @@ import { people as listed } from '@/utils/people';
 import { drawnText } from './enter';
 import { entryPath, GiveawayBlock, GiveawayRows, PeopleRows, useGiveawayActions, voice, type Entry } from './parts';
 
-export type EntryData = NonNullable<FunctionReturnType<typeof api.giveaways.page>>;
+type EntryData = NonNullable<FunctionReturnType<typeof api.giveaways.page>>;
 
 /**
  * /giveaway/<token>, one page for everything after "Mitmachen" (mock-up giveaways.html, sections 2 and 3): the friend's
@@ -44,7 +44,6 @@ export function GiveawayPage({ token }: { token: string }) {
   const g = useQuery(api.giveaways.page, { token });
   const router = useRouter();
   const back = useGoBack();
-  const toast = useToast();
   const gate = useGate();
   const shareLink = useShareLink();
   const { isAuthenticated } = useConvexAuth();
@@ -52,10 +51,7 @@ export function GiveawayPage({ token }: { token: string }) {
   const { age } = useAge();
   const on = useFlag('giveaways');
   const { join, yes, no, leave, busy, error } = useGiveawayActions();
-  // No form here to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
   // Leaving takes the entry away (or turns the page into the friends' invitation): it goes back with what it showed.
   const [leaving, setLeaving] = useState(false);
   const [kept, setKept] = useState(g);
@@ -108,7 +104,7 @@ type Props = {
 type Shown = { title?: string; subtitle?: string; content?: ReactNode; quiet?: ReactNode; bar?: ReactNode; card?: false };
 
 /** The page without its query: every state from the data alone. */
-export function EntryView(view: Props) {
+function EntryView(view: Props) {
   const { g, now } = view;
   const state = g.cancelled || g.status === 'off' ? 'off' : g.entry ? standing(g.entry.outcome, g, now) : 'guest';
   const open = g.status === 'open' && !!openGiveaway(g, now);

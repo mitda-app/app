@@ -9,13 +9,14 @@ import { internalAction, internalMutation, mutation, query } from './_generated/
 import { audit, gateManager, membershipOf, requireAdmin, requireUser } from './lib/access';
 import { env } from './lib/env';
 import { CONTACT, conversationMail } from './lib/mail';
-import { langOf, notifyOrganizer, notifyUser, type Lang } from './lib/notify';
+import { adminIds, langOf, notifyOrganizer, notifyUser, type Lang } from './lib/notify';
 import { hit } from './lib/rateLimit';
-import { BODY_MAX, cap, subjectOf } from './lib/reply';
+import { BODY_MAX, cap, CHOICES_MAX, PHOTOS_MAX, subjectOf } from './lib/reply';
 import { mailTo } from './lib/send';
 import { post, threadFor, type About, moveTo } from './lib/thread';
-import { DAY, HOUR } from './lib/time';
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageFor } from './lib/images';
+import { HOUR } from './lib/time';
+import { cached } from './lib/cache';
+import { freshUpload, imageFor } from './lib/images';
 import { claimKey, clearClaim } from './lib/inbox';
 import { isEmail, normalEmail } from './lib/loginCode';
 import { worst } from './mails';
@@ -24,11 +25,8 @@ import { blocksOf, formatted, textOf } from './lib/marks';
 const PAGE = 50; // messages per read, newest; `before` pages further back
 const SENDS_PER_HOUR = 30; // per venue (or request): one account must not flood the inbox
 const KINDS = ['event', 'deal', 'series', 'place', 'request'];
-const PHOTOS_MAX = 10; // per message
-const CHOICES_MAX = 4;
 const CHOICE_MAX = 40; // characters
 const SUBJECT_MAX = 200;
-const PHOTO_FRESH_MS = DAY; // as manage.ts: a photo is a fresh upload, not someone else's older file
 
 const about = v.optional(v.object({ kind: v.string(), id: v.string(), title: v.string() }));
 const photos = v.optional(v.array(v.id('_storage')));
@@ -46,10 +44,9 @@ async function photosOf(ctx: MutationCtx, ids: Id<'_storage'>[] | undefined) {
   if (ids.length > PHOTOS_MAX || new Set(ids).size !== ids.length) throw new ConvexError('bad photos');
   return Promise.all(
     ids.map(async (storageId, i) => {
-      // The upload URL accepts anything: check what actually arrived.
-      const file = await ctx.db.system.get(storageId);
-      const type = file?.contentType ?? '';
-      if (!file || !IMAGE_TYPES.includes(type) || file.size > MAX_IMAGE_BYTES || file._creationTime < Date.now() - PHOTO_FRESH_MS) throw new ConvexError('bad photos');
+      const file = await freshUpload(ctx, storageId);
+      if (!file) throw new ConvexError('bad photos');
+      const type = file.contentType!;
       return { storageId, name: `Foto ${i + 1}.${type.split('/')[1]}`, type, size: file.size };
     }),
   );
@@ -106,16 +103,16 @@ async function page(ctx: QueryCtx, thread: Doc<'threads'> | null, before: number
     .withIndex('by_thread', (q) => (before === undefined ? q.eq('threadId', thread._id) : q.eq('threadId', thread._id).lt('_creationTime', before)))
     .order('desc')
     .take(PAGE + 1);
-  const names = new Map<Id<'users'>, string | undefined>();
-  for (const m of rows) if (m.userId && !names.has(m.userId)) names.set(m.userId, (await ctx.db.get(m.userId))?.name);
-  // A mail's files, as links into our storage.
-  const files = new Map<Id<'messages'>, { name: string; type: string; size: number; url: string | null }[]>();
-  for (const m of rows)
-    if (m.attachments) files.set(m._id, await Promise.all(m.attachments.map(async (a) => ({ name: a.name, type: a.type, size: a.size, url: await ctx.storage.getUrl(a.storageId) }))));
   const shown = rows.slice(0, PAGE).reverse();
-  // Whether our words arrived by mail (convex/mails.ts), for us only; gone with the mail's row after 30 days.
-  const mails = await Promise.all(shown.map(async (m) => (admin && m.from !== 'venue' ? worst(await ctx.db.query('mails').withIndex('by_message', (q) => q.eq('messageId', m._id)).take(50)) : undefined)));
-  const cards = await Promise.all(shown.map((m) => (m.about ? aboutCard(ctx, thread, m.about) : undefined)));
+  const get = cached(ctx);
+  const [names, files, mails, cards] = await Promise.all([
+    Promise.all(shown.map(async (m) => (await get(m.userId))?.name)),
+    // A mail's files, as links into our storage.
+    Promise.all(shown.map((m) => m.attachments && Promise.all(m.attachments.map(async (a) => ({ name: a.name, type: a.type, size: a.size, url: await ctx.storage.getUrl(a.storageId) }))))),
+    // Whether our words arrived by mail (convex/mails.ts), for us only; gone with the mail's row after 30 days.
+    Promise.all(shown.map(async (m) => (admin && m.from !== 'venue' ? worst(await ctx.db.query('mails').withIndex('by_message', (q) => q.eq('messageId', m._id)).take(50)) : undefined))),
+    Promise.all(shown.map((m) => (m.about ? aboutCard(ctx, thread, m.about) : undefined))),
+  ]);
   const messages = shown.map((m, i) => ({
     _id: m._id,
     _creationTime: m._creationTime,
@@ -123,12 +120,12 @@ async function page(ctx: QueryCtx, thread: Doc<'threads'> | null, before: number
     via: m.via,
     body: m.body,
     about: cards[i],
-    attachments: files.get(m._id),
+    attachments: files[i],
     subject: m.subject,
     rich: m.rich,
     choices: m.choices,
     // A venue sees which of us wrote by first name only (older builds show "mitda" whatever comes).
-    author: m.userId ? (admin || m.from === 'venue' ? names.get(m.userId) : firstName(names.get(m.userId))) : undefined,
+    author: admin || m.from === 'venue' ? names[i] : firstName(names[i]),
     ...(admin ? { raw: m.raw, sender: m.sender, mail: mails[i] } : {}),
   }));
   const { _id, lastAt, lastFrom, adminUnread, venueUnread } = thread;
@@ -461,19 +458,14 @@ export const adminList = query({
 
 // --- Delivery (scheduled by lib/thread.ts `post`) ---
 
-/** Push and mail for one new message, after its mutation committed. */
+/** Until `post` scheduled `fanOut` itself: only for a message sent at the moment of that deploy. Delete it with the next one. */
 export const deliver = internalAction({
   args: { messageId: v.id('messages') },
-  handler: async (ctx, { messageId }): Promise<void> => {
-    try {
-      await ctx.runMutation(internal.threads.fanOut, { messageId });
-    } catch (e) {
-      console.error('threads.deliver failed', messageId, (e as Error).message);
-    }
-  },
+  handler: async (ctx, { messageId }): Promise<void> => void (await ctx.runMutation(internal.threads.fanOut, { messageId })),
 });
 
 /**
+ * Push and mail for one new message, after its mutation committed.
  * A venue's message: an `admin.message` notice (push) to every admin, no mail. Ours or a system line: a `message.new`
  * notice (push, no notice mail: notify.ts) to the venue's owners and managers, and this mail, with the reply address,
  * to each of them that has an address (or to the request's address).
@@ -487,12 +479,8 @@ export const fanOut = internalMutation({
     const of = ofThread(thread);
     const name = await nameOf(ctx, of);
     if (m.from === 'venue') {
-      const admins = await ctx.db
-        .query('users')
-        .withIndex('by_admin', (q) => q.eq('isAdmin', true))
-        .take(100);
       const notice = { kind: 'admin.message' as const, title: name, detail: summary(m), target: thread.organizerId ?? thread.requestId, ...(thread.organizerId ? {} : { targetKind: 'request' as const }) };
-      await Promise.all(admins.filter((a) => !a.bannedAt).map((a) => notifyUser(ctx, a._id, notice)));
+      await Promise.all((await adminIds(ctx)).map((id) => notifyUser(ctx, id, notice)));
       return;
     }
     const notice = { kind: 'message.new' as const, title: name, detail: summary(m) };

@@ -11,8 +11,8 @@ import type { Fixed, Plan } from '../screens/plans/cards';
 type Round = FunctionReturnType<typeof api.rounds.mine>[number];
 export type Redemption = NonNullable<FunctionReturnType<typeof api.redemptions.get>>;
 /** `at`: when the server said so ("Stand 22:14"). */
-export type KeptPlans = { at: number; items: Fixed[] };
-export type KeptDeal = { at: number; r: Redemption };
+type KeptPlans = { at: number; items: Fixed[] };
+type KeptDeal = { at: number; r: Redemption };
 /** A night's last ride from one spot. No home in it: that stays in the keychain (docs/tech/TRANSIT.md "Privacy"). */
 export type KeptWay = { at: number; from: string; night: number; departs: number; stop: string; walkMin: number };
 

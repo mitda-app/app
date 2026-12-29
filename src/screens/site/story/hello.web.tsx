@@ -6,12 +6,12 @@ import { OnSoft } from '@/components/themed-text';
 import { brandSurface, categoryColors, control } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { calm } from '../motion';
 import { Waitlist } from '../waitlist';
 import { vars } from './art';
 import { Evening } from './evening.web';
 import { Film, Friend, Phone, Story } from './kit.web';
 import { Ending } from './mark.web';
-import { calm } from './scroll';
 
 const k = (key: string, v?: object) => t(`site.hello.${key}`, v);
 

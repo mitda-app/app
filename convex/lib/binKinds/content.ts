@@ -147,6 +147,7 @@ export async function purgeSource(ctx: MutationCtx, sourceId: Id<'sources'>) {
   let left = SOURCE_BATCH;
   for (const f of await ctx.db.query('finds').withIndex('by_source_key', (q) => q.eq('sourceId', sourceId)).take(left)) {
     if (!f.placeId) for (const x of new Set([f.spot?.image?.storageId, ...(f.spot?.photos ?? []).map((p) => p.storageId)])) if (x) await ctx.storage.delete(x);
+    if (f.site?.image) await ctx.storage.delete(f.site.image.storageId); // there only until the find is answered
     await ctx.db.delete(f._id);
     left--;
   }

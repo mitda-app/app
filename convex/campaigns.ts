@@ -10,7 +10,7 @@ import { audit, gateManager as gate, requireAdmin } from './lib/access';
 import { binItem } from './lib/bin';
 import { campaignDeal, checkCampaign, full, LOW, lookOf, placesMax, shareOk } from './lib/campaign';
 import { dealPhase } from './lib/deals';
-import { notifyOrganizer, pushTo } from './lib/notify';
+import { notifyOrganizer, tellAdmins } from './lib/notify';
 import { counted } from './lib/redeem';
 import { CITY_TZ } from './lib/time';
 import { isToken, newToken } from './lib/token';
@@ -79,12 +79,8 @@ const caps = (deals: Doc<'deals'>[]) => deals.map((d) => d.cap?.count ?? 0);
 
 /** A push to every admin about one venue's round; it opens the campaign. */
 async function tellUs(ctx: MutationCtx, d: Doc<'deals'>, body: string) {
-  const admins = await ctx.db
-    .query('users')
-    .withIndex('by_admin', (q) => q.eq('isAdmin', true))
-    .take(50);
   const place = await ctx.db.get(d.placeId);
-  await pushTo(ctx, admins.map((u) => u._id), 'admin', { title: d.brand?.name ?? d.title, body: `${place?.name ?? 'Place'}: ${body}` }, `/manage/admin/campaigns/${d.campaignId}`);
+  await tellAdmins(ctx, { title: d.brand?.name ?? d.title, body: `${place?.name ?? 'Place'}: ${body}` }, `/manage/admin/campaigns/${d.campaignId}`);
 }
 
 /**
@@ -134,7 +130,7 @@ export const adminJoin = mutation({
   args: { campaignId: v.id('campaigns'), placeId: v.id('places') },
   handler: async (ctx, { campaignId, placeId }) => {
     const user = await requireAdmin(ctx);
-    const [c, place] = [await ctx.db.get(campaignId), await ctx.db.get(placeId)];
+    const [c, place] = await Promise.all([ctx.db.get(campaignId), ctx.db.get(placeId)]);
     if (!place) throw new ConvexError('bad place');
     if (!c || !(await addable(ctx, c, place, Date.now()))) throw new ConvexError('campaign closed');
     const dealId = await addPlace(ctx, c, place, c.validWeekdays);

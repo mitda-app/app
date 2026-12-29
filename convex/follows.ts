@@ -81,25 +81,26 @@ export const crew = query({
     const placeId = args.placeId ? ctx.db.normalizeId('places', args.placeId) : null;
     const organizerId = args.organizerId ? ctx.db.normalizeId('organizers', args.organizerId) : null;
     if (!me || (!placeId && !organizerId)) return [];
-    // The followers once, intersected with the crew, instead of two lookups per member.
-    const [crew, atPlace, ofOrganizer] = await Promise.all([
-      crewOf(ctx, me),
-      placeId ? ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', placeId)).take(FAN_OUT) : [],
-      organizerId ? ctx.db.query('follows').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).take(FAN_OUT) : [],
-    ]);
-    const fans = new Set([...atPlace, ...ofOrganizer].map((f) => f.userId));
-    return [...new Set(crew.filter((m) => m.crewVisible !== false && fans.has(m._id)).map((m) => firstName(m.name)))].filter(Boolean);
+    const targets: Target[] = [...(placeId ? [{ placeId }] : []), ...(organizerId ? [{ organizerId }] : [])];
+    // Point lookups per member (a crew is 50 at most), not the followers: a place can have thousands, and each new one would run this again.
+    const names = await Promise.all(
+      (await crewOf(ctx, me))
+        .filter((m) => m.crewVisible !== false)
+        .map(async (m) => ((await Promise.all(targets.map((target) => followRow(ctx, m._id, target)))).some(Boolean) ? firstName(m.name) : '')),
+    );
+    return [...new Set(names)].filter(Boolean);
   },
 });
 
-/** Follow or unfollow a place or an organizer (exactly one of the two); returns the new state. */
+/** Follow or unfollow a place or an organizer (exactly one of the two); returns the new state. `on`: the state wanted, so a tap kept over the sign-in never undoes a follow that was there. */
 export const toggle = mutation({
-  args: { placeId: v.optional(v.id('places')), organizerId: v.optional(v.id('organizers')) },
-  handler: async (ctx, { placeId, organizerId }) => {
+  args: { placeId: v.optional(v.id('places')), organizerId: v.optional(v.id('organizers')), on: v.optional(v.boolean()) },
+  handler: async (ctx, { placeId, organizerId, on }) => {
     const user = await requireUser(ctx);
     if (!placeId === !organizerId) throw new ConvexError('one of place and organizer');
     const target: Target = placeId ? { placeId } : { organizerId: organizerId! };
     const row = await followRow(ctx, user._id, target);
+    if (on === !!row) return on;
     if (row) {
       await ctx.db.delete(row._id);
       return false;

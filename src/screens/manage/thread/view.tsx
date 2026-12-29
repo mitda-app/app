@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Id } from '@convex/_generated/dataModel';
 import { isTrouble, type MailState } from '@convex/lib/mailState';
-import { BODY_MAX } from '@convex/lib/reply';
+import { BODY_MAX, PHOTOS_MAX } from '@convex/lib/reply';
 import { CITY_TZ } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
@@ -30,10 +30,10 @@ import { pickImages } from '@/utils/pick-image';
 
 import { TabBarGuide } from '../../../../modules/scroll-edge';
 
-import { aboutPath, byDay, dayName, mergeMessages, runs, type About } from './model';
+import { aboutPath, byDay, dayName, mergeMessages, runs, URL_RE, type About } from './model';
 
 /** One message as convex/threads.ts `page` returns it; `raw` (the uncut mail) and `sender` only for admins. */
-export type Msg = {
+type Msg = {
   _id: string;
   _creationTime: number;
   from: 'admin' | 'venue' | 'system';
@@ -55,10 +55,6 @@ type PageOf = { messages: Msg[]; more: boolean };
 type Rich = { kind: 'p' | 'h' | 'li' | 'quote'; ordered?: number; spans: { text: string; b?: boolean; i?: boolean; href?: string }[] }[];
 const NONE: number[] = [];
 
-/** We are Felix and Leon to a venue ("Was kostet mitda?" shows the same two). */
-export const TEAM = ['Felix', 'Leon'];
-/** Photos per message (convex/threads.ts PHOTOS_MAX). */
-const PHOTOS_MAX = 10;
 // Photos of one message: one shows whole, more as a grid of four with "+n" on the last.
 const GRID = 4;
 
@@ -203,10 +199,16 @@ function RawMail({ raw }: { raw: string }) {
 }
 
 const sizeText = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
-const isPhoto = (a: { type: string; url: string | null }): a is { name: string; type: string; size: number; url: string } => a.type.startsWith('image/') && !!a.url;
+type AttachedFile = NonNullable<Msg['attachments']>[number] & { url: string };
+const isPhoto = (a: AttachedFile) => a.type.startsWith('image/');
+/** A message's photos and its other files; one whose file is gone (no url) is left out. */
+const attachedTo = (m: Msg) => {
+  const all = m.attachments?.filter((a): a is AttachedFile => !!a.url) ?? [];
+  return { photos: all.filter(isPhoto), files: all.filter((a) => !isPhoto(a)) };
+};
 
 /** A file that is not a photo: opens it (PDFs show, anything else downloads). */
-function FileLink({ file }: { file: { name: string; type: string; size: number; url: string } }) {
+function FileLink({ file }: { file: AttachedFile }) {
   return (
     <Touchable
       accessibilityRole="link"
@@ -252,7 +254,6 @@ function Photos({ photos, corners }: { photos: { name: string; url: string }[]; 
   );
 }
 
-const URL_RE = /(https?:\/\/[^\s<>"')\]]+|www\.[^\s<>"')\]]+|[\w.+-]+@[\w-]+\.[\w.-]+)/g;
 const hrefOf = (s: string) => (s.includes('@') && !s.includes('/') ? `mailto:${s}` : s.startsWith('www.') ? `https://${s}` : s);
 
 type SpanLook = { tone?: 'secondaryLabel'; font?: ReturnType<typeof textFont> };
@@ -329,9 +330,7 @@ export function RichMail({ blocks }: { blocks: Rich }) {
 
 /** A mail, read as a mail: who sent it, the subject, the text, the whole mail on demand, its files. */
 function Letter({ m, viewer, name, now }: { m: Msg; viewer: 'admin' | 'venue'; name?: string; now: number }) {
-  const files = m.attachments?.filter((a) => a.url) ?? [];
-  const photos = files.filter(isPhoto);
-  const others = files.filter((a) => !isPhoto(a)) as { name: string; type: string; size: number; url: string }[];
+  const { photos, files } = attachedTo(m);
   // A mail to our contact address carries its subject as the first line too (convex/lib/reply.ts `contactBody`).
   const body = m.subject && m.body.startsWith(m.subject) ? m.body.slice(m.subject.length).trimStart() : m.body;
   const raw = viewer === 'admin' && m.raw && m.raw.trim() !== m.body.trim() ? m.raw : undefined;
@@ -374,9 +373,9 @@ function Letter({ m, viewer, name, now }: { m: Msg; viewer: 'admin' | 'venue'; n
       {m.rich?.length ? <RichMail blocks={m.rich} /> : body ? <PlainMail text={body} /> : null}
       {raw ? <RawMail raw={raw} /> : null}
       {photos.length > 0 ? <Photos photos={photos} /> : null}
-      {others.length > 0 ? (
+      {files.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
-          {others.map((f) => (
+          {files.map((f) => (
             <FileLink key={f.url} file={f} />
           ))}
         </View>
@@ -407,7 +406,10 @@ function Run({ run, viewer, name, now, org, wide, last, seen }: { run: Msg[]; vi
   const align = mine ? 'flex-end' : 'flex-start';
   const corner = mine ? 'Right' : 'Left';
   // The run reads as one block: where two of its pieces meet, the corners on the sender's side are tight.
-  const tight = (top: boolean, bottom: boolean): Record<string, number> => ({ ...(top && { [`borderTop${corner}Radius`]: radius.sm }), ...(bottom && { [`borderBottom${corner}Radius`]: radius.sm }) });
+  // The keys stand on their own: the React Compiler skips a component with a template string as an object key.
+  const topCorner = `borderTop${corner}Radius`;
+  const bottomCorner = `borderBottom${corner}Radius`;
+  const tight = (top: boolean, bottom: boolean): Record<string, number> => ({ ...(top && { [topCorner]: radius.sm }), ...(bottom && { [bottomCorner]: radius.sm }) });
   // Name and time stand over and under the bubbles, clear of the picture beside them.
   const lost = run.find((m) => m.mail && isTrouble(m.mail.state))?.mail;
   const edge = [{ paddingHorizontal: space.md }, mine ? null : { marginLeft: avatar.size.md + space.sm }];
@@ -423,45 +425,44 @@ function Run({ run, viewer, name, now, org, wide, last, seen }: { run: Msg[]; vi
       <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-end', justifyContent: align, gap: space.sm }}>
         {mine ? null : <AvatarStack names={[who]} size="md" />}
         <View style={{ maxWidth: wide ? chat.bubbleDesk : chat.bubble, flexShrink: 1, alignItems: align, gap: space.xxs }}>
-        {run.map((m, i) => {
-          const photos = m.attachments?.filter(isPhoto) ?? [];
-          const files = (m.attachments?.filter((a) => a.url && !isPhoto(a)) ?? []) as { name: string; type: string; size: number; url: string }[];
-          const more = i < run.length - 1;
-          return (
-            <View key={m._id} style={{ maxWidth: '100%', alignItems: align, gap: space.xxs }}>
-              {photos.length > 0 ? <Photos photos={photos} corners={tight(i > 0, !!m.body || more)} /> : null}
-              {m.body ? (
-                <View
-                  style={[
-                    {
-                      paddingHorizontal: space.md,
-                      paddingVertical: space.sm,
-                      borderRadius: radius.xl,
-                      borderCurve: 'continuous',
-                      backgroundColor: us ? brandSurface.flamingo : colors.surface,
-                    },
-                    us ? null : { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator },
-                    tight(i > 0 || photos.length > 0, more),
-                  ]}>
-                  {/* Content, not chrome: our words always on the brand's flamingo with ink text, theirs on the plain surface. */}
-                  <OnSoft.Provider value={us}>
-                    {m.rich?.length ? (
-                      <RichMail blocks={m.rich} />
-                    ) : (
-                      <ThemedText selectable>
-                        <Linked text={m.body} />
-                      </ThemedText>
-                    )}
-                  </OnSoft.Provider>
-                </View>
-              ) : null}
-              {m.about ? <AboutCard about={m.about} href={aboutPath(m.about, { admin: viewer === 'admin', org })} /> : null}
-              {files.map((f) => (
-                <FileLink key={f.url} file={f} />
-              ))}
-            </View>
-          );
-        })}
+          {run.map((m, i) => {
+            const { photos, files } = attachedTo(m);
+            const more = i < run.length - 1;
+            return (
+              <View key={m._id} style={{ maxWidth: '100%', alignItems: align, gap: space.xxs }}>
+                {photos.length > 0 ? <Photos photos={photos} corners={tight(i > 0, !!m.body || more)} /> : null}
+                {m.body ? (
+                  <View
+                    style={[
+                      {
+                        paddingHorizontal: space.md,
+                        paddingVertical: space.sm,
+                        borderRadius: radius.xl,
+                        borderCurve: 'continuous',
+                        backgroundColor: us ? brandSurface.flamingo : colors.surface,
+                      },
+                      us ? null : { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator },
+                      tight(i > 0 || photos.length > 0, more),
+                    ]}>
+                    {/* Content, not chrome: our words always on the brand's flamingo with ink text, theirs on the plain surface. */}
+                    <OnSoft.Provider value={us}>
+                      {m.rich?.length ? (
+                        <RichMail blocks={m.rich} />
+                      ) : (
+                        <ThemedText selectable>
+                          <Linked text={m.body} />
+                        </ThemedText>
+                      )}
+                    </OnSoft.Provider>
+                  </View>
+                ) : null}
+                {m.about ? <AboutCard about={m.about} href={aboutPath(m.about, { admin: viewer === 'admin', org })} /> : null}
+                {files.map((f) => (
+                  <FileLink key={f.url} file={f} />
+                ))}
+              </View>
+            );
+          })}
         </View>
       </View>
       <ThemedText variant="caption" tone="secondaryLabel" style={edge}>
@@ -681,7 +682,7 @@ export function useDraft({ send, uploadUrl, onSent }: { send: (body: string, pho
 }
 
 /** The photos about to go, each removable, over the bar. */
-function PickedPhotos({ photos, onRemove }: { photos: Picked[]; onRemove: (uri: string) => void }) {
+function PickedPhotos({ photos, disabled, onRemove }: { photos: Picked[]; disabled: boolean; onRemove: (uri: string) => void }) {
   return (
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
       {photos.map((p, i) => (
@@ -690,7 +691,7 @@ function PickedPhotos({ photos, onRemove }: { photos: Picked[]; onRemove: (uri: 
             <Photo uri={p.uri} frame={1} />
           </View>
           <View style={{ position: 'absolute', top: 0, right: 0 }}>
-            <IconButton icon="close" size="sm" label={t('manage.threads.removePhoto', { n: i + 1 })} onPress={() => onRemove(p.uri)} />
+            <IconButton icon="close" size="sm" disabled={disabled} label={t('manage.threads.removePhoto', { n: i + 1 })} onPress={() => onRemove(p.uri)} />
           </View>
         </View>
       ))}
@@ -727,7 +728,7 @@ export function DraftBar({ draft, placeholder, tools, top, above }: { draft: Ret
         draft.error || draft.status || draft.photos.length > 0 || top ? (
           <Animated.View layout={slide} style={{ gap: space.sm }}>
             {top}
-            {draft.photos.length > 0 ? <PickedPhotos photos={draft.photos} onRemove={draft.remove} /> : null}
+            {draft.photos.length > 0 ? <PickedPhotos photos={draft.photos} disabled={draft.busy} onRemove={draft.remove} /> : null}
             {draft.error || draft.status ? <StatusLine error={!!draft.error} text={draft.error ?? draft.status} /> : null}
           </Animated.View>
         ) : undefined

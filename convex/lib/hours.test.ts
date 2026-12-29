@@ -95,6 +95,20 @@ test('openRank: open, but closed before it is of use, comes after what opens lat
   assert.equal(openRank(daily(r(0, 0)), at(27, 23, 30)), 0); // never closes
 });
 
+test('openRank at night: parks last, and what opens in the morning is not "later today"', () => {
+  const daily = (...ranges: ReturnType<typeof r>[]): Hours => ({ week: Array.from({ length: 7 }, () => ranges) });
+  const park: Hours = { week: ALWAYS_WEEK };
+  const snacks = daily(r(10, 22));
+  assert.equal(openRank(park, at(27, 20, 59), true), 0);
+  for (const h of [21, 23, 0, 5]) assert.equal(openRank(park, at(27, h), true), 4);
+  assert.equal(openRank(null, at(27, 23), true), 4); // outdoors, and nobody said when it closes
+  assert.equal(openRank(park, at(27, 23)), 0); // a petrol station
+  assert.equal(openRank(daily(r(18, 2)), at(27, 23), true), 0); // a beer garden with hours
+  assert.equal(openRank(snacks, at(27, 0, 30)), 3);
+  assert.equal(openRank(snacks, at(27, 6)), 1);
+  assert.equal(openRank(daily(r(3, 12)), at(27, 0, 30)), 1); // a bakery before the night is over
+});
+
 test('a public holiday nobody entered hours for: the week is no answer', () => {
   // 2026-11-18 is Buß- und Bettag, a Wednesday.
   assert.equal(unconfirmed(bar, at(18, 19)), true);

@@ -1,4 +1,4 @@
-// Google Maps in headless Chrome, as a small HTTP service the backend's finder calls (convex/finder.ts, source kind
+// Google Maps in headless Chrome, as a small HTTP service the backend's finder calls (convex/maps.ts, source kind
 // 'maps'; docs/tech/FINDS.md "Google Maps"). It only reads and reports what the page shows; every rule is the backend's.
 // Runs in its own container (maps/Dockerfile) on the server's internal network, like the route planner: no public port.
 //
@@ -330,7 +330,7 @@ async function weekHere(b) {
   return got;
 }
 
-const PHOTOS = 6; // the backend's model picks the best of these (convex/maps.ts `bestPhoto`)
+const PHOTOS = 6; // the backend's model picks the best of these (convex/maps.ts `bestPhotos`)
 
 /** A photo's address at another size ('=w203-h269-k-no' → '=w1600-h1200-k-no'). */
 export const sized = (url, w, h) => `${url.replace(/=[^/=]*$/, '')}=w${w}-h${h}-k-no`;

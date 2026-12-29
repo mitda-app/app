@@ -53,7 +53,7 @@ const PIC: Record<Exclude<Picture, null>, string> = { posters: 'min(314px, 38svh
 
 const tonight = (at: number, now: number) => nightKey(at) === nightKey(now);
 /** "19:30" today, "Sa., 19:00" this week, "Sa., 24.1., 19:00" after that. */
-const whenOf = (at: number, now: number) => (tonight(at, now) ? formatTime(at) : at - now < WEEK ? formatShort(at) : `${formatDay(at)}, ${formatDayMonth(at)}, ${formatTime(at)}`);
+const whenOf = (at: number, now: number) => (tonight(at, now) ? formatTime(at) : formatShort(at, now));
 const placeOf = (e: Item) => [e.place, e.town].filter(Boolean).join(', ');
 const minutesTo = (at: number, now: number) => Math.ceil((at - now) / 60_000);
 
@@ -78,7 +78,8 @@ function say(hub: Hub, now: number) {
     const rain = hub.rain ? ` ${k(hub.page === 'today' ? 'rainToday' : 'rainSaturday')}` : '';
     return `${k('count', { count: hub.count })} ${k(`span.${page}`)}${free}.${rain}`;
   }
-  const none = k(`none.${page}`);
+  // An empty list says something about us, not about the city: "quiet" only when we know of something else there.
+  const none = k(hub.near.length || hub.next.length || hub.long.length ? `none.${page}` : 'empty');
   if (hub.near.length && !hub.isTown) return `${none} ${k('else', { title: hub.near[0].title, when: whenOf(hub.near[0].startsAt, now) })}`;
   if (hub.near.length) return `${none} ${k('near', { title: hub.near[0].title, place: hub.near[0].town ?? hub.region.name })}`;
   if (hub.next.length) return `${none} ${k('next', { title: hub.next[0].title, when: whenOf(hub.next[0].startsAt, now) })}`;

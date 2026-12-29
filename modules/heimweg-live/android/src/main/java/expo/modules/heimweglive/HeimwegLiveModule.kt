@@ -11,7 +11,6 @@ class HeimwegLiveModule : Module() {
     Name("HeimwegLive")
 
     Function("enabled") { HeimwegNotifier.enabled(ctx) }
-    Function("promoted") { HeimwegNotifier.promoted(ctx) }
     // `slot` is optional (nullable): older JS calls these without it and means Heimweg.
     Function("isActive") { slot: String? -> HeimwegNotifier.isActive(ctx, slot) }
     Function("show") { json: String, onlyIfActive: Boolean -> HeimwegNotifier.show(ctx, json, onlyIfActive) }

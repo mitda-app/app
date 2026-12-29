@@ -5,7 +5,7 @@
  * shortcut: fits by letter count on a phone-wide column (the display font is wide: about 13, 16 and 19 letters a
  * line), not by measuring; measure the text if titles look too small on wide windows.
  */
-export const TITLE_STEPS = [
+const TITLE_STEPS = [
   { variant: 'display', letters: 13 },
   { variant: 'displayMedium', letters: 16 },
   { variant: 'displaySmall', letters: 19 },

@@ -48,7 +48,7 @@ export const de = {
     },
     limits: {
       title: 'Du bestimmst die Grenzen',
-      body: 'Pro Gast: wie oft pro Tag, Woche oder Monat. Ohne Angabe ist es einmal pro Tag. Insgesamt: eine Obergrenze pro Tag, Woche oder Monat. Dazu Regeln wie „1× pro Tisch“ oder „Nur mit Reservierung“ und dein Kleingedrucktes.',
+      body: 'Pro Gast: wie oft pro Tag, Woche oder Monat. Ohne Angabe ist es einmal pro Tag. Danach hat der Deal für diesen Gast 14 Tage Pause, außer du änderst das im Tab „Place“. Insgesamt: eine Obergrenze pro Tag, Woche oder Monat. Dazu Regeln wie „1× pro Tisch“ oder „Nur mit Reservierung“ und dein Kleingedrucktes.',
       hint: 'Jeden Deal kannst du jederzeit pausieren, auch nur bis morgen.',
     },
     alcohol: {
@@ -170,7 +170,7 @@ export const en: typeof de = {
     },
     limits: {
       title: 'You set the limits',
-      body: 'Per guest: how often per day, week or month. Unset means once a day. In total: a cap per day, week or month. Plus rules like “Once per table” or “Reservation only” and your fine print.',
+      body: 'Per guest: how often per day, week or month. Unset means once a day. After that the deal pauses for this guest for 14 days, unless you change it in the tab “Place”. In total: a cap per day, week or month. Plus rules like “Once per table” or “Reservation only” and your fine print.',
       hint: 'You can pause any deal at any time, or just until tomorrow.',
     },
     alcohol: {

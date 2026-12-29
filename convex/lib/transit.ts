@@ -148,7 +148,7 @@ export function clockAt(anchor: number, h: number, min: number, tz: string) {
 }
 
 /** `until`: search that far (default: a few hours into the morning; at least that long when the night is already over). */
-export function planUrl(base: string, from: LatLng, to: LatLng, after: number, tz: string, until = Math.max(nightEnd(after, tz), after) + MORNING_MS) {
+export function planUrl(from: LatLng, to: LatLng, after: number, tz: string, until = Math.max(nightEnd(after, tz), after) + MORNING_MS) {
   const window = Math.round((until - after) / 1000);
   const q = new URLSearchParams({
     fromPlace: `${from.lat},${from.lng}`,
@@ -160,7 +160,7 @@ export function planUrl(base: string, from: LatLng, to: LatLng, after: number, t
     maxPreTransitTime: String(MAX_WALK_S),
     maxPostTransitTime: String(MAX_WALK_S),
   });
-  return `${base.replace(/\/$/, '')}/api/v5/plan?${q}`;
+  return `/api/v5/plan?${q}`;
 }
 
 function connection(it: Itinerary): Connection | null {
@@ -182,7 +182,7 @@ function connection(it: Itinerary): Connection | null {
 /** Closer than this, home is a walk without asking the planner: next door it may find no trip at all (both ends on one street node). */
 export const NEXT_DOOR_M = 400;
 /** Home next door: the walk, else null (ask the planner). */
-export const nextDoor = (from: LatLng, home: LatLng): HomeAnswer | null => {
+export const nextDoor = (from: LatLng, home: LatLng): { kind: 'walk'; walkMin: number } | null => {
   const m = metersBetween(from, home);
   return m <= NEXT_DOOR_M ? { kind: 'walk', walkMin: walkMinutes(m) } : null;
 };
@@ -264,7 +264,7 @@ const MAX_DIRECT_S: Record<Mode, number> = { walk: 90 * 60, car: 2 * 3600, trans
  * `leaveAfter` (the stop before ends then): transit departs from then on instead, over the time up to `arriveBy` and a bit
  * beyond, so a ride that would mean leaving early is never offered and a late one is still found.
  */
-export function legUrl(base: string, from: LatLng, to: LatLng, arriveBy: number, mode: Mode, leaveAfter?: number) {
+export function legUrl(from: LatLng, to: LatLng, arriveBy: number, mode: Mode, leaveAfter?: number) {
   const after = leaveAfter != null && mode === 'transit';
   const q = new URLSearchParams({
     fromPlace: `${from.lat},${from.lng}`,
@@ -281,7 +281,7 @@ export function legUrl(base: string, from: LatLng, to: LatLng, arriveBy: number,
     q.set('searchWindow', String(after ? Math.min(3 * 3600, Math.max(1800, Math.round((arriveBy - leaveAfter!) / 1000) + 1800)) : 3600));
     q.set('numItineraries', after ? '5' : '3');
   }
-  return `${base.replace(/\/$/, '')}/api/v5/plan?${q}`;
+  return `/api/v5/plan?${q}`;
 }
 
 /** A street-only trip, leaving as late as arriving by `arriveBy` allows, but not before `leaveAfter` (then it is late). */

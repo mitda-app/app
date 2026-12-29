@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import type { Mode, Why } from '@convex/lib/surprise';
+import { MIN } from '@convex/lib/time';
 import type { LegAnswer } from '@convex/lib/transit';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -139,7 +140,7 @@ export function LegRow({
   const answer = options?.[mode];
   const text = legText(mode, answer, estimate);
   const ok = answer?.kind === 'ok' ? answer : null;
-  const buffer = ok ? Math.floor((arriveBy - ok.arrives) / 60_000) : 0;
+  const buffer = ok ? Math.floor((arriveBy - ok.arrives) / MIN) : 0;
   const status = !ok
     ? null
     : late > 0

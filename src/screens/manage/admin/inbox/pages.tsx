@@ -14,7 +14,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
 import { NotFound } from '../../page';
-import { AdminScreen, DetailTitle, ListSkeleton, Submit, useWide } from '../panes';
+import { AdminScreen, DetailTitle, ListSkeleton, Submit, useDesk } from '../panes';
 import { PinField } from '../pin';
 import { AdminChat, type ThreadAbout } from '../thread';
 import { accepted, InboxCard } from './cards';
@@ -100,7 +100,7 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
  */
 export function AdminInboxThread({ organizerId, requestId, threadId, about }: { organizerId?: string; requestId?: string; threadId?: string; about?: ThreadAbout }) {
   const back = useBack();
-  const wide = useWide();
+  const wide = useDesk();
   const target = organizerId ? { organizerId } : requestId ? { requestId } : threadId ? { threadId } : null;
   if (!target) {
     return (

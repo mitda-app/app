@@ -2,8 +2,7 @@
 import { WEIGHT } from './hype.ts';
 import { DAY } from './time.ts';
 
-/** The actions that say "my thing", weighted like social proof (docs/tech/HYPE.md). */
-/** `at`: when they did it. Unset (a save, a follow) = it holds for as long as it stands. */
+/** The actions that say "my thing", weighted like social proof (docs/tech/HYPE.md). `at`: when they did it. Unset (a save, a follow) = it holds for as long as it stands. */
 export type TasteSignal = { signal: 'redeem' | 'plan' | 'save' | 'follow' | 'vote' | 'super' | 'no'; categories: readonly string[]; at?: number };
 // "Nicht meins" (docs/tech/VISITS.md) takes away what a "War super" gives; a category never goes below 0.
 const weight = (signal: TasteSignal['signal']) => (signal === 'no' ? -WEIGHT.super : WEIGHT[signal]);

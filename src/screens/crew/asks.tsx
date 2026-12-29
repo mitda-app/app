@@ -2,7 +2,6 @@
 // who asked me, and who I voted with and could ask. Both on /crew.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -13,7 +12,7 @@ import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Appear, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
+import { useErrorToast, useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -45,9 +44,7 @@ function RequestRow({ ask }: { ask: Ask }) {
   const toast = useToast();
   const answer = useMutation(api.crew.answer);
   const { run, busy, error } = useRun();
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
   const yes = async () => {
     if (await run(() => answer({ askId: ask._id, yes: true }), t('social.crew.joined', { name: ask.name }), { hand: true })) noteReview('crew');
   };

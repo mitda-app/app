@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { ALWAYS_WEEK, clock, isAlways, validHours, type Hours, type Range } from '@convex/lib/hours';
+import { ALWAYS_WEEK, clock, isAlways, MAX_EXCEPTIONS, MAX_RANGES, validHours, type Hours, type Range } from '@convex/lib/hours';
 import { Button } from '@/components/button';
 import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { weekday } from '@/components/hours';
@@ -23,8 +23,6 @@ import {
   defaultRanges,
   fromHours,
   groupExceptions,
-  MAX_EXCEPTIONS,
-  MAX_RANGES,
   missingDays,
   toHours,
   withExceptions,
@@ -39,7 +37,7 @@ const toMs = (min: number) => new Date(2024, 0, 1, 0, min).getTime();
 const toMin = (ms: number) => new Date(ms).getHours() * 60 + new Date(ms).getMinutes();
 
 /** "18:00–01:00", "0–24", or closed. */
-export const summary = (ranges: Range[]) => (ranges.length ? ranges.map((r) => (r.from === 0 && r.to === 0 ? '0–24' : `${clock(r.from)}–${clock(r.to)}`)).join(', ') : t('hours.closedDay'));
+export const rangesText = (ranges: Range[]) => (ranges.length ? ranges.map((r) => (r.from === 0 && r.to === 0 ? '0–24' : `${clock(r.from)}–${clock(r.to)}`)).join(', ') : t('hours.closedDay'));
 
 /** A special day being entered: `ranges` [] = closed. */
 type Draft = { date?: number; several: boolean; end?: number; ranges: Range[] };
@@ -76,7 +74,7 @@ export function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]
 }
 
 /**
- * Opening hours in the place form: a row per weekday and per special day (a dated exception). A tap opens it in the
+ * The opening-hours editor: a row per weekday and per special day (a dated exception). A tap opens it in the
  * dashboard's one editor sheet (open / closed, time pickers, copy to other days); nothing unfolds inside the list. A weekday nobody answered says so.
  * A Place without regular hours turns on "Nur bei Events offen" and has no weekdays to fill in; nor has one
  * that never closes ("Durchgehend offen", a park): that switch is the week itself, all day on every day.
@@ -142,13 +140,13 @@ export function useHours(initial: Hours | null) {
           <SwitchRow key="events" label={t('hours.eventsOnly')} hint={t('hours.eventsOnlyHint')} value={!!form.eventsOnly} onValueChange={(on) => setForm({ ...form, eventsOnly: on || undefined })} />
           {(form.eventsOnly || always ? [] : DAYS).map((d) => {
             const ranges = form.week[d];
-            return <ListRow key={d} title={weekday(d, 'long')} subtitle={ranges ? summary(ranges) : undefined} badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }} onPress={() => setOpen(d)} />;
+            return <ListRow key={d} title={weekday(d, 'long')} subtitle={ranges ? rangesText(ranges) : undefined} badge={ranges ? undefined : { label: t('hours.missingBadge'), tone: 'default' }} onPress={() => setOpen(d)} />;
           })}
           {form.eventsOnly || always ? null : <ListRow key="text" icon="edit" title={t('hours.fromText')} onPress={() => setPasted('')} />}
         </Section>
         <Section title={t('hours.special')} footer={t('hours.specialHint')}>
           {groups.map((g) => (
-            <ListRow key={g.from} title={dateLabel(g.from, g.to)} subtitle={summary(g.ranges)} onPress={() => setSpecial(g.from)} />
+            <ListRow key={g.from} title={dateLabel(g.from, g.to)} subtitle={rangesText(g.ranges)} onPress={() => setSpecial(g.from)} />
           ))}
           <AddRow key="add" label={t('hours.addSpecial')} onPress={() => setDraft({ several: false, ranges: [] })} />
         </Section>
@@ -207,7 +205,7 @@ export function useHours(initial: Hours | null) {
           <RouteSheet onClose={() => setSpecial(undefined)}>
             <Sheet
               title={dateLabel(shown.from, shown.to)}
-              body={summary(shown.ranges)}
+              body={rangesText(shown.ranges)}
               actions={
                 <Button
                   variant="tonal"

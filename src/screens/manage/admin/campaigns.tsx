@@ -42,7 +42,7 @@ function Rows({ campaigns, selected, open }: { campaigns: Row[]; selected?: stri
       empty={<Message icon="calm-blob" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} />}
       items={campaigns.map((c) => ({
         key: c._id,
-        lead: () => <CampaignLogo look={c.look} size="lg" />,
+        lead: (small) => <CampaignLogo look={c.look} size={small ? 'sm' : 'lg'} />,
         title: c.look.name,
         line: dots(roundText(c), g('places', { count: c.joined, max: c.placesMax }), g('rounds', { count: c.given, max: c.rounds })),
         with: c.first,

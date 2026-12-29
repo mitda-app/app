@@ -7,7 +7,8 @@ import { action, internalMutation, internalQuery } from './_generated/server';
 import { allPlaces } from './admin';
 import { requireAdmin } from './lib/access';
 import { metersBetween } from '../src/utils/near';
-import { nameMatches, parseOpeningHours } from './lib/osmHours';
+import { nameMatches } from './lib/match';
+import { parseOpeningHours } from './lib/osmHours';
 import { hours } from './schema';
 
 // Public Overpass API: no key, fair use. One request per batch of places.

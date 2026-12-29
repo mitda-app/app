@@ -7,7 +7,7 @@ import { askOnce } from '@/utils/ask-once';
 import { guestToken } from '@/utils/guest';
 
 /** `leaveAfter`: the stop before ends then (no answer leaves earlier). */
-export type LegAsk = { from: LatLng | null; to: LatLng | null; arriveBy: number; leaveAfter?: number };
+type LegAsk = { from: LatLng | null; to: LatLng | null; arriveBy: number; leaveAfter?: number };
 /** Every way between two stops: the leg's mode switch shows them side by side. */
 export type LegOptions = Record<Mode, LegAnswer>;
 
@@ -41,10 +41,12 @@ export function useLegs(legs: (LegAsk | null)[]): (LegOptions | undefined)[] {
   const [shown, setShown] = useState<({ key: string; answer: LegOptions } | undefined)[]>([]);
   const [tick, setTick] = useState(0);
 
+  const asking = keys.some(Boolean);
   useEffect(() => {
+    if (!asking) return;
     const t = setInterval(() => setTick((n) => n + 1), answers.FRESH_MS);
     return () => clearInterval(t);
-  }, []);
+  }, [asking]);
 
   // `tick` re-asks stale ones.
   useEffect(() => {

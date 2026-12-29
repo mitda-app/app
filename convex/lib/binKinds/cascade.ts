@@ -35,7 +35,7 @@ export async function byId(ctx: MutationCtx, id: string) {
   await drop(ctx, await ctx.db.query('opens').withIndex('by_item_day', (q) => q.eq('item', id)).take(ROWS));
   for (const lane of ['review', 'look'] as const) await clearClaim(ctx, claimKey(lane, id));
   await clearClaim(ctx, claimKey('look', id, 'page'));
-  await clearClaim(ctx, claimKey('look', id, 'awareness'));
+  await clearClaim(ctx, claimKey('review', id, 'awareness'));
 }
 
 /** Reminders to get home from it (`/e/<id>`, `/p/<id>`), with their waiting checks. */

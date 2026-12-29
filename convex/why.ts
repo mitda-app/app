@@ -35,8 +35,9 @@ export const me = query({
       .query('memberships')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .take(50);
-    const organizers: Id<'organizers'>[] = [];
-    for (const m of memberships) if (await onTeam(ctx, user, m.organizerId)) organizers.push(m.organizerId);
+    // As `onTeam`, with the memberships in hand.
+    const managed = await Promise.all(memberships.filter((m) => roleCovers(m.role, 'manager')).map((m) => ctx.db.get(m.organizerId)));
+    const organizers = managed.flatMap((o) => (o?.status === 'active' ? [o._id] : []));
     if (!user.isAdmin && !organizers.length) return null;
     const places = await Promise.all(
       organizers.map((o) =>

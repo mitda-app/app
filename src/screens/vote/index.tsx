@@ -24,15 +24,16 @@ import { WebHomeMark } from '@/components/web-home-mark';
 import { WithAppBanner } from '@/components/app-banner';
 import { LinkFoot, useLinkFrame } from '@/components/link-frame';
 import { brandSurface, MaxContentWidth, MaxWideWidth, space, WideBreakpoint } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
-import { people } from '@/screens/crew';
 import { WayHome } from '@/screens/home';
 import { usePlanActions } from '@/screens/plans/actions';
 import { planEntry } from '@/screens/plans/calendar';
 import { formatDayDate } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, rememberPlan } from '@/utils/guest';
+import { people } from '@/utils/people';
 
 import { AboutMitda } from './about';
 import { EveningVote } from './evening';
@@ -62,7 +63,8 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
   const vote = useVote(token, plan);
   const actions = usePlanActions();
   useClaim(token);
-  const [now] = useState(Date.now);
+  // Moves: a page left open past the evening says so instead of taking taps it can't send.
+  const now = useNow();
   const insets = useSafeAreaInsets();
   // A desktop window: the poster's headline on the left, the vote beside it (BRAND.md "Reference look"), not one phone
   // column in a sea of pink. The server knows no width: its HTML is the one column, and so is the first client render.
@@ -139,8 +141,6 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
 
   // Narrow: one column. Wide: these two sit side by side.
   const column = (style: ViewStyle, children: ReactNode) => (wide ? <View style={style}>{children}</View> : children);
-
-  const leave = goBack;
 
   return (
     // No strip on this page (`QUIET`): this is for the top of a page opened cold from the link (`LinkTop`), above the poster.
@@ -256,12 +256,12 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
             {/* Last and quiet: the way out. */}
             {plan.mine ? (
               <Animated.View layout={slide}>
-                <Button variant="plain" tone="destructive" icon="trash" label={t('plans.delete')} onPress={() => actions.remove(plan, leave)} />
+                <Button variant="plain" tone="destructive" icon="trash" label={t('plans.delete')} onPress={() => actions.remove(plan, goBack)} />
               </Animated.View>
             ) : vote.voted || vote.out || !web ? (
               // On the web it comes with the first answer.
               <Appear>
-                <Button variant="plain" tone="secondaryLabel" label={t('plans.leave')} onPress={() => actions.remove(plan, leave)} />
+                <Button variant="plain" tone="secondaryLabel" label={t('plans.leave')} onPress={() => actions.remove(plan, goBack)} />
               </Appear>
             ) : null}
             {/* Guests type their name here without an account: say where the data rules are. */}

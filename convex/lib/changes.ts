@@ -2,7 +2,10 @@
 import { dateTimeIn, DAY, MIN, whenIn } from './time.ts';
 
 export const DEBOUNCE_MS = 10 * MIN; // changes within this window become one notice
-const MOVED_MS = 30 * MIN; // a start that moves by less is silent
+export const MOVED_MS = 30 * MIN; // a start that moves by less is silent
+
+/** Not happening for guests: cancelled, or taken away (hidden by us, or in the bin). A plan that holds it hears the same either way. */
+export const isOff = (e: { status: string }) => e.status === 'cancelled' || e.status === 'hidden';
 
 /** What people last knew about an event. */
 export type Known = { startsAt: number; placeId?: string; cancelled: boolean };

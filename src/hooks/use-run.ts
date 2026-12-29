@@ -22,20 +22,22 @@ export function useRun(errorOf: (e: unknown) => string = errorText) {
     running.current = true;
     setBusy(true);
     setError(undefined);
+    let ok = false;
+    // No `finally` and no `? :` inside: React Compiler skips a hook with either in a `try`, and `run` would be new on every render.
     try {
       const result = await call();
       haptic.success();
-      const text = typeof done === 'function' ? done(result) : done;
+      let text = done;
+      if (typeof text === 'function') text = text(result) as string | undefined;
       if (text) toast.show(text, opts);
-      return true;
+      ok = true;
     } catch (e) {
       haptic.error();
       setError(errorOf(e));
-      return false;
-    } finally {
-      running.current = false;
-      setBusy(false);
     }
+    running.current = false;
+    setBusy(false);
+    return ok;
   };
   /** A check the form fails before calling the server. */
   const fail = (message: string) => {

@@ -8,11 +8,11 @@ import { internalAction, internalMutation, internalQuery, mutation, query, type 
 import { audit, requireAdmin, requireRole } from './lib/access';
 import { binItem } from './lib/bin';
 import { cityBySlug } from './lib/city';
-import { fetchChecked } from './lib/fetchChecked';
-import { cleanLink, MAX_LINKS, MAX_PAGE_BYTES, MAX_TITLE, platformOf, readPreview } from './lib/links';
+import { fetchChecked, htmlOf } from './lib/fetchChecked';
+import { cleanLink, linkPlatform, MAX_LINKS, MAX_PAGE_BYTES, MAX_TITLE, readPreview } from './lib/links';
 import { hit } from './lib/rateLimit';
 import { DAY, HOUR } from './lib/time';
-import { mirrorImages, readCapped } from './mirror';
+import { mirrorImages } from './mirror';
 
 const RAIL_MAX = 10;
 const RAIL_DAYS = 60; // older city links leave the rail by themselves
@@ -72,11 +72,11 @@ function targetOf(ctx: QueryCtx, args: { eventId?: string; placeId?: string }) {
 const shown = (rows: Link[]) => rows.filter((l) => !l.binnedAt);
 
 async function linksOf(ctx: QueryCtx, t: { eventId?: Id<'events'>; placeId?: Id<'places'> }) {
-  return shown(
-    await (t.eventId
-      ? ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', t.eventId)).order('desc').take(MAX_LINKS)
-      : ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', t.placeId)).order('desc').take(MAX_LINKS)),
-  );
+  // Not `shown` after the read: a binned one would take the place of one that still stands.
+  return (t.eventId ? ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', t.eventId)) : ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', t.placeId)))
+    .order('desc')
+    .filter((q) => q.eq(q.field('binnedAt'), undefined))
+    .take(MAX_LINKS);
 }
 
 // --- Guests ---
@@ -155,7 +155,9 @@ export const adminList = query({
     await requireAdmin(ctx);
     const city = await cityBySlug(ctx, citySlug);
     if (!city) return [];
-    const rows = shown(await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS));
+    // The index has the rail's links apart from the others: the newest of each, then the newest of both.
+    const [rail, others] = await Promise.all([true, undefined].map((inFeed) => ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id).eq('inFeed', inFeed)).order('desc').take(ADMIN_ROWS)));
+    const rows = shown([...rail, ...others]).sort((a, b) => b._creationTime - a._creationTime).slice(0, ADMIN_ROWS);
     return Promise.all(
       rows.map(async (l) => ({ ...(await cardOf(ctx, l)), at: l._creationTime, pending: !!l.pending, inFeed: !!l.inFeed, imageHidden: !!l.imageHidden, about: (await aboutOf(ctx, l)) ?? null })),
     );
@@ -184,7 +186,7 @@ export const add = mutation({
     const id = await ctx.db.insert('links', {
       cityId,
       url,
-      platform: platformOf(url),
+      platform: linkPlatform(url),
       pending: true,
       source: new URL(url).hostname.replace(/^www\./, ''),
       ...target,
@@ -261,10 +263,8 @@ export const savePreview = internalMutation({
 async function fetchPage(url: string) {
   const got = await fetchChecked(url, { 'User-Agent': 'facebookexternalhit/1.1', Accept: 'text/html', 'Accept-Language': 'de,en;q=0.8' }, 5);
   if (!got || !got.res.ok || !(got.res.headers.get('content-type') ?? '').includes('html')) return null;
-  const parts = await readCapped(got.res, MAX_PAGE_BYTES, true).catch(() => null);
-  if (!parts) return null;
-  const text = new TextDecoder(); // no Buffer in the Convex runtime
-  return { html: parts.map((p) => text.decode(p, { stream: true })).join('') + text.decode(), finalUrl: got.url };
+  const html = await htmlOf(got.res, MAX_PAGE_BYTES);
+  return html === null ? null : { html, finalUrl: got.url };
 }
 
 /** Scheduled by `add`. A page we can't read still becomes a card: its host as the source, no picture. */

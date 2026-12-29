@@ -28,8 +28,8 @@ export function saidBy(p: Spot, fact: PlaceFact): From | null {
 }
 
 const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-const HOUR = 60;
-const oClock = (min: number) => min === 0 ? 'Mitternacht' : `${Math.floor(min / HOUR)}${min % HOUR ? `:${String(min % HOUR).padStart(2, '0')}` : ''} Uhr`;
+const HOUR_MIN = 60;
+const oClock = (min: number) => min === 0 ? 'Mitternacht' : `${Math.floor(min / HOUR_MIN)}${min % HOUR_MIN ? `:${String(min % HOUR_MIN).padStart(2, '0')}` : ''} Uhr`;
 const short = (d: number) => `${DAYS[d].slice(0, 2)}.`;
 /** Weekdays (0 = Mon) as the app writes them: "Freitag", "Fr., Sa.", "Do.–Sa.", "Täglich außer Di.". */
 function daysText(days: number[]): string {
@@ -42,7 +42,7 @@ function daysText(days: number[]): string {
 
 /** The latest it closes after midnight, `min` minutes past it at least, and on which days. */
 function late(h: Hours, min: number) {
-  const ends = h.week.map((day) => Math.max(-1, ...day.filter((r) => r.to < r.from && r.to >= min && r.to <= 8 * HOUR).map((r) => r.to)));
+  const ends = h.week.map((day) => Math.max(-1, ...day.filter((r) => r.to < r.from && r.to >= min && r.to <= 8 * HOUR_MIN).map((r) => r.to)));
   const best = Math.max(...ends);
   if (best < 0) return null;
   const days = ends.flatMap((e, d) => (e === best ? [d] : []));
@@ -50,7 +50,7 @@ function late(h: Hours, min: number) {
 }
 /** Open in the morning on all of `days`, by `before` at the latest. */
 function early(h: Hours, days: number[], before: number) {
-  const from = days.map((d) => Math.min(Infinity, ...h.week[d].filter((r) => r.from >= 5 * HOUR).map((r) => r.from)));
+  const from = days.map((d) => Math.min(Infinity, ...h.week[d].filter((r) => r.from >= 5 * HOUR_MIN).map((r) => r.from)));
   const last = Math.max(...from);
   return last <= before ? { fact: `${daysText(days)} ab ${oClock(last)} offen.`, rank: -last } : null;
 }
@@ -97,10 +97,10 @@ const FOOD = [...EATS, 'cafe'];
 /** Every theme our facts can carry. A new fact is a new line here. */
 export const THEMES: Record<string, Theme> = {
   lateEat: { about: 'food places open until midnight or later', place: byHours(EATS, (h) => late(h, 0)), asks: { fact: 'hours', of: EATS } },
-  lateBar: { about: 'bars and pubs open until 2:00 or later', place: byHours(PUBS, (h) => late(h, 2 * HOUR)), asks: { fact: 'hours', of: PUBS } },
-  monday: { about: 'bars and pubs that are open late on a Monday, when many are closed', place: byHours(PUBS, (h) => ((r) => (r ? { fact: `Montag bis ${oClock(r.to)} offen.`, rank: (r.to + 720) % 1440 } : null))(h.week[0].find((r) => r.to >= 22 * HOUR || r.to < r.from))), asks: { fact: 'hours', of: PUBS } },
-  sunday: { about: 'cafés and restaurants open on Sunday morning', place: byHours(FOOD, (h) => early(h, [6], 10 * HOUR)), asks: { fact: 'hours', of: FOOD } },
-  early: { about: 'open early on every working day, for a coffee before work or a lecture', place: byHours(FOOD, (h) => early(h, [0, 1, 2, 3, 4], 8 * HOUR)), asks: { fact: 'hours', of: FOOD } },
+  lateBar: { about: 'bars and pubs open until 2:00 or later', place: byHours(PUBS, (h) => late(h, 2 * HOUR_MIN)), asks: { fact: 'hours', of: PUBS } },
+  monday: { about: 'bars and pubs that are open late on a Monday, when many are closed', place: byHours(PUBS, (h) => ((r) => (r ? { fact: `Montag bis ${oClock(r.to)} offen.`, rank: (r.to + 720) % 1440 } : null))(h.week[0].find((r) => r.to >= 22 * HOUR_MIN || r.to < r.from))), asks: { fact: 'hours', of: PUBS } },
+  sunday: { about: 'cafés and restaurants open on Sunday morning', place: byHours(FOOD, (h) => early(h, [6], 10 * HOUR_MIN)), asks: { fact: 'hours', of: FOOD } },
+  early: { about: 'open early on every working day, for a coffee before work or a lecture', place: byHours(FOOD, (h) => early(h, [0, 1, 2, 3, 4], 8 * HOUR_MIN)), asks: { fact: 'hours', of: FOOD } },
   outdoor: {
     about: 'places to sit or be outside',
     place: (p) => {

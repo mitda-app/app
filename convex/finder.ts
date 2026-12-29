@@ -2,18 +2,20 @@
 // read by code (iCal, JSON-LD) or, for pages with neither, by Claude and checked against the page, and handed to
 // convex/finds.ts. Every new event's own page is then read once for what the listing left out (`detail`).
 // Internal only; a source that fails never stops the others.
-import { v } from 'convex/values';
+import { ConvexError, v, type Infer } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
+import { action, internalMutation, internalQuery, type ActionCtx, type MutationCtx, type QueryCtx } from './_generated/server';
 import { allPlaces } from './admin';
 import { ask, nextDay } from './ai';
-import { patient } from './batch';
+import { patient, plain, type Job } from './batch';
 import { readCinema } from './cinema';
 import { townIdFor, townsOf } from './cities';
-import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
+import { translateLater } from './descriptions';
+import { markGone, nightAge, pendingPlaces, pictureLater, takeFact, takeSpot, tellFinds, type Spot } from './finds';
 import { gateFacts } from './judge';
+import { requireAdmin } from './lib/access';
 import { settle, soon } from './lib/batch';
 import { tombsOf } from './lib/binKinds/cascade';
 import { wasPurged } from './lib/purge';
@@ -21,12 +23,12 @@ import { cinestarOf } from './lib/cinema';
 import { env } from './lib/env';
 import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, ownText } from './lib/describe';
 import { detailFacts, listsEvents, SITE_FACTS, siteSaid, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
-import { marked, siteFill, touched } from './lib/facts';
+import { marked, siteFill, siteKinds, touched } from './lib/facts';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
 import { PLACE_CATEGORIES } from './lib/categories';
 import { isLater, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE, CATEGORY_RULE } from './lib/reader';
 import { saidParts, titleIs } from './lib/subtitle';
-import { fetchChecked } from './lib/fetchChecked';
+import { BROWSER, fetchChecked, htmlOf, pageHtml } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
 import { CITY_RADIUS, MAPS_READ_HOURS, TOWN_RADIUS } from './lib/maps';
 import { leftOut, type Memory } from './lib/memory';
@@ -34,23 +36,15 @@ import { tryHit } from './lib/rateLimit';
 import { mayRepair } from './lib/repair';
 import { errorParts, isAlarm, isPaused, problemText } from './lib/sourceProblem';
 import { CITY_TZ, DAY, HOUR, localDate, MIN, wallClock } from './lib/time';
-import { mirrorImages, readCapped } from './mirror';
-import { fact as factV, gate as gateV, guess as guessV, hours as hoursV, siteSaid as siteSaidV, spot as spotV } from './schema';
+import { copy, mirrorImages } from './mirror';
+import { fact as factV, foundSite as foundSiteV, gate as gateV, guess as guessV, hours as hoursV, siteSaid as siteSaidV, spot as spotV } from './schema';
 
 const GAP_MS = 1000; // between two sources: they may share a site. The model's limits are not kept by waiting: `claude` backs off when told
 const OSM_EVERY = 23 * HOUR;
-const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const DETAIL_RETRY = 10 * 60_000; // after the model was busy (429, 5xx); three tries
 const MAX_FACTS = 200;
 const AHEAD = 42 * DAY; // further out is picked up when it comes into view: a venue's whole season would flood the queue
 const UA = 'mitda-finder/1.0 (+https://mitda.de)'; // Overpass asks tools to name themselves
-// Pages are asked the way a browser asks (owner, 2026-11-29): many sites, the city's among them, refuse any other
-// client outright. Nothing beyond that: no cookies, no solving of challenges; a site that still says no is a failed read.
-export const BROWSER = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  Accept: 'text/html,application/xhtml+xml,text/calendar;q=0.9,*/*;q=0.8',
-  'Accept-Language': 'de-DE,de;q=0.9,en;q=0.7',
-};
 const RETRY_MS = 3000;
 
 /** The page, asked twice when the first try fails on the way (no answer, 5xx, 429). Throws the error code. */
@@ -95,14 +89,6 @@ export const source = internalQuery({
   },
 });
 
-/** The page's HTML (its first 2 MB), or null when the body cannot be read. */
-export async function htmlOf(res: Response) {
-  const parts = await readCapped(res, MAX_PAGE_BYTES, true).catch(() => null);
-  if (!parts) return null;
-  const decoder = new TextDecoder(); // no Buffer in the Convex runtime
-  return parts.map((p) => decoder.decode(p, { stream: true })).join('') + decoder.decode();
-}
-
 // --- Claude (asked through `ask`, convex/ai.ts; the routes and the listing's prompt are in lib/reader.ts) ---
 
 const DETAIL_PROMPT = `You are given one public event and, if there is one, the text of its own web page. ${PAGE_NOTE}
@@ -127,12 +113,14 @@ const SPLIT_PROPS = { name: { type: 'string' }, subtitle: { type: 'string' } };
 
 const SUMMARY_SCHEMA = { ...DETAIL_SCHEMA, properties: { ...DETAIL_SCHEMA.properties, summary: { type: 'string' } } };
 
+/** What a place can be, as the prompts explain it: the keys of `PLACE_KINDS`. Also convex/maps.ts. */
+export const KINDS_TEXT = 'restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park';
 export const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
 Report five things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
 - openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". A place the text says is open day and night (a park): "24/7". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
 - eventsOnly: only when the text says the venue itself has no regular hours and opens for its events ("nur zu Veranstaltungen geöffnet", "Öffnungszeiten: je nach Veranstaltung", "open on event nights only"): that sentence, copied exactly, at most 200 characters. A list of events, missing hours, or the hours of a box office or an office alone do not say so. Leave it out when you give openingHours.
 - eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
-- kind: what the venue mainly is, by what the text says about itself: restaurant, snack (a snack bar, burgers, döner, take-away), cafe, bar (cocktails, wine, a lounge), pub (a Kneipe, an Irish pub, a sports bar), shisha (a shisha lounge), beergarden, club, venue (a concert or event hall, an open-air stage), theater (also puppet theatre and Kabarett), film (a cinema), museum (also a gallery), culture (an arts or community centre with a mixed programme), play (bowling, laser tag, an escape room, karting, minigolf, a play centre), sport (climbing, a pool, an ice rink), park. Leave it out when the text does not make it plain.
+- kind: what the venue mainly is, by what the text says about itself: ${KINDS_TEXT}. Leave it out when the text does not make it plain.
 - facts: a list, one entry for each of these the text gives (none: an empty list). "quote": the words of the text that say it, copied exactly, at most 200 characters. Look through the whole text for them.
   - kind: everything the place is to its guests, from the kinds listed above, one entry each and the main one first, at most three: a "Café & Bar" is cafe and bar, a pub with its own beer garden pub and beergarden, a club that also stages concerts club and venue. Only what someone would go there for: a restaurant that serves wine is no bar, a café with cake no restaurant.
   - setting: where its guests are: "indoor", "outdoor" (only outside: a park, an open-air stage) or "mixed" (rooms and a terrace, garden or courtyard). The quote names the seats, rooms or garden.
@@ -306,8 +294,8 @@ export const detail = patient(
   async (ctx, { eventId, title, startsAt, url, creator, not, summarize, split, attempt = 0 }, job): Promise<void> => {
     // An Instagram post is no page of its own for us: its picture is not ours to take (Meta's terms), and guests get a login wall.
     const { html, base } = await job.once('page', async () => {
-      const got = url && !isInstagram(url) ? await fetchChecked(url, BROWSER) : null;
-      return { html: got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null, base: got?.url ?? url ?? '' };
+      const got = url && !isInstagram(url) ? await pageHtml(url) : null;
+      return { html: got?.html ?? null, base: got?.url ?? url ?? '' };
     });
     const day = localDate(startsAt, CITY_TZ);
     // The page's own structured data names the event best: the one of that day, or the only one.
@@ -412,7 +400,7 @@ export const setDetail = internalMutation({
     };
     if (Object.keys(patch).length + Object.keys(origins).length === 0) return;
     await ctx.db.patch(eventId, { ...patch, ...(Object.keys(origins).length > 0 && { origins: { ...e.origins, ...origins } }) });
-    if ('description' in patch) await translateLater(ctx, eventId, false);
+    if ('description' in patch) await translateLater(ctx, 'events', eventId, false);
     if ('imageUrl' in patch) await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
   },
 });
@@ -428,48 +416,124 @@ export const website = patient(
   { placeId: v.id('places'), name: v.string(), url: v.string() },
   ({ placeId }) => `site:${placeId}`,
   async (ctx, { placeId, name, url }, job): Promise<void> => {
-    const got = await job.once('page', async () => {
-      const r = await fetchChecked(url, BROWSER).catch(() => null);
-      return r && { url: r.url, html: r.res.ok && (r.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(r.res) : null };
-    });
-    const html = got?.html;
-    if (!got || !html) return void (await ctx.runMutation(internal.finder.setWebsite, { placeId, url }));
-    let asked = false; // the model answered: hours it left out are its own "none", not a failed read
-    const preview = readPreview(html, got.url).image;
-    const image = preview && preview.length <= 500 && preview.startsWith('https://') && !/logo|icon|favicon/i.test(preview) ? preview : undefined;
-    const [text, markup] = [pageText(html), pageMarkup(html, got.url).slice(0, MAX_MARKUP)];
-    let said: ReturnType<typeof websiteFacts> = {};
-    let kind: string | undefined;
-    let facts: ReturnType<typeof siteSaid> = {};
-    let description: string | undefined;
-    try {
-      const raw = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; facts?: unknown }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
-      said = websiteFacts(raw, text, markup, got.url);
-      facts = siteSaid(raw.facts, text, markup, got.url);
-      kind = PLACE_KINDS.find((k) => k === raw.kind);
-      asked = true;
-      if (await job.once('text', () => ctx.runQuery(internal.finder.wantsText, { placeId }))) {
-        const input = draftInput({ kind: 'place', title: name, categories: facts.categories ?? (kind ? [kind] : []), site: text, lang: 'de' });
-        // Without a text the rest still counts: a switched off or failed draft must not cost the facts.
-        const draft = await ask(ctx, 'draft', DRAFT_PROMPT, input, DRAFT_SCHEMA, { placeId, job, ok: (a) => !!ownText(a, text) }).catch((e) => {
-          if (isLater(e)) throw e;
-          console.warn(`finder: no description for "${name}"`, e);
-        });
-        description = ownText(draft, text) ?? undefined;
-      }
-    } catch (e) {
-      if (/ai (429|5\d\d)/.test(String(e)) || isPaused(e) || isLater(e)) throw e;
-      console.warn(`finder: website of "${name}" not read by the model`, e);
-    }
-    // A source only for a page that really lists events: it is read every hour from then on.
-    let eventsUrl = said.eventsUrl;
-    if (eventsUrl) {
-      const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
-      if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
-    }
-    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.hours, eventsUrl, kind, asked, facts, description });
+    const site = await readSite(ctx, job, { name, url, placeId, wantsText: () => ctx.runQuery(internal.finder.wantsText, { placeId }) });
+    await ctx.runMutation(internal.finder.setWebsite, { placeId, ...site });
   },
 );
+
+type SiteRead = Omit<Infer<typeof foundSiteV>, 'of' | 'at' | 'image'> & { image?: string };
+/** A venue's website, read (`website`, `foundSite`). A site that cannot be read answers with its address alone. */
+async function readSite(ctx: ActionCtx, job: Job, { name, url, placeId, wantsText }: { name: string; url: string; placeId?: Id<'places'>; wantsText: () => Promise<boolean> }): Promise<SiteRead> {
+  const got = await job.once('page', () => pageHtml(url));
+  const html = got?.html;
+  if (!got || !html) return { url };
+  let asked = false; // the model answered: hours it left out are its own "none", not a failed read
+  const preview = readPreview(html, got.url).image;
+  const image = preview && preview.length <= 500 && preview.startsWith('https://') && !/logo|icon|favicon/i.test(preview) ? preview : undefined;
+  const [text, markup] = [pageText(html), pageMarkup(html, got.url).slice(0, MAX_MARKUP)];
+  let said: ReturnType<typeof websiteFacts> = {};
+  let kind: string | undefined;
+  let facts: ReturnType<typeof siteSaid> = {};
+  let description: string | undefined;
+  try {
+    const raw = await ask<{ openingHours?: string; eventsOnly?: string; eventsUrl?: string; kind?: string; facts?: unknown }>(ctx, 'site', WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA, { placeId, job });
+    said = websiteFacts(raw, text, markup, got.url);
+    facts = siteSaid(raw.facts, text, markup, got.url);
+    kind = PLACE_KINDS.find((k) => k === raw.kind);
+    asked = true;
+    if (await job.once('text', wantsText)) {
+      const input = draftInput({ kind: 'place', title: name, categories: facts.categories ?? (kind ? [kind] : []), site: text, lang: 'de' });
+      // Without a text the rest still counts: a switched off or failed draft must not cost the facts.
+      const draft = await ask(ctx, 'draft', DRAFT_PROMPT, input, DRAFT_SCHEMA, { placeId, job, ok: (a) => !!ownText(a, text) }).catch((e) => {
+        if (isLater(e)) throw e;
+        console.warn(`finder: no description for "${name}"`, e);
+      });
+      description = ownText(draft, text) ?? undefined;
+    }
+  } catch (e) {
+    if (/ai (429|5\d\d)/.test(String(e)) || isPaused(e) || isLater(e)) throw e;
+    console.warn(`finder: website of "${name}" not read by the model`, e);
+  }
+  // A source only for a page that really lists events: it is read every hour from then on.
+  let eventsUrl = said.eventsUrl;
+  if (eventsUrl) {
+    const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
+    if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
+  }
+  return { url: got.url, image, hours: said.hours, eventsUrl, kind, asked, facts, description };
+}
+
+// --- A found place's website, read while it waits in the Eingang (owner, 2026-12-29: "show such things instantly") ---
+
+const FOUND_SITES = 15; // an hour, in batches: the oldest questions first, as the Eingang lists them; an opened card's is read at once
+const websiteOf = (f: Doc<'finds'>) => (f.fix?.website !== undefined ? f.fix.website : f.spot?.website) ?? undefined;
+/** Its website as read, unless an admin corrected the address since. */
+export const siteOf = (f: Doc<'finds'>) => (f.site && f.site.of === websiteOf(f) ? f.site : undefined);
+/** The address of a waiting place's website, while nobody read it. */
+export const unread = (f: Doc<'finds'> | null) => (f?.ask === 'new' && f.spot && !siteOf(f) ? websiteOf(f) : undefined);
+
+export const readFoundSites = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const waiting = await ctx.db
+      .query('finds')
+      .withIndex('by_ask', (q) => q.eq('ask', 'new'))
+      .take(1000);
+    for (const [i, f] of waiting.filter(unread).slice(0, FOUND_SITES).entries()) await ctx.scheduler.runAfter(i * GAP_MS, internal.finder.foundSite, { findId: f._id });
+  },
+});
+
+export const unreadSite = internalQuery({
+  args: { findId: v.id('finds'), admin: v.optional(v.boolean()) },
+  handler: async (ctx, { findId, admin }) => {
+    if (admin) await requireAdmin(ctx);
+    const f = await ctx.db.get(findId);
+    const url = unread(f);
+    return url ? { url, name: f!.fix?.name ?? f!.spot!.name } : null;
+  },
+});
+
+export const foundSite = patient(
+  'finder:foundSite',
+  { findId: v.id('finds') },
+  ({ findId }) => `found:${findId}`,
+  (ctx, { findId }, job) => readFoundSite(ctx, findId, job),
+);
+
+async function readFoundSite(ctx: ActionCtx, findId: Id<'finds'>, job: Job): Promise<void> {
+  const f: { url: string; name: string } | null = await job.once('find', () => ctx.runQuery(internal.finder.unreadSite, { findId }));
+  if (!f) return;
+  // Nobody runs it here yet, so it gets a text.
+  const { image, ...site }: SiteRead = await readSite(ctx, job, { ...f, wantsText: async () => true });
+  // Clients load only copies.
+  const storageId = image ? await copy(ctx, image).catch(() => null) : null;
+  const kept: boolean = await ctx.runMutation(internal.finder.keepFoundSite, { findId, site: { ...site, of: f.url, at: Date.now(), ...(image && storageId && { image: { url: image, storageId } }) } });
+  if (!kept && storageId) await ctx.storage.delete(storageId);
+}
+
+/** False: answered, corrected or read meanwhile. */
+export const keepFoundSite = internalMutation({
+  args: { findId: v.id('finds'), site: foundSiteV },
+  handler: async (ctx, { findId, site }) => {
+    const f = await ctx.db.get(findId);
+    if (!f || unread(f) !== site.of) return false;
+    if (f.site?.image) await ctx.storage.delete(f.site.image.storageId); // of the address it had before
+    await ctx.db.patch(findId, { site });
+    return true;
+  },
+});
+
+/** An admin opened the card of a found place whose website nobody read yet: read now. Throws the reason when it cannot be. */
+export const readFound = action({
+  args: { findId: v.id('finds') },
+  handler: async (ctx, { findId }): Promise<void> => {
+    if (!(await ctx.runQuery(internal.finder.unreadSite, { findId, admin: true }))) return;
+    await readFoundSite(ctx, findId, plain(ctx)).catch((e) => {
+      if (!isPaused(e)) console.warn('finder: found website not read', e);
+      throw new ConvexError(isPaused(e) ? errorParts(e).code : 'site unread');
+    });
+  },
+});
 
 /** A place nobody runs here, without a text: one with its own people gets theirs from them, or from the draft they take over (convex/draftPage.ts). */
 const lacksText = (p: Doc<'places'>) => !p.description && !['venue', 'admin'].includes(p.origins?.description ?? '');
@@ -485,32 +549,37 @@ export const wantsText = internalQuery({
 /** What `website` found, into the place's gaps only; the events page becomes a source unless the place or the page has one. */
 export const setWebsite = internalMutation({
   args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()), kind: v.optional(v.string()), asked: v.optional(v.boolean()), facts: v.optional(siteSaidV), description: v.optional(v.string()) },
-  handler: async (ctx, { placeId, url, image, hours, eventsUrl, kind, asked, facts = {}, description }) => {
+  handler: async (ctx, { placeId, image, ...site }) => {
     const p = await ctx.db.get(placeId);
-    if (!p) return;
-    const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
-    const ours = await isOurs(ctx, p);
-    const fill = {
-      ...siteFill(p, { ...facts, categories: facts.categories ?? (kind && p.categories.length === 0 ? [kind] : undefined), ...(!ours && { awareness: undefined }) }), // a claimed place makes its awareness promises itself
-      ...(description && ours && lacksText(p) && { description, descriptionAlt: undefined }),
-    };
-    // The setting or price level it only bears out is the model's answer too.
-    const filled = [...touched(p, { ...p, ...fill }), ...(['setting', 'priceLevel'] as const).filter((f) => f in fill), ...('awarenessPending' in fill ? ['awareness'] : [])];
-    await ctx.db.patch(placeId, {
-      ...fill,
-      ...(fill.address && { townId: await townIdFor(ctx, p.cityId, fill.address) }),
-      websiteAt: Date.now(),
-      websiteKind: kind, // a main kind the page has no words for is not applied: admins see it next to the place's categories (finds.foundPlaces)
-      ...(image && noPicture && { imageUrl: image, imageCredit: { creator: p.name, pageUrl: url } }),
-      ...(hours && !p.hours && { hours }),
-      // Hours read off the site are the model's; none found there is the model's "none" (lib/facts.ts `Mark`).
-      origins: { ...marked(p.origins, filled, 'ai'), ...(!p.hours && (hours || asked) && { hours: hours ? 'ai' : 'none:ai' }) },
-    });
-    if ('description' in fill) await ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: 'places', id: placeId });
-    if (image && noPicture) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
-    if (eventsUrl) await addSource(ctx, p, eventsUrl);
+    if (p) await applySite(ctx, p, { ...site, ...(image && { image: { url: image } }) });
   },
 });
+
+/** Also at "Aufnehmen", with what was read while the place waited (convex/finds.ts `decide`). */
+export async function applySite(ctx: MutationCtx, p: Doc<'places'>, { url, image, hours, eventsUrl, kind, asked, facts, description }: Omit<SiteRead, 'image'> & { image?: { url: string; storageId?: Id<'_storage'> } }) {
+  const placeId = p._id;
+  const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
+  const ours = await isOurs(ctx, p);
+  const fill = {
+    ...siteFill(p, { ...siteKinds(p.categories, { facts, kind }), ...(!ours && { awareness: undefined }) }), // a claimed place makes its awareness promises itself
+    ...(description && ours && lacksText(p) && { description, descriptionAlt: undefined }),
+  };
+  // The setting or price level it only bears out is the model's answer too.
+  const filled = [...touched(p, { ...p, ...fill }), ...(['setting', 'priceLevel'] as const).filter((f) => f in fill), ...('awarenessPending' in fill ? ['awareness'] : [])];
+  await ctx.db.patch(placeId, {
+    ...fill,
+    ...(fill.address && { townId: await townIdFor(ctx, p.cityId, fill.address) }),
+    websiteAt: Date.now(),
+    websiteKind: kind, // a main kind the page has no words for is not applied: admins see it next to the place's categories (finds.foundPlaces)
+    ...(image && noPicture && { imageUrl: image.url, imageCredit: { creator: p.name, pageUrl: url }, ...(image.storageId && { imageCopyId: image.storageId }) }),
+    ...(hours && !p.hours && { hours }),
+    // Hours read off the site are the model's; none found there is the model's "none" (lib/facts.ts `Mark`).
+    origins: { ...marked(p.origins, filled, 'ai'), ...(!p.hours && (hours || asked) && { hours: hours ? 'ai' : 'none:ai' }) },
+  });
+  if ('description' in fill) await ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: 'places', id: placeId });
+  if (image && noPicture) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+  if (eventsUrl) await addSource(ctx, p, eventsUrl);
+}
 
 /** The page where a Place lists its events becomes its source and is read, unless the Place or the page has one. */
 export async function addSource(ctx: MutationCtx, p: Doc<'places'>, url: string) {
@@ -522,7 +591,7 @@ export async function addSource(ctx: MutationCtx, p: Doc<'places'>, url: string)
   // Paused never, published never: its events wait in the queue like every other source's (`auto` is the admins' switch).
   const sourceId = await ctx.db.insert('sources', { cityId: p.cityId, kind: 'web', name: p.name.slice(0, 60), url, placeId: p._id, categories: [], active: true, auto: false, fails: 0 });
   await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId });
-  await tellAdmins(ctx, `Neue Quelle: ${p.name} zeigt Events auf seiner Seite.`, false);
+  await tellFinds(ctx, `Neue Quelle: ${p.name} zeigt Events auf seiner Seite.`, false);
 }
 
 export const unchanged = internalMutation({
@@ -566,13 +635,13 @@ export async function readFailed(ctx: MutationCtx, s: Doc<'sources'>, at: number
   const search = mayRepair(s, code, at);
   await ctx.db.patch(s._id, { checkedAt: at, fails: s.fails + 1, error: code, errorDetail: detail, work: undefined, ...(search && { repairAt: at }) });
   if (search) await ctx.scheduler.runAfter(0, internal.repair.find, { sourceId: s._id });
-  if (isAlarm(code, s.fails + 1) && (!isAlarm(s.error ?? '', s.fails) || s.error !== code) && (await tryHit(ctx, `source-fail:${s._id}`, 1, HOUR))) await tellAdmins(ctx, `Quelle „${s.name}“: ${problemText(code, detail)}`, true);
+  if (isAlarm(code, s.fails + 1) && (!isAlarm(s.error ?? '', s.fails) || s.error !== code) && (await tryHit(ctx, `source-fail:${s._id}`, 1, HOUR))) await tellFinds(ctx, `Quelle „${s.name}“: ${problemText(code, detail)}`, true);
 }
 
 /** A read that worked: the problem is cleared, and admins who were told about it hear that it reads again. */
 export async function readOk(ctx: MutationCtx, s: Doc<'sources'>, patch: Partial<Doc<'sources'>> & { checkedAt: number }) {
   await ctx.db.patch(s._id, { ...patch, okAt: patch.checkedAt, fails: 0, error: undefined, errorDetail: undefined, work: undefined });
-  if (isAlarm(s.error ?? '', s.fails)) await tellAdmins(ctx, `Quelle „${s.name}“ lässt sich wieder lesen.`, true);
+  if (isAlarm(s.error ?? '', s.fails)) await tellFinds(ctx, `Quelle „${s.name}“ lässt sich wieder lesen.`, true);
 }
 
 export const failed = internalMutation({
@@ -626,7 +695,7 @@ export const ingest = internalMutation({
     await readOk(ctx, s, { checkedAt: at, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined, nextAt });
     const n = asked + gone.gone;
     if (asked > 0) await ctx.scheduler.runAfter(0, internal.judge.run, { now }); // the pairs it asked about, and what the gate did not see
-    if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);
+    if (n > 0) await tellFinds(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);
     if (published > 0) console.log(`finder: ${s.name} published ${published} on its own`);
   },
 });
@@ -659,6 +728,6 @@ export const ingestSpots = internalMutation({
     await readOk(ctx, s, { checkedAt: at, count: spots.length, reader: 'osm' });
     const n = asked + gone.gone;
     const news = [added > 0 && `${added} ${added === 1 ? 'Place' : 'Places'} neu aufgenommen`, n > 0 && `${n} ${n === 1 ? 'Place wartet' : 'Places warten'}`].filter(Boolean);
-    if (news.length > 0) await tellAdmins(ctx, `OpenStreetMap: ${news.join(', ')}.`, false);
+    if (news.length > 0) await tellFinds(ctx, `OpenStreetMap: ${news.join(', ')}.`, false);
   },
 });

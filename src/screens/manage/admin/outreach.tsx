@@ -4,8 +4,9 @@ import { useMutation, useQuery } from 'convex/react';
 import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
-import { MIN } from '@convex/lib/time';
+import { HOUR, MIN } from '@convex/lib/time';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
@@ -19,13 +20,14 @@ import { AdminScreen, ListOrDetail, ListSkeleton, useSelection, type PaneProps }
 const path = (id: string) => `/manage/admin/outreach/${id}`;
 
 /**
- * The city's Places and where each stands, live. The clock ticks and is rounded to the minute, so the list, an opened
- * Place and the row under Mehr send the same `now` and share one subscription.
+ * The city's Places and where each stands, live. The list and an opened Place send the same `now` and share one
+ * subscription: the full hour, as what is due counts in days; `now` itself is for "vor 2 Tagen". The last answer stays while the clock
+ * moves on: an opened Place holds the mail being written.
  */
-export function useOutreach() {
+function useOutreach() {
   const { slug } = useCity();
   const now = queryClock(useNow(MIN), MIN);
-  return { now, data: useQuery(api.outreach.list, { citySlug: slug, now }) };
+  return { now, data: useKept(useQuery(api.outreach.list, { citySlug: slug, now: queryClock(now, HOUR) }), slug) };
 }
 
 function Pane({ id, done }: PaneProps) {
@@ -60,11 +62,11 @@ function Pane({ id, done }: PaneProps) {
 }
 
 function List({ initial }: { initial?: string }) {
-  const { wide, selected, open, swap, done } = useSelection(initial, path);
+  const { selected, open, swap, done } = useSelection(initial, path);
   const { data, now } = useOutreach();
   return (
     <AdminScreen title={t('manage.outreach.title')} section="outreach" line={data && t('manage.outreach.line', { yes: data.counts.yes + data.counts.account, all: data.places.length, account: data.counts.account })} thing={selected ? { kind: 'place', id: selected } : undefined} detail={selected ? <Pane key={selected} id={selected} swap={swap} done={done} /> : null}>
-      {!data ? <ListSkeleton rows={5} /> : <OutreachListView data={data} selected={wide ? selected : undefined} onOpen={open} now={now} />}
+      {!data ? <ListSkeleton rows={5} /> : <OutreachListView data={data} selected={selected} onOpen={open} now={now} />}
     </AdminScreen>
   );
 }

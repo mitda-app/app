@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import type { Id } from '@convex/_generated/dataModel';
 import type { Parts } from '@convex/lib/moderation';
 import { Card } from '@/components/card';
-import { ListRow, Section, type BadgeSpec } from '@/components/form';
+import { ListRow, Section, ThumbIcon, type BadgeSpec } from '@/components/form';
 import { Photo } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColors, radius } from '@/constants/theme';
@@ -20,26 +20,22 @@ import { factHref } from '../../facts/model';
 import { Block } from '../../page';
 import { NoteBox } from '../../tile';
 import { ReasonSheet } from '../actions';
-import { dots, PaneHead, ThumbIcon } from '../panes';
+import { dots, PaneHead } from '../panes';
 import { useSettle, useDecisions, type EntryOf } from './decide';
 import { Blocks } from './judged';
-import { category, Decide, WordsSheet, type KindProps } from './kit';
+import { category, Decide, quiet, WordsSheet, type KindProps } from './kit';
 import { marked } from './logic';
 import { Verdict, WorthNote } from './verdict';
 
 const m = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.moderation.${key}`, options);
 const flag = (kind: string, what: 'say' | 'fix') => t(`manage.inbox.flag.${kind}.${what}`);
-const quiet = (text: string) => (
-  <ThemedText variant="subhead" tone="secondaryLabel">
-    {text}
-  </ThemedText>
-);
+const gt = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.gathering.${key}`, options);
 
 type Look = EntryOf<'moderation'>['card']['look'];
 const held = (): BadgeSpec => ({ label: m('held'), tone: 'wait' });
 
 /** The words everyone would read, the flagged passages marked. The text itself, and whatever else has a mark in it. */
-function Quote({ parts, marks }: { parts: Parts; marks: readonly string[] }) {
+function MarkedText({ parts, marks }: { parts: Parts; marks: readonly string[] }) {
   const { text, ...rest } = parts;
   const lines = [text, ...Object.values(rest).filter((p) => marks.some((x) => p?.includes(x)))].filter((p): p is string => !!p);
   return (
@@ -76,7 +72,7 @@ export function FlaggedText({ look }: { look: Look & { parts: Parts } }) {
     <>
       <Why look={look} />
       <Block title={m('text')}>
-        <Quote parts={look.parts} marks={look.marks} />
+        <MarkedText parts={look.parts} marks={look.marks} />
       </Block>
     </>
   );
@@ -96,31 +92,30 @@ export function GatheringCard({ entry, onDecided, onBack, onKeys, wide, locked }
   const r = g.request;
   const look = g.look;
   const kind = look?.kinds[0];
-  const g18 = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.gathering.${key}`, options);
-  const decide = (accept: boolean, reason?: string) => settle(g18(accept ? 'published' : 'declined'), () => gathering({ id: entry.id as Id<'gatherings'>, accept, reason }), accept);
+  const decide = (accept: boolean, reason?: string) => settle(gt(accept ? 'published' : 'declined'), () => gathering({ id: entry.id as Id<'gatherings'>, accept, reason }), accept);
   const parts: Parts = { title: entry.title, text: g.note ?? undefined, where: g.where === 'spot' ? (g.place ?? undefined) : undefined, district: r?.district };
   return (
     <Blocks>
       <PaneHead leading={<ThumbIcon icon="mail" />} kind={t('manage.inbox.kind.gathering')} title={entry.title} line={category(g.category)} badge={kind ? held() : undefined} />
       {look ? <Why look={look} /> : null}
       <WorthNote worth={g.worth} />
-      {g.where === 'home' ? <NoteBox light="wait" icon="home" text={g18('homeWarn')} /> : null}
+      {g.where === 'home' ? <NoteBox light="wait" icon="home" text={gt('homeWarn')} /> : null}
       {g.note || kind ? (
         <Block title={m('text')}>
-          <Quote parts={parts} marks={look?.marks ?? []} />
+          <MarkedText parts={parts} marks={look?.marks ?? []} />
         </Block>
       ) : null}
-      <Block title={g18('title')}>
+      <Block title={gt('title')}>
         <Section>
-          <ListRow icon="calendar" title={dots(`${formatDayDate(g.startsAt)} · ${formatTime(g.startsAt)}`, g.endsAt ? g18('until', { time: formatTime(g.endsAt) }) : null) ?? ''} accessory={null} />
-          <ListRow icon={g.where === 'home' ? 'home' : 'place'} title={g.place ?? g18(`where.${g.where}`)} subtitle={dots(g.place && g18(`where.${g.where}`), r?.district && g18('listed', { district: r.district })) ?? undefined} titleLines={2} accessory={null} />
-          {r ? <ListRow icon="crew" title={g18('seats', { count: r.maxGuests })} subtitle={g18(r.adultsOnly ? 'adults' : 'allAges')} accessory={null} /> : null}
-          <ListRow icon="person" title={g.hostName ? g18('host', { name: g.hostName }) : g18('noName')} subtitle={g18(g.account ? 'account' : 'noAccount')} accessory={null} />
-          <ListRow icon="eye" title={g18('open')} href={`/g/${g.token}` as Href} />
+          <ListRow icon="calendar" title={dots(`${formatDayDate(g.startsAt)} · ${formatTime(g.startsAt)}`, g.endsAt ? gt('until', { time: formatTime(g.endsAt) }) : null)} accessory={null} />
+          <ListRow icon={g.where === 'home' ? 'home' : 'place'} title={g.place ?? gt(`where.${g.where}`)} subtitle={dots(g.place && gt(`where.${g.where}`), r?.district && gt('listed', { district: r.district })) || undefined} titleLines={2} accessory={null} />
+          {r ? <ListRow icon="crew" title={gt('seats', { count: r.maxGuests })} subtitle={gt(r.adultsOnly ? 'adults' : 'allAges')} accessory={null} /> : null}
+          <ListRow icon="person" title={g.hostName ? gt('host', { name: g.hostName }) : gt('noName')} subtitle={gt(g.account ? 'account' : 'noAccount')} accessory={null} />
+          <ListRow icon="eye" title={gt('open')} href={`/g/${g.token}` as Href} />
         </Section>
       </Block>
       {r?.contact ? (
-        <Block title={g18('contact')}>
+        <Block title={gt('contact')}>
           <Section>
             <ListRow icon="person" title={r.contact.name} accessory={null} />
             <ListRow icon="mail" title={r.contact.email} accessory="external" href={`mailto:${r.contact.email}` as Href} />
@@ -128,7 +123,7 @@ export function GatheringCard({ entry, onDecided, onBack, onKeys, wide, locked }
           </Section>
         </Block>
       ) : (
-        quiet(g18('noRequest'))
+        quiet(gt('noRequest'))
       )}
       {/* R and E only open the words to the host: no key turns someone's evening down. */}
       <Decide
@@ -136,18 +131,18 @@ export function GatheringCard({ entry, onDecided, onBack, onKeys, wide, locked }
         onKeys={onKeys}
         wide={wide}
         lead={kind ? 'edit' : g.worth?.doubt ? 'no' : undefined}
-        main={{ label: kind ? m('pass') : g18('yes'), run: () => decide(true) }}
+        main={{ label: kind ? m('pass') : gt('yes'), run: () => decide(true) }}
         edit={kind ? { label: m('askChange'), run: () => setAsking('change') } : undefined}
-        no={{ label: g18('no'), run: () => setAsking('decline') }}
+        no={{ label: gt('no'), run: () => setAsking('decline') }}
       />
       {asking && !locked ? (
         <ReasonSheet
           key={asking}
-          title={asking === 'change' ? m('changeTitle') : g18('declineTitle')}
-          hint={asking === 'change' ? m('changeHint') : g18('declineHint')}
-          presets={asking === 'change' ? [] : [g18('declineThin'), g18('declineHome'), g18('declineTrade')]}
+          title={asking === 'change' ? m('changeTitle') : gt('declineTitle')}
+          hint={asking === 'change' ? m('changeHint') : gt('declineHint')}
+          presets={asking === 'change' ? [] : [gt('declineThin'), gt('declineHome'), gt('declineTrade')]}
           start={asking === 'change' && kind ? `${flag(kind, 'fix')} ${m('again')}` : ''}
-          action={asking === 'change' ? m('send') : g18('no')}
+          action={asking === 'change' ? m('send') : gt('no')}
           onClose={() => setAsking(undefined)}
           onSubmit={(reason) => {
             setAsking(undefined);
@@ -186,7 +181,7 @@ export function ModerationCard({ entry, onDecided, onBack, onKeys, wide, locked 
         ) : null
       ) : (
         <Block title={m('text')}>
-          <Quote parts={parts ?? {}} marks={look.marks} />
+          <MarkedText parts={parts ?? {}} marks={look.marks} />
         </Block>
       )}
       <Decide

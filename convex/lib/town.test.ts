@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { localityOf, metersApart, nearestRegion, townOf } from './town.ts';
+import { metersBetween } from '../../src/utils/near.ts';
+import { localityOf, nearestRegion, townOf } from './town.ts';
 
 const towns = [{ name: 'Frankenberg/Sa.' }, { name: 'Limbach-Oberfrohna' }, { name: 'Flöha' }, { name: 'Neukirchen/Erzgeb.' }];
 
@@ -33,5 +34,5 @@ test('nearest region counts its towns', () => {
   assert.equal(nearestRegion({ lat: 50.92, lng: 13.05 }, [leipzig, chemnitz])?.slug, 'chemnitz');
   assert.equal(nearestRegion({ lat: 51.3, lng: 12.4 }, [chemnitz, leipzig])?.slug, 'leipzig');
   assert.equal(nearestRegion({ lat: 0, lng: 0 }, []), undefined);
-  assert.ok(Math.abs(metersApart({ lat: 50.83, lng: 12.92 }, { lat: 51.34, lng: 12.37 }) - 68_000) < 3_000);
+  assert.ok(Math.abs(metersBetween({ lat: 50.83, lng: 12.92 }, { lat: 51.34, lng: 12.37 }) - 68_000) < 3_000);
 });

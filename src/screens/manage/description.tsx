@@ -1,4 +1,4 @@
-// "Worum geht's?" (docs/tech/DESCRIPTIONS.md): the description field of the event, series and place forms, with
+// "Worum geht's?" (docs/tech/DESCRIPTIONS.md): the description field of an event, a series and a place, with
 // "Entwurf schreiben" under it. One component, so every form writes it the same way.
 import { useAction, useQuery } from 'convex/react';
 import { useRef, useState } from 'react';
@@ -15,7 +15,7 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { appLang, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { useSuggestRun } from './suggest/run';
@@ -44,9 +44,9 @@ const a = (key: string, options?: Record<string, unknown>) => t(`manage.content.
 /**
  * The text field and "Entwurf schreiben". The draft fills the field; text already there is replaced only after our own
  * confirm sheet. "Anpassen" opens a sheet that rewrites it: a note for the model, and shorter / longer / more precise /
- * reworded in one tap. `pending`: the text waits for review (a venue's place). Errors sit above the draft button.
+ * reworded in one tap. Errors sit above the draft button.
  */
-export function DescriptionField({ value, onChange, facts, pending }: { value: string; onChange: (text: string) => void; facts: DraftFacts; pending?: boolean }) {
+export function DescriptionField({ value, onChange, facts }: { value: string; onChange: (text: string) => void; facts: DraftFacts }) {
   const draft = useAction(api.descriptions.draft);
   const { busy, error, run } = useSuggestRun();
   const mine = useQuery(api.manage.myOrganizers); // we call it by its name among ourselves only
@@ -60,7 +60,7 @@ export function DescriptionField({ value, onChange, facts, pending }: { value: s
   const write = (change?: DraftChange) => {
     const from = value;
     run(
-      () => draft({ ...facts, title: facts.title.trim(), current: value.trim() || undefined, change, note: note?.trim() || undefined, lang: i18n.locale === 'en' ? 'en' : 'de' }),
+      () => draft({ ...facts, title: facts.title.trim(), current: value.trim() || undefined, change, note: note?.trim() || undefined, lang: appLang() }),
       (r) => {
         setNote(undefined);
         if (typed.current === from) type(r.text);
@@ -71,7 +71,7 @@ export function DescriptionField({ value, onChange, facts, pending }: { value: s
   const ready = facts.title.trim().length >= 2; // without a title there is nothing to write about
   const ask = () => (value.trim() ? confirm({ title: a('replaceTitle'), body: a('replaceBody'), action: a('replace'), destructive: false, onConfirm: () => write() }) : write());
   return (
-    <Section footer={pending ? a('pending') : a('hint')}>
+    <Section footer={a('hint')}>
       <Field
         label={a('label')}
         value={value}

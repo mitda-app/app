@@ -79,7 +79,7 @@ export function shortText(spec: FlagSpec, stored: FlagRule | null | undefined): 
   return typeof rule.value === 'string' ? f('short.everyoneVariant', { variant: variantName(rule.value) }) : f(rule.value ? 'short.everyoneOn' : 'short.everyoneOff');
 }
 
-export type DiffRow = { label: string; from: string; to: string };
+type DiffRow = { label: string; from: string; to: string };
 
 /**
  * What differs between two rules, field by field, in words. The audience only between two rules that have one: into
@@ -140,7 +140,7 @@ const signedPercent = new Intl.NumberFormat(i18n.locale, { style: 'percent', sig
 const signedPoints = new Intl.NumberFormat(i18n.locale, { signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const ratePercent = new Intl.NumberFormat(i18n.locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-export type Verdict =
+type Verdict =
   | { kind: 'few'; seen: number; min: number }
   | { kind: 'done'; best: VariantResult; line: string; body: string; sure: boolean };
 

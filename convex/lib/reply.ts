@@ -5,6 +5,10 @@ import { replaceComments, replaceElements, upToLastTag } from './html.ts';
 /** Shown body and kept raw text of a message (schema `messages.body` / `raw`). */
 export const BODY_MAX = 4000;
 export const RAW_MAX = 20_000;
+/** Photos per message. */
+export const PHOTOS_MAX = 10;
+/** Tap answers a venue gets under our message. */
+export const CHOICES_MAX = 4;
 const TOLERANCE_S = 5 * 60;
 
 /** `s` cut to `max` characters, the cut marked with an ellipsis. */

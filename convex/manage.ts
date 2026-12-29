@@ -12,7 +12,8 @@ import { BLOCK_MAX, dealBlock } from './lib/redeem';
 import { claim, formState, signals } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
 import { noteEdit } from './lib/findStats';
-import { cleanCrop, cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
+import { cached } from './lib/cache';
+import { cleanCrop, cleanImageUrl, freshUpload, imageFor } from './lib/images';
 import { flagDuplicate } from './finds';
 import { mirrorImages } from './mirror';
 import { lookAt } from './moderation';
@@ -21,7 +22,7 @@ import { announce } from './follows';
 import { eventChanged } from './changes';
 import { townIdFor } from './cities';
 import { placesNamed } from './requests';
-import { canHost, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkPublishAt, checkReason, checkUrl, holdBack, labels, newDescription, placeAges, placeChange, publishState, text } from './lib/manage';
+import { canHost, checkDeal, checkEvent, checkPublishAt, checkReason, holdBack, newDescription, placeChange, placeEdits, publishState, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { noteOrigins } from './lib/facts';
@@ -34,7 +35,7 @@ import { hit } from './lib/rateLimit';
 import { publishedOf } from './lib/legal';
 import { newsOf } from './lib/legalGist';
 import { termsFrom } from './lib/terms';
-import { CITY_TZ, DAY, feedWindow, fromWallClock, HOUR, nightOf, wallClock } from './lib/time';
+import { CITY_TZ, feedWindow, fromWallClock, HOUR, nightOf, wallClock } from './lib/time';
 import schema, { hours as hoursValidator, imageCrop, imageFields, setting, slot } from './schema';
 
 const MAX_PLACES = 50;
@@ -157,20 +158,12 @@ const { imageUrl, imageId, imageHidden } = imageFields;
 export const imageArgs = { imageUrl, imageId, imageHidden, imageCrop: v.optional(v.union(imageCrop, v.null())) }; // the copies (imageCopyId, stockImage) are ours, never sent
 type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden' | 'imageCrop'>;
 
-const UPLOAD_FRESH_MS = DAY;
-
 /** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
 export async function imageDoc(ctx: MutationCtx, args: Omit<Imaged, 'imageCrop'> & { imageCrop?: Imaged['imageCrop'] | null }, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId' | 'imageCredit'>) {
   const imageUrl = cleanImageUrl(args.imageUrl);
   if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
   if (args.imageId !== old?.imageId) {
-    // The upload URL accepts anything: check what actually arrived.
-    const file = args.imageId && (await ctx.db.system.get(args.imageId));
-    if (args.imageId && !(file && IMAGE_TYPES.includes(file.contentType ?? '') && file.size <= MAX_IMAGE_BYTES)) throw new ConvexError('bad image');
-    // A new picture is a fresh upload: an older file may be another entry's (a former member knows its id), and
-    // replacing or deleting this entry would delete it there.
-    // shortcut: freshness, not ownership; record the organizer per upload (an `uploads` table) to close the last day too.
-    if (file && file._creationTime < Date.now() - UPLOAD_FRESH_MS) throw new ConvexError('bad image');
+    if (args.imageId && !(await freshUpload(ctx, args.imageId))) throw new ConvexError('bad image');
     if (old?.imageId) await ctx.storage.delete(old.imageId);
   }
   // Our copy of the link (convex/mirror.ts) stays only while the link does; a new link is copied after the save.
@@ -259,12 +252,14 @@ export const home = query({
     const from = fromWallClock(y, m, d, 0, tz);
     const to = fromWallClock(y, m, d + 8, 0, tz);
 
-    const places = await placesOf(ctx, organizer._id);
-    const events = await ctx.db
-      .query('events')
-      .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizer._id).gte('startsAt', from).lt('startsAt', to))
-      .filter((q) => q.eq(q.field('binnedAt'), undefined))
-      .take(200);
+    const [places, events] = await Promise.all([
+      placesOf(ctx, organizer._id),
+      ctx.db
+        .query('events')
+        .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizer._id).gte('startsAt', from).lt('startsAt', to))
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
+        .take(200),
+    ]);
     const placeNames = await placeNamesOf(ctx, places, events);
     const deals = await Promise.all(
       places.map(async (p) => {
@@ -307,7 +302,7 @@ export const home = query({
 export const places = query({
   args: { organizerId: v.string() },
   handler: async (ctx, { organizerId }) =>
-    (await placesOf(ctx, (await gate(ctx, organizerId)).organizer._id)).map((p) => ({ _id: p._id, name: p.name, status: p.status })),
+    (await placesOf(ctx, (await gate(ctx, organizerId)).organizer._id)).map((p) => ({ _id: p._id, name: p.name, status: p.status, dealBlock: dealBlock(p) })),
 });
 
 /** "Anderer Place" in the event and series forms: published places of the organizer's city, its own left out. */
@@ -388,7 +383,7 @@ export const updatePlace = mutation({
     const access = await gate(ctx, organizerId);
     const p = need(await findPlace(ctx, access, placeId));
     // The form sends the picture group whole: an unset field of it is cleared.
-    const { pendingChange } = await patchPlace(ctx, access, p, { ...fields, image: { imageUrl, imageId, imageHidden, imageCrop } });
+    const { pendingChange } = await venuePatchPlace(ctx, access, p, { ...fields, image: { imageUrl, imageId, imageHidden, imageCrop } });
     return { pendingChange };
   },
 });
@@ -405,13 +400,8 @@ export const setDealBlock = mutation({
   },
 });
 
-type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'categories' | 'setting' | 'priceLevel' | 'tags' | 'description'>> & {
-  bookingUrl?: string | null; // null removes; both are for "Reservieren" on a deal (lib/deals.ts publicDeal)
-  phone?: string | null;
-  ageMin?: number | null; // the age lock; null clears that end
-  ageMax?: number | null;
+type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'description'>> & Parameters<typeof placeEdits>[1] & {
   awareness?: string[];
-  hours?: NonNullable<Doc<'places'>['hours']> | null;
   image?: Parameters<typeof imageDoc>[1];
 };
 
@@ -420,9 +410,7 @@ type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'categories' 
  * Name and address wait for an admin, and so do an untrusted venue's description and new awareness claims; the rest is
  * live. `detail`: for the audit row. Returns what now waits.
  */
-export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'places'>, args: PlacePatch, detail?: string) {
-  if (args.priceLevel !== undefined) checkPriceLevel(args.priceLevel);
-  if (args.hours && !validHours(args.hours)) throw new ConvexError('bad hours');
+export async function venuePatchPlace(ctx: MutationCtx, access: Access, p: Doc<'places'>, args: PlacePatch, detail?: string) {
   // A link guests are sent to is not a new venue's to set (it could point anywhere and nothing reviews it): we set it
   // for them, like the website, until their entries go live at once. The phone number is theirs from the start.
   if (args.bookingUrl !== undefined && needsReview(access)) throw new ConvexError('forbidden');
@@ -449,18 +437,9 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
   // A venue's new awareness signals wait for an admin; only what is live on this place needs no check (lib/awareness.ts).
   const claimed = args.awareness && claim(args.awareness, [p.awareness], access.asAdmin);
   await ctx.db.patch(p._id, {
-    ...(args.categories && { categories: labels(args.categories, 10, 'bad categories') }),
-    ...(args.setting && { setting: args.setting }),
-    ...(args.priceLevel !== undefined && { priceLevel: args.priceLevel }),
-    ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
-    // Live at once (the link only from a venue we no longer review, see above): "Reservieren" on the Place's own deals.
-    ...(args.bookingUrl !== undefined && { bookingUrl: checkUrl(args.bookingUrl ?? undefined) }),
-    ...(args.phone !== undefined && { phone: checkPhone(args.phone ?? undefined) }),
-    ...placeAges(p, args),
+    ...placeEdits(p, args), // live at once, no review
     ...claimed,
     ...(args.image && (await imageDoc(ctx, args.image, p))),
-    // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
-    ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.unset?.length && { unset: args.hours.unset }), ...(args.hours.eventsOnly && { eventsOnly: true as const }), ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
     verifiedAt: Date.now(),
     ...identity,
   });
@@ -768,6 +747,7 @@ const dealFields = {
   // A venue's own limit: 'ever' is a campaign's (convex/campaigns.ts).
   cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
   placeId: v.string(),
+  ageSure: v.optional(v.boolean()), // asked about the alcohol, the venue stands by it (lib/manage.ts `checkDeal`)
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
 
@@ -890,11 +870,10 @@ export const endDeals = internalMutation({
       .withIndex('by_status', (q) => q.eq('status', 'active'))
       .paginate({ cursor: cursor ?? null, numItems: END_PAGE });
     const zones = new Map((await ctx.db.query('cities').take(200)).map((c) => [c._id as string, c.timezone]));
-    const places = new Map<string, Promise<Doc<'places'> | null>>();
-    const placeOf = (id: Id<'places'>) => places.get(id) ?? places.set(id, ctx.db.get(id)).get(id)!;
+    const get = cached(ctx);
     for (const d of page.page) {
       if (d.validToDate === undefined) continue;
-      const tz = zones.get((await placeOf(d.placeId))?.cityId ?? '') ?? CITY_TZ;
+      const tz = zones.get((await get(d.placeId))?.cityId ?? '') ?? CITY_TZ;
       if (dealPhase(d, now, tz) === 'ended') await ctx.db.patch(d._id, { status: 'paused' });
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.manage.endDeals, { cursor: page.continueCursor });

@@ -13,6 +13,8 @@ import { titleIs } from './subtitle.ts';
 export const PLACE_FACTS = ['name', 'address', 'pin', 'categories', 'tags', 'hours', 'age', 'picture', 'description', 'website', 'booking', 'phone', 'awareness', 'setting', 'priceLevel'] as const;
 export const EVENT_FACTS = ['title', 'startsAt', 'endsAt', 'place', 'categories', 'price', 'age', 'ticketUrl', 'picture', 'description', 'program', 'awareness'] as const;
 export type PlaceFact = (typeof PLACE_FACTS)[number];
+/** Characters of a note at "Aufnehmen" (convex/placeNote.ts); here, so the app does not carry its prompt. */
+export const NOTE_MAX = 1000;
 export type EventFact = (typeof EVENT_FACTS)[number];
 
 /**
@@ -279,6 +281,19 @@ export function siteFill(p: PlaceRow, said: SiteSaid) {
     ...(said.awareness?.length && !p.origins?.awareness && !p.awareness?.length && !p.awarenessPending?.length && { awarenessPending: said.awareness }),
   };
 }
+
+type SpotRow = SpotSaid & { website?: string; phone?: string; priceLevel?: number };
+/**
+ * What a found place's website would fill in were it taken in now (convex/finds.ts `placeFromSpot`, then `applySite`):
+ * for the "Neuer Place" card, so it shows before the answer what the place gets by it.
+ */
+export function spotFill(spot: SpotRow, categories: string[], site: { facts?: SiteSaid; kind?: string }) {
+  const said = { address: spot.address ?? '', name: spot.name, lat: spot.lat, lng: spot.lng, categories, tags: [], ...ruleFor(spot.category), website: spot.website, phone: spot.phone, ...(spot.priceLevel && { priceLevel: spot.priceLevel }) };
+  const ruled = said.priceLevel === ruleFor(spot.category).priceLevel;
+  return siteFill({ ...said, origins: { categories: 'source', setting: 'default', priceLevel: ruled ? 'default' : 'source' } }, siteKinds(categories, site));
+}
+/** The website's facts; its main kind counts, without words behind it, only for a place that has no category. */
+export const siteKinds = (categories: string[], { facts = {}, kind }: { facts?: SiteSaid; kind?: string }): SiteSaid => ({ ...facts, categories: facts.categories ?? (kind && categories.length === 0 ? [kind] : undefined) });
 
 /**
  * A place's cells. `spot`: what OpenStreetMap said, for a place it brought (not one we had and it only matched): what

@@ -81,24 +81,17 @@ type ReasonProps = {
   onSubmit: (reason: string | undefined) => void;
 };
 
-/** Asks why (reject, hide): preset reasons as chips, or free text. The reason goes to the venue. Sheet content. */
-export function ReasonForm({ title, presets, action, hint = t('manage.admin.reasonHint'), start = '', onSubmit, onClose }: ReasonProps & { onClose?: () => void }) {
+/** Asks why (reject, hide): preset reasons as chips, or free text. The reason goes to the venue. Mount it while it is open, so every use starts empty. */
+export function ReasonSheet({ title, presets, action, hint = t('manage.admin.reasonHint'), start = '', onSubmit, onClose }: ReasonProps & { onClose: () => void }) {
   const [reason, setReason] = useState(start);
   return (
-    <Sheet title={title} onClose={onClose} actions={<Button label={action} onPress={() => onSubmit(reason.trim() || undefined)} />}>
-      <Section>
-        {presets.length > 0 ? <ChoiceChips options={presets.map((p) => ({ value: p, label: p }))} value={presets.includes(reason) ? [reason] : []} onChange={(picked) => setReason(picked.at(-1) ?? '')} /> : null}
-        <Field label={t('manage.admin.reasonLabel')} hint={hint} value={reason} onChangeText={setReason} multiline maxLength={300} />
-      </Section>
-    </Sheet>
-  );
-}
-
-/** `ReasonForm` in its own sheet. Mount it while it is open, so every use starts empty. */
-export function ReasonSheet({ onClose, ...form }: ReasonProps & { onClose: () => void }) {
-  return (
     <RouteSheet onClose={onClose}>
-      <ReasonForm {...form} />
+      <Sheet title={title} actions={<Button label={action} onPress={() => onSubmit(reason.trim() || undefined)} />}>
+        <Section>
+          {presets.length > 0 ? <ChoiceChips options={presets.map((p) => ({ value: p, label: p }))} value={presets.includes(reason) ? [reason] : []} onChange={(picked) => setReason(picked.at(-1) ?? '')} /> : null}
+          <Field label={t('manage.admin.reasonLabel')} hint={hint} value={reason} onChangeText={setReason} multiline maxLength={300} />
+        </Section>
+      </Sheet>
     </RouteSheet>
   );
 }

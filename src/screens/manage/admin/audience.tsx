@@ -36,7 +36,7 @@ import { errorCode, errorKey, errorText } from '@/utils/manage-error';
 
 import { SegmentedRow } from '../page';
 import { category } from './inbox/kit';
-import { AdminScreen, ListSkeleton, StaggerRow, useWide } from './panes';
+import { AdminScreen, ListSkeleton, StaggerRow, useDesk } from './panes';
 
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.audience.${key}`, options);
 const errorOf = (e: unknown) => p(`error.${errorKey(errorCode(e))}`, { defaultValue: errorText(e) });
@@ -258,7 +258,7 @@ function ChangeSheet({ change, learned, onPick, onClose }: { change: Change | nu
 
 /** /manage/admin/audience */
 export function AdminAudience() {
-  const wide = useWide();
+  const wide = useDesk();
   const { slug } = useCity();
   const { at, change, pick, people, learned } = useLists(slug);
   const look = useAction(api.audience.look);

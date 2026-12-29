@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { api } from '@convex/_generated/api';
 import { useCity } from '@/hooks/use-city';
 import { useMe } from '@/hooks/use-me';
-import { i18n } from '@/i18n';
+import { appLang } from '@/i18n';
 import { accountLanguage } from '@/utils/account-language';
 import { languagePicked, languageTold } from '@/utils/prefs';
 import { attestDevice } from '@/utils/attest';
@@ -35,7 +35,7 @@ export function DeviceSync() {
   // The region the app shows goes on the account too: the Wochenend-Drop's push is that region's.
   const update = useMutation(api.users.updateProfile);
   const { city } = useCity();
-  const shown = i18n.locale === 'en' ? 'en' : 'de';
+  const shown = appLang();
   const lang = me ? accountLanguage(me.lang, shown, languagePicked()) : undefined;
   const citySlug = me && city && me.cityId !== city._id ? city.slug : undefined;
   const same = me?.lang === shown;

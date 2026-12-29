@@ -10,7 +10,7 @@ import { linesOfPlace } from './ai';
 import { audit, gateManager } from './lib/access';
 import { text } from './lib/manage';
 import { PROFILE, RULE_MAX } from './lib/memory';
-import { linesOf, LINES_MIN, quietDay, QUIET_WEEKS, sentenceOf, weekly, wordOf, type Counted, type Kept, type Line } from './lib/profile';
+import { aboutOf, linesOf, LINES_MIN, quietDay, QUIET_WEEKS, sentenceOf, weekly, wordOf, type Counted, type Kept, type Line } from './lib/profile';
 import { activated, counted } from './lib/redeem';
 import { CITY_TZ, DAY, nightOf } from './lib/time';
 
@@ -22,12 +22,10 @@ export async function gatePlace(ctx: QueryCtx, placeId: string) {
   return { ...(await gateManager(ctx, place.organizerId)), place };
 }
 
-const keptOf = async (ctx: QueryCtx, placeId: Id<'places'>): Promise<(Kept & { _id: Id<'aiRules'> })[]> =>
+/** What is stored about a Place, for its lines, the tips and the texts. */
+export const keptLines = async (ctx: QueryCtx, placeId: Id<'places'>): Promise<(Kept & { _id: Id<'aiRules'> })[]> =>
   (await linesOfPlace(ctx, placeId)).flatMap((r) => (r.key ? [{ _id: r._id, key: r.key, text: r.text, own: !!r.by, deleted: !!r.deleted }] : []));
-/** What is stored about a Place, for the tips and the texts. */
-export const keptLines = keptOf;
 
-const kindOf = (key: string) => (/^(voice|address|size):/.exec(key)?.[1] ?? key);
 const COUNTS = 5000;
 
 /**
@@ -55,16 +53,13 @@ export async function countsOf(ctx: QueryCtx, place: Doc<'places'>, now: number)
   return { quiet: quietDay(rows, open, since, today), deals, groups: mine.filter(activated), always };
 }
 
-/** What code reads about a Place right now. */
-async function foundOf(ctx: QueryCtx, place: Doc<'places'>, now: number): Promise<Line[]> {
-  const [{ quiet }, events] = await Promise.all([
-    countsOf(ctx, place, now),
-    ctx.db
-      .query('events')
-      .withIndex('by_place_start', (q) => q.eq('placeId', place._id).gte('startsAt', now - 200 * DAY).lt('startsAt', now))
-      .order('desc')
-      .take(300),
-  ]);
+/** What code reads about a Place right now. `quiet`: from `countsOf`. */
+async function foundOf(ctx: QueryCtx, place: Doc<'places'>, now: number, quiet: ReturnType<typeof quietDay>): Promise<Line[]> {
+  const events = await ctx.db
+    .query('events')
+    .withIndex('by_place_start', (q) => q.eq('placeId', place._id).gte('startsAt', now - 200 * DAY).lt('startsAt', now))
+    .order('desc')
+    .take(300);
   const shown = events.filter((e) => e.status === 'published' && !e.review);
   return [...weekly(shown, now, CITY_TZ).slice(0, 2), ...(quiet ? [{ key: `quiet:${quiet.weekday}` }] : [])];
 }
@@ -74,15 +69,15 @@ export const lines = query({
   args: { placeId: v.string(), now: v.number() },
   handler: async (ctx, { placeId, now }) => {
     const { place } = await gatePlace(ctx, placeId);
-    const [found, kept, { quiet }] = [await foundOf(ctx, place, now), await keptOf(ctx, place._id), await countsOf(ctx, place, now)];
-    const all = linesOf(found, kept);
+    const [kept, { quiet }] = await Promise.all([keptLines(ctx, place._id), countsOf(ctx, place, now)]);
+    const all = linesOf(await foundOf(ctx, place, now, quiet), kept);
     return { bars: quiet?.bars ?? null, lines: all.length >= LINES_MIN || kept.some((k) => k.own || k.deleted) ? all : [] };
   },
 });
 
 /** Something learned: replaces what was learned about the same thing, never what its people wrote or threw out. */
 export async function learnLine(ctx: MutationCtx, placeId: Id<'places'>, key: string) {
-  const same = (await keptOf(ctx, placeId)).filter((k) => kindOf(k.key) === kindOf(key));
+  const same = (await keptLines(ctx, placeId)).filter((k) => aboutOf(k.key) === aboutOf(key));
   if (same.some((k) => k.own || k.deleted || k.key === key)) return;
   const row = { key, text: sentenceOf(key) };
   if (same[0]) await ctx.db.patch(same[0]._id, row);
@@ -126,7 +121,7 @@ export const save = mutation({
     const access = await gatePlace(ctx, placeId);
     const { user, place } = access;
     if (!/^(voice|address|short|week|quiet|word|size)(:.{1,80})?$/u.test(key)) throw new ConvexError('not found');
-    const old = (await keptOf(ctx, place._id)).find((k) => k.key === key);
+    const old = (await keptLines(ctx, place._id)).find((k) => k.key === key);
     const words = raw === null ? sentenceOf(key) : text(raw, 3, RULE_MAX - 40, 'bad line');
     const learned = !!sentenceOf(key); // code finds the others again by itself, so taking one back needs no row
     if (undo && !learned) {

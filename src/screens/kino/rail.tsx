@@ -13,11 +13,10 @@ import { useLargeText } from '@/components/card-frame';
 import { t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 
-import { FilmPoster, filmPath, QuietLine, kinotagText, useNextProgramme, type Film } from './parts';
+import { FilmPoster, filmPath, QuietLine, kinotagText, offsetOf, SOON, useNextProgramme, type Film } from './parts';
 
 /** Three posters: more is a list to weigh, three are a choice. */
 const SHOWN = 3;
-const SOON = 60; // minutes: "in 45 Min." reads as a real option, a clock time further out doesn't
 
 /** The poster card: poster, title, and when. A tap opens the film's page. Also the ended film page's "Stattdessen im Kino". */
 export function FilmCard({ film, line }: { film: Pick<Film, '_id' | 'title' | 'poster'>; line: string }) {
@@ -41,7 +40,7 @@ export function FilmCard({ film, line }: { film: Pick<Film, '_id' | 'title' | 'p
  * `range`: Entdecken's day; only "tonight" and "tomorrow" have one. Nothing for other ranges, while loading, or without films.
  */
 export function KinoRail({ range, play = true }: { range: string; /** False while the tab is in the background. */ play?: boolean }) {
-  const { data, now, offset } = useNextProgramme(range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : null);
+  const { data, now, offset } = useNextProgramme(offsetOf(range));
   if (offset === null || !data?.films.length) return null;
   const cheap = kinotagText(data.cinemas, offset, now);
   const lineOf = (film: Film, i: number) => {

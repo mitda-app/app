@@ -9,7 +9,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { Link } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
@@ -31,12 +31,12 @@ import { errorCode } from '@/utils/manage-error';
 import { Lost } from './lost';
 import { Band, CONTACT, onInk, SiteLink, SitePage } from './shell';
 import { Pill, pillWidth } from './venue-search';
-import { SERVER } from './ask';
-import { CARD, Field, GAP_ICONS, Line, Note, Plain, Step, Way } from './venue-start';
+import { SERVER, Trap } from './ask';
+import { CARD, Field, Gaps, Line, Note, Plain, Step, Way } from './venue-start';
 
-export type ClaimData = NonNullable<FunctionReturnType<typeof api.outreach.page>>;
+type ClaimData = NonNullable<FunctionReturnType<typeof api.outreach.page>>;
 /** The account was asked for: the lead's id (null: nothing was stored) and where the receipt went. */
-export type ClaimSent = { id: string | null; email: string };
+type ClaimSent = { id: string | null; email: string };
 type Answer = (a: { yes: boolean; name?: string; photographer?: string; reason?: string }) => Promise<unknown>;
 type Start = (email: string, trap: string) => Promise<string | null>;
 type IconName = Parameters<typeof Icon>[0]['name'];
@@ -96,7 +96,7 @@ export function Claim({ code }: { code: string }) {
  * The page for given data. `page`: undefined while it loads, null for a dead link. The callbacks throw what the
  * backend throws (`ConvexError` with its code); the view says it in the page's words. `sent`: opens on the ending.
  */
-export function ClaimView({ page, onAnswer, onStart, onMore, sent: sentAtFirst }: { page: ClaimData | null | undefined; onAnswer: Answer; onStart: Start; onMore: (a: { id: string; email: string; phone: string }) => Promise<unknown>; sent?: ClaimSent }) {
+function ClaimView({ page, onAnswer, onStart, onMore, sent: sentAtFirst }: { page: ClaimData | null | undefined; onAnswer: Answer; onStart: Start; onMore: (a: { id: string; email: string; phone: string }) => Promise<unknown>; sent?: ClaimSent }) {
   const [sent, setSent] = useState(sentAtFirst);
   const [again, setAgain] = useState(false); // "Doch freigeben": the question once more after a no
   if (page === null) return <Lost kind="missing" />;
@@ -256,12 +256,7 @@ function Listing({ page, gaps }: { page: ClaimData; gaps?: boolean }) {
       {missing.length ? (
         <View style={{ gap: space.sm, paddingHorizontal: space.sm }}>
           <Label>{k('gapsTitle')}</Label>
-          {missing.map((g) => (
-            <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Icon name={GAP_ICONS[g]} size="body" color={onPoster.secondaryLabel} />
-              <ThemedText style={[brandBody, { color: onPoster.label }]}>{k(`gaps.${g}`)}</ThemedText>
-            </View>
-          ))}
+          <Gaps gaps={missing} />
         </View>
       ) : null}
     </View>
@@ -357,8 +352,7 @@ function Access({ onStart, onSent }: { onStart: Start; onSent: (sent: ClaimSent)
         enterKeyHint="send"
       />
       <MailTypo typo={typo} color={onPoster.label as string} />
-      {/* Honeypot: off screen and out of the tab order, so only a bot fills it (convex/requests.ts). */}
-      <TextInput value={trap} onChangeText={setTrap} aria-hidden tabIndex={-1} autoComplete="off" {...({ name: 'website' } as object)} style={{ position: 'absolute', left: -10_000, width: 1, height: 1, opacity: 0 }} />
+      <Trap value={trap} onChange={setTrap} />
       <StatusLine text={error ?? (shown && bad ? k('errors.email') : undefined)} error />
     </>
   );

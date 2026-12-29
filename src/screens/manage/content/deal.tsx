@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { MAX_PER_GUEST, MAX_TIERS } from '@convex/lib/manage';
 import { Button } from '@/components/button';
 import { DealMark } from '@/components/deal-box';
 import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
@@ -23,6 +24,7 @@ import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatDate, weekdayName } from '@/utils/format';
 import { endOfDay, fromHHMM, isoWeekday, nightDay, startOfDay, toHHMM } from '@/utils/manage-dates';
+import { DEAL_PRESETS, type Alcohol, type DealPreset } from '@/utils/presets';
 
 import { useRowAction } from '../admin/actions';
 import { askBin, useBinned } from '../bin';
@@ -31,29 +33,15 @@ import { AddRow, InfoCard, Page, PageState } from '../page';
 import { TipRow, tipHref } from '../suggest/tip';
 import { guessAgeMin } from '@convex/lib/alcohol';
 import { tierProblems } from './program';
-import { Danger, outcomeOf, PickOne, PlaceChips, PublishLater, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
+import { Danger, outcomeOf, PickOne, PlaceChips, PublishLater, publishState, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Places } from './shared';
 
 type DealData = NonNullable<FunctionReturnType<typeof api.manage.deal>>;
-type Alcohol = 0 | 16 | 18;
 type Tier = { key: number; size: number; perk: string; perkFree: string; condition: string; price: number | undefined; regularPrice: number | undefined };
 type Rule = DealData['rules'][number];
 
-const MAX_TIERS = 6; // convex/lib/manage.ts checkDeal
 const SIZES = [2, 3, 4, 5, 6, 8, 10, 12];
 // 0 = no alcohol (sent as no ageMin), 16 = beer, wine, sparkling wine, 18 = spirits: docs/tech/AGE.md.
 const ALCOHOL = ([0, 16, 18] as const).map((value) => ({ value, label: t(`manage.content.alcohol.${value}`) }));
-// Starter templates: the texts live in i18n (`manage.content.preset.<key>`), one perk per group size.
-// `alcohol` unset = the venue answers the question (the keyword guess preselects). `free` = comes with an alcohol-free variant.
-const PRESETS: readonly { key: string; sizes: number[]; alcohol?: Alcohol; weekdays?: number[]; free?: boolean }[] = [
-  // First the two that fit any place, then the ones for bars.
-  { key: 'stairs', sizes: [4, 8] },
-  { key: 'entry', sizes: [4], alcohol: 0 },
-  { key: 'shots', sizes: [4], alcohol: 18, free: true },
-  { key: 'pitcher', sizes: [6], alcohol: 16, free: true },
-  { key: 'tuesday', sizes: [4], weekdays: [2] },
-  { key: 'snack', sizes: [5], alcohol: 0 },
-  { key: 'sekt', sizes: [8], alcohol: 16, free: true },
-];
 // Perks to tap instead of typing (a new deal only): the chip's text becomes the perk, and stays editable.
 const PERK_CHIPS = (['percent', 'twoForOne', 'entry', 'drink', 'shots', 'snack'] as const).map((key) => {
   const label = t(`manage.content.perkExample.${key}`);
@@ -63,7 +51,6 @@ const bySize = (a: Tier, b: Tier) => a.size - b.size;
 const RULES: Rule[] = ['perTable', 'notCombinable', 'reservation', 'dineIn'];
 const GUEST_PERIODS = (['day', 'week', 'month', 'ever'] as const).map((value) => ({ value, label: t(`manage.content.guestPeriod.${value}`) }));
 const CAP_PERIODS = (['day', 'week', 'month'] as const).map((value) => ({ value, label: t(`manage.content.capPeriod.${value}`) }));
-const MAX_PER_GUEST = 50; // convex/lib/manage.ts checkDeal
 
 /**
  * "Pause bis morgen", offered right after the pause switch (the deal is off already, in one tap): our confirm sheet asks
@@ -181,14 +168,14 @@ function CampaignDeal({ org, deal, onDeleting }: { org: string; deal: DealData; 
 }
 
 /** The templates as rows, each with its group size and what the group gets; the week's tip is the first for as long as it holds. */
-function QuickStart({ org, placeId, now, picked, onPick }: { org: string; placeId: string | undefined; now: number; picked: string | undefined; onPick: (key: string) => void }) {
+function QuickStart({ org, placeId, now, picked, onPick }: { org: string; placeId: string | undefined; now: number; picked: string | undefined; onPick: (preset: DealPreset) => void }) {
   const router = useRouter();
   const tip = useQuery(api.dealTip.current, placeId ? { placeId, now: queryClock(now) } : 'skip');
   return (
     <Section title={t('manage.content.presets')} footer={t('manage.content.presetsHint')}>
       {/* It opens this form anew, filled in: the same way the card on "Heute" goes. */}
       {tip ? <TipRow key="tip" tip={tip} onPress={() => router.replace(tipHref(org, tip))} /> : null}
-      {PRESETS.map((x) => (
+      {DEAL_PRESETS.map((x) => (
         <ListRow
           key={x.key}
           leading={<DealMark minGroupSize={x.sizes[0]} />}
@@ -196,7 +183,7 @@ function QuickStart({ org, placeId, now, picked, onPick }: { org: string; placeI
           subtitle={t(`manage.content.preset.${x.key}.perk1`)}
           accessory={null}
           trailing={picked === x.key ? <Icon name="checked" size="button" /> : undefined}
-          onPress={() => onPick(x.key)}
+          onPress={() => onPick(x)}
         />
       ))}
     </Section>
@@ -234,7 +221,7 @@ function DealForm({
   const existing = edit ? source : undefined;
 
   // A tip without a deal of their own to copy stands for a template.
-  const begun = tip && !source ? PRESETS.find((x) => x.key === tip.preset) : undefined;
+  const begun = tip && !source ? DEAL_PRESETS.find((x) => x.key === tip.preset) : undefined;
   const words = (field: string) => t(`manage.content.preset.${begun?.key}.${field}`);
   const [placeId, setPlaceId] = useState<string | undefined>(tip?.placeId ?? source?.placeId ?? (places.length === 1 ? places[0]._id : undefined));
   const [title, setTitle] = useState(tip ? t('manage.suggest.tip.name', { day: weekdayName(tip.weekday, 'long') }) : (source?.title ?? (tonight ? t('manage.content.tonightTitle') : '')));
@@ -265,7 +252,7 @@ function DealForm({
   const [more, setMore] = useState(!!source);
   const [preset, setPreset] = useState<string>();
   const [publishAt, setPublishAt] = useState(existing?.publishAt ?? undefined);
-  const waiting = !existing || existing.status === 'draft'; // not out yet: it can still wait for its moment
+  const { waiting, canDraft, rejected, submitLabel } = publishState(existing, publishAt);
   // Empty perks only turn red after the first try to save; a group size used twice shows at once.
   const [tried, setTried] = useState(false);
   const dirty = useDirty(JSON.stringify([placeId, title, description, weekdays, fromTime, toTime, fromDate, toDate, tiers, picked, titleFree, rules, finePrint, perGuest, cap, capPeriod, publishAt]));
@@ -277,7 +264,11 @@ function DealForm({
 
   const formTitle = t(existing ? 'manage.content.editDeal' : tonight ? 'manage.content.tonight' : 'manage.content.newDeal');
 
-  const alcohol = picked ?? guessAgeMin([title, description, ...tiers.map((x) => x.perk)].join(' '));
+  const sounds = guessAgeMin([title, description, ...tiers.map((x) => x.perk)].join(' '));
+  const alcohol = picked ?? sounds;
+  // The text says more than the answer ("1 Runde Shots", "Kein Alkohol"): said under the answer, and asked before saving.
+  const low = alcohol !== undefined && sounds !== undefined && alcohol < sounds;
+  const pause = places.find((x) => x._id === placeId)?.dealBlock;
   // The step that is open in the editor sheet.
   const [openTier, setOpenTier] = useState<number>();
   const editing = tiers.find((x) => x.key === openTier);
@@ -286,10 +277,8 @@ function DealForm({
   const sorted = [...tiers].sort(bySize);
   const inOrder = tiers.every((x, i) => x.key === sorted[i].key);
   const nextKey = Math.max(...tiers.map((x) => x.key)) + 1;
-  const applyPreset = (key: string | undefined) => {
-    const p = PRESETS.find((x) => x.key === key);
-    setPreset(key);
-    if (!p) return;
+  const applyPreset = (p: DealPreset) => {
+    setPreset(p.key);
     const text = (field: string) => t(`manage.content.preset.${p.key}.${field}`);
     setTitle(text('title'));
     setWeekdays(p.weekdays ?? []);
@@ -298,9 +287,6 @@ function DealForm({
     // New keys: the rows (and their MoneyFields) mount fresh.
     setTiers(p.sizes.map((size, i) => ({ key: nextKey + i, size, perk: text(`perk${i + 1}`), perkFree: p.free ? text('perkFree') : '', condition: '', price: undefined, regularPrice: undefined })));
   };
-  // A private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
-  const canDraft = !existing || (existing.status === 'draft' && !existing.review);
-  const rejected = existing?.review === 'rejected';
   const submit = (draft: boolean) => {
     if (!placeId) return fail(t('manage.error.noPlace'));
     if (!draft && publishAt !== undefined && toDate !== undefined && publishAt >= endOfDay(toDate)) return fail(t('manage.error.badPublishTime'));
@@ -312,7 +298,7 @@ function DealForm({
     // The variant only exists for an alcohol deal; it needs a title and at least one perk (a perk without a title would be dropped).
     const variant = alcohol ? titleFree.trim() : '';
     if (alcohol && !variant !== tiers.every((x) => !x.perkFree.trim())) return fail(t('manage.error.badAlcohol-free'));
-    const args = {
+    const fields = {
       organizerId: org,
       placeId,
       title,
@@ -341,8 +327,9 @@ function DealForm({
       draft: draft || undefined,
       publishAt: waiting && !draft ? publishAt : undefined,
     };
-    run(
+    const send = (ageSure?: true) => void run(
       async () => {
+        const args = { ...fields, ageSure };
         if (!existing) return createDeal(args);
         const saved = await updateDeal({ ...args, dealId: existing._id });
         // A deal an admin hid is paused + rejected: for a trusted venue saving alone doesn't resubmit it, switching it on does.
@@ -358,6 +345,14 @@ function DealForm({
       // Something of the venue's went out: the hand waves in the toast.
       { hand: true },
     );
+    if (!low) return send();
+    confirm({
+      title: t('manage.content.alcoholSure.title'),
+      body: t('manage.content.alcoholSure.body', { age: sounds, picked: t(`manage.content.alcohol.${alcohol}`) }),
+      action: t('manage.content.alcoholSure.yes'),
+      destructive: false,
+      onConfirm: () => send(true),
+    });
   };
   const remove = async () => {
     if (!existing) return;
@@ -373,7 +368,7 @@ function DealForm({
   return (
     <FormScreen
       title={formTitle}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft && publishAt !== undefined ? 'manage.content.later.submit' : canDraft ? 'manage.content.publish' : 'common.save')}
+      submitLabel={submitLabel}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
@@ -496,7 +491,7 @@ function DealForm({
         </RouteSheet>
       ) : null}
 
-      <Section title={t('manage.content.alcoholQuestion')} footer={t('manage.content.alcoholHint')}>
+      <Section title={t('manage.content.alcoholQuestion')} footer={low ? t('manage.content.alcoholLow', { age: sounds }) : t('manage.content.alcoholHint')}>
         <ChoiceChips single options={ALCOHOL} value={alcohol === undefined ? [] : [alcohol]} onChange={([next]) => setPicked(next)} />
       </Section>
       {alcohol ? (
@@ -556,7 +551,7 @@ function DealForm({
       {more ? (
         <Appear>
           <View style={{ gap: space.md }}>
-            <Section title={t('manage.content.howOften')} footer={t('manage.content.perGuestHint')}>
+            <Section title={t('manage.content.howOften')} footer={[t('manage.content.perGuestHint'), ...(pause?.days ? [t(`manage.content.perGuestPause.${pause.scope}`, { count: pause.days }), t('manage.content.perGuestPause.where')] : [])].join(' ')}>
               <ListRow
                 title={t('manage.content.perGuest')}
                 trailing={

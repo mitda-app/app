@@ -15,11 +15,11 @@ import { planCard, railCard, space, unfitOpacity } from '@/constants/theme';
 
 /**
  * The small poster of a `Rail` (`railCard` wide): picture, why, title, one line, and a deal as a plum hem at its foot.
- * The feed's picks and the plans' rails.
+ * The feed's picks and a cinema page's places around it.
  * iOS: the picture zooms into the detail page, long-press peeks it with its `actions` as a menu; Android opens them on a
  * long-press (`useCardMenu`). `dimmed`: outside the
  * viewer's age. `grow`: as tall as its neighbours, for a card wrapped in a `StaggerIn`.
- * @use The card of an event or place inside a `Rail`. Screens reach it through `PickCard` (feed) and `RailPoster` (plans), which fill it from their data.
+ * @use The card of an event or place inside a `Rail`. The feed reaches it through `PickCard`, which fills it from its data.
  * @not A card in a vertical list (`EventCard`, `PlaceCard`, `FeedRow`). A link to an article or post (`LinkCard`). A poster rebuilt from `Media` and `Touchable`: extend this instead.
  * @limit Only in a `Rail`: its width is `railCard`. No `SwipeAction` on it, the rail scrolls sideways.
  */

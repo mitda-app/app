@@ -6,7 +6,7 @@ const label = (k: AwarenessKey) => t(`awareness.signal.${k}.label`);
 const OPTIONS = AWARENESS.map((value) => ({ value, label: label(value) }));
 
 /**
- * The awareness ticks of the place form and the event form (fixed list, no free text). New ticks wait for an admin:
+ * The awareness ticks of a place and an event (fixed list, no free text). New ticks wait for an admin:
  * `pending` = what the server holds back right now, `note` = why the last claim was rejected (convex/lib/awareness.ts).
  */
 export function AwarenessSection({

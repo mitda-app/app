@@ -84,7 +84,7 @@ function Option({ icon, title, hint, picked, onPress }: { icon: 'person' | 'grou
 }
 
 /** The sheet without its query. */
-export function EnterView({
+function EnterView({
   g,
   step,
   setStep,

@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import type { Stage } from '@convex/lib/journey';
 import { HOUR } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
@@ -23,6 +22,7 @@ import { Message } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { StoryCard, type BlobName } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { useToast } from '@/components/toast';
 import { colors, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
@@ -32,7 +32,7 @@ import { queryClock } from '@/utils/clock';
 import { countText } from '@/utils/format';
 
 import { PlaceFacts } from '../../facts/place';
-import { Actions, Block, NotFound, PageSkeleton, Thumb } from '../../page';
+import { Actions, Block, NotFound, PageSkeleton } from '../../page';
 import { ThingHead } from '../../tile';
 import { SheetHost } from '../actions';
 import { dots, StateBadge, type PaneProps } from '../panes';
@@ -41,7 +41,7 @@ import { ThreadPeek } from '../thread';
 import { PlaceSheet } from './assign';
 import { Intern } from './intern';
 import { Program } from './program';
-import { nextStep, reachOf, stuckFor, type Step } from './status';
+import { nextStep, reachOf, type Step } from './status';
 import { stepDetail, stepWhat, useStepActions } from './step';
 import { Journey } from './tile';
 
@@ -52,12 +52,6 @@ const TABS = ['overview', 'program', 'talk', 'intern'] as const;
 type Tab = (typeof TABS)[number];
 // The venue home's friend per step (home.tsx StatusCard), so both sides of a venue wear the same card.
 const CREW: Record<Exclude<Step['kind'], 'none'>, readonly BlobName[]> = { place: ['neon'], publish: ['neon'], review: ['cheeky'], answer: ['smiling'], profile: ['calm'], post: ['cheering'] };
-
-/** The venue's status line for us: stage in words, since when it hangs, whose move it is. */
-export function statusLine(v: { stage: Stage; stuckDays: number; waitingOn: 'us' | 'venue' | null }) {
-  const stuck = stuckFor(v.stage, v.stuckDays);
-  return dots(t(`manage.venues.stage.${v.stage}`), stuck && t(`manage.venues.stuck.${stuck.key}`, { count: stuck.count }), v.waitingOn && t(`manage.venues.waitingOn.${v.waitingOn}`));
-}
 
 /** The rare things behind ···: the place's own page, the guest page, another place. */
 function Menu({ v, place, onAssign, onClose }: { v: Venue; place?: Place; onAssign: () => void; onClose: () => void }) {

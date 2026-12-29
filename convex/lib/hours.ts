@@ -2,7 +2,7 @@
 // shortcut: arithmetic on wall-clock minutes, so a span that crosses a DST switch is off by one hour on two nights a
 // year; go through fromWallClock (lib/time.ts) if that ever matters.
 import { holidayOn } from './holidays.ts';
-import { hhmm } from './time.ts';
+import { hhmm, NIGHT_CUT_H } from './time.ts';
 
 /** Minutes of the day (0–1439). `to <= from` = ends the next day; 0–0 = all day. */
 export type Range = { from: number; to: number };
@@ -35,7 +35,7 @@ export function spans(hours: Hours, w: Clock, days = DAYS): Span[] {
   const out: Span[] = [];
   for (let k = -1; k < days; k++) {
     // The date only when there are exceptions to look it up in: this runs per place on every feed read.
-    const date = hours.exceptions?.length ? new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10) : '';
+    const date = hours.exceptions?.length ? isoDate(w, k) : '';
     const ranges = (date && hours.exceptions!.find((e) => e.date === date)?.ranges) || hours.week[(w.weekday + 6 + k) % 7] || [];
     for (const r of [...ranges].sort((a, b) => a.from - b.from)) {
       const from = k * DAY + r.from;
@@ -118,19 +118,25 @@ const HOUR = 60;
 const AFTERNOON = 14 * HOUR; // from here on people look for the evening
 const EVENING = 18 * HOUR; // closed by then = no Place for tonight
 
-/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 1.5 open but closing within the hour or, in the afternoon, before the evening, 2 hours unknown today (or a holiday nobody confirmed), 3 closed today. */
-export function openRank(hours: Hours | null | undefined, w: Clock) {
+/** Late evening and night: who looks now wants somewhere to go before the morning. */
+export const isLate = (w: Clock) => w.h >= 21 || w.h < NIGHT_CUT_H;
+
+/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 1.5 open but closing within the hour or, in the afternoon, before the evening, 2 hours unknown today (or a holiday nobody confirmed), 3 closed today (at night: until the morning). 4: a park at night (`outdoor`, and no closing time we know of). */
+export function openRank(hours: Hours | null | undefined, w: Clock, outdoor = false) {
+  if (outdoor && isLate(w) && (!hours || isAlways(hours.week))) return 4;
   if (!hours || unconfirmed(hours, w)) return 2;
   const now = minuteOf(w);
+  // After midnight "later today" ends with the night: a snack bar that opens at 10 is no tip at half past twelve.
+  const today = w.h < NIGHT_CUT_H ? NIGHT_CUT_H * HOUR : DAY;
   const near = spans(hours, w, 2); // tomorrow too: a night runs past midnight, and some never close
   const current = near.find(([a, b]) => a <= now && now < b);
   if (current) {
     const useful = Math.max(now + HOUR, now >= AFTERNOON ? EVENING : 0);
     if (current[1] > useful) return 0;
-    return near.some(([a]) => a > now && a < DAY) ? 1 : 1.5; // a kitchen that opens again tonight
+    return near.some(([a]) => a > now && a < today) ? 1 : 1.5; // a kitchen that opens again tonight
   }
   const state = hoursState(hours, w);
-  if (!state.open && state.next?.day === 0) return 1;
+  if (!state.open && state.next?.day === 0 && state.next.at < today) return 1;
   // A date of its own is an answer, as in the card's wording (src/components/hours.tsx).
   return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === isoDate(w)) ? 2 : 3;
 }
@@ -145,15 +151,16 @@ export const formatRanges = (ranges: Range[]) => ranges.map((r) => `${clock(r.fr
  */
 export function withDate(hours: Hours | undefined, date: string, ranges: Range[] | null): Hours | undefined {
   const rest = (hours?.exceptions ?? []).filter((e) => e.date !== date);
-  const exceptions = (ranges ? [...rest, { date, ranges }] : rest).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-MAX_DATES);
+  const exceptions = (ranges ? [...rest, { date, ranges }] : rest).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-MAX_EXCEPTIONS);
   const { exceptions: _, ...week } = hours ?? { week: Array.from({ length: 7 }, (): Range[] => []), unset: [0, 1, 2, 3, 4, 5, 6] };
   if (!exceptions.length && week.unset?.length === 7 && !week.eventsOnly) return undefined; // nothing is known any more
   return { ...week, ...(exceptions.length > 0 && { exceptions }) };
 }
 
-const MAX_DATES = 60;
+export const MAX_RANGES = 4; // a day
+export const MAX_EXCEPTIONS = 60;
 const validRanges = (ranges: Range[]) =>
-  ranges.length <= 4 && ranges.every((r) => [r.from, r.to].every((n) => Number.isInteger(n) && n >= 0 && n < DAY));
+  ranges.length <= MAX_RANGES && ranges.every((r) => [r.from, r.to].every((n) => Number.isInteger(n) && n >= 0 && n < DAY));
 
 /** What a mutation accepts: 7 days, at most 4 ranges a day, unanswered days without times (all seven for `eventsOnly`), at most 60 dated exceptions. */
 export const validHours = (hours: Hours) =>
@@ -162,5 +169,5 @@ export const validHours = (hours: Hours) =>
   (hours.unset ?? []).length <= 7 &&
   (hours.unset ?? []).every((d) => Number.isInteger(d) && d >= 0 && d < 7 && hours.week[d].length === 0) &&
   (!hours.eventsOnly || new Set(hours.unset).size === 7) &&
-  (hours.exceptions ?? []).length <= MAX_DATES &&
+  (hours.exceptions ?? []).length <= MAX_EXCEPTIONS &&
   (hours.exceptions ?? []).every((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validRanges(e.ranges));

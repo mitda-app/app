@@ -63,25 +63,6 @@ export const de = {
   // The stickers that filter the rail (src/screens/site/picks.tsx).
   picks: { title: 'Worauf hast du Lust?', all: 'Alles' },
   how: {
-    // What the phone shows while the steps go by (src/screens/site/screens.tsx). Names and the connection are examples.
-    mock: {
-      example: 'Beispiel',
-      chatMe: 'Wohin am Freitag? Stimmt ab:',
-      voteTitle: 'Freitag. Wer ist mitda?',
-      voteBody: 'Lena hat %{count} Pläne vorgeschlagen.',
-      voteCta: 'Abstimmen',
-      // The planner is Lena (the vote card says so), so the two who answer are others. Jule picks the second option:
-      // that one is the plan on the next screen.
-      max: 'Max',
-      chatMax: 'Bin dabei.',
-      jule: 'Jule',
-      chatJule: 'Die Zwei. Ganz klar.',
-      fixed: 'Steht.',
-      deal: 'Ab 4 Leuten: was aufs Haus',
-      home: 'Letzte Bahn heim',
-      homeTime: '00:42',
-      homeFrom: 'ab Zentralhaltestelle',
-    },
     title: 'So geht’s.',
     find: 'Such dir was raus.',
     findBody: 'Konzert, Quiz, Flohmarkt, Café: alles, was heute und am Wochenende geht, an einem Ort.',
@@ -645,22 +626,6 @@ export const en: typeof de = {
   },
   picks: { title: 'What are you up for?', all: 'Everything' },
   how: {
-    mock: {
-      example: 'Example',
-      chatMe: 'Where to on Friday? Vote:',
-      voteTitle: 'Friday. Who’s mitda?',
-      voteBody: 'Lena suggested %{count} plans.',
-      voteCta: 'Vote',
-      max: 'Max',
-      chatMax: 'I’m in.',
-      jule: 'Jule',
-      chatJule: 'Number two. Obviously.',
-      fixed: 'It’s on.',
-      deal: 'From 4 people: something on the house',
-      home: 'Last train home',
-      homeTime: '00:42',
-      homeFrom: 'from Zentralhaltestelle',
-    },
     title: 'How it works.',
     find: 'Pick something.',
     findBody: 'Gig, quiz, flea market, café: everything that’s on tonight and at the weekend, in one place.',

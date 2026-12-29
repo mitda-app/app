@@ -20,7 +20,7 @@ export type Moment = keyof typeof POINTS;
 
 export type ReviewState = { days?: string[]; score?: number; bad?: number; asked?: number; version?: string };
 
-export const ENOUGH = 5;
+const ENOUGH = 5;
 const LOWEST = -5; // one bad night shouldn't outweigh months of good ones
 const COOLDOWN = 120 * DAY;
 const REST = 3 * DAY;

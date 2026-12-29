@@ -17,7 +17,7 @@ import { t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 import { errorText } from '@/utils/manage-error';
 
-import { spanRows, summary } from './hours';
+import { rangesText, spanRows } from './hours';
 import { ThumbIcon } from './page';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
@@ -42,7 +42,7 @@ export function TonightHours({ org, places, events, deals }: { org: string; plac
               key={p._id}
               leading={<ThumbIcon icon="time" family="orange" />}
               meta={places.length > 1 ? p.name : undefined}
-              title={!now ? (eventsOnly ? t('hours.eventsOnly') : h('unknown')) : now.length ? h('open', { times: summary(now) }) : h('closed')}
+              title={!now ? (eventsOnly ? t('hours.eventsOnly') : h('unknown')) : now.length ? h('open', { times: rangesText(now) }) : h('closed')}
               subtitle={h(own ? 'own' : 'hint')}
               onPress={() => setOpen(p._id)}
             />
@@ -71,13 +71,13 @@ function TonightSheet({ org, place, events, deals, onClose }: { org: string; pla
 
   const save = async () => {
     const next = mode === 'usual' ? null : mode === 'closed' ? [] : ranges;
-    let before: Range[] | null = null;
+    const got: { before: Range[] | null } = { before: null }; // not a `let`: the React Compiler skips a component that destructures into one
     const ok = await run(async () => {
-      ({ before } = await setToday({ organizerId: org, placeId: place._id, ranges: next, cancel, pause, reason: cancel.length ? reason : undefined }));
+      got.before = (await setToday({ organizerId: org, placeId: place._id, ranges: next, cancel, pause, reason: cancel.length ? reason : undefined })).before;
     });
     if (!ok) return;
     onClose();
-    const undo = () => void setToday({ organizerId: org, placeId: place._id, ranges: before }).catch((e) => toast.show(errorText(e)));
+    const undo = () => void setToday({ organizerId: org, placeId: place._id, ranges: got.before }).catch((e) => toast.show(errorText(e)));
     // A cancelled event is told to people: that is taken back on the event, not by a toast.
     toast.show(h(next === null ? 'doneUsual' : next.length ? 'doneOpen' : 'doneClosed'), cancel.length || pause.length ? undefined : { undo });
   };
@@ -92,7 +92,7 @@ function TonightSheet({ org, place, events, deals, onClose }: { org: string; pla
         <Section>
           <ChoiceChips
             single
-            options={(['usual', 'closed', 'other'] as const).map((value) => ({ value, label: value === 'usual' && usual ? h('usualTimes', { times: summary(usual) }) : h(value) }))}
+            options={(['usual', 'closed', 'other'] as const).map((value) => ({ value, label: value === 'usual' && usual ? h('usualTimes', { times: rangesText(usual) }) : h(value) }))}
             value={[mode]}
             onChange={([next]) => setMode(next)}
           />

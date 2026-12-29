@@ -1,6 +1,6 @@
 // The list editor's rules that need no screen (guides.tsx). Pure, tested.
+import { DAY } from '../../../../convex/lib/time.ts';
 
-const DAY = 24 * 60 * 60 * 1000;
 /** A published list nobody checked for this long says so in the admin's list: about three months. */
 export const STALE_AFTER = 90 * DAY;
 

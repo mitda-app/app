@@ -89,7 +89,7 @@ export function EveningPage({ token }: { token: string }) {
   const remove = useMutation(api.evenings.remove);
   const { run, busy, error, setError } = useRun();
   // The owner's picks show at once; the query's saved mode follows.
-  const [modes, setModes] = useState<Record<number, Mode>>({});
+  const [modes, setModes] = useState<Record<number, Mode | undefined>>({});
   const [kept, setKept] = useState(true);
   const [leaving, setLeaving] = useState(false);
 
@@ -126,8 +126,11 @@ export function EveningPage({ token }: { token: string }) {
           t('eveningPage.day', { day: nightWeekday(first), time: formatTime(first) });
 
   const pickMode = (i: number, mode: Mode) => {
-    setModes({ ...modes, [i]: mode });
+    const before = modes[i];
+    setModes((m) => ({ ...m, [i]: mode }));
     setMode({ token, index: i, mode, guestToken: device }).catch((e) => {
+      // Not saved: nobody else sees it, so it goes back (unless it was picked again meanwhile).
+      setModes((m) => (m[i] === mode ? { ...m, [i]: before } : m));
       haptic.error();
       setError(errorText(e));
     });

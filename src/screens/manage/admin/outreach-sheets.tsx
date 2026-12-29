@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { Field, ListRow, Section } from '@/components/form';
+import { Field, ListRow, Section, ThumbIcon } from '@/components/form';
 import { Appear, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { RouteSheet } from '@/components/route-sheet';
@@ -21,7 +21,6 @@ import { publicUrl } from '@/utils/share';
 import { LookSwitch, MailBody, MailPreview } from './mail-editor';
 import { claimPath, shownLink, Steps } from './outreach-kit';
 import { noteOk, signerOk, textKey, WAYS, type OutreachPlace, type Way } from './outreach-model';
-import { ThumbIcon } from './panes';
 
 const o = (key: string, options?: Record<string, unknown>) => t(`manage.outreach.${key}`, options);
 const WAY_ICON = { visit: 'walk', post: 'print', reply: 'replies', mail: 'mail' } as const;
@@ -30,7 +29,7 @@ const WAY_ICON = { visit: 'walk', post: 'print', reply: 'replies', mail: 'mail' 
 export type OutreachMail = { email: string; subject: string; body: string; plain: boolean };
 
 /** What we say or write to this Place on this way, by where it stands. `me`: the admin's first name. A mail carries the whole address, so it is a link there. */
-export function outreachText(place: OutreachPlace, way: Way, code: string, me: string) {
+function outreachText(place: OutreachPlace, way: Way, code: string, me: string) {
   const next = place.nextEvent;
   return o(`text.${textKey(place.stage, way, !!next)}`, { me, place: place.name, event: next?.title, day: next ? formatDayLong(next.startsAt) : undefined, link: way === 'mail' ? publicUrl(claimPath(code)) : shownLink(code) });
 }

@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
+import { ThumbIcon } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { useNow } from '@/hooks/use-now';
@@ -17,7 +18,7 @@ import { NotFound } from '../page';
 import { useRowAction } from './actions';
 import { Cells } from './inbox/kit';
 import { ItemList } from './list';
-import { AdminScreen, Dock, ListSkeleton, PaneHead, ThumbIcon, useSelection } from './panes';
+import { AdminScreen, Dock, ListSkeleton, PaneHead, useSelection } from './panes';
 
 const path = (id: string) => `/manage/admin/bin?id=${id}`;
 const iconOf = (kind: string) => BIN_ICON[kind] ?? 'trash';

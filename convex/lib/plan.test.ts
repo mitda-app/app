@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newPlanCode, newShareToken, nextUp, CODE_ALPHABET, isPlanCode, optionIds, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally, tied } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newPlanCode, newShareToken, nextUp, isPlanCode, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally, tied } from './plan.ts';
+import { CODE_ALPHABET } from './token.ts';
 
 test('plan codes: 8 of the 31 characters, no look-alikes, never a share token', () => {
   assert.equal(CODE_ALPHABET.length, 31);
@@ -119,9 +120,7 @@ test('"can not come" is an answer, not a vote for an option', () => {
 });
 
 // --- Places in a plan ---
-test('options are events then places; a plan from before places has only events', () => {
-  assert.deepEqual(optionIds({ eventIds: ['e1'], placeIds: ['p1', 'p2'] }), ['e1', 'p1', 'p2']);
-  assert.deepEqual(optionIds({ eventIds: ['e1', 'e2'] }), ['e1', 'e2']);
+test('optionOf: the event or the place a vote is for, nothing for "can\'t come"', () => {
   assert.equal(optionOf({ eventId: 'e1' }), 'e1');
   assert.equal(optionOf({ placeId: 'p1' }), 'p1');
   assert.equal(optionOf({}), undefined);

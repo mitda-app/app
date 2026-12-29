@@ -19,31 +19,34 @@ import { useToast } from '@/components/toast';
 import { categoryColors, radius, space, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
 import { weekdayName } from '@/utils/format';
+import { DEAL_PRESETS } from '@/utils/presets';
 
 import { Actions } from '../page';
 import { useSuggestRun } from './run';
 import { WeekBars } from './week';
 import { onDays } from './words';
 
-export type Tip = NonNullable<FunctionReturnType<typeof api.dealTip.current>>;
+type Tip = NonNullable<FunctionReturnType<typeof api.dealTip.current>>;
 
 const p = (key: string, options?: Record<string, unknown>) => t<string>(`manage.suggest.tip.${key}`, options);
 
-// The first step of a template (content/deal.tsx PRESETS): its group size, for a tip that is one.
-const SIZE: Record<string, number> = { stairs: 4, entry: 4, shots: 4, snack: 5 };
-
 /** The deal the tip stands for, in the words the form will open with. */
-export const tipDeal = (tip: Tip) => ({
+const tipDeal = (tip: Tip) => ({
   title: p('name', { day: weekdayName(tip.weekday, 'long') }),
   perk: tip.from?.perk ?? t<string>(`manage.content.preset.${tip.deal}.perk1`),
-  size: tip.size ?? SIZE[tip.deal] ?? 4,
+  size: tip.size ?? DEAL_PRESETS.find((x) => x.key === tip.deal)?.sizes[0] ?? 4,
 });
 
 /** The deal form, filled in: the Place's own deal or a template, on the tip's day. */
 export const tipHref = (org: string, tip: Tip) =>
   `/manage/${org}/deal/new?${new URLSearchParams({
     ...(tip.from ? { from: tip.deal } : { preset: tip.deal }),
-    ...{ tip: tip.deal, place: tip.placeId, day: String(tip.weekday), start: tip.start, end: tip.end, size: String(tipDeal(tip).size) },
+    tip: tip.deal,
+    place: tip.placeId,
+    day: String(tip.weekday),
+    start: tip.start,
+    end: tip.end,
+    size: String(tipDeal(tip).size),
   })}` as Href;
 
 const whyOf = (tip: Tip) => {

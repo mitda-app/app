@@ -1,9 +1,7 @@
 // The announcement builder's draft (announcements.tsx): what a new one starts from, time as choices instead of dates,
 // and the fields a save sends. Pure (docs/tech/ANNOUNCEMENTS.md "Builder").
 import type { Art, Audience, COUNT_STYLES, Texts } from '@convex/lib/announce';
-// Not from convex/lib/time: this file runs under node's test runner, which knows no path alias for values.
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+import { DAY, HOUR } from '../../../../convex/lib/time.ts';
 
 type Style = (typeof COUNT_STYLES)[number];
 export type StartMode = 'now' | 'tonight' | 'tomorrow' | 'date';
@@ -36,7 +34,7 @@ export const TEMPLATES = [
   { key: 'notice', art: 'stop', audience: 'guests', counts: false, closable: false, versioned: false },
   { key: 'venues', art: 'shop', audience: 'venues', counts: false, closable: true, versioned: false },
 ] as const satisfies readonly { key: string; art: Art; audience: Audience; counts: boolean; closable: boolean; versioned: boolean }[];
-export type Template = (typeof TEMPLATES)[number];
+type Template = (typeof TEMPLATES)[number];
 
 /** The pages a button can lead to, per audience. `~` stands for the venue (lib/announce.ts `VENUE_ROOT`). */
 export const PAGES = {
@@ -131,7 +129,8 @@ export function copyOf(a: Stored, now: number): Draft {
   return { ...d, to: d.to + shift, start: { mode: 'now', at: now }, end: { ...d.end, at: d.end.at + shift }, push: false };
 }
 
-const clean = (s: string) => s.trim() || undefined;
+/** A field as it is stored: trimmed, nothing when empty. */
+export const clean = (s: string) => s.trim() || undefined;
 const texts = (w: Words): Texts => ({ title: w.title, body: clean(w.body), button: clean(w.button), url: clean(w.url) });
 
 /** What `save` gets (without id, region and status). The closing texts count once they have a title. */

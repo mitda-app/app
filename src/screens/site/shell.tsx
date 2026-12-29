@@ -44,7 +44,7 @@ import { launched } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
 import { Curtain } from './curtain';
-import { Css, m, SiteMotion } from './motion';
+import { calm, Css, m, SiteMotion } from './motion';
 import { NavMenus } from './nav';
 
 const web = process.env.EXPO_OS === 'web';
@@ -132,7 +132,7 @@ export function Band({ tone = 'canvas', ground, size = 'normal', nav, grow, ink,
  * A page: the bands, then the footer. The native bar (back button) is the root layout's; the web has `SiteNav`.
  * `overlay`: what floats over the page, outside its scroller (the start page's sticky action). `top`: the first band's
  * tone, which runs on up under the native bar and into the pull-down. The content fills at least the screen, so a short
- * page's last band can `grow` and the footer sits at the bottom. `curtain`: on /hello, /about and /for-places (owner, 2026-12-15).
+ * page's last band can `grow` and the footer sits at the bottom. `curtain`: on the brand's pages (curtain.tsx).
  */
 export function SitePage({ children, overlay, top = 'poster', curtain, foot }: { children: ReactNode; overlay?: ReactNode; top?: Tone; /** The foot goes on in the last section's colour. */ foot?: Foot; /** The brand's pages open behind the curtain (`Curtain`): the splash, or the swap from another of them. */ curtain?: boolean }) {
   return (
@@ -185,7 +185,7 @@ function Home() {
 }
 
 /** The colour a page's foot stands on: `ink`, or `paper` with the page's own `ground`. */
-export type Foot = { tone: 'ink' | 'paper'; ground?: ColorValue };
+type Foot = { tone: 'ink' | 'paper'; ground?: ColorValue };
 
 /** The foot's hairlines in its band's colour: over it and above the fine print. */
 const Rule = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: useOn().line }} />;
@@ -565,7 +565,7 @@ export function Cta({ label, onPress, children, center, enter }: { label: string
  * on a desktop it leans a little toward the pointer. Decoration (the headline beside it says it), so it may follow the
  * pointer; the lean is a CSS transition the script only retargets. Reduce Motion: it stands still.
  */
-export function Hand() {
+function Hand() {
   const [waves, setWaves] = useState(web ? 0 : 1);
   const lean = useRef<ComponentRef<typeof View>>(null);
   const wave = () => setWaves((n) => n + 1);
@@ -582,7 +582,7 @@ export function Hand() {
       { threshold: 0.6 },
     );
     io.observe(el);
-    if (!matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return () => io.disconnect();
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches || calm()) return () => io.disconnect();
     const { lean: deg, shift, reach } = siteShell.hand;
     const pull = (d: number) => Math.max(-1, Math.min(1, d / reach));
     const move = (e: PointerEvent) => {

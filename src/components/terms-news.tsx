@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { brandSurface, categoryColors, colors, iconSize, lightColors, onSoft, radius, space, touchTarget } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { appLang, t } from '@/i18n';
 import { formatDayLong } from '@/utils/format';
 
 /**
@@ -81,7 +81,7 @@ const DOT = space.md;
  * @limit `without` says the consequence in full, in the label colour: never shortened, never moved to the small print.
  */
 export function TermsDates({ from, last, agree, without }: { from: number; last?: boolean; agree: string; without: string }) {
-  const lang = i18n.locale === 'en' ? 'en' : 'de';
+  const lang = appLang();
   // `from` is a midnight: half a day before it is the last day to agree.
   const eve = from - DAY / 2;
   const steps = [

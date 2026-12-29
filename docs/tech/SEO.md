@@ -38,7 +38,7 @@ One `h1` per page, from the page's own content (`noBarTitle` keeps the stack's b
 - **One page per question, never one per phrase.** Several pages with the same list are doorway pages to Google. The other phrases stand in the page's title and description (`hub.meta`).
 - **`core.ts` decides everything** (pure, tested): what is on, what stands in, which picture, whether the page is indexed. `load.ts` asks the feed's public queries once per region and 2 minutes; `index.web.tsx` draws it. No query of its own, so it needs no backend deploy. The loader's answer is the page, there is no live query; only the clock runs on in the browser.
 - **The hero's picture is the data**: a poster per evening, film posters, a lit window per open Place, a quiet town's line to the next evening.
-- **Never empty.** Below `FEW` events a page adds, in this order: what comes next (six weeks), what is on around a town (or of other kinds, on a page about one kind), the cinema, runs of weeks, open Places, and "Fehlt hier was?" with the way to list an event or a Place. The sentence under the headline says honestly that it is quiet and names the best way on. Without events the picture falls back from film posters to lit windows.
+- **Never empty.** Below `FEW` events a page adds, in this order: what comes next (six weeks), what is on around a town (or of other kinds, on a page about one kind), the cinema, runs of weeks, open Places, and "Fehlt hier was?" with the way to list an event or a Place. The sentence under the headline says honestly that it is quiet and names the best way on; when we know of nothing at all it says so of us ("Bei uns steht gerade nichts."), never of the city. Without events the picture falls back from film posters to lit windows.
 - **In and out of the index by itself** (`worth`): a topic needs an event of its own (today, weekend, cinema: or a film), `open-late` and a region or town three Places. Else the page works, is `noindex`, and neither the links nor the sitemap name it.
 - **The backend is silent**: status 500, never "nothing is on". A search engine comes back after an error and forgets an empty page.
 - **Kino**: a shelf of six films on the region's, today's and the weekend's page; `/in/<region>/cinema` has the day's programme with every time. After the last showing it is tomorrow's.
@@ -62,6 +62,7 @@ One `h1` per page, from the page's own content (`noBarTitle` keeps the stack's b
 ## Shortcuts and open points
 
 - **WebP pictures get no photo on the card** (satori draws JPEG and PNG). Convert on copy in `convex/mirror.ts` if many are WebP.
+- **The backend silent or slow (4 s):** `/sitemap.xml` answers 503, never a sitemap without the events and places.
 - **One sitemap file, at most 5000 events and 5000 places.** Split into a sitemap index when that gets close.
 - **At launch**: register `mitda.de` in Google Search Console and Bing Webmaster Tools (DNS verification) and submit `/sitemap.xml`. Check one event in Google's Rich Results Test.
 - Off-site: store listings (keywords, screenshots), local directories and backlinks from Chemnitz culture sites and partner venues. Not built here.

@@ -42,17 +42,21 @@ export type Props = {
 };
 export type KindProps<K extends Entry['kind']> = Omit<Props, 'entry'> & { entry: EntryOf<K>; locked: boolean };
 
-/** What a live tile tells its decisions (`EventTile`, `PlaceTile`): an editor holds unsaved changes; the labels of missing facts. */
-export type TileState = { dirty: boolean; missing: string[] };
-/** A tile without editors: nothing unsaved, nothing to name. */
-export const STILL: TileState = { dirty: false, missing: [] };
+/** What a live tile tells its decisions (`EventTile`, `PlaceTile`): the labels of its missing facts. */
+export type TileState = { missing: string[] };
+/** A tile without facts: nothing to name. */
+export const STILL: TileState = { missing: [] };
 
-export const grow = { flexGrow: 1 } as const;
 export const stack = { gap: space.md } as const;
 export const category = (c: string) => t(`category.${c}`, { defaultValue: c });
 export const web = (url: string) => () => openLink({ url, platform: 'web' });
 export const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
-export const saved = () => t('manage.admin.saved');
+/** One quiet line of a card. */
+export const quiet = (text: string) => (
+  <ThemedText variant="subhead" tone="secondaryLabel">
+    {text}
+  </ThemedText>
+);
 
 /** The tile's keys, current on every render; gone when the tile closes or is locked. */
 export function useKeys(onKeys: Props['onKeys'], keys: CardKeys | null) {
@@ -72,6 +76,7 @@ export function KeyLine({ wide, keys }: { wide: boolean; keys: [keyof CardKeys, 
 }
 
 export type Cell = { label: string; value: Line; state?: FactState; origin?: string; wide?: boolean; lines?: number; onPress?: () => void };
+const fact = (c: Cell) => <Fact key={c.label} {...c} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} />;
 
 /**
  * Facts that only say what is there. An empty one is never left out: a cell marked missing, in the admin's panel all of
@@ -86,11 +91,7 @@ export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] })
     return (
       <View style={{ gap: space.sm }}>
         {there.length > 0 ? (
-          <Facts>
-            {there.map((c) => (
-              <Fact key={c.label} {...c} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} />
-            ))}
-          </Facts>
+          <Facts>{there.map(fact)}</Facts>
         ) : null}
         {none.length > 0 ? (
           <ThemedText variant="caption" tone="secondaryLabel">
@@ -100,14 +101,7 @@ export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] })
       </View>
     );
   }
-  return (
-    <Facts>
-      {all
-        .map((c) => (
-          <Fact key={c.label} label={c.label} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} origin={c.origin} wide={c.wide} lines={c.lines} onPress={c.onPress} />
-        ))}
-    </Facts>
-  );
+  return <Facts>{all.map(fact)}</Facts>;
 }
 
 const box: ViewStyle = { flex: 1, gap: space.xxs, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous' };
@@ -159,10 +153,9 @@ export function Quote({ text, by }: { text: string; by?: string }) {
 type Choice = { label: string; run: () => void };
 
 /**
- * The decisions of a tile, in the pinned bar of its page or pane (`Dock`). While an editor holds unsaved changes (`state.dirty`) they wait: a decision
- * is about what you see. `gaps`: while facts are missing the main one is no blue button but "Trotzdem …" (owner,
- * 2026-12-25); what is missing stands over it, and it can be taken back, so nothing asks again. `mainKey` 'seen': the
- * look lane's "Gesehen" (A and S). `no.key` false: only by hand. `lead`: what the KI advises instead of `main` is the
+ * The decisions of a tile, in the pinned bar of its page or pane (`Dock`). `gaps`: while facts are missing the main
+ * one is no blue button but "Trotzdem …" (owner, 2026-12-25); what is missing stands over it, and it
+ * can be taken back, so nothing asks again. `mainKey` 'seen': the look lane's "Gesehen" (A and S). `no.key` false: only by hand. `lead`: what the KI advises instead of `main` is the
  * filled button, so nobody releases a flagged thing on autopilot (docs/design/mockups/ai-admin.html §2); keys stay.
  */
 export function Decide({
@@ -191,17 +184,17 @@ export function Decide({
   const go = main.run;
   const lacks = !!gaps && state.missing.length > 0;
   const byKey = no && no.key !== false ? no : undefined;
-  useKeys(onKeys, locked || state.dirty ? null : { approve: go, ...(mainKey === 'seen' && { seen: go }), ...(edit && { edit: edit.run }), ...(byKey && { return: byKey.run }) });
+  useKeys(onKeys, locked ? null : { approve: go, ...(mainKey === 'seen' && { seen: go }), ...(edit && { edit: edit.run }), ...(byKey && { return: byKey.run }) });
   if (locked) return null;
   const first =
-    lead === 'edit' && edit ? <Button icon="edit" label={edit.label} onPress={edit.run} /> : lead === 'no' && no ? <Button label={no.label} disabled={state.dirty} onPress={no.run} /> : undefined;
+    lead === 'edit' && edit ? <Button icon="edit" label={edit.label} onPress={edit.run} /> : lead === 'no' && no ? <Button label={no.label} onPress={no.run} /> : undefined;
   return (
     <>
       {/* Pinned under the tile's column: the decision never scrolls away (owner, 2026-12-15). */}
-      <Dock state={state.dirty ? t('manage.inbox.saveFirst') : undefined} main={first ?? <Button variant={lacks ? 'tonal' : 'filled'} icon={lacks ? undefined : 'check'} label={lacks ? t('manage.program.approveAnyway') : main.label} disabled={state.dirty} onPress={go} />}>
+      <Dock main={first ?? <Button variant={lacks ? 'tonal' : 'filled'} icon={lacks ? undefined : 'check'} label={lacks ? t('manage.program.approveAnyway') : main.label} onPress={go} />}>
         {edit && lead !== 'edit' ? <Button variant="plain" icon="edit" label={edit.label} onPress={edit.run} /> : null}
-        {no && lead !== 'no' ? <Button variant="tonal" label={no.label} disabled={state.dirty} onPress={no.run} /> : null}
-        {first ? <Button variant="tonal" label={lead === 'no' ? t('manage.program.approveAnyway') : main.label} disabled={state.dirty} onPress={go} /> : null}
+        {no && lead !== 'no' ? <Button variant="tonal" label={no.label} onPress={no.run} /> : null}
+        {first ? <Button variant="tonal" label={lead === 'no' ? t('manage.program.approveAnyway') : main.label} onPress={go} /> : null}
       </Dock>
       {children}
       <KeyLine wide={wide} keys={[[mainKey, main.label], ...(byKey ? [['return', byKey.label] as [keyof CardKeys, string]] : []), ...(edit ? [['edit', edit.label] as [keyof CardKeys, string]] : [])]} />
@@ -233,7 +226,7 @@ export function WordsSheet({
   onClose: () => void;
 }) {
   const [text, setText] = useState(start);
-  // The chips only (not `SavedReplies`): its link to the replies page would leave with the sheet still open.
+  // The chips only, no link to the replies page: it would leave with the sheet still open.
   const replies = useQuery(api.replies.list, { kind: 'return' });
   const reason = text.trim();
   const submit = () => {

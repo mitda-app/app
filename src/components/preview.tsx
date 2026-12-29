@@ -15,8 +15,7 @@ import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
-import { categoryWords } from '@/utils/categories';
-import { formatDay, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
+import { formatDay, formatPrice, formatTime } from '@/utils/format';
 import type { Crop } from '@/utils/photo-fit';
 import { perkText } from '@convex/lib/perk';
 
@@ -134,63 +133,6 @@ export function EventPreview({
           />
         </View>
       </LayoutAnimationConfig>
-    </Picture>
-  );
-}
-
-/**
- * The feed card of a place as a picture, built from a form's values: one screen-reader element, not pressable.
- * @use Next to a dashboard or admin form that edits a place (the admin place form, the admin queue, the Drop editor), so the editor sees the guest's card while typing.
- * @not A card guests tap (`PlaceCard`, `PickCard`). Anything that needs a query, a link or the plan tray.
- * @limit The brand art variant can differ from the guest's card: the preview has no entry id to pick it from.
- */
-export function PlacePreview({
-  name,
-  image,
-  crop,
-  noImage,
-  categories,
-  priceLevel,
-  description,
-}: {
-  name: string;
-  image: string | null;
-  /** How the form frames the picture. */
-  crop?: Crop | null;
-  noImage: boolean;
-  categories: string[];
-  priceLevel: number;
-  description?: string | null;
-}) {
-  const meta = [...categoryWords(categories), formatPriceLevel(priceLevel)]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <Picture label={[t('kind.place'), name, meta].filter(Boolean).join(', ')}>
-      <View style={cardSurface}>
-        <CardFrame
-          kind="place"
-          id={SEED}
-          title={name}
-          image={image}
-            crop={crop}
-          noImage={noImage}
-          categories={categories}
-          deal={null}
-          facts={<Excerpt text={description} />}
-          meta={
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {meta}
-            </ThemedText>
-          }
-          trailing={
-            // The + of the real card: a place goes into a plan like an event.
-            <View style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="addToPlan" size="hero" color={colors.secondaryLabel} />
-            </View>
-          }
-        />
-      </View>
     </Picture>
   );
 }

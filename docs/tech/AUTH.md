@@ -135,6 +135,10 @@ An admin ban ([MANAGE.md](MANAGE.md#admin-screens), [SECURITY.md](SECURITY.md)) 
 - Signing in to an account-banned account still works (to see why, and to delete it): deleting it keeps the device, email and identity bans. A fully banned person deletes by writing to us (GDPR art. 17 by request).
 - A ban caught from a banned device is always an account ban on the new account; the device's own (full) ban still blocks the app on it.
 
+## Signing out
+
+The phone forgets the person (`src/utils/forget-person.ts`): guest id (the server's key to their plans and invitations), name, birth month, home, remembered plans, evenings and invitations, the kept night. The same after deleting the account, and when another account signs in on a phone whose last session ended without "Abmelden" (`ClaimGuestVotes`, which remembers whose things these are). A session that merely ends forgets nothing: a lost connection looks the same. The account has everything but the home again after the next sign-in.
+
 ## Account deletion
 
 `users.deleteAccount` (`removeUser`, also the admin's delete) removes the email/Apple/Google identities, the user row, sessions, `signIns`, `linkIntents`, votes, memberships, requests, activity, devices and push tokens, and everything social (rounds, crew, follows, lists, visits). Reachable in the account sheet (App Store requirement, GDPR art. 17).

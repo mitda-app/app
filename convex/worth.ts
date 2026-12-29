@@ -9,7 +9,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { ask, metered } from './ai';
 import { pendingQueue } from './admin';
-import { orNone, verdictOut, withRules } from './judge';
+import { orNone, placeName, verdictOut, withRules } from './judge';
 import type { cached } from './lib/cache';
 import { note } from './lib/note';
 import { sha } from './lib/reader';
@@ -21,8 +21,6 @@ import { gate as gateV } from './schema';
 const TABLES = { gathering: 'gatherings', event: 'events', series: 'eventSeries', deal: 'deals', request: 'requests' } as const;
 type Thing = { [K in WorthKind]: { kind: K; doc: Doc<(typeof TABLES)[K]> } }[WorthKind];
 type Get = ReturnType<typeof cached>;
-
-const placeName = async (ctx: QueryCtx, id: Id<'places'> | undefined) => (id ? (await ctx.db.get(id))?.name : undefined);
 
 /** The thing as the model sees it while it waits for us; null when it does not wait (any more) or is not ours to judge. */
 async function itemOf(ctx: QueryCtx, { kind, doc }: Thing, now: number): Promise<WorthItem | null> {
@@ -75,34 +73,39 @@ export async function forgetWorth(ctx: MutationCtx, targetId: string) {
   for (const r of await rowsOf(ctx, targetId)) await ctx.db.delete(r._id);
 }
 /** After a save or a request: judged now instead of at the next hour. Costs a query when it does not wait. */
-export const worthSoon = (ctx: MutationCtx, targetId: string) => ctx.scheduler.runAfter(0, internal.worth.run, { targetId });
+export const worthSoon = (ctx: MutationCtx, kind: WorthKind, targetId: string) => ctx.scheduler.runAfter(0, internal.worth.run, { kind, targetId });
 
 // --- Judging ---
 
 const MAX = 100;
 type Todo = { kind: WorthKind; targetId: string; of: string; item: WorthItem; placeId?: Id<'places'> };
 
-/** What waits for us without a word on the words it has now (one of them with `targetId`). */
+/** Everything that may wait for us; `itemOf` says what does. */
+async function waiting(ctx: QueryCtx, now: number): Promise<Thing[]> {
+  const [[requests, events, deals, series], asked] = await Promise.all([
+    pendingQueue(ctx, MAX),
+    ctx.db
+      .query('gatherings')
+      .withIndex('by_publish', (q) => q.eq('publish', 'asked').gt('startsAt', now))
+      .take(MAX),
+  ]);
+  return [
+    ...asked.map((doc) => ({ kind: 'gathering' as const, doc })),
+    ...events.map((doc) => ({ kind: 'event' as const, doc })),
+    ...series.map((doc) => ({ kind: 'series' as const, doc })),
+    ...deals.map((doc) => ({ kind: 'deal' as const, doc })),
+    ...requests.map((doc) => ({ kind: 'request' as const, doc })),
+  ];
+}
+
+/** What waits for us without a word on the words it has now (only the one thing with `kind` and `targetId`). */
 export const todo = internalQuery({
-  args: { targetId: v.optional(v.string()), now: v.number() },
-  handler: async (ctx, { targetId, now }): Promise<Todo[]> => {
-    const [[requests, events, deals, series], asked] = await Promise.all([
-      pendingQueue(ctx, MAX),
-      ctx.db
-        .query('gatherings')
-        .withIndex('by_publish', (q) => q.eq('publish', 'asked').gt('startsAt', now))
-        .take(MAX),
-    ]);
-    const things: Thing[] = [
-      ...asked.map((doc) => ({ kind: 'gathering' as const, doc })),
-      ...events.map((doc) => ({ kind: 'event' as const, doc })),
-      ...series.map((doc) => ({ kind: 'series' as const, doc })),
-      ...deals.map((doc) => ({ kind: 'deal' as const, doc })),
-      ...requests.map((doc) => ({ kind: 'request' as const, doc })),
-    ];
+  args: { kind: v.optional(v.string()), targetId: v.optional(v.string()), now: v.number() },
+  handler: async (ctx, { kind, targetId, now }): Promise<Todo[]> => {
+    const things = kind && targetId ? [await thingOf(ctx, kind as WorthKind, targetId)] : await waiting(ctx, now);
     const out: Todo[] = [];
     for (const x of things) {
-      if (targetId && x.doc._id !== targetId) continue;
+      if (!x) continue;
       const item = await itemOf(ctx, x, now);
       if (!item) continue;
       const of = await versionOf(item);
@@ -138,16 +141,16 @@ export const sweep = internalMutation({
   },
 });
 
-/** After a save (`targetId`), and hourly for what the cap or a busy model left (convex/crons.ts). One thing an ask: nobody's words go along with another's. */
+/** After a save (`kind` and `targetId`), and hourly for what the cap or a busy model left (convex/crons.ts). One thing an ask: nobody's words go along with another's. */
 export const run = internalAction({
-  args: { targetId: v.optional(v.string()) },
-  handler: async (ctx, { targetId }): Promise<number> => {
+  args: { kind: v.optional(v.string()), targetId: v.optional(v.string()) },
+  handler: async (ctx, { kind, targetId }): Promise<number> => {
     if (!targetId) await ctx.runMutation(internal.worth.sweep, {});
     let done = 0;
     try {
       await metered(ctx).may('worth'); // switched off is off, for code's part too
       const now = Date.now();
-      for (const x of await ctx.runQuery(internal.worth.todo, { targetId, now })) {
+      for (const x of await ctx.runQuery(internal.worth.todo, { kind, targetId, now })) {
         try {
           const said = obviousWorth(x.item) ?? readWorth(await ask(ctx, 'worth', WORTH_PROMPT, worthInput(x.item, localDate(now, CITY_TZ)), WORTH_SCHEMA, { placeId: x.placeId, ok: (a) => !!readWorth(a) }).catch(orNone));
           if (!said) continue; // paid for and still no answer: it goes without one

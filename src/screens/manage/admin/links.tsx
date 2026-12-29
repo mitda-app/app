@@ -3,8 +3,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { ThumbIcon } from '@/components/form';
 import { sourceText } from '@/components/link-card';
 import { Message } from '@/components/screen-state';
+import { Thumb } from '@/components/thumb';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
@@ -13,7 +15,7 @@ import { formatAgo } from '@/utils/format';
 
 import { AddLinkSheet, linkTitle } from '../links';
 import { ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, Thumb, ThumbIcon, useSelection } from './panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, useSelection } from './panes';
 import { LinkPane } from './panels';
 import { kindName } from './thing';
 

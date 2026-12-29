@@ -29,7 +29,7 @@ import { category } from './kit';
 
 const v = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.verdict.${key}`, options);
 
-export type Judgement = {
+type Judgement = {
   sure: 'sure' | 'fairly' | 'unsure';
   why: string | null;
   /** `from`: how many corrections it was learned from; `by`: who wrote or last changed it. */
@@ -59,7 +59,7 @@ export function WorthNote({ worth }: { worth: (Judgement & { doubt: string | nul
   return <Verdict light={worth.doubt ? 'act' : 'ok'} say={say} {...worth} />;
 }
 
-export type Guess = { findId: Id<'finds'>; first: string; second: string; why: string };
+type Guess = { findId: Id<'finds'>; first: string; second: string; why: string };
 
 /**
  * One tap decides a category. The choice turns to ink first, then `onPicked` (the card goes) and the save, with "Zurück"

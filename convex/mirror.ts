@@ -3,7 +3,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx } from './_generated/server';
-import { fetchChecked } from './lib/fetchChecked';
+import { fetchChecked, readCapped } from './lib/fetchChecked';
 import { imageType, MAX_IMAGE_BYTES } from './lib/images';
 
 // Pasted image links and stock photos are copied into our own storage once, so no client ever loads a picture from a
@@ -53,24 +53,6 @@ export const save = internalMutation({
     return true;
   },
 });
-
-/** Reads at most `max` bytes; null when the body is longer, unless `cut` (then the first `max` bytes). */
-export async function readCapped(res: Response, max: number, cut = false) {
-  if ((!cut && Number(res.headers.get('content-length') ?? 0) > max) || !res.body) return null;
-  const reader = res.body.getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return parts;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return cut ? parts : null;
-    }
-    parts.push(value);
-  }
-}
 
 /** Fetches one picture server-side; null if the host, a redirect, the type or the size is not allowed. */
 async function fetchImage(url: string): Promise<Blob | null> {

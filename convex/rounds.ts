@@ -20,18 +20,16 @@ import { hit, tryHit } from './lib/rateLimit';
 import { NOTE_MAX, ROUND_REASON_DEFAULT, ROUND_REASONS } from './lib/report';
 import { roundLivePayload, type RoundLiveState } from './lib/roundLive';
 import { isPushToken, pushSend } from './lib/send';
-import { ageOf, checkMeet, checkRound, checkTags, firstName, homeFrom, isAdult, isSay, meetAtOf, parting, ROUND_MAX_SPOTS, sayOpen, tagsFor, tooYoung, type InRound, type Say } from './lib/social';
+import { ageOf, blocked, checkMeet, checkRound, checkTags, firstName, homeFrom, isAdult, isSay, MEET_LEAD_DEFAULT, meetAtOf, parting, ROUND_MAX_SPOTS, sayOpen, tagsFor, tooYoung, type InRound, type Say } from './lib/social';
 import { isPub } from './lib/surprise';
 import { CITY_TZ, DAY, deDate, endOf, MIN } from './lib/time';
-import { metersApart } from './lib/town';
+import { metersBetween } from '../src/utils/near';
 
 const PER_EVENT = 50; // shortcut: reads up to 50 rounds per event; paginate if one event ever has more
 /** Pre-drink places offered: the nearest few within this distance of the event. */
 const MEET_NEAR_M = 1500;
 const MEET_PLACES = 6;
 
-/** Taking someone out of your crew hides you from each other everywhere, rounds included. */
-const blocked = (a: Doc<'users'>, b: Doc<'users'>) => !!a.crewRemoved?.includes(b._id) || !!b.crewRemoved?.includes(a._id);
 // Builds from before v2 have no /r route: the event page with `?round=` opens the round page in new builds, and is
 // simply the event page in old ones. Switch to `/r/<id>` once MIN_API_LEVEL leaves those builds behind.
 export const roundUrl = (round: Pick<Doc<'rounds'>, '_id' | 'eventId'>) => `/e/${round.eventId}?round=${round._id}`;
@@ -51,15 +49,7 @@ export async function membersOf(ctx: QueryCtx, roundId: Id<'rounds'>) {
 }
 
 /** One read per user per call: a round names the same people in several places. */
-function usersOf(ctx: QueryCtx) {
-  const seen = new Map<Id<'users'>, Promise<Doc<'users'> | null>>();
-  return (id: Id<'users'>) => {
-    let user = seen.get(id);
-    if (!user) seen.set(id, (user = ctx.db.get(id)));
-    return user;
-  };
-}
-type Users = ReturnType<typeof usersOf>;
+type Users = ReturnType<typeof cached>;
 
 function saysOf(ctx: QueryCtx, roundId: Id<'rounds'>) {
   return ctx.db
@@ -130,20 +120,20 @@ const tagsOf = (round: Doc<'rounds'>) => (round.tags ?? []).filter((t) => (tagsF
  * The people in a round the viewer may see, and who may hear from them: nobody they removed from their crew or who
  * removed them, and nobody who says they are under 14 since (`MEET_MIN_AGE`; `rounds.dropYoung` takes those out).
  */
-async function visibleIds(ctx: QueryCtx, me: Doc<'users'>, ids: Id<'users'>[], user: Users = usersOf(ctx)) {
+async function visibleIds(ctx: QueryCtx, me: Doc<'users'>, ids: Id<'users'>[], user: Users = cached(ctx)) {
   const users = await Promise.all(ids.map(user));
   const now = Date.now();
   return ids.filter((id, i) => id === me._id || (users[i] && !blocked(me, users[i]!) && !tooYoung(users[i]!, now)));
 }
 
 /** Whether `me` and any of these people took each other out of their crew: they never share a round. */
-async function clashes(ctx: QueryCtx, me: Doc<'users'>, ids: Id<'users'>[], user: Users = usersOf(ctx)) {
+async function clashes(ctx: QueryCtx, me: Doc<'users'>, ids: Id<'users'>[], user: Users = cached(ctx)) {
   const users = await Promise.all(ids.map(user));
   return users.some((u) => u && u._id !== me._id && blocked(me, u));
 }
 
 /** Whether the host could say yes to this request: the person is 14 or older and clashes with nobody in the round. */
-async function canAccept(ctx: QueryCtx, round: Doc<'rounds'>, accepted: Doc<'roundMembers'>[], askerId: Id<'users'>, user: Users = usersOf(ctx)) {
+async function canAccept(ctx: QueryCtx, round: Doc<'rounds'>, accepted: Doc<'roundMembers'>[], askerId: Id<'users'>, user: Users = cached(ctx)) {
   const asker = await user(askerId);
   return !!asker && !tooYoung(asker, Date.now()) && !(await clashes(ctx, asker, [round.hostId, ...accepted.map((m) => m.userId)], user));
 }
@@ -173,7 +163,7 @@ async function stateOf(
   round: Doc<'rounds'>,
   known: { event?: Doc<'events'> | null; members?: Doc<'roundMembers'>[]; says?: Doc<'roundSays'>[]; user?: Users; viewer?: Doc<'users'> | null } = {},
 ): Promise<Omit<RoundLiveState, 'status'>> {
-  const user = known.user ?? usersOf(ctx);
+  const user = known.user ?? cached(ctx);
   const [event, members, unsorted, spotPlace] = await Promise.all([
     known.event !== undefined ? known.event : ctx.db.get(round.eventId),
     known.members ?? membersOf(ctx, round._id),
@@ -201,7 +191,7 @@ async function stateOf(
 async function pushLive(ctx: MutationCtx, round: Doc<'rounds'>) {
   const rows = await liveOf(ctx, round._id);
   if (rows.length === 0) return;
-  const user = usersOf(ctx);
+  const user = cached(ctx);
   const [event, members, says] = await Promise.all([ctx.db.get(round.eventId), membersOf(ctx, round._id), saysOf(ctx, round._id)]);
   // One send per distinct state: usually one for the whole round.
   const sends = new Map<string, { state: RoundLiveState; targets: Target[] }>();
@@ -262,7 +252,7 @@ export const forEvent = query({
 
     // crewOf reads every crew member: only when there is a round of their pool to badge or hide.
     const crew = rows.some((r) => r.round.adult === isAdult(age)) ? await crewIds(ctx, me) : new Set<string>();
-    const user = usersOf(ctx);
+    const user = cached(ctx);
     const name = async (m: Doc<'roundMembers'>) => firstName((await user(m.userId))?.name);
     const rounds = await Promise.all(
       rows
@@ -315,7 +305,7 @@ export const get = query({
     const [round, me] = await Promise.all([id ? ctx.db.get(id) : null, optionalUser(ctx)]);
     const age = me ? ageOf(me, Date.now()) : undefined;
     if (!round || !me || age === undefined || tooYoung(me, Date.now()) || round.adult !== isAdult(age)) return null;
-    const user = usersOf(ctx);
+    const user = cached(ctx);
     const [host, event, members] = await Promise.all([user(round.hostId), ctx.db.get(round.eventId), membersOf(ctx, round._id)]);
     if (!host || !event) return null;
     const mine = members.find((m) => m.userId === me._id);
@@ -462,7 +452,7 @@ export const update = mutation({
     if (sign !== undefined) patch.sign = sign ?? undefined;
     if (crewOnly === false) patch.crewOnly = undefined;
     await ctx.db.patch(round._id, patch);
-    const moved = (meet !== undefined && (meet !== (round.meet ?? 'entrance') || meetPlaceId !== round.meetPlaceId)) || (meetLead !== undefined && meetLead !== (round.meetLead ?? 15));
+    const moved = (meet !== undefined && (meet !== (round.meet ?? 'entrance') || meetPlaceId !== round.meetPlaceId)) || (meetLead !== undefined && meetLead !== (round.meetLead ?? MEET_LEAD_DEFAULT));
     // One "Neuer Treffpunkt" per 10 minutes: a host trying spots out tells people once.
     if (moved && (await tryHit(ctx, `roundMoved:${round._id}`, 1, 10 * MIN))) {
       const accepted = (await membersOf(ctx, round._id)).filter((m) => m.status === 'accepted').map((m) => m.userId);
@@ -493,7 +483,7 @@ export const meetPlaces = query({
       .take(500);
     return all
       .filter((p) => p._id !== at._id && isPub(p.categories))
-      .map((p) => ({ _id: p._id, name: p.name, address: p.address, categories: p.categories, m: Math.round(metersApart(at, p)) }))
+      .map((p) => ({ _id: p._id, name: p.name, address: p.address, categories: p.categories, m: Math.round(metersBetween(at, p)) }))
       .filter((p) => p.m <= MEET_NEAR_M)
       .sort((a, b) => a.m - b.m)
       .slice(0, MEET_PLACES);
@@ -841,7 +831,7 @@ export const mine = query({
         .withIndex('by_user', (q) => q.eq('userId', me._id))
         .take(50),
     ]);
-    const user = usersOf(ctx);
+    const user = cached(ctx);
     const rows = [
       ...hosted.map((round) => ({ round, my: 'host' as const })),
       ...(await Promise.all(joined.map(async (m) => ({ round: await ctx.db.get(m.roundId), my: m.status })))),
@@ -920,15 +910,14 @@ export const around = query({
 
     const pool = open.filter((r) => r.round.adult === isAdult(age) && fitsAge(r.event, age) && r.round.hostId !== me._id && !r.members.some((m) => m.userId === me._id));
     const crew = pool.length ? await crewIds(ctx, me) : new Set<string>();
-    const user = usersOf(ctx);
     const rounds = (
       await Promise.all(
         pool.map(async ({ round, event, accepted }) => {
-          const host = await user(round.hostId);
+          const host = await get(round.hostId);
           if (hostOut(host) || blocked(me, host) || !crewSees(round, me._id, crew, false)) return null;
           // Nobody is offered a round with someone they removed (or who removed them): `join` would refuse it.
           const ids = accepted.map((m) => m.userId);
-          if (await clashes(ctx, me, ids, user)) return null;
+          if (await clashes(ctx, me, ids, get)) return null;
           const place = event.placeId ? await get(event.placeId) : null;
           return {
             _id: round._id,
@@ -953,17 +942,17 @@ export const around = query({
 
 /**
  * Account deletion and bans (convex/lib/bans.ts): the user's rounds, requests, quick messages and live surfaces go with
- * them. `tell` (a ban): everyone in a round they hosted hears that it is off, in the words of `adminClose`, which name
- * no reason and no person.
+ * them. Everyone in a round they hosted that is still ahead hears that it is off, with no reason and no person: `tell`
+ * is the words, those of `adminClose` for a ban.
  */
-export async function removeUserRounds(ctx: MutationCtx, userId: Id<'users'>, tell = false) {
+export async function removeUserRounds(ctx: MutationCtx, userId: Id<'users'>, tell: 'round.closed' | 'round.off') {
   const hosted = await ctx.db
     .query('rounds')
     .withIndex('by_host', (q) => q.eq('hostId', userId))
     .take(200);
   for (const round of hosted) {
     const members = await removeRound(ctx, round);
-    if (tell) await pushTo(ctx, members.map((m) => m.userId), 'round.closed', {}, `/e/${round.eventId}`);
+    if (round.startsAt > Date.now()) await pushTo(ctx, members.map((m) => m.userId), tell, {}, `/e/${round.eventId}`);
   }
   const joined = await ctx.db
     .query('roundMembers')

@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import type { Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -11,7 +11,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { lookProblem, placesMax } from '@convex/lib/campaign';
 import { CampaignLogo, type CampaignLook } from '@/components/campaign';
 import { Chip } from '@/components/chip';
-import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, useLeaveGuard, type BadgeSpec } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, ThumbIcon, useLeaveGuard, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
@@ -19,21 +19,21 @@ import { Sheet, SheetHost } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { radius, space, stubMaxScale } from '@/constants/theme';
-import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatWeekdays } from '@/utils/format';
 import { endOfDay, fromHHMM, toHHMM } from '@/utils/manage-dates';
 import { errorCode, errorKey, errorText } from '@/utils/manage-error';
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
+import { pickChecked } from '@/utils/pick-image';
 import { copyLink } from '@/utils/share';
 
 import { WEEKDAYS } from '../content/shared';
 import { useBinned } from '../bin';
 import { DangerButton, NotFound, SegmentedRow, Submit as InlineSubmit } from '../page';
 import { useRowAction } from './actions';
-import { dots, ListSkeleton, MoreRow, PaneHead, Submit, ThumbIcon, useShown, useWide, type PaneProps } from './panes';
+import { dots, ListSkeleton, MoreRow, PaneHead, Submit, useShown, useDesk, type PaneProps } from './panes';
+import { usePlaceSearch } from './quick-event';
 
 type Campaign = NonNullable<FunctionReturnType<typeof api.campaigns.adminGet>>;
 type Status = Campaign['status'];
@@ -228,15 +228,7 @@ function ShareForm({ campaign, deal, onClose }: { campaign: Campaign; deal: Camp
 function AddPlace({ campaign }: { campaign: Campaign }) {
   const act = useRowAction();
   const add = useMutation(api.campaigns.adminJoin);
-  const [search, setSearch] = useState('');
-  // Asked once the typing pauses, as the event form's place search (quick-event.tsx `PlacePicker`).
-  const [q, setQ] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(search.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const on = q.length >= 2 && search.trim().length >= 2;
-  const hits = useKept(useQuery(api.adminContent.places, q.length >= 2 ? { search: q } : 'skip'), q.length >= 2);
+  const { search, setSearch, hits } = usePlaceSearch();
   const why = campaign.status === 'draft' ? g('addDraft') : campaign.full ? g('addFull') : null;
   if (why)
     return (
@@ -248,7 +240,7 @@ function AddPlace({ campaign }: { campaign: Campaign }) {
   return (
     <Section title={g('add')} footer={g('addHint')}>
       <Field label={g('addSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
-      {(on ? (hits ?? []) : [])
+      {hits
         .filter((p) => p.status === 'published' && !inIt.has(p._id))
         .slice(0, 5)
         .map((p) => (
@@ -266,7 +258,7 @@ function AddPlace({ campaign }: { campaign: Campaign }) {
 }
 
 function Editor({ campaign, swap, done }: { campaign?: Campaign } & Pick<PaneProps, 'swap' | 'done'>) {
-  const wide = useWide();
+  const wide = useDesk();
   const toast = useToast();
   const act = useRowAction();
   const { busy, error, run } = useRun(errorOf);
@@ -301,10 +293,8 @@ function Editor({ campaign, swap, done }: { campaign?: Campaign } & Pick<PanePro
   const upload = async () => {
     picture.setError(undefined);
     // Picked outside `run`: closing the picker is not a success.
-    const file = await pickImage().catch((e) => void picture.fail(errorText(e)));
+    const file = await pickChecked(picture.fail);
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return picture.fail(t('manage.shell.image.badType'));
-    if (file.size > MAX_IMAGE_BYTES) return picture.fail(t('manage.shell.image.tooBig'));
     setUploading(true);
     await picture.run(async () => {
       setLogoId(await file.upload(await uploadUrl({})));

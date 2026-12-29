@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { RELEASES } from '../src/screens/site/changelog/releases.ts';
 
 /** Paths whose changes reach users (app, backend, web server, native config). Docs, dev scripts and the graph do not. */
-const SHIPS = ['src/', 'convex/', 'assets/', 'modules/', 'public/', 'android/', 'app.json', 'app.config.js', 'google-services.json', 'eas.json', 'package-lock.json', 'metro.config.js', 'Dockerfile',
+const SHIPS = ['src/', 'convex/', 'assets/', 'modules/', 'public/', 'app.json', 'app.config.js', 'google-services.json', 'eas.json', 'package-lock.json', 'metro.config.js', 'Dockerfile',
   // The scripts the Dockerfile runs or copies into the web image.
   'scripts/web-server.mjs', 'scripts/lib/serve.mjs', 'scripts/well-known.mjs'];
 export const ships = (path) => SHIPS.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));

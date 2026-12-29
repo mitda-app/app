@@ -46,7 +46,7 @@ export function useScrollHints() {
   };
 }
 
-export type StripFrame = { x: number; width: number };
+type StripFrame = { x: number; width: number };
 
 /**
  * A scrolling strip of choices (DayStrip on every platform) that keeps the picked one in view, built on `useScrollHints`.
@@ -93,7 +93,7 @@ export const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle
 /** The clear room at each end of `EdgeMask` that a `ScrollHint` floats over, with air before it, so a cut word is gone before the chevron. */
 const clear = scrollHint.inset + iconSize.inline + space.sm;
 /** The whole soft end: Android draws it as the scroll view's own fading edge (`fadingEdgeLength`) instead of a mask. */
-export const edgeFade = clear + scrollHint.fade;
+const edgeFade = clear + scrollHint.fade;
 
 /**
  * Android: the `fadingEdgeLength` of a scroller with `more` (`useScrollHints`, `useRevealStrip`). RN draws a fading edge
@@ -153,9 +153,8 @@ export function ScrollHint({ side, show, onPress }: { side: 'left' | 'right'; sh
 /** One end of the mask: a gradient to transparent, then clear under the chevron; covered by solid while that edge hides nothing. */
 function MaskEdge({ side, soft }: { side: 'left' | 'right'; soft: Edge }) {
   const solid = useAnimatedStyle(() => ({ opacity: 1 - soft.get() }));
-  const width = scrollHint.fade + clear;
   return (
-    <View style={{ width, backgroundImage: `linear-gradient(to ${side}, black, transparent ${(scrollHint.fade / width) * 100}%)` }}>
+    <View style={{ width: edgeFade, backgroundImage: `linear-gradient(to ${side}, black, transparent ${(scrollHint.fade / edgeFade) * 100}%)` }}>
       {/* design-ok: a mask, where black means opaque, not a colour */}
       <Animated.View style={[{ flex: 1, backgroundColor: 'black' }, solid]} />
     </View>
@@ -194,9 +193,8 @@ export function EdgeMask({ more, children }: { more: { left: Edge; right: Edge }
 /** Web: the mask library is native only, so the same mask as CSS `mask-image`, its ends driven by the scroll. */
 function WebEdgeMask({ more, children }: { more: { left: Edge; right: Edge }; children: ReactNode }) {
   const mask = useAnimatedStyle(() => {
-    const end = clear + scrollHint.fade;
     // design-ok: a mask, where black means opaque, not a colour
-    const image = `linear-gradient(to right, rgba(0,0,0,${1 - more.left.get()}) ${clear}px, black ${end}px, black calc(100% - ${end}px), rgba(0,0,0,${1 - more.right.get()}) calc(100% - ${clear}px))`;
+    const image = `linear-gradient(to right, rgba(0,0,0,${1 - more.left.get()}) ${clear}px, black ${edgeFade}px, black calc(100% - ${edgeFade}px), rgba(0,0,0,${1 - more.right.get()}) calc(100% - ${clear}px))`;
     return { maskImage: image, WebkitMaskImage: image } as object;
   });
   return <Animated.View style={[{ flex: 1 }, mask]}>{children}</Animated.View>;

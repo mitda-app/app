@@ -6,7 +6,7 @@ import { Swap } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { brandBody, brandBodyBold, categoryColors, radius, site, siteShell, space } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { appLang, i18n, t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 
 import { Band, Pitch, SitePage, Unfold } from '../shell';
@@ -16,7 +16,6 @@ import { byDay, toldTo, type Change, type Kind, type Reader, type Told } from '.
 
 const web = process.env.EXPO_OS === 'web';
 const k = (key: string) => t(`site.changelog.${key}`);
-const language = () => (i18n.locale === 'en' ? 'en' : 'de');
 const GROUND: Record<Kind, string> = { new: categoryColors.green.soft, better: categoryColors.violet.soft, fixed: categoryColors.yellow.soft };
 const ALL = toldTo('all');
 const READERS = ['all', 'guests', 'places'] as const;
@@ -47,7 +46,7 @@ function Changes({ changes, mixed }: { changes: readonly Change[]; mixed: boolea
           </View>
           {[c, ...more].map((x) => (
             <ThemedText key={x.de} style={brandBody}>
-              {x[language()]}
+              {x[appLang()]}
             </ThemedText>
           ))}
         </View>
@@ -69,14 +68,14 @@ function Day({ releases, list, mixed }: { releases: readonly Told[]; list: strin
       {releases.map((r) => (
         <View key={r.version} {...(web ? ({ dataSet: { list, version: r.version } } as object) : null)}>
           {releases.length > 1 ? (
-            <Unfold id={`${list}-${r.version}`} q={r[language()]} note={r.version}>
+            <Unfold id={`${list}-${r.version}`} q={r[appLang()]} note={r.version}>
               <Changes changes={r.changes} mixed={mixed} />
             </Unfold>
           ) : (
             <View style={{ gap: space.lg, paddingTop: space.lg }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
                 <ThemedText variant="headline" style={[brandBodyBold, siteShell.faq.q, { flex: 1 }]}>
-                  {r[language()]}
+                  {r[appLang()]}
                 </ThemedText>
                 <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
                   {r.version}

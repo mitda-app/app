@@ -10,6 +10,7 @@ import { siteShell, space, type CategoryFamily } from '@/constants/theme';
 import { t } from '@/i18n';
 import { weekdayName } from '@/utils/format';
 
+import { PARTNER_FAQ } from '../keys';
 import { Band, Closing, CONTACT, Faq, P, Pitch, SiteLink, SitePage, Steps } from '../shell';
 import { PayTable } from '../plans';
 import { VenueCost } from '../venue-cost';
@@ -54,7 +55,7 @@ export function Brands() {
       base={b}
       steps={['seen', kind === 'goodie' ? 'kept' : 'tried', 'door', 'counted']}
       why={['hand', 'love', 'memory', 'young']}
-      faq={['cost', 'goods', 'age', 'ad']}>
+      faq={PARTNER_FAQ.brand}>
       <BrandAsk kind={kind} onKind={setKind} brand={brand} onBrand={setBrand} />
     </Page>
   );
@@ -64,7 +65,7 @@ export function Organizers() {
   const [event, setEvent] = useState('');
   const o = 'partners.org';
   return (
-    <Page title={t(`${o}.title`)} lead={t(`${o}.lead`)} base={o} steps={['add', 'push', 'vote', 'go']} why={['once', 'yes', 'home', 'again']} faq={['cost', 'place', 'change']}>
+    <Page title={t(`${o}.title`)} lead={t(`${o}.lead`)} base={o} steps={['add', 'push', 'vote', 'go']} why={['once', 'yes', 'home', 'again']} faq={PARTNER_FAQ.org}>
       <OrganizerAsk event={event} onEvent={setEvent} />
     </Page>
   );
@@ -80,7 +81,7 @@ export function Places() {
       base={p}
       steps={['set', 'found', 'check', 'see']}
       why={['four', 'full', 'found', 'again']}
-      faq={['bound', 'staff', 'bargain', 'age', 'plain']}
+      faq={PARTNER_FAQ.places}
       more={
         <Band style={{ gap: space.xxl }}>
           <Pitch>{t(`${p}.link.title`)}</Pitch>

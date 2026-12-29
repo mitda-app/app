@@ -15,7 +15,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
 import { LookSwitch, MailBody, MailPreview } from './mail-editor';
-import { AdminScreen, Submit, useWide } from './panes';
+import { AdminScreen, Submit, useDesk } from './panes';
 import { threadHref } from './thread';
 
 const m = (key: string) => t(`manage.talk.mail.${key}`);
@@ -29,7 +29,7 @@ const m = (key: string) => t(`manage.talk.mail.${key}`);
 export function AdminNewMail() {
   const start = useMutation(api.threads.adminStart);
   const router = useRouter();
-  const wide = useWide();
+  const wide = useDesk();
   const me = firstName(useMe()?.name ?? undefined);
   const { busy, error, run } = useRun();
   const [email, setEmail] = useState('');

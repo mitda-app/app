@@ -5,10 +5,10 @@ import { cleanImageUrl, fetchableUrl } from './images.ts';
 import { VOICE_KEYS } from './profile.ts';
 import { DAY } from './time.ts';
 
-/** The cells of the draft, in the order the sheet shows them: a cell appears once it and all before it are settled. */
 /** What the site states besides (lib/extract.ts `siteSaid`): shown only where it says something. */
 export const MORE_FACTS = ['setting', 'priceLevel', 'tags', 'age', 'booking', 'phone', 'awareness'] as const;
 export type MoreFact = (typeof MORE_FACTS)[number];
+/** The cells of the draft, in the order the sheet shows them: a cell appears once it and all before it are settled. */
 export const DRAFT_FACTS = ['hours', 'categories', ...MORE_FACTS, 'description', 'picture', 'events'] as const;
 export type DraftFact = (typeof DRAFT_FACTS)[number];
 

@@ -23,9 +23,9 @@ import { ThemedText } from '@/components/themed-text';
 import { categoryColor, filmPoster, unfitOpacity } from '@/constants/theme';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
-import { formatTime, nightKey } from '@/utils/format';
+import { formatTime } from '@/utils/format';
 
-import { dayHead, FilmPoster, filmLine, nightsFrom, openEvening, useNextProgramme, type Film } from './parts';
+import { byNight, dayHead, FilmPoster, filmLine, nightsFrom, openEvening, useNextProgramme, type Film } from './parts';
 import { FilmCard } from './rail';
 
 export type FilmPageData = NonNullable<FunctionReturnType<typeof api.cinema.film>>;
@@ -67,9 +67,6 @@ export function FilmPage({ id, initial }: { id: string; initial?: FilmPageData |
 function FilmOn({ film, now }: { film: FilmPageData; now: number }) {
   const path = `/f/${film._id}`;
   const next = film.showings[0];
-  // The showings by night.
-  const nights = new Map<string, FilmPageData['showings']>();
-  for (const s of film.showings) nights.set(nightKey(s.startsAt), [...(nights.get(nightKey(s.startsAt)) ?? []), s]);
   // Under the title only the runtime, which plans the evening; the rest is its own chapter (owner, 2026-12-20).
   const runtime = filmLine({ minutes: film.minutes, fsk: null, cast: null });
   const about = [
@@ -102,7 +99,7 @@ function FilmOn({ film, now }: { film: FilmPageData; now: number }) {
       {/* What decides first: when. To read; the sheet is where a time is chosen. */}
       <DetailChapter title={t('kino.when')} />
       <Section>
-        {[...nights].map(([key, shows]) => (
+        {byNight(film.showings).map(([key, shows]) => (
           <ListRow key={key} title={dayHead(nightsFrom(shows[0].startsAt, now), Date.parse(key) + 12 * HOUR)} subtitle={timesText(shows, film.cinemas)} />
         ))}
       </Section>

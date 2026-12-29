@@ -25,8 +25,6 @@ export function townOf<T extends { name: string }>(address: string, towns: T[]):
 }
 
 type Point = { lat: number; lng: number };
-/** @deprecated `metersBetween` (src/utils/near.ts), the same haversine; kept until its callers import that. */
-export const metersApart = metersBetween;
 
 /** Metres from a point to a region: to its city's centre or its nearest town, whichever is closer. */
 export const metersToRegion = (pos: Point, region: Point & { towns: Point[] }) => Math.min(...[region, ...region.towns].map((p) => metersBetween(pos, p)));

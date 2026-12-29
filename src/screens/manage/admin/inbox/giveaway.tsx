@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 import type { Id } from '@convex/_generated/dataModel';
 import { latestDraw, OPEN_MIN } from '@convex/lib/giveaway';
+import { ThumbIcon } from '@/components/form';
 import { t } from '@/i18n';
 import { formatDateTime } from '@/utils/format';
 
 import { NoteBox, Tile } from '../../tile';
-import { ThumbIcon } from '../panes';
 import { useSettle, useDecisions } from './decide';
 import { Cells, Decide, WordsSheet, type KindProps } from './kit';
 

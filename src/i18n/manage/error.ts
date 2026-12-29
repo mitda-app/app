@@ -56,6 +56,8 @@ export const de = {
   badImage: 'Das Bild passt so nicht: JPG, PNG oder WebP bis 5 MB, oder ein vollständiger https-Link.',
   badDescription: 'Die Beschreibung ist zu lang.',
   descriptionLink: 'Links gehören ins Feld Website oder Tickets, nicht in die Beschreibung.',
+  siteUnread: 'Die Website ließ sich gerade nicht lesen.',
+  badPlaceNote: 'Schreib in die Notiz, was die KI machen soll.',
   aiCap: 'Die KI hat ihr Tageslimit erreicht. Morgen geht’s wieder, bis dahin bitte selbst ausfüllen.',
   aiOff: 'Die KI ist gerade ausgeschaltet. Bitte füll es selbst aus.',
   badDailyCap: 'Der Betrag passt so nicht: 0 bis 1.000 $.',
@@ -119,6 +121,7 @@ export const de = {
   badBirth: 'Das Geburtsdatum passt so nicht.',
   // manage-error.ts keeps the hyphen of 'bad alcohol-free'.
   'badAlcohol-free': 'Die alkoholfreie Variante braucht einen Titel und bei mindestens einer Staffel einen Vorteil (je mindestens 2 Zeichen).',
+  alcoholUnclear: 'Der Text klingt nach Alkohol, die Angabe sagt etwas anderes. Prüf, ob der Deal Alkohol enthält.',
   badAlcoholWords: 'Bei Alkohol geht das so nicht: keine Flatrate, kein „Saufen“, nichts für Schüler. Schreib es bitte anders.',
   // Giveaways (convex/giveaways.ts, convex/lib/giveaway.ts)
   badPrize: 'Sag kurz, was es zu gewinnen gibt: 2 bis 30 Zeichen. Alles Weitere hat Platz für 80.',
@@ -193,6 +196,8 @@ export const en: typeof de = {
   badImage: 'That picture doesn’t work: JPG, PNG or WebP up to 5 MB, or a complete https link.',
   badDescription: 'The description is too long.',
   descriptionLink: 'Links go in the website or tickets field, not in the description.',
+  siteUnread: 'The website couldn’t be read just now.',
+  badPlaceNote: 'Write what the AI should do.',
   aiCap: 'The AI has reached its daily limit. It works again tomorrow; until then please fill this in yourself.',
   aiOff: 'The AI is switched off right now. Please fill this in yourself.',
   badDailyCap: 'That amount doesn’t work: $0 to $1,000.',
@@ -253,6 +258,7 @@ export const en: typeof de = {
   soldOut: 'The deal is gone for today.',
   badBirth: 'That date of birth doesn’t work.',
   'badAlcohol-free': 'The alcohol-free version needs a title and a perk on at least one tier (2 characters or more each).',
+  alcoholUnclear: 'The text sounds like alcohol, the answer says otherwise. Check whether the deal includes alcohol.',
   badAlcoholWords: 'Not like this with alcohol: no flat rates, no binge drinking, nothing for school pupils. Please reword it.',
   badPrize: 'Say briefly what there is to win: 2 to 30 characters. Everything else has room for 80.',
   badCount: 'That number doesn’t work: 1 to 200, and a running giveaway can only go up.',

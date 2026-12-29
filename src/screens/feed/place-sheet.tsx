@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { metersApart } from '@convex/lib/town';
+import { fold } from '@convex/lib/search';
 import { Chip } from '@/components/chip';
 import { Field } from '@/components/form';
 import { Message } from '@/components/screen-state';
@@ -10,9 +10,10 @@ import { ThemedText } from '@/components/themed-text';
 import { setCity, useCity } from '@/hooks/use-city';
 import { useNear } from '@/hooks/use-near';
 import { t } from '@/i18n';
+import { metersBetween } from '@/utils/near';
 
 import { chips, Group } from './filter-sheet';
-import { originOf, placeIn, setPlace, STEPS_KM, useFilters, type Place } from './filters';
+import { originOf, setWhere, STEPS_KM, useFilters, whereIn, type Where } from './filters';
 
 // How many towns show before searching: the city and the nearest ones.
 const NEARBY = 6;
@@ -20,42 +21,33 @@ const MAX_HITS = 8;
 // Shorter than this, a search without a hit is still being typed: no "not here yet" for "Fr".
 const MIN_MISS = 3;
 
-/** "Frankenberg/Sa." and "frankenberg" meet: case, accents and ß don't matter. */
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ß/g, 'ss')
-    .trim();
-
 /**
  * Where (/place), opened by the pin next to the filter button: the whole region, a distance (from the viewer when they
  * are near, else from the city), the nearest towns, or a search over every region's towns. Only towns with something
  * listed are offered (`listed`). A town in another region
  * switches the region. A search with no hit gets a friendly "not here yet". A pick applies and closes.
  */
-export function PlaceSheet() {
+export function WhereSheet() {
   const filters = useFilters();
   const close = useGoBack();
   const { slug, city, cities } = useCity();
   const { from } = useNear();
   const [query, setQuery] = useState('');
-  const place = placeIn(filters, slug);
+  const where = whereIn(filters, slug);
   const towns = !!city?.towns.some((x) => x.listed !== false);
-  const same = (a: Place | undefined, b: Place | undefined) => JSON.stringify(a) === JSON.stringify(b);
-  // Without towns the whole region is its city, so the city's chip is the current place.
-  const current = (x: Place) => same(x, place) || (!place && !towns && same(x, { slug, id: null }));
-  const pick = (next: Place | undefined) => {
+  const same = (a: Where | undefined, b: Where | undefined) => JSON.stringify(a) === JSON.stringify(b);
+  // Without towns the whole region is its city, so the city's chip is the current one.
+  const current = (x: Where) => same(x, where) || (!where && !towns && same(x, { slug, id: null }));
+  const pick = (next: Where | undefined) => {
     if (next && next.slug !== slug) setCity(next.slug);
-    setPlace(!next || current(next) ? undefined : next);
+    setWhere(!next || current(next) ? undefined : next);
     close();
   };
 
-  const q = fold(query);
+  const q = fold(query).trim();
   // Only where something is listed: a town with nothing on is never an option.
   const all = (cities ?? []).flatMap((c) =>
-    [{ name: c.name, listed: c.listed, place: { slug: c.slug, id: null } as Place }, ...c.towns.map((x) => ({ name: x.name, listed: x.listed, place: { slug: c.slug, id: x._id } as Place }))].filter(
+    [{ name: c.name, listed: c.listed, where: { slug: c.slug, id: null } as Where }, ...c.towns.map((x) => ({ name: x.name, listed: x.listed, where: { slug: c.slug, id: x._id } as Where }))].filter(
       (x) => x.listed !== false,
     ),
   );
@@ -68,16 +60,16 @@ export function PlaceSheet() {
   const around = !city ? '' : origin === city ? t('filter.aroundCity', { city: city.name }) : from?.home ? t('filter.aroundHome') : t('filter.aroundYou');
   const nearby = city && origin
     ? [{ _id: null, name: city.name, lat: city.lat, lng: city.lng, listed: city.listed }, ...city.towns]
-        .filter((x) => x.listed !== false || (place && 'id' in place && place.id === x._id))
-        .map((x) => ({ ...x, m: metersApart(origin, x) }))
+        .filter((x) => x.listed !== false || (where && 'id' in where && where.id === x._id))
+        .map((x) => ({ ...x, m: metersBetween(origin, x) }))
         .sort((a, b) => a.m - b.m)
         // The picked town stays in the list even when it isn't among the nearest.
-        .filter((x, i) => i < NEARBY || (place && 'id' in place && place.id === x._id))
+        .filter((x, i) => i < NEARBY || (where && 'id' in where && where.id === x._id))
     : [];
 
-  const regions = all.filter((x) => 'id' in x.place && x.place.id === null);
+  const regions = all.filter((x) => 'id' in x.where && x.where.id === null);
   const chip = (x: (typeof all)[number]) => (
-    <Chip key={`${x.place.slug}:${'id' in x.place ? x.place.id : ''}`} label={x.name} selected={current(x.place)} onPress={() => pick(x.place)} />
+    <Chip key={`${x.where.slug}:${'id' in x.where ? x.where.id : ''}`} label={x.name} selected={current(x.where)} onPress={() => pick(x.where)} />
   );
 
   return (
@@ -87,7 +79,7 @@ export function PlaceSheet() {
         <View style={chips}>{hits.map(chip)}</View>
       ) : q.length >= MIN_MISS ? (
         <Message icon="shovel-sand" title={t('filter.soonTitle', { query: query.trim() })} body={t('filter.soonBody')} />
-      ) : !city ? null : !towns && regions.every((x) => x.place.slug === slug) ? (
+      ) : !city ? null : !towns && regions.every((x) => x.where.slug === slug) ? (
         // Nothing to narrow to and nowhere else to go: say so instead of a choice of one.
         <ThemedText tone="secondaryLabel">{t('filter.onlyCity', { city: city.name })}</ThemedText>
       ) : !towns ? (
@@ -99,16 +91,16 @@ export function PlaceSheet() {
         <>
           <Group title={around}>
             <View style={chips}>
-              <Chip label={t('filter.anywhere')} selected={!place} onPress={() => pick(undefined)} />
+              <Chip label={t('filter.anywhere')} selected={!where} onPress={() => pick(undefined)} />
               {STEPS_KM.map((km) => (
-                <Chip key={km} label={t('filter.within', { km })} selected={same(place, { slug, km })} onPress={() => pick({ slug, km })} />
+                <Chip key={km} label={t('filter.within', { km })} selected={same(where, { slug, km })} onPress={() => pick({ slug, km })} />
               ))}
             </View>
           </Group>
           <Group title={t('filter.nearby')}>
             <View style={chips}>
               {nearby.map((x) => (
-                <Chip key={x._id ?? ''} label={x.name} selected={same(place, { slug, id: x._id })} onPress={() => pick({ slug, id: x._id })} />
+                <Chip key={x._id ?? ''} label={x.name} selected={same(where, { slug, id: x._id })} onPress={() => pick({ slug, id: x._id })} />
               ))}
             </View>
           </Group>

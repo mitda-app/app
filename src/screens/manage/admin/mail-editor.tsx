@@ -84,34 +84,34 @@ export function MailBody({
         {head}
         <Field
           key="body"
-        bare
-        hideLabel
-        multiline
-        rows={rows}
-        label={label}
-        placeholder={placeholder}
-        value={value}
-        maxLength={BODY_MAX}
-        inputRef={input}
-        onChangeText={(text) => {
-          setPut(undefined);
-          onChange(text);
-        }}
-        inputProps={{
-          inputAccessoryViewID: os === 'ios' ? accessory : undefined,
-          selection: put,
-          onSelectionChange: (e) => {
-            const now = e.nativeEvent.selection;
-            at.current = now;
-            if (put && (put.start !== now.start || put.end !== now.end)) setPut(undefined);
-          },
-          onKeyPress: (e) => {
-            const key = e.nativeEvent as unknown as { key: string; ctrlKey?: boolean; metaKey?: boolean };
-            if (!(key.ctrlKey || key.metaKey) || (key.key !== 'b' && key.key !== 'i')) return;
-            e.preventDefault();
-            apply(key.key === 'b' ? 'bold' : 'italic');
-          },
-        }}
+          bare
+          hideLabel
+          multiline
+          rows={rows}
+          label={label}
+          placeholder={placeholder}
+          value={value}
+          maxLength={BODY_MAX}
+          inputRef={input}
+          onChangeText={(text) => {
+            setPut(undefined);
+            onChange(text);
+          }}
+          inputProps={{
+            inputAccessoryViewID: os === 'ios' ? accessory : undefined,
+            selection: put,
+            onSelectionChange: (e) => {
+              const now = e.nativeEvent.selection;
+              at.current = now;
+              if (put && (put.start !== now.start || put.end !== now.end)) setPut(undefined);
+            },
+            onKeyPress: (e) => {
+              const key = e.nativeEvent as unknown as { key: string; ctrlKey?: boolean; metaKey?: boolean };
+              if (!(key.ctrlKey || key.metaKey) || (key.key !== 'b' && key.key !== 'i')) return;
+              e.preventDefault();
+              apply(key.key === 'b' ? 'bold' : 'italic');
+            },
+          }}
         />
       </Section>
     </View>

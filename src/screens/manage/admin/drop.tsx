@@ -4,9 +4,10 @@ import { useRef, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { MAX_ITEMS } from '@convex/lib/drop';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { DateTimeField, Field, Section, useLeaveGuard, type BadgeSpec } from '@/components/form';
+import { DateTimeField, Field, Section, ThumbIcon, useLeaveGuard, type BadgeSpec } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
@@ -17,15 +18,15 @@ import { formatDayDate, formatLong, formatStamp } from '@/utils/format';
 
 import { useBinned } from '../bin';
 import { Columns, DangerButton, NotFound, SegmentedRow } from '../page';
+import { moved } from './guides-model';
 import { ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 import { Candidates, keyOf, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
 type DropPick = Picked & { blurb: string };
 type Status = Drop['status'];
 
-const MAX_PICKS = 7; // convex/lib/drop.ts
 const WEEK = 7 * DAY;
 
 const statusBadge = (status: Status): BadgeSpec => ({ label: t(`manage.admin.dropStatus.${status}`), tone: status === 'scheduled' ? 'default' : 'muted' });
@@ -96,11 +97,6 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       }
       return result;
     }, doneText);
-  const move = (i: number, to: number) => {
-    const next = [...picks];
-    next.splice(to, 0, ...next.splice(i, 1));
-    setPicks(next);
-  };
   const patch = (i: number, blurb: string) => {
     setPicks(picks.map((p, j) => (j === i ? { ...p, blurb } : p)));
     setEnEdits(NO_EDITS);
@@ -118,22 +114,22 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       {/* The desk has the room: the two languages side by side. */}
       <Columns
         left={
-      <Section title={t('manage.admin.dropPreview')} footer={published ? t('manage.admin.dropPublishedHint') : undefined}>
-        <Field label={t('manage.admin.dropTitle')} hint={t('manage.admin.dropTitleHint')} value={title} onChangeText={setTitle} maxLength={80} />
-        <Field label={t('manage.admin.dropIntro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
-        {published ? null : <DateTimeField label={t('manage.admin.dropPublishAt')} value={publishAt} onChange={setPublishAt} mode="datetime" />}
-      </Section>
+          <Section title={t('manage.admin.dropPreview')} footer={published ? t('manage.admin.dropPublishedHint') : undefined}>
+            <Field label={t('manage.admin.dropTitle')} hint={t('manage.admin.dropTitleHint')} value={title} onChangeText={setTitle} maxLength={80} />
+            <Field label={t('manage.admin.dropIntro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
+            {published ? null : <DateTimeField label={t('manage.admin.dropPublishAt')} value={publishAt} onChange={setPublishAt} mode="datetime" />}
+          </Section>
         }
         right={
-      <Section title={t('manage.more.drop.en')} footer={t('manage.more.drop.enHint')}>
-        <Field label={t('manage.admin.dropTitle')} value={en.title} onChangeText={(title) => editEn({ title })} maxLength={120} />
-        <Field label={t('manage.admin.dropIntro')} value={en.intro} onChangeText={(intro) => editEn({ intro })} multiline maxLength={600} />
-      </Section>
+          <Section title={t('manage.more.drop.en')} footer={t('manage.more.drop.enHint')}>
+            <Field label={t('manage.admin.dropTitle')} value={en.title} onChangeText={(title) => editEn({ title })} maxLength={120} />
+            <Field label={t('manage.admin.dropIntro')} value={en.intro} onChangeText={(intro) => editEn({ intro })} multiline maxLength={600} />
+          </Section>
         }
       />
 
       {/* The drop in the order guests get it, to read: each pick's sentence is written on the pick's own sheet. */}
-      <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })}>
+      <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_ITEMS })}>
         {picks.length === 0 ? <Message icon="drop" title={t('manage.admin.picksEmpty')} /> : null}
         {picks.map((p, i) => (
           <PickRow key={keyOf(p)} pick={p} index={i} line={p.blurb.trim() || t('manage.more.drop.noBlurb')} onPress={() => setOpenKey(keyOf(p))} />
@@ -154,7 +150,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
           </Section>
           {picks.length > 1 ? (
             <Section title={t('manage.more.drop.position')}>
-              <SegmentedRow options={picks.map((_, i) => ({ value: String(i), label: String(i + 1) }))} value={String(openAt)} onChange={(to) => move(openAt, Number(to))} />
+              <SegmentedRow options={picks.map((_, i) => ({ value: String(i), label: String(i + 1) }))} value={String(openAt)} onChange={(to) => setPicks(moved(picks, openAt, Number(to)))} />
             </Section>
           ) : null}
         </PickSheet>
@@ -166,9 +162,9 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
         from={publishAt}
         to={publishAt + WEEK}
         picks={picks}
-        max={MAX_PICKS}
+        max={MAX_ITEMS}
         title={t('manage.admin.addPicks')}
-        full={t('manage.admin.picksFull', { max: MAX_PICKS })}
+        full={t('manage.admin.picksFull', { max: MAX_ITEMS })}
         empty={t('manage.admin.candidatesEmpty')}
         onAdd={(c) => setPicks([...picks, { ...pickOf(c), blurb: '' }])}
       />
@@ -256,7 +252,7 @@ function List({ initial }: { initial?: string }) {
             key: d._id,
             lead: (small) => <ThumbIcon icon={STATE_ICON[d.status]} light={d.status === 'published' ? undefined : d.status === 'scheduled' ? 'ok' : 'wait'} small={small} />,
             title: d.title,
-            line: t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_PICKS }),
+            line: t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_ITEMS }),
             with: d.first,
             more: d.itemCount - d.first.length,
             when: formatDayDate(d.publishAt),

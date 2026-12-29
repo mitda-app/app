@@ -38,12 +38,13 @@ import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
 import { ageNote } from '@/utils/deal-note';
 import { alsoLine, formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
+import { thumbImage } from '@/utils/photo-fit';
 import { useInPlan, type PlanFace } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
 
 export type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
-export type FeedPlace = FunctionReturnType<typeof api.feed.places>[number];
+export type FeedPlace = FunctionReturnType<typeof api.feed.placePage>['rows'][number];
 export type { Teaser };
 
 /** A long run (an exhibition) on one of its many days, not its opening: a row of the day (`feed.list` with `long`). */
@@ -127,7 +128,7 @@ const proofText = (proof: FeedItem['proof']) => (proof ? t(`proof.${proof}`) : u
  * Whether a rail card has a label line, as far as its rail can tell (a round looking for people shows only on the
  * card): when one card of a rail has it, every card keeps the line free, so the titles stand at one height.
  */
-export const labelled = (item: FeedItem | FeedPlace, why?: Reason) => !!(busyLabel(item) ?? reasonText(why) ?? proofText(item.proof));
+export const labelled = (item: FeedItem | FeedPlace, now: number, why?: Reason) => !!(busyLabel(item, now) ?? reasonText(why) ?? proofText(item.proof));
 
 const ios = process.env.EXPO_OS === 'ios';
 const web = process.env.EXPO_OS === 'web';
@@ -140,16 +141,16 @@ const PEEK_AFTER = 3;
  * entered hours for, the line says no hours either: the row's facts carry "Zeiten können abweichen" (`mayDiffer`).
  */
 // `day`: the card stands on another day's list, so the hours are that day's ("Sa. 18–1"), or left out when not known.
-const placeMeta = (item: FeedPlace, tz?: string, day?: number) => {
-  const hours = hoursLabel(item.hours, undefined, tz, day);
+const placeMeta = (item: FeedPlace, now: number, tz?: string, day?: number) => {
+  const hours = hoursLabel(item.hours, now, tz, day);
   return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours !== t('hours.mayDiffer') && hours, formatPriceLevel(item.priceLevel)]
     .filter(Boolean)
     .join(' · ');
 };
-const mayDiffer = (item: FeedPlace, tz?: string, day?: number) => (hoursLabel(item.hours, undefined, tz, day) === t('hours.mayDiffer') ? t('hours.mayDiffer') : null);
+const mayDiffer = (item: FeedPlace, now: number, tz?: string, day?: number) => (hoursLabel(item.hours, now, tz, day) === t('hours.mayDiffer') ? t('hours.mayDiffer') : null);
 
 /** What a screen reader hears for an event outside the viewer's age: the grey alone says nothing. */
-const unfitLabel = (item: FeedItem, signal?: string[]) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, crewLine(signal), t('feed.ageNoFit')].filter(Boolean).join(', ');
+const unfitLabel = (item: FeedItem, now: number, signal?: string[]) => [item.title, stubOf(item, now).day, stubOf(item, now).time, item.place?.name, crewLine(signal), t('feed.ageNoFit')].filter(Boolean).join(', ');
 /** The same for a place with an age lock of its own. */
 const unfitPlaceLabel = (item: FeedPlace, signal?: string[]) => [item.name, crewLine(signal), t('feed.ageNoFit')].filter(Boolean).join(', ');
 /** An age lock in words: "ab 18", "bis 17". */
@@ -185,17 +186,17 @@ function useHere(item: FeedItem | FeedPlace) {
   );
 }
 
+/** How a feed item looks in the plan tray: its picture as the row shows it, its name, when and where. */
+export const faceOf = (item: FeedItem | FeedPlace): PlanFace =>
+  'title' in item
+    ? { title: item.title, image: thumbImage(item), categories: item.categories, crop: item.crop, deal: item.deal, startsAt: item.startsAt, placeName: item.place?.name }
+    : { title: item.name, image: thumbImage(item), categories: item.categories, crop: item.crop, deal: item.deal };
+
 /**
  * The + of an event: puts it into the plan tray or takes it out. The icon swap is the state; on a press it also
  * moves once (MOTION.md "Symbol effects"): iOS bounces the SF Symbol, Android and web scale it from `pop.from` to 1
  * with `spring.expressiveFast`. Purpose: feedback. Reduce Motion: only the swap. The haptic is `addToPlan`'s.
  */
-/** How a feed item looks in the plan tray: its picture as the row shows it (no stock photo in a thumbnail), its name, when and where. */
-export const faceOf = (item: FeedItem | FeedPlace): PlanFace =>
-  'title' in item
-    ? { title: item.title, image: item.noImage || item.credit?.license ? null : item.image, categories: item.categories, crop: item.crop, deal: item.deal, startsAt: item.startsAt, placeName: item.place?.name }
-    : { title: item.name, image: item.noImage || item.credit?.license ? null : item.image, categories: item.categories, crop: item.crop, deal: item.deal };
-
 function PlanToggle({ item }: { item: FeedItem | FeedPlace }) {
   const id = item._id;
   // A place goes into a plan too (docs/tech/SHARING.md "Places in a plan").
@@ -275,9 +276,10 @@ export const EventCard = memo(function EventCard({
   const fits = fitsAge(item, age);
   const near = useNearText(item.place);
   // One label per card (docs/tech/HYPE.md "Live signals"): what is live tonight → why it ranks → its social proof.
-  const live = useLiveLabel(item);
+  const clock = useNow();
+  const live = useLiveLabel(item, clock);
   const dealState = useDealState(item.deal, item.place?._id, item.startsAt);
-  const stub = stubOf(item);
+  const stub = stubOf(item, clock);
   const actions = eventActions(item, inPlan, share, undefined, useHere(item));
   const { onLongPress, menu } = useCardMenu(actions);
 
@@ -285,7 +287,7 @@ export const EventCard = memo(function EventCard({
     <>
       <Link href={href ?? eventHref(item._id)} asChild>
         <Link.Trigger>
-          <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, signal)}>
+          <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, clock, signal)}>
             <CardFrame
               zoom
               dimmed={!fits}
@@ -348,7 +350,8 @@ export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: 
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
   const near = useNearText(item);
-  const live = useLiveLabel(item);
+  const clock = useNow();
+  const live = useLiveLabel(item, clock);
   const dealState = useDealState(item.deal, item._id);
   const fits = fitsAge(item, age);
   const actions = placeActions(item, inPlan, share, undefined, useHere(item));
@@ -375,7 +378,7 @@ export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: 
               reason={live ?? reason ?? proofText(item.proof)}
               meta={
                 <ThemedText variant="subhead" tone="secondaryLabel">
-                  {[placeMeta(item), item.town, near].filter(Boolean).join(' · ')}
+                  {[placeMeta(item, clock), item.town, near].filter(Boolean).join(' · ')}
                 </ThemedText>
               }
               facts={
@@ -439,7 +442,8 @@ export const PickCard = memo(function PickCard({
   const share = useShareLink();
   const fits = fitsAge(item, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
-  const live = useLiveLabel(item);
+  const clock = useNow();
+  const live = useLiveLabel(item, clock);
   const reason = live ?? reasonText(why) ?? proofText(item.proof);
   // "Tipp der Redaktion" is followed by the tip itself (docs/tech/GUIDES.md), unless a live label took the reason's line.
   const teaser = teaserFor(item.deal, age);
@@ -460,13 +464,13 @@ export const PickCard = memo(function PickCard({
       categories={item.categories}
       line={
         event
-          ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : dated ? `${formatDayDate(event.startsAt)} · ${formatTime(event.startsAt)}` : stubLine(event), event.place?.name, event.place?.town]
+          ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : dated ? `${formatDayDate(event.startsAt)} · ${formatTime(event.startsAt)}` : stubLine(event, clock), event.place?.name, event.place?.town]
               .filter(Boolean)
               .join(' · ')
           : quote
             ? // A place's tip stands in for its facts line: the card stays as tall as its neighbours.
               ''
-            : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
+            : [placeMeta(item as FeedPlace, clock, tz, day), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
       quote={quote}
       reason={
@@ -486,7 +490,7 @@ export const PickCard = memo(function PickCard({
       giveaway={giveaway}
       signal={signal}
       dimmed={!fits}
-      label={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
+      label={fits ? undefined : event ? unfitLabel(event, clock, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
       onOpen={onOpen && (() => onOpen(why))}
       actions={event ? eventActions(event, inPlan, share, askWhy, here) : placeActions(item as FeedPlace, inPlan, share, askWhy, here)}
     />
@@ -529,8 +533,9 @@ export const LeadCard = memo(function LeadCard({
   const tier = teaser?.firstTier;
   const giveaway = useOpenGiveaway(item);
   const dealState = useDealState(item.deal, item.place?._id, item.startsAt);
-  const reason = useLiveLabel(item) ?? reasonText(why) ?? proofText(item.proof);
-  const stub = stubOf(item);
+  const clock = useNow();
+  const reason = useLiveLabel(item, clock) ?? reasonText(why) ?? proofText(item.proof);
+  const stub = stubOf(item, clock);
   const askWhy = onWhy && (() => onWhy(item, why));
   const actions = eventActions(item, inPlan, share, askWhy, useHere(item));
   const { onLongPress, menu } = useCardMenu(actions);
@@ -547,7 +552,7 @@ export const LeadCard = memo(function LeadCard({
       <TipSpot tip="peek" symbol="hand.point.up.left" when={ios && count('peek') >= PEEK_AFTER}>
         <Link href={eventHref(item._id)} onPress={onOpen && (() => onOpen(why))} asChild>
           <Link.Trigger>
-            <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, signal)}>
+            <Touchable style={cardSurface} onLongPress={onLongPress} accessibilityLabel={fits ? undefined : unfitLabel(item, clock, signal)}>
               <Link.AppleZoom>
                 {/* One style object: the zoom link refuses an array on its child. */}
                 <View style={{ overflow: 'hidden', ...dim }} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
@@ -628,6 +633,8 @@ export const FeedRow = memo(function FeedRow({
   const near = useNearText(event ? event.place : (item as FeedPlace));
   const tier = teaserFor(item.deal, age)?.firstTier;
   const giveaway = useOpenGiveaway(event);
+  // A moving clock, so "Gleich los" turns into "Läuft gerade" on a row left on screen.
+  const clock = useNow();
   const facts = event
     ? [
         // Greyed never goes without its reason (docs/tech/AGE.md).
@@ -636,11 +643,9 @@ export const FeedRow = memo(function FeedRow({
         near,
         event.isSample ? t('feed.sample') : null,
       ]
-    : [...(fits ? [] : ageWords(item)), mayDiffer(item as FeedPlace, tz, day), near, item.isFree ? t('feed.free') : null];
+    : [...(fits ? [] : ageWords(item)), mayDiffer(item as FeedPlace, clock, tz, day), near, item.isFree ? t('feed.free') : null];
   // The row's one live label leads its facts ("Heute was los · Gleich los · 5 €"); a greyed row says only why it is grey.
-  const live = useLiveLabel(item);
-  // A moving clock, so "Gleich los" turns into "Läuft gerade" on a row left on screen.
-  const clock = useNow();
+  const live = useLiveLabel(item, clock);
   const dealState = useDealState(item.deal, event ? event.place?._id : item._id, event ? event.startsAt : day);
   // A long run on a day it is open says how long it still runs, not that it is on: "läuft noch bis 11.1. · 8 €".
   const long = event?.longUntil != null;
@@ -652,7 +657,7 @@ export const FeedRow = memo(function FeedRow({
     // The time is what people scan for. A least width, so the thumbnails below each other line up.
     <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ minWidth: large ? undefined : timelineRow.time, fontVariant: ['tabular-nums'] }}>
       {/* A long run without a time of its own: its last day, not the weekday a festival's "bis So." names. */}
-      {long && event.runsUntil != null ? t('feed.until', { when: formatDayMonth(event.runsUntil) }) : stubOf(event).time}
+      {long && event.runsUntil != null ? t('feed.until', { when: formatDayMonth(event.runsUntil) }) : stubOf(event, clock).time}
     </ThemedText>
   ) : null;
   const here = useHere(item);
@@ -664,7 +669,7 @@ export const FeedRow = memo(function FeedRow({
         <Touchable
           row
           onLongPress={onLongPress}
-          accessibilityLabel={fits ? undefined : event ? unfitLabel(event, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
+          accessibilityLabel={fits ? undefined : event ? unfitLabel(event, clock, signal) : unfitPlaceLabel(item as FeedPlace, signal)}
           style={{ ...cardSurface, padding: space.md, paddingRight: space.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }, fits ? null : { opacity: unfitOpacity }]}>
@@ -672,8 +677,7 @@ export const FeedRow = memo(function FeedRow({
               {large ? null : (
                 // Concentric with the card: its radius (xl) minus the row's padding (md).
                 <View style={{ width: timelineRow.thumb, borderRadius: radius.sm, borderCurve: 'continuous', overflow: 'hidden' }}>
-                  {/* A stock photo needs its credit, which nobody can read at this size: those get the brand art here. */}
-                  <Media image={item.noImage || item.credit?.license ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
+                  <Media image={thumbImage(item)} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
                 </View>
               )}
               <View style={{ flex: 1, gap: space.xxs }}>
@@ -682,7 +686,7 @@ export const FeedRow = memo(function FeedRow({
                   {event ? event.title : (item as FeedPlace).name}
                 </ThemedText>
                 <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
-                  {event ? [dated && formatDayDate(event.startsAt), event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
+                  {event ? [dated && formatDayDate(event.startsAt), event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, clock, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
                 </ThemedText>
                 {/* One event on several dates is one row; its later ones in a quiet line (mock-up termine.html). */}
                 {event && 'also' in event && event.also ? (

@@ -32,7 +32,7 @@ import { useSignals } from '@/screens/crew';
 import { useDesk } from '@/screens/desk';
 import { CompactRow } from '@/screens/feed/compact-row';
 import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
-import { kmIn, originOf, placeLabel, townIn, townsWithin, useFilters, useWhen } from '@/screens/feed/filters';
+import { scopeOf, useFilters, useWhen, whereLabel } from '@/screens/feed/filters';
 import { CATEGORIES, GROUP_KEYS, GROUPS, type Category, type Group } from '@/utils/categories';
 import { formatDayLong, nightKey } from '@/utils/format';
 import { countingOn } from '@/utils/counting';
@@ -58,9 +58,11 @@ const TYPING_PAUSE = 250; // ms after the last key before the search runs
 const MISS_REST = 2000; // ms without another letter before a search without a result counts
 const told = new Set<string>(); // counted already, this app session
 const os = process.env.EXPO_OS;
-// Search reaches past this week, so a day says its date: "Freitag, 5. Dezember".
 
-/** The events under a header per night, as the feed's timeline groups them (01:00 is still the evening before). */
+/**
+ * The events under a header per night, as the feed's timeline groups them (01:00 is still the evening before).
+ * Search reaches past this week, so a day says its date: "Freitag, 5. Dezember".
+ */
 function byDay(events: FeedItem[]): Row[] {
   let night = '';
   return events.flatMap((event) => {
@@ -147,12 +149,11 @@ export function Search() {
   // app's language and in German, the language of the entries), and apart those a typo away ("cafee").
   const labels = labelHits(text.length >= MIN_QUERY ? text : '', CATEGORIES.map((c) => [c, [t(`category.${c}`), de.category[c]]] as const));
   const { slug, city } = useCity();
-  // Where Entdecken is narrowed to, as `useFeed` sends it: one town, or the towns of a distance step.
+  // Where Entdecken is narrowed to: one town, or the towns of a distance step.
   const filters = useFilters();
   const { from } = useNear();
-  const km = kmIn(filters, slug);
-  const scope = { citySlug: slug, town: townIn(filters, slug), towns: km !== undefined && city ? townsWithin(city, originOf(city, from), km) : undefined };
-  const narrowedTo = placeLabel(filters, { slug, city });
+  const scope = scopeOf(filters, slug, city, from);
+  const narrowedTo = whereLabel(filters, { slug, city });
   const found = useQuery(api.search.find, active ? { ...scope, now, text, categories, labelHits: labels.exact, labelTypos: labels.typos } : 'skip');
   // A search was run, not just the tab opened (`trackUse`: once per session).
   useEffect(() => {

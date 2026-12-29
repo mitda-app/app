@@ -2,7 +2,7 @@
 export const RECENT_MAX = 5;
 
 /** `by`: the account the list was made under (null = signed out), so signing out or another account starts empty. */
-export type Recent = { by: string | null; list: readonly string[] };
+type Recent = { by: string | null; list: readonly string[] };
 export const NO_RECENT: Recent = { by: null, list: [] };
 
 /** What the device kept, or nothing when it is missing or not this shape. */

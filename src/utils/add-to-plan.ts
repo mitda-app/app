@@ -28,6 +28,3 @@ export function addToPlan(id: string, kind?: 'place', face?: PlanFace, from?: { 
   else toast.show(result === 'removed' ? t('plan.removed') : t(planSize() < PLAN_MAX ? 'plan.added' : 'plan.addedFull', { count: planSize() }), { undo });
   return result;
 }
-
-/** `addToPlan` for an event or place page: the toast is `addToPlan`'s own now, this only keeps the pages' call. */
-export const useAddToPlan = () => (id: string, kind?: 'place', face?: PlanFace) => addToPlan(id, kind, face);

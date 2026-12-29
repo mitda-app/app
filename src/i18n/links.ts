@@ -26,9 +26,7 @@ export const de = {
     removed: 'Entfernt.',
     empty: 'Noch keine Links.',
     admin: 'Presse & Posts',
-    all: 'Alle Links',
     adminHint: 'Alle Links der Stadt. Schalt an, was in Entdecken unter „Aus %{city}“ stehen soll.',
-    city: 'Über die Stadt',
     error: {
       'bad link': 'Das ist kein Link, den wir öffnen können. Er muss mit https:// anfangen.',
       duplicate: 'Diesen Link gibt’s hier schon.',
@@ -61,9 +59,7 @@ export const en: typeof de = {
     removed: 'Removed.',
     empty: 'No links yet.',
     admin: 'Press & posts',
-    all: 'All links',
     adminHint: 'Every link in the city. Switch on what should show in Discover under “From %{city}”.',
-    city: 'About the city',
     error: {
       'bad link': 'That’s not a link we can open. It has to start with https://.',
       duplicate: 'This link is already here.',

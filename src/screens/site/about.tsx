@@ -6,15 +6,11 @@ import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { brandBodyBold, categoryColors, colors, control, icons, onPoster, radius, site, siteShell, space, type CategoryFamily } from '@/constants/theme';
 import { t } from '@/i18n';
-import { launched } from '@/utils/app-links';
 
 import { CityPhoto } from './city';
 import { TileCard, type Tile } from './features';
-import { m } from './motion';
 import { Band, Closing, CONTACT, onInk, P, Pitch, SiteLink, SitePage } from './shell';
-import { Waitlist } from './waitlist';
-
-const web = process.env.EXPO_OS === 'web';
+import { FIRM } from './keys';
 
 // Two blocks side by side when there is room, one under the other on a phone (by flex-basis, never by window width).
 const columns = { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxxl, rowGap: space.xxl } as const;
@@ -43,7 +39,7 @@ const STOP = [{ source: require('@/assets/images/illustrations/stop-sign.png'), 
 function Chapter({ n, label, children }: { n: number; label: string; children: ReactNode }) {
   return (
     <View style={[columns, { paddingTop: space.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator }]}>
-      <View {...m('reveal')} style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column, maxWidth: site.wide, flexDirection: 'row', gap: space.md, alignItems: 'baseline' }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column, maxWidth: site.wide, flexDirection: 'row', gap: space.md, alignItems: 'baseline' }}>
         <ThemedText variant="label" tone="secondaryLabel" style={[brandBodyBold, { fontVariant: ['tabular-nums'] }]}>
           {String(n).padStart(2, '0')}
         </ThemedText>
@@ -57,7 +53,7 @@ function Chapter({ n, label, children }: { n: number; label: string; children: R
 }
 
 /**
- * /about (docs/tech/SITE.md): who, why, what for, and how the money works. For the visitor who wants to know who is
+ * /about in the app, the web's is about.web.tsx (docs/tech/SITE.md): who, why, what for, and how the money works. For the visitor who wants to know who is
  * behind it before trusting it: partners, press, a venue owner, a store reviewer. So it is the start page's look, read
  * more calmly: the statement over the empty Markt (city.tsx), then text in a readable measure. The "why" is the owners' own words
  * (.agents/product-marketing.md).
@@ -68,7 +64,7 @@ export function About() {
   // After the first sentence (the whole text if it is one).
   const cut = why1.indexOf('. ') + 1 || why1.length;
   return (
-    <SitePage curtain>
+    <SitePage>
       <Band nav tone="poster" style={{ paddingTop: space.lg, gap: space.xxl }}>
         <CityPhoto top>
           <Pitch level={1} enter={0} color={onInk.fg} style={siteShell.type.statement}>
@@ -84,19 +80,19 @@ export function About() {
           is three goals with an icon each, and the name's meaning as the poster card that closes it. */}
       <Band style={{ gap: space.xxxl }}>
         <Chapter n={1} label={t('site.about.whyTitle')}>
-          <ThemedText {...m('reveal')} variant="display" style={[siteShell.type.quote, { maxWidth: siteShell.pitch }]}>
-            {web ? why1 : why1.slice(0, cut)}
+          <ThemedText variant="display" style={[siteShell.type.quote, { maxWidth: siteShell.pitch }]}>
+            {why1.slice(0, cut)}
           </ThemedText>
-          {/* On a phone screen only the first sentence in display type: three would be a paragraph of it. */}
-          {web || cut === why1.length ? null : <P lead>{why1.slice(cut + 1)}</P>}
+          {/* Only the first sentence in display type: three would be a paragraph of it. */}
+          {cut === why1.length ? null : <P lead>{why1.slice(cut + 1)}</P>}
           <P>{t('site.about.why2')}</P>
         </Chapter>
         <Chapter n={2} label={t('site.about.missionTitle')}>
-          <View style={{ gap: web ? space.lg : space.xl }}>
-            {GOALS.map((g, i) => (
-              <View key={g.key} {...m('reveal', i)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+          <View style={{ gap: space.xl }}>
+            {GOALS.map((g) => (
+              <View key={g.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
                 <View style={{ width: control.lg, height: control.lg, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: categoryColors[g.family].soft }}>
-                  <Icon name={g.icon} size={web ? 'body' : 'button'} color={categoryColors.on} />
+                  <Icon name={g.icon} size="button" color={categoryColors.on} />
                 </View>
                 <ThemedText variant="display" style={[siteShell.type.answer, { flex: 1 }]}>
                   {t(`site.about.goals.${g.key}`)}
@@ -105,7 +101,6 @@ export function About() {
             ))}
           </View>
           <View
-            {...m('reveal', 1)}
             style={{ gap: space.sm, padding: space.xl, borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: onPoster.bg, backgroundImage: onPoster.glow } as object}>
             <ThemedText variant="headline" style={[brandBodyBold, { color: onPoster.label }]}>
               {t('site.about.nameTitle')}
@@ -139,15 +134,13 @@ export function About() {
       <Band>
         <Pitch style={siteShell.type.answer}>{t('site.about.web.firm.title')}</Pitch>
         <P lead>{t('site.about.web.firm.body')}</P>
-        {(['founded', 'built', 'server', 'reply'] as const).map((f) => (
-          <P key={f}>{`${t(`site.about.web.firm.${f}.q`)}: ${t(`site.about.web.firm.${f}.a`)}`}</P>
+        {FIRM.map(({ key }) => (
+          <P key={key}>{`${t(`site.about.web.firm.${key}.q`)}: ${t(`site.about.web.firm.${key}.a`)}`}</P>
         ))}
         <SiteLink href={`mailto:${CONTACT}`} label={CONTACT} chevron />
       </Band>
 
-      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={launched || !web ? () => router.replace('/') : undefined}>
-        <Waitlist center />
-      </Closing>
+      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={() => router.replace('/')} />
     </SitePage>
   );
 }

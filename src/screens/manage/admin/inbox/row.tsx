@@ -1,13 +1,14 @@
 // A row of the inbox stream, read at a glance: what it is and whose (venue + level), the one thing worth knowing
 // before opening it (what it lacks, what they wrote), how long it waits or when it is due, and who has it.
-import { ListRow, type BadgeSpec } from '@/components/form';
+import { ListRow, ThumbIcon, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { Thumb } from '@/components/thumb';
 import type { icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDayMonth } from '@/utils/format';
 
 import type { Item } from '../list';
-import { dots, Thumb, ThumbIcon, type Line } from '../panes';
+import { dots, type Line } from '../panes';
 import type { Rel } from '../thing';
 import { datesOf, type Entry, type EntryOf } from './decide';
 import { category } from './kit';

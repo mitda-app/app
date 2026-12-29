@@ -19,7 +19,7 @@ import { StoryCard } from '@/components/story-card';
 import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
-import { useToast } from '@/components/toast';
+import { useErrorToast, useToast } from '@/components/toast';
 import { space, touchTarget } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -37,8 +37,7 @@ type Signals = { events: Record<string, Names>; places: Record<string, Names> };
 // One object for "nothing yet", so memoised feed cards don't re-render while it loads.
 const NO_SIGNALS: Signals = { events: {}, places: {} };
 
-// "Lena und Max" and the friend-signal line live in utils and components; screens keep importing them from here.
-export { people } from '@/utils/people';
+// The friend-signal line lives in components; screens keep importing it from here.
 export { CrewSignal } from '@/components/crew-signal';
 
 /** Which crew members have an event or place "auf dem Schirm", by item id. One subscription for the whole feed. */
@@ -62,6 +61,7 @@ export { EventFollowButton, FollowButton, Following, FollowSheet } from './follo
 
 /** Whether your crew sees what you save and vote for. Here and in Einstellungen. */
 export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
+  const toast = useToast();
   // The switch follows the finger: the server's answer only confirms it.
   const update = useMutation(api.users.updateProfile).withOptimisticUpdate((store, { crewVisible }) => {
     const current = store.getQuery(api.crew.list, {});
@@ -73,7 +73,12 @@ export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
       label={t('social.crew.visible')}
       hint={t('social.crew.visibleHint')}
       value={visible}
-      onValueChange={(crewVisible) => update({ crewVisible }).catch(() => {})}
+      onValueChange={(crewVisible) =>
+        update({ crewVisible }).catch(() => {
+          haptic.error();
+          toast.show(t('common.error'));
+        })
+      }
     />
   );
 }
@@ -111,12 +116,8 @@ export function CrewScreen() {
     ],
     now,
   );
-  const toast = useToast();
   const { run, error } = useRun();
-  // A row action in a list has no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
 
   return (
     <Page title={t('social.crew.strip')} subtitle={t('social.crew.intro')}>
@@ -148,51 +149,50 @@ export function CrewScreen() {
                 </View>
               </StoryCard>
               <Block title={t('social.crew.ways')}>
-              <Section tiles footer={t('social.crew.waysNote')}>
-                <ListRow icon="link" title={t('social.crew.wayLink')} subtitle={t('social.crew.wayLinkHint')} />
-                <ListRow icon="vote" title={t('social.crew.wayVote')} subtitle={t('social.crew.wayVoteHint')} />
-                <ListRow icon="thanks" title={t('social.crew.wayAgain')} subtitle={t('social.crew.wayAgainHint')} />
-              </Section>
+                <Section tiles footer={t('social.crew.waysNote')}>
+                  <ListRow icon="link" title={t('social.crew.wayLink')} subtitle={t('social.crew.wayLinkHint')} />
+                  <ListRow icon="vote" title={t('social.crew.wayVote')} subtitle={t('social.crew.wayVoteHint')} />
+                  <ListRow icon="thanks" title={t('social.crew.wayAgain')} subtitle={t('social.crew.wayAgainHint')} />
+                </Section>
               </Block>
             </>
           ) : (
             <>
-            <Section tiles>
-              <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
-            </Section>
-            <Block title={t('social.crew.members')}>
-            <Section>
-              {members.map((m, i) => (
-                // Taken out: the row fades, the ones below slide up.
-                <Appear key={m._id}>
-                  <StaggerIn index={i}>
-                    <ListRow
-                      leading={<AvatarStack names={[m.name]} />}
-                      title={m.name}
-                      badge={fresh?.has(m._id) ? { label: t('social.crew.freshMark'), tone: 'default' } : undefined}
-                      trailing={
-                        <Button
-                          variant="plain"
-                          tone="destructive"
-                          label={t('common.remove')}
-                          accessibilityLabel={t('social.crew.removeLabel', { name: m.name })}
-                          onPress={() =>
-                            confirm({
-                              title: t('social.crew.removeTitle'),
-                              body: t('social.crew.removeConfirm', { name: m.name }),
-                              action: t('common.remove'),
-                              cancel: t('common.cancel'),
-                              onConfirm: () => run(() => remove({ userId: m._id }), t('social.crew.removed', { name: m.name })),
-                            })
+              <Section tiles>
+                <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
+              </Section>
+              <Block title={t('social.crew.members')}>
+                <Section>
+                  {members.map((m, i) => (
+                    // Taken out: the row fades, the ones below slide up.
+                    <Appear key={m._id}>
+                      <StaggerIn index={i}>
+                        <ListRow
+                          leading={<AvatarStack names={[m.name]} />}
+                          title={m.name}
+                          badge={fresh?.has(m._id) ? { label: t('social.crew.freshMark'), tone: 'default' } : undefined}
+                          trailing={
+                            <Button
+                              variant="plain"
+                              tone="destructive"
+                              label={t('common.remove')}
+                              accessibilityLabel={t('social.crew.removeLabel', { name: m.name })}
+                              onPress={() =>
+                                confirm({
+                                  title: t('social.crew.removeTitle'),
+                                  body: t('social.crew.removeConfirm', { name: m.name }),
+                                  action: t('common.remove'),
+                                      onConfirm: () => run(() => remove({ userId: m._id }), t('social.crew.removed', { name: m.name })),
+                                })
+                              }
+                            />
                           }
                         />
-                      }
-                    />
-                  </StaggerIn>
-                </Appear>
-              ))}
-            </Section>
-            </Block>
+                      </StaggerIn>
+                    </Appear>
+                  ))}
+                </Section>
+              </Block>
             </>
           )}
 
@@ -222,7 +222,8 @@ export function CrewNotifyButton({ token }: { token: string }) {
       setState('done');
     } catch (e) {
       setState('idle');
-      if (errorCode(e) === 'rate limited') toast.show(t('social.crew.tooMany'));
+      haptic.error();
+      toast.show(t(errorCode(e) === 'rate limited' ? 'social.crew.tooMany' : 'common.error'));
     }
   };
   return (

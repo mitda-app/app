@@ -29,33 +29,35 @@ export function useSharePlan({ onMade }: { /** The plan sheet: it shows the shar
     if (busy) return false;
     setBusy(true);
     setError(false);
+    let ok = false;
+    // The device stays the plan's planner, also without an account: it can fix and delete it.
+    // With the planner's name when one is known, so the link says who asks; else the share sheet asks for it.
+    const { eventIds, placeIds } = offer ?? planKinds();
+    const plan = {
+      eventIds: eventIds as Id<'events'>[],
+      placeIds: placeIds as Id<'places'>[],
+      // A place has no time of its own. No extra step before the link exists: the plan starts with tonight, and the
+      // share sheet asks "Wann?" right above its buttons (docs/tech/SHARING.md "Places in a plan").
+      at: placeIds.length > 0 ? (offer?.at ?? defaultAt(Date.now(), CITY_TZ)) : undefined,
+      age,
+      guestToken: guestToken(),
+      name: firstName(me?.name) ?? (savedName().trim() || undefined),
+    };
+    // No `finally` and no `? :` in the `try`, as in useRun: React Compiler skips a hook with either.
     try {
-      // The device stays the plan's planner, also without an account: it can fix and delete it.
-      // With the planner's name when one is known, so the link says who asks; else the share sheet asks for it.
-      const { eventIds, placeIds } = offer ?? planKinds();
-      const token = await createPlan({
-        eventIds: eventIds as Id<'events'>[],
-        placeIds: placeIds as Id<'places'>[],
-        // A place has no time of its own. No extra step before the link exists: the plan starts with tonight, and the
-        // share sheet asks "Wann?" right above its buttons (docs/tech/SHARING.md "Places in a plan").
-        at: placeIds.length > 0 ? (offer?.at ?? defaultAt(Date.now(), CITY_TZ)) : undefined,
-        age,
-        guestToken: guestToken(),
-        name: firstName(me?.name) ?? (savedName().trim() || undefined),
-      });
+      const token = await createPlan(plan);
       rememberPlan(token);
       if (!offer) clearPlan();
       haptic.success();
       if (onMade) onMade(token);
       else router.push({ pathname: '/share/[token]', params: { token } });
-      return true;
+      ok = true;
     } catch (e) {
       haptic.error();
       setError(errorCode(e) === 'rate limited' ? 'plan.tooMany' : 'plan.error');
-      return false;
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
+    return ok;
   };
   // `share` goes straight onto buttons: their press event must not arrive as an offer.
   return { share: () => make(), shareOffer: make, busy, error };

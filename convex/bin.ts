@@ -6,7 +6,10 @@ import type { Doc } from './_generated/dataModel';
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
 import { gateManager, requireAdmin, requireRole, requireUser } from './lib/access';
+import { cached } from './lib/cache';
+import { DEBOUNCE_MS } from './lib/changes';
 import { noteShown } from './lib/note';
+import { MIN } from './lib/time';
 import { binItem, isKind, itemOf, organizerOf, purgeRow, restoreRow, teamKind } from './lib/bin';
 
 /** Who may touch a thing of this kind of this organizer: admins always, a team (manager) its own events, series and deals. */
@@ -56,7 +59,9 @@ export const purgeNow = mutation({
     const { row } = await rowOf(ctx, binId);
     // One item per mutation, like the daily job: a Place with a long past may not fit next to anything else.
     await ctx.db.patch(row._id, { purgeAt: 0 });
-    await ctx.scheduler.runAfter(0, internal.bin.purgeOne, { binId: row._id });
+    // Not before the notice to those who planned it is out (convex/changes.ts `flush` reads the event).
+    const wait = Math.max(0, row._creationTime + DEBOUNCE_MS + MIN - Date.now());
+    await ctx.scheduler.runAfter(wait, internal.bin.purgeOne, { binId: row._id });
   },
 });
 
@@ -78,8 +83,7 @@ export const list = query({
       await requireAdmin(ctx);
       rows = await ctx.db.query('bin').order('desc').take(300);
     }
-    const names = new Map<string, Promise<string | undefined>>();
-    const nameOf = (id: Doc<'bin'>['by']) => names.get(id) ?? names.set(id, ctx.db.get(id).then((u) => u?.name)).get(id)!;
+    const get = cached(ctx);
     return Promise.all(
       rows.map(async (r) => ({
         _id: r._id,
@@ -88,7 +92,7 @@ export const list = query({
         title: r.title,
         at: r._creationTime,
         purgeAt: r.purgeAt,
-        by: (await nameOf(r.by)) ?? null,
+        by: (await get(r.by))?.name ?? null,
         organizerId: r.organizerId ?? null,
         // What went with it, by kind: { event: 12, deal: 1 }.
         with: (r.children ?? []).reduce<Record<string, number>>((n, c) => ({ ...n, [c.kind]: (n[c.kind] ?? 0) + 1 }), {}),

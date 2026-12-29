@@ -10,7 +10,7 @@ import { Touchable } from '@/components/touchable';
 import { planCard, railCard, space } from '@/constants/theme';
 import { formatShort } from '@/utils/format';
 
-export type SavedEvening = FunctionReturnType<typeof api.evenings.mine>[number];
+type SavedEvening = FunctionReturnType<typeof api.evenings.mine>[number];
 
 /** A saved evening on the "Eure Abende" rail: the first stop's picture, its stops in order, when it starts. Opens /a/<token>. */
 export function EveningCard({ evening }: { evening: SavedEvening }) {

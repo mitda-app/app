@@ -12,6 +12,7 @@ import {
   decide,
   dueAtStart,
   goCopy,
+  homeAnswerV,
   lastOf,
   liveActivityPayload,
   MOVED_BATCH,
@@ -23,6 +24,7 @@ import {
   type HeimwegState,
   type Step,
 } from './lib/reminder';
+import { isOff } from './lib/changes';
 import { langOf } from './lib/notify';
 import { isPushToken, pushSend } from './lib/send';
 import { paginationOptsValidator } from 'convex/server';
@@ -131,7 +133,7 @@ async function scheduleNext(ctx: MutationCtx, id: Id<'homeReminders'>, answer: H
 }
 
 export const create = internalMutation({
-  args: { ...reminderFields, answer: v.any() }, // answer: HomeAnswer from homeAnswer(), validated by the schema on insert
+  args: { ...reminderFields, answer: homeAnswerV },
   handler: async (ctx, a) => {
     const [mine, device] = await Promise.all([
       ctx.db
@@ -148,10 +150,8 @@ export const create = internalMutation({
     for (const r of mine) if (r.target === a.target) await remove(ctx, r); else keep.push(r);
     for (const r of keep.slice(0, Math.max(0, keep.length - (MAX_PER_DEVICE - 1)))) await remove(ctx, r);
     const now = Date.now();
-    const answer = a.answer as HomeAnswer;
     const id = await ctx.db.insert('homeReminders', {
       ...a,
-      answer,
       userId: device?.userId, // the device's account, for "Heute was los" (convex/hype.ts)
       checkedAt: now,
       done: [],
@@ -160,7 +160,7 @@ export const create = internalMutation({
     });
     const cleanupJobId = await ctx.scheduler.runAt(cleanupAt(a.after, nightEnd(a.after, TZ)), internal.homeReminders.expire, { id });
     await ctx.db.patch(id, { cleanupJobId });
-    await scheduleNext(ctx, id, answer, a.after, dueAtStart(answer, a.after, TZ, now));
+    await scheduleNext(ctx, id, a.answer, a.after, dueAtStart(a.answer, a.after, TZ, now));
     return id;
   },
 });
@@ -176,12 +176,12 @@ export const load = internalQuery({
 
 export const saved = internalMutation({
   // `skip`: steps this one made pointless (`go`, when its push already said "Jetzt los").
-  args: { id: v.id('homeReminders'), step: stepV, answer: v.any(), checked: v.boolean(), reminded: v.boolean(), changed: v.boolean(), was: v.optional(v.number()), skip: v.optional(v.array(stepV)) },
+  args: { id: v.id('homeReminders'), step: stepV, answer: homeAnswerV, checked: v.boolean(), reminded: v.boolean(), changed: v.boolean(), was: v.optional(v.number()), skip: v.optional(v.array(stepV)) },
   handler: async (ctx, { id, step, answer, checked, reminded, changed, was, skip }) => {
     const r = await ctx.db.get(id);
     if (!r) return;
     await ctx.db.patch(id, { answer, reminded, changed, ...(was !== undefined ? { was } : {}), ...(checked ? { checkedAt: Date.now() } : {}) });
-    await scheduleNext(ctx, id, answer as HomeAnswer, r.after, [...(r.done as Step[]), step, ...(skip ?? [])]);
+    await scheduleNext(ctx, id, answer, r.after, [...(r.done as Step[]), step, ...(skip ?? [])]);
   },
 });
 
@@ -224,12 +224,12 @@ export const forgetActivity = internalMutation({
 
 /**
  * The event these reminders are for was written (convex/changes.ts `eventChanged`, with the row as it was before).
- * Cancelled, or another time or place: its reminders follow, in `follow`. Here only one job is scheduled and no
+ * Off (cancelled, deleted, hidden), or another time or place: its reminders follow, in `follow`. Here only one job is scheduled and no
  * reminder is read, so the venue's edit never waits for them or fails over them.
  */
 export async function eventReminders(ctx: MutationCtx, before: Doc<'events'>, after: Doc<'events'>) {
   const placeChanged = after.placeId !== before.placeId;
-  if (after.status !== 'cancelled' && after.startsAt === before.startsAt && endOf(after) === endOf(before) && !placeChanged) return;
+  if (!isOff(after) && after.startsAt === before.startsAt && endOf(after) === endOf(before) && !placeChanged) return;
   await ctx.scheduler.runAfter(0, internal.homeReminders.follow, {
     eventId: after._id,
     shift: after.startsAt - before.startsAt,
@@ -255,9 +255,9 @@ export const follow = internalMutation({
       .withIndex('by_target', (q) => q.eq('target', `/e/${eventId}`))
       .paginate(paginationOpts);
     const end = endOf(e);
-    const place = e.status !== 'cancelled' && placeChanged && e.placeId ? await ctx.db.get(e.placeId) : null;
+    const place = !isOff(e) && placeChanged && e.placeId ? await ctx.db.get(e.placeId) : null;
     for (const [i, r] of page.entries()) {
-      if (e.status === 'cancelled') {
+      if (isOff(e)) {
         await remove(ctx, r);
         await ctx.scheduler.runAfter(0, internal.homeReminders.endLive, {
           pushToken: r.pushToken,

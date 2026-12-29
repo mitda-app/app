@@ -4,66 +4,23 @@
 // (mails.ts). A small database in memory; the sender is a stand-in for `fetch`.
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { test } from 'node:test';
 
 import { getFunctionName } from 'convex/server';
-import { build } from 'esbuild';
+
+import { bundle, world as database } from '../scripts/lib/convex-fake.mjs';
 
 const KEY = Buffer.from('a secret of ours');
 Object.assign(process.env, { SITE_URL: 'https://mitda.de', RESEND_API_KEY: 'k', AUTH_EMAIL_FROM: 'x@mitda.de', RESEND_WEBHOOK_SECRET: `whsec_${KEY.toString('base64')}` });
-const dir = mkdtempSync(join(tmpdir(), 'mails-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
-
-await build({
-  stdin: {
-    contents: "export { codeLost, deliver, out } from './email'; export { again, done, event, free, list, markLost, mended, note, offState, one, setOff, toMend } from './mails'; export { launch, launchDue, sendLaunch, standing } from './waitlist'; export { offToken } from './lib/mailOff'; export { default as http } from './http';",
-    resolveDir: fileURLToPath(new URL('.', import.meta.url)),
-    loader: 'ts',
-  },
-  outfile: join(dir, 'mails.mjs'),
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'error',
-  loader: { '.wasm': 'empty', '.ttf': 'empty' },
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
-  plugins: [
-    {
-      name: 'signed-in',
-      setup(b) {
-        b.onResolve({ filter: /^(@convex-dev\/auth\/server|\.\/auth)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
-        b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const getAuthUserId = async (ctx) => ctx.me ?? null; export const auth = { addHttpRoutes() {} };' }));
-      },
-    },
-  ],
-});
 type Row = Record<string, any>;
-const fns: Row = await import(pathToFileURL(join(dir, 'mails.mjs')).href);
+const fns: Row = await bundle(
+  "export { codeLost, deliver, out } from './email'; export { again, done, event, free, list, markLost, mended, note, offState, one, setOff, toMend } from './mails'; export { launch, launchDue, sendLaunch, standing } from './waitlist'; export { offToken } from './lib/mailOff'; export { default as http } from './http';",
+  { './auth': 'export const auth = { addHttpRoutes() {} };' },
+);
 
 /** One backend: what `out` schedules runs at once, `answers` are the sender's to one call after the other. */
 function world(answers: (Response | Error)[]) {
-  const tables: Record<string, Row[]> = {};
-  const of = (t: string) => (tables[t] ??= []);
-  let n = 0;
-  const find = (id: string) => of(id.split('_')[0]).find((r) => r._id === id);
-  const db = {
-    query: (t: string) => {
-      let rows = [...of(t)];
-      const by = (ok: (a: any, b: any) => boolean) => (k: string, v: unknown) => ((rows = rows.filter((r) => ok(r[k], v))), q);
-      const q: Row = { eq: by((a, b) => a === b), lt: by((a, b) => a < b), gt: by((a, b) => a > b), gte: by((a, b) => a >= b) };
-      const self: Row = { withIndex: (_: string, f?: (q: Row) => unknown) => (f?.(q), self), order: () => ((rows = rows.reverse()), self), take: async (k: number) => rows.slice(0, k), first: async () => rows[0] ?? null, unique: async () => rows[0] ?? null };
-      return self;
-    },
-    normalizeId: (t: string, id: string) => (id.startsWith(`${t}_`) ? id : null),
-    get: async (id: string) => find(id) ?? null,
-    insert: async (t: string, doc: Row) => (of(t).push({ _id: `${t}_${++n}`, _creationTime: Date.now(), ...doc }), `${t}_${n}`),
-    patch: async (id: string, p: Row) => void Object.assign(find(id)!, p),
-    delete: async (id: string) => void of(id.split('_')[0]).splice(of(id.split('_')[0]).indexOf(find(id)!), 1),
-  };
+  const { db, of } = database();
   const pushes: Row[] = [];
   const calls: { key: string; body: Row; to: string }[] = [];
   globalThis.fetch = (async (url: string, init: Row) => {

@@ -9,8 +9,8 @@ import { markLongRun } from './lib/longRun';
 import { audit, gateManager as gate, limitCreates, marksUnseen, needsReview } from './lib/access';
 import { changedFields } from './lib/inbox';
 import { checkEvent, newDescription } from './lib/manage';
-import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/series';
-import { MIN } from './lib/time';
+import { addDays, isDate, occurrences, startMs } from './lib/series';
+import { isHHMM, localDate, MIN } from './lib/time';
 import schema from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
@@ -63,7 +63,7 @@ async function clean(ctx: QueryCtx, organizer: Doc<'organizers'>, a: Input, had?
   // Same limits as single events; the dummy start only satisfies checkEvent.
   const { startsAt: _s, endsAt: _e, ...content } = checkEvent({ ...a, startsAt: 0 });
   const place = a.placeId === undefined ? null : await hostPlace(ctx, organizer, a.placeId, had);
-  if (!isTime(a.startTime)) throw new ConvexError('bad time');
+  if (!isHHMM(a.startTime)) throw new ConvexError('bad time');
   const d = a.durationMin;
   if (d !== undefined && !(Number.isInteger(d) && d >= 15 && d <= 1440)) throw new ConvexError('bad duration');
   const nth = a.freq === 'monthly' ? a.nth : undefined;

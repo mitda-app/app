@@ -38,14 +38,16 @@ type Named = { _id: string; name: string };
 function useFollow(target: Target, onFollowed?: (reachable: boolean, undo: () => void) => void, onUnfollowed?: (undo: () => void) => void) {
   const following = useQuery(api.follows.state, target) ?? false;
   // Flips with the tap, so the haptic and the new label land in the same frame.
-  const set = useMutation(api.follows.toggle).withOptimisticUpdate((store, args) => {
-    const current = store.getQuery(api.follows.state, args);
-    if (current !== undefined) store.setQuery(api.follows.state, args, !current);
+  const set = useMutation(api.follows.toggle).withOptimisticUpdate((store, { on, ...args }) => {
+    if (on !== undefined && store.getQuery(api.follows.state, args) !== undefined) store.setQuery(api.follows.state, args, on);
   });
   const toggle = async () => {
-    // The toast's "Zurück": the bare flip, so taking it back says nothing more.
-    const flip = () => void set(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }).catch(() => {});
-    const now = await set(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }).catch(() => undefined);
+    // The state wanted, not a flip: a guest's tap runs after the sign-in, and they may follow already.
+    const on = !following;
+    const to = (next: boolean) => set({ ...(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }), on: next });
+    // The toast's "Zurück": the bare change, so taking it back says nothing more.
+    const flip = () => void to(!on).catch(() => {});
+    const now = await to(on).catch(() => undefined);
     if (now === false) onUnfollowed?.(flip);
     if (!now) return;
     // A refusal changes nothing: still following, and the "Folge ich" filter works without pushes.
@@ -56,18 +58,13 @@ function useFollow(target: Target, onFollowed?: (reachable: boolean, undo: () =>
   return { following, toggle };
 }
 
+/** `render`: the caller draws the control itself (a tile of `DetailActions`) from the state and the tap. */
+type Render = (following: boolean, onPress: () => void) => ReactNode;
+
 /**
  * The one look of "Folgen" / "Folge ich": the bell rings when it changes. Beside it, on the same line, which crew
  * members follow it too ("Maya folgt", "3 Freunde folgen"); it fades in when that arrives, nothing moves.
  */
-/** `render`: the caller draws the control itself (a tile of `DetailActions`) from the state and the tap. */
-type Render = (following: boolean, onPress: () => void) => ReactNode;
-
-function FollowRow({ following, onPress, name, style, render, ...target }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle>; render?: Render; placeId?: string; organizerId?: string }) {
-  if (render) return render(following, onPress);
-  return <FollowLine following={following} onPress={onPress} name={name} style={style} {...target} />;
-}
-
 function FollowLine({ following, onPress, name, style, ...target }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle>; placeId?: string; organizerId?: string }) {
   const { isAuthenticated } = useConvexAuth();
   const names = useQuery(api.follows.crew, isAuthenticated ? target : 'skip') ?? [];
@@ -130,7 +127,7 @@ export function FollowButton({ name, gateName = name, style, render, ...target }
   const onPress = () => {
     if (gate('follow', gateName, following ? undefined : follow)) follow();
   };
-  return <FollowRow following={following} onPress={onPress} name={name} style={style} render={render} {...target} />;
+  return render ? render(following, onPress) : <FollowLine following={following} onPress={onPress} name={name} style={style} {...target} />;
 }
 
 /**
@@ -149,19 +146,11 @@ function FollowEither({ eventId, placeId, organizerId, name, style, render }: { 
   const router = useRouter();
   const place = useQuery(api.follows.state, { placeId }) ?? false;
   const organizer = useQuery(api.follows.state, { organizerId }) ?? false;
-  return (
-    <FollowRow
-      following={place || organizer}
-      onPress={() => {
-        const open = () => router.push(`/follow?id=${eventId}` as Href);
-        if (gate('follow', name, open)) open();
-      }}
-      style={style}
-      render={render}
-      placeId={placeId}
-      organizerId={organizerId}
-    />
-  );
+  const onPress = () => {
+    const open = () => router.push(`/follow?id=${eventId}` as Href);
+    if (gate('follow', name, open)) open();
+  };
+  return render ? render(place || organizer, onPress) : <FollowLine following={place || organizer} onPress={onPress} style={style} placeId={placeId} organizerId={organizerId} />;
 }
 
 /** "Wem folgen?" (/follow?id=<event>, a formSheet): the event's place and its organizer, a switch each; the event gone, the way to the feed. Swiping down closes. */
@@ -233,11 +222,13 @@ export function Following() {
   }
   // An organizer has no page of its own, so its row lets go of it; the toast takes that back.
   const unfollow = (organizerId: Id<'organizers'>, name: string) => {
-    const flip = () => toggle({ organizerId });
     haptic.select();
-    flip()
-      .then(() => toast.show(t('social.crew.unfollowed', { name }), { undo: () => flip().catch(() => {}) }))
-      .catch(() => {});
+    toggle({ organizerId, on: false })
+      .then(() => toast.show(t('social.crew.unfollowed', { name }), { undo: () => toggle({ organizerId, on: true }).catch(() => {}) }))
+      .catch(() => {
+        haptic.error();
+        toast.show(t('common.error'));
+      });
   };
   return (
     <Section tiles>

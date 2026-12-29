@@ -475,13 +475,11 @@ function Steps({ me }: { me: NonNullable<ReturnType<typeof useMe>> }) {
       }
     : undefined;
   // Android's back is one step back too; on the first step it leaves the app (`useHeldOpen`).
-  const stopPick = useEffectEvent(() => pick.stop());
+  const goStepBack = useEffectEvent(() => stepBack?.());
   useEffect(() => {
     if (process.env.EXPO_OS !== 'android' || !prev) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      stopPick();
-      setAsked(false);
-      setStep(prev);
+      goStepBack();
       return true;
     });
     return () => sub.remove();

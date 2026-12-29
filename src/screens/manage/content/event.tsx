@@ -15,13 +15,14 @@ import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatLong } from '@/utils/format';
 import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
 
 import { useRowAction } from '../admin/actions';
 import { AwarenessSection } from '../awareness';
-import { askBin, useBinned } from '../bin';
+import { askBin, binBody, useBinned } from '../bin';
 import { DescriptionField } from '../description';
 import { GiveawayRow } from '../giveaway/row';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
@@ -39,6 +40,7 @@ import {
   MoreDetails,
   outcomeOf,
   PublishLater,
+  publishState,
   ReviewNotice,
   savedText,
   useDirty,
@@ -189,9 +191,7 @@ function EventForm({
 
   const title = t(existing ? 'manage.content.editEvent' : 'manage.content.newEvent');
 
-  // A private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
-  const canDraft = !existing || (existing.status === 'draft' && !existing.review);
-  const waiting = !existing || existing.status === 'draft'; // not out yet: it can still wait for its moment
+  const { waiting, canDraft, submitLabel } = publishState(existing, publishAt);
   const submit = (draft: boolean) => {
     if (startsAt === undefined) return fail(t('manage.error.badStart'));
     if (!draft && publishAt !== undefined && publishAt >= startsAt) return fail(t('manage.error.badPublishTime'));
@@ -228,12 +228,11 @@ function EventForm({
   };
 
   const link = image.imageUrl.trim();
-  const rejected = existing?.review === 'rejected';
 
   return (
     <FormScreen
       title={title}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft && publishAt !== undefined ? 'manage.content.later.submit' : canDraft ? 'manage.content.publish' : 'common.save')}
+      submitLabel={submitLabel}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
@@ -262,7 +261,7 @@ function EventForm({
       <ReviewNotice review={existing?.review} note={existing?.reviewNote} />
       {existing?.status === 'published' && !existing.review ? <Tickets org={org} event={existing} /> : null}
       {existing?.status === 'published' ? <GiveawayRow org={org} event={existing} /> : null}
-      {!source ? <Templates org={org} now={now} /> : null}
+      {!source ? <Templates org={org} now={queryClock(now)} /> : null}
       {existing?.seriesId ? (
         <Section>
           <ListRow
@@ -366,7 +365,7 @@ function EventForm({
       {existing && (existing.status === 'published' || !existing.seriesId) ? (
         existing.status === 'published' ? (
           <Danger icon="cancelled" label={t('manage.content.cancelEvent')} onPress={() => confirm({ title: t('manage.content.cancelConfirm'), action: t('manage.content.cancelEvent'), onConfirm: () => setStatus('cancelled') })}>
-            {existing.seriesId ? null : <DangerButton label={t('bin.delete')} onPress={() => askBin({ title: existing.title, onConfirm: remove })} />}
+            {existing.seriesId ? null : <DangerButton label={t('bin.delete')} onPress={() => askBin({ title: existing.title, body: binBody('event'), onConfirm: remove })} />}
           </Danger>
         ) : (
           <Danger label={t('bin.delete')} onPress={() => askBin({ title: existing.title, onConfirm: remove })} />

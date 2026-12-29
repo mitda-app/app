@@ -13,7 +13,7 @@ import { openLink } from '@/components/link-card';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { BinButton } from '../../bin';
+import { BinButton, binBody } from '../../bin';
 import { RankSection } from '../../content/rank';
 import { EventTile } from '../../facts/event';
 import { DangerButton, NotFound, PageSkeleton } from '../../page';
@@ -28,8 +28,8 @@ const reasons = (keys: readonly string[]) => keys.map((k) => t(`manage.admin.rea
 const RETURN_REASONS = reasons(['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed']);
 const HIDE_REASONS = reasons(['wrongInfo', 'outdated', 'duplicate', 'notAllowed']);
 
-/** The decisions under the tile's cells. `dirty`: an editor holds unsaved changes, so nothing is decided yet (contract rule 6). */
-function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; missing: string[]; done: PaneProps['done'] }) {
+/** The decisions under the tile's cells. */
+function Decisions({ e, missing, done }: { e: Extra; missing: string[]; done: PaneProps['done'] }) {
   const run = useRowAction();
   const reviewItem = useMutation(api.admin.reviewItem);
   const hide = useMutation(api.admin.hide);
@@ -58,21 +58,16 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
     <>
       {waiting || (e.status === 'cancelled' && organizerId) ? (
         <Dock
-          state={dirty ? t('manage.inbox.saveFirst') : undefined}
           main={
-            waiting ? <Button variant={missing.length ? 'tonal' : 'filled'} icon={missing.length ? undefined : 'check'} label={missing.length ? p('approveAnyway') : t('manage.admin.approve')} disabled={dirty} onPress={approve} /> : <Button variant="tonal" label={t('manage.content.uncancel')} disabled={dirty} onPress={uncancel} />
+            waiting ? <Button variant={missing.length ? 'tonal' : 'filled'} icon={missing.length ? undefined : 'check'} label={missing.length ? p('approveAnyway') : t('manage.admin.approve')} onPress={approve} /> : <Button variant="tonal" label={t('manage.content.uncancel')} onPress={uncancel} />
           }>
           {/* What a source found is discarded, not returned: nobody sent it (docs/tech/FINDS.md "Discarding a find"). */}
-          {waiting ? <Button variant="tonal" label={t(e.found && e.status === 'draft' ? 'manage.admin.finds.discard.action' : 'manage.inbox.return')} disabled={dirty} onPress={() => setAsking(e.found && e.status === 'draft' ? 'discard' : 'return')} /> : null}
+          {waiting ? <Button variant="tonal" label={t(e.found && e.status === 'draft' ? 'manage.admin.finds.discard.action' : 'manage.inbox.return')} onPress={() => setAsking(e.found && e.status === 'draft' ? 'discard' : 'return')} /> : null}
         </Dock>
       ) : null}
-      {dirty ? null : (
-        <>
-          {e.found && e.status === 'draft' && !waiting ? <DangerButton label={t('manage.admin.finds.discard.action')} onPress={() => setAsking('discard')} /> : null}
-          {e.status === 'published' && !waiting && organizerId ? <DangerButton icon="cancelled" label={t('manage.content.cancelEvent')} onPress={() => setAsking('cancel')} /> : null}
-          {e.status === 'published' || e.status === 'cancelled' ? <DangerButton icon="eyeOff" label={t('manage.admin.hide')} onPress={() => setAsking('hide')} /> : null}
-        </>
-      )}
+      {e.found && e.status === 'draft' && !waiting ? <DangerButton label={t('manage.admin.finds.discard.action')} onPress={() => setAsking('discard')} /> : null}
+      {e.status === 'published' && !waiting && organizerId ? <DangerButton icon="cancelled" label={t('manage.content.cancelEvent')} onPress={() => setAsking('cancel')} /> : null}
+      {e.status === 'published' || e.status === 'cancelled' ? <DangerButton icon="eyeOff" label={t('manage.admin.hide')} onPress={() => setAsking('hide')} /> : null}
       {asking === 'discard' ? <DiscardSheet eventId={e._id} onClose={close} onDone={() => done(true)} /> : null}
       {asking === 'return' ? (
         <ReasonSheet
@@ -91,6 +86,7 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
           title={t('manage.admin.hideTitle', { name: e.title })}
           presets={HIDE_REASONS}
           action={t('manage.admin.hide')}
+          hint={`${t('manage.admin.reasonHint')} ${t('bin.tells.event')}`}
           onClose={close}
           onSubmit={(reason) => {
             close();
@@ -134,7 +130,7 @@ export function EventPane({ id, done }: PaneProps) {
   return (
     <>
       <EventTile eventId={id} kind={e.review === 'pending' ? dots(e.found && p('found'), t('manage.thing.deal.waits')) || undefined : undefined} note={noteOf(e)}>
-        {({ dirty, missing }) => <Decisions e={e} dirty={dirty} missing={missing} done={done} />}
+        {({ missing }) => <Decisions e={e} missing={missing} done={done} />}
       </EventTile>
       {/* What is set, as a row: its fields (a choice, two ages, the label) are a page of their own. */}
       <Section title={t('manage.admin.tier.title')}>
@@ -153,7 +149,7 @@ export function EventPane({ id, done }: PaneProps) {
         {/* shortcut: the programme and the series settings have no cells yet; they stay in the venue's form until the tile edits them. */}
         {e.organizerId ? <ListRow icon="edit" title={t('manage.admin.finds.fullForm')} subtitle={p('fullFormHint')} onPress={go(`/manage/${e.organizerId}/event/${e._id}`)} /> : null}
       </Section>
-      <BinButton kind="event" id={e._id} title={e.title} onDone={() => done(true)} />
+      <BinButton kind="event" id={e._id} title={e.title} body={e.status === 'published' ? binBody('event') : undefined} onDone={() => done(true)} />
     </>
   );
 }

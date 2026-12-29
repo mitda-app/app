@@ -22,7 +22,7 @@ import { Touchable } from '@/components/touchable';
 import { colors, control, manageLayout, MaxContentWidth, MaxWideWidth, noBarTitle, tabBarInset, radius, space, stagger, type, useStackScreenOptions, type icons, type Light } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { InPane, useWide as useWidePage, type PaneFrame } from '../page';
+import { InPane, useWide, type PaneFrame } from '../page';
 import { ThingHead, type Note } from '../tile';
 import { AdminBar } from './search/bar';
 import { PAGES, pageAt, type PageKey } from './pages';
@@ -30,8 +30,7 @@ import { Connected, useNameOf, parseTrail, thingKey, type RelKind, type Thing } 
 
 // The row kit lives with the rest of the dashboard's page kit.
 export type { Note } from '../tile';
-export { ListSkeleton, Thumb } from '../page';
-export { ThumbIcon } from './thumb';
+export { ListSkeleton } from '../page';
 
 /**
  * The phone's five tabs (docs/tech/ADMIN.md "Rework v5"). `tab`: its route group under app/manage/admin, `root`: the name
@@ -49,7 +48,7 @@ export const DESTINATIONS = [
 const HOME: Partial<Record<PageKey, (typeof DESTINATIONS)[number]['key']>> = { today: 'today', inbox: 'inbox', talk: 'inbox', program: 'program', organizers: 'organizers' };
 /** The tab whose stack a page lives in. */
 export const tabOf = (page: PageKey) => HOME[page] ?? 'more';
-export type SectionKey = PageKey | 'more';
+type SectionKey = PageKey | 'more';
 
 const ROOTS: ReadonlySet<string> = new Set(DESTINATIONS.map((d) => d.root));
 /** The first screen of every page (`flags`, `ai/index`). */
@@ -57,15 +56,15 @@ const MAIN: ReadonlySet<string> = new Set(PAGES.map((p) => p.path.replace('/mana
 export const EXIT = '/manage' as Href;
 
 /** The desk: sidebar, list and detail side by side. shortcut: web only (a native header would need its own insets per column); add iPad when admins ask for it. */
-export function useWide() {
-  const wide = useWidePage();
+export function useDesk() {
+  const wide = useWide();
   return process.env.EXPO_OS === 'web' && wide;
 }
 
 /** The stack of one admin tab (app/manage/admin/(…)/_layout.tsx). The desk has no bar: the sidebar leads, titles are in the content. */
 export function AdminStack() {
   const options = useStackScreenOptions();
-  const wide = useWide();
+  const wide = useDesk();
   return <Stack screenOptions={{ ...options, headerShown: !wide }} />;
 }
 
@@ -83,7 +82,7 @@ function useClearPick() {
  * push to `path(id)`. `initial`: the pick the route was opened with.
  */
 export function useSelection(initial: string | undefined, path: (id: string) => string) {
-  const wide = useWide();
+  const wide = useDesk();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const clear = useClearPick();
@@ -166,7 +165,7 @@ export function AdminScreen({
   fill?: boolean;
   children: ReactNode;
 }) {
-  const wide = useWide();
+  const wide = useDesk();
   // What the page pins under its column (`Dock`), and what stands at the very end of a pushed thing.
   const [dock, setDock] = useState<ReactNode>(null);
   const [listLine, setLine] = useState('');
@@ -349,7 +348,7 @@ export function Dock({ state, error, main, children }: { state?: string; error?:
   const pin = useContext(DockContext);
   // The panel is as narrow as a phone: the same bar.
   const inPane = !!useContext(InPane);
-  const wide = useWide() && !inPane;
+  const wide = useDesk() && !inPane;
   const quiet = Children.toArray(children);
   const bar = wide ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -452,7 +451,7 @@ export function SearchField({
   onBlur?: () => void;
   hint?: string;
 }) {
-  const wide = useWide();
+  const wide = useDesk();
   const own = useRef<ComponentRef<typeof TextInput>>(null);
   const ref = inputRef ?? own;
   const [text, setText] = useState(initial);

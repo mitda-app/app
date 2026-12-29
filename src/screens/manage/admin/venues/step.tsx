@@ -1,5 +1,5 @@
-// A venue's next step in words and as buttons (docs/tech/ADMIN.md "Rework v4"): the same on its tile in the list and on
-// its page, so what the list offers is what the page offers. What the step is: status.ts `nextStep`.
+// A venue's next step (docs/tech/ADMIN.md "Rework v4"): in words, on its row in the list and on its page, and as the
+// page's buttons. What the step is: status.ts `nextStep`.
 import { useMutation } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 
@@ -15,8 +15,8 @@ import { nextStep, type StepInput } from './status';
 
 type Place = { _id: Id<'places'>; name: string; address: string; status: string; gaps: Gap[] };
 /** What both `adminContent.venues` rows and `adminContent.venue` carry. */
-export type StepVenue = Omit<StepInput, 'places'> & { _id: Id<'organizers'>; name: string; places: Place[]; approvedCount: number; trustAfter: number };
-export type StepAction = { key: string; label: string; onPress: () => void };
+type StepVenue = Omit<StepInput, 'places'> & { _id: Id<'organizers'>; name: string; places: Place[]; approvedCount: number; trustAfter: number };
+type StepAction = { key: string; label: string; onPress: () => void };
 
 const gapsOf = (place: Place) => place.gaps.map(gapLabel).join(', ');
 
@@ -39,10 +39,10 @@ export function stepDetail(v: StepVenue) {
 
 /**
  * The step's buttons, the first one the step itself. One call is done in place after an ask (publish, approve one or
- * two, remind); the rest leads to where it is done. `onTalk`: to the venue's conversation, `onProfile`: to its profile;
- * each is left out where that is already on screen. `onAssign`: the sheet that gives it a Place we already list.
+ * two, remind); the rest leads to where it is done. `onTalk`: to the venue's conversation,
+ * left out where that is already on screen. `onAssign`: the sheet that gives it a Place we already list.
  */
-export function useStepActions(v: StepVenue, { onTalk, onProfile, onAssign }: { onTalk?: () => void; onProfile?: () => void; onAssign: () => void }): StepAction[] {
+export function useStepActions(v: StepVenue, { onTalk, onAssign }: { onTalk?: () => void; onAssign: () => void }): StepAction[] {
   const router = useRouter();
   const act = useRowAction();
   const updatePlace = useMutation(api.admin.updatePlace);
@@ -108,7 +108,7 @@ export function useStepActions(v: StepVenue, { onTalk, onProfile, onAssign }: { 
             destructive: false,
             onConfirm: () => void act(() => send({ organizerId: v._id, body: text }), t('manage.venues.reminded')),
           });
-        return [{ key: 'remind', label: t('manage.venues.do.remind'), onPress: remind }, ...(onProfile ? [{ key: 'fill', label: t('manage.venues.do.fill'), onPress: onProfile }] : [])];
+        return [{ key: 'remind', label: t('manage.venues.do.remind'), onPress: remind }];
       }
       case 'post':
         return [{ key: 'event', label: t('manage.venues.do.event'), onPress: go(`/manage/${v._id}/event/new`) }];

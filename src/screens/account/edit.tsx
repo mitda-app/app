@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
 import { FEEDBACK_KINDS, FEEDBACK_MAX, type FeedbackKind } from '@convex/lib/feedback';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
@@ -21,6 +22,8 @@ import { signInSummary } from '@/screens/account/sign-ins';
 import { Sticker } from '@/screens/setup';
 import { CONTACT } from '@/screens/site/shell';
 import { CATEGORIES, GROUP_KEYS, categoriesOfGroups, groupsOf, type Group } from '@/utils/categories';
+import { queryClock } from '@/utils/clock';
+import { forgetPerson } from '@/utils/forget-person';
 import { guestToken } from '@/utils/guest';
 import { errorCode } from '@/utils/manage-error';
 import { nameRefused } from '@/utils/names';
@@ -32,14 +35,13 @@ function useSave() {
   const close = useGoBack();
   const toast = useToast();
   const update = useMutation(api.users.updateProfile);
-  const { run, busy, error, setError, fail } = useRun();
+  // `useRun` speaks the dashboard's error codes; these sheets have one line of their own.
+  const { run, busy, error, fail } = useRun(() => t('setup.error'));
   const save = async (args: Parameters<typeof update>[0], done: string, before?: Parameters<typeof update>[0]) => {
     if (await run(() => update(args))) {
       close();
       toast.show(done, before ? { undo: () => void update(before).catch(() => toast.show(t('common.error'))) } : undefined);
     }
-    // `useRun` speaks the dashboard's error codes; these sheets have one line of their own.
-    else setError(t('setup.error'));
   };
   return { save, busy, error, fail };
 }
@@ -71,7 +73,12 @@ export function EditName() {
   const [typed, setTyped] = useState<string>();
   const name = typed ?? me?.name ?? '';
   const first = firstName(name);
-  const submit = () => (name.trim() ? (nameRefused(name, true) ? fail(nameRefused(name, true)!) : save({ name }, t('konto.saved.name'), me?.name ? { name: me.name } : undefined)) : fail(t('account.nameMissing')));
+  const submit = () => {
+    if (!name.trim()) return fail(t('account.nameMissing'));
+    const refused = nameRefused(name, true);
+    if (refused) return fail(refused);
+    void save({ name }, t('konto.saved.name'), me?.name ? { name: me.name } : undefined);
+  };
   return (
     <EditSheet title={t('setup.nameAsk')} busy={busy} error={error} onSubmit={submit}>
       <View style={{ gap: space.md }}>
@@ -129,23 +136,24 @@ export function EditInterests() {
   );
 }
 
-/** "Abmelden?" (/sign-out): says which account, then a plain button, not a hold: signing out loses nothing. */
+/** "Abmelden?" (/sign-out): says which account, then a plain button, not a hold: signing out loses nothing the account has. */
 export function SignOut() {
   const close = useGoBack();
   const toast = useToast();
   const { signOut } = useAuthActions();
   const ways = useQuery(api.users.signIns, {});
-  const { run, busy, error, setError } = useRun();
+  const { run, busy, error } = useRun(() => t('setup.error'));
   const confirm = async () => {
     const done = await run(async () => {
       // The token goes first: once signed out, the server can't tell whose it was.
       await forgetPushToken();
+      forgetPerson(); // before the session ends: the widgets are written anew the moment it does
       await signOut();
     });
     if (done) {
       close();
       toast.show(t('konto.saved.signedOut'));
-    } else setError(t('setup.error'));
+    }
   };
   const account = signInSummary(ways);
   return (
@@ -171,12 +179,15 @@ export function DeleteAccount() {
   const { signOut } = useAuthActions();
   const crew = useQuery(api.crew.list, {});
   const revier = useRevier();
+  const [now] = useState(() => queryClock(Date.now(), HOUR));
+  const hosted = (useQuery(api.rounds.mine, { now }) ?? []).filter((r) => r.my === 'host' && !r.cancelled && r.startsAt > now).length;
   const { run, busy, error } = useRun((e) => (errorCode(e) === 'last owner' ? t('manage.error.lastOwner') : t('setup.error')));
   const confirm = async () => {
     const done = await run(async () => {
       // The token goes first: once deleted, the server can't tell whose it was.
       await forgetPushToken();
       await deleteAccount();
+      forgetPerson();
       await signOut();
     });
     if (!done) return;
@@ -194,7 +205,7 @@ export function DeleteAccount() {
           destructive
           holdLabel={t('account.deleteHold')}
           label={t('account.deleteConfirmAction')}
-          ask={{ title: t('account.deleteTitle'), body: t('account.deleteConfirm'), yes: t('account.deleteConfirmAction'), cancel: t('common.cancel') }}
+          ask={{ title: t('account.deleteTitle'), body: t('account.deleteConfirm'), yes: t('account.deleteConfirmAction') }}
           busy={busy}
           onConfirm={confirm}
         />
@@ -203,6 +214,7 @@ export function DeleteAccount() {
         <ListRow icon="vote" title={t('konto.gone.plans')} />
         <ListRow icon="saved" title={t('konto.gone.saved')} />
         {/* The person's own rows arrive a moment later and slide in above the button. */}
+        {hosted ? <ListRow key="rounds" icon="group" title={t('konto.gone.rounds', { count: hosted })} /> : null}
         {names.length ? <ListRow key="crew" icon="crew" title={t('konto.gone.crew', { names: people(names) })} /> : null}
         {revier?.places.length ? <ListRow key="revier" icon="where" title={t('konto.gone.revier', { summary: revierSummary(revier) })} /> : null}
       </Section>

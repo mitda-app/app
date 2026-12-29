@@ -40,7 +40,7 @@ export async function banUser(ctx: MutationCtx, userId: Id<'users'>, reason: str
   await ctx.db.patch(userId, { bannedAt: Date.now(), banFull: full || undefined });
   await addBan(ctx, 'user', userId, reason, by, full);
   // Out of every round, and the rounds they host close: nobody keeps a meeting point with someone we banned.
-  await removeUserRounds(ctx, userId, true);
+  await removeUserRounds(ctx, userId, 'round.closed');
   await leaveGiveaways(ctx, userId, 200);
   // Their invitations leave Entdecken (and our inbox); among friends, by link, they go on.
   const shown = await ctx.db.query('gatherings').withIndex('by_host', (q) => q.eq('hostId', userId)).order('desc').take(200);

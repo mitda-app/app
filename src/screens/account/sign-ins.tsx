@@ -37,11 +37,11 @@ export function SignInWays() {
         <Appear>
           {ways.length ? (
             <Block title={t('konto.dataWays')}>
-            <Section tiles>
-              {ways.map((w) => (
-                <ListRow key={`${w.method} ${w.email ?? ''}`} icon={w.method === 'email' ? 'mail' : 'account'} title={t(`signIns.${w.method}`)} subtitle={addressOf(w)} />
-              ))}
-            </Section>
+              <Section tiles>
+                {ways.map((w) => (
+                  <ListRow key={`${w.method} ${w.email ?? ''}`} icon={w.method === 'email' ? 'mail' : 'account'} title={t(`signIns.${w.method}`)} subtitle={addressOf(w)} />
+                ))}
+              </Section>
             </Block>
           ) : (
             <ThemedText tone="secondaryLabel">{t('signIns.unknown')}</ThemedText>

@@ -1,7 +1,7 @@
 import { makeFunctionReference } from 'convex/server';
 
 import type { Id } from '../_generated/dataModel';
-import type { MutationCtx } from '../_generated/server';
+import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { DEBOUNCE_MS, whenLabel } from './changes.ts';
 import type { Mail } from './mail.ts';
 import { CHANNEL, PUSH_KINDS, wants, type PushKind, type SendKind } from './pushKinds.ts';
@@ -200,6 +200,23 @@ const eventMail = (title: { de: string; en: string }, line: { de: string; en: st
   cta: by(lang, 'Zum Event ›', 'To the event ›'),
   footer: noPush(lang, eventWhy),
 });
+/** A round that changed under somebody: the push's own words, and the way to the page it names. */
+const roundMail = (title: { de: string; en: string }, cta = { de: 'Zum Event ›', en: 'To the event ›' }, art?: Mail['art']) => (a: PushArgs, lang: Lang, c: Copy): MailExtra => ({
+  title: by(lang, title.de, title.en),
+  art,
+  lines: [c.body],
+  cta: by(lang, cta.de, cta.en),
+  footer: noPush(lang, roundWhy),
+});
+const roundOff = roundMail({ de: 'Die Runde fällt aus.', en: 'The round is off.' });
+/** An invitation the person said yes or maybe to: called off or changed, with how it stands now. */
+const gatherMail = (title: { de: string; en: string }, line: { de: string; en: string }) => (a: PushArgs, lang: Lang): MailExtra => ({
+  title: by(lang, title.de, title.en),
+  lines: [by(lang, line.de, line.en)],
+  facts: facts(lang, str(a.title), { when: moment(a, lang), where: str(a.place) }),
+  cta: by(lang, 'Zur Einladung ›', 'To the invitation ›'),
+  footer: noPush(lang, { de: 'Du hast auf diese Einladung geantwortet.', en: 'You answered this invitation.' }),
+});
 const deCount = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 const TEXT = {
@@ -256,7 +273,7 @@ const TEXT = {
     text: (a, l) => ({ title: by(l, 'Diesmal klappt’s leider nicht', 'Not this time, sorry'), body: others(l) }),
     mail: (a, l, c) => ({ title: by(l, 'Diesmal nicht.', 'Not this time.'), lines: [by(l, 'Deine Anfrage für die Runde hat diesmal nicht geklappt.', 'Your request to join the round didn’t work out this time.'), c.body], cta: by(l, 'Zum Event ›', 'To the event ›'), footer: noPush(l, roundWhy) }),
   },
-  'round.out': { kind: 'plans', text: (a, l) => ({ title: by(l, 'Du bist nicht mehr in der Runde', 'You are no longer in the round'), body: others(l) }) },
+  'round.out': { kind: 'plans', text: (a, l) => ({ title: by(l, 'Du bist nicht mehr in der Runde', 'You are no longer in the round'), body: others(l) }), mail: roundMail({ de: 'Du bist nicht mehr in der Runde.', en: 'You are no longer in the round.' }) },
   'round.crew': {
     kind: 'plans',
     text: (a, l) => by(l, { title: `${str(a.name) ?? 'Jemand'} macht eine Runde auf`, body: `${str(a.event) ?? ''}. Nur für die Crew.` }, { title: `${str(a.name) ?? 'Someone'} is opening a round`, body: `${str(a.event) ?? ''}. Crew only.` }),
@@ -269,6 +286,7 @@ const TEXT = {
         { title: 'Neuer Treffpunkt', body: `${str(a.name) ?? 'Jemand'} hat den Treffpunkt für ${str(a.event) ?? 'eure Runde'} geändert.` },
         { title: 'New meeting point', body: `${str(a.name) ?? 'Someone'} changed the meeting point for ${str(a.event) ?? 'your round'}.` },
       ),
+    mail: roundMail({ de: 'Neuer Treffpunkt.', en: 'New meeting point.' }, { de: 'Zur Runde ›', en: 'To the round ›' }, 'map'),
   },
   'round.ask': {
     kind: 'plans',
@@ -283,8 +301,11 @@ const TEXT = {
   'round.cancelled': {
     kind: 'plans',
     text: (a, l) => by(l, { title: 'Die Runde fällt aus', body: `${str(a.name) ?? 'Jemand'} hat abgesagt. ${others(l)}` }, { title: 'The round is off', body: `${str(a.name) ?? 'Someone'} cancelled. ${others(l)}` }),
+    mail: roundOff,
   },
-  'round.closed': { kind: 'plans', text: (a, l) => by(l, { title: 'Die Runde fällt aus', body: `Wir haben sie geschlossen. ${others(l)}` }, { title: 'The round is off', body: `We closed it. ${others(l)}` }) },
+  // The host's account is gone (users.ts `removeUser`): no name, and it was not us.
+  'round.off': { kind: 'plans', text: (a, l) => ({ title: by(l, 'Die Runde fällt aus', 'The round is off'), body: others(l) }), mail: roundOff },
+  'round.closed': { kind: 'plans', text: (a, l) => by(l, { title: 'Die Runde fällt aus', body: `Wir haben sie geschlossen. ${others(l)}` }, { title: 'The round is off', body: `We closed it. ${others(l)}` }), mail: roundOff },
   // A quick message in a round: `say` is the key (lib/social.ts), the event is the body.
   'round.say': {
     kind: 'plans',
@@ -328,10 +349,12 @@ const TEXT = {
   'gathering.changed': {
     kind: 'plans',
     text: (a, l) => ({ title: by(l, `Geändert: ${str(a.title) ?? ''}`, `Changed: ${str(a.title) ?? ''}`), body: [moment(a, l), str(a.place)].filter(Boolean).join(' · ') }),
+    mail: gatherMail({ de: 'Geändert.', en: 'Changed.' }, { de: 'So ist es jetzt:', en: 'This is how it is now:' }),
   },
   'gathering.cancelled': {
     kind: 'plans',
     text: (a, l) => ({ title: by(l, `Abgesagt: ${str(a.title) ?? ''}`, `Cancelled: ${str(a.title) ?? ''}`), body: str(a.name) ? by(l, `${str(a.name)} hat abgesagt.`, `${str(a.name)} called it off.`) : by(l, 'Die Einladung fällt aus.', 'The invitation is off.') }),
+    mail: gatherMail({ de: 'Abgesagt.', en: 'Cancelled.' }, { de: 'Das findet leider nicht statt:', en: 'Sadly this isn’t happening:' }),
   },
   // "In mitda zeigen" (gatherings.reviewPublish): our answer to the host.
   'gathering.published': {
@@ -441,6 +464,11 @@ export function pushText(key: PushKey, args: PushArgs, lang: Lang): Copy & { kin
   const copy = t.text(args, lang);
   return { ...copy, kind: t.kind, mail: t.mail?.(args, lang, copy) };
 }
+
+// What someone on their way has to notice: these make a sound on an iPhone, where a push without one stays silent
+// (Android's channels sound by themselves). Everything else stays quiet there.
+const URGENT: ReadonlySet<PushKey> = new Set<PushKey>(['round.meet', 'round.yes', 'round.out', 'round.cancelled', 'round.closed', 'round.off', 'event.cancelled', 'event.moved', 'event.newPlace', 'gathering.changed', 'gathering.cancelled']);
+export const isUrgent = (key: PushKey, args: PushArgs = {}) => URGENT.has(key) || (key === 'round.say' && args.say === 'where');
 export const isPushKey = (key: string): key is PushKey => Object.hasOwn(TEXT, key);
 
 /** The args of `follow.news` for a bundle: one item keeps its own wording, several are counted (a series is an event). */
@@ -480,3 +508,15 @@ export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], key: Push
   const clean = Object.fromEntries(Object.entries(args).filter((e): e is [string, string | number] => e[1] !== undefined));
   await ctx.scheduler.runAfter(0, pushToUsers, { userIds, key, args: clean, url, ...opts });
 }
+
+/** Everyone on our team. */
+export async function adminIds(ctx: QueryCtx) {
+  const admins = await ctx.db
+    .query('users')
+    .withIndex('by_admin', (q) => q.eq('isAdmin', true))
+    .take(100);
+  return admins.filter((u) => !u.bannedAt).map((u) => u._id);
+}
+
+/** A push to every admin. */
+export const tellAdmins = async (ctx: MutationCtx, text: { title: string; body: string }, url: string) => pushTo(ctx, await adminIds(ctx), 'admin', text, url);

@@ -5,29 +5,31 @@ import { useState } from 'react';
 
 import { Button } from '@/components/button';
 import { ButtonMenu } from '@/components/button-menu';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { StubTile } from '@/components/stub-tile';
+import { Thumb } from '@/components/thumb';
 import { useToast } from '@/components/toast';
 import { categoryColors } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDate, formatDay, formatDayOfMonth, formatStamp } from '@/utils/format';
 import { copyLink } from '@/utils/share';
 
-import { AddRow, Block, Thumb } from '../page';
+import { AddRow, Block } from '../page';
 import { Fact, Facts } from '../tile';
 import { TextSheet, useRowAction } from './actions';
+import { category } from './inbox/kit';
 import { claimPath, shownLink, stageBadge } from './outreach-kit';
 import { actionOf, type OutreachDetail, type OutreachPlace, type Way } from './outreach-model';
 import { ApproachSheet, QrSheet, RecordSheet, type OutreachMail } from './outreach-sheets';
-import { Dock, dots, PaneHead, ThumbIcon } from './panes';
+import { Dock, dots, PaneHead } from './panes';
 import { useOpenThing } from './thing';
 
 const o = (key: string, options?: Record<string, unknown>) => t(`manage.outreach.${key}`, options);
 // The stub of a log row wears what happened: an answer its colour, everything else ours.
 const LOG_FAMILY: Record<string, 'green' | 'orange'> = { yes: 'green', no: 'orange', withdrawn: 'orange' };
 
-export type OutreachPaneProps = {
+type OutreachPaneProps = {
   place: OutreachPlace;
   detail: OutreachDetail;
   /** The signed-in admin's first name, for the texts. */
@@ -60,7 +62,7 @@ export function OutreachPaneView({ place, detail, me, onAsked, onMail, onRecord,
       <PaneHead
         leading={<Thumb image={place.image} kind="place" seed={place.placeId} categories={place.category ? [place.category] : []} />}
         title={place.name}
-        line={dots(place.category && t(`category.${place.category}`, { defaultValue: place.category }), place.address, place.anchor && o('anchor'))}
+        line={dots(place.category && category(place.category), place.address, place.anchor && o('anchor'))}
         badge={place.stage === 'yes' ? { label: o('stage.yes'), tone: 'live' } : stageBadge(place)}
       />
 

@@ -70,7 +70,7 @@ export const refreshAll = internalAction({
       };
       for (const p of places) {
         const many = nearby(p, places);
-        const res = many.length ? await motis<{ duration?: number }[]>(oneToManyUrl('', p, many)) : [];
+        const res = many.length ? await motis<{ duration?: number }[]>(oneToManyUrl(p, many)) : [];
         if (!Array.isArray(res)) {
           // MOTIS down: each try waits the full timeout, so stop before the action's 10 min run out; old rows stay.
           if (++failed < 5) continue;

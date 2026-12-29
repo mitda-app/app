@@ -5,28 +5,19 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import type { Id } from '@convex/_generated/dataModel';
-import { Button } from '@/components/button';
 import { DayStrip } from '@/components/day-strip';
-import { Appear, Swap, useFadeThrough } from '@/components/motion';
+import { useFadeThrough } from '@/components/motion';
 import { Page } from '@/components/page';
 import { Message, OfflineMessage, useOffline } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
-import { ThemedText } from '@/components/themed-text';
 import { filmPoster, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
-import { BarButton, BarDays } from '@/screens/feed/day-bar';
+import { BarButton, BarDays, FilterLine } from '@/screens/feed/day-bar';
 import { haptic } from '@/utils/haptics';
 
 import { applyKinoFilters, kinoFilterLabels, resetKinoFilters, useKinoFilters } from './filters';
-import { dayLabel, DAYS, FilmShelf, useProgramme } from './parts';
-
-const ios = process.env.EXPO_OS === 'ios';
-
-const dayOf = (raw: string | undefined) => {
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 0 && n < DAYS ? n : 0;
-};
+import { dayLabel, dayOf, DAYS, FilmShelf, useProgramme } from './parts';
 
 /**
  * `/kino`, a pushed page with the bar title "Kino" (`?place=` narrows it to one cinema, whose name is then the title;
@@ -94,19 +85,7 @@ export function KinoPage() {
             <DayStrip label={t('kino.day')} options={days} value={String(offset)} onChange={(v) => setOffset(Number(v))} />
           </BarDays>
         </View>
-        {labels.length ? (
-          <Appear>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Swap id={labels.join(' · ')} style={{ flex: 1 }}>
-                <ThemedText variant="label" numberOfLines={2}>
-                  {labels.join(' · ')}
-                </ThemedText>
-              </Swap>
-              {/* Off iOS the label, not the button's padding, ends at the content edge. */}
-              <Button variant="plain" label={t('filter.reset')} onPress={reset} style={ios ? undefined : { marginEnd: -space.xl }} />
-            </View>
-          </Appear>
-        ) : null}
+        {labels.length ? <FilterLine labels={labels} onReset={reset} /> : null}
       </View>
 
       {offline ? (

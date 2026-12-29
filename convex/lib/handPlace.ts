@@ -27,10 +27,9 @@ export async function handPlace(ctx: MutationCtx, place: Doc<'places'>, organize
     await Promise.all(giveaways.map((g) => ctx.db.patch(g._id, { organizerId })));
   }
   if (!from) return;
-  // shortcut: reads up to 500 series of the account before; add a by_place index past that
   const series = await ctx.db
     .query('eventSeries')
-    .withIndex('by_organizer', (q) => q.eq('organizerId', from))
-    .take(500);
-  await Promise.all(series.filter((s) => s.placeId === place._id).map((s) => ctx.db.patch(s._id, { organizerId })));
+    .withIndex('by_place', (q) => q.eq('placeId', place._id))
+    .collect();
+  await Promise.all(series.filter((s) => s.organizerId === from).map((s) => ctx.db.patch(s._id, { organizerId })));
 }

@@ -10,6 +10,12 @@ export function showsWhole(photo: number, frame: number) {
 /** How the owner framed a photo (convex/schema.ts `imageCrop`). */
 export type Crop = { x: number; y: number; zoom: number; fit?: 'fill' | 'whole' };
 
+/**
+ * The photo of a thumbnail, null for the brand art: never a stock photo, whose licence wants its credit beside it, which
+ * nobody can read at that size. A picture from the venue's own page (a credit without a licence) shows.
+ */
+export const thumbImage = (x: { image?: string | null; noImage?: boolean; credit?: { license?: string } | null }) => (x.noImage || x.credit?.license ? null : (x.image ?? null));
+
 /** Whole or cropped in this frame: the owner's choice, else by shape (`showsWhole`). */
 export const fitsWhole = (photo: number, frame: number, crop?: Crop | null) => (crop?.fit ? crop.fit === 'whole' : showsWhole(photo, frame));
 
@@ -31,8 +37,8 @@ export function placement(photo: number, frame: number, { x, y, zoom }: Crop) {
 }
 
 /** Short side in pixels: below MIN an upload is refused, below GOOD it is taken with a note (a 16:9 hero on a 3x phone is ~720 px tall). */
-export const MIN_IMAGE_SIDE = 400;
-export const GOOD_IMAGE_SIDE = 720;
+const MIN_IMAGE_SIDE = 400;
+const GOOD_IMAGE_SIDE = 720;
 
 /** How sharp an upload will look. An unknown size (0, NaN) is 'ok': the picker could not tell, so nothing is held back. */
 export function imageQuality(width: number, height: number): 'ok' | 'low' | 'bad' {

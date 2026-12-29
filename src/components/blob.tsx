@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, type ViewStyle } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -15,20 +15,19 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { leaveUp } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { blob } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { haptic } from '@/utils/haptics';
 
 /** What the blob can be asked to do once. Each ends where he rests, so he goes back to his idle without a seam. */
-export type BlobAct = 'hello' | 'cheer' | 'shrug' | 'droop' | 'peek' | 'clapL' | 'clapR';
+type BlobAct = 'hello' | 'cheer' | 'shrug' | 'droop' | 'peek' | 'clapL' | 'clapR';
 /** Which of the three friends: blue (the one with hands), teal (calm) or pink (cheeky). */
-export type BlobFriend = keyof typeof blob.friend;
+type BlobFriend = keyof typeof blob.friend;
 /** `tired`: he yawns and falls asleep once he is on screen. */
-export type BlobMood = 'awake' | 'asleep' | 'tired';
+type BlobMood = 'awake' | 'asleep' | 'tired';
 /** How he arrives once he is on screen: falls in from above, hops up from below, or is just there. */
-export type BlobEnter = 'fall' | 'hop' | 'none';
+type BlobEnter = 'fall' | 'hop' | 'none';
 
 type ActName = keyof typeof blob.acts;
 type Part = 'armL' | 'armR' | 'reachL' | 'reachR' | 'lean' | 'hop' | 'sqx' | 'sqy' | 'happy' | 'mouthX' | 'mouthY' | 'lookX' | 'lookY' | 'eyeX' | 'eyeY' | 'sleepy' | 'showL' | 'showR';
@@ -447,41 +446,5 @@ export function BlobDuo({ size, friends = ['blue', 'teal'], scheme, hold }: { /*
         ))}
       </Animated.View>
     </View>
-  );
-}
-
-const MomentContext = createContext<(act: BlobAct) => void>(() => {});
-
-/** Shows the blob in the middle of the screen for one reaction (`BlobMomentProvider`). */
-export const useBlobMoment = () => useContext(MomentContext);
-
-/**
- * Mounted once in the root layout. `useBlobMoment()(act)`: the blob falls into the middle of the screen, lands, plays
- * the reaction and leaves upwards. Above everything and not in the way: touches go through him. A new moment replaces
- * the one on screen.
- * @use Once in the root layout. To show him, call `useBlobMoment()` where something was answered ("Wie war's?").
- * @not Anywhere but the root layout. A blob that belongs to a place on the screen (`LiveBlob`). Errors.
- * @limit One at a time. Only right after the person did something; never on its own.
- */
-export function BlobMomentProvider({ children }: { children: ReactNode }) {
-  const [moment, setMoment] = useState<{ id: number; act: BlobAct }>();
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const show = useCallback((act: BlobAct) => {
-    clearTimeout(timer.current);
-    setMoment({ id: Date.now(), act });
-    timer.current = setTimeout(() => setMoment(undefined), blob.enter.fall.ms + lengthOf('land') + lengthOf(act) + blob.moment);
-  }, []);
-  return (
-    <MomentContext.Provider value={show}>
-      {children}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        {moment ? (
-          <Animated.View key={moment.id} exiting={leaveUp}>
-            <BlobFigure size={blob.size.illustration} act={moment.act} inert />
-          </Animated.View>
-        ) : null}
-      </View>
-    </MomentContext.Provider>
   );
 }

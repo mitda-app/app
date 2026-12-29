@@ -38,10 +38,10 @@ async function byline(ctx: QueryCtx, author: Doc<'authors'>) {
 }
 
 /** The entries one can still go to: published, and an event not over yet. In the author's order. */
-async function live(ctx: QueryCtx, guide: Doc<'guides'>, now: number) {
+async function live(ctx: QueryCtx, guide: Doc<'guides'>, now: number, get: Get) {
   const rows = await Promise.all(
     guide.items.map(async (item) => {
-      const r = await publishedItem(ctx, item);
+      const r = await publishedItem(ctx, item, get);
       return r && !(r.kind === 'event' && isOverEvent(r.event, now)) ? { why: item.why ?? null, r } : null;
     }),
   );
@@ -50,7 +50,7 @@ async function live(ctx: QueryCtx, guide: Doc<'guides'>, now: number) {
 
 /** A list as a card: its first three pictures, how many entries, who wrote it. Null while it has too few live entries. */
 async function card(ctx: QueryCtx, guide: Doc<'guides'>, now: number, get: Get) {
-  const [rows, author] = [await live(ctx, guide, now), await get(guide.authorId)];
+  const [rows, author] = await Promise.all([live(ctx, guide, now, get), get(guide.authorId)]);
   if (rows.length < GUIDE_MIN_LIVE || !author) return null;
   const pictures = await Promise.all(
     rows.slice(0, 3).map(async ({ r }) => {
@@ -97,10 +97,10 @@ export const get = query({
       .withIndex('by_slug', (q) => q.eq('slug', slug))
       .unique();
     if (!guide || guide.status !== 'published') return null;
-    const [author, city] = [await ctx.db.get(guide.authorId), await ctx.db.get(guide.cityId)];
+    const [author, city] = await Promise.all([ctx.db.get(guide.authorId), ctx.db.get(guide.cityId)]);
     if (!author || !city) return null;
     const rows = await Promise.all(
-      (await live(ctx, guide, now)).map(async ({ why, r }) =>
+      (await live(ctx, guide, now, cached(ctx))).map(async ({ why, r }) =>
         r.kind === 'place'
           ? { kind: 'place' as const, why, place: await placeRow(ctx, r.place, await activeDeal(ctx, r.place._id)) }
           : { kind: 'event' as const, why, event: await eventCard(ctx, r.event, r.place, city.timezone) },
@@ -127,7 +127,7 @@ export const author = query({
       .withIndex('by_slug', (q) => q.eq('slug', slug))
       .unique();
     if (!author || author.binnedAt) return null;
-    const [mine, city] = [await ctx.db.query('guides').withIndex('by_author', (q) => q.eq('authorId', author._id)).take(CAP), await ctx.db.get(author.cityId)];
+    const [mine, city] = await Promise.all([ctx.db.query('guides').withIndex('by_author', (q) => q.eq('authorId', author._id)).take(CAP), ctx.db.get(author.cityId)]);
     const guides = await cards(ctx, mine.filter((g) => g.status === 'published'), now);
     return { ...(await byline(ctx, author)), bio: author.bio ?? null, link: author.link ?? null, city: city ? { slug: city.slug, name: city.name } : null, guides: guides.sort((a, b) => b.checkedAt - a.checkedAt) };
   },

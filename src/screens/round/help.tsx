@@ -14,6 +14,8 @@ import { t } from '@/i18n';
 import { roundArgs } from '@/utils/entry';
 import { HELP_LINES, lineOpen, type HelpLine } from '@/utils/help-lines';
 
+import { othersIn, reportHref } from './parts';
+
 const noop = () => () => {};
 /** A desktop browser has no dialler: the numbers are text to select there, not links. */
 const useDesktop = () =>
@@ -40,11 +42,11 @@ export function RoundHelpSheet() {
   const [picking, setPicking] = useState(false);
 
   const signals = round?.event.awareness ?? [];
-  const others = round ? [...round.who.filter((w) => !w.me).map((w) => ({ name: w.name, about: w._id as string })), ...round.requests.map((r) => ({ name: r.name, about: r.userId as string }))].filter((p) => p.name) : [];
+  const others = round ? othersIn(round) : [];
   const report = (p: { name: string; about: string }) => {
     // The report form is a page of its own: this sheet makes way for it.
     close();
-    router.push(`/report?kind=round&id=${round!._id}&name=${encodeURIComponent(p.name)}&about=${p.about}` as Href);
+    router.push(reportHref(round!._id, p));
   };
 
   const line = (key: HelpLine, name: string, hours?: string) => {

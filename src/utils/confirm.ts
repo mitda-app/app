@@ -1,13 +1,9 @@
 import { router, type Href } from 'expo-router';
 
-import { t } from '@/i18n';
-
-export type ConfirmAsk = {
+type ConfirmAsk = {
   title: string;
   body?: string;
   action: string;
-  /** Unused since the ask became our sheet (swiping down is cancel); kept so callers read the same. */
-  cancel?: string;
   destructive?: boolean;
   onConfirm: () => void;
 };
@@ -24,7 +20,7 @@ export const clearConfirm = (ask?: ConfirmAsk) => {
  * `destructive` paints the confirm button red: only for deleting, removing, cancelling. Approve, publish and the like pass `false`.
  * `body` = the consequence in one line.
  */
-export function confirm({ cancel = t('common.cancel'), destructive = true, ...ask }: ConfirmAsk) {
-  pendingConfirm = { cancel, destructive, ...ask };
+export function confirm({ destructive = true, ...ask }: ConfirmAsk) {
+  pendingConfirm = { destructive, ...ask };
   router.push('/confirm' as Href);
 }

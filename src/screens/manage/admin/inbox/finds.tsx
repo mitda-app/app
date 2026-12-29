@@ -2,31 +2,37 @@
 // after, a possible duplicate as two tiles side by side, something gone, a new place) and a place OpenStreetMap
 // brought. An event a source found is an `event` entry of the inbox (./cards.tsx `Review`).
 import { useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useAction } from 'convex/react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
-import { Field, Section } from '@/components/form';
+import { Field, Section, ThumbIcon } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { Photo } from '@/components/media';
 import { Touchable } from '@/components/touchable';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { Working } from '@/components/working';
+import { categoryColors, colors, radius, space } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatDateTime, formatDayDate, formatLong, formatPrice } from '@/utils/format';
+import { errorText } from '@/utils/manage-error';
 
 import { PlaceTile, SpotFacts } from '../../facts/place';
 import { Actions, Block, Stub } from '../../page';
-import { ThumbIcon } from '../thumb';
 import { NoteBox, Tile, type Note } from '../../tile';
 import { useRowAction } from '../actions';
 import { Dock, dots, PaneHead, type Line } from '../panes';
 import { useSettle, useDecisions, type Ask as Row } from './decide';
 import { Blocks } from './judged';
-import { BeforeAfter, category, Cells, Decide, host, KeyLine, stack, useKeys, Value, web, type Cell, type KindProps } from './kit';
+import { BeforeAfter, category, Cells, Decide, host, KeyLine, quiet, stack, useKeys, Value, web, type Cell, type KindProps } from './kit';
+import { NoteSheet } from './notes';
 import { Verdict } from './verdict';
 
 const noKeys = () => {};
@@ -34,14 +40,10 @@ const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.fi
 const c = (key: string) => t(`manage.inbox.cell.${key}`);
 const PICTURE = 2; // width / height of a found place's photo
 const stars = new Intl.NumberFormat(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const many = new Intl.NumberFormat(i18n.locale);
 const THUMB = 4 / 3; // width / height of the photos to pick from below it
 const field = (k: string) => f(`field.${k}`, { defaultValue: k });
 const mapsUrl = (p: { name: string; address?: string | null; lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address || `${p.lat},${p.lng}`}`)}`;
-const quiet = (text: string) => (
-  <ThemedText variant="subhead" tone="secondaryLabel">
-    {text}
-  </ThemedText>
-);
 const link = (label: string, onPress: () => void) => <Button variant="plain" icon="external" label={label} onPress={onPress} />;
 const factPrice = (x: NonNullable<Row['fact']>) => formatPrice({ isFree: x.isFree ?? false, priceMin: x.priceMin ?? null, priceMax: x.priceMax });
 const factWhen = (x: NonNullable<Row['fact']>) => (x.noTime ? formatDate(x.startsAt) : formatLong(x.startsAt));
@@ -175,14 +177,52 @@ function Duplicate({ r, title, more, reply, onKeys, wide, locked }: { r: Row; ti
   );
 }
 
+const STARS = 5;
+const starRow = (color: string | typeof colors.fill) => (
+  <View style={{ flexDirection: 'row' }}>
+    {Array.from({ length: STARS }, (_, i) => (
+      <Icon key={i} name="rate" size="button" color={color} />
+    ))}
+  </View>
+);
+/** Google's rating of a found place, first on its card: five stars filled as far as it goes, the number, how many gave one. For the decision only: guests never see it. */
+function Rating({ rating, count }: { rating?: number; count?: number }) {
+  if (rating === undefined && count === undefined) return null; // the source never said
+  const label = rating === undefined ? t('manage.inbox.noRating') : t('manage.inbox.rating', { stars: stars.format(rating), count: count ?? 0 });
+  return (
+    <View accessible accessibilityLabel={`${c('rating')}: ${label}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+      <View>
+        {starRow(colors.fill)}
+        {/* The filled ones lie over the empty ones, cut off where the rating ends. */}
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${((rating ?? 0) / STARS) * 100}%`, overflow: 'hidden' }}>{starRow(categoryColors.yellow.strong)}</View>
+      </View>
+      {rating === undefined ? null : <ThemedText variant="headline">{stars.format(rating)}</ThemedText>}
+      {quiet(rating === undefined ? t('manage.inbox.noRating') : t('manage.inbox.ratings', { count: count ?? 0, number: many.format(count ?? 0) }))}
+    </View>
+  );
+}
+
+const reading = new Set<string>(); // cards whose website is being read: opening one twice asks once
+/** The website of an open card nobody read yet is read now, so what it adds is there before the answer. Why not, if it cannot be. */
+function useSite(findId: Id<'finds'>, unread: boolean) {
+  const read = useAction(api.finder.readFound);
+  const [failed, setFailed] = useState<{ findId: string; why: string }>();
+  useEffect(() => {
+    if (!unread || reading.has(findId)) return;
+    reading.add(findId);
+    read({ findId })
+      .catch((e) => setFailed({ findId, why: errorText(e) }))
+      .finally(() => reading.delete(findId));
+  }, [findId, unread, read]);
+  return failed?.findId === findId ? failed.why : undefined;
+}
+
 /** What the source says about something we do not have yet: only what it said, every value unchecked. */
 function newCells(r: Row): (Cell | false)[] {
   if (r.spot) {
     const s = r.spot;
     // Its other facts are the place's own cells, each corrected in place before it is taken in (`SpotFacts`).
     return [
-      // Google's, for the decision only: guests never see it.
-      r.source?.kind === 'maps' && { label: c('rating'), value: s.rating !== undefined ? t('manage.inbox.rating', { stars: stars.format(s.rating), count: s.ratings ?? 0 }) : s.ratings === 0 && t('manage.inbox.noRating') },
       // The name was shortened by the KI: what the source wrote, and why. Not once an admin set it.
       ...(r.listedAs && r.fix?.name === undefined ? [{ label: c('listedAs'), value: r.listedAs }, { label: c('nameWhy'), value: r.nameWhy }] : []),
       { label: c('picture'), value: s.image?.creator, state: 'guess', onPress: s.image ? web(s.image.pageUrl) : undefined },
@@ -237,8 +277,11 @@ export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProp
   const draft = r.kind === 'event' && r.fact?.description != null && (r.ask === 'new' || (r.ask === 'duplicate' && !!r.source));
   const [about, setAbout] = useState(r.fact?.description ?? '');
   const [drafting, setDrafting] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const siteFailed = useSite(r._id, r.unread && !locked);
   const creates = (yes: boolean) => draft && (r.ask === 'new' ? yes : !yes);
   const name = entry.title;
+  const addWith = (note: string) => settle(t('manage.inbox.note.sent', { title: name }), () => answer({ findId: r._id, yes: true, note }));
   const reply = (yes: boolean, keepThis?: boolean) => () =>
     settle(t(`manage.inbox.answered.${r.ask}.${yes ? 'yes' : 'no'}`, { title: name }), () => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), r.ask === 'gone' ? !yes : yes || r.ask !== 'new');
   // The whole thing lives on its own page (Programm, Venues): a quiet way there, not a form.
@@ -252,7 +295,10 @@ export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProp
     <Dock main={yes('apply')}>{no('keep')}</Dock>
   ) : r.ask === 'new' ? (
     // Not blue while something is missing: the block over it says what.
-    <Dock main={yes('add', !r.spot || r.complete)}>{no('skip')}</Dock>
+    <Dock main={yes('add', !r.spot || r.complete)}>
+      {no('skip')}
+      {r.spot ? <Button variant="tonal" icon="ai" label={t('manage.inbox.note.add')} accessibilityLabel={t('manage.inbox.note.title')} onPress={() => setNoting(true)} /> : null}
+    </Dock>
   ) : r.kind === 'place' ? (
     <Dock main={yes('hide')}>{no('stays')}</Dock>
   ) : (
@@ -311,6 +357,7 @@ export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProp
         title={name}
         subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? (r.fix?.address ?? r.spot.address) : r.fact?.venue) || undefined}
         kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
+        {r.ask === 'new' && r.source?.kind === 'maps' && r.spot ? <Rating rating={r.spot.rating} count={r.spot.ratings} /> : null}
         {note ? <NoteBox {...note} /> : null}
         {r.ask === 'change' ? <BeforeAfter rows={changes(r)} from={t('manage.inbox.side.ours')} to={r.source?.name ?? t('manage.inbox.then')} /> : null}
         {r.ask === 'new' && r.picture ? (
@@ -340,6 +387,7 @@ export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProp
             )}
           </View>
         ) : null}
+        {r.ask === 'new' && r.unread ? siteFailed ? quiet(siteFailed) : <Working label={t('manage.inbox.siteReading')} /> : null}
         {r.ask === 'new' && r.spot ? <SpotFacts row={r} /> : null}
         {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
         {draftCell}
@@ -347,6 +395,7 @@ export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProp
         {answers}
       </Tile>
       {draftSheet}
+      {noting && !locked ? <NoteSheet title={name} onClose={() => setNoting(false)} onSend={addWith} /> : null}
     </>
   );
 }

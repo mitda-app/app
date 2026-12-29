@@ -100,10 +100,10 @@ export function wentAlong(plan: Plan, votes: readonly Vote[], me: { userId?: str
 
 type Timed = { startsAt: number; endsAt?: number | null };
 /** From half an hour before the start until the end: when being there means being at the event. */
-export const duringEvent = (event: Timed, now: number) => now >= event.startsAt - HOUR / 2 && now <= endOf(event);
+export const nearWindow = (event: Timed, now: number) => now >= event.startsAt - HOUR / 2 && now <= endOf(event);
 
 /** The location hint, decided on the device: the phone is at the place while the event runs. The position itself goes nowhere. */
-export const wasNear = (event: Timed, site: Site, pos: LatLng, now: number) => duringEvent(event, now) && metersTo(pos, site) <= NEAR_M;
+export const wasNear = (event: Timed, site: Site, pos: LatLng, now: number) => nearWindow(event, now) && metersTo(pos, site) <= NEAR_M;
 
 /**
  * When being far away means not being there: from the start until halfway to the end. Before it the person may still be

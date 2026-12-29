@@ -8,21 +8,14 @@ import { BarLeading } from '@/components/bar-leading';
 import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/screen-state';
 import { SignIn } from '@/components/sign-in';
-import { StoryCard } from '@/components/story-card';
 import { space, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
 import { errorCode, errorText } from '@/utils/manage-error';
 
+import { JoinSteps } from './join-steps';
 import { Page, PageSkeleton } from './page';
 
 /** /manage: sign-in gate, then the dashboard's own stack. The server checks every role; this only saves a round of errors. */
-// The join page's steps (screens/manage/join.tsx), so a guest who came to add a place sees where this goes.
-const STEPS = [
-  { icon: 'mail', text: t('manage.requests.steps.send') },
-  { icon: 'shield', text: t('manage.requests.steps.check') },
-  { icon: 'store', text: t('manage.requests.steps.setup') },
-] as const;
-
 export function ManageLayout() {
   const stackScreenOptions = useStackScreenOptions();
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -67,7 +60,7 @@ export function ManageLayout() {
             <PageSkeleton />
           ) : joining ? (
             <>
-              <StoryCard crew={['shop']} align="start" eyebrow={t('manage.requests.stepsEyebrow')} title={t('manage.requests.stepsTitle')} rows={STEPS} />
+              <JoinSteps />
               <SignIn intro={t('manage.shell.signInJoin')} />
             </>
           ) : (

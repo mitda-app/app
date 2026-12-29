@@ -12,6 +12,7 @@ import type { Prefill } from '@convex/maps';
 import type { Id } from '@convex/_generated/dataModel';
 import { OVERRIDES, type HypeOverride } from '@convex/lib/hype';
 import { TIERS } from '@convex/lib/rank';
+import { MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { CampaignLogo } from '@/components/campaign';
 import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
@@ -21,8 +22,11 @@ import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { PLACE_PRESETS } from '@/utils/presets';
@@ -160,10 +164,9 @@ function ChoiceSheet<T extends string>({ title, hint, options, value, onPick, on
 /**
  * What only we set, as cells under the place's facts: visible or hidden, when it was last checked, the site's size, the
  * ranking and the forced label. Each says what is stored; a tap asks (visible, "Stimmt noch"), opens a choice in a sheet
- * or the site's page. `dirty`: an editor holds unsaved changes, so the place is not published as it stands on screen
- * (contract rule 6). Publishing with gaps names them first, and never blocks.
+ * or the site's page. Publishing with gaps names them first, and never blocks.
  */
-function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
+function Ours({ place }: { place: Place }) {
   const router = useRouter();
   const act = useRowAction();
   const updatePlace = useMutation(api.admin.updatePlace);
@@ -205,7 +208,7 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
           label={t('manage.venues.place.visibility')}
           value={t(published ? 'manage.venues.place.visible' : 'manage.venues.place.hidden')}
           state={published ? 'ok' : 'missing'}
-          onPress={dirty ? undefined : visibility}
+          onPress={visibility}
         />
         <Fact label={t('manage.venues.place.checked')} value={formatDate(place.verifiedAt)} state={place.stale ? 'waiting' : 'ok'} origin={place.stale ? t('manage.venues.place.stale') : undefined} onPress={check} />
         <Fact
@@ -221,7 +224,6 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
           onPress={() => setChoosing('hype')}
         />
       </Facts>
-      <StatusLine text={dirty ? t('manage.inbox.saveFirst') : undefined} />
       {choosing === 'account' ? <AccountSheet place={place} onClose={close} /> : null}
       {choosing === 'tier' ? (
         <ChoiceSheet
@@ -318,8 +320,9 @@ function Campaigns({ place }: { place: Place }) {
  * and deals as its relations know them), and who would notice: its team in Mein Place, a claim link we sent it.
  */
 function PlaceBin({ place, done }: { place: Place; done: () => void }) {
-  const [now] = useState(() => Date.now());
-  const rels = useQuery(api.relations.of, { kind: 'place', id: place._id, now });
+  // The clock of `Connected` (thing.tsx), so both share one subscription.
+  const now = queryClock(useNow(MIN), 10 * MIN);
+  const rels = useKept(useQuery(api.relations.of, { kind: 'place', id: place._id, now }));
   const outreach = useQuery(api.outreach.detail, { placeId: place._id });
   const events = rels?.filter((r) => r.kind === 'event').length ?? 0;
   const deals = rels?.filter((r) => r.kind === 'deal').length ?? 0;
@@ -340,7 +343,7 @@ function PlacePage({ place, done }: { place: Place; done: () => void }) {
   const org = place.organizerId;
   return (
     <>
-      <PlaceTile placeId={place._id} note={place.status === 'hidden' ? { text: t('manage.venues.place.hidden') } : place.stale ? { text: t('manage.venues.place.stale'), light: 'wait' } : null}>{({ dirty }) => <Ours place={place} dirty={dirty} />}</PlaceTile>
+      <PlaceTile placeId={place._id} note={place.status === 'hidden' ? { text: t('manage.venues.place.hidden') } : place.stale ? { text: t('manage.venues.place.stale'), light: 'wait' } : null}>{() => <Ours place={place} />}</PlaceTile>
       <TipSection kind="place" id={place._id} />
       <LinksSection placeId={place._id} />
       <Campaigns place={place} />

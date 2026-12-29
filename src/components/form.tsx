@@ -37,89 +37,6 @@ const pad = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
 export type BadgeSpec = { label: string; tone: 'default' | 'muted' | 'live' | 'wait' | 'alert' | 'ki' };
 const BADGE_FAMILY = { live: 'green', wait: 'yellow', alert: 'orange', ki: 'violet' } as const;
 
-/**
- * What a kind of thing looks like in a row's tile in the admin area: the icon says the kind, the kind has one colour.
- * The guest's menus keep the quiet tile and colour only a state (`light`; owner, 2026-12-17).
- */
-export const tileFamily: Partial<Record<keyof typeof icons, CategoryFamily>> = {
-  // You and what is yours: the account, what you saved, your deals.
-  person: 'pink',
-  account: 'pink',
-  idCard: 'pink',
-  saved: 'pink',
-  deal: 'pink',
-  drop: 'pink',
-  qr: 'pink',
-  // People and places.
-  crew: 'green',
-  group: 'green',
-  following: 'green',
-  place: 'green',
-  home: 'green',
-  where: 'green',
-  power: 'green',
-  solo: 'green',
-  // Ways there and back, and what a place is like.
-  transit: 'green',
-  taxi: 'green',
-  directions: 'green',
-  map: 'green',
-  skyClear: 'green',
-  catFood: 'green',
-  awarenessTeam: 'green',
-  awarenessConcept: 'green',
-  queer: 'green',
-  approachable: 'green',
-  water: 'green',
-  quietRoom: 'green',
-  same: 'green',
-  repair: 'green',
-  // Plans, dates and messages (feedback and a rating are messages to us).
-  calendar: 'blue',
-  plans: 'blue',
-  vote: 'blue',
-  morning: 'blue',
-  mail: 'blue',
-  replies: 'blue',
-  feedback: 'blue',
-  rate: 'blue',
-  thanks: 'blue',
-  time: 'blue',
-  tickets: 'blue',
-  call: 'blue',
-  thumbDown: 'blue',
-  translate: 'blue',
-  edit: 'blue',
-  // Notices, and the place's owner.
-  bell: 'yellow',
-  store: 'yellow',
-  costs: 'yellow',
-  // The app and its tools.
-  phone: 'violet',
-  ai: 'violet',
-  language: 'violet',
-  haptics: 'violet',
-  chart: 'violet',
-  shuffle: 'violet',
-  admin: 'violet',
-  link: 'violet',
-  list: 'violet',
-  share: 'violet',
-  eye: 'violet',
-  eyeOff: 'violet',
-  // Rules, warnings and ways out.
-  terms: 'orange',
-  partnerTerms: 'orange',
-  file: 'orange',
-  signOut: 'orange',
-  shield: 'orange',
-  flag: 'orange',
-  warning: 'orange',
-  repeat: 'orange',
-  search: 'orange',
-  help: 'orange',
-};
-
 /** The square a row leads with (`ThumbIcon`, the dashboard's pictures and its add tile). */
 export const thumbTile = { width: control.lg, height: control.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous' } as const;
 const miniTile = { width: manageLayout.mini, height: manageLayout.mini, borderRadius: radius.sm } as const;
@@ -570,10 +487,10 @@ const isChips = (node: ReactNode) => isValidElement(node) && node.type === Choic
 
 /** Where a hairline above a row starts: at its words when it leads with an icon (the icon column stays one column), as in a native list. */
 const rowInset = (child: ReactNode, tiles: boolean) =>
-  isValidElement<{ icon?: unknown }>(child) && (child.type === ListRow || child.type === SwitchRow) && child.props.icon ? (tiles ? tileIndent : rowIndent) : space.lg;
+  isValidElement<{ icon?: unknown }>(child) && (child.type === ListRow || child.type === FoldRow || child.type === SwitchRow) && child.props.icon ? (tiles ? tileIndent : rowIndent) : space.lg;
 
 /** Where the words of a row with an icon start: a block that belongs to such a row (an unfolded week) lines up with them. */
-export const rowIndent = space.lg + iconSize.button + space.md;
+const rowIndent = space.lg + iconSize.button + space.md;
 /** The same in a `Section` `tiles`, whose rows lead with the wider tile. */
 export const tileIndent = space.lg + thumbTile.width + space.md;
 
@@ -713,6 +630,29 @@ export function ListRow({
     </Touchable>
   ) : (
     <View style={style}>{content}</View>
+  );
+}
+
+/**
+ * The row that folds the list it stands in: it acts in place, so its chevron points down, and up once `open`.
+ * @use The last row of a `Section` with more to show than a few: it opens the rest and folds it again ("Alle 12 Termine", "Vorbei").
+ * @not A row that opens a page (`ListRow`). A dashboard row with a tray of actions under it (`ExpandRow`). The opening hours (`useHoursRows`).
+ * @limit One per `Section`. The list it folds stays with the caller.
+ */
+export function FoldRow({ icon, title, open, onPress }: { icon: keyof typeof icons; title: string; open: boolean; onPress: () => void }) {
+  return (
+    <ListRow
+      icon={icon}
+      title={title}
+      expanded={open}
+      accessory={null}
+      trailing={
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
+        </View>
+      }
+      onPress={onPress}
+    />
   );
 }
 
@@ -869,7 +809,6 @@ export function useLeaveGuard(dirty: boolean) {
     confirm({
       title: t('manage.content.leaveConfirm'),
       action: t('common.discard'),
-      cancel: t('manage.content.stay'),
       onConfirm: () => {
         setLeft(true);
         repeat();
@@ -893,7 +832,7 @@ let unsaved = 0;
 /** Another row, or the pane's ×, while a form beside the list has unsaved changes: asks first (`useLeaveGuard` covers real navigation). */
 export function leaving(go: () => void) {
   if (!unsaved) return go();
-  confirm({ title: t('manage.content.leaveConfirm'), action: t('common.discard'), cancel: t('manage.content.stay'), onConfirm: go });
+  confirm({ title: t('manage.content.leaveConfirm'), action: t('common.discard'), onConfirm: go });
 }
 
 /**

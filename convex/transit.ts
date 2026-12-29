@@ -84,6 +84,12 @@ async function publishedEnd(now: number) {
   return published.until;
 }
 
+/** Every trip of a plan, street-only ones first; null when the planner gives no answer. */
+async function trips(path: string) {
+  const res = await motis<{ direct?: Itinerary[]; itineraries?: Itinerary[] }>(path);
+  return res && [...(res.direct ?? []), ...(res.itineraries ?? [])];
+}
+
 /**
  * The answer behind `home`, shared with the night reminder (convex/homeReminders.ts) so both always agree.
  * Never throws; logs reasons only, never positions.
@@ -97,12 +103,12 @@ export async function homeAnswer(from: LatLng, home: LatLng, after: number): Pro
   if (walk) return walk;
   try {
     // In parallel: the metrics are usually cached, and the plan answer is wasted only beyond the published range.
-    const [until, res] = await Promise.all([
+    const [until, found] = await Promise.all([
       publishedEnd(now),
-      motis<{ direct?: Itinerary[]; itineraries?: Itinerary[] }>(planUrl('', from, home, start, TZ)),
+      trips(planUrl(from, home, start, TZ)),
     ]);
     if (until !== null && unpublished(start, until, TZ)) return { kind: 'unpublished', until };
-    return res ? pickHome([...(res.direct ?? []), ...(res.itineraries ?? [])], start, TZ) : { kind: 'unknown' };
+    return found ? pickHome(found, start, TZ) : { kind: 'unknown' };
   } catch (e) {
     // Never fail the page over the way home. Logs the reason only, never the positions.
     console.error('transit home failed', (e as Error).message);
@@ -118,15 +124,15 @@ export async function wayAnswer(from: LatLng, home: LatLng, at: number): Promise
   const now = Date.now();
   if (!inArea(from) || !inArea(home) || !Number.isFinite(at) || at > now + 400 * DAY) return { kind: 'none' };
   const walk = nextDoor(from, home);
-  if (walk?.kind === 'walk') return walk;
+  if (walk) return walk;
   const w = wayWindow(at, now, TZ);
   try {
-    const [until, res] = await Promise.all([
+    const [until, found] = await Promise.all([
       publishedEnd(now),
-      motis<{ direct?: Itinerary[]; itineraries?: Itinerary[] }>(planUrl('', from, home, w.since, TZ, w.until)),
+      trips(planUrl(from, home, w.since, TZ, w.until)),
     ]);
     if (until !== null && unpublished(w.at, until, TZ)) return { kind: 'unpublished', until };
-    return res ? pickWay([...(res.direct ?? []), ...(res.itineraries ?? [])], w) : { kind: 'down' };
+    return found ? pickWay(found, w) : { kind: 'down' };
   } catch (e) {
     console.error('transit way failed', (e as Error).message);
     return { kind: 'down' };
@@ -188,7 +194,7 @@ export const leg = action({
     const now = Date.now();
     if (!legArgsOk(from, to, arriveBy, now)) return { kind: 'unknown' };
     if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return { kind: 'unknown' };
-    const res = await motis<PlanAnswer>(legUrl('', from, to, arriveBy, mode));
+    const res = await motis<PlanAnswer>(legUrl(from, to, arriveBy, mode));
     return res ? pickLeg(res, arriveBy, mode) : { kind: 'unknown' };
   },
 });
@@ -211,7 +217,7 @@ export const legOptions = action({
     const modes = ['walk', 'transit', 'car'] as const;
     const answers = await Promise.all(
       modes.map(async (mode): Promise<LegAnswer> => {
-        const res = await motis<PlanAnswer>(legUrl('', from, to, arriveBy, mode, after));
+        const res = await motis<PlanAnswer>(legUrl(from, to, arriveBy, mode, after));
         const a = res ? pickLeg(res, arriveBy, mode, after) : ({ kind: 'unknown' } as const);
         return a.kind === 'ok' && a.mode !== mode ? { kind: 'none' } : a;
       }),

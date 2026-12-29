@@ -52,10 +52,14 @@ const INPUTS: Record<string, TextInputProps> = {
   where: { autoComplete: 'street-address', maxLength: 200 },
   event: { maxLength: 80 },
 };
+/** Honeypot: off screen and out of the tab order, so only a bot fills it (convex/requests.ts). */
+export const Trap = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+  <TextInput value={value} onChangeText={onChange} aria-hidden tabIndex={-1} autoComplete="off" {...({ name: 'website' } as object)} style={{ position: 'absolute', left: -10_000, width: 1, height: 1, opacity: 0 }} />
+);
 const PAUSE = 260; // ms the tapped answer stays lit before the next question comes
 
 /** What `send` gets: the typed fields, the taps, and everything that has no field of its own as lines of text. */
-export type Sent = { form: Record<string, string>; picked: Answers; note: string; website?: string };
+type Sent = { form: Record<string, string>; picked: Answers; note: string; website?: string };
 
 /**
  * `flow`: the texts under `partners.ask.<flow>`. `start`: answers and fields the page knows already. `onPick`: the page
@@ -180,10 +184,7 @@ export function Ask({ flow, steps, start, fields, onPick, onField, send }: { flo
                   </View>
                 )}
 
-                {last ? (
-                  // Honeypot: off screen and out of the tab order, so only a bot fills it (convex/requests.ts).
-                  <TextInput value={trap} onChangeText={setTrap} aria-hidden tabIndex={-1} autoComplete="off" {...({ name: 'website' } as object)} style={{ position: 'absolute', left: -10_000, width: 1, height: 1, opacity: 0 }} />
-                ) : null}
+                {last ? <Trap value={trap} onChange={setTrap} /> : null}
                 <StatusLine text={error} error />
                 {/* One tap answers a single choice, so its step needs no button until it has an answer, only a way past it. */}
                 {'options' in step && !step.multi && !has.length ? (

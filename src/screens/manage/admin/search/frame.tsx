@@ -7,18 +7,13 @@ import { fadeIn, fadeOut } from '@/components/motion';
 import { colors, manageLayout, radius, shadow, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { typing } from '../inbox/logic';
 import { SearchField } from '../panes';
 import { hitPath, type Hit } from './hits';
 import { SearchResults, useAdminSearch } from './results';
 
 // A click on a result blurs the field first: the panel waits this long so the click still lands.
 const BLUR_GRACE = 200;
-
-/** Is the keyboard busy in a field of its own (then "/" is a character, not the shortcut; Ctrl K works anywhere)? */
-const typing = () => {
-  const el = document.activeElement as HTMLElement | null;
-  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-};
 
 /**
  * Search everywhere at the top of the desk's sidebar: Ctrl K (Cmd K) or "/" focuses it, Escape clears it (and leaves it when empty), the
@@ -45,7 +40,8 @@ export function FrameSearch() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const combo = (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k';
-      if (!combo && (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || typing())) return;
+      // In a field of its own "/" is a character, not the shortcut; Ctrl K works anywhere.
+      if (!combo && (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement as HTMLElement | null))) return;
       e.preventDefault();
       input.current?.focus();
     };

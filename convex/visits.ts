@@ -30,7 +30,7 @@ import {
   awayWindow,
   COLLECT_HOURS,
   dedupe,
-  duringEvent,
+  nearWindow,
   isYesterday,
   jobNight,
   KEEP_DAYS,
@@ -373,7 +373,7 @@ export const hint = mutation({
     // "near" only while it runs, "away" only in its first half, "calendar" only until it is over: a night can't be claimed after the fact.
     const open =
       kind === "near"
-        ? duringEvent(event, now)
+        ? nearWindow(event, now)
         : kind === "away"
           ? awayWindow(event, now)
           : now <= endOf(event);
@@ -467,27 +467,28 @@ export const tonight = query({
       ),
       ...rows.flatMap((row) => (row.eventId ? [row.eventId] : [])),
     ]);
-    const out = [];
-    for (const raw of ids) {
-      const id = ctx.db.normalizeId("events", raw);
-      const event = id && (await ctx.db.get(id));
-      if (!event || event.status !== "published" || !duringEvent(event, now))
-        continue;
-      const place = event.placeId ? await ctx.db.get(event.placeId) : null;
-      if (!place) continue;
-      out.push({
-        eventId: event._id,
-        startsAt: event.startsAt,
-        endsAt: event.endsAt ?? null,
-        place: {
-          lat: place.lat,
-          lng: place.lng,
-          radiusM: place.radiusM ?? null,
-          entrances: place.entrances ?? null,
-        },
-      });
-    }
-    return out;
+    const found = await Promise.all(
+      [...ids].map(async (raw) => {
+        const id = ctx.db.normalizeId("events", raw);
+        const event = id && (await ctx.db.get(id));
+        if (!event || event.status !== "published" || !nearWindow(event, now))
+          return null;
+        const place = event.placeId ? await ctx.db.get(event.placeId) : null;
+        if (!place) return null;
+        return {
+          eventId: event._id,
+          startsAt: event.startsAt,
+          endsAt: event.endsAt ?? null,
+          place: {
+            lat: place.lat,
+            lng: place.lng,
+            radiusM: place.radiusM ?? null,
+            entrances: place.entrances ?? null,
+          },
+        };
+      }),
+    );
+    return found.filter((x) => x !== null);
   },
 });
 

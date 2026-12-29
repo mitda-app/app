@@ -1,14 +1,12 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import type { Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { BODY_MAX, fill as fillReply } from '@convex/lib/reply';
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
-import { ChoiceChips, Field, Section, useLeaveGuard } from '@/components/form';
+import { ChoiceChips, Field, Section, ThumbIcon, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
@@ -21,7 +19,7 @@ import { useBinned } from '../bin';
 import { DangerButton, NotFound } from '../page';
 import { useRowAction } from './actions';
 import { ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 
 type Kind = 'return' | 'message';
 type Reply = FunctionReturnType<typeof api.replies.list>[number];
@@ -29,29 +27,6 @@ type Reply = FunctionReturnType<typeof api.replies.list>[number];
 const KINDS: readonly Kind[] = ['return', 'message'];
 const path = (id: string) => `/manage/admin/replies?id=${id}`;
 const kindLabel = (k: Kind) => t(k === 'return' ? 'manage.threads.replies.kindReturn' : 'manage.threads.replies.kindMessage');
-
-/**
- * The saved replies of one kind as a row of chips (docs/tech/ADMIN.md "Saved replies"): a tap hands the text, with
- * {venue} and {title} filled from `fill`, to `onPick`; the caller puts it into its own text field. While loading and
- * when there are none only the quiet way to the manage screen shows; it stays under the chips too.
- */
-export function SavedReplies({ kind, fill, onPick }: { kind: 'return' | 'message'; fill?: { venue?: string; title?: string }; onPick: (text: string) => void }) {
-  const replies = useQuery(api.replies.list, { kind });
-  return (
-    <View style={{ gap: space.xs }}>
-      {replies && replies.length > 0 ? (
-        <Appear>
-          <View accessibilityLabel={t('manage.threads.replies.pick')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {replies.map((r) => (
-              <Chip key={r._id} label={r.title} selected={false} onPress={() => onPick(fillReply(r.body, fill ?? {}))} />
-            ))}
-          </View>
-        </Appear>
-      ) : null}
-      <Button variant="plain" tone="secondaryLabel" label={t('manage.threads.replies.manage')} href={'/manage/admin/replies' as Href} style={{ alignSelf: 'flex-start' }} />
-    </View>
-  );
-}
 
 /** Create or change one saved reply: kind, title, the text with its placeholders and a live preview. A form from top to bottom, on its own page or pane. */
 function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {

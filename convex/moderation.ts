@@ -7,9 +7,10 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, type ActionCtx, type MutationCtx, type QueryCtx } from './_generated/server';
-import { ask, metered } from './ai';
+import { ask, metered, settingsOf } from './ai';
 import { orNone, verdictOut, withRules } from './judge';
 import { audit, requireAdmin } from './lib/access';
+import { stopOf } from './lib/aiCost';
 import type { cached } from './lib/cache';
 import { claimKey, clearClaim } from './lib/inbox';
 import { imagePart } from './lib/instagram';
@@ -19,7 +20,6 @@ import { note } from './lib/note';
 import { claude, sha } from './lib/reader';
 import { isPaused } from './lib/sourceProblem';
 import { post, threadFor } from './lib/thread';
-import { CITY_TZ, localDate } from './lib/time';
 import { imageDoc } from './manage';
 import { look as lookV } from './schema';
 import { forgetWorth, settleWorth, worthSoon } from './worth';
@@ -104,24 +104,24 @@ export async function lookAt(ctx: MutationCtx, by: { asAdmin: false } | { asAdmi
   const old = before && ({ kind, doc: before } as Thing);
   const was = old && isOut(old, now) ? old : null;
   const is = after && isOut(after, now) ? after : null;
+  const off = stopOf(await settingsOf(ctx), 0, 'moderation') === 'ai off'; // the switch alone: `ai.stop` also reads the day's bill, which every ask writes
   let news = false;
   for (const part of ['text', 'picture'] as const) {
     const [a, b] = [was && (await versionOf(was, part)), is && (await versionOf(is, part))];
     if (a === b) continue;
     for (const r of await rowsOf(ctx, targetId, part)) await (by.asAdmin && 'userId' in by ? close(ctx, r, false, by.userId) : ctx.db.delete(r._id));
-    if (!b || by.asAdmin) continue;
-    if ((await ctx.runQuery(internal.ai.stop, { task: 'moderation', day: localDate(now, CITY_TZ) })) === 'ai off') continue;
+    if (!b || by.asAdmin || off) continue;
     await ctx.db.insert('moderations', { kind, targetId, part, of: b, waiting: true });
     news = true;
   }
-  if (news) await ctx.scheduler.runAfter(0, internal.moderation.run, { targetId });
+  if (news) await ctx.scheduler.runAfter(0, internal.moderation.run, { kind, targetId });
   // What waits for our yes also gets "Lohnt sich das?", whatever the moderation does.
-  if (is && 'review' in is.doc && is.doc.review === 'pending') await worthSoon(ctx, targetId);
+  if (kind !== 'place' && is && 'review' in is.doc && is.doc.review === 'pending') await worthSoon(ctx, kind, targetId);
 }
-/** One thing now instead of at the next hour. An invitation needs no more than this: `todo` finds it by its state. */
-export const lookSoon = async (ctx: MutationCtx, targetId: string) => {
-  await ctx.scheduler.runAfter(0, internal.moderation.run, { targetId });
-  await worthSoon(ctx, targetId);
+/** An invitation now instead of at the next hour. It needs no more than this: `todo` goes by its state. */
+export const lookSoon = async (ctx: MutationCtx, targetId: Id<'gatherings'>) => {
+  await ctx.scheduler.runAfter(0, internal.moderation.run, { kind: 'gathering', targetId });
+  await worthSoon(ctx, 'gathering', targetId);
 };
 
 // --- Looking ---
@@ -129,21 +129,27 @@ export const lookSoon = async (ctx: MutationCtx, targetId: string) => {
 const MAX = 200;
 type Todo = { kind: Subject; targetId: string; part: Part; of: string; placeId?: Id<'places'>; parts?: Parts; home?: string; file?: Id<'_storage'> };
 
-/** What nobody looked at yet: invitations that wait for us, and Places' things in the queue (one of them with `targetId`). */
+type Waiting = { kind: Subject; targetId: string; part: Part };
+/** Everything that may wait for a look. */
+async function waiting(ctx: QueryCtx, now: number): Promise<Waiting[]> {
+  const asked = await ctx.db
+    .query('gatherings')
+    .withIndex('by_publish', (q) => q.eq('publish', 'asked').gt('startsAt', now))
+    .take(MAX);
+  const queue = await ctx.db
+    .query('moderations')
+    .withIndex('by_waiting', (q) => q.eq('waiting', true))
+    .take(MAX);
+  return [...asked.map((g) => ({ kind: 'gathering' as const, targetId: g._id, part: 'text' as const })), ...queue];
+}
+
+/** What nobody looked at yet: invitations that wait for us, and Places' things in the queue (only the one thing with `kind` and `targetId`). */
 export const todo = internalQuery({
-  args: { targetId: v.optional(v.string()), now: v.number() },
-  handler: async (ctx, { targetId, now }): Promise<Todo[]> => {
-    const asked = await ctx.db
-      .query('gatherings')
-      .withIndex('by_publish', (q) => q.eq('publish', 'asked').gt('startsAt', now))
-      .take(MAX);
-    const queue = await ctx.db
-      .query('moderations')
-      .withIndex('by_waiting', (q) => q.eq('waiting', true))
-      .take(MAX);
+  args: { kind: v.optional(v.string()), targetId: v.optional(v.string()), now: v.number() },
+  handler: async (ctx, { kind: only, targetId, now }): Promise<Todo[]> => {
+    const one = async (id: string): Promise<Waiting[]> => (only === 'gathering' ? [{ kind: only, targetId: id, part: 'text' }] : (await rowsOf(ctx, id)).filter((r) => r.waiting));
     const out: Todo[] = [];
-    for (const { kind, id, part } of [...asked.map((g) => ({ kind: 'gathering' as const, id: g._id as string, part: 'text' as const })), ...queue.map((r) => ({ kind: r.kind, id: r.targetId, part: r.part }))]) {
-      if (targetId && id !== targetId) continue;
+    for (const { kind, targetId: id, part } of only && targetId ? await one(targetId) : await waiting(ctx, now)) {
       const x = await thingOf(ctx, kind, id);
       const of = x && isOut(x, now) ? await versionOf(x, part) : null;
       if (!x || !of || (kind === 'gathering' && (await rowsOf(ctx, id, part)).some((r) => r.of === of))) continue;
@@ -203,15 +209,15 @@ export const sweep = internalMutation({
   },
 });
 
-/** After a save (`targetId`), and hourly for what the cap or a busy model left (convex/crons.ts). Off, over the cap or failing: everything goes on as without it. */
+/** After a save (`kind` and `targetId`), and hourly for what the cap or a busy model left (convex/crons.ts). Off, over the cap or failing: everything goes on as without it. */
 export const run = internalAction({
-  args: { targetId: v.optional(v.string()) },
-  handler: async (ctx, { targetId }): Promise<number> => {
+  args: { kind: v.optional(v.string()), targetId: v.optional(v.string()) },
+  handler: async (ctx, { kind, targetId }): Promise<number> => {
     if (!targetId) await ctx.runMutation(internal.moderation.sweep, {});
     let done = 0;
     try {
       await metered(ctx).may('moderation'); // switched off is off, for code's part too
-      for (const x of await ctx.runQuery(internal.moderation.todo, { targetId, now: Date.now() })) {
+      for (const x of await ctx.runQuery(internal.moderation.todo, { kind, targetId, now: Date.now() })) {
         try {
           const { rule, ...said } = await judge(ctx, x);
           const [ruled] = await withRules(ctx, 'moderation', [{ rule }]);

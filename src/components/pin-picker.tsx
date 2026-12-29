@@ -18,7 +18,7 @@ export type PinPickerProps = { value: LatLng | null; onChange: (value: LatLng) =
  * Android: pin-picker.android.tsx, web: pin-picker.web.tsx (both MapLibre). Starts at the pin, else the region's centre.
  * A map can fail to load, so callers offer typed coordinates next to it (src/screens/manage/admin/pin.tsx).
  * @use A map to set one coordinate by tapping, in the dashboard's place form (`PinField`, `EntrancesSection`).
- * @not Showing places to guests (`EventMap`). Picking a town or a distance (`PlaceSheet`).
+ * @not Showing places to guests (`EventMap`). Picking a town or a distance (`WhereSheet`).
  * @limit A map can fail to load: offer typed coordinates next to it. The camera stays where it is when the pin moves. iOS draws the area as an outline only.
  */
 export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {

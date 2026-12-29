@@ -225,16 +225,3 @@ export const cleanup = internalMutation({
     if (old.length === 100) await ctx.scheduler.runAfter(0, internal.reports.cleanup, {});
   },
 });
-
-/** Once after deploy: `npx convex run reports:backfillOrganizer`. Open reports from before `organizerId` was stored get it. */
-export const backfillOrganizer = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const old = (await openReports(ctx)).filter((r) => !r.organizerId && r.kind !== 'round' && r.kind !== 'gathering');
-    for (const r of old) {
-      const organizerId = (await targetOf(ctx, r))?.organizerId;
-      if (organizerId) await ctx.db.patch(r._id, { organizerId });
-    }
-    return old.length;
-  },
-});

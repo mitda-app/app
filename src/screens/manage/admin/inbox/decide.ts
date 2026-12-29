@@ -23,14 +23,14 @@ import { errorText } from '@/utils/manage-error';
 import { holder, type Held } from './held';
 import { flagOf, isTopic, laneOf, topicOf, VIEW_LANES, viewCounts, isFound, without, type InboxView } from './logic';
 
-export type Inbox = FunctionReturnType<typeof api.inbox.list>;
+type Inbox = FunctionReturnType<typeof api.inbox.list>;
 type Served = Inbox['entries'][number];
 /** A question a source asks (`finds.queue`) and a place OpenStreetMap brought (`finds.foundPlaces`). */
 export type Ask = FunctionReturnType<typeof api.finds.queue>[number];
-export type Spotted = FunctionReturnType<typeof api.finds.foundPlaces>['places'][number];
+type Spotted = FunctionReturnType<typeof api.finds.foundPlaces>['places'][number];
 /** A live event whose category the KI was not sure of (`judge.unsorted`), and a broken source's new page (`repair.open`). */
-export type Unsorted = FunctionReturnType<typeof api.judge.unsorted>[number];
-export type Repair = FunctionReturnType<typeof api.repair.open>[number];
+type Unsorted = FunctionReturnType<typeof api.judge.unsorted>[number];
+type Repair = FunctionReturnType<typeof api.repair.open>[number];
 type Composed<K extends string, C> = { key: string; lane: 'find'; kind: K; id: string; urgency: number; waitingSince: number | null; due: number | null; title: string; venue: null; claim: null; card: C };
 /**
  * The Funde lane's own entries. They are composed here from the finds queries, not merged into `inbox.list` on the
@@ -42,7 +42,7 @@ export type Entry = Served | FindEntry;
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { kind: K }>;
 
 /** The finds as entries of the stream: a question is as urgent as a waiting item with that date; found places are live already and come last. */
-export function findEntries(queue: Ask[], places: Spotted[], unsorted: Unsorted[], repairs: Repair[], now: number): FindEntry[] {
+function findEntries(queue: Ask[], places: Spotted[], unsorted: Unsorted[], repairs: Repair[], now: number): FindEntry[] {
   const base = { lane: 'find' as const, venue: null, claim: null };
   return [
     ...unsorted.map((u) => {
@@ -193,22 +193,10 @@ export function heldNow(claims: FunctionReturnType<typeof api.inbox.claims> | un
 }
 
 type Joined = { organizerId: string; name: string };
-let joined: Joined | undefined;
-const watchers = new Set<() => void>();
+const joined = deviceValue<Joined | undefined>(undefined);
 /** A join became a venue: the list offers the way to its page (the tile that said so is gone by then, on a phone with its page). */
-export function setJoined(venue: Joined | undefined) {
-  joined = venue;
-  watchers.forEach((f) => f());
-}
-export const useJoined = () =>
-  useSyncExternalStore(
-    (f) => {
-      watchers.add(f);
-      return () => void watchers.delete(f);
-    },
-    () => joined,
-    () => undefined,
-  );
+export const setJoined = joined.set;
+export const useJoined = () => useSyncExternalStore(joined.subscribe, joined.get, joined.get);
 
 /** Every open inbox list without the entries `gone` matches. */
 function drop(store: OptimisticLocalStore, gone: (e: Served) => boolean) {
@@ -279,6 +267,7 @@ const RENEW_MS = 3 * MIN;
 export function useClaim(key: string) {
   const claim = useMutation(api.inbox.claim);
   const release = useMutation(api.inbox.release);
+  const toast = useToast();
   const [other, setOther] = useState<{ key: string; name: string | null } | null>(null);
   useEffect(() => {
     let open = true;
@@ -301,6 +290,9 @@ export function useClaim(key: string) {
     takeOver: () =>
       claim({ key, takeOver: true })
         .then(() => setOther(null))
-        .catch(() => {}),
+        .catch((e) => {
+          haptic.error();
+          toast.show(errorText(e));
+        }),
   };
 }

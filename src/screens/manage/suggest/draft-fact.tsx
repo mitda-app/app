@@ -21,8 +21,22 @@ export function draftCard(card: PlaceCard, d: Draft): PlaceCard {
   const fact = (f: Fact): FactInfo => (draftHas(d, f) ? (d.opened.includes(f) ? { state: 'ok', origin: 'venue' } : { state: 'guess', origin: 'ai' }) : { state: (MORE_FACTS as readonly Fact[]).includes(f) ? 'ok' : 'missing' });
   return {
     ...card,
-    ...{ side: 'venue', hoursDraft: null, pendingChange: null, hours: d.hours, categories: d.categories ?? [], description: d.description },
-    ...{ setting: d.setting ?? card.setting, priceLevel: d.priceLevel ?? card.priceLevel, tags: d.tags ?? [], ageMin: d.ageMin, ageMax: d.ageMax, bookingUrl: d.bookingUrl, phone: d.phone, awareness: d.awareness ?? [], awarenessPending: [], awarenessNote: null },
+    side: 'venue',
+    hoursDraft: null,
+    pendingChange: null,
+    hours: d.hours,
+    categories: d.categories ?? [],
+    description: d.description,
+    setting: d.setting ?? card.setting,
+    priceLevel: d.priceLevel ?? card.priceLevel,
+    tags: d.tags ?? [],
+    ageMin: d.ageMin,
+    ageMax: d.ageMax,
+    bookingUrl: d.bookingUrl,
+    phone: d.phone,
+    awareness: d.awareness ?? [],
+    awarenessPending: [],
+    awarenessNote: null,
     facts: { ...card.facts, ...(Object.fromEntries(FACTS.map((f) => [f, fact(f)])) as Record<Fact, FactInfo>) },
   };
 }

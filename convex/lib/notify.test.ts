@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bundleAt, CHANNEL, channelFor, copyOf, langOf, newsArgs, PUSH_KINDS, pushText, wants, type NotifyKind, type PushKey } from './notify.ts';
+import { bundleAt, CHANNEL, channelFor, copyOf, isUrgent, langOf, newsArgs, PUSH_KINDS, pushText, wants, type NotifyKind, type PushKey } from './notify.ts';
 
 const KINDS: NotifyKind[] = [
   'item.approved',
@@ -121,7 +121,7 @@ test('pushText: one text per language, names fall back, times follow the languag
 });
 
 test('every text has both languages, a kind, and no hole', () => {
-  const keys: PushKey[] = ['crew.joined', 'crew.plan', 'crew.out', 'crew.coming', 'crew.mutual', 'crew.ask', 'crew.yes', 'crew.home', 'round.no', 'round.out', 'round.crew', 'round.meet', 'round.ask', 'round.yes', 'round.cancelled', 'round.closed', 'round.say', 'plan.fixed', 'plan.vote', 'event.cancelled', 'event.moved', 'event.newPlace', 'follow.news', 'visit.ask', 'drop.out'];
+  const keys: PushKey[] = ['crew.joined', 'crew.plan', 'crew.out', 'crew.coming', 'crew.mutual', 'crew.ask', 'crew.yes', 'crew.home', 'round.no', 'round.out', 'round.crew', 'round.meet', 'round.ask', 'round.yes', 'round.cancelled', 'round.closed', 'round.off', 'round.say', 'gathering.changed', 'gathering.cancelled', 'plan.fixed', 'plan.vote', 'event.cancelled', 'event.moved', 'event.newPlace', 'follow.news', 'visit.ask', 'drop.out'];
   const args = { name: 'Lena', event: 'Quiznacht', title: 'Quiznacht', place: 'Weltecho', at: at('2026-12-11T20:00:00Z'), tz: TZ, say: 'here', one: 'event', titles: 'Quiznacht' };
   for (const key of keys) {
     for (const a of [args, {}]) {
@@ -134,9 +134,16 @@ test('every text has both languages, a kind, and no hole', () => {
 });
 
 test('the mail that stands in for a push: only where the web was promised one', () => {
-  const withMail: PushKey[] = ['event.cancelled', 'event.moved', 'event.newPlace', 'plan.vote', 'plan.fixed', 'round.ask', 'round.yes', 'round.no'];
+  const withMail: PushKey[] = ['event.cancelled', 'event.moved', 'event.newPlace', 'plan.vote', 'plan.fixed', 'round.ask', 'round.yes', 'round.no', 'round.meet', 'round.out', 'round.cancelled', 'round.closed', 'round.off', 'gathering.changed', 'gathering.cancelled'];
   for (const key of withMail) assert.ok(pushText(key, { name: 'Lena', title: 'Quiznacht' }, 'en').mail?.footer, key);
   for (const key of ['crew.out', 'follow.news', 'visit.ask', 'drop.out', 'round.say'] as const) assert.equal(pushText(key, {}, 'de').mail, undefined, key);
+});
+
+test('a sound on an iPhone: only what someone on their way has to notice', () => {
+  for (const key of ['round.meet', 'round.yes', 'round.cancelled', 'event.cancelled', 'gathering.cancelled'] as const) assert.ok(isUrgent(key), key);
+  for (const key of ['drop.out', 'crew.out', 'plan.vote', 'follow.news', 'visit.ask'] as const) assert.ok(!isUrgent(key), key);
+  assert.ok(isUrgent('round.say', { say: 'where' }));
+  assert.ok(!isUrgent('round.say', { say: 'home' }));
 });
 
 test('switches: the Drop is opt-in, the other kinds are on until switched off, default always goes', () => {

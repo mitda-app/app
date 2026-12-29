@@ -6,7 +6,6 @@ import type { Crop } from '@/utils/photo-fit';
  * Events and places picked for the next question to the group (PRODUCT §3 P2). App-wide, so the feed and the detail
  * pages share one tray. One thing is enough: the group says yes or no to it; two and more are a vote.
  */
-export const PLAN_MIN = 1;
 export const PLAN_MAX = 5;
 
 /** Pure toggle: 'full' leaves the list as it is. */

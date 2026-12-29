@@ -1,9 +1,7 @@
-// Crew: the people you plan with (docs/tech/SOCIAL.md). Nobody adds anybody: whoever voted on your vote links with an
-// account, and whoever's links you voted on, is your crew. Plans are deleted after 90 days, so a crew you stop
-// planning with fades by itself. Nothing but the "removed" list is stored. Since 2026-11-29 also: two people who were
-// in a round together and both said "Gerne wieder" (roundMates), and the crew's own things: "Ich bin heute unterwegs"
-// (crewOut) and what the crew has fixed in the next days (`upcoming`). Since 2026-11-30 also: the crew link (/c/<token>,
-// as a QR code for the person next to you): whoever opens it and says yes is crew with its owner (crewLinks).
+// Crew: people who said yes to each other (docs/tech/SOCIAL.md; the rule is `crewOf`). Voting on the same plan is not a
+// yes: it only offers the other person (`ask`). A yes from both is an answered ask or the crew link (/c/<token>, as a
+// QR code for the person next to you), both stored in crewLinks, or "Gerne wieder" from both after a round (roundMates).
+// Also the crew's own things: "Ich bin heute unterwegs" (crewOut) and what the crew has fixed in the next days (`upcoming`).
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
@@ -827,7 +825,8 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
 // 30 minutes behind), so while anyone is out the push repeats every 15 (`widgetBeat`).
 const WIDGET_NAMES = 6; // the widget shows four faces and three lines; APNs takes 4 KB
 const BEAT_ROWS = 500;
-// One crew read is ~650 docs: a few people per query, and nights out read a page per query, stay inside one transaction.
+// One crew read is a person's links, mates and at most 100 users, several hundred docs at worst: a few people per query
+// (and a page of nights out per query) stay inside one transaction.
 const CHUNK = 5;
 const BEAT_PAGE = 10;
 
@@ -859,7 +858,7 @@ export const widgetStates = internalQuery({
 export const widgetTargets = internalQuery({
   args: { now: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { now, cursor }) => {
-    // shortcut: reads each person's crew (their newest plans and votes) on every beat; keep a crew table once
+    // shortcut: reads each person's crew (their links, mates and up to 100 users) on every beat; keep a crew table once
     // hundreds are out on one night.
     const page = await ctx.db
       .query('crewOut')

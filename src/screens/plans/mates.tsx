@@ -1,13 +1,13 @@
 // "Gerne wieder?" (docs/tech/SOCIAL.md, convex/crew.ts `again`): what a "Wie war's?" card asks after a round night.
 import { useMutation } from 'convex/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
+import { useErrorToast } from '@/components/toast';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -22,14 +22,10 @@ import type { Visit } from './visit-card';
  * "no" is ever sent, so nobody is turned down by a slip). Both said yes: "Du und Lena seid jetzt Crew".
  */
 export function MatesAgain({ visit, done }: { visit: Visit; done: () => void }) {
-  const toast = useToast();
   const again = useMutation(api.crew.again);
   const { run, busy, error } = useRun();
   const [yes, setYes] = useState<string[]>([]);
-  // A card has no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
 
   const picked = visit.mates.filter((m) => yes.includes(m._id));
   const finish = async () => {

@@ -100,7 +100,7 @@ export function AuthorAvatar({ author, size = 'md' }: { author: { name: string; 
  * @not A list in a vertical group (`GuideRow` in a `Section`). An event or a place (`PickCard`). A person's saved list (`ListRow` on /saved). A link (`LinkCard`).
  * @limit Only in a `Rail`, `guideArt.card` wide. It grows to its neighbours' height when its wrapper stretches (`StaggerIn`).
  */
-export function GuideCard({ guide, by }: { guide: GuideCardData; /** The second line names the author instead of the count. */ by?: boolean }) {
+function GuideCard({ guide, by }: { guide: GuideCardData; /** The second line names the author instead of the count. */ by?: boolean }) {
   return (
     <Touchable accessibilityRole="link" href={guidePath(guide.slug) as Href} style={{ ...cardSurface, width: guideArt.card, flexGrow: 1, padding: space.md, gap: space.xxs }}>
       <GuideFan pictures={guide.pictures} seed={guide.slug} />

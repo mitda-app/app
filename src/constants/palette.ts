@@ -90,10 +90,6 @@ export const brandSurface = {
   gradient: 'radial-gradient(140% 110% at 100% 100%, #BE6D9A 0%, #D98BB5 40%, #FAC7E1 80%)',
   /** Under a page of text (the vote page): the same glow, but never darker than ink text can stand on. */
   gradientSoft: 'radial-gradient(120% 90% at 100% 100%, #EBAACD 0%, #FAC7E1 60%)',
-  /** The deal: plum with an ink corner, white text (`onDeal`), the same in light and dark. The live screen (the deal ticket's top is flat plum: the corner smudged against its light stub). */
-  dealGradient: 'radial-gradient(120% 90% at 100% 100%, #2A0A1E 0%, #A5467C 75%)',
-  sphere: 'radial-gradient(circle at 35% 35%, #ffd9ec, #A5467C 60%, #5a1d42)',
-  sphereBlue: 'radial-gradient(circle at 35% 35%, #9fb6ff, #004AFD 65%, #00238a)',
   /** Text on an ink band (the start page's venue teaser): the dark poster's pair. */
   onInk: '#FAC7E1',
   onInkMuted: 'rgba(255, 240, 248, 0.92)',

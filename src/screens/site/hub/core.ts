@@ -6,6 +6,7 @@ import type { api } from '../../../../convex/_generated/api';
 import { dealFits } from '../../../../convex/lib/age.ts';
 import { hoursState, unconfirmed, type Hours } from '../../../../convex/lib/hours.ts';
 import { feedWindow, nightOf, wallClock } from '../../../../convex/lib/time.ts';
+import { thumbImage } from '../../../utils/photo-fit.ts';
 
 /** The pages under a region, in the order of the links. A town has only its own page. */
 export const TOPICS = ['today', 'weekend', 'free', 'concerts', 'parties', 'markets', 'cinema', 'open-late'] as const;
@@ -71,21 +72,19 @@ const LIST = 40;
 const PER_NIGHT = 6;
 
 /** "Frankenberg/Sa." is what the register says, not what anybody types. */
-export const townLabel = (name: string) => name.split('/')[0];
-
-const photo = (x: { noImage: boolean; image: string | null; credit?: { license?: string } | null }) => (x.noImage || x.credit?.license ? null : x.image);
+const townLabel = (name: string) => name.split('/')[0];
 
 function itemOf(r: Row, startsAt = r.startsAt): Item {
   return {
     ...{ _id: r._id, title: r.title, startsAt, runsUntil: r.runsUntil, longUntil: r.longUntil, isFree: r.isFree, priceMin: r.priceMin, tickets: r.tickets, ageMin: r.ageMin },
-    ...{ categories: r.categories, crop: r.crop, tier: r.tier, image: photo(r), place: r.place?.name ?? null, town: r.place?.town ?? null },
+    ...{ categories: r.categories, crop: r.crop, tier: r.tier, image: thumbImage(r), place: r.place?.name ?? null, town: r.place?.town ?? null },
     // The HTML goes to every age: a brand's round with alcohol stays out (docs/tech/AGE.md rule 13).
     deal: r.deal && dealFits(r.deal, undefined) ? r.deal : null,
   };
 }
 
 function spotOf(p: PlaceRow, at: number, tz: string): Spot {
-  const base = { _id: p._id, name: p.name, categories: p.categories, crop: p.crop, priceLevel: p.priceLevel, town: p.town, image: photo(p), until: null, opens: null };
+  const base = { _id: p._id, name: p.name, categories: p.categories, crop: p.crop, priceLevel: p.priceLevel, town: p.town, image: thumbImage(p), until: null, opens: null };
   const w = wallClock(at, tz);
   const hours = p.hours as Hours | null;
   if (!hours || unconfirmed(hours, w)) return base;
@@ -166,11 +165,12 @@ export function hubOf(raw: Raw, slug: string, page: Page, at: number): Hub | nul
   const cinemaHere = page === 'cinema' || page === 'all' || page === 'today' || page === 'weekend' || (empty && !near.length);
   const cinema = offset >= 0 && cinemaHere ? { offset, films: raw.films[offset]!.films.slice(0, page === 'cinema' ? LIST : 6), cinemas: raw.films[offset]!.cinemas } : null;
 
+  const timed = clocked(raw, at, name);
+  const stillOpen = timed.filter((s) => s.until !== null);
   let spots: Spot[] = [];
   if (page === 'open-late') {
-    const all = clocked(raw, at, name);
-    const open = all.filter((s) => s.until !== null).sort((a, b) => b.until! - a.until!);
-    const opening = all.filter((s) => s.opens !== null).sort((a, b) => a.opens! - b.opens!);
+    const open = [...stillOpen].sort((a, b) => b.until! - a.until!);
+    const opening = timed.filter((s) => s.opens !== null).sort((a, b) => a.opens! - b.opens!);
     spots = [...open.slice(0, LIST), ...opening.slice(0, Math.max(FEW, 8 - open.length))];
   } else if (quiet) {
     // In the feed's order: what is open comes first (convex/feed.ts `placesFor`).
@@ -181,6 +181,7 @@ export function hubOf(raw: Raw, slug: string, page: Page, at: number): Hub | nul
     spots = [...here.filter(suits), ...rest].slice(0, 6).map((p) => spotOf(p, at, tz));
   }
 
+  const topics = TOPICS.filter((x) => worth(raw, x, null, at));
   const talked = new Set([...raw.week, ...raw.soon].map((r) => r.place?.town));
   return {
     page,
@@ -197,11 +198,11 @@ export function hubOf(raw: Raw, slug: string, page: Page, at: number): Hub | nul
     long: long.slice(0, FEW),
     cinema,
     spots,
-    open: clocked(raw, at, name).filter((s) => s.until !== null).length,
+    open: stillOpen.length,
     rain: page === 'today' ? raw.rain.today : page === 'weekend' ? raw.rain.saturday : false,
-    topics: TOPICS.filter((x) => worth(raw, x, null, at)),
+    topics,
     towns: city.towns.filter((x) => x.slug !== slug && (x.listed || talked.has(x.name))).map((x) => ({ slug: x.slug, name: townLabel(x.name) })),
-    index: worth(raw, page, name, at),
+    index: page === 'all' ? worth(raw, 'all', name, at) : topics.includes(page), // a town has only 'all'
   };
 }
 

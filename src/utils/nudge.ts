@@ -8,7 +8,7 @@ import { DAY } from '../../convex/lib/time.ts';
 // One list with the backend, which counts the sheet per trigger (convex/lib/pulse.ts `ASK_STEPS`).
 export type NudgeTrigger = AskTrigger;
 export const NUDGE_TRIGGERS: readonly NudgeTrigger[] = ASK_TRIGGERS;
-export type NudgeState = { snooze?: Partial<Record<NudgeTrigger, number>>; streak?: number; pausedUntil?: number };
+type NudgeState = { snooze?: Partial<Record<NudgeTrigger, number>>; streak?: number; pausedUntil?: number };
 
 export const canNudge = (s: NudgeState, trigger: NudgeTrigger, now: number) =>
   (s.pausedUntil ?? 0) <= now && (s.snooze?.[trigger] ?? 0) <= now;

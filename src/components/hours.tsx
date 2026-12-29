@@ -13,6 +13,7 @@ import { ListRow, tileIndent } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space, spring } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { weekdayName } from '@/utils/format';
 import { notifiedNoHours, saveNotifiedNoHours } from '@/utils/guest';
@@ -28,14 +29,14 @@ const noAnswer = (hours: Hours) => t(hours.eventsOnly ? 'hours.eventsOnly' : 'ho
 
 /**
  * "Offen bis 2 Uhr" · "Schließt um 2 Uhr" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt",
- * by the clock of the moment it is drawn. On a public holiday the place entered no hours for: "Zeiten können abweichen".
+ * by `now`, the caller's ticking clock (`useNow`). On a public holiday the place entered no hours for: "Zeiten können abweichen".
  * `tz`: the region's time zone, where the caller has it.
  * `day`: the card stands on another day's list (any instant of that day; tonight's is today). The line then speaks about
  * that day and names it, since "Offen bis 23" and "Öffnet morgen" are about now: "Sa. 18–1" · "Sa. zu", and
  * "Zeiten unbekannt" (which cards leave out) where that day is unanswered or a holiday nobody confirmed.
  * A place without regular hours says "Nur bei Events offen" on every day without a date of its own.
  */
-export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz = CITY_TZ, day?: number) {
+export function hoursLabel(hours: Hours | null | undefined, now: number, tz = CITY_TZ, day?: number) {
   if (!hours) return t('hours.unknown');
   if (day !== undefined && !sameNight(day, now, tz)) {
     const on = wallClock(day, tz);
@@ -96,7 +97,7 @@ function useLookUp(place: HoursPlace) {
  * @use The row in a place page's "Wann und wo" `Section` (through `useHoursRows`) when we don't know the place's hours: it opens the place in the maps app and tells us once, so we add them.
  * @not A place with known hours (`useHoursRows`). The open state on a card, a row or the deciding line (`hoursLabel`). A "we don't know" line: there is none.
  */
-export function HoursLookUpRow({ place }: { place: HoursPlace }) {
+function HoursLookUpRow({ place }: { place: HoursPlace }) {
   const lookUp = useLookUp(place);
   const router = useRouter();
   // A notice went out and the maps app is in front: thank them when they're back (src/app/hours-thanks.tsx).
@@ -127,7 +128,7 @@ export function HoursLookUpRow({ place }: { place: HoursPlace }) {
  * Today in words, "Heute 18–1": past midnight while last night still runs, that night is today. `day`: its weekday,
  * 0 = Monday. `mayDiffer`: a public holiday the place entered no hours for, so the line is the usual week's.
  */
-export function todayHours(hours: Hours, now = Date.now(), tz = CITY_TZ) {
+function todayHours(hours: Hours, now: number, tz = CITY_TZ) {
   const w = wallClock(now, tz);
   const mayDiffer = unconfirmed(hours, w);
   const minute = w.h * 60 + w.min;
@@ -154,9 +155,10 @@ export function useHoursRows(place: HoursPlace): ReactNode[] {
   const reduce = useReducedMotion();
   const turn = useSharedValue(0);
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 180}deg` }] }));
+  const clock = useNow();
   const { hours } = place;
   if (!hours) return [<HoursLookUpRow key="hours" place={place} />];
-  const today = todayHours(hours);
+  const today = todayHours(hours, clock);
   // No week to unfold: one line, under today's own times when there are any.
   if (hours.eventsOnly) {
     const only = t('hours.eventsOnly');

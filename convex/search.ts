@@ -2,10 +2,10 @@ import { v } from 'convex/values';
 
 import { flagOn } from './flags';
 import type { Doc } from './_generated/dataModel';
-import { mutation, query, type QueryCtx } from './_generated/server';
+import { mutation, query } from './_generated/server';
 import { eventRow, eventsIn, inTown, placeRow, townFilter, townsFilter } from './feed';
-import { cityBySlug } from './lib/city';
-import { activeDeals, dealAt, dealOn, dealPhase, dealValidAt } from './lib/deals';
+import { cityBySlug, publishedPlaces } from './lib/city';
+import { activeDeals, byPlace, dealPhase, dealValidAt, pageDeal, pickDeal } from './lib/deals';
 import { hayOf, holds, IDEAS, ideasAsked, MIN_QUERY, missOf, ranked, wordsOf, type Fields } from './lib/search';
 import { caller, tryHits } from './lib/rateLimit';
 import { cardTime } from './lib/span';
@@ -19,12 +19,6 @@ const MAX_LABELS = 100; // far above the app's category count
 
 const none = { events: [], places: [] };
 const region = { citySlug: v.string(), town: townFilter, towns: townsFilter };
-
-const publishedPlaces = (ctx: QueryCtx, city: Doc<'cities'>) =>
-  ctx.db
-    .query('places')
-    .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
-    .take(SAMPLE_CAP);
 
 /** What a deal is found by: its title and perks, the alcohol-free ones too (the card shows the variant the viewer's age allows). */
 const dealWords = (deal: Doc<'deals'>) => [deal.title, deal.titleAlcoholFree, ...deal.tiers.flatMap((tier) => [tier.perk, tier.perkAlcoholFree])];
@@ -60,7 +54,7 @@ export const find = query({
 
     const [upcoming, allPlaces, everyDeal, organizers] = await Promise.all([
       eventsIn(ctx, city._id, args.now), // also a festival that is on right now
-      publishedPlaces(ctx, city),
+      publishedPlaces(ctx, city._id),
       ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(SAMPLE_CAP),
       ctx.db.query('organizers').withIndex('by_city', (q) => q.eq('cityId', city._id)).take(SAMPLE_CAP),
     ]);
@@ -68,8 +62,7 @@ export const find = query({
     // Deals carry no region. While one read holds every active deal, it is the region's too; past that, the region's places are asked one by one, so none of their perks goes missing.
     // shortcut: that is one index read per place and search; give deals a `cityId` with an index once there are that many.
     const deals = everyDeal.length < SAMPLE_CAP ? everyDeal.filter((d) => published.has(d.placeId)) : (await Promise.all(allPlaces.map((p) => activeDeals(ctx, p._id)))).flat();
-    const dealsOf = new Map<string, Doc<'deals'>[]>();
-    for (const d of deals) dealsOf.set(d.placeId, [...(dealsOf.get(d.placeId) ?? []), d]);
+    const dealsOf = byPlace(deals);
     // The house account ("mitda Redaktion") is on everything curated: its name finds nothing.
     const organizer = new Map<string, string>(organizers.filter((o) => o.status === 'active' && !o.isHouse).map((o) => [o._id, o.name]));
     const by = (id: string | undefined) => (id ? organizer.get(id) : undefined);
@@ -129,9 +122,9 @@ export const find = query({
         foundEvents
           .map((x) => x.item)
           .sort((a, b) => a.time.startsAt - b.time.startsAt)
-          .map(async ({ event, place, time }) => eventRow(ctx, event, place, place && (await dealAt(ctx, place._id, time.startsAt, city.timezone)), null, time)),
+          .map(({ event, place, time }) => eventRow(ctx, event, place, place && pickDeal(dealsOf.get(place._id) ?? [], time.startsAt, city.timezone), null, time)),
       ),
-      places: await Promise.all(foundPlaces.map(async ({ item }) => placeRow(ctx, item, await dealOn(ctx, item._id, args.now, city.timezone)))),
+      places: await Promise.all(foundPlaces.map(({ item }) => placeRow(ctx, item, pageDeal(dealsOf.get(item._id) ?? [], args.now, city.timezone)))),
     };
   },
 });
@@ -180,7 +173,7 @@ export const ideas = query({
     const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return [];
     const narrowed = args.town !== undefined || !!args.towns;
-    const [upcoming, places] = await Promise.all([eventsIn(ctx, city._id, args.now), narrowed ? publishedPlaces(ctx, city) : []]);
+    const [upcoming, places] = await Promise.all([eventsIn(ctx, city._id, args.now), narrowed ? publishedPlaces(ctx, city._id) : []]);
     const published = new Map<string, Doc<'places'>>(places.map((p) => [p._id, p]));
     const hays = upcoming
       .filter((event) => !narrowed || inTown((event.placeId && published.get(event.placeId)) || null, args.town, args.towns))

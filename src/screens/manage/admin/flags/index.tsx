@@ -11,7 +11,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import type { FlagKey, FlagRule, FlagSpec, FlagValue } from '@convex/lib/flags';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, ListRow, Section, SwitchRow, Toggle, type BadgeSpec } from '@/components/form';
+import { ChoiceChips, ListRow, Section, SwitchRow, ThumbIcon, Toggle, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
@@ -27,7 +27,6 @@ import { errorText } from '@/utils/manage-error';
 
 import { Block, ListSkeleton, NotFound, Tail } from '../../page';
 import { Fact, Facts } from '../../tile';
-import { ThumbIcon } from '../thumb';
 import { useRowAction } from '../actions';
 import { ItemList } from '../list';
 import { AdminScreen, Dock, dots, ListOrDetail, PaneHead, useSelection, type PaneProps } from '../panes';
@@ -36,7 +35,7 @@ import { diffLine, diffRows, expiry, f, isOff, killRule, parse, ratePercent, sho
 
 const KIND_ICON = { kill: 'power', release: 'flag', experiment: 'flask' } as const;
 /** The editor (src/app/flag-edit.tsx). `plan`: straight on to "Später umschalten"; `undo`: the review of setting a logged "before" again. */
-export const editHref = (key: string, extra?: { plan?: boolean; undo?: string }) =>
+const editHref = (key: string, extra?: { plan?: boolean; undo?: string }) =>
   `/flag-edit?key=${encodeURIComponent(key)}${extra?.plan ? '&plan=1' : ''}${extra?.undo ? `&undo=${extra.undo}` : ''}` as Href;
 
 /** The admin log, only this flag's entries. */

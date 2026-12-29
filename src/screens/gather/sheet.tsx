@@ -1,38 +1,38 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { GATHER_CATEGORIES, PUBLISH_LEAD_MS, type GatherCategory } from '@convex/lib/gathering';
-import { atOn, daysAhead, defaultAt } from '@convex/lib/plan';
-import { CITY_TZ, HOUR, wallClock } from '@convex/lib/time';
+import { defaultAt } from '@convex/lib/plan';
+import { CITY_TZ, HOUR } from '@convex/lib/time';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
-import { DayStrip } from '@/components/day-strip';
-import { DateTimeField, Field, ListRow, Section } from '@/components/form';
+import { Field, ListRow, Section } from '@/components/form';
 import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { control, markSize, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { firstName, useMe } from '@/hooks/use-me';
+import { useRested } from '@/hooks/use-rested';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { AddressField } from '@/screens/manage/address-field';
+import { DayAndTime } from '@/screens/plans/day-and-time';
 import { PlanThumb } from '@/screens/plans/items';
 import { NextSteps, Track } from '@/screens/plans/sheet';
 import { queryClock } from '@/utils/clock';
-import { formatDay, formatDayDate, formatTime } from '@/utils/format';
+import { formatDayDate, formatTime } from '@/utils/format';
 import { guestToken, rememberGathering, saveName, savedName } from '@/utils/guest';
 import { errorCode, errorKey } from '@/utils/manage-error';
 import { learn, useTip } from '@/utils/tips';
 
 type Where = { kind: 'place'; placeId: string; name: string } | { kind: 'spot'; label: string } | { kind: 'home'; address: string };
 type Step = 'what' | 'when' | 'where' | 'main';
-const TYPING_PAUSE = 250; // ms after the last key before the place search runs, as on Suche
 
 /** The backend's reason in the invitation's own words (`gather.error`); anything else gets the generic line. */
 export const gatherError = (e: unknown) => t(`gather.error.${errorKey(errorCode(e))}`, { defaultValue: t('gather.error.generic') });
@@ -40,7 +40,7 @@ export const gatherError = (e: unknown) => t(`gather.error.${errorKey(errorCode(
 const label = (c: GatherCategory) => t(`category.${c}`);
 const words = (c: GatherCategory) => t(`gather.words.${c}`);
 /** The categories a text finds, by their name and the words people type for them; nothing found = all of them. */
-export function findCategories(text: string) {
+function findCategories(text: string) {
   const q = text.trim().toLowerCase();
   const hits = GATHER_CATEGORIES.filter((c) => !q || `${label(c)} ${words(c)}`.toLowerCase().includes(q));
   return hits.length ? hits : [...GATHER_CATEGORIES];
@@ -106,12 +106,8 @@ export function GatherSheet() {
     setWhere(w.kind === 'place' ? { kind: 'place', placeId: w.placeId, name: w.name ?? '' } : w.kind === 'spot' ? { kind: 'spot', label: w.label } : { kind: 'home', address: w.address ?? '' });
   }
 
-  // Asked once typing pauses, not per key; the last answer stays while the next one loads, so the rows don't blink.
-  const [asked, setAsked] = useState('');
-  useEffect(() => {
-    const id = setTimeout(() => setAsked(search.trim()), TYPING_PAUSE);
-    return () => clearTimeout(id);
-  }, [search]);
+  // The last answer stays while the next one loads, so the rows don't blink.
+  const asked = useRested(search);
   const searching = step === 'where' && where?.kind === 'place' && asked.length >= 2;
   const found = useKept(useQuery(api.search.find, searching ? { citySlug: region.slug, now: queryClock(now, HOUR), text: asked } : 'skip'), searching);
 
@@ -138,7 +134,6 @@ export function GatherSheet() {
   // Nothing that has passed: the earliest start is the next five-minute mark after now.
   const FIVE_MIN = HOUR / 12;
   const earliest = Math.ceil((now + 1) / FIVE_MIN) * FIVE_MIN;
-  const startAt = (dayIndex: number, h: number, min: number) => setStartsAt(Math.max(atOn(now, tz, dayIndex, h, min), earliest));
   const afterWhen = () => (editing ? void save({ startsAt }) : go(whereValid(where) ? 'main' : 'where'));
   const afterWhere = () => (whereValid(where) ? (editing ? void save({ where: whereArg(where) }) : go('main')) : undefined);
 
@@ -208,10 +203,6 @@ export function GatherSheet() {
     );
   }
 
-  const days = Array.from({ length: 7 }, (_, i) => ({ value: String(i), label: i === 0 ? t('feed.range.tonight') : i === 1 ? t('feed.range.tomorrow') : formatDay(atOn(now, tz, i, 12)) }));
-  const day = Math.min(6, Math.max(0, daysAhead(startsAt, now, tz)));
-  const clock = wallClock(startsAt, tz);
-  const first = wallClock(earliest, tz);
   const hits = findCategories(text);
   // "Andere zeigen" turns the list on by one page and starts over after the last.
   const from0 = (page * SHOWN) % hits.length;
@@ -258,23 +249,9 @@ export function GatherSheet() {
     when: {
       title: t('gather.when.title'),
       footnote: undefined,
-      actions: <Button label={t(editing ? 'gather.done' : 'gather.next')} busy={busy} onPress={afterWhen} />,
-      children: (
-        <Section>
-          {/* The strip pads its days itself; this is the row's inset from the card's edge. */}
-          <View style={{ padding: space.sm }}>
-            <DayStrip options={days} value={String(day)} onChange={(d) => startAt(Number(d), clock.h, clock.min)} label={t('gather.when.day')} />
-          </View>
-          <DateTimeField
-            mode="time"
-            label={t('gather.when.time')}
-            // The field speaks device time, the invitation city time: hand it the city's hour and minute, and read them back the same way.
-            value={new Date(now).setHours(clock.h, clock.min, 0, 0)}
-            onChange={(ms) => startAt(day, new Date(ms).getHours(), new Date(ms).getMinutes())}
-            min={day === 0 ? new Date(now).setHours(first.h, first.min, 0, 0) : undefined}
-          />
-        </Section>
-      ),
+      // Until the invitation is there the time is only the default, which must not be saved over its own.
+      actions: <Button label={t(editing ? 'gather.done' : 'gather.next')} busy={busy} disabled={!!editing && !loaded} onPress={afterWhen} />,
+      children: <DayAndTime at={startsAt} now={now} tz={tz} min={earliest} timeLabel={t('gather.when.time')} onChange={setStartsAt} />,
     },
     where: {
       title: t('gather.where.title'),
@@ -339,7 +316,6 @@ export function GatherSheet() {
             <ListRow key="when" icon="calendar" title={whenText} onPress={() => setStep('when')} />
             {where ? <ListRow key="where" icon={where.kind === 'home' ? 'home' : where.kind === 'spot' ? 'where' : 'place'} title={whereTitle(where)} subtitle={where.kind === 'home' ? t('gather.where.private') : undefined} titleLines={2} onPress={() => setStep('where')} /> : null}
           </Section>
-          {/* Asked for: we look first. At a home the warning stands there too, as a yes opens the address to anyone. */}
         </View>
       ),
     },

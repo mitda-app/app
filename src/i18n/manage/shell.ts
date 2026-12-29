@@ -106,19 +106,13 @@ export const de = {
   // What a place's profile still lacks (convex/lib/placeGaps.ts); also read by the admin screens.
   gaps: {
     hours: 'Öffnungszeiten',
-    hoursHint: 'Ohne Zeiten steht bei dir „Zeiten unbekannt“ und du fehlst bei „Jetzt offen“.',
     hoursDays: 'Öffnungszeiten für %{days}',
-    hoursDaysHint: 'Offen oder zu? Ein Tipp pro Tag reicht.',
     picture: 'Eigenes Bild',
-    pictureHint: 'Dein Bild ist das Erste, was Gäste von dir sehen.',
     categories: 'Art des Places',
-    categoriesHint: 'Bar, Café, Kultur: so finden dich Gäste über die Filter.',
     tags: 'Gut zu wissen',
-    tagsHint: 'Studipreise, draußen sitzen, alkoholfrei: das, wonach Gäste suchen.',
     description: 'Beschreibung',
-    descriptionHint: 'Ein paar Sätze, worum es bei dir geht. Den Entwurf schreiben wir dir.',
   },
-  // "Heute": where the venue stands (screens/manage/journey.ts) and the steps of its start.
+  // "Heute": where the venue stands (convex/lib/journey.ts) and the steps of its start.
   journey: {
     title: 'Dein Start',
     accepted: 'Angenommen',
@@ -215,7 +209,7 @@ export const de = {
   dealResumes: 'Pausiert bis %{time}, geht dann von selbst wieder an',
   // After the pause switch: the offer to have it come back by itself (the confirm sheet).
   pauseAskTitle: '%{title} ist pausiert.',
-  pauseAsk: 'Soll er morgen von selbst wieder angehen? Dann musst du nicht dran denken.',
+  pauseAsk: 'Wer ihn gerade gesichert hat, kann ihn noch bis zu 15 Minuten einlösen. Soll er morgen von selbst wieder angehen? Dann musst du nicht dran denken.',
   pauseUntilMorning: 'Bis morgen pausieren',
   dealOffUntil: '%{title} ist bis %{time} pausiert.',
   undo: 'Rückgängig',
@@ -470,17 +464,11 @@ export const en: typeof de = {
   },
   gaps: {
     hours: 'Opening hours',
-    hoursHint: 'Without them your Place says "Hours unknown" and is missing from "Open now".',
     hoursDays: 'Opening hours for %{days}',
-    hoursDaysHint: 'Open or closed? One tap per day is enough.',
     picture: 'Your own picture',
-    pictureHint: 'Your picture is the first thing guests see of you.',
     categories: 'Kind of Place',
-    categoriesHint: 'Bar, café, culture: this is how guests find you through the filters.',
     tags: 'Good to know',
-    tagsHint: 'Student prices, outdoor seating, alcohol-free: what guests look for.',
     description: 'Description',
-    descriptionHint: 'A few sentences on what your Place is about. We can write the draft for you.',
   },
   journey: {
     title: 'Your start',
@@ -573,7 +561,7 @@ export const en: typeof de = {
   dealBehind: 'Tonight guests see “%{title}” instead',
   dealResumes: 'Paused until %{time}, then back on by itself',
   pauseAskTitle: '%{title} is paused.',
-  pauseAsk: 'Should it come back on by itself tomorrow? Then you don’t have to remember.',
+  pauseAsk: 'Whoever has just secured it can still redeem it for up to 15 minutes. Should it come back on by itself tomorrow? Then you don’t have to remember.',
   pauseUntilMorning: 'Pause until tomorrow',
   dealOffUntil: '%{title} is paused until %{time}.',
   dealSubmitted: '%{title} is with us for review.',

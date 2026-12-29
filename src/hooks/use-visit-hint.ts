@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { api } from "@convex/_generated/api";
 import { wasAway, wasNear } from "@convex/lib/visits";
 import { useNear } from "@/hooks/use-near";
+import { queryClock } from "@/utils/clock";
 import type { Site } from "@/utils/near";
 
 /**
@@ -61,7 +62,7 @@ export function useNearHint(event: {
 }
 
 const QUARTER = 15 * 60_000;
-const quarter = () => Math.floor(Date.now() / QUARTER) * QUARTER;
+const quarter = () => queryClock(Date.now(), QUARTER);
 
 /**
  * The same check for everything the person has a sign for tonight (`visits.tonight`: saved, planned, a round), on every

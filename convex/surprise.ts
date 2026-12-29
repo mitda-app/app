@@ -1,12 +1,12 @@
 import { v } from 'convex/values';
 
 import { query } from './_generated/server';
-import { eventRow, eventsIn, placeRow } from './feed';
+import { dealsByPlace, eventRow, eventsIn, placeRow } from './feed';
 import { followedIds } from './follows';
 import { optionalUser } from './lib/access';
 import { fitsAge } from './lib/age';
-import { cityBySlug } from './lib/city';
-import { byPlace, pickDeal } from './lib/deals';
+import { cityBySlug, PLACES_CAP, publishedPlaces } from './lib/city';
+import { pickDeal } from './lib/deals';
 import { dealUntil, nightClock } from './lib/evening';
 import { confirmedHours, covers, spans, type Hours } from './lib/hours';
 import { proofOf } from './lib/hype';
@@ -17,8 +17,6 @@ import { classify, weatherFactor } from './lib/weather';
 import { cityWalks } from './walks';
 import { forecast } from './weather';
 
-// shortcut: the region's published places in one in-memory scan, the feed's and the search's limit (feed.ts SAMPLE_CAP); index places by stop type past that
-const CAP = 1000;
 const DAYS_AHEAD = 7; // the day menu reaches a week (src/screens/surprise/start.ts)
 
 // Hype as the feed ranks it (lib/rank.ts): only the two computed levels, never on "listed" entries.
@@ -68,19 +66,18 @@ export const build = query({
 
     const user = await optionalUser(ctx);
     const less = user?.less;
-    const [places, events, rows, followed, active, walk] = await Promise.all([
-      ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP),
+    const [places, events, rows, followed, deals, walk] = await Promise.all([
+      publishedPlaces(ctx, city._id),
       // What's on, as in the feed: a festival that is still running counts too (it joins from now on). No exhibition of months: its evening is its place's hours.
       eventsIn(ctx, city._id, begin, windowEnd, { long: false }),
       forecast(ctx, city._id),
       user ? followedIds(ctx, user._id) : new Set<string>(),
-      // One read for every active deal instead of one per place. shortcut: 1000 active deals in total; add cityId to deals past that.
-      ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(1000),
+      dealsByPlace(ctx),
       cityWalks(ctx, city._id),
     ]);
     const published = new Map(places.map((p) => [p._id as string, p]));
     // A region past the scan: what the evening is asked to hold is read by id (the events' places, the tour's start, kept stops).
-    if (places.length === CAP) {
+    if (places.length === PLACES_CAP) {
       const asked = new Set([...events.map((e) => e.placeId as string | undefined), startPlaceId, ...(args.keep?.slice(0, 4) ?? [])]);
       await Promise.all(
         [...asked].map(async (x) => {
@@ -90,8 +87,7 @@ export const build = query({
         }),
       );
     }
-    // Every active deal of each published place; the one guests get at a time is `pickDeal`'s (lib/deals.ts).
-    const deals = byPlace(active.filter((d) => published.has(d.placeId)));
+    // The one guests get at a time is `pickDeal`'s (lib/deals.ts).
     const dealOf = (placeId: string | undefined, ms: number) => pickDeal((placeId && deals.get(placeId)) || [], ms, tz);
     // A deal counts when it is the place's deal then, a tier fits the group and the planner may have it (alcohol-free when too young).
     const dealAt = (placeId: string | undefined) => (ms: number) => {

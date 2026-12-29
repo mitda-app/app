@@ -21,6 +21,7 @@ import { Touchable } from '@/components/touchable';
 import { brandBody, brandBodyBold, colors, control, onPoster, radius, site, siteGuide, siteShell, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { DEFAULT_CITY } from '@/hooks/use-city';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { faceOf, teaserFor } from '@/screens/feed/event-card';
 import { launched } from '@/utils/app-links';
@@ -197,10 +198,11 @@ export function GuidesSite({ initial }: { initial?: Lists | null }) {
 /** What holds for an entry today, in one line: its kind, where, open until or the event's date, and that a deal waits. */
 function useEntryLine(tz: string | undefined) {
   const { age } = useAge();
+  const now = useNow();
   return (row: Guide['rows'][number]) => {
     const item = row.kind === 'place' ? row.place : row.event;
     // Unknown hours are left out, as on every card: a row never says "we don't know".
-    const hours = row.kind === 'place' ? hoursLabel(row.place.hours, undefined, tz) : null;
+    const hours = row.kind === 'place' ? hoursLabel(row.place.hours, now, tz) : null;
     return [
       categoryWords(item.categories)[0],
       row.kind === 'place' ? row.place.town : row.event.place?.name,

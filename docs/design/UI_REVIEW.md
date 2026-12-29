@@ -108,7 +108,7 @@ Not covered: signed-in screens (setup, crew with members, venue dashboard), Andr
 - Screen: 23-nudge, 25-age, 26-region, 27-home, both
 - Where: the whole sheet body
 - Problem: the sheet is glass with no tint of its own, and the feed under it is colourful. Seen: a green blob behind the left of the text, a blue smear (the feed card's button) behind the legal note / the disabled button / the gap above the region card, the dark blurred feed title "Was geht für" as a smudge between body and button (23), behind "hin?" and the subtitle (27), and in 25 the pink bed illustration nearly unblurred behind the grabber and the word "bist". Text stays readable but the sheets look dirty, and each one looks different depending on what is under it.
-- Fix: the docs forbid a hand-set background on the sheet body, so this is an owner decision: a faint tint layer in `Sheet` for iOS 26 (e.g. `colors.background` at 55–65 %) or a taller/opaque detent for sheets with a lot of text. `src/components/sheet.tsx:49`, `glassSheet` in `src/constants/theme.ts`. Check on a device first: the simulator's glass is usually clearer than a phone's.
+- Fix: the docs forbid a hand-set background on the sheet body, so this is an owner decision: a faint tint layer in `Sheet` for iOS 26 (e.g. `colors.background` at 55–65 %) or a taller/opaque detent for sheets with a lot of text. `src/components/sheet.tsx:49`, `liquidGlass` in `src/constants/theme.ts`. Check on a device first: the simulator's glass is usually clearer than a phone's.
 - Severity: high
 - Confidence: likely (real, but strength may be a simulator artefact)
 
@@ -762,7 +762,7 @@ Not covered: signed-in screens (setup, crew with members, venue dashboard), Andr
 - Screen: 28-filter, 28-filter-2, both (worse in light)
 - Where: whole sheet body; behind "Events" (pink/brown bed blob), behind "Club" and "Extras" (green blob), under the blue button (a second blurred blue shape, offset left and below), bottom 75 pt (ghost of the tab bar icons)
 - Problem: the glass sheet is transparent enough that the feed's illustration, the green blob character and the age card's blue button stay recognisable shapes behind the controls. The green patch sits exactly behind the "Club" chip and makes it look selected or coloured; the blue smear under "30 Sachen zeigen" reads as a misplaced shadow of the button; the upper third of the sheet is grey and the lower two thirds pink, so the sheet has a visible horizontal colour seam at about y=420 pt. It looks unintended, not like "glass".
-- Fix: this is the system glass on a tall sheet over saturated content. Options: (a) give tall `ask` sheets with many controls a faint own tint layer so shapes blur into one tone (a `colors.background` at ~60-70 % under the content; the docs forbid a hand-set background, so this is an owner decision), or (b) open the filter at a large detent, where iOS 26 makes the sheet material more opaque by itself. `src/constants/theme.ts` (`sheetScreenOptions`, `glassSheet`), `src/components/sheet.tsx:126-132`.
+- Fix: this is the system glass on a tall sheet over saturated content. Options: (a) give tall `ask` sheets with many controls a faint own tint layer so shapes blur into one tone (a `colors.background` at ~60-70 % under the content; the docs forbid a hand-set background, so this is an owner decision), or (b) open the filter at a large detent, where iOS 26 makes the sheet material more opaque by itself. `src/constants/theme.ts` (`sheetScreenOptions`, `liquidGlass`), `src/components/sheet.tsx:126-132`.
 - Severity: medium
 - Confidence: sure (that it looks messy); likely (the fix)
 
@@ -1772,7 +1772,7 @@ Not covered: signed-in screens (setup, crew with members, venue dashboard), Andr
 - Screen: 28-filter, light
 - Where: chips in the upper, grey part of the sheet (Quiz, Musik, Party, Kultur, Comedy, Kino …)
 - Problem: chip fill (`fill`, #EEE6EA) on the grey-white glass is nearly the same tone; the chips read as floating words with a faint halo, while the ones lower down (on the pink area) show clear shapes. Uneven within one grid. Dark mode is fine.
-- Fix: on glass the chip needs a slightly stronger fill or a hairline (`separator`) edge; `src/components/chip.tsx` (an `onGlass` look, or a darker fill when `glassSheet`).
+- Fix: on glass the chip needs a slightly stronger fill or a hairline (`separator`) edge; `src/components/chip.tsx` (an `onGlass` look, or a darker fill when `liquidGlass`).
 - Severity: low
 - Confidence: likely
 

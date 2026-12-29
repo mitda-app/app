@@ -3,7 +3,6 @@
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
 import { changeOf } from './changes.ts';
 import type { Fact } from './extract.ts';
-import { nameMatches } from './osmHours.ts';
 import { fold } from './search.ts';
 import { partsOf, titleIs } from './subtitle.ts';
 import { MIN, sameNight } from './time.ts';
@@ -13,6 +12,24 @@ export type Verdict = 'same' | 'maybe' | null;
 export const CLOSE_MS = 90 * MIN; // starts this close are one event, when the rest fits
 export const SAME_SPOT_M = 60;
 export const NEARBY_M = 300;
+
+// Remembered: a map's whole read compares every spot with every place, and folding both names each time took over a second (docs/tech/ERRORS.md).
+const norms = new Map<string, string>();
+function norm(name: string) {
+  let plain = norms.get(name);
+  if (plain === undefined) {
+    if (norms.size >= 5000) norms.clear();
+    norms.set(name, (plain = fold(name).replace(/[^a-z0-9]/g, '')));
+  }
+  return plain;
+}
+
+/** Loose name match: the same once case, accents, spaces and punctuation are gone, or one contains the other ("Weltecho" ~ "Café Weltecho"). */
+export function nameMatches(a: string, b: string) {
+  const [x, y] = [norm(a), norm(b)];
+  if (!x || !y) return false;
+  return x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)));
+}
 
 const words = (s: string) => new Set(fold(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
 
@@ -54,7 +71,7 @@ export function placeMatch(a: PlaceLike, b: PlaceLike): Verdict {
   const meters = metersBetween(a, b);
   if (meters <= SAME_SPOT_M) return 'same';
   // Close by with the same name: probably one place with two pins. Far apart: only the very same name (moved, or a branch).
-  return meters <= NEARBY_M || fold(a.name).replace(/[^a-z0-9]/g, '') === fold(b.name).replace(/[^a-z0-9]/g, '') ? 'maybe' : null;
+  return meters <= NEARBY_M || norm(a.name) === norm(b.name) ? 'maybe' : null;
 }
 
 export function bestPlace<P extends PlaceLike>(item: PlaceLike, candidates: P[]): { hit: P; verdict: 'same' | 'maybe' } | null {
@@ -67,11 +84,10 @@ export function bestPlace<P extends PlaceLike>(item: PlaceLike, candidates: P[])
 
 /** The one place a source means by a venue name; undefined when none or several fit (an admin picks then). */
 export function placeByName<P extends { name: string }>(venue: string, places: P[]): P | undefined {
-  const plain = (s: string) => fold(s).replace(/[^a-z0-9]/g, '');
-  const exact = places.filter((p) => plain(p.name) === plain(venue));
+  const exact = places.filter((p) => norm(p.name) === norm(venue));
   if (exact.length === 1) return exact[0];
   // "Weltecho, Annaberger Str. 24": the name the source's text starts with
-  const loose = places.filter((p) => nameMatches(p.name, venue) || (plain(p.name).length >= 4 && plain(venue).startsWith(plain(p.name))));
+  const loose = places.filter((p) => nameMatches(p.name, venue) || (norm(p.name).length >= 4 && norm(venue).startsWith(norm(p.name))));
   return exact.length === 0 && loose.length === 1 ? loose[0] : undefined;
 }
 

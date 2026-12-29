@@ -143,7 +143,7 @@ function useNativeGoogle(link: boolean) {
   };
 }
 
-const marks = { apple: require('@/assets/images/brand/apple.png'), google: require('@/assets/images/brand/google-g.png') };
+const appleMark = require('@/assets/images/brand/apple.png');
 // Google's own four-colour G on every platform, as its sign-in branding rules ask (a vector, crisp at every density).
 const googleG = require('@/assets/images/brand/google-g-colour.svg');
 
@@ -157,7 +157,7 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   // Pinned: the plain values. The web's own are CSS variables that follow the system whatever is asked.
   const c = scheme ? providerFixed[provider][scheme] : providerButton[provider][system];
-  const colour = provider === 'google' ? googleG : null;
+  const google = provider === 'google';
   return (
     <Touchable
       accessibilityRole="button"
@@ -178,7 +178,7 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
       }}>
       {/* The mark in a fixed slot at the start, so stacked buttons line their marks up; an empty slot of its width at
           the end keeps the words centred. In the row, not laid over it: an absolute mark did not show on iOS. */}
-      <Image source={colour ?? marks[provider]} tintColor={colour ? undefined : c.fg} contentFit="contain" style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
+      <Image source={google ? googleG : appleMark} tintColor={google ? undefined : c.fg} contentFit="contain" style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
       <ThemedText variant="headline" style={{ flex: 1, textAlign: 'center', color: c.fg }}>
         {t(`auth.${provider}`)}
       </ThemedText>
@@ -309,7 +309,7 @@ export function MailWay({ fg, muted, onPress }: { fg: ColorValue; muted: ColorVa
  * @not A form line on a page or in a sheet (`Field`). The search field (`SearchField`). Anywhere off a poster: its colours come from `usePoster()`.
  * @limit Poster surfaces only. Height `control.lg`. Give it an `aria-label`.
  */
-export function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTextColor'>) {
+function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTextColor'>) {
   const p = usePoster();
   const brand = useBrand();
   return (

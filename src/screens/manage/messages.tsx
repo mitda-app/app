@@ -15,8 +15,8 @@ import { space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 
-import { parseAbout } from './thread/model';
-import { Attached, ChatFrame, DraftBar, openChoices, TEAM, ThreadView, useDraft, useThreadPages } from './thread/view';
+import { parseAbout, TEAM } from './thread/model';
+import { Attached, ChatFrame, DraftBar, openChoices, ThreadView, useDraft, useThreadPages } from './thread/view';
 
 type VenuePage = FunctionReturnType<typeof api.threads.mine>;
 
@@ -107,9 +107,7 @@ export function ManageMessages({ org, request, about, title }: { org?: string; r
             draft={draft}
             placeholder={t('manage.threads.venuePlaceholder')}
             top={attached ? <Attached about={attached} onDetach={detach} /> : undefined}
-            above={
-choices.length > 0 && !draft.busy ? <Choices choices={choices} onPick={(c) => void draft.submit(c)} /> : undefined
-            }
+            above={choices.length > 0 && !draft.busy ? <Choices choices={choices} onPick={(c) => void draft.submit(c)} /> : undefined}
           />
         }>
         {!data ? (

@@ -177,6 +177,20 @@ export function StoryCard({
   children?: ReactNode;
 }) {
   const p = usePoster();
+  const words = (
+    <>
+      {eyebrow ? (
+        <ThemedText variant="label" style={{ color: p.muted }}>
+          {eyebrow}
+        </ThemedText>
+      ) : null}
+      {edit ? null : above}
+      <ThemedText variant={titleVariant} accessibilityRole="header" aria-level={3} maxFontSizeMultiplier={titleMaxScale} style={{ color: p.fg }}>
+        {title}
+      </ThemedText>
+      {body ? <ThemedText style={{ color: p.muted }}>{body}</ThemedText> : null}
+    </>
+  );
   const card = (close: () => void) => (
     <PosterCard>
       {/* The drawings' glow leaves empty room under them: the words move up into it. */}
@@ -201,35 +215,19 @@ export function StoryCard({
         {/* Under the ×, over the words: the crew stands at the start, so the corner is free. */}
         {badge ? <View style={{ position: 'absolute', right: 0, bottom: space.lg }}>{badge}</View> : null}
       </View>
-      {(() => {
-        const words = (
-          <>
-        {eyebrow ? (
-          <ThemedText variant="label" style={{ color: p.muted }}>
-            {eyebrow}
-          </ThemedText>
-        ) : null}
-        {edit ? null : above}
-        <ThemedText variant={titleVariant} accessibilityRole="header" aria-level={3} maxFontSizeMultiplier={titleMaxScale} style={{ color: p.fg }}>
-          {title}
-        </ThemedText>
-        {body ? <ThemedText style={{ color: p.muted }}>{body}</ThemedText> : null}
-          </>
-        );
-        return edit ? (
-          // The line over the title is its own part there (an announcement's count opens the countdown, not the words).
-          <View style={{ gap: space.xs }}>
-            {above}
-            <Touchable onPress={edit.text} accessibilityRole="button" accessibilityLabel={edit.textLabel} style={{ gap: space.xs, alignSelf: 'flex-start', maxWidth: '100%' }}>
-              {words}
-              {/* On the block's own corner: the words may fill the card's width, and beside them would be outside it. */}
-              <Pencil inside />
-            </Touchable>
-          </View>
-        ) : (
-          <View style={{ gap: space.xs }}>{words}</View>
-        );
-      })()}
+      {edit ? (
+        // The line over the title is its own part there (an announcement's count opens the countdown, not the words).
+        <View style={{ gap: space.xs }}>
+          {above}
+          <Touchable onPress={edit.text} accessibilityRole="button" accessibilityLabel={edit.textLabel} style={{ gap: space.xs, alignSelf: 'flex-start', maxWidth: '100%' }}>
+            {words}
+            {/* On the block's own corner: the words may fill the card's width, and beside them would be outside it. */}
+            <Pencil inside />
+          </Touchable>
+        </View>
+      ) : (
+        <View style={{ gap: space.xs }}>{words}</View>
+      )}
       {rows?.length ? (
         <View style={{ gap: space.md }}>
           {rows.map((row) => (

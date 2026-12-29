@@ -22,7 +22,7 @@ import { space } from '@/constants/theme';
 import { useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
-import { i18n, t } from '@/i18n';
+import { appLang, t } from '@/i18n';
 
 import { Page, Submit } from '../page';
 
@@ -31,7 +31,6 @@ type Due = NonNullable<Membership['terms']>;
 
 /** The address people reach us at, as on the legal pages. */
 const CONTACT = OPERATOR.email;
-const lang = () => (i18n.locale === 'en' ? 'en' : 'de');
 
 /** An owner has the change in front of them: where no mail did, this starts the 30 days (convex/legal.ts `seen`). */
 function useSeen(org: string, due: Due | null | undefined, owner: boolean) {
@@ -60,9 +59,9 @@ export function TermsCard({ org, due }: { org: string; due: Due }) {
         <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={2}>
           {t(last ? 'manage.shell.terms.new.lastTitle' : 'manage.shell.terms.title', { me })}
         </ThemedText>
-        <ThemedText>{t(`manage.shell.terms.new.${last ? 'cardLast' : 'card'}`, { date: longDate(from, lang()) })}</ThemedText>
+        <ThemedText>{t(`manage.shell.terms.new.${last ? 'cardLast' : 'card'}`, { date: longDate(from, appLang()) })}</ThemedText>
       </View>
-      <TermsNew label={t('manage.shell.terms.new.label')} changed={due[lang()]} />
+      <TermsNew label={t('manage.shell.terms.new.label')} changed={due[appLang()]} />
       <Button label={t('manage.shell.terms.new.look')} onPress={() => router.push(`/manage/${org}/terms` as Href)} />
     </Card>
   );
@@ -93,15 +92,15 @@ function Terms({ org, name, owner, due, soon, onDone }: { org: string; name: str
       </View>
       {changed ? (
         <>
-          <TermsNew label={t('manage.shell.terms.new.label')} changed={due[lang()]} href={page} />
+          <TermsNew label={t('manage.shell.terms.new.label')} changed={due[appLang()]} href={page} />
           {/* With their sentences: "Kostenlos" alone would promise more than the terms do. */}
-          <TermsPoints title={t('legal.stays')} lines={due.kept[lang()]} />
+          <TermsPoints title={t('legal.stays')} lines={due.kept[appLang()]} />
           {soon ? <TermsDates from={from} last={last} agree={t('manage.shell.terms.new.agree')} without={t('manage.shell.terms.new.without')} /> : null}
         </>
       ) : (
         <>
           {/* "Kurz gesagt" of the newest version, as on its page. */}
-          <TermsPoints title={t('legal.gist')} lines={(lang() === 'en' ? due.gistEn : due.gistDe).split('\n')} />
+          <TermsPoints title={t('legal.gist')} lines={(appLang() === 'en' ? due.gistEn : due.gistDe).split('\n')} />
           <Section>
             <ListRow icon="partnerTerms" title={t('manage.shell.terms.read')} href={page} />
           </Section>

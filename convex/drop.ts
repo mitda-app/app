@@ -4,8 +4,8 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
-import { ask, nextDay } from './ai';
-import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
+import { ask, askLater, nextDay } from './ai';
+import { dealsByPlace, eventCard, eventsIn, placeRow } from './feed';
 import { firstItems } from './relations';
 import { audit, requireAdmin } from './lib/access';
 import { binItem } from './lib/bin';
@@ -16,11 +16,11 @@ import { itemDoc, publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
 import { textFixes } from './lib/memory';
 import { note } from './lib/note';
-import { isPaused } from './lib/sourceProblem';
 import { pushTooYoung } from './lib/social';
 
 const PUSH_BATCH = 500; // opted-in accounts read per mutation of the fan-out
 const LIST_CAP = 200;
+const PLACES_CAP = 1000; // as map.ts
 const COUNT_CAP = 1000;
 const enValidator = v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()) });
 // What the editor sends: only the English fields the admin changed (lib/drop.ts DropEnEdits).
@@ -199,16 +199,19 @@ export const candidates = query({
     const needle = search?.trim().toLowerCase();
     const hit = (...texts: (string | undefined)[]) => !needle || texts.some((t) => t?.toLowerCase().includes(needle));
 
-    // shortcut: reads up to 200 places and the window's events (eventsIn's cap) and filters in memory, fine for one city; add a search index past that
+    // shortcut: reads up to PLACES_CAP places and the window's events (eventsIn's cap) and filters in memory, fine for one city; add a search index past that
     const [places, deals, events] = await Promise.all([
       ctx.db
         .query('places')
         .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
-        .take(LIST_CAP),
-      activeDeals(ctx),
+        .take(PLACES_CAP),
+      dealsByPlace(ctx),
       eventsIn(ctx, city._id, from, to),
     ]);
     const byId = new Map(places.map((p) => [p._id, p]));
+    // An event's Place that is past that cap, or not published.
+    const missing = [...new Set(events.flatMap((e) => (e.placeId && !byId.has(e.placeId) ? [e.placeId] : [])))];
+    for (const p of await Promise.all(missing.map((id) => ctx.db.get(id)))) if (p) byId.set(p._id, p);
 
     return [
       ...events
@@ -279,16 +282,8 @@ export const translate = internalAction({
   handler: async (ctx, { dropId }) => {
     const drop = await ctx.runQuery(internal.drop.texts, { dropId });
     if (!drop) return null;
-    let said: unknown;
-    try {
-      said = await ask(ctx, 'translate', DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA);
-    } catch (e) {
-      // No key (dev, self-hosted without the model): no translation, the German shows. The cap or a switch: tomorrow.
-      // Else: logged, the next save tries again.
-      if (isPaused(e)) await ctx.scheduler.runAt(nextDay(), internal.drop.translate, { dropId });
-      else if ((e as Error).message !== 'no key') console.warn('drop translate failed', dropId, (e as Error).message);
-      return null;
-    }
+    const again = () => ctx.scheduler.runAt(nextDay(), internal.drop.translate, { dropId });
+    const said = await askLater(`drop translate ${dropId}`, again, ask(ctx, 'translate', DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA));
     const en = checkDropEn(said, drop);
     if (en) await ctx.runMutation(internal.drop.storeEn, { dropId, en });
     return null;

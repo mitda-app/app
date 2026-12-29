@@ -18,7 +18,7 @@ import { t } from '@/i18n';
 import { countText } from '@/utils/format';
 
 import { arrange, grouped, nextSort, type Arranged, type Sort } from './list-model';
-import { LIST_STEP, MoreRow, SearchField, StaggerRow, StateBadge, useBeside, useLine, useShown, useWide } from './panes';
+import { LIST_STEP, MoreRow, SearchField, StaggerRow, StateBadge, useBeside, useLine, useShown, useDesk } from './panes';
 import { RelCell, remember, type Rel } from './thing';
 
 export type Item = Omit<Arranged, 'sort'> & {
@@ -72,7 +72,7 @@ const NEEDS = '!'; // the chip "Braucht dich"
 const needs = (i: Item) => !!i.badge && (i.badge.tone === 'wait' || i.badge.tone === 'alert');
 
 export function ItemList({ items, names, search = t('manage.frame.list.search'), onSearch, initial, filters = [], tag: given, onTag, total, tools, selected, footer, top, empty, fixed }: Props) {
-  const wide = useWide();
+  const wide = useDesk();
   const beside = useBeside();
   const [text, setText] = useState('');
   const [own, setOwn] = useState<string>();
@@ -87,7 +87,7 @@ export function ItemList({ items, names, search = t('manage.frame.list.search'),
   // A page with a search of its own has its own chips beside it.
   const all = [...(count > 0 && count < items.length && !fixed && search !== false ? [{ tag: NEEDS, label: t('manage.frame.more.needs'), count }] : []), ...filters];
   const chips = all.map((f) => ({ ...f, count: f.count ?? items.filter((i) => i.tags?.includes(f.tag)).length })).filter((f) => f.count > 0 || f.tag === tag);
-  if (!items.length && empty && !onSearch) return empty;
+  if (!items.length && empty) return empty;
   const pills = (
     <>
       {chips.length > 0 ? <Chip label={t('manage.frame.list.count', { label: t('manage.frame.list.all'), n: countText(total ?? items.length) })} selected={!tag} onPress={() => setTag(undefined)} /> : null}
@@ -163,7 +163,7 @@ type Column = { label: string; flex: number; of?: 'with' | 'when' };
 const colOf = (c: Column, i: number) => (c.of === 'with' ? 2 : c.of === 'when' ? 3 : i);
 
 function Rows({ rows, columns, sort, onSort, table, selected, footer }: { rows: Item[]; columns: readonly Column[]; sort?: Sort; onSort?: (col: number) => void; table: boolean; selected?: string; footer?: string }) {
-  const wide = useWide();
+  const wide = useDesk();
   const { shown: first, more } = useShown(rows);
   // The opened thing's row is always there, also one the arrow keys went on to past the mounted ones.
   const reach = Math.ceil((rows.findIndex((r) => r.key === selected) + 1) / LIST_STEP) * LIST_STEP;

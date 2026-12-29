@@ -79,7 +79,6 @@ export async function countMail(ctx: MutationCtx, standIn: boolean) {
 }
 
 const vMail = {
-  apiKey: v.optional(v.string()), // only in jobs an older backend queued: the key is read from env, never kept in a scheduled job's args
   from: v.string(),
   to: v.array(v.string()),
   subject: v.string(),
@@ -159,11 +158,11 @@ export const codeLost = query({
 export const deliver = internalAction({
   args: vMail,
   handler: async (ctx, args): Promise<void> => {
-    const { apiKey: queued, attempt, maxAttempts, backoffMs, replyTo, termsNotice, row, ...mail } = args;
+    const { attempt, maxAttempts, backoffMs, replyTo, termsNotice, row, ...mail } = args;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       // The key: a try that timed out on our side may have gone through, and the next one must not send it twice.
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY || queued}`, 'Content-Type': 'application/json', ...(row && { 'Idempotency-Key': row }) },
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', ...(row && { 'Idempotency-Key': row }) },
       body: JSON.stringify({ ...mail, ...(replyTo ? { reply_to: replyTo } : {}), ...(row && { tags: [{ name: MAIL_TAG, value: row }] }) }),
       signal: AbortSignal.timeout(10_000),
     }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message, json: async () => null }));

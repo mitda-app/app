@@ -68,6 +68,10 @@ export const de = {
     emptyFiltered: 'Mit diesen Filtern gibt’s nichts. Lass ein paar weg.',
     resetFilters: 'Filter zurücksetzen',
     toWeekend: 'Zum Wochenende',
+    // On a day with nothing. `what`: "3 Sachen", or the event's title when it is past the day strip.
+    nextUp: 'Als Nächstes: %{day}, %{what}',
+    // At night, when nothing we know of is open any more.
+    allShut: 'Jetzt hat fast alles zu.',
     errorTitle: 'Verbindung weg',
     error: 'Entdecken lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
     free: 'Kostenlos',
@@ -193,7 +197,7 @@ export const de = {
     show: { zero: 'Nichts dabei', one: '1 Sache zeigen', other: '%{count} Sachen zeigen' },
     showAll: 'Zeigen',
     where: 'Ort',
-    // The place button and its sheet (`PlaceSheet`).
+    // The place button and its sheet (`WhereSheet`).
     placeOpen: 'Ort',
     placeOpenSet: 'Ort: %{place}',
     placeTitle: 'Wo soll’s sein?',
@@ -419,7 +423,6 @@ export const de = {
     },
     fine: 'Deine Leute stimmen per Link ab, ohne App.',
     fineOne: 'Deine Leute sagen Ja oder Nein, per Link und ohne App.',
-    fineCrew: 'Wer mit Konto antwortet, ist danach in deiner Crew.',
     clear: 'Plan leeren',
     cleared: 'Plan geleert.',
     error: 'Link konnte nicht erstellt werden. Versuch’s noch mal.',
@@ -585,7 +588,7 @@ export const de = {
     interestsEmpty: "Noch nichts ausgesucht. Sag uns, worauf du Bock hast.",
     signOut: 'Abmelden',
     signOutTitle: 'Abmelden?',
-    signOutConfirm: 'Deine Pläne, deine Crew und alles Gemerkte bleiben. Meld dich einfach wieder an.',
+    signOutConfirm: 'Pläne, Crew und alles Gemerkte sind wieder da, sobald du dich anmeldest. Dein Zuhause vergisst dieses Handy.',
     delete: 'Konto löschen',
     deleteConfirm: 'Löscht dein Konto, deine Anmeldedaten und deine Stimmen sofort. Das geht nicht rückgängig.',
     deleteTitle: 'Konto löschen?',
@@ -769,7 +772,7 @@ export const de = {
     remove: 'Zuhause löschen',
     removed: 'Zuhause gelöscht.',
     saved: 'Gemerkt. Events zeigen dir jetzt den Heimweg.',
-    private: 'Bleibt auf deinem Handy. Wir speichern es nicht.',
+    private: 'Bleibt auf deinem Handy. Nur für eine Erinnerung kennt unser Server die Gegend, bis die Nacht vorbei ist.',
     section: 'Wie komm ich heim?',
     ask: 'Heimweg einrichten',
     askHint: 'Zeigt dir die letzte Bahn nach Hause.',
@@ -808,6 +811,7 @@ export const de = {
     companionOn: 'Wir sagen dir rechtzeitig Bescheid.',
     remindAt: 'Erinnere mich um %{time}',
     remindingAt: 'Erinnerung um %{time}',
+    companionStored: 'Dafür kennt unser Server die Gegend, bis die Nacht vorbei ist.',
     companionLive: 'Und live auf dem Sperrbildschirm.',
     companionTooMany: 'Für heute sind genug Heimweg-Erinnerungen an. Morgen wieder.',
   },
@@ -846,7 +850,7 @@ export const de = {
         ue50: 'Runden ab 18. Und immer noch mitda. Respekt.',
       },
     },
-    private: 'Sieht außer dir niemand. Änderst du jederzeit im Konto.',
+    private: 'Sieht außer dir niemand. Mit Konto kannst du später nicht mehr zwischen unter 18 und ab 18 wechseln.',
     month: 'Monat',
     year: 'Jahr',
     // The one witty exception to `common.save`.
@@ -908,7 +912,6 @@ export const de = {
     gone: 'Der Link führt hier ins Leere. Such ihn dir noch mal raus.',
     // The way on from that dead end: the page the deal was on, else Entdecken (`common.toFeed`).
     goneBack: 'Zurück zum Deal',
-    mine: 'Deine Deals',
     mineClaimed: 'Gesichert · aktivieren bis %{time}',
     // The venue's own team trying the flow (docs/tech/MANAGE.md "Trials").
     trial: 'Probelauf, zählt nicht',
@@ -1076,7 +1079,6 @@ export const de = {
     outTitle: 'Schade. Sollen wir dir sagen, was es wird?',
     dealTitle: 'Euer Deal: %{perk}',
     dealBody: 'Einlösen geht nur mit Konto. Das Ergebnis schicken wir dir dazu.',
-    standing: { one: 'Gerade vorn: %{title}, 1 dabei.', other: 'Gerade vorn: %{title}, %{count} dabei.' },
     standingLead: 'Gerade vorn: %{title}.',
     standingTie: 'Gerade gleichauf: %{titles}.',
     mailLabel: 'Deine E-Mail',

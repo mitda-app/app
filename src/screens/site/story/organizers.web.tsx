@@ -6,6 +6,7 @@ import { t } from '@/i18n';
 
 import { linkName } from '../ask-note';
 import { JoinBar } from '../join-bar';
+import { PARTNER_FAQ } from '../keys';
 import { SitePage } from '../shell';
 import { Pill } from '../venue-search';
 import { Hall, vars } from './art';
@@ -287,7 +288,7 @@ export function Organizers() {
           ]}
         />
 
-        <Questions base="partners.org.faq" keys={['cost', 'place', 'change']} />
+        <Questions base="partners.org.faq" keys={PARTNER_FAQ.org} />
 
         <Ending id="join" className="form dark" scheme="dark">
           <h2 className="lines">{k('end')}</h2>

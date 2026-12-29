@@ -11,7 +11,7 @@ import { env } from './lib/env';
 import { normalEmail } from './lib/loginCode';
 import { readOff, type OffKind } from './lib/mailOff';
 import { canAgain, isTrouble, locksOut, moves, needsLook, ratesOf, settledByArrival, type MailKind, type MailState } from './lib/mailState';
-import { pushTo } from './lib/notify';
+import { tellAdmins } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
 import { DAY, HOUR, MIN } from './lib/time';
 import { vMailState } from './schema';
@@ -32,9 +32,8 @@ async function move(ctx: MutationCtx, row: Doc<'mails'>, state: MailState, { rea
     await Promise.all(before.filter((m) => m.open && settledByArrival(m.state)).map((m) => ctx.db.patch(m._id, { open: undefined })));
   }
   if (locksOut(row.kind, state, reason) && (await tryHit(ctx, 'alert:mail:login', 1, HOUR))) {
-    const admins = await ctx.db.query('users').withIndex('by_admin', (q) => q.eq('isAdmin', true)).take(50);
     const text = state === 'failed' ? { title: 'Ein Anmeldecode ging nicht raus', body: 'Unter Mails steht, woran es liegt.' } : { title: 'Jemand kommt nicht rein', body: 'Die Adresse ist beim Versender gesperrt. Unter Mails gibst du sie frei.' };
-    await pushTo(ctx, admins.map((u) => u._id), 'admin', text, `/manage/admin/mails?id=${row._id}`);
+    await tellAdmins(ctx, text, `/manage/admin/mails?id=${row._id}`);
   }
 }
 

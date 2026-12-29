@@ -88,7 +88,6 @@ export const SIGNS = ['pink', 'yellow', 'green', 'blue', 'red', 'white', 'black'
 /** The quick messages of the night. 'where' asks; the others say where someone is. 'home': "Bin daheim" (2026-12-01). */
 export const SAYS = ['onWay', 'here', 'late', 'where', 'cantMake', 'home'] as const;
 export type Say = (typeof SAYS)[number];
-export type MeetSpot = (typeof MEET_SPOTS)[number];
 
 const oneOf = <T extends readonly string[]>(list: T, value: string): value is T[number] => (list as readonly string[]).includes(value);
 

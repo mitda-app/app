@@ -13,7 +13,6 @@ import { ChoiceChips, Field, FormScreen, ListRow, Section } from '@/components/f
 import { LegalNote } from '@/components/legal';
 import { Appear, slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { StoryCard } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
@@ -26,6 +25,7 @@ import { formatAgo } from '@/utils/format';
 
 import { useRowAction } from './admin/actions';
 import { AddressField } from './address-field';
+import { JoinSteps } from './join-steps';
 import { Actions, AddRow, Page, PageSkeleton } from './page';
 
 type Mine = FunctionReturnType<typeof api.requests.mine>[number];
@@ -33,11 +33,6 @@ type Mine = FunctionReturnType<typeof api.requests.mine>[number];
 // The kind of place; "something else" sends nothing (convex/requests.ts `kindOf`).
 const OTHER = 'other';
 const KINDS = [...VENUE_KINDS.map((value) => ({ value, label: t(`category.${value}`) })), { value: OTHER, label: t('manage.requests.venueKindOther') }];
-const STEPS = [
-  { icon: 'mail', text: t('manage.requests.steps.send') },
-  { icon: 'shield', text: t('manage.requests.steps.check') },
-  { icon: 'store', text: t('manage.requests.steps.setup') },
-] as const;
 
 /** What happens next, shown after a claim request went out. */
 export function Sent() {
@@ -268,7 +263,7 @@ export function ManageJoin() {
           {decided.map((r) => (
             <ListRow
               key={r._id}
-              meta={`${t(`manage.requests.kind.${kindOf(r)}`)}· ${sentText(r._creationTime, now)}`}
+              meta={`${t(`manage.requests.kind.${kindOf(r)}`)} · ${sentText(r._creationTime, now)}`}
               title={r.venueName}
               subtitle={stateText(r)}
               badge={{
@@ -294,7 +289,7 @@ export function ManageJoin() {
           <>
             {waiting}
             {/* The one moment that explains: what comes after the form, before anyone fills it in. */}
-            <StoryCard crew={['shop']} align="start" eyebrow={t('manage.requests.stepsEyebrow')} title={t('manage.requests.stepsTitle')} rows={STEPS} />
+            <JoinSteps />
           </>
         }
         below={earlier}

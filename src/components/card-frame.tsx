@@ -25,15 +25,15 @@ export const useLargeText = () => useWindowDimensions().fontScale >= LARGE_TEXT;
 type Tier = { minGroupSize: number; perk: string; pill?: string; note?: string };
 export type Teaser = { firstTier: Tier | null; brand?: CampaignLook | null } | null;
 
-/** The two halves of a card's ticket stub: "20:00" and "Fr.", or only "bis So." for an event that is simply on (`formatRun`). */
-export const stubOf = (item: { startsAt: number; endsAt?: number | null; runsUntil?: number | null }) => {
+/** The two halves of a card's ticket stub: "20:00" and "Fr.", or only "bis So." for an event that is simply on (`formatRun`). `now`: the card's ticking clock (`useNow`). */
+export const stubOf = (item: { startsAt: number; endsAt?: number | null; runsUntil?: number | null }, now: number) => {
   const run = formatRun(item);
   // Within the hour, and while it is on, the day is said as "Gleich los" / "Läuft gerade" (docs/tech/HYPE.md "Live signals").
-  return run ? { time: run, day: null } : { time: formatTime(item.startsAt), day: phaseLabel(item) ?? formatDay(item.startsAt) };
+  return run ? { time: run, day: null } : { time: formatTime(item.startsAt), day: phaseLabel(item, now) ?? formatDay(item.startsAt) };
 };
 /** The stub as one line, day first: "Fr., 20:00", "bis So.". */
-export const stubLine = (item: Parameters<typeof stubOf>[0]) => {
-  const stub = stubOf(item);
+export const stubLine = (item: Parameters<typeof stubOf>[0], now: number) => {
+  const stub = stubOf(item, now);
   return [stub.day, stub.time].filter(Boolean).join(', ');
 };
 

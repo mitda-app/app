@@ -40,7 +40,7 @@ const illustrations = {
   'treasure-map': { src: require('@/assets/images/illustrations/treasure-map.png'), ar: 526 / 321 },
 };
 
-export type IllustrationName = keyof typeof illustrations;
+type IllustrationName = keyof typeof illustrations;
 
 // In a `Message` the three friends are alive (BRAND.md "The blob"): who stands there, and what he does once on arriving.
 const friends = {

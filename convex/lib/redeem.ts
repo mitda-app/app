@@ -11,6 +11,9 @@ export const SHOW_MS = 10 * MIN;
 /** A claim holds a spot in the limits this long; activate it in front of staff before then. */
 export const CLAIM_MS = 15 * MIN;
 export const MAX_GROUP = 50;
+/** Per account and hour (convex/redemptions.ts); an account that reaches one is worth a look (lib/alerts.ts). */
+export const CLAIMS_PER_HOUR = 10;
+export const ACTIVATIONS_PER_HOUR = 20;
 /** Activation only this close to the venue, after taking off the phone's own accuracy (at most ACCURACY_MAX). */
 export const NEAR_M = 150;
 const ACCURACY_MAX = 100;

@@ -32,29 +32,29 @@ export const countText = (n: number) => (n > 99 ? '99+' : String(n));
 // The German stop is set here: Intl says "Sa" or "Sa." by engine (Node, Hermes) and by what else is in the pattern.
 const stop = (name: string) => (i18n.locale.startsWith('de') ? name.replace(/\.?$/, '.') : name);
 // 2024-01-01 was a Monday → index 0..6 = Mon..Sun
-const weekdayNames = (['short', 'long'] as const).map((weekday) =>
-  Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.locale, { weekday, timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + i))).map(weekday === 'short' ? stop : (name) => name),
-);
+const weekdayNames = (['short', 'long'] as const).map((weekday) => {
+  const fmt = new Intl.DateTimeFormat(i18n.locale, { weekday, timeZone: 'UTC' });
+  return Array.from({ length: 7 }, (_, i) => fmt.format(Date.UTC(2024, 0, 1 + i))).map(weekday === 'short' ? stop : (name) => name);
+});
 /** ISO weekday 1..7 (Mon..Sun) → "Mo." / "Montag", built once. */
 export const weekdayName = (isoDay: number, style: 'short' | 'long' = 'short') => weekdayNames[style === 'short' ? 0 : 1][isoDay - 1];
+const monthFmt = new Intl.DateTimeFormat(i18n.locale, { month: 'long', timeZone: 'UTC' });
 /** "Januar" … "Dezember", index 0..11 (the age sheet and the account row). */
-export const monthNames = Array.from({ length: 12 }, (_, i) =>
-  new Intl.DateTimeFormat(i18n.locale, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, i, 1)),
-);
+export const monthNames = Array.from({ length: 12 }, (_, i) => monthFmt.format(Date.UTC(2024, i, 1)));
 /** { year: 2007, month: 3 } → "März 2007". */
 export const formatBirth = (birth: { year: number; month: number }) => `${monthNames[birth.month - 1]} ${birth.year}`;
 
 /** "20:00" and "Fr.": the two halves of a feed card's ticket stub. */
 export const formatTime = (ms: number) => timeFmt.format(ms);
 export const formatDay = (ms: number, style: 'short' | 'long' = 'short') => weekdayName(wallClock(ms, TZ).weekday, style);
-/** "Fr., 20:00": weekday and time on one line. */
-export const formatShort = (ms: number) => `${formatDay(ms)}, ${formatTime(ms)}`;
 /** "5.12." */
 export const formatDayMonth = (ms: number) => dayMonthFmt.format(ms);
 /** "Sa., 5.12." */
 export const formatDayDate = (ms: number) => `${formatDay(ms)}, ${formatDayMonth(ms)}`;
 /** "Sa., 5.12., 20:00" */
 export const formatDateTime = (ms: number) => `${formatDayDate(ms)}, ${formatTime(ms)}`;
+/** "Fr., 20:00", and from six days ahead with its date ("Fr., 15.1., 20:00"), where the weekday alone would mean another one. */
+export const formatShort = (ms: number, now = Date.now()) => (ms - now < 6 * DAY ? `${formatDay(ms)}, ${formatTime(ms)}` : formatDateTime(ms));
 /** The day of a deadline: "Mi.", and with its date from a week ahead on ("Mi. 7.1."), where the weekday alone would mean another one. */
 export const formatDeadlineDay = (ms: number, now: number) => (ms - now < 6 * DAY ? formatDay(ms) : `${formatDay(ms)} ${formatDayMonth(ms)}`);
 /** A deadline on one line: "Mi. 18:00", "Mi. 7.1. 18:00". */

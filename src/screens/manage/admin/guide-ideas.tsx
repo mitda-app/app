@@ -12,7 +12,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { GUIDE_MIN_LIVE } from '@convex/lib/guides';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { ListRow, Section, tileIndent } from '@/components/form';
+import { ListRow, Section, ThumbIcon, tileIndent } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { categoryIcons } from '@/components/media';
 import { Fold } from '@/components/motion';
@@ -37,10 +37,10 @@ import { category } from './inbox/kit';
 import { typing } from './inbox/logic';
 import { Verdict } from './inbox/verdict';
 import { Meter } from './outreach-kit';
-import { Dock, dots, ListSkeleton, MoreRow, PaneHead, ThumbIcon, useShown, useWide, type PaneProps } from './panes';
+import { Dock, dots, ListSkeleton, MoreRow, PaneHead, useShown, useDesk, type PaneProps } from './panes';
 
 const g = (key: string, options?: Record<string, unknown>) => t(`manage.more.guides.${key}`, options);
-export type Ideas = FunctionReturnType<typeof api.guideIdeas.list>;
+type Ideas = FunctionReturnType<typeof api.guideIdeas.list>;
 type Item = NonNullable<FunctionReturnType<typeof api.guideIdeas.get>>['items'][number];
 
 /** Where we know it from is part of the line: "Café · Sonntag ab 9 Uhr offen, laut Website". */
@@ -52,7 +52,7 @@ const lineOf = (i: Item) => {
 
 export function IdeaPane({ id, swap, done }: PaneProps) {
   const [now] = useState(() => Date.now());
-  const wide = useWide();
+  const wide = useDesk();
   const toast = useToast();
   const { busy, error, run } = useRun();
   const data = useKept(useQuery(api.guideIdeas.get, { ideaId: id, now }), id);

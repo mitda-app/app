@@ -11,12 +11,11 @@ import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
-import { useToast } from '@/components/toast';
 import { colors, radius, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatAgo } from '@/utils/format';
-import { haptic } from '@/utils/haptics';
 
+import { useRowAction } from './admin/actions';
 import { MoreRow, StaggerRow, useShown } from './admin/panes';
 import { Actions, ListSkeleton, Page } from './page';
 import { VenueReports } from './reports';
@@ -85,7 +84,7 @@ function Row({ n, now, onPress }: { n: Notice; now: number; onPress: () => void 
  */
 export function ManageActivity({ org }: { org: string }) {
   const router = useRouter();
-  const toast = useToast();
+  const act = useRowAction();
   const all = org === 'all';
   const [now] = useState(() => Date.now());
   const rows = useQuery(api.notify.mine, all ? {} : { organizerId: org as Id<'organizers'> });
@@ -128,15 +127,7 @@ export function ManageActivity({ org }: { org: string }) {
     router.push(path as Href, { withAnchor: true });
   };
   const unread = rows.filter((n) => !n.readAt);
-  const markAll = () => {
-    markRead({ ids: unread.map((n) => n._id) }).then(
-      () => {
-        haptic.success();
-        toast.show(t('manage.shell.notice.allRead'));
-      },
-      () => {},
-    );
-  };
+  const markAll = () => void act(() => markRead({ ids: unread.map((n) => n._id) }), t('manage.shell.notice.allRead'));
 
   return (
     <Page title={title}>

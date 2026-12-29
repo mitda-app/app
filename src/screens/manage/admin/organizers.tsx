@@ -5,6 +5,7 @@ import { api } from '@convex/_generated/api';
 import { HOUR } from '@convex/lib/time';
 import { MenuPill } from '@/components/menu-pill';
 import { Message } from '@/components/screen-state';
+import { Thumb } from '@/components/thumb';
 import { useCities } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
@@ -12,7 +13,7 @@ import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 
 import { ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, Thumb, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, useSelection, type PaneProps } from './panes';
 import { CreateVenue } from './venues/create';
 import { byMove, nextStep, stuckFor } from './venues/status';
 import { stepWhat } from './venues/step';
@@ -27,14 +28,15 @@ function OrganizerPane(props: PaneProps) {
 
 /** "Wer braucht mich?": the venues by whose move it is, each with what comes next; the step's buttons are on its page. */
 function List({ initial }: { initial?: string }) {
-  const { wide, selected, open, swap, done } = useSelection(initial, path);
+  const { selected, open, swap, done } = useSelection(initial, path);
   const cities = useCities();
   const [citySlug, setCitySlug] = useState<string>();
   const [search, setSearch] = useState('');
   // Ticks, rounded to the hour ("hängt seit" counts whole days), so the subscription is shared and moves on.
   const now = queryClock(useNow(), HOUR);
   // A new search or city keeps the rows on screen until the new ones are in.
-  const venues = useKept(useQuery(api.adminContent.venues, { citySlug, text: search || undefined, now }));
+  const found = useQuery(api.adminContent.venues, { citySlug, text: search || undefined, now });
+  const venues = useKept(found);
   // Sorted once per answer, not on every pick.
   const rows = useMemo(() => byMove(venues ?? []), [venues]);
   const add = { label: t('manage.admin.newVenue'), onPress: () => open('new') };
@@ -60,8 +62,9 @@ function List({ initial }: { initial?: string }) {
               />
             ) : null
           }
-          selected={wide ? selected : undefined}
-          empty={search || citySlug ? undefined : <Message icon="calm-blob" title={t('manage.venues.empty')} action={add} />}
+          selected={selected}
+          // Only on its own answer: the kept rows of a search that found nothing are no empty list.
+          empty={search || citySlug || !found ? undefined : <Message icon="calm-blob" title={t('manage.venues.empty')} action={add} />}
           items={rows.map((v) => {
             const step = nextStep(v);
             const move = step.who ?? 'none';

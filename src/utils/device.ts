@@ -1,6 +1,6 @@
 import * as Application from 'expo-application';
 
-import { store } from './guest';
+import { randomId, store } from './guest';
 
 /**
  * This install's device id, for device bans and per-device deal limits (docs/tech/SECURITY.md). The server only stores a
@@ -14,7 +14,7 @@ export function deviceId() {
   }
   let id = store.get('mitda.device');
   if (!id) {
-    id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    id = randomId();
     store.set('mitda.device', id);
   }
   return id;

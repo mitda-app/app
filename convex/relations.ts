@@ -138,12 +138,12 @@ export const of = query({
           const [events, deals, sources] = await Promise.all([
             upcoming(ctx, p._id, now),
             ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW),
-            ctx.db.query('sources').filter((q) => q.eq(q.field('binnedAt'), undefined)).take(500), // no index on the place; a few dozen rows
+            ctx.db.query('sources').withIndex('by_place', (q) => q.eq('placeId', p._id)).filter((q) => q.eq(q.field('binnedAt'), undefined)).take(FEW),
           ]);
           // Its links stand on its panel already, where they are changed.
           return [
             await m.venue(p.organizerId, 'owner'),
-            ...sources.filter((s) => s.placeId === p._id).map((s) => m.source(s, 'fills')),
+            ...sources.map((s) => m.source(s, 'fills')),
             ...(await Promise.all(events.map((e) => m.event(e, 'here')))),
             ...deals.map((d) => m.deal(d, 'offers')),
             ...(await campaignsOf(deals)),

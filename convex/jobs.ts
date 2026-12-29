@@ -8,7 +8,7 @@ import { internalAction, internalMutation, internalQuery, mutation, query, type 
 import crons from './crons';
 import { audit, requireAdmin } from './lib/access';
 import { isBroken, isJob, JOB_NAMES, JOBS, jobsPush, type JobName } from './lib/jobs';
-import { pushTo } from './lib/notify';
+import { tellAdmins } from './lib/notify';
 import { errorLine } from './lib/serverErrors';
 import { HOUR, MIN } from './lib/time';
 
@@ -21,6 +21,9 @@ const rowOf = (ctx: QueryCtx, name: string) =>
     .query('jobRuns')
     .withIndex('by_name', (q) => q.eq('name', name))
     .unique();
+
+/** The whole small table, by name. */
+const rowsOf = async (ctx: QueryCtx) => new Map((await ctx.db.query('jobRuns').take(200)).map((r) => [r.name, r]));
 
 async function put(ctx: MutationCtx, name: string, patch: { okAt?: number; error?: string }) {
   const row = await rowOf(ctx, name);
@@ -96,8 +99,9 @@ export const check = internalMutation({
     const now = Date.now();
     const broke: JobName[] = [];
     const back: JobName[] = [];
+    const rows = await rowsOf(ctx);
     for (const name of JOB_NAMES) {
-      const row = await rowOf(ctx, name);
+      const row = rows.get(name);
       // First seen (a new job, the first deploy): its time counts from here.
       if (!row) await ctx.db.insert('jobRuns', { name, okAt: now });
       else if (isBroken(name, row, now)) {
@@ -113,11 +117,7 @@ export const check = internalMutation({
     const pushes = [jobsPush(broke, true), jobsPush(back, false)].filter((p) => p !== null);
     if (!pushes.length) return null;
     if (broke.length) console.warn('jobs', broke.join(', '));
-    const admins = await ctx.db
-      .query('users')
-      .withIndex('by_admin', (q) => q.eq('isAdmin', true))
-      .take(50);
-    for (const p of pushes) await pushTo(ctx, admins.map((u) => u._id), 'admin', p, '/manage/admin/jobs');
+    for (const p of pushes) await tellAdmins(ctx, p, '/manage/admin/jobs');
     return null;
   },
 });
@@ -138,7 +138,7 @@ export const list = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
     await requireAdmin(ctx);
-    const rows = new Map((await ctx.db.query('jobRuns').take(200)).map((r) => [r.name, r]));
+    const rows = await rowsOf(ctx);
     return JOB_NAMES.flatMap((name) => {
       const row = rows.get(name);
       return row ? [{ name, label: JOBS[name].label, okAt: row.okAt, error: row.error ?? null, broken: isBroken(name, row, now) }] : [];

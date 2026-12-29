@@ -8,7 +8,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { ask } from './ai';
 import { patient } from './batch';
-import { activeDeals, eventsIn } from './feed';
+import { dealsByPlace, eventsIn } from './feed';
 import { makeDraft } from './guides';
 import { audit, requireAdmin } from './lib/access';
 import { settle } from './lib/batch';
@@ -39,7 +39,7 @@ async function factsIn(ctx: QueryCtx, cityId: Id<'cities'>, now: number) {
       .query('places')
       .withIndex('by_city_status', (q) => q.eq('cityId', cityId).eq('status', 'published'))
       .take(2000),
-    activeDeals(ctx),
+    dealsByPlace(ctx),
     ctx.db
       .query('eventSeries')
       .withIndex('by_status', (q) => q.eq('status', 'active'))

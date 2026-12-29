@@ -28,8 +28,9 @@ export const carried = (e: Run, from: number) => e.endsAt !== undefined && e.end
  * Whether an event that started before `from` belongs in the list that starts there. In the night it started in, as
  * long as it runs (the list is "now"). In a later day's list only a run of several days: Friday's party that ends at
  * 07:00 is not an event of Saturday, and nothing without an end is copied into the next morning.
+ * The night is asked last: it needs the time zone, and nearly every past event is simply over.
  */
-export const stillOn = (e: Run, from: number, tz: string) => (sameNight(e.startsAt, from, tz) ? running(e, from) : carried(e, from));
+export const stillOn = (e: Run, from: number, tz: string) => running(e, from) && (carried(e, from) || sameNight(e.startsAt, from, tz));
 
 export const isLongRun = (e: Run): e is Run & { endsAt: number } => e.endsAt !== undefined && e.endsAt - e.startsAt > MAX_RUN_MS;
 /** What `events.longUntil` stores: a long run's end, nothing on any other event (convex/lib/longRun.ts keeps it). */

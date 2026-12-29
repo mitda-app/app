@@ -5,11 +5,11 @@ import { checkPublicName } from './names.ts';
 import { PICK_STEPS } from './picks.ts';
 import { ASK_STEPS, SHARE_STEPS, USE_STEPS } from './pulse.ts';
 import { DAY, endOf, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
-import { isToken } from './token.ts';
+import { CODE_ALPHABET, isToken } from './token.ts';
 
-// shortcut: hard cap instead of the per-IP rate limit from SHARING.md (Convex functions don't see the IP); add an HTTP-action limiter when abuse shows up.
+// The cap on one plan; how often one device or IP may vote is limited in plans.vote (docs/tech/SHARING.md).
 export const MAX_VOTERS = 50;
-/** A vote is one row per person and option they'd come to (2–5 options), so a plan has at most this many rows. */
+/** A vote is one row per person and option they'd come to (1–5 options), so a plan has at most this many rows. */
 export const MAX_VOTE_ROWS = MAX_VOTERS * 5;
 
 /** Steps the client may count (POST /funnel, convex/funnel.ts): the vote page's, the "Für dich" picks' (picks.ts), then what the app is used for (pulse.ts). */
@@ -26,8 +26,6 @@ export const FUNNEL_STEPS = [
 ] as const;
 
 // --- Options: events and places, mixed (docs/tech/SHARING.md "Places in a plan"). Everything below goes by option id. ---
-/** A plan's options, events first. Plans from before places have no `placeIds`. */
-export const optionIds = (plan: { eventIds: readonly string[]; placeIds?: readonly string[] }): string[] => [...plan.eventIds, ...(plan.placeIds ?? [])];
 /** The option a vote row is for (an event or a place, never both); undefined = "can't come". */
 export const optionOf = (vote: { eventId?: string; placeId?: string }) => vote.eventId ?? vote.placeId;
 
@@ -55,8 +53,6 @@ export function tally(votes: readonly { eventId?: string; placeId?: string; gues
 export { newToken as newShareToken } from './token.ts';
 
 // --- The short code (docs/tech/SHARING.md "Short code"): the address on the share card, which has to be typed. ---
-/** Lowercase letters and digits without the look-alikes 0, o, 1, l and i: 31 characters. */
-export const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const CODE_LENGTH = 8;
 /** The shape of a plan's short code. A share token is 22 characters, so the two never collide. */
 export const isPlanCode = (s: string) => /^[a-hjkmnp-z2-9]{8}$/.test(s);
@@ -165,7 +161,7 @@ export function ladder<T extends Tier>(tiers: readonly T[], people: number) {
 
 /**
  * The planner's push after a first vote, when the deal is the news: an option this vote took onto a tier, else one it
- * left one person short. Null: nothing to say about deals ("Vorn: …" then). German only, like every push.
+ * left one person short. Null: nothing to say about deals ("Vorn: …" then). In the planner's language (`lang`).
  */
 export function dealNews(options: readonly { _id: string; title: string; votes: number; cancelled?: boolean; deal: { tiers: readonly Tier[] } | null }[], picks: readonly string[], lang: 'de' | 'en' = 'de') {
   const en = lang === 'en';

@@ -119,13 +119,13 @@ export function ThingHead({ leading, kind, title, line, badge, menu, note }: { l
   );
 }
 
-/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts and actions. `menu`: its ··· button, last in the head. */
-export function Tile({ leading, title, subtitle, kind, menu, note, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; menu?: ReactNode; /** In the admin's panel: what is going on with it. */ note?: Note | null; children?: ReactNode }) {
+/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts and actions. */
+export function Tile({ leading, title, subtitle, kind, note, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; /** In the admin's panel: what is going on with it. */ note?: Note | null; children?: ReactNode }) {
   // Opened in the admin area there is no card around it: the panel is the thing.
   if (useContext(InPane)) {
     return (
       <View style={{ gap: space.lg }}>
-        <ThingHead leading={leading} title={title} line={subtitle} kind={kind} menu={menu} note={note} />
+        <ThingHead leading={leading} title={title} line={subtitle} kind={kind} note={note} />
         {children}
       </View>
     );
@@ -145,12 +145,10 @@ export function Tile({ leading, title, subtitle, kind, menu, note, children }: {
           ) : null}
         </View>
         {kind ? (
-          // Beside a menu button the tag sits on the button's centre line, not on its top edge.
-          <View style={[{ alignSelf: 'flex-start' }, menu ? { minHeight: touchTarget, justifyContent: 'center' } : null]}>
+          <View style={{ alignSelf: 'flex-start' }}>
             <Badge label={kind} />
           </View>
         ) : null}
-        {menu ? <View style={{ alignSelf: 'flex-start' }}>{menu}</View> : null}
       </View>
       {children}
     </Card>

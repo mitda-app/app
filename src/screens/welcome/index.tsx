@@ -16,16 +16,6 @@ import { ICON } from '@/screens/nudge';
 import { haptic } from '@/utils/haptics';
 import type { NudgeTrigger } from '@/utils/nudge';
 
-/**
- * Full-screen sign-in (/welcome; owner, 2026-12-17, mock-up `mockups/setup-rework.html`): the question, why, and the
- * ways in on the ink base. Konto's line signed out, "Mit Konto geht mehr. Kostenlos.", and its three reasons as three
- * things stuck on the poster (`Things`; owner, 2026-12-21, mock-up `mockups/setup-rework-3.html`). No friend here. The email link is its own view (/welcome?email=1): only the field and one
- * button, at the top, so no keyboard covers them and nothing competes.
- * SetupGate (root layout) takes over once signed in: to setup the first time, else back.
- * `from` (/welcome?from=follow&name=Weltecho; the web's stand-in for the sign-in sheet): opened by an action that needs
- * an account. Then the line says what the account does for that action, and `name`, what was tapped, stands above the
- * buttons as the thing that is one step from theirs; the general reasons step aside for it.
- */
 /** Three made-up friends for the plan's picture: an orange, a green and a yellow bush, never two alike. */
 const FRIENDS = ['Leon', 'Lena', 'Mia'];
 
@@ -83,6 +73,16 @@ function Things() {
   );
 }
 
+/**
+ * Full-screen sign-in (/welcome; owner, 2026-12-17, mock-up `mockups/setup-rework.html`): the question, why, and the
+ * ways in on the ink base. Konto's line signed out, "Mit Konto geht mehr. Kostenlos.", and its three reasons as three
+ * things stuck on the poster (`Things`; owner, 2026-12-21, mock-up `mockups/setup-rework-3.html`). No friend here. The email link is its own view (/welcome?email=1): only the field and one
+ * button, at the top, so no keyboard covers them and nothing competes.
+ * SetupGate (root layout) takes over once signed in: to setup the first time, else back.
+ * `from` (/welcome?from=follow&name=Weltecho; the web's stand-in for the sign-in sheet): opened by an action that needs
+ * an account. Then the line says what the account does for that action, and `name`, what was tapped, stands above the
+ * buttons as the thing that is one step from theirs; the general reasons step aside for it.
+ */
 export function Welcome({ emailOpen, from, name }: { emailOpen: boolean; from?: NudgeTrigger; name?: string }) {
   const router = useRouter();
   const p = usePoster();

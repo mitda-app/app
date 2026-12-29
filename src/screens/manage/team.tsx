@@ -5,7 +5,6 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { ROLES } from '@convex/lib/roles';
 import { isLastOwner } from '@convex/lib/team';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
@@ -14,14 +13,14 @@ import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { useRowAction } from './admin/actions';
+import { ROLE_OPTIONS } from './choices';
 import { Actions, AddRow, DangerButton, ListSkeleton, Page } from './page';
-
-const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
 
 /** Members for everyone on the team; roles, removal and invite links for owners, each on its own sheet. */
 export function ManageTeam({ org }: { org: string }) {
@@ -29,7 +28,7 @@ export function ManageTeam({ org }: { org: string }) {
   const router = useRouter();
   const toast = useToast();
   // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   // After leaving, the query would throw 'forbidden' into the error page while the screen is still closing.
   const [left, setLeft] = useState(false);
   const team = useQuery(api.team.members, left ? 'skip' : { organizerId, now });
@@ -133,7 +132,6 @@ export function ManageTeam({ org }: { org: string }) {
           <ListRow key={r.value} title={r.label} subtitle={t(`manage.team.roleHint.${r.value}`)} />
         ))}
       </Section>
-
     </Page>
   );
 }

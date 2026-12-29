@@ -14,6 +14,7 @@ import {
   eventAlerts,
   hoppers,
   HOP_MS,
+  LIMITS,
   LOCATION_MS,
   mailBudget,
   mailTrouble,
@@ -24,7 +25,7 @@ import {
 } from './lib/alerts';
 import { markLost } from './mails';
 import { locksOut } from './lib/mailState';
-import { pushTo } from './lib/notify';
+import { tellAdmins } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
 import { MAIL_DAY, MAIL_KEPT, mailDayKey } from './lib/send';
 import { DAY, HOUR } from './lib/time';
@@ -100,12 +101,16 @@ export const check = internalMutation({
     const names = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await placeName(ctx, id)] as const)));
     alerts.push(...eventAlerts(events, now, names));
 
-    // Rate-limit pressure: a throwing hit() rolls back, so read the counters instead (rows of the last hour).
-    const limits = await ctx.db
-      .query('rateLimits')
-      .withIndex('by_window', (q) => q.gt('windowStart', now - HOUR))
-      .take(CAP);
-    alerts.push(...atLimit(limits, now));
+    // Rate-limit pressure: a throwing hit() rolls back, so read the deal counters instead (`atLimit` picks the open windows).
+    const limits = await Promise.all(
+      Object.keys(LIMITS).map((prefix) =>
+        ctx.db
+          .query('rateLimits')
+          .withIndex('by_key', (q) => q.gte('key', prefix).lt('key', prefix.replace(':', ';'))) // ';' comes right after ':'
+          .take(CAP),
+      ),
+    );
+    alerts.push(...atLimit(limits.flat(), now));
 
     const mails = await ctx.db
       .query('rateLimits')
@@ -126,17 +131,7 @@ export const check = internalMutation({
     if (!push) return;
     // Ids stay out of the push; they are in the logs (and in securityEvents) for the admin who follows up.
     console.warn('alerts', fresh6h.map((a) => a.key).join(', '));
-    const admins = await ctx.db
-      .query('users')
-      .withIndex('by_admin', (q) => q.eq('isAdmin', true))
-      .take(50);
-    await pushTo(
-      ctx,
-      admins.map((u) => u._id),
-      'admin',
-      { title: push.title, body: push.body },
-      push.url,
-    );
+    await tellAdmins(ctx, { title: push.title, body: push.body }, push.url);
   },
 });
 

@@ -1,12 +1,13 @@
 import * as Linking from 'expo-linking';
 import { View } from 'react-native';
 
-import { OPERATOR } from '@convex/lib/legalTexts';
+import { OPERATOR } from '@convex/lib/profiles';
 import { ThemedText } from '@/components/themed-text';
 import { brandBody, brandBodyBold, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 
+import { PRESS_FACTS, PRESS_TEXTS } from './keys';
 import { Band, Closing, CONTACT, P, Pitch, SitePage } from './shell';
 
 const k = (key: string, v?: object) => t(`site.press.${key}`, v);
@@ -20,7 +21,7 @@ export function Press() {
         <P lead>{k('lead')}</P>
       </Band>
       <Band>
-        {(['short', 'middle', 'long'] as const).map((x) => (
+        {PRESS_TEXTS.map((x) => (
           <View key={x} style={{ gap: space.sm }}>
             <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={brandBodyBold}>
               {k(`texts.${x}.name`)}
@@ -33,7 +34,7 @@ export function Press() {
       </Band>
       <Band tone="soft">
         <Pitch>{k('facts.title')}</Pitch>
-        {(['name', 'what', 'stage', 'where', 'who', 'price', 'money', 'languages'] as const).map((f) => (
+        {PRESS_FACTS.map((f) => (
           <View key={f} style={{ gap: space.xxs }}>
             <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
               {k(`facts.${f}.q`)}

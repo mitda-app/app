@@ -12,9 +12,11 @@ import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { brandSurface, colors, control, radius, recap as size, space, useBrand, type icons } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { formatDate } from '@/utils/format';
 
 import { Page, PageSkeleton } from './page';
+import { TEAM } from './thread/model';
 
 const n = (v: number) => v.toLocaleString(i18n.locale);
 const PROMISES = [0, 1, 2, 3] as const;
@@ -27,7 +29,7 @@ const STEPS = [0, 1, 2] as const;
  */
 export function ManageCosts({ org }: { org: string }) {
   const router = useRouter();
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const data = useQuery(api.recap.forOrganizer, { organizerId: org as Id<'organizers'>, now });
   const title = t('manage.costs.page.title');
   if (data === undefined) {
@@ -88,7 +90,7 @@ export function ManageCosts({ org }: { org: string }) {
       </View>
       <Section title={t('manage.costs.page.questions')}>
         <ListRow
-          leading={<AvatarStack names={['Felix', 'Leon']} />}
+          leading={<AvatarStack names={TEAM} />}
           title={t('manage.costs.page.write')}
           subtitle={t('manage.costs.page.writeHint')}
           onPress={() => router.push(`/manage/${org}/messages` as Href)}

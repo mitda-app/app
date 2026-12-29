@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ListRow, thumbTile, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { Appear, Swap, skeletonOut, slide } from '@/components/motion';
+import { Swap, skeletonOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
@@ -66,11 +66,10 @@ export function PageSkeleton() {
 /** The dashboard's one thumbnail size (rows, their skeleton). */
 const THUMB = control.lg;
 
-/** The dashboard's one list skeleton: rows of two lines, with a picture and a search field where the list has them. */
-export function ListSkeleton({ rows = 6, search, thumb = true }: { rows?: number; search?: boolean; thumb?: boolean }) {
+/** The dashboard's one list skeleton: rows of two lines, with a picture where the list has them. */
+export function ListSkeleton({ rows = 6, thumb = true }: { rows?: number; thumb?: boolean }) {
   return (
     <Animated.View exiting={skeletonOut} style={{ gap: space.lg }}>
-      {search ? <Skeleton height={touchTarget} /> : null}
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           {thumb ? <Skeleton width={THUMB} height={THUMB} /> : null}
@@ -267,26 +266,13 @@ export function AddRow({ label, subtitle, onPress }: { label: string; subtitle?:
   );
 }
 
-/**
- * A row that opens a tray below it (`Tray`), not a page: `chevronDown` instead of the navigation chevron.
- * Without `onToggle` it is a plain row (a viewer who may not open it).
- */
-export function ExpandRow({ open, onToggle, ...row }: Omit<ComponentProps<typeof ListRow>, 'onPress' | 'trailing'> & { open: boolean; onToggle?: () => void }) {
-  if (!onToggle) return <ListRow {...row} />;
+/** A row that unfolds something below it, not a page: `chevronDown` instead of the navigation chevron. */
+export function ExpandRow({ open, onToggle, ...row }: Omit<ComponentProps<typeof ListRow>, 'onPress' | 'trailing'> & { open: boolean; onToggle: () => void }) {
   return (
     // `ListRow` draws the navigation chevron on every pressable row, so the press sits on a wrapper.
     <Touchable row accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle}>
       <ListRow {...row} trailing={<Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />} />
     </Touchable>
-  );
-}
-
-/** The actions an `ExpandRow` reveals. */
-export function Tray({ children }: { children: ReactNode }) {
-  return (
-    <Appear>
-      <Actions style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>{children}</Actions>
-    </Appear>
   );
 }
 

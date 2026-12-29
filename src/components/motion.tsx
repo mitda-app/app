@@ -52,6 +52,8 @@ const web = process.env.EXPO_OS === 'web';
 // Web: none. Reanimated web plays a layout transition as a scale from the old size, so a block that changes height
 // stretches vertically while it slides (Pläne's groups on arrival); there it simply takes its new place.
 export const slide = web ? undefined : sprung(LinearTransition);
+/** `Swap`: the new content rises into its place. */
+const swapIn = sprung(FadeInDown).withInitialValues({ transform: [{ translateY: shift.text }] });
 const never = () => () => {};
 
 /**
@@ -181,7 +183,7 @@ export function Swap({ id, dx, children, style }: { id: string | number; dx?: nu
       ? fadeIn
       : dx
         ? sprung(FadeInRight).withInitialValues({ transform: [{ translateX: dx }] })
-        : sprung(FadeInDown).withInitialValues({ transform: [{ translateY: shift.text }] });
+        : swapIn;
   return (
     // skipExiting: when the whole Swap goes (its row, sheet or screen), no ghost of the old content lingers.
     <LayoutAnimationConfig skipEntering skipExiting>

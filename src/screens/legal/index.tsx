@@ -7,7 +7,7 @@ import { Page, PageTitle } from '@/components/page';
 import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, space } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { appLang, i18n, t } from '@/i18n';
 import { Band, SitePage } from '@/screens/site/shell';
 
 
@@ -159,7 +159,7 @@ const AI: Record<'de' | 'en', Block[]> = {
       body: [
         'Ob eine Einladung in Entdecken erscheint, ob ein Inhalt verschwindet oder ein Konto gesperrt wird, entscheidet nie eine KI. Auch die Zusammenfassung eines gefundenen Events zeigen wir erst, wenn jemand von uns sie angesehen hat.',
         'Anderes geht live, ohne dass jemand von uns vorher draufschaut:',
-        '• Übersetzungen.\n• Vollständige Events aus Quellen, die sich bewährt haben, und kleine Änderungen daran. Neue Events prüft die KI vorher. Hat sie Zweifel, wartet das Event auf uns. Fällt diese Prüfung aus, geht es auch ohne sie live. Absagen und deutlich verschobene Anfangszeiten sehen wir uns immer erst an.\n• Weitere Termine eines Events, das schon live ist, und Angaben, die bei einem Event noch fehlen, zum Beispiel Preis, Altersgrenze, Ticketlink oder Bild.\n• Angaben von der Website eines Place, zum Beispiel Öffnungszeiten, Preisniveau, Altersgrenze, Telefonnummer, Adresse oder Link zum Reservieren. Sie füllen nur Lücken. Was der Place oder wir eingetragen haben, bleibt.\n• Eine Beschreibung und ein Foto für Places, die noch keine haben. Die Beschreibung schreibt die KI nur, wenn der Place seine Seite bei mitda nicht selbst betreut.',
+        '• Übersetzungen.\n• Vollständige Events aus Quellen, die sich bewährt haben, und kleine Änderungen daran. Neue Events prüft die KI vorher. Hat sie Zweifel, wartet das Event auf uns. Fällt diese Prüfung aus, geht es auch ohne sie live. Absagen und deutlich verschobene Anfangszeiten sehen wir uns immer erst an.\n• Weitere Termine eines Events, das schon live ist, und Angaben, die bei einem Event noch fehlen, zum Beispiel Preis, Altersgrenze, Ticketlink oder Bild.\n• Angaben von der Website eines Place, zum Beispiel Öffnungszeiten, Preisniveau, Altersgrenze, Telefonnummer, Adresse oder Link zum Reservieren. Sie füllen nur Lücken. Was der Place oder wir eingetragen haben, bleibt.\n• Eine Beschreibung und ein Foto für Places, die noch keine haben. Die Beschreibung schreibt die KI nur, wenn der Place seine Seite bei mitda nicht selbst betreut.\n• Was wir der KI für einen neuen Place auftragen, zum Beispiel andere Kategorien oder eine Beschreibung.',
       ],
     },
     {
@@ -201,7 +201,7 @@ const AI: Record<'de' | 'en', Block[]> = {
       body: [
         'Whether an invitation shows in Discover, whether something is taken down or an account is blocked is never up to an AI. We also show the summary of an event we found only after one of us has looked at it.',
         'Other things go live without one of us looking first:',
-        '• Translations.\n• Complete events from sources that have proven reliable, and small changes to them. The AI checks new events first. If it has doubts, the event waits for us. If that check is down, the event goes live without it. We always look at cancellations and clearly moved start times first.\n• Further dates of an event that is already live, and details an event still lacks, such as price, age limit, ticket link or picture.\n• Details from a place’s website, such as opening hours, price level, age limit, phone number, address or booking link. They only fill gaps. What the place or we entered stays.\n• A description and a photo for places that have none yet. The AI only writes the description if the place doesn’t run its own page on mitda.',
+        '• Translations.\n• Complete events from sources that have proven reliable, and small changes to them. The AI checks new events first. If it has doubts, the event waits for us. If that check is down, the event goes live without it. We always look at cancellations and clearly moved start times first.\n• Further dates of an event that is already live, and details an event still lacks, such as price, age limit, ticket link or picture.\n• Details from a place’s website, such as opening hours, price level, age limit, phone number, address or booking link. They only fill gaps. What the place or we entered stays.\n• A description and a photo for places that have none yet. The AI only writes the description if the place doesn’t run its own page on mitda.\n• What we tell the AI to do for a new place, for example other categories or a description.',
       ],
     },
     {
@@ -222,4 +222,4 @@ const AI: Record<'de' | 'en', Block[]> = {
 };
 
 export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} line={i18n.locale === 'en' ? t('legal.germanOnly') : undefined} />;
-export const AiScreen = () => <LegalPage title={t('settings.ai')} blocks={AI[i18n.locale === 'en' ? 'en' : 'de']} />;
+export const AiScreen = () => <LegalPage title={t('settings.ai')} blocks={AI[appLang()]} />;

@@ -7,25 +7,24 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
-import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatShort } from '@/utils/format';
 
-import { dots, ItemRow, ListSkeleton, SearchField, ThumbIcon } from './panes';
+import { dots, ItemRow, ListSkeleton, SearchField } from './panes';
 
 export type Picked = { kind: 'event' | 'place'; id: string; title: string | null; startsAt: number | null; placeName: string | null; missing: boolean };
-export type Candidate = FunctionReturnType<typeof api.drop.candidates>[number];
+type Candidate = FunctionReturnType<typeof api.drop.candidates>[number];
 
 const SHOWN_CANDIDATES = 12;
 
 export const keyOf = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`;
-export const when = (pick: { startsAt: number | null; placeName: string | null }) =>
+const when = (pick: { startsAt: number | null; placeName: string | null }) =>
   [pick.startsAt != null && formatShort(pick.startsAt), pick.placeName].filter(Boolean).join(' · ') || undefined;
 /** A candidate as a fresh pick, without its sentence. */
 export const pickOf = (c: Candidate): Picked => ({ kind: c.kind, id: c.id, title: c.title, startsAt: c.startsAt, placeName: c.placeName, missing: false });
@@ -63,20 +62,6 @@ export function PickSheet({ pick, onRemove, onClose, children }: { pick: Picked;
         {children}
       </Sheet>
     </RouteSheet>
-  );
-}
-
-/** How full it is: "5 / 7" over `label`, so the column lines up down the list. `spoken`: the same for a screen reader. */
-export function PickCount({ count, max, label, spoken }: { count: number; max: number; label: string; spoken: string }) {
-  return (
-    <View accessible accessibilityLabel={spoken} style={{ alignItems: 'flex-end' }}>
-      <ThemedText variant="label" style={{ fontVariant: ['tabular-nums'] }}>
-        {`${count} / ${max}`}
-      </ThemedText>
-      <ThemedText variant="caption" tone="secondaryLabel">
-        {label}
-      </ThemedText>
-    </View>
   );
 }
 

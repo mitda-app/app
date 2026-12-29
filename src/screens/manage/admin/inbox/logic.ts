@@ -92,7 +92,7 @@ export function topicOf(e: Laned): Topic {
   }
 }
 
-export type Origin = { key: 'venue' | 'manual' | 'sample' | 'form' | 'person' | 'maps' | 'osm' | 'found' | 'ours'; source?: string };
+type Origin = { key: 'venue' | 'manual' | 'sample' | 'form' | 'person' | 'maps' | 'osm' | 'found' | 'ours'; source?: string };
 
 /**
  * Where an entry comes from (owner, 2026-12-21): a Place entered it itself, we made it by hand, someone filled in a
@@ -168,7 +168,7 @@ export function step(keys: readonly string[], current: string | undefined, by: 1
   return keys[Math.min(keys.length - 1, Math.max(0, i + by))];
 }
 
-export type KeyAction = 'next' | 'prev' | 'approve' | 'return' | 'edit' | 'seen' | 'first' | 'second' | 'help';
+type KeyAction = 'next' | 'prev' | 'approve' | 'return' | 'edit' | 'seen' | 'first' | 'second' | 'help';
 const KEYS: Record<string, KeyAction> = { j: 'next', k: 'prev', a: 'approve', r: 'return', e: 'edit', s: 'seen', 1: 'first', 2: 'second', '?': 'help' };
 
 /** The inbox shortcut a key press stands for. Never with Ctrl, Cmd or Alt (the browser's and the OS's own). */

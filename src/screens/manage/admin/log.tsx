@@ -6,10 +6,12 @@ import { useState } from 'react';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Chip } from '@/components/chip';
+import { ThumbIcon } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
 import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import type { icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
@@ -17,7 +19,7 @@ import { formatStamp } from '@/utils/format';
 
 import { ItemList } from './list';
 import { LogPane, type LogEntry } from './panels';
-import { AdminScreen, dots, ListSkeleton, Thumb, ThumbIcon, useSelection, VenueFilter } from './panes';
+import { AdminScreen, dots, ListSkeleton, useSelection, VenueFilter } from './panes';
 import { actionName, KIND_ICON, kindName, type Rel, type RelKind } from './thing';
 
 type LogRow = FunctionReturnType<typeof api.admin.auditLog>[number];

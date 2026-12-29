@@ -54,7 +54,7 @@ const EARTH_M = 6_371_000;
 const metresToLat = (m: number) => (m / EARTH_M) * (180 / Math.PI);
 
 /** The smallest box (metres a side) the camera fits: one pin, or a few close together, still show their streets. */
-export const FIT_MIN_M = 800;
+const FIT_MIN_M = 800;
 /** The box around the pins as MapLibre's [west, south, east, north], at least `minM` a side; none without pins. */
 export function pinBounds(pins: readonly LatLng[], minM = FIT_MIN_M): [number, number, number, number] | undefined {
   if (!pins.length) return undefined;
@@ -123,7 +123,7 @@ export const centreFor = (pin: LatLng, zoom: number, shift: { x: number; y: numb
   lng: pin.lng - shift.x * degPerPx(zoom),
 });
 
-export type Cluster = { id: string; lat: number; lng: number; count: number };
+type Cluster = { id: string; lat: number; lng: number; count: number };
 
 const mercatorY = (lat: number) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
 

@@ -12,6 +12,7 @@ await initWasm(readFileSync(require.resolve('@resvg/resvg-wasm/index_bg.wasm')))
 const final = 'docs/design/logo/final';
 const src = (name) => readFileSync(`${final}/${name}.svg`, 'utf8');
 const inner = (svg) => svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<title[\s\S]*?<\/title>/, '');
+const recolour = (svg, fill) => svg.replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${fill}"`);
 const FLAMINGO = '#FAC7E1';
 
 function png(svg, out, width) {
@@ -24,8 +25,7 @@ function canvas(symbol, { scale, bg, fill }) {
   const size = 1024;
   const s = (size * scale) / 512;
   const off = (size - 512 * s) / 2;
-  let body = inner(symbol);
-  if (fill) body = body.replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${fill}"`);
+  const body = fill ? recolour(inner(symbol), fill) : inner(symbol);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">${bg ? `<rect width="${size}" height="${size}" fill="${bg}"/>` : ''}<g transform="translate(${off} ${off}) scale(${s})">${body}</g></svg>`;
 }
 
@@ -46,7 +46,8 @@ png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width
 png(src('mitda-symbol'), `${img}/splash-icon.png`, 1024);
 png(src('mitda-symbol-dark'), `${img}/splash-icon-dark.png`, 1024);
 
-// In-app marks at @1x/@2x/@3x (Metro picks the density). Wordmark at 24pt cap-to-hand height, symbol at 96pt.
+// In-app marks at @1x/@2x/@3x (Metro picks the density), and as SVG for the web (src/components/brand-mark.tsx).
+// Wordmark at 24pt cap-to-hand height, symbol at 96pt.
 for (const [name, file, width] of [
   ['wordmark', 'mitda-wordmark', 89],
   ['wordmark-dark', 'mitda-wordmark-dark', 89],
@@ -54,15 +55,6 @@ for (const [name, file, width] of [
   ['symbol-dark', 'mitda-symbol-dark', 96],
 ]) {
   for (const d of [1, 2, 3]) png(src(file), `${img}/brand/${name}${d > 1 ? `@${d}x` : ''}.png`, width * d);
-}
-
-// The same marks as SVG, for the web (src/components/brand-mark.tsx), and the Google G in its own colours.
-for (const [name, file] of [
-  ['wordmark', 'mitda-wordmark'],
-  ['wordmark-dark', 'mitda-wordmark-dark'],
-  ['symbol', 'mitda-symbol'],
-  ['symbol-dark', 'mitda-symbol-dark'],
-]) {
   writeFileSync(`${img}/brand/${name}.svg`, src(file));
   console.log('wrote', `${img}/brand/${name}.svg`);
 }
@@ -74,7 +66,6 @@ for (const [name, width] of [['mitda-wordmark', 2400], ['mitda-wordmark-dark', 2
 }
 // One colour for print and foreign grounds, the hand in the same colour; and what only the rules on /press show
 // (src/screens/site/brand-guide.web.tsx): the hand alone as a measure, and two logos as nobody should make them.
-const recolour = (svg, fill) => svg.replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${fill}"`);
 for (const [name, fill] of [['black', '#000000'], ['white', '#FFFFFF']]) {
   const svg = recolour(src('mitda-wordmark'), fill);
   writeFileSync(`public/press-kit/mitda-wordmark-${name}.svg`, svg);
@@ -85,6 +76,7 @@ const hand = new Resvg(src('mitda-symbol')).getBBox();
 writeFileSync(`${img}/brand/guide/hand.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${hand.x} ${hand.y} ${hand.width} ${hand.height}" width="${hand.width}" height="${hand.height}">${recolour(inner(src('mitda-symbol')), FLAMINGO)}</svg>`);
 writeFileSync(`${img}/brand/guide/no-hand.svg`, src('mitda-wordmark').replace(/<path[^>]*fill="#004AFD"[^>]*\/>/g, ''));
 writeFileSync(`${img}/brand/guide/recoloured.svg`, src('mitda-wordmark').replace(/#2A0A1E/g, '#1F8F5F').replace(/#004AFD/g, '#E8591C'));
+// The Google G in its own colours.
 copyFileSync('scripts/brand-icons/google-g.svg', `${img}/brand/google-g-colour.svg`);
 console.log('wrote', `${img}/brand/google-g-colour.svg`);
 
@@ -110,12 +102,9 @@ for (const [, id, d] of src('mitda-letters').matchAll(/<path id="(\w)"[^>]*? d="
 // Android notification icon (app.json expo-notifications): the hand in white on transparent, ~90 % of a 96 px canvas.
 png(canvas(src('mitda-symbol'), { scale: 0.9, fill: '#FFFFFF' }), `${img}/notification-icon.png`, 96);
 
-// Sign-in button marks, one colour (tinted in the app, src/components/sign-in.tsx), 20pt. The G is Google's own shape.
-for (const mark of ['google-g', 'apple']) {
-  // The G is four coloured parts; a thin stroke in the same colour closes the seams between them.
-  const svg = readFileSync(`scripts/brand-icons/${mark}.svg`, 'utf8').replace(/fill="#[0-9A-Fa-f]{6}"/g, 'fill="#000000" stroke="#000000" stroke-width="0.5"');
-  for (const d of [1, 2, 3]) png(svg, `${img}/brand/${mark}${d > 1 ? `@${d}x` : ''}.png`, 20 * d);
-}
+// Apple's sign-in button mark, one colour (tinted in the app, src/components/sign-in.tsx), 20pt.
+const apple = readFileSync('scripts/brand-icons/apple.svg', 'utf8').replace(/fill="#[0-9A-Fa-f]{6}"/g, 'fill="#000000" stroke="#000000" stroke-width="0.5"');
+for (const d of [1, 2, 3]) png(apple, `${img}/brand/apple${d > 1 ? `@${d}x` : ''}.png`, 20 * d);
 
 // iOS Icon Composer bundle: flamingo fill, the hand as the one glass layer.
 writeFileSync('assets/expo.icon/Assets/mitda-symbol.svg', src('mitda-symbol'));

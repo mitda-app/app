@@ -1,15 +1,13 @@
 // A Place's printed sign (docs/tech/MANAGE.md "The sign"): its permanent address, what counts as a scan, and its words.
 // Pure, so it runs in node tests.
+import { CODE_ALPHABET, randomCode } from './token.ts';
 
 export type SignSource = 'door' | 'table';
-export const SIGN_SOURCES = ['door', 'table'] as const;
 
-/** Letters and digits nobody mixes up when typing an address off a sign (no 0/o, 1/l/i). */
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const CODE_LENGTH = 5;
 
 /** A new sign code; `random` is Math.random (seeded inside a mutation). */
-export const newSignCode = (random: () => number) => Array.from({ length: CODE_LENGTH }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join('');
+export const newSignCode = (random: () => number) => randomCode(CODE_LENGTH, random);
 
 /** The printed path: the door sign's is the code alone, the table card's carries a `t` after it. */
 export const signPath = (code: string, source: SignSource) => `/s/${code}${source === 'table' ? 't' : ''}`;
@@ -19,7 +17,7 @@ export function parseSign(segment: string): { code: string; source: SignSource }
   const s = segment.trim().toLowerCase();
   const table = s.length === CODE_LENGTH + 1 && s.endsWith('t');
   const code = table ? s.slice(0, CODE_LENGTH) : s;
-  if (code.length !== CODE_LENGTH || [...code].some((c) => !ALPHABET.includes(c))) return null;
+  if (code.length !== CODE_LENGTH || [...code].some((c) => !CODE_ALPHABET.includes(c))) return null;
   return { code, source: table ? 'table' : 'door' };
 }
 

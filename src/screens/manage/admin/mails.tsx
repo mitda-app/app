@@ -8,6 +8,7 @@ import { api } from '@convex/_generated/api';
 import { isTrouble } from '@convex/lib/mailState';
 import { Button } from '@/components/button';
 import type { BadgeSpec } from '@/components/form';
+import { ThumbIcon } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
@@ -21,7 +22,7 @@ import { NotFound } from '../page';
 import { Fact, Facts, NoteBox } from '../tile';
 import { useRowAction } from './actions';
 import { ItemList } from './list';
-import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, useSelection, type PaneProps } from './panes';
 import { kindName } from './thing';
 
 const m = (key: string, options?: Record<string, unknown>) => t(`manage.mails.${key}`, options);

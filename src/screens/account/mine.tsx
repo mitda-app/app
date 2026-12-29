@@ -53,7 +53,7 @@ export const SavedScreen = () => (
 const native = process.env.EXPO_OS !== 'web';
 
 /** A row's value at its end, one line, as in the system's settings: every row of a group then has the same height. */
-export const value = (text?: string) =>
+const rowValue = (text?: string) =>
   text ? (
     <ThemedText tone="secondaryLabel" numberOfLines={1} style={{ flexShrink: 1, maxWidth: '50%' }}>
       {text}
@@ -94,9 +94,9 @@ export function ForYouScreen() {
         {me ? <LessList /> : null}
         <Section tiles footer={t('konto.homeNote')}>
           {/* Changing and removing both happen in the sheets. */}
-          <ListRow icon="calendar" title={t('account.age')} trailing={value(birth ? formatBirth(birth) : t('account.ageUnset'))} href={'/age' as Href} />
-          <ListRow icon="home" title={t('account.home')} trailing={value(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />
-          {regions >= 2 ? <ListRow icon="where" title={t('account.region')} trailing={value(city?.name)} href={'/region' as Href} /> : null}
+          <ListRow icon="calendar" title={t('account.age')} trailing={rowValue(birth ? formatBirth(birth) : t('account.ageUnset'))} href={'/age' as Href} />
+          <ListRow icon="home" title={t('account.home')} trailing={rowValue(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />
+          {regions >= 2 ? <ListRow icon="where" title={t('account.region')} trailing={rowValue(city?.name)} href={'/region' as Href} /> : null}
         </Section>
         {crew ? (
           <Appear>
@@ -111,9 +111,9 @@ export function ForYouScreen() {
 }
 
 /**
- * Konto → "Mitteilungen" (/notifications): the five kinds of push. When the phone doesn't allow notifications, the
- * reason and the way out lead as one box with one button, and the switches keep their state but can't be moved.
- * Push only: the web has none.
+ * Konto → "Mitteilungen" (/notifications): the five kinds of push, then the mails that can be switched off. When the
+ * phone doesn't allow notifications, the reason and the way out lead as one box with one button, and the switches keep
+ * their state but can't be moved. The web has no push: there the page is "Mails" with their switches alone.
  */
 export function NotificationsScreen() {
   const me = useMe();
@@ -225,7 +225,7 @@ export function AppScreen() {
         </Block>
       ) : null}
       <Section tiles>
-        <ListRow icon="language" title={t('settings.language')} trailing={value(languageName(savedLanguage()))} href={'/language' as Href} />
+        <ListRow icon="language" title={t('settings.language')} trailing={rowValue(languageName(savedLanguage()))} href={'/language' as Href} />
         {native ? (
           <SwitchRow
             icon="haptics"

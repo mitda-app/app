@@ -4,7 +4,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { env } from './env.ts';
-import { fetchChecked } from './fetchChecked.ts';
+import { fetchChecked, readCapped } from './fetchChecked.ts';
 import { claude, type Meter } from './reader.ts';
 import { DAY } from './time.ts';
 
@@ -55,27 +55,6 @@ export async function instagramAccount(handle: string, now: number): Promise<{ b
 const FLYER_PROMPT = `You are given the pictures of one Instagram post of a venue, often event flyers. Write down every piece of text that stands on them, exactly as written, in reading order, one line per line of text. Keep dates, times, prices and names character for character. Add nothing, explain nothing, guess nothing: text you cannot read is left out. No text at all: an empty string.`;
 const FLYER_SCHEMA = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false };
 
-/** The body, null once it passes `max` bytes: read piece by piece, so a huge picture is never held whole. */
-async function readUpTo(res: Response, max: number) {
-  if (Number(res.headers.get('content-length') ?? 0) > max || !res.body) return null;
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-  const out = new Uint8Array(size);
-  parts.reduce((at, p) => (out.set(p, at), at + p.byteLength), 0);
-  return out;
-}
-
 /** A file as the model takes it (inline, base64); [] for a type it does not know. */
 export function imagePart(bytes: Uint8Array, type: string): Anthropic.ImageBlockParam[] {
   if (!TYPES.includes(type)) return [];
@@ -84,13 +63,13 @@ export function imagePart(bytes: Uint8Array, type: string): Anthropic.ImageBlock
   return [{ type: 'image', source: { type: 'base64', media_type: type as Anthropic.Base64ImageSource['media_type'], data: btoa(raw) } }];
 }
 
-/** A picture on the web for the model; [] when it cannot be had. Also convex/maps.ts `bestPhoto`. */
+/** A picture on the web for the model; [] when it cannot be had. Also convex/maps.ts `bestPhotos`. */
 export async function picture(url: string, max = MAX_IMAGE_BYTES): Promise<Anthropic.ImageBlockParam[]> {
   const got = await fetchChecked(url, {});
   const type = (got?.res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   if (!got?.res.ok || !TYPES.includes(type)) return [];
-  const bytes = await readUpTo(got.res, max).catch(() => null);
-  return bytes ? imagePart(bytes, type) : [];
+  const parts = await readCapped(got.res, max).catch(() => null);
+  return parts ? imagePart(new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer()), type) : [];
 }
 
 /** The text on a post's pictures, as the model reads it ('' for none). What it says is then checked like a page's text. */

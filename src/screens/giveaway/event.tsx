@@ -1,12 +1,11 @@
 import { useRouter, type Href } from 'expo-router';
-import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { fitsAge } from '@convex/lib/age';
 import { Icon } from '@/components/icon';
 import { Appear, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
+import { useErrorToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
 import { brandSurface, radius, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
@@ -31,12 +30,8 @@ export function useEventGiveaway(event: { _id: string; title: string }, live: bo
   const on = useFlag('giveaways');
   const router = useRouter();
   const gate = useGate();
-  const toast = useToast();
   const { enter, busy, error } = useGiveawayActions();
-  // No form here to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
 
   const open = on && !!g && g.status === 'open' && !!openGiveaway(g, now);
   if (!g || (!g.mine && !open)) return { g: null, now, action: null };

@@ -21,7 +21,7 @@ import {
   stalePlaces,
 } from './admin';
 import { townIdFor } from './cities';
-import { fillPlace, flagDuplicate, openFinds } from './finds';
+import { fillPlace, flagDuplicate } from './finds';
 import { awarenessQueue } from './awareness';
 import { audit, ensureHouse as ensureHouseOf, houseOf, requireAdmin } from './lib/access';
 import { mailOf } from './lib/address';
@@ -35,7 +35,6 @@ import { signInHelpMail } from './lib/mail';
 import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { emailKey } from './lib/signIns';
-import { counted } from './lib/redeem';
 import { ruleFor } from './lib/facts';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { checkDescription } from './lib/description';
@@ -46,7 +45,7 @@ import { INVITE_TTL } from './lib/team';
 import { placeGaps } from './lib/placeGaps';
 import { daysSince, stuckFirst } from './lib/digest';
 import { stageOf, waitingOn, type Stage } from './lib/journey';
-import { matches as matchesAll } from './lib/search';
+import { matches } from './lib/search';
 import { trustOf, TRUST_AFTER } from './lib/trust';
 import { CITY_TZ, DAY, endOf, fromWallClock, localDate, nightOf, wallClock } from './lib/time';
 import { mirrorImages } from './mirror';
@@ -70,12 +69,6 @@ async function cityOf(ctx: QueryCtx, { cityId, citySlug }: { cityId?: Id<'cities
   const city = cityId ? await ctx.db.get(cityId) : citySlug ? await cityBySlug(ctx, citySlug) : null;
   if (!city) throw new ConvexError('no city');
   return city;
-}
-
-/** Case-insensitive "contains" over a row's names; no search = everything matches. */
-function matches(search: string | undefined, ...texts: (string | null | undefined)[]) {
-  const q = search?.trim().toLowerCase();
-  return !q || texts.some((t) => t?.toLowerCase().includes(q));
 }
 
 const hasOwnImage = (doc: { imageId?: unknown; imageUrl?: string }) => !!(doc.imageId || doc.imageUrl);
@@ -156,7 +149,7 @@ export async function coverageOf(ctx: QueryCtx, city: Doc<'cities'>, now: number
   };
 }
 
-/** "Übersicht": open work, feed coverage of the next 7 days, raw numbers. `now` comes from the client (cacheable). */
+/** "Zahlen", the programme: feed coverage of the next 7 days, raw numbers. `now` comes from the client (cacheable). */
 export const overview = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
@@ -164,12 +157,8 @@ export const overview = query({
     // shortcut: every number is a bounded read (limits below) and stops growing at its limit; fine for one city and a few
     // thousand rows. Keep counters in a table when a number gets near its limit.
     const cities = await ctx.db.query('cities').collect();
-    const [[requests, events, deals, activeSeries], places, placeChanges, stale, awareness, users, organizers, allDeals, plans, redemptions] = await Promise.all([
-      pendingQueue(ctx, 200),
+    const [places, users, organizers, allDeals, plans, coverage, published] = await Promise.all([
       allPlaces(ctx, cities), // 1000 per city, for the count
-      pendingChanges(ctx, 200),
-      stalePlaces(ctx, now, 1000),
-      awarenessQueue(ctx),
       ctx.db.query('users').take(2000),
       ctx.db.query('organizers').take(500),
       ctx.db
@@ -180,14 +169,6 @@ export const overview = query({
         .query('plans')
         .withIndex('by_creation_time', (q) => q.gte('_creationTime', now - 7 * DAY))
         .take(1000),
-      ctx.db
-        .query('redemptions')
-        .withIndex('by_creation_time', (q) => q.gte('_creationTime', now - 7 * DAY))
-        .take(1000),
-    ]);
-
-    const get = cached(ctx);
-    const [coverage, published] = await Promise.all([
       Promise.all(cities.map((city) => coverageOf(ctx, city, now))),
       Promise.all(
         cities.map((city) =>
@@ -201,17 +182,6 @@ export const overview = query({
     const publishedEvents = published.reduce((n, list) => n + list.length, 0);
 
     return {
-      open: {
-        requests: requests.length,
-        events: events.length,
-        deals: deals.length,
-        series: activeSeries.filter((s) => s.review === 'pending').length,
-        placeChanges: placeChanges.length,
-        awareness: awareness.length,
-        stalePlaces: stale.length,
-        gapPlaces: (await Promise.all(places.map((p) => p.status === 'published' && venueGaps(get, p)))).filter(Boolean).length,
-        finds: await openFinds(ctx),
-      },
       coverage,
       numbers: {
         users: users.length,
@@ -220,7 +190,6 @@ export const overview = query({
         publishedEvents, // all published events, past ones included
         activeDeals: allDeals.length,
         plans7d: plans.length,
-        redemptions7d: redemptions.filter(counted).length,
       },
     };
   },
@@ -322,7 +291,7 @@ export const places = query({
         .filter(
           (p) =>
             !p.binnedAt && // in the bin (convex/bin.ts): its own list there
-            matches(search, p.name, p.address) &&
+            matches(search ?? '', [p.name, p.address]) &&
             (!filter.status || p.status === filter.status) &&
             (!filter.noImage || !hasOwnImage(p)) &&
             (!filter.stale || isStale(p, now)) &&
@@ -393,7 +362,7 @@ export const events = query({
         .filter(
           ({ e, place }) =>
             !e.binnedAt &&
-            matches(search, e.title, place?.name) &&
+            matches(search ?? '', [e.title, place?.name]) &&
             (!filter.status || e.status === filter.status) &&
             (!filter.noImage || !hasOwnImage(e)) &&
             (!filter.review || e.review === filter.review),
@@ -438,7 +407,7 @@ export const deals = query({
     const joined = await Promise.all(all.map(async (d) => ({ d, place: await get(d.placeId) })));
     return Promise.all(
       joined
-        .filter(({ d, place }) => !d.binnedAt && matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
+        .filter(({ d, place }) => !d.binnedAt && matches(search ?? '', [d.title, place?.name]) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
         .slice(0, ROWS)
         .map(async ({ d }) => {
           const { _id, title, status, publishAt, review, placeId, placeName, organizerId, organizerName, tiers, validWeekdays } = await dealOut(get, d);
@@ -465,7 +434,7 @@ export const series = query({
       joined
         .filter(
           ({ s, place }) =>
-            !s.binnedAt && matches(search, s.title, place?.name) && (!filter.status || s.status === filter.status) && (!filter.review || s.review === filter.review),
+            !s.binnedAt && matches(search ?? '', [s.title, place?.name]) && (!filter.status || s.status === filter.status) && (!filter.review || s.review === filter.review),
         )
         .slice(0, ROWS)
         .map(async ({ s }) => {
@@ -635,7 +604,7 @@ export const venues = query({
     if (citySlug && !city) throw new ConvexError('no city');
     // shortcut: up to 1000 venues, filtered in memory (no index on isHouse or the name). Page it past that.
     const all = await (city ? ctx.db.query('organizers').withIndex('by_city', (q) => q.eq('cityId', city._id)) : ctx.db.query('organizers')).take(1000);
-    const list = all.filter((o) => !o.isHouse && (!text || matchesAll(text, [o.name, o.contactName, o.contact])));
+    const list = all.filter((o) => !o.isHouse && (!text || matches(text, [o.name, o.contactName, o.contact])));
     const { waiting, review, unread } = await waitingByVenue(ctx);
     const rows = await Promise.all(
       list.map(async (o) => {
@@ -686,8 +655,7 @@ export const venue = query({
     const o = id ? await ctx.db.get(id) : null;
     if (!o) return null;
     const { now } = args;
-    // shortcut: 200 members, the newest 1000 events, 50 deals per place, 200 series; older rows beyond that are not seen
-    // (the "event" date in the timeline then shows the oldest of those 1000).
+    // shortcut: 200 members, the newest 1000 events, 50 deals per place, 200 series; older rows beyond that are not seen.
     const [{ stage, places, deals, waiting }, members, events, series, thread, soon] = await Promise.all([
       venueStage(ctx, o, now),
       ctx.db
@@ -729,11 +697,8 @@ export const venue = query({
       ...pending(deals).map((d) => ({ kind: 'deal' as const, id: d._id, title: d.title })),
       ...pending(series).map((s) => ({ kind: 'series' as const, id: s._id, title: s.title })),
     ];
-    const first = (rows: { _creationTime: number }[]) => (rows.length > 0 ? Math.min(...rows.map((r) => r._creationTime)) : undefined);
-    const published = places.filter((p) => p.status === 'published');
     const trust = trustOf(o);
     const unread = thread?.adminUnread ?? 0;
-    const ids = <T extends { _id: string }>(rows: T[], keep: (r: T) => boolean) => rows.filter(keep).map((r) => r._id as T['_id']);
     const at = stageAtOf(o);
     return {
       _id: o._id,
@@ -747,7 +712,6 @@ export const venue = query({
       trustSet: o.trust !== undefined || o.trusted !== undefined, // false = by the approvals rule (TRUST_AFTER)
       approvedCount: o.approvedCount,
       trustAfter: TRUST_AFTER,
-      since: o._creationTime,
       stage,
       stageAt: at,
       stuckDays: daysSince(now, at),
@@ -767,15 +731,6 @@ export const venue = query({
       },
       // The end of the conversation, for the overview ("Antworten" is one tap away).
       lastMessage: last && last.from !== 'system' ? { body: last.body, from: last.from, at: last._creationTime } : null,
-      // The journey as the venue sees it (src/screens/manage/home.tsx Journey), with a date where one can be told.
-      timeline: [
-        { key: 'accepted', done: true, at: o._creationTime },
-        { key: 'profile', done: places.length > 0 && places.every((p) => placeGaps(p).length === 0) },
-        { key: 'visible', done: published.length > 0, at: first(published) },
-        { key: 'event', done: events.length > 0, at: first(events) },
-        { key: 'deal', done: deals.length > 0, at: first(deals) },
-        { key: 'trusted', done: trust !== 'new' },
-      ] as { key: 'accepted' | 'profile' | 'visible' | 'event' | 'deal' | 'trusted'; done: boolean; at?: number }[],
       places: places.map(placeBrief),
       members: await Promise.all(
         members.map(async (m) => ({
@@ -796,17 +751,7 @@ export const venue = query({
       ),
       liveEvents: events.filter((e) => e.status === 'published' && !e.review && endOf(e) >= now).length,
       activeDeals: deals.filter((d) => d.status === 'active' && !d.review).length,
-      threadId: thread?._id ?? null,
       unread,
-      // What waits, as ids: the UI shows them with the inbox's cards.
-      waitingItems: {
-        events: ids(events, (e) => e.review === 'pending'),
-        deals: ids(deals, (d) => d.review === 'pending'),
-        series: ids(series, (s) => s.review === 'pending'),
-        placeChanges: ids(places, (p) => !!p.pendingChange),
-        awareness: [...ids(places, (p) => !!p.awarenessPending), ...ids(events, (e) => !!e.awarenessPending)] as string[],
-        unseen: { events: ids(events, (e) => !!e.unseen), deals: ids(deals, (d) => !!d.unseen), series: ids(series, (s) => !!s.unseen) },
-      },
     };
   },
 });
@@ -826,7 +771,9 @@ export const assignPlace = mutation({
   },
 });
 
+/** A Place in the bin is restored first: its row there keeps the account it had. */
 async function assign(ctx: MutationCtx, user: Doc<'users'>, place: Doc<'places'>, organizerId: Id<'organizers'>) {
+  if (place.binnedAt) throw new ConvexError('binned');
   const to = await ctx.db.get(organizerId);
   if (!to) throw new ConvexError('no organizer');
   if (to.cityId !== place.cityId) throw new ConvexError('bad place');
@@ -961,10 +908,10 @@ export const users = query({
       return Promise.all(found.filter((u) => u !== null).map((u) => userOut(ctx, u)));
     }
     // shortcut: name search over the newest 1000 users, 50 rows out.
-    const all = await ctx.db.query('users').order('desc').take(1000);
+    const all = await ctx.db.query('users').order('desc').take(search?.trim() ? 1000 : 50);
     return Promise.all(
       all
-        .filter((u) => matches(search, u.name))
+        .filter((u) => matches(search ?? '', [u.name]))
         .slice(0, 50)
         .map((u) => userOut(ctx, u)),
     );

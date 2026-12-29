@@ -40,6 +40,22 @@ export function InviteSkeleton({ title }: { title?: boolean }) {
   );
 }
 
+/** Under the title of both pages: the button that accepts, or the sign-in that leads back here. */
+export function AcceptInvite({ label, signIn, busy, error, onPress }: { label: string; signIn: string; busy: boolean; error?: string; onPress: () => void }) {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  if (isLoading) return <InviteSkeleton />;
+  if (!isAuthenticated) return <SignIn intro={signIn} />;
+  return (
+    <View style={{ gap: space.sm }}>
+      <StatusLine text={error} error />
+      {/* An error line makes room above: the button glides down instead of jumping. */}
+      <Animated.View layout={slide}>
+        <Button label={label} busy={busy} onPress={onPress} />
+      </Animated.View>
+    </View>
+  );
+}
+
 /** Public landing page of a team invite link (docs/tech/MANAGE.md "Team invite"). The token never leaves this page. */
 export function InvitePage({ token }: { token: string }) {
   const router = useRouter();
@@ -87,19 +103,7 @@ export function InvitePage({ token }: { token: string }) {
           title={t('manage.team.inviteOpen', { name: invite.organizerName, role: t(`manage.team.role.${invite.role}`) })}
           subtitle={t(`manage.team.roleHint.${invite.role}`)}
         />
-        {isLoading ? (
-          <InviteSkeleton />
-        ) : isAuthenticated ? (
-          <View style={{ gap: space.sm }}>
-            <StatusLine text={error} error />
-            {/* An error line makes room above: the button glides down instead of jumping. */}
-            <Animated.View layout={slide}>
-              <Button label={t('manage.team.accept')} busy={busy} onPress={submit} />
-            </Animated.View>
-          </View>
-        ) : (
-          <SignIn intro={t('manage.team.inviteSignIn')} />
-        )}
+        <AcceptInvite label={t('manage.team.accept')} signIn={t('manage.team.inviteSignIn')} busy={busy} error={error} onPress={submit} />
       </>
     );
   }

@@ -1,12 +1,9 @@
 // The opening-hours editor's state (hours.tsx) ⇄ `Hours` (convex/lib/hours.ts). Pure. Dates are 'YYYY-MM-DD'.
-import { EVENTS_ONLY, type Hours, type Range } from '../../../convex/lib/hours.ts';
+import { EVENTS_ONLY, MAX_EXCEPTIONS, type Hours, type Range } from '../../../convex/lib/hours.ts';
 
-export const MAX_RANGES = 4;
-export const MAX_EXCEPTIONS = 60;
-
-export type Exceptions = NonNullable<Hours['exceptions']>;
+type Exceptions = NonNullable<Hours['exceptions']>;
 /** `week`: Mon … Sun, null = nobody answered yet, [] = closed, else open. `exceptions`: sorted by date. `eventsOnly`: the week is not asked for (and not saved). */
-export type HoursForm = { week: (Range[] | null)[]; eventsOnly?: true; exceptions: Exceptions };
+type HoursForm = { week: (Range[] | null)[]; eventsOnly?: true; exceptions: Exceptions };
 
 const byDate = (a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 

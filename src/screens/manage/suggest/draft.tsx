@@ -22,6 +22,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { categoryColor, colors, iconSize, radius, selectFade, space, suggest, useBrand } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { categoryWords } from '@/utils/categories';
 import { formatDayDate, formatDay, formatTime } from '@/utils/format';
@@ -124,6 +125,7 @@ function Events({ list }: { list: Coming[] }) {
 
 /** How guests will see the page, beside the sheet at the desk: it fills up with the draft. */
 function GuestView({ card, d }: { card: PlaceCard; d: Draft }) {
+  const now = useNow();
   const categories = d.categories ?? card.categories;
   // Hours nobody confirmed are not what guests will see.
   const hours = d.opened.includes('hours') ? d.hours : card.hours;
@@ -147,7 +149,7 @@ function GuestView({ card, d }: { card: PlaceCard; d: Draft }) {
           <ThemedText variant="displayStub">{card.name}</ThemedText>
           {hours ? (
             <ThemedText variant="subhead" tone="secondaryLabel">
-              {hoursLabel(hours)}
+              {hoursLabel(hours, now)}
             </ThemedText>
           ) : null}
           {text ? (
@@ -294,18 +296,18 @@ export function PageDraft({ placeId, self, onClose }: { placeId: string; self?: 
           <Reading done={step === 2} text={step === 1 ? p('reading', { page: d!.reading }) : p(nothing ? 'nothingHint' : 'tap')} />
           {/* The room of the whole draft from the first moment: the sheet stands still while the cells come in. */}
           <View style={{ minHeight: height * suggest.room }}>
-          <Cells
-            d={d!}
-            card={card}
-            kept={page.kept}
-            open={(fact) => router.push(fact === 'picture' ? factHref('place', placeId, 'picture') : factHref('draft', placeId, fact))}
-            onPicture={(picture) => void run(() => fix({ placeId, picture }))}
-            onEvents={() => setEvents(true)}
-            onAdd={() => {
-              setTyped(d!.instagram ? '' : '@');
-              setAdding(true);
-            }}
-          />
+            <Cells
+              d={d!}
+              card={card}
+              kept={page.kept}
+              open={(fact) => router.push(fact === 'picture' ? factHref('place', placeId, 'picture') : factHref('draft', placeId, fact))}
+              onPicture={(picture) => void run(() => fix({ placeId, picture }))}
+              onEvents={() => setEvents(true)}
+              onAdd={() => {
+                setTyped(d!.instagram ? '' : '@');
+                setAdding(true);
+              }}
+            />
           </View>
         </Sheet>
       )}

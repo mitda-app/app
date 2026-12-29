@@ -41,7 +41,7 @@ test('an event ending after 03:00 gets the first morning connection, not the nex
   const r = pickHome([ride('28T04:30:00', '28T05:27:00', ['RB30']), ride('28T23:21:00', '29T00:18:00', ['RB30'])], end, TZ);
   assert.equal(r.kind, 'gone');
   if (r.kind === 'gone') assert.equal(r.first.departs, at('2026-11-28T04:30:00+01:00'));
-  const u = new URL(planUrl('http://m', { lat: 50.83, lng: 12.92 }, { lat: 50.72, lng: 12.49 }, end, TZ));
+  const u = new URL(planUrl({ lat: 50.83, lng: 12.92 }, { lat: 50.72, lng: 12.49 }, end, TZ), 'http://m');
   assert.equal(u.searchParams.get('searchWindow'), String(4 * 3600));
 });
 
@@ -192,7 +192,7 @@ test('next door is a walk without asking the planner', () => {
 });
 
 test('planUrl searches until the morning and inArea rejects nonsense', () => {
-  const u = new URL(planUrl('http://motis:8080/', { lat: 50.83, lng: 12.92 }, { lat: 50.72, lng: 12.49 }, AFTER, TZ));
+  const u = new URL(planUrl({ lat: 50.83, lng: 12.92 }, { lat: 50.72, lng: 12.49 }, AFTER, TZ), 'http://m');
   assert.equal(u.pathname, '/api/v5/plan');
   assert.equal(u.searchParams.get('fromPlace'), '50.83,12.92');
   assert.equal(u.searchParams.get('maxPostTransitTime'), '1800');
@@ -241,14 +241,14 @@ test('unpublished: nights starting after the last published day, not its late tr
 
 test('legUrl: arriving by, street-only for walk and car, transit with walking ends', () => {
   const p = { lat: 50.83, lng: 12.92 };
-  const walk = new URL(legUrl('http://m/', p, p, AFTER, 'walk'));
+  const walk = new URL(legUrl(p, p, AFTER, 'walk'), 'http://m');
   assert.equal(walk.pathname, '/api/v5/plan');
   assert.equal(walk.searchParams.get('arriveBy'), 'true');
   assert.equal(walk.searchParams.get('time'), new Date(AFTER).toISOString());
   assert.equal(walk.searchParams.get('transitModes'), '');
   assert.equal(walk.searchParams.get('directModes'), 'WALK');
-  assert.equal(new URL(legUrl('http://m', p, p, AFTER, 'car')).searchParams.get('directModes'), 'CAR');
-  const transit = new URL(legUrl('http://m', p, p, AFTER, 'transit'));
+  assert.equal(new URL(legUrl(p, p, AFTER, 'car'), 'http://m').searchParams.get('directModes'), 'CAR');
+  const transit = new URL(legUrl(p, p, AFTER, 'transit'), 'http://m');
   assert.equal(transit.searchParams.get('transitModes'), null); // MOTIS default: all transit
   assert.equal(transit.searchParams.get('directModes'), 'WALK');
 });
@@ -278,11 +278,11 @@ test('pickLeg transit: latest arrival by the time, else the walk, else none', ()
 
 test('legUrl with leaveAfter: transit departs from then on, walk and car keep arriving by', () => {
   const p = { lat: 50.83, lng: 12.92 };
-  const t = new URL(legUrl('http://m', p, p, AFTER, 'transit', AFTER - 40 * 60_000));
+  const t = new URL(legUrl(p, p, AFTER, 'transit', AFTER - 40 * 60_000), 'http://m');
   assert.equal(t.searchParams.get('arriveBy'), 'false');
   assert.equal(t.searchParams.get('time'), new Date(AFTER - 40 * 60_000).toISOString());
   assert.equal(t.searchParams.get('searchWindow'), String(40 * 60 + 1800));
-  assert.equal(new URL(legUrl('http://m', p, p, AFTER, 'walk', AFTER - 40 * 60_000)).searchParams.get('arriveBy'), 'true');
+  assert.equal(new URL(legUrl(p, p, AFTER, 'walk', AFTER - 40 * 60_000), 'http://m').searchParams.get('arriveBy'), 'true');
 });
 
 test('pickLeg with leaveAfter: never before it, latest on-time ride, else the first late one; walks get late too', () => {

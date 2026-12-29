@@ -33,6 +33,7 @@ export const JOBS = {
   'delete old security events': { every: DAY, label: 'Alte Sicherheitsmeldungen löschen' },
   'admin digest': { every: HOUR, label: 'Tagesüberblick für uns' },
   'read sources': { every: HOUR, label: 'Quellen lesen' },
+  'read found websites': { every: HOUR, label: 'Websites neuer Places lesen' },
   'judge what waits': { every: HOUR, label: 'Funde einschätzen' },
   moderation: { every: HOUR, label: 'Texte und Bilder prüfen' },
   worth: { every: HOUR, label: 'Einsendungen einschätzen' },

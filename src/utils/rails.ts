@@ -4,7 +4,7 @@ type Row = { _id: string };
 
 /** A rail starts at two cards; "Kostenlos heute" at three. Below `THIN` cards a rail is there, but thin. */
 export const RAIL_MIN = 2;
-export const FREE_MIN = 3;
+const FREE_MIN = 3;
 const THIN = 3;
 
 /** Two lists as one, taking turns, the first list's row first: Places with a deal between the events that have one. */

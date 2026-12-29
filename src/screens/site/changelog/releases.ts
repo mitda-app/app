@@ -11,6 +11,36 @@ export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.137.1',
+    date: '2026-12-29',
+    de: 'Aufgeräumt',
+    en: 'Tidied up',
+    changes: [
+      { kind: 'fixed', for: 'guests', de: '„Gleich los“, „Läuft gerade“ und die Öffnungszeiten stimmen jetzt auch, wenn du eine Seite länger offen lässt.', en: '“Starting soon”, “On now” and opening hours now stay right when you leave a page open for a while.' },
+      { kind: 'fixed', for: 'guests', de: 'Klappt auf einer Einladung oder in deiner Crew etwas nicht, sagt mitda dir jetzt, warum.', en: 'If something doesn’t work on an invitation or in your crew, mitda now tells you why.' },
+      { kind: 'fixed', for: 'guests', de: 'Folgst du einem Place schon und meldest dich erst danach an, folgst du ihm weiter.', en: 'If you already follow a Place and only sign in afterwards, you keep following it.' },
+      { kind: 'fixed', for: 'guests', de: 'Auf der Karte im Browser ist der ausgewählte Place auch im Dunkelmodus gut zu sehen.', en: 'On the map in the browser, the Place you picked is easy to see in dark mode too.' },
+      { kind: 'fixed', for: 'places', de: 'Links in Nachrichten öffnen richtig, auch wenn ein Punkt oder Komma dahinter steht.', en: 'Links in messages open correctly, even with a full stop or comma right after them.' },
+    ],
+  },
+  { version: '1.137.0', date: '2026-12-29', quiet: true },
+  {
+    version: '1.136.0',
+    date: '2026-12-29',
+    de: 'Wer etwas vorhat, erfährt es, wenn es ausfällt',
+    en: 'If you have plans, you hear when they’re off',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Löscht ein Place ein Event, das du mit Konto eingeplant oder gemerkt hast, bekommst du jetzt eine Absage. Genauso, wenn jemand sein Konto löscht und deshalb eure Runde ausfällt.', en: 'If a Place deletes an event you planned or saved with an account, you’re now told that it’s off. The same goes for a round whose host deletes their account.' },
+      { kind: 'better', for: 'guests', de: 'Neuer Treffpunkt, Absage oder „Wo seid ihr?“: Das meldet sich auf dem iPhone jetzt mit Ton. Wer mitda nur im Browser nutzt, bekommt eine Mail, wenn eine Runde oder Einladung ausfällt oder sich ändert.', en: 'A new meeting point, a cancellation or “where are you?” now makes a sound on iPhones. If you only use mitda in the browser, you get a mail when a round or invitation is off or changes.' },
+      { kind: 'new', for: 'guests', de: 'Ist an einem Tag nichts los, sagt Entdecken dir, wann das Nächste kommt.', en: 'When nothing is on, Discover tells you when the next thing is.' },
+      { kind: 'better', for: 'guests', de: 'Nachts stehen Parks und alles, was erst morgens aufmacht, nicht mehr oben.', en: 'At night, parks and places that only open in the morning are no longer at the top.' },
+      { kind: 'fixed', for: 'guests', de: 'Ein gesicherter Deal hält seine 15 Minuten, auch wenn der Place ihn gerade pausiert. Und gibt dein iPhone nur den ungefähren Standort frei, sagt mitda dir das.', en: 'A secured deal keeps its 15 minutes, even if the Place pauses it meanwhile. And if your iPhone only shares an approximate location, mitda tells you so.' },
+      { kind: 'fixed', for: 'guests', de: 'Der ausgewählte Tag bleibt, auch wenn du die App am nächsten Tag wieder öffnest. Ab sechs Tagen im Voraus steht das Datum dabei.', en: 'The day you picked stays, even when you open the app again the next day. From six days ahead, the date is shown too.' },
+      { kind: 'fixed', for: 'guests', de: 'Nach dem Abmelden vergisst das Handy Alter, Zuhause und Pläne. Mit deinem Konto sind die Pläne wieder da.', en: 'After you sign out, the phone forgets your age, home and plans. Your plans are back with your account.' },
+      { kind: 'better', for: 'places', de: 'Klingt ein Deal nach Alkohol, obwohl „Kein Alkohol“ angegeben ist, fragt mitda vor dem Speichern nach. Und im Deal steht jetzt, wie lange er nach dem Einlösen für einen Gast Pause hat.', en: 'If a deal sounds like alcohol but says “No alcohol”, mitda asks before saving. And the deal now says how long it pauses for a guest after redeeming.' },
+    ],
+  },
+  {
     version: '1.135.1',
     date: '2026-12-28',
     de: 'Unsere Schrift, auch auf dem Startbildschirm',

@@ -88,6 +88,7 @@ The texts name a real coming event of the Place when there is one. They ask for 
 | `answer({ code, yes, version, name?, photographer?, reason? })` | public | the release; 10 an hour per caller; `'stale text'` on an old version; `'already claimed'` when the Place has an account |
 | `ensure({ placeId })` | admin | makes the row and its code |
 | `list({ citySlug, now })` | admin | every published Place with its stage, `today`, `counts` |
+| `dueCount({ citySlug, now })` | admin | how many Places are due for a second try: the sidebar's number |
 | `detail({ placeId })` | admin | code, release details, notes, log |
 | `asked({ placeId, channel })` | admin | we approached them |
 | `mail({ placeId, email, subject, body, plain? })` | admin | sends the mail, keeps the address, marks the Place as asked |
@@ -102,4 +103,4 @@ The texts name a real coming event of the Place when there is one. They ask for 
 - Share pictures and link previews made before a no live on in caches and in chats for a while. The page promises three working days for that reason, although the app is clean at once.
 - A no does not reach the admin as a notification; it shows in the list (chip "Nein") and in the log.
 - The card for the post is text to copy plus the QR code on screen; there is no print layout yet.
-- The list reads every Place's events of the next 30 days on each load: fine for one city.
+- The list reads the city's events of the next 30 days (at most 3000) on each load: fine for one city.

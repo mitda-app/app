@@ -1,41 +1,48 @@
 // Daily (convex/crons.ts): what the privacy policy promises to delete, outside the tables that clean up after themselves.
 import { internal } from './_generated/api';
+import type { Id, TableNames } from './_generated/dataModel';
 import { internalMutation } from './_generated/server';
 import { CITY_TZ, DAY, localDate } from './lib/time';
+
+type Aged = 'auditLog' | 'redemptions' | 'outcomes' | 'placeDrafts' | 'postTexts' | 'mails' | 'mailOutbox' | 'aiWritten';
 
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
-    // By window, not creation: a key that is still hit keeps its old row, which must not block the batch.
-    const limits = await ctx.db
-      .query('rateLimits')
-      .withIndex('by_window', (q) => q.lt('windowStart', Date.now() - DAY))
-      .take(500);
-    // Audit entries and redemptions go after 3 years.
-    const old = Date.now() - 3 * 365 * DAY;
-    const [logs, redeemed] = await Promise.all([
-      ctx.db.query('auditLog').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200),
-      ctx.db.query('redemptions').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200),
+    const now = Date.now();
+    const ago = (days: number) => now - days * DAY;
+    /** Deletes one batch; true when more is left. */
+    const drop = async (cap: number, rows: { take(n: number): Promise<{ _id: Id<TableNames> }[]> }) => {
+      const old = await rows.take(cap);
+      await Promise.all(old.map((r) => ctx.db.delete(r._id)));
+      return old.length === cap;
+    };
+    const aged = (table: Aged, days: number) => ctx.db.query(table).withIndex('by_creation_time', (q) => q.lt('_creationTime', ago(days)));
+    const left = await Promise.all([
+      // Each counter once its own window is over: some run for weeks, and one that is dropped early starts again at zero.
+      drop(500, ctx.db.query('rateLimits').withIndex('by_until', (q) => q.gt('until', 0).lt('until', now))),
+      // From before `until`: none of those windows that still matter is longer than a day.
+      drop(500, ctx.db.query('rateLimits').withIndex('by_until', (q) => q.eq('until', undefined).lt('windowStart', ago(1)))),
+      drop(200, aged('auditLog', 3 * 365)),
+      drop(200, aged('redemptions', 3 * 365)),
+      // The feed's anonymous outcome rows (convex/learn.ts): the fit reads the newest, nothing needs the rest.
+      drop(500, aged('outcomes', 90)),
+      // A page drafted and never taken over, and an event's texts to post (docs/tech/MANAGE.md "What we suggest").
+      drop(500, aged('placeDrafts', 90)),
+      drop(500, aged('postTexts', 90)),
+      // Searches without a result after 13 weeks.
+      drop(500, ctx.db.query('searchMisses').withIndex('by_week', (q) => q.lt('week', localDate(ago(91), CITY_TZ)))),
+      // What became of our mails (docs/tech/MAIL.md), and the whole mails: fewer at once.
+      drop(500, aged('mails', 30)),
+      drop(100, aged('mailOutbox', 30)),
+      // What providers reported about our name.
+      drop(500, ctx.db.query('dmarcReports').withIndex('by_to', (q) => q.lt('to', ago(90)))),
+      // The model's memory after a year (docs/tech/AI.md), its day counts after 400 days, what it wrote into a form nobody saved after a day.
+      drop(500, ctx.db.query('aiCorrections').withIndex('by_at', (q) => q.lt('at', ago(365)))),
+      drop(500, ctx.db.query('aiDays').withIndex('by_day', (q) => q.lt('day', localDate(ago(400), CITY_TZ)))),
+      drop(500, aged('aiWritten', 1)),
     ]);
-    // The feed's anonymous outcome rows (convex/learn.ts): the fit reads the newest, nothing needs the rest.
-    const outcomes = await ctx.db.query('outcomes').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY)).take(500);
-    // The model's memory after a year (docs/tech/AI.md), its day counts after 400 days, what it wrote into a form nobody saved after a day.
-    // A page drafted and never taken over, and an event's texts to post (docs/tech/MANAGE.md "What we suggest"), after 90 days.
-    const suggested = (await Promise.all((['placeDrafts', 'postTexts'] as const).map((t) => ctx.db.query(t).withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY)).take(500)))).flat();
-    // Searches without a result after 13 weeks.
-    const misses = await ctx.db.query('searchMisses').withIndex('by_week', (q) => q.lt('week', localDate(Date.now() - 91 * DAY, CITY_TZ))).take(500);
-    // What became of our mails after 30 days (docs/tech/MAIL.md).
-    const mails = await ctx.db.query('mails').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 30 * DAY)).take(500);
-    const boxed = await ctx.db.query('mailOutbox').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 30 * DAY)).take(100); // whole mails: fewer at once
-    // What providers reported about our name after 90 days.
-    const reports = await ctx.db.query('dmarcReports').withIndex('by_to', (q) => q.lt('to', Date.now() - 90 * DAY)).take(500);
-    const [corrections, days, written] = await Promise.all([
-      ctx.db.query('aiCorrections').withIndex('by_at', (q) => q.lt('at', Date.now() - 365 * DAY)).take(500),
-      ctx.db.query('aiDays').withIndex('by_day', (q) => q.lt('day', localDate(Date.now() - 400 * DAY, CITY_TZ))).take(500),
-      ctx.db.query('aiWritten').withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - DAY)).take(500),
-    ]);
-    await Promise.all([...limits, ...logs, ...redeemed, ...outcomes, ...corrections, ...days, ...written, ...suggested, ...misses, ...mails, ...boxed, ...reports].map((r) => ctx.db.delete(r._id)));
     // More left than one batch: continue right away instead of waiting a day.
-    if ([corrections, days, written].some((x) => x.length === 500) || outcomes.length === 500 || misses.length === 500 || mails.length === 500 || boxed.length === 100 || reports.length === 500 || limits.length === 500 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.retention.cleanup, {});
+    if (left.some(Boolean)) await ctx.scheduler.runAfter(0, internal.retention.cleanup, {});
   },
 });

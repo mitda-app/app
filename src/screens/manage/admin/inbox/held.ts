@@ -8,7 +8,7 @@ const REAL: Timers = { set: (f, ms) => setTimeout(f, ms), clear: (timer) => clea
 export type Stamp = { text: string; yes: boolean };
 /** `hidden`: the entries decided and not yet answered by the server. `done`: how many since the app was opened. `stamp`: the word over the panel, for a moment. */
 export type Held = { hidden: ReadonlySet<string>; done: number; stamp?: Stamp };
-export type Decision = { key: string; stamp: Stamp; send: () => Promise<unknown>; onError: (e: unknown) => void };
+type Decision = { key: string; stamp: Stamp; send: () => Promise<unknown>; onError: (e: unknown) => void };
 
 type Store = { get: () => Held; set: (next: Held) => void };
 

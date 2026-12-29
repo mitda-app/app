@@ -17,13 +17,13 @@ import { Touchable } from '@/components/touchable';
 import { posterMaxScale, radius, space, stickerTilt, usePoster } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
-import { i18n, t } from '@/i18n';
+import { appLang, i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { deviceValue } from '@/utils/device-value';
 import { store } from '@/utils/guest';
 
 /** An announcement as the card needs it (convex/announcements.ts `current`, or the editor's fields). */
-export type Announced = Texts & { art: string; countdown?: Countdown; closable: boolean; endsAt: number };
+type Announced = Texts & { art: string; countdown?: Countdown; closable: boolean; endsAt: number };
 
 // The blobs: three as on the welcome card (owner, 2026-12-14: one style, no mushroom or bush beside them), or one alone.
 // Every other key is the name of its picture.
@@ -52,7 +52,6 @@ export function useAnnouncement(audience: Audience, enabled = true) {
 }
 
 type Lang = 'de' | 'en';
-const appLang = (): Lang => (i18n.locale === 'en' ? 'en' : 'de');
 
 /** The count as the headline: the number rolls when it changes; in the last hour each digit of the clock rolls on its own. */
 function Count({ to, now, lang }: { to: number; now: number; lang: Lang }) {

@@ -124,8 +124,8 @@ export const sweep = internalAction({
       await ctx.scheduler.runAfter(0, internal.embed.sweep, { force: true });
       return `embedded ${BATCH}, more to do`;
     }
-    if (todo.length === 0 && !force) return 'nothing new';
     const { live: all, gone }: { live: Vector[]; gone: Id<'places'>[] } = await ctx.runQuery(internal.embed.vectors, {});
+    if (todo.length === 0 && gone.length === 0 && !force) return 'nothing new'; // a place that was hidden is news too: it leaves the others' `like`
     if (gone.length) await ctx.runMutation(internal.embed.prune, { placeIds: gone });
     for (const region of byRegion(all).values()) {
       const near = nearest(region);

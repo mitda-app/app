@@ -14,9 +14,8 @@ import { Button } from '@/components/button';
 import { DealBox, useDealClaim } from '@/components/deal-box';
 import { FactChips, type TagKey } from '@/components/facts';
 import { GuidesOn, GuideTip } from '@/components/guide';
-import { CancelledLine, DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf, useOpenDetail } from '@/components/detail';
+import { CancelledLine, DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf, useOpenDetail, usePlanBar } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
-import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
 import { reportItem } from '@/components/legal';
 import { LinkRail } from '@/components/link-card';
@@ -27,7 +26,7 @@ import { ShareButton, useStoryShare } from '@/components/share-button';
 import { ShareMenu } from '@/components/share-menu';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, useBrand } from '@/constants/theme';
+import { categoryColor } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useEventEntry } from '@/hooks/use-giveaway';
 import { useHomeStop } from '@/hooks/use-home';
@@ -39,11 +38,9 @@ import { busyLabel, phaseLabel } from '@/hooks/use-tonight';
 import { useNearHint } from '@/hooks/use-visit-hint';
 import { t } from '@/i18n';
 import { formatDate, formatDay, formatDayDate, formatDayOfMonth, formatPrice, formatShort, formatTime, nightKey } from '@/utils/format';
-import { useAddToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { firstTier } from '@/utils/entry';
 import { useRoute } from '@/utils/place-route';
-import { useInPlan } from '@/utils/plan-tray';
 import { eventLd } from '@/utils/structured-data';
 import { bump, learn } from '@/utils/tips';
 import { pickActions } from '@/utils/detail-actions';
@@ -108,14 +105,18 @@ export function EventDetail({ id, initial }: { id: string; initial?: EventData |
 function MoreDates({ dates, categories }: { dates: { _id: string; startsAt: number }[] | undefined; categories: string[] }) {
   const open = useOpenDetail();
   const now = useNow();
-  const days = new Map<string, { _id: string; startsAt: number }[]>();
-  for (const d of [...(dates ?? [])].filter((d) => d.startsAt > now).sort((a, b) => a.startsAt - b.startsAt)) days.set(formatDate(d.startsAt), [...(days.get(formatDate(d.startsAt)) ?? []), d]);
-  if (!days.size) return null;
+  const days: { _id: string; startsAt: number }[][] = [];
+  for (const d of (dates ?? []).filter((x) => x.startsAt > now).sort((a, b) => a.startsAt - b.startsAt)) {
+    const last = days.at(-1);
+    if (last && formatDate(last[0].startsAt) === formatDate(d.startsAt)) last.push(d);
+    else days.push([d]);
+  }
+  if (!days.length) return null;
   return (
     <>
       <DetailChapter title={t('facts.chapter.dates')} />
       <Section tiles>
-        {[...days.values()].map((day) => (
+        {days.map((day) => (
           <ListRow
             key={day[0]._id}
             accessibilityRole="link"
@@ -130,15 +131,9 @@ function MoreDates({ dates, categories }: { dates: { _id: string; startsAt: numb
   );
 }
 
-// shortcut: busyLabel reads the clock itself; the `clock` arg only makes the compiler run it again each minute
-// (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
-const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
-
 function Content({ event }: { event: EventData }) {
   const open = useOpenDetail();
   const goBack = useGoBack();
-  const inPlan = useInPlan(event._id);
-  const addToPlan = useAddToPlan();
   const save = useSave({ kind: 'event', id: event._id, name: event.title });
   const { age } = useAge();
   const signals = useSignals();
@@ -172,7 +167,7 @@ function Content({ event }: { event: EventData }) {
   // An open giveaway ends before the deal does, so it has the bar until the viewer is in; the deal's claim then stands in its own section.
   const giveaway = useEventGiveaway(event, live);
   const main = giveaway.action ? { icon: 'tickets' as const, ...giveaway.action } : dealClaim?.action ? { icon: 'deal' as const, ...dealClaim.action, busy: !dealClaim.action.onPress } : null;
-  const brand = useBrand();
+  const planBar = usePlanBar(event._id, undefined, main);
   const shareLink = useShareLink();
   const toStory = useStoryShare(`/e/${event._id}`, live ? { kind: 'e', id: event._id } : undefined);
   // The round section's teaser follows what the deal section shows this viewer (docs/tech/AGE.md).
@@ -182,7 +177,7 @@ function Content({ event }: { event: EventData }) {
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
   // A moving clock, so the live labels ("Heute was los", "Gleich los") turn over on a page left open.
   const clock = useNow();
-  const proof = busyAt(event, clock) ?? (event.proof ? t(`proof.${event.proof}`) : null);
+  const proof = busyLabel(event, clock) ?? (event.proof ? t(`proof.${event.proof}`) : null);
   // The age limits decide whether you can go: they close the eyebrow ("Party · Drinnen · ab 18").
   const ages = [event.ageMin != null ? t('feed.age', { age: event.ageMin }) : null, event.ageMax != null ? t('feed.ageMax', { age: event.ageMax }) : null].filter((b): b is string => !!b);
 
@@ -217,27 +212,7 @@ function Content({ event }: { event: EventData }) {
             {/* The one filled button of the page: an open giveaway, else the deal while it can be claimed (owner, 2026-12-01), else the plan,
                 which is what the group votes on (PRODUCT §3 P2). Under these the plan keeps its icon and sharing goes
                 into the menu: the bar holds one filled button and two icons. */}
-            {main ? (
-              <>
-                <Button icon={main.icon} label={main.label} style={{ flex: 1 }} onPress={main.onPress} busy={main.busy} />
-                <IconButton
-                  icon={inPlan ? 'inPlan' : 'addToPlan'}
-                  label={inPlan ? t('plan.inPlan') : t('plan.add')}
-                  iconSize="body"
-                  color={inPlan ? brand.selected : undefined}
-                  accessibilityState={{ checked: inPlan }}
-                  onPress={() => addToPlan(event._id)}
-                />
-              </>
-            ) : (
-              <Button
-                icon={inPlan ? 'inPlan' : 'addToPlan'}
-                label={inPlan ? t('plan.inPlan') : t('plan.add')}
-                accessibilityState={{ checked: inPlan }}
-                style={{ flex: 1 }}
-                onPress={() => addToPlan(event._id)}
-              />
-            )}
+            {planBar}
             <SaveButton kind="event" id={event._id} name={event.title} />
             {/* Sharing is a quick action; without that row it stays here (or in the menu under a deal or a giveaway). */}
             {main || acts.length ? null : <ShareButton compact path={`/e/${event._id}`} title={event.title} story={{ kind: 'e', id: event._id }} />}

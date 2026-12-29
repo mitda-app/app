@@ -233,8 +233,8 @@ Goal: a venue knows at every moment what is going on and what to do next, enters
 
 `placeGaps` (`convex/lib/placeGaps.ts`, pure, tested): `hours` (none), `hoursDays` (weekdays nobody answered), `picture` (no own picture; a stock photo does not count, "Kein Bild anzeigen" does), `categories`, `tags`, `description` (none live or waiting, [DESCRIPTIONS.md](DESCRIPTIONS.md)). `GAP_TOTAL` = 5. One list, worded by `gapLabel` (`src/screens/manage/gaps.ts`), shown in:
 
-- the venue's home (status card, "Dein Start", the place row) and the top of its place form (each gap with why it matters);
-- the admin place form (a card, and a notice at the status control when a place with gaps goes public; never a block), the admin place list (badge, filter "Profil unvollständig"), the queue (place changes, claims) and the overview ("Live-Orte mit Lücken im Profil": published, venue-owned).
+- the venue's home (status card, "Dein Start", the place row);
+- the admin place form (a card, and a notice at the status control when a place with gaps goes public; never a block), the admin place list (badge, filter "Profil unvollständig") and the queue (place changes, claims).
 
 ### Opening hours editor
 
@@ -284,7 +284,7 @@ Curated content belongs to one organizer with `isHouse: true` ("mitda Redaktion"
 
 Venues tick signals from a fixed list in the place form and the event form (fields and keys: [DATA_MODEL.md](DATA_MODEL.md#awareness-signals)). Our users are 14 to 27 and a false "safe" claim does real harm, so a claim is checked by an admin before guests see it, also for trusted venues. The rule is one pure function, `claim` in `convex/lib/awareness.ts`:
 
-- **New tick:** waits in `awarenessPending`; the live set stays as it was. It shows in the admin queue ("Awareness-Angaben") and in the overview's open work.
+- **New tick:** waits in `awarenessPending`; the live set stays as it was. It shows in the admin queue ("Awareness-Angaben").
 - **Removed tick:** gone at once, no check.
 - **Place:** only what is already live on that place needs no check.
 - **Event:** no check for signals that are live on its own organizer's place (somebody else's place vouches for nothing), were live on the event (until it moves to somebody else's place), or were approved on an earlier event of the same venue (`organizers.awarenessApproved`).
@@ -294,6 +294,8 @@ Venues tick signals from a fixed list in the place form and the event form (fiel
 It is separate from item review: an untrusted venue's event can wait in both groups of the queue. Series have no signals of their own (their dates show the place's); an admin sets signals in the venue form, the admin's own place form has no awareness field. Guests report a wrong signal through "Stimmt was nicht?".
 
 ### Notifications
+
+On an iPhone a push is silent unless it carries a sound: only what someone on their way has to notice does (`isUrgent` in `convex/lib/notify.ts`). Android's channels sound by themselves.
 
 `convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (`pushTokens`; `lib/send.ts` `pushSend`: a device's own token, `apns:<hex>` or `fcm:<token>`, goes straight to APNs or FCM v1 from `convex/pushNative.ts`, an Expo token from an older build through Expo's push API; payloads keep the relay's shape, `lib/pushWire.ts`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.published`, `place.changeApproved`, `place.changeRejected`, `awareness.approved`, `awareness.rejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
 
@@ -309,13 +311,13 @@ One set of rules, `convex/lib/deals.ts` (pure, tested); the app checks with the 
 - **"In einer Minute live"** is said only to a venue whose entries go live at once; one we still review reads that we look at its first entries first.
 - **Reservieren.** A Place has two more facts, "Reservierungs-Link" and "Telefon" (`places.bookingUrl`, `places.phone`), set by the Place in Mein Place, by an admin, or read off its own website ([FINDS.md](FINDS.md)), live at once (the link only from an admin or a venue past review, `canBook`: a new venue could point guests anywhere and nothing reviews a link, so we set it for them like the website; the phone number is theirs from the start), checked on the server (`checkUrl`, `checkPhone`). A deal with the rule "Nur mit Reservierung" then carries a "Reservieren" button on its page (the link, else the call). Without either the rule reads as before.
 
-The feed (`activeDeals` in `convex/feed.ts`: every active deal per place), Überrasch mich and "Fast weg" (`convex/live.ts`, keyed by the deal a card shows) pick the same way. Known limits: search (`convex/search.ts`) still takes `activeDeal` and then checks its time, so beside a second deal it can show none. `shadowedBy` looks every half hour. An ended deal's venue gets no push.
+The feed (`dealsByPlace` in `convex/feed.ts`: every active deal per place), the search, Überrasch mich and "Fast weg" (`convex/live.ts`, keyed by the deal a card shows) pick the same way. Known limits: `shadowedBy` looks every half hour. An ended deal's venue gets no push.
 
 ### Redemption (claim, then activate in front of staff)
 
 Decided with the owner on 2026-11-27. No staff code, no scanning: the guest activates on their own phone, in front of staff, with a hold. Code: `convex/redemptions.ts`, rules `convex/lib/redeem.ts`, anti-fake marks `convex/lib/sign.ts`.
 
-1. **Claim** (anywhere): deal → group size → "Deal sichern". It holds a spot in the limits for 15 min (`CLAIM_MS`). Claiming again while one is open returns it. The guest can give it back ("Freigeben"). Run-out claims hold nothing and are deleted daily.
+1. **Claim** (anywhere): deal → group size → "Deal sichern". It holds a spot in the limits for 15 min (`CLAIM_MS`). Claiming again while one is open returns it. The guest can give it back ("Freigeben"). Run-out claims hold nothing and are deleted daily. The 15 minutes hold whatever the venue does meanwhile (pause, "Heute zu", an edit in review, the end of the deal's hours); only what we hid, what was deleted and the kill switch end them (`honoured`).
 2. **Activate** (at the venue): the claim screen (owner, 2026-12-01) has the native bar with the place as its title, the 15-minute ring, the deal as on its page with the group's tier in plum, and a card that follows the guest's position by the same rule as the server (`nearVenue`): "Noch nicht da" with the distance and a Route button, "Du bist da" (activate now), or why the last hold failed, in the same place. It asks for the location as it opens; the position it follows stays on the phone (`src/screens/redeem/near-card.tsx`). Then hold "Vor dem Personal aktivieren". The phone sends its position once; the server checks it is within 150 m of the place (after the phone's accuracy, which counts up to 100 m; a big site counts out to its radius plus the 150 m, [DATA_MODEL.md](DATA_MODEL.md#big-sites)) and **never stores it**. Activation is rate-limited apart from claims. It never hangs (`src/screens/redeem/fix.ts`): a fresh position gets 8 s, then the phone sends the one the card already follows or its last known one, as long as the server still takes it (under 90 s old; the server refuses a fix older than 2 min); without any, and without a connection (checked before the call, and after 10 s without an answer), the position card says so ("Nicht aktiviert", with what to do).
 3. **Live screen** (10 min, `SHOW_MS`): the **sign of the night** fills the time ring on top (a colour + an animal word, an HMAC of the place and the night, 06:00 cut), and the ring runs down the 10 minutes, so it never stands still (a screenshot does); then the perk, group size, the tier's condition and the deal's rules, "Ausweis checken" on alcohol deals, and a foot with the time it was activated, the time left and the **live code** (two digits that change every 30 s, checked against the server clock). Afterwards the ring closes into a check over a receipt. Before it, the claim screen runs the same ring down the 15 minutes (owner, 2026-12-01).
 4. **Staff** check at a glance: the sign matches the one in Mein Place → Heute, and if in doubt, the live code and the guest's first two letters on the staff list. A recording from yesterday, a copied page or an old screenshot has the wrong sign or a dead code. Known limit: a guest who activated tonight could pass tonight's sign on; the live code and the list catch that.

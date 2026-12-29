@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { aboutPath, byDay, dayName, mergeMessages, parseAbout } from './model.ts';
+import { aboutPath, byDay, dayName, mergeMessages, parseAbout, URL_RE } from './model.ts';
 
 const TZ = 'Europe/Berlin';
 // 2026-11-29 12:00 in Berlin (UTC+1).
@@ -71,4 +71,11 @@ test('runs: one person in a row, close together; system lines and mail alone', a
   const MIN = 60_000;
   const items = [m(0, 'venue', 'Marie'), m(MIN, 'venue', 'Marie'), m(2 * MIN, 'admin', 'Felix'), m(3 * MIN, 'admin', 'Leon'), m(20 * MIN, 'admin', 'Leon'), m(21 * MIN, 'system'), m(22 * MIN, 'system'), m(23 * MIN, 'venue', 'Marie', 'mail'), m(24 * MIN, 'venue', 'Marie', 'mail')];
   assert.deepEqual(runs(items).map((r) => r.length), [2, 1, 1, 1, 1, 1, 1, 1]);
+});
+
+test('a link ends before the mark that ends the sentence', () => {
+  const links = (text: string) => text.split(URL_RE).filter((_, i) => i % 2 === 1);
+  assert.deepEqual(links('Schau auf www.mitda.de. Oder a@b.de.'), ['www.mitda.de', 'a@b.de']);
+  assert.deepEqual(links('https://mitda.de/a?b=1&c=2, dann (https://mitda.de/x.html)!'), ['https://mitda.de/a?b=1&c=2', 'https://mitda.de/x.html']);
+  assert.equal('Hallo www.mitda.de.'.split(URL_RE).join(''), 'Hallo www.mitda.de.');
 });

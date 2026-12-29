@@ -27,6 +27,8 @@ import { CITY_TZ, localDate, MIN } from './lib/time';
 import { metersBetween } from '../src/utils/near';
 import { fit as fitV, gate as gateV, guess as guessV, twin as twinV } from './schema';
 
+const chunks = <T>(rows: T[], size: number) => Array.from({ length: Math.ceil(rows.length / size) }, (_, n) => rows.slice(n * size, (n + 1) * size));
+
 type Get = ReturnType<typeof cached>;
 type Scope = { sourceId?: Id<'sources'>; placeId?: Id<'places'> };
 type Judged = { key: string; gate: NonNullable<Doc<'finds'>['gate']>; category?: { first: string; second: string; why: string } };
@@ -42,8 +44,10 @@ export const orNone = (e: unknown) => {
 export const rulesNamed = internalQuery({
   args: { task: v.string(), named: v.array(v.string()) },
   handler: async (ctx, { task, named }) => {
-    // shortcut: all rules, as convex/ai.ts reads them; fine for some hundred short rows
-    const rules = (await ctx.db.query('aiRules').take(2000)).filter((r) => r.on && !r.deleted && (r.task === task || r.task === 'categories' || (task === 'gate' && !!skipOf(r.text))));
+    // Only the tasks whose rules it was told: a Place's own lines ('profile') are many and would push newer rules out.
+    const tasks = [...new Set([task, 'categories', ...(task === 'gate' ? ['listing'] : [])])];
+    const rows = await Promise.all(tasks.map((t) => ctx.db.query('aiRules').withIndex('by_task', (q) => q.eq('task', t)).take(2000)));
+    const rules = rows.flat().filter((r) => r.on && !r.deleted && (r.task !== 'listing' || !!skipOf(r.text)));
     return named.map((n) => ruleNamed(n, rules)?._id ?? null);
   },
 });
@@ -62,7 +66,7 @@ async function gate(ctx: ActionCtx, items: GateItem[], scope: Scope, job: Job, a
   await job.meter.may('gate'); // switched off is off, for code's part too
   const byCode = new Map(items.map((i) => [i, obvious(i)]));
   const rest = items.filter((i) => !byCode.get(i));
-  const batches = Array.from({ length: Math.ceil(rest.length / BATCH) }, (_, n) => rest.slice(n * BATCH, (n + 1) * BATCH));
+  const batches = chunks(rest, BATCH);
   const answers = await settle(
     batches.map(async (batch) => {
       const read = (a: unknown) => readGate(a, batch.length);
@@ -93,7 +97,7 @@ export const fresh = internalQuery({
     return { keys: keys.filter((_, i) => !known[i]), place: (await placeName(ctx, (await ctx.db.get(sourceId))?.placeId)) ?? null };
   },
 });
-const placeName = async (ctx: QueryCtx, id: Id<'places'> | undefined) => (id ? (await ctx.db.get(id))?.name : undefined);
+export const placeName = async (ctx: QueryCtx, id: Id<'places'> | undefined) => (id ? (await ctx.db.get(id))?.name : undefined);
 
 /**
  * What one read found and we do not know yet, judged before it is taken in (finder.ts `read`), in one ask. `text`: the
@@ -226,7 +230,7 @@ async function judgeAll(ctx: ActionCtx, { drafts, pairs }: Todo, job: Job) {
     await ctx.runMutation(internal.judge.keep, { gates: judged.map(({ key, gate, category }) => ({ eventId: of.get(key)!.eventId, as: of.get(key)!.as, key: key as Id<'finds'>, gate, category })) });
     done.drafts += judged.length;
   });
-  const batches = bySource(pairs).flatMap((rows) => Array.from({ length: Math.ceil(rows.length / PAIRS) }, (_, n) => rows.slice(n * PAIRS, (n + 1) * PAIRS)));
+  const batches = bySource(pairs).flatMap((rows) => chunks(rows, PAIRS));
   await each(batches, async (rows) => {
     const read = (a: unknown) => readTwins(a, rows.length);
     const said = await ask(ctx, 'duplicates', TWINS_PROMPT, twinsInput(rows.map((r) => r.pair)), TWINS_SCHEMA, { sourceId: rows[0].sourceId, job, ok: (a) => read(a).every(Boolean) }).catch(orNone);
@@ -347,7 +351,7 @@ export async function fitPlaces(ctx: ActionCtx) {
   try {
     const { sources, decided }: FunctionReturnType<typeof internal.judge.placesTodo> = await ctx.runQuery(internal.judge.placesTodo, {});
     for (const { sourceId, places } of sources) {
-      const batches = Array.from({ length: Math.ceil(places.length / BATCH) }, (_, n) => places.slice(n * BATCH, (n + 1) * BATCH));
+      const batches = chunks(places, BATCH);
       const one = async (some: typeof places) => {
         const read = (a: unknown) => readPlaces(a, some.map((p) => p.name));
         const said = await ask(ctx, 'places', PLACES_PROMPT, placesInput(some, decided), PLACES_SCHEMA, { sourceId, ok: (a) => read(a).every(Boolean) }).catch(orNone);

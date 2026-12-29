@@ -88,7 +88,7 @@ export const de = {
   interestsTitle: 'Worauf hast du Bock?',
   interestsAll: 'Einfach alles zeigen',
   // %{email}: the address or the provider this account is signed in with.
-  signOutAs: 'Du bist mit %{email} angemeldet. Pläne, Crew und alles Gemerkte bleiben und sind wieder da, sobald du dich anmeldest.',
+  signOutAs: 'Du bist mit %{email} angemeldet. Pläne, Crew und alles Gemerkte sind wieder da, sobald du dich anmeldest. Dein Zuhause vergisst dieses Handy.',
   // "Konto löschen?": what is gone, as a list.
   gone: {
     body: 'Das geht sofort und nicht zurück. Weg sind:',
@@ -97,6 +97,7 @@ export const de = {
     plans: 'Deine Pläne, Stimmen und Deal-Codes',
     saved: 'Alles Gemerkte und wem du folgst',
     revier: 'Dein Revier: %{summary}',
+    rounds: { one: 'Deine Runde fällt aus. Wer dabei war, bekommt Bescheid.', other: 'Deine %{count} Runden fallen aus. Wer dabei war, bekommt Bescheid.' },
   },
 
   feedback: {
@@ -115,7 +116,7 @@ export const de = {
     name: 'Gespeichert. So sehen dich jetzt deine Leute.',
     interests: 'Gespeichert. Entdecken zeigt dir jetzt mehr davon.',
     signedOut: 'Abgemeldet. Anmelden geht jederzeit wieder.',
-    deleted: 'Konto gelöscht. Alter und Zuhause bleiben auf diesem Handy.',
+    deleted: 'Konto gelöscht. Alter und Zuhause sind auch von diesem Handy weg.',
     back: 'Da bist du wieder, %{name}.',
     backPlain: 'Da bist du wieder.',
   },
@@ -195,7 +196,7 @@ export const en: typeof de = {
   nameBody: 'This is how your crew and everyone you vote with see you.',
   interestsTitle: 'What are you up for?',
   interestsAll: 'Just show everything',
-  signOutAs: 'You are signed in with %{email}. Plans, crew and saved things stay and are back as soon as you sign in.',
+  signOutAs: 'You are signed in with %{email}. Plans, crew and saved things are back as soon as you sign in. This phone forgets your home.',
   gone: {
     body: 'This happens right away and can’t be undone. Gone are:',
     crew: 'Your crew: %{names}',
@@ -203,6 +204,7 @@ export const en: typeof de = {
     plans: 'Your plans, votes and deal codes',
     saved: 'Everything saved and who you follow',
     revier: 'Your turf: %{summary}',
+    rounds: { one: 'Your round is off. Whoever was in it is told.', other: 'Your %{count} rounds are off. Whoever was in them is told.' },
   },
 
   feedback: {
@@ -220,7 +222,7 @@ export const en: typeof de = {
     name: 'Saved. That’s how your people see you now.',
     interests: 'Saved. Discover shows you more of it now.',
     signedOut: 'Signed out. Sign in again any time.',
-    deleted: 'Account deleted. Age and home stay on this phone.',
+    deleted: 'Account deleted. Age and home are gone from this phone too.',
     back: 'There you are again, %{name}.',
     backPlain: 'There you are again.',
   },

@@ -24,7 +24,7 @@ import { prizeText, sentence, type Outcome } from '@/utils/giveaway';
 
 export type Entry = NonNullable<EventEntry['mine']>;
 /** The facts of a giveaway that everyone may read (`giveawayOut`, convex/giveaways.ts). */
-export type Facts = Omit<EventEntry, 'mine'>;
+type Facts = Omit<EventEntry, 'mine'>;
 
 export const entryPath = (token: string) => `/giveaway/${token}`;
 /** `one` or `many`: is somebody alone or a group spoken to? */

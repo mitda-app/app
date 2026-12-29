@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { connect, launchChrome } from './lib/chrome.mjs';
+import { alive, dropProfile, HYDRATED, launchChrome, openPage, shoot } from './lib/chrome.mjs';
 
 const [session, cmd, ...rest] = process.argv.slice(2);
 const arg = rest.join(' ');
@@ -32,23 +32,13 @@ const stateFile = join(dir, 'state.json');
 const shots = join(tmpdir(), 'mitda-ux-shots', session.replace(/\W/g, '_'));
 const [W, H] = [390, 844];
 
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 let state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : null;
 if (state && !alive(state.pid)) state = null;
 
 if (cmd === 'close') {
   if (state) process.kill(state.pid);
   await sleep(500);
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-  } catch {} // Chrome may hold its profile a moment longer (EBUSY): a leftover temp folder is harmless
+  dropProfile(dir);
   console.log(`closed ${session}`);
   process.exit(0);
 }
@@ -63,9 +53,7 @@ if (!state) {
   state = { pid: proc.pid, port, shots: 0 };
 }
 
-const tabs = await (await fetch(`http://127.0.0.1:${state.port}/json`)).json();
-const tab = tabs.find((t) => t.type === 'page') ?? (await (await fetch(`http://127.0.0.1:${state.port}/json/new?about:blank`, { method: 'PUT' })).json());
-const { ws, send } = await connect(tab.webSocketDebuggerUrl);
+const { ws, send } = await openPage(state.port);
 const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
 
 // Emulation lasts only while a DevTools client is attached, so every call sets the phone up again.
@@ -101,19 +89,16 @@ const THINGS = `(() => {
 })()`;
 
 async function settle(ms = 1200) {
-  // The first load stands unhydrated for a moment: wait for React before anything else.
-  const hydrated = `[...document.querySelectorAll('body *')].slice(0, 400).some((e) => Object.keys(e).some((k) => k.startsWith('__reactFiber')))`;
-  for (let i = 0; i < 30 && !(await evaluate(hydrated)); i++) await sleep(500);
+  for (let i = 0; i < 30 && !(await evaluate(HYDRATED)); i++) await sleep(500);
   await sleep(ms);
 }
 
 async function look() {
   const things = await evaluate(THINGS);
   const text = await evaluate(`document.body.innerText.replace(/\\n{2,}/g, '\\n').slice(0, 2500)`);
-  const { data } = await send('Page.captureScreenshot', { format: 'png' });
   mkdirSync(shots, { recursive: true });
   const shot = join(shots, `shot-${++state.shots}.png`);
-  writeFileSync(shot, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+  await shoot(send, shot);
   state.things = things;
   console.log(`url: ${await evaluate('location.pathname + location.search')}`);
   console.log(`screenshot: ${shot}`);

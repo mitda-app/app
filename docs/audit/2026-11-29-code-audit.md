@@ -10,7 +10,7 @@
 >   - `approveAllFrom` still sends one notice per item: a summary needs a notice kind older builds can't show.
 >   - The cafe in `placeStopType` is an evening-stop rule, not an age rule.
 >   - The i18n locales still load eagerly: Metro can't split bundles.
-> - **After the next backend deploy, run once:** `npx convex run reports:backfillOrganizer`.
+> - `reports:backfillOrganizer` was a one-off for reports from before this audit; it is gone since 2026-12-29.
 
 Scope: all of `convex/`, `src/`, `modules/` (TS side) and `scripts/`, about 57k lines, audited as they are on disk (including uncommitted work). Read-only. Six parallel reviewers each took one area, and one of them looked only for same-purpose code across the whole repo. The tools listed below ran first. Each finding has a `file:line`, and the four worst were re-checked by hand. Nothing was measured on a device, so the performance impact comes from reading the code and the caps in it (`take(n)`).
 

@@ -2,7 +2,7 @@
 // Pure, so node:test loads it.
 import { PLACE_CATEGORIES, type CategoryKey } from './categories.ts';
 import type { Range } from './hours.ts';
-import { CITY_TZ, fromWallClock, HOUR, wallClock } from './time.ts';
+import { CITY_TZ, fromWallClock, hhmm, HOUR, wallClock } from './time.ts';
 
 /** Google's place id ('0x…:0x…', the find's key) as a link that opens that place. */
 export const mapsPlaceUrl = (key: string) => `https://www.google.com/maps/place/data=!4m2!3m1!1s${encodeURIComponent(key)}`;
@@ -185,7 +185,6 @@ export const holidayWeek = (rows: string[]) =>
   });
 
 const OSM_DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /**
  * A week in OpenStreetMap's syntax ("Mo-Th off; Fr,Sa 23:00-05:00; Su off"): how a found place's hours stand on its
@@ -193,7 +192,7 @@ const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${Stri
  * `unset` days (a holiday's note stands in for them) read "unknown": OSM's word, and `parseOpeningHours` takes none of it.
  */
 export function osmHoursOf(week: Range[][], unset: number[] = []) {
-  const hours = (ranges: Range[]) => (ranges.length === 0 ? 'off' : ranges.map((r) => `${hm(r.from)}-${r.to === 0 ? '24:00' : hm(r.to)}`).join(','));
+  const hours = (ranges: Range[]) => (ranges.length === 0 ? 'off' : ranges.map((r) => `${hhmm(r.from)}-${r.to === 0 ? '24:00' : hhmm(r.to)}`).join(','));
   const text = (ranges: Range[], day: number) => (unset.includes(day) ? 'unknown' : hours(ranges));
   const rules: { from: number; to: number; text: string }[] = [];
   week.forEach((ranges, day) => {

@@ -376,7 +376,7 @@ async function clearUser(ctx: MutationCtx, userId: Id<'users'>, threads: Id<'thr
   }
   if (await leaveGiveaways(ctx, userId, BATCH)) more = true;
   // Social (docs/tech/SOCIAL.md): rounds, crew, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
-  await removeUserRounds(ctx, userId);
+  await removeUserRounds(ctx, userId, 'round.off');
   await removeUserCrew(ctx, userId);
   await removeUserFollows(ctx, userId);
   await removeUserLists(ctx, userId);
@@ -393,8 +393,8 @@ async function clearUser(ctx: MutationCtx, userId: Id<'users'>, threads: Id<'thr
  * What one transaction can't hold is finished by `sweep`.
  */
 export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
-  // A venue must not end up with members but no owner; ownership is handed over first. All of them are checked before
-  // anything is deleted.
+  // A venue must not end up with members but no owner; ownership is handed over first. The throw
+  // rolls back the seats this loop already deleted.
   for await (const mine of ctx.db.query('memberships').withIndex('by_user', (q) => q.eq('userId', userId))) {
     const team = await ctx.db
       .query('memberships')

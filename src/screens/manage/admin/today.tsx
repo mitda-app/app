@@ -12,7 +12,7 @@ import { CITY_TZ, DAY, HOUR, localDate, MIN } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { cardSurface } from '@/components/card';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Media } from '@/components/media';
 import { Appear, Swap } from '@/components/motion';
@@ -20,6 +20,7 @@ import { Rail } from '@/components/rail';
 import { RollingNumber } from '@/components/rolling-number';
 import { BlobPicture } from '@/components/story-card';
 import { OnSoft, ThemedText } from '@/components/themed-text';
+import { Thumb } from '@/components/thumb';
 import { Touchable } from '@/components/touchable';
 import { brandSurface, categoryColors, colors, control, iconSize, lightColors, manageLayout, radius, railCard, space, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
@@ -34,7 +35,7 @@ import { dollars } from './ai/kit';
 import { useInbox, type Entry } from './inbox/decide';
 import { isFound, waited } from './inbox/logic';
 import { EntryThumb } from './inbox/row';
-import { AdminScreen, dots, Thumb, ThumbIcon, useWide } from './panes';
+import { AdminScreen, dots, useDesk } from './panes';
 import { useSignals, type Problem } from './signals';
 
 const h = (key: string, options?: Record<string, unknown>) => t(`manage.today.${key}`, options);
@@ -119,7 +120,7 @@ function sinceOf(at: number | null, now: number) {
 /** One surface, a part per lane: its pictures, how many, and since when the oldest waits (yellow from a day on). */
 function Waiting({ lanes, now }: { lanes: Lane[]; now: number }) {
   const router = useRouter();
-  const wide = useWide();
+  const wide = useDesk();
   return (
     <View style={[cardSurface, { flexDirection: 'row', flexWrap: 'wrap' }]}>
       {lanes.map((lane) => {

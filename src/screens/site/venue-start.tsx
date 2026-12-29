@@ -223,7 +223,16 @@ function Row({ onPress, ...line }: { title: string; sub: string; image?: string 
   );
 }
 
-export const GAP_ICONS = { hours: 'time', picture: 'image', description: 'edit' } as const;
+const GAP_ICONS = { hours: 'time', picture: 'image', description: 'edit' } as const;
+
+/** What guests miss on a listing, a row each. */
+export const Gaps = ({ gaps }: { gaps: readonly (keyof typeof GAP_ICONS)[] }) =>
+  gaps.map((g) => (
+    <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <Icon name={GAP_ICONS[g]} size="body" color={onPoster.secondaryLabel} />
+      <ThemedText style={[brandBody, { color: onPoster.label }]}>{k(`gaps.${g}`)}</ThemedText>
+    </View>
+  ));
 
 /** The listing as guests see it, and what they miss on it: the reason to take it over, shown instead of claimed. */
 function Entry({ place }: { place: Listing }) {
@@ -237,12 +246,7 @@ function Entry({ place }: { place: Listing }) {
           <ThemedText variant="subhead" style={[brandBodyBold, { color: onPoster.label }]}>
             {k('gapsTitle')}
           </ThemedText>
-          {place.gaps.map((g) => (
-            <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Icon name={GAP_ICONS[g]} size="body" color={onPoster.secondaryLabel} />
-              <ThemedText style={[brandBody, { color: onPoster.label }]}>{k(`gaps.${g}`)}</ThemedText>
-            </View>
-          ))}
+          <Gaps gaps={place.gaps} />
           <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }]}>
             {k('gapsFix')}
           </ThemedText>

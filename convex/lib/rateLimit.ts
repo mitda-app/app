@@ -18,8 +18,9 @@ export async function tryHit(ctx: MutationCtx, key: string, limit: number, windo
     .unique();
   const next = step(row, Date.now(), limit, windowMs);
   if (!next) return false;
-  if (row) await ctx.db.patch(row._id, next);
-  else await ctx.db.insert('rateLimits', { key, ...next });
+  const kept = { ...next, until: next.windowStart + windowMs };
+  if (row) await ctx.db.patch(row._id, kept);
+  else await ctx.db.insert('rateLimits', { key, ...kept });
   return true;
 }
 

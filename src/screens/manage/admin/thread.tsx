@@ -8,6 +8,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { Appear } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
@@ -22,7 +23,7 @@ import { VenueFilter } from './panes';
 import { useOpenThing } from './thing';
 
 /** Which conversation: a venue's, a requester's (not a venue yet), or one by id. Exactly one. */
-export type ThreadTarget = { organizerId: string } | { requestId: string } | { threadId: string };
+type ThreadTarget = { organizerId: string } | { requestId: string } | { threadId: string };
 /** The item a new message is about (an inbox card's): attached to what the admin writes. */
 export type ThreadAbout = { kind: 'event' | 'deal' | 'series' | 'place' | 'request'; id: string; title: string };
 
@@ -204,30 +205,34 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
 
 /**
  * The end of a conversation, to read in a tile or on a venue's page: its last few messages and the way to the whole of
- * it, where it is answered. Reads nothing.
+ * it, where it is answered. Reads nothing. `bare`: the messages alone, nothing while there are none.
  */
-export function ThreadPeek({ target, wait }: { target: ThreadTarget; wait?: boolean }) {
+export function ThreadPeek({ target, bare }: { target: ThreadTarget; bare?: boolean }) {
   const router = useRouter();
   const open = useOpenThing();
   const pages = useThreadPages<AdminPage>(api.threads.adminGet, target);
   const now = useNow();
   const data = pages.first;
-  if (!data) return wait ? <Skeleton height={space.xxxl * 2} /> : null;
+  if (!data || (bare && pages.messages.length === 0)) return null;
+  const end = (
+    <ThreadView
+      messages={pages.messages.slice(-COMPACT)}
+      viewer="admin"
+      name={data.name}
+      org={data.organizerId as string | undefined}
+      now={now}
+      seen={bare ? undefined : data.thread?.seen}
+      empty={
+        <ThemedText tone="secondaryLabel" style={{ textAlign: 'center' }}>
+          {data.name ? t('manage.threads.adminEmpty', { name: data.name }) : t('manage.threads.adminEmptyNoName')}
+        </ThemedText>
+      }
+    />
+  );
+  if (bare) return <Appear>{end}</Appear>;
   return (
     <View style={{ gap: space.md }}>
-      <ThreadView
-        messages={pages.messages.slice(-COMPACT)}
-        viewer="admin"
-        name={data.name}
-        org={data.organizerId as string | undefined}
-        now={now}
-        seen={data.thread?.seen}
-        empty={
-          <ThemedText tone="secondaryLabel" style={{ textAlign: 'center' }}>
-            {data.name ? t('manage.threads.adminEmpty', { name: data.name }) : t('manage.threads.adminEmptyNoName')}
-          </ThemedText>
-        }
-      />
+      {end}
       <Button variant="tonal" icon="replies" label={t('manage.threads.open')} onPress={() => (data.thread ? open({ kind: 'thread', id: data.thread._id, title: data.name }) : router.push(threadHref(target)))} style={{ alignSelf: 'flex-start' }} />
     </View>
   );

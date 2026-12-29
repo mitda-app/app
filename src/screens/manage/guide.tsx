@@ -86,7 +86,7 @@ export function ManageGuide({ org }: { org: string }) {
         />
         {edits && !placeless ? (
           <Actions>
-            {go('deal/new',t('manage.guide.deals.action'))}
+            {go('deal/new', t('manage.guide.deals.action'))}
             {go('deal/new?preset=tonight', t('manage.guide.deals.actionTonight'))}
           </Actions>
         ) : null}

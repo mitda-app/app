@@ -12,6 +12,7 @@ import { Sheet, useGoBack } from '@/components/sheet';
 import { useToast } from '@/components/toast';
 import { space, type icons } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
+import { binBody } from '@/screens/manage/bin';
 import { useRun } from '@/hooks/use-run';
 import { useStaff } from '@/hooks/use-staff';
 import { t } from '@/i18n';
@@ -83,6 +84,7 @@ export function HereSheet() {
   const setDealStatus = useMutation(api.manage.setDealStatus);
 
   if (!target) return null;
+  const undoFailed = () => toast.show(t('common.error'));
   const back = () => setStep({ kind: 'main' });
   /** Leaves the sheet for another page: the sheet goes first, so back from there leads to the page it was opened on. */
   const go = (href: string) => () => {
@@ -102,19 +104,19 @@ export function HereSheet() {
   };
 
   /** "Löschen" of any kind: into the bin, with the undo in its toast. */
-  const binAsk = (kind: 'event' | 'place' | 'deal' | 'series', id: string, title: string, gone: boolean): Ask => ({
+  const binAsk = (kind: 'event' | 'place' | 'deal' | 'series', id: string, title: string, gone: boolean, tells?: 'event' | 'series'): Ask => ({
     title: t('bin.ask', { title }),
-    body: kind === 'place' ? t('bin.place.body') : t('bin.body'),
+    body: kind === 'place' ? t('bin.place.body') : tells ? binBody(tells) : t('bin.body'),
     action: t('bin.delete'),
     destructive: true,
     go: () => put({ kind, id }),
     done: t('bin.done'),
     gone,
-    undo: (r) => () => void restore({ binId: (r as { binId: string }).binId }).then(() => toast.show(t('bin.restored'))),
+    undo: (r) => () => void restore({ binId: (r as { binId: string }).binId }).then(() => toast.show(t('bin.restored'))).catch(undoFailed),
   });
-  const hideAsk = (kind: 'event' | 'place' | 'deal' | 'series', id: string, title: string, gone: boolean): Ask => ({
+  const hideAsk = (kind: 'event' | 'place' | 'deal' | 'series', id: string, title: string, gone: boolean, tells?: 'event' | 'series'): Ask => ({
     title: h('hideAsk', { title }),
-    body: h('hideBody'),
+    body: [h('hideBody'), tells && t(`bin.tells.${tells}`)].filter(Boolean).join(' '),
     action: h('hide'),
     destructive: true,
     go: () => hide({ kind, id }),
@@ -143,8 +145,8 @@ export function HereSheet() {
           ),
         );
       if (org && it.status === 'cancelled') rows.push(row('uncancel', 'undo', h('uncancel'), () => void run(() => setEventStatus({ organizerId: org, eventId: it.id, status: 'published' }), h('uncancelled')).then((ok) => ok && close())));
-      if (it.admin) rows.push(row('hide', 'eyeOff', h('hide'), ask(hideAsk('event', it.id, it.title, true))));
-      rows.push(row('delete', 'trash', t('bin.delete'), ask(binAsk('event', it.id, it.title, true))));
+      if (it.admin) rows.push(row('hide', 'eyeOff', h('hide'), ask(hideAsk('event', it.id, it.title, true, live ? 'event' : undefined))));
+      rows.push(row('delete', 'trash', t('bin.delete'), ask(binAsk('event', it.id, it.title, true, live ? 'event' : undefined))));
     } else {
       if (org) rows.push(row('edit', 'edit', h('edit'), go(`/manage/${org}/place/${it.id}`)));
       if (org)
@@ -162,7 +164,7 @@ export function HereSheet() {
                   destructive: false,
                   go: () => setToday({ organizerId: org, placeId: it.id, ranges: [] }),
                   done: h('closedDone'),
-                  undo: (r) => () => void setToday({ organizerId: org, placeId: it.id, ranges: (r as { before: { from: number; to: number }[] | null }).before }),
+                  undo: (r) => () => void setToday({ organizerId: org, placeId: it.id, ranges: (r as { before: { from: number; to: number }[] | null }).before }).catch(undoFailed),
                 }),
                 h('closedHint'),
               ),
@@ -178,8 +180,8 @@ export function HereSheet() {
   function seriesRows(it: Item): ReactNode[] {
     return [
       it.organizerId ? row('edit', 'repeat', h('edit'), go(`/manage/${it.organizerId}/series/${it.id}`)) : null,
-      it.admin ? row('hide', 'eyeOff', h('hide'), ask(hideAsk('series', it.id, it.title, true))) : null,
-      row('delete', 'trash', t('bin.delete'), ask(binAsk('series', it.id, it.title, true))),
+      it.admin ? row('hide', 'eyeOff', h('hide'), ask(hideAsk('series', it.id, it.title, true, 'series'))) : null,
+      row('delete', 'trash', t('bin.delete'), ask(binAsk('series', it.id, it.title, true, 'series'))),
     ].filter(Boolean);
   }
 
@@ -199,7 +201,7 @@ export function HereSheet() {
               destructive: false,
               go: () => setDealStatus({ organizerId: org, dealId: it.id, status: 'paused' }),
               done: h('paused'),
-              undo: () => () => void setDealStatus({ organizerId: org, dealId: it.id, status: 'active' }),
+              undo: () => () => void setDealStatus({ organizerId: org, dealId: it.id, status: 'active' }).catch(undoFailed),
             }),
           )
         : null,

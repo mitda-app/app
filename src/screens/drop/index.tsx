@@ -1,11 +1,10 @@
 import { useQuery } from 'convex/react';
 import { Stack, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { HOUR } from '@convex/lib/time';
+import { HOUR, MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { Icon } from '@/components/icon';
@@ -24,7 +23,9 @@ import { control, noBarTitle, radius, space, usePoster } from '@/constants/theme
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useDropOptIn } from '@/hooks/use-drop-opt-in';
+import { useKept } from '@/hooks/use-kept';
 import { useMe } from '@/hooks/use-me';
+import { useNow } from '@/hooks/use-now';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
@@ -36,12 +37,13 @@ import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-ca
 
 /**
  * This week's Wochenend-Drop: undefined while loading, null when there is none (an empty one counts as none).
- * The clock is rounded to the hour, so the feed teaser and /drop share one subscription.
+ * The clock is rounded to the hour, so the feed teaser and /drop share one subscription, and it moves on: the feed is
+ * never unmounted. The last answer stays until the next hour's is there.
  */
 export function useDrop() {
-  const [now] = useState(() => queryClock(Date.now(), HOUR));
+  const now = queryClock(useNow(5 * MIN), HOUR);
   const { slug } = useCity();
-  const drop = useQuery(api.drop.current, { citySlug: slug, now, lang: i18n.locale });
+  const drop = useKept(useQuery(api.drop.current, { citySlug: slug, now, lang: i18n.locale }), slug);
   return drop && drop.items.length === 0 ? null : drop;
 }
 

@@ -3,7 +3,7 @@
 import { useQuery } from 'convex/react';
 import { Slot, Stack, useRouter, type Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { createContext, useContext, type ReactElement } from 'react';
+import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -146,7 +146,7 @@ function useLeave(org: string) {
  * The bar of a tab root: the way out, the blue "+" with everything a venue can make (not for staff, who only redeem),
  * and the ··· with the other venues, the list of all and the admin area when there is somewhere to switch to.
  */
-export function VenueMenu({ org, beside, bell }: { org: string; beside?: ReactElement; /** "Heute": the venue's notices as a bar button. */ bell?: boolean }) {
+export function VenueMenu({ org, bell }: { org: string; /** "Heute": the venue's notices as a bar button. */ bell?: boolean }) {
   const router = useRouter();
   const { mine, several, tabs } = useVenue(org);
   const unread = useQuery(api.notify.unreadCount, bell && tabs ? {} : 'skip') ?? 0;
@@ -173,7 +173,7 @@ export function VenueMenu({ org, beside, bell }: { org: string; beside?: ReactEl
       : [];
   return (
     <>
-      <BarLeading icon="close" {...leave} beside={beside} />
+      <BarLeading icon="close" {...leave} />
       {add || switchTo.length || notices ? <PageMenu items={switchTo} add={add} bell={notices} /> : null}
     </>
   );

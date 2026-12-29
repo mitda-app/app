@@ -30,7 +30,7 @@ export const STORY_CSS = `
 .st h1{font-size:var(--h1);line-height:1.12}
 .st h2{font-size:var(--h2);line-height:1.14;text-wrap:balance}
 .st .p{font-size:var(--p);line-height:1.45;color:var(--mut);text-wrap:balance}
-.st .hero{position:relative;height:100svh;min-height:660px;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(84px,11.5svh,116px) 16px 0;gap:18px}
+.st .hero{position:relative;min-height:660px;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 16px;gap:18px}
 .st .hero>:not(nav){position:relative;z-index:2}
 .st .w{display:inline-block;white-space:pre}
 .st .hero.go .w{animation:st-rise .8s var(--out) both;animation-delay:calc(var(--i)*70ms)}
@@ -41,8 +41,8 @@ export const STORY_CSS = `
 .st .seg{display:flex;gap:6px;padding:6px;margin-top:14px;border-radius:99px;background:color-mix(in srgb,var(--ink) 22%,transparent);pointer-events:auto}
 .st .seg button{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:none;font-size:17px;font-family:var(--bold);cursor:pointer;color:var(--white);transition:background .3s,color .3s}
 .st .seg button[aria-pressed=true]{background:var(--white);color:var(--k)}
-.st .scene{position:absolute!important;left:0;right:0;bottom:0;height:270px;z-index:1!important;pointer-events:none}
-.st .bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:118px;background:var(--k);transition:background .4s;display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 14px 0 color-mix(in srgb,var(--white) 16%,transparent)}
+.st .scene{position:absolute!important;left:0;right:0;bottom:0;z-index:1!important;pointer-events:none}
+.st .bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:118px;background:var(--k);display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 14px 0 color-mix(in srgb,var(--white) 16%,transparent)}
 .st .seats{position:absolute;left:0;right:0;margin:0 auto;bottom:104px;width:min(940px,100%);display:flex;justify-content:space-around}
 .st .seat{position:relative;width:23%;height:150px}
 .st .seat img{position:absolute;z-index:1;bottom:0;left:6%;width:136px;height:130px;object-fit:contain;object-position:bottom}
@@ -52,7 +52,6 @@ export const STORY_CSS = `
 .st .ob svg{display:block;width:100%;height:100%;overflow:visible}
 @keyframes st-drop{from{opacity:0;transform:translateY(-120px) rotate(-14deg)}}
 .st .sheet{position:relative;isolation:isolate;margin-top:-56px;clip-path:inset(0 round calc(var(--e,1)*56px) calc(var(--e,1)*56px) 0 0)}
-.st .hero{padding-bottom:0}
 .st .hero{isolation:isolate;height:calc(100svh + 56px)!important}
 .st .hero>.scene,
 .st .hero>.hall{bottom:56px!important}
@@ -119,7 +118,7 @@ export const STORY_CSS = `
 .st .col h3{font:400 24px/1.2 var(--disp);letter-spacing:-.03em}
 .st .col .shot{position:relative;flex:1;margin:18px -28px;overflow:hidden}
 .st .col .a{font-size:20px;line-height:1.35;font-family:var(--bold);text-wrap:balance}
-.st .col.us{background:var(--ks);transition:.7s var(--out),background .4s}
+.st .col.us{background:var(--ks)}
 .st .col.us h3{font-size:34px}
 .st .col.us .a{font-size:25px;line-height:1.3}
 .st .col.us .shot{margin-bottom:22px}
@@ -129,8 +128,6 @@ export const STORY_CSS = `
 .st .board::after{content:"";position:absolute;top:100%;width:10px;height:200px;background:var(--g4);margin-top:7px}
 .st .tel{position:absolute;left:50%;top:14px;translate:-50% 0;width:170px;height:320px;border-radius:30px;border:7px solid var(--g4);overflow:hidden;background:var(--white)}
 .st .tel .run{display:grid;gap:10px;padding:10px;transform:translateY(calc(var(--s)*-760px))}
-.st .tel .ad{font-size:11px;padding:10px;border-radius:14px}
-.st .tel .ad i{height:70px}
 .st .solo img{position:absolute;left:50%;bottom:0;width:178px;height:170px;object-fit:contain;margin-left:-138px;transform:translateY(calc((1 - var(--in,0))*60px));transition:transform .8s var(--spring)}
 .st .solo .ob{position:absolute;left:50%;bottom:0;width:96px;height:132px;margin-left:44px}
 .st .tagc{position:absolute;padding:10px 16px;border-radius:99px;background:var(--white);font-size:16px;font-family:var(--bold);opacity:0;transform:scale(.4)}
@@ -153,11 +150,11 @@ export const STORY_CSS = `
 .st .dev{position:absolute;left:85px;top:0;width:290px;height:600px;border-radius:48px;background:var(--ink);padding:9px;box-shadow:0 0 0 1px color-mix(in srgb,var(--white) 18%,transparent)}
 .st .scr{position:relative;height:100%;border-radius:39px;overflow:hidden;background:var(--paper);font-size:15px;line-height:1.35;color:var(--ink)}
 .st .card{margin:0 10px 14px;border-radius:24px;overflow:hidden;background:var(--g1);transform:translateY(calc((.5 - var(--l,0))*40px))}
-.st .card .ph{height:150px;background:var(--ks);display:flex;justify-content:center;align-items:flex-end;gap:10px;padding-bottom:12px;transition:background .4s}
+.st .card .ph{height:150px;background:var(--ks);display:flex;justify-content:center;align-items:flex-end;gap:10px;padding-bottom:12px}
 .st .card .ob{width:56px;height:88px}
 .st .card .ti{padding:12px 14px}
 .st .card .ti b{display:block;font-size:17px}
-.st .hem{display:flex;align-items:center;gap:9px;padding:12px 12px;line-height:1.25;background:var(--k);color:var(--white);font-family:var(--bold);transition:background .4s}
+.st .hem{display:flex;align-items:center;gap:9px;padding:12px 12px;line-height:1.25;background:var(--k);color:var(--white);font-family:var(--bold)}
 .st .hem .U{font-size:19px}
 .st .hem small{display:block;font-size:12.5px}
 .st .hem .lg{margin-left:auto}
@@ -241,8 +238,7 @@ export const STORY_CSS = `
 .st .end .p{color:inherit}
 .st .end .fine{font-size:16px;opacity:.85}
 @media (max-width:800px){
-.st .hero{gap:15px;padding-top:86px}
-.st .scene{height:210px}
+.st .hero{gap:15px}
 .st .seat{height:100px}
 .st .seat img{width:70px;height:67px;left:0}
 .st .seat .ob{left:49px;width:40px;height:55px}
@@ -272,7 +268,6 @@ export const STORY_CSS = `
 .st .hero.canvas,.st .sheet.canvas{background:var(--st-canvas);color:var(--st-label);--mut:var(--st-quiet)}
 .st .act{width:min(520px,100%);text-align:left}
 .st .col{color:var(--ink);--mut:color-mix(in srgb,var(--ink) 72%,transparent)}
-.st .scene:not(.x){z-index:1}
 .st .end .act{z-index:3}
 .st .lines{white-space:pre-line}
 .st [aria-hidden=true]{user-select:none;-webkit-user-select:none}
@@ -286,7 +281,7 @@ export const STORY_CSS = `
 .st .three>span{position:absolute;inset:0;opacity:0;transform:translateY(10px) scale(.82);transform-origin:50% 100%;transition:opacity .22s,transform .35s var(--out);transition-delay:calc(var(--i,0)*35ms)}
 .st .three>.now{opacity:1;transform:none;transition:opacity .3s,transform .6s var(--out);transition-delay:calc(.14s + var(--i,0)*45ms)}
 .st .hero.go .seat .ob{animation:st-drop .7s var(--out) both;animation-delay:calc(1.1s + var(--i)*90ms)}
-.st .bar,.st .hem,.st .card .ph,.st .brand,.st .col.us{transition:background .55s}
+.st .bar,.st .hem,.st .card .ph{transition:background .55s}
 .st .col.us{transition:opacity .7s var(--out),transform .7s var(--out),background .55s}
 .st .card .shop{object-fit:contain}
 .st .tables{position:absolute;inset:0;z-index:1;transition:opacity .5s}

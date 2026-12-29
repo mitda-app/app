@@ -3,7 +3,7 @@ import { View, type ViewProps } from 'react-native';
 import { colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-export type ThemedViewProps = ViewProps & {
+type ThemedViewProps = ViewProps & {
   surface?: 'background' | 'groupedBackground' | 'surface' | 'surfaceRaised' | 'fill';
 };
 

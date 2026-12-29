@@ -4,7 +4,7 @@
     "src/app/**/*.{ts,tsx}",
     "src/**/*.{ios,android,web}.{ts,tsx}",
     "src/**/*-activity.tsx",
-    "convex/**/*.{ts,tsx}",
+    "convex/*.{ts,tsx}",
     "scripts/**/*.mjs",
     "**/*.test.{ts,mjs}"
   ],

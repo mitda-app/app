@@ -1,5 +1,5 @@
 // How a venue starts on /for-places (docs/tech/SITE.md "The lead flow"): not with a form but with its own name. The
-// field takes the name and goes to /for-places/start, which finds the listing. Also the pill the flow's own fields use.
+// field takes the name and goes to /for-places/start, which finds the listing. Also the pill of the flow's own fields and of the waitlist.
 import { router } from 'expo-router';
 import { TextInput, View, type TextInputProps } from 'react-native';
 
@@ -13,9 +13,9 @@ import { haptic } from '@/utils/haptics';
 import { Css, m } from './motion';
 
 /** `card`: a soft field on the form's white card (ask.tsx). `paper`: white, on the partner pages' fixed light grounds and their ink. `ink`: on the venue page's ink hero, which is ink at every hour: a light field, the one bright thing to type in. `poster`: on a poster band, by the clock (theme `onPoster`). */
-export type PillTone = 'ink' | 'poster' | 'paper' | 'card';
+type PillTone = 'ink' | 'poster' | 'paper' | 'card';
 const night = sitePoster.night;
-export const pillColors = (tone: PillTone) => (tone === 'card' ? { ...onSoft, card: siteStory.greys[0] } : tone === 'paper' ? { ...onSoft, card: brandSurface.cardSelected } : tone === 'ink' ? { label: sitePoster.day.fg, secondaryLabel: sitePoster.day.muted, card: night.fg } : onPoster);
+const pillColors = (tone: PillTone) => (tone === 'card' ? { ...onSoft, card: siteStory.greys[0] } : tone === 'paper' ? { ...onSoft, card: brandSurface.cardSelected } : tone === 'ink' ? { label: sitePoster.day.fg, secondaryLabel: sitePoster.day.muted, card: night.fg } : onPoster);
 
 // The pill keeps the focus ring (the field inside has none of its own); below `site.stack` px field and button stack.
 const CSS = `
@@ -30,7 +30,7 @@ const CSS = `
 export const pillWidth = site.wide * 1.6;
 
 /**
- * The lead flow's one field shape (the waitlist's pill): with `cta` its button sits inside it, without one it is a
+ * The site's one field shape (the lead flow, the waitlist): with `cta` its button sits inside it, without one it is a
  * plain field of the same height. `label` is what a screen reader hears. `icon`: in front of the text (the help centre's search).
  */
 export function Pill({ tone, label, icon, cta, busy, onSubmit, ...input }: TextInputProps & { tone: PillTone; label: string; icon?: 'search'; cta?: string; busy?: boolean; onSubmit?: () => void }) {

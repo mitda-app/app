@@ -62,8 +62,8 @@ export function RankSection({
   );
 }
 
-/** Admins only: the social-proof label, automatic or forced (docs/tech/HYPE.md). Shared by the event and the place form. */
-export function HypeSection({ computed, value, onChange }: { computed: Hype | null; value: HypeOverride | 'auto'; onChange: (v: HypeOverride | 'auto') => void }) {
+/** Admins only: the social-proof label, automatic or forced (docs/tech/HYPE.md). */
+function HypeSection({ computed, value, onChange }: { computed: Hype | null; value: HypeOverride | 'auto'; onChange: (v: HypeOverride | 'auto') => void }) {
   return (
     <Section title={t('manage.admin.hype.title')} footer={t('manage.admin.hype.hint', { now: t(`manage.admin.hype.${computed ?? 'none'}`) })}>
       <View style={{ padding: space.lg, alignItems: 'flex-start' }}>

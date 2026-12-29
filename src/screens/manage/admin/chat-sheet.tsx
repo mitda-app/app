@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { fill as fillReply } from '@convex/lib/reply';
+import { CHOICES_MAX, fill as fillReply } from '@convex/lib/reply';
 import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
@@ -16,8 +16,6 @@ import { colors, space, touchTarget, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
-/** Tap answers a venue gets under our message (convex/threads.ts CHOICES_MAX). */
-export const CHOICES_MAX = 4;
 const PRESETS = 5; // manage.threads.choices.presets
 const REPLIES_SHOWN = 6;
 // A preview is two lines or so of a phone's sheet.

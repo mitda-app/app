@@ -5,7 +5,7 @@ import { connect } from 'node:http2';
 
 import { internalAction } from './_generated/server';
 import { apnsHost, apnsMissing, apnsSend } from './apns';
-import { googleToken } from './attestNode';
+import { serviceToken } from './attestNode';
 import { env } from './lib/env';
 import { fcmGone, type NativeRequest } from './lib/pushWire';
 
@@ -58,7 +58,7 @@ async function sendFcm(requests: NativeRequest[], dead: string[]) {
   if (!env.FCM_SERVICE_ACCOUNT) return console.error(`FCM not configured (FCM_SERVICE_ACCOUNT unset): ${requests.length} Android pushes NOT sent. docs/LAUNCH.md`);
   try {
     const { project_id } = JSON.parse(env.FCM_SERVICE_ACCOUNT) as { project_id: string };
-    const auth = `Bearer ${await googleToken(env.FCM_SERVICE_ACCOUNT, 'https://www.googleapis.com/auth/firebase.messaging')}`;
+    const auth = `Bearer ${await serviceToken(env.FCM_SERVICE_ACCOUNT, 'https://www.googleapis.com/auth/firebase.messaging')}`;
     const url = `https://fcm.googleapis.com/v1/projects/${project_id}/messages:send`;
     await Promise.all(
       requests.map(async (r) => {

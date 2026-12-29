@@ -3,10 +3,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { deDate, deDateTime, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, mondayOf, nightDay, nightOf } from './time.ts';
+import { deDate, deDateTime, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, mondayOf, nightDay, nightOf, rangeOf, sameDay, wallClock } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const iso = (ms: number) => new Date(ms).toISOString();
+
+test('wallClock says what Intl says: both DST switches, random times, zones off the whole hour', () => {
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  for (const tz of [TZ, 'UTC', 'America/St_Johns', 'Asia/Kathmandu', 'Australia/Lord_Howe', 'Pacific/Chatham']) {
+    const plain = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', weekday: 'short' });
+    const same = (ms: number) => {
+      const p = Object.fromEntries(plain.formatToParts(ms).map((x) => [x.type, x.value]));
+      assert.deepEqual(wallClock(ms, tz), { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute, weekday: DAYS.indexOf(p.weekday) + 1 }, `${tz} ${iso(ms)}`);
+    };
+    // Every 5 minutes around Berlin's switches (01:00 UTC), and the last and first millisecond at each.
+    for (const day of ['2026-03-29', '2026-10-25']) {
+      const at = Date.parse(`${day}T01:00:00Z`);
+      for (let m = -180; m <= 180; m += 5) same(at + m * 60_000);
+      same(at - 1);
+      same(at + 1);
+    }
+    // More quarter hours than are kept, from a fixed seed so a failure comes back.
+    let seed = 1;
+    for (let i = 0; i < 6000; i++) {
+      seed = (seed * 48271) % 2147483647;
+      same(Date.parse('2024-01-01T00:00:00Z') + Math.floor((seed / 2147483647) * 5 * 365 * 86_400_000));
+    }
+  }
+  assert.throws(() => wallClock(NaN, TZ), RangeError);
+});
 
 test('fromWallClock handles winter and summer offsets', () => {
   assert.equal(iso(fromWallClock(2026, 1, 15, 20, TZ)), '2026-01-15T19:00:00.000Z');
@@ -59,6 +84,20 @@ test('nightDay names the day a night starts on', () => {
   assert.equal(iso(nightDay(3, wed20, TZ)), '2026-11-28T11:00:00.000Z'); // Saturday
   const thu02 = Date.parse('2026-11-26T01:00:00Z'); // after midnight it is still Wednesday's night
   assert.equal(nightDay(0, thu02, TZ), nightDay(0, wed20, TZ));
+});
+
+test('sameDay: the picked date stays when the clock moves on', () => {
+  const [wed20, thu02, thu12, sat12, mon12] = ['2026-11-25T19:00:00Z', '2026-11-26T01:00:00Z', '2026-11-26T11:00:00Z', '2026-11-28T11:00:00Z', '2026-11-30T11:00:00Z'].map((x) => Date.parse(x));
+  assert.equal(sameDay('day3', wed20, thu12, TZ), 'day2'); // Saturday
+  assert.equal(sameDay('day3', wed20, sat12, TZ), 'tonight');
+  assert.equal(sameDay('tomorrow', wed20, thu12, TZ), 'tonight');
+  assert.equal(sameDay('day3', wed20, thu02, TZ), 'day3'); // still Wednesday's night
+  assert.equal(sameDay('tonight', wed20, thu12, TZ), 'tonight'); // over: today
+  assert.equal(sameDay('day2', wed20, mon12, TZ), 'tonight');
+  assert.equal(sameDay('weekend', wed20, sat12, TZ), 'weekend');
+  assert.equal(sameDay('weekend', sat12, mon12, TZ), 'tonight');
+  assert.equal(rangeOf(sat12, wed20, TZ), 'day3');
+  assert.equal(rangeOf(Date.parse('2026-12-02T11:00:00Z'), wed20, TZ), null); // past the strip
 });
 
 test('nightOf: before 06:00 is last night, also on DST nights', () => {

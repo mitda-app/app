@@ -47,9 +47,6 @@ object HeimwegNotifier {
 
   fun enabled(ctx: Context): Boolean = manager(ctx).areNotificationsEnabled()
 
-  fun promoted(ctx: Context): Boolean =
-    Build.VERSION.SDK_INT >= 36 && manager(ctx).canPostPromotedNotifications()
-
   /** Posts or replaces the notification of the spec's slot. With [onlyIfActive], a dismissed one stays dismissed (Live Update rule). */
   fun show(ctx: Context, json: String, onlyIfActive: Boolean): Boolean {
     val spec = JSONObject(json)

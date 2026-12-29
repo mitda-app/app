@@ -12,7 +12,7 @@ import { brandBody, colors, onPoster, siteHero as sh, siteMotion as sm, sitePhon
 import { t } from '@/i18n';
 
 import { SiteImg } from './img';
-import { Css, m } from './motion';
+import { calm, Css, m } from './motion';
 import { Band, Cta, P, SiteLink } from './shell';
 import { Waitlist } from './waitlist';
 
@@ -60,9 +60,8 @@ ${[0, 1, 2].map((d) => `[data-m=hero-face][data-d="${d}"] img{animation-delay:${
 }
 `;
 
-// The app itself, in a phone: /get shows it before launch.
 const SHOT = SHOTS[1];
-/** The app in a phone, before launch (/get). */
+/** The app in a phone (/get). */
 export function Shot() {
   return (
     <View style={{ width: '100%', alignItems: 'center', paddingVertical: space.xl }}>
@@ -93,7 +92,7 @@ function Faces() {
   const row = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = row.current;
-    if (!el || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    if (!el || calm()) return;
     // Nobody is looking (scrolled away, tab hidden): the faces wait.
     let seen = true;
     let id: ReturnType<typeof setInterval> | undefined;

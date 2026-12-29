@@ -36,7 +36,6 @@ export const de = {
     noteHint: 'Was sie wissen soll oder was du dir wünschst. Fakten aus dem Hinweis kommen in den Text.',
     change: { shorter: 'Kürzer', longer: 'Länger', precise: 'Genauer', reword: 'Anders formulieren' },
     writing: 'Schreibt …',
-    pending: 'In Prüfung. Bis dahin sehen Gäste den alten Text.',
     pendingText: 'Beschreibung in Prüfung: %{text}',
     draftLabel: 'Entwurf: Worum geht’s?',
     draftHint: 'Geht mit dem Event live. Ändern oder leeren kannst du ihn hier.',
@@ -156,6 +155,9 @@ export const de = {
   alcohol: { 0: 'Kein Alkohol', 16: 'Bier, Wein, Sekt (ab 16)', 18: 'Spirituosen (ab 18)' },
   alcoholHint: 'Auf der Karte steht dann, ab wann der Deal gilt. Wer zu jung ist, sieht ihn nur mit alkoholfreier Variante.',
   alcoholMissing: 'Sag uns noch, ob der Deal Alkohol enthält.',
+  // The text sounds stronger than the answer (convex/lib/alcohol.ts `guessAgeMin`).
+  alcoholLow: 'Dein Text klingt nach Alkohol ab %{age}. Schau noch mal, ob die Angabe stimmt.',
+  alcoholSure: { title: 'Stimmt die Angabe zum Alkohol?', body: 'Dein Text klingt nach Alkohol ab %{age}. Mit „%{picked}“ sehen den Deal auch Leute, die dafür zu jung sind.', yes: 'Ja, stimmt so' },
   alcoholFree: 'Alkoholfreie Variante',
   alcoholFreeHint: 'Empfohlen: So kommt auch die Gruppe, in der jemand fährt oder noch keine 18 ist. Ohne Titel gibt’s keine Variante.',
   alcoholFreeSuggest: 'Vorschlag übernehmen',
@@ -189,6 +191,8 @@ export const de = {
   finePrint: 'Kleingedrucktes (optional)',
   howOften: 'Wie oft?',
   perGuest: 'Pro Gast',
+  // The Place's own pause (`dealBlock`), said where the limit is set.
+  perGuestPause: { deal: { one: 'Nach dem Einlösen hat er 1 Tag Pause für diesen Gast.', other: 'Nach dem Einlösen hat er %{count} Tage Pause für diesen Gast.' }, place: { one: 'Nach dem Einlösen haben alle deine Deals 1 Tag Pause für diesen Gast.', other: 'Nach dem Einlösen haben alle deine Deals %{count} Tage Pause für diesen Gast.' }, where: 'Das änderst du im Tab „Place“.' },
   perGuestHint: 'Wie oft ein Gast den Deal einlösen kann. Mit „Insgesamt“ begrenzt du ihn für alle zusammen.',
   times: '%{count}×',
   fewerTimes: 'Seltener',
@@ -243,7 +247,6 @@ export const de = {
   basics: 'Das Wichtigste',
   danger: 'Vorsicht',
   leaveConfirm: 'Änderungen verwerfen?',
-  stay: 'Weiter bearbeiten',
 
   // Programm (week view)
   program: 'Programm',
@@ -343,7 +346,6 @@ export const en: typeof de = {
     noteHint: 'What it should know or what you’d like. Facts from the note go into the text.',
     change: { shorter: 'Shorter', longer: 'Longer', precise: 'More precise', reword: 'Reword' },
     writing: 'Writing …',
-    pending: 'In review. Until then guests see the old text.',
     pendingText: 'Description waiting: %{text}',
     draftLabel: 'Draft: what’s it about?',
     draftHint: 'Goes live with the event. You can change or clear it here.',
@@ -457,6 +459,8 @@ export const en: typeof de = {
   alcohol: { 0: 'No alcohol', 16: 'Beer, wine, sparkling wine (16+)', 18: 'Spirits (18+)' },
   alcoholHint: 'The card then says from what age the deal is. People who are too young only see it with an alcohol-free version.',
   alcoholMissing: 'Tell us whether the deal includes alcohol.',
+  alcoholLow: 'Your text sounds like alcohol from %{age}. Check once more that the answer is right.',
+  alcoholSure: { title: 'Is the answer about alcohol right?', body: 'Your text sounds like alcohol from %{age}. With “%{picked}” people who are too young for it see the deal too.', yes: 'Yes, it’s right' },
   alcoholFree: 'Alcohol-free version',
   alcoholFreeHint: 'Recommended: it also brings the group with a driver or someone under 18. Without a title there is no alcohol-free version.',
   alcoholFreeSuggest: 'Use a suggestion',
@@ -489,6 +493,7 @@ export const en: typeof de = {
   finePrint: 'Fine print (optional)',
   howOften: 'How often?',
   perGuest: 'Per guest',
+  perGuestPause: { deal: { one: 'After redeeming, it pauses for this guest for 1 day.', other: 'After redeeming, it pauses for this guest for %{count} days.' }, place: { one: 'After redeeming, all your deals pause for this guest for 1 day.', other: 'After redeeming, all your deals pause for this guest for %{count} days.' }, where: 'You change that in the tab “Place”.' },
   perGuestHint: 'How often one guest can redeem the deal. “In total” limits it for everyone together.',
   times: '%{count}×',
   fewerTimes: 'Less often',
@@ -540,7 +545,6 @@ export const en: typeof de = {
   basics: 'The essentials',
   danger: 'Careful',
   leaveConfirm: 'Discard your changes?',
-  stay: 'Keep editing',
 
   program: 'Programme',
   filter: { live: 'Live', review: 'In review', draft: 'Drafts', past: 'Past' },

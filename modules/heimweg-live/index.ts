@@ -4,8 +4,6 @@ import { requireOptionalNativeModule } from 'expo';
 type HeimwegLiveNative = {
   /** iOS: Live Activities allowed. Android: notifications allowed. */
   enabled(): boolean;
-  /** Android 16+: the app may post Live Updates (promoted notifications). */
-  promoted(): boolean;
   /** Android: `slot` defaults to 'heimweg'. Builds before slots ignore it. */
   isActive(slot?: string): boolean;
   /** Android: posts the notification spec (JSON of `AndroidSpec`, optional `"slot": "round"` or `"deal"`). Returns false when onlyIfActive and it's gone. */
@@ -16,3 +14,12 @@ type HeimwegLiveNative = {
 };
 
 export const HeimwegLive = requireOptionalNativeModule<HeimwegLiveNative>('HeimwegLive');
+
+/** Android: whether this build has the slot. One that does not list it would show, find or cancel the Heimweg's instead. */
+export function hasSlot(slot: 'round' | 'deal'): boolean {
+  try {
+    return !!HeimwegLive?.slots?.().includes(slot);
+  } catch {
+    return false;
+  }
+}

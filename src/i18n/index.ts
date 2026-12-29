@@ -22,3 +22,6 @@ i18n.locale = web
   : chosen !== 'system' ? chosen : getLocales()[0]?.languageCode === 'en' ? 'en' : 'de';
 
 export const t = i18n.t.bind(i18n);
+
+/** The language on screen, as the key of a text kept in both. */
+export const appLang = () => (i18n.locale === 'en' ? 'en' : 'de');

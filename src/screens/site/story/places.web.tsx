@@ -8,6 +8,7 @@ import { weekdayName } from '@/utils/format';
 
 import { linkName } from '../ask-note';
 import { JoinBar, jumpTo } from '../join-bar';
+import { PARTNER_FAQ } from '../keys';
 import { Band, CONTACT, SiteLink, SitePage } from '../shell';
 import { VenueCost } from '../venue-cost';
 import { VenueSearch } from '../venue-search';
@@ -346,7 +347,7 @@ export function Places() {
           </div>
         </section>
 
-        <Questions base="partners.places.faq" keys={['bound', 'staff', 'bargain', 'age', 'plain']} links={{ bound: { href: '/legal/partners', label: k('terms') } }} />
+        <Questions base="partners.places.faq" keys={PARTNER_FAQ.places} links={{ bound: { href: '/legal/partners', label: k('terms') } }} />
 
         <Ending id="join" className="flam">
           <h2 className="lines">{k('end')}</h2>

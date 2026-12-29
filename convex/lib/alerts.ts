@@ -1,4 +1,5 @@
 // Fraud and abuse rules for the hourly admin alert (convex/alerts.ts, docs/tech/SECURITY.md). Pure: node --test loads it.
+import { ACTIVATIONS_PER_HOUR, CLAIMS_PER_HOUR } from './redeem.ts';
 import { HOUR, MIN } from './time.ts';
 
 /** A place's activations in the last hour count as a spike above max(SPIKE_MIN, SPIKE_FACTOR × its usual). */
@@ -22,8 +23,8 @@ export const VENUE_MS = 12 * HOUR;
 export const ATTEST_PER_KEY = 3;
 export const ATTEST_TOTAL = 10;
 export const ATTEST_MS = HOUR;
-/** Deal rate limits (convex/redemptions.ts): key prefix → limit per hour. Keep in step with the hit() calls there. */
-export const LIMITS: Record<string, number> = { 'redeem:': 10, 'activate:': 20 };
+/** Deal rate limits (convex/redemptions.ts): key prefix → limit per hour. */
+export const LIMITS: Record<string, number> = { 'redeem:': CLAIMS_PER_HOUR, 'activate:': ACTIVATIONS_PER_HOUR };
 /** One push per alert key per DEDUPE_MS. */
 export const DEDUPE_MS = 6 * HOUR;
 

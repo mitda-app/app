@@ -26,16 +26,15 @@ type Target = { eventId: string } | { placeId: string } | { citySlug: string };
 export const linkTitle = (link: EditorLink | AdminLink) => link.title ?? t<string>(`links.untitled.${link.platform}`);
 
 /**
- * One link as a row to read: picture, title, where it is from. A tap opens its settings (`LinkSheet`, rendered by the
- * list, outside its `Section`). `about` (admin list) replaces nothing, it is added to the subtitle; admins also see
- * at a glance what is in Discover.
+ * One link as a row to read: picture, title, where it is from. A tap opens its settings (`PressLinkSheet`, rendered
+ * by the list, outside its `Section`); admins also see at a glance what is in Discover.
  */
-function LinkRow({ link, asAdmin, about, onPress }: { link: EditorLink | AdminLink; asAdmin: boolean; about?: string; onPress: () => void }) {
+function LinkRow({ link, asAdmin, onPress }: { link: EditorLink; asAdmin: boolean; onPress: () => void }) {
   return (
     <ListRow
       leading={link.image ? <Thumb image={link.image} kind="place" seed={link._id} /> : <ThumbIcon icon="link" />}
       title={linkTitle(link)}
-      subtitle={link.pending ? t('links.edit.reading') : [sourceText(link), about].filter(Boolean).join(' · ')}
+      subtitle={link.pending ? t('links.edit.reading') : sourceText(link)}
       badge={asAdmin && link.inFeed ? { label: t('manage.shell.links.inFeed'), tone: 'muted' } : undefined}
       onPress={onPress}
     />
@@ -43,7 +42,7 @@ function LinkRow({ link, asAdmin, about, onPress }: { link: EditorLink | AdminLi
 }
 
 /** A link's settings on their own surface: its own title (the editor's list only), the switches, open and remove. Mounted while open. */
-export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | AdminLink; asAdmin: boolean; onClose: () => void }) {
+function PressLinkSheet({ link, asAdmin, onClose }: { link: EditorLink | AdminLink; asAdmin: boolean; onClose: () => void }) {
   const update = useMutation(api.links.update);
   const remove = useMutation(api.links.remove);
   const binned = useBinned();
@@ -147,7 +146,7 @@ export function LinksSection(target: Target) {
         ))}
         <AddRow label={t('manage.shell.links.add')} onPress={() => setAdding(true)} />
       </Section>
-      {open ? <LinkSheet key={open._id} link={open} asAdmin={data.asAdmin} onClose={() => setOpenId(undefined)} /> : null}
+      {open ? <PressLinkSheet key={open._id} link={open} asAdmin={data.asAdmin} onClose={() => setOpenId(undefined)} /> : null}
       {adding ? <AddLinkSheet target={target} onClose={() => setAdding(false)} /> : null}
     </>
   );

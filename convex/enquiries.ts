@@ -8,7 +8,7 @@ import { hasLink } from './lib/description';
 import { enquiryReceivedMail } from './lib/mail';
 import { text } from './lib/manage';
 import { mailTo } from './lib/send';
-import { newToken } from './lib/thread';
+import { newToken } from './lib/token';
 import { detailArgs, detailsOf, publicSender } from './requests';
 
 const GIVE = { drink: 'ein Getränk', food: 'etwas zu essen', goodie: 'ein Goodie' };

@@ -17,7 +17,7 @@ test('nearby: others within 2 km, nearest first, capped', () => {
 });
 
 test('oneToManyUrl: v1 one-to-many, WALK, lat;lng pairs', () => {
-  const u = new URL(oneToManyUrl('http://m/', a, [b, c]));
+  const u = new URL(oneToManyUrl(a, [b, c]), 'http://m');
   assert.equal(u.pathname, '/api/v1/one-to-many');
   assert.equal(u.searchParams.get('one'), '50.832;12.92');
   assert.equal(u.searchParams.get('many'), '50.833;12.921,50.849;12.92');

@@ -21,10 +21,10 @@ function useScreenReader() {
 }
 
 /** What the fallback dialog says, for those who can't hold. */
-export type HoldAsk = { title: string; body: string; yes: string; cancel: string };
+type HoldAsk = { title: string; body: string; yes: string };
 
-const ask = ({ title, body, yes, cancel }: HoldAsk, destructive: boolean, onConfirm: () => void) =>
-  confirm({ title, body, action: yes, cancel, destructive, onConfirm });
+const ask = ({ title, body, yes }: HoldAsk, destructive: boolean, onConfirm: () => void) =>
+  confirm({ title, body, action: yes, destructive, onConfirm });
 
 /**
  * The deliberate gesture before something that can't be taken back (MOTION.md §4): redeeming a deal, deleting the

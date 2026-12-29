@@ -29,7 +29,7 @@ import { people } from '@/utils/people';
 type Out = NonNullable<FunctionReturnType<typeof api.crew.out>>;
 type Upcoming = FunctionReturnType<typeof api.crew.upcoming>;
 /** My event tonight (a fixed plan or a round): the switch sends it along, so the crew knows where. */
-export type Tonight = { _id: Id<'events'>; title: string; startsAt: number; placeName: string | null };
+type Tonight = { _id: Id<'events'>; title: string; startsAt: number; placeName: string | null };
 
 // The crew plans' stacks show up to three people; one box that wide, so the rows' titles line up.
 const STACK = 3;
@@ -93,90 +93,90 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
     <View style={{ gap: titled ? space.xl : space.sm }}>
       {block(
         t('social.crew.tonightTitle'),
-      <Section tiles>
-        {/* The other one's yes can come any time: Pläne says who is new, once, and where to take someone out. /crew marks them itself. */}
-        {!titled && out.fresh?.length ? (
-          <ListRow
-            key="fresh"
-            accessibilityRole="link"
-            icon="crew"
-            title={t('social.crew.fresh', { who: people(out.fresh), count: out.fresh.length })}
-            subtitle={t('social.crew.freshHint')}
-            onPress={() => router.push('/crew' as Href)}
-          />
-        ) : null}
-        {homeRow ? (
-          // Its title and line cross-fade from "unterwegs" to "daheim"; once said, the button turns into the same news for WhatsApp.
-          <ListRow
-            key="home"
-            leading={<AvatarStack names={[myName || t('social.rounds.me')]} />}
-            title={t(home ? 'social.home.youHome' : 'social.home.youOut')}
-            subtitle={home ? told : out.with.length ? t('social.home.youOutWith', { who: people(out.with) }) : hint}
-            below={
-              <Swap id={home ? 'told' : 'say'}>
-                {home ? (
-                  <Button variant="tonal" icon="share" label={t('social.home.whatsapp')} onPress={() => void shareHome()} />
-                ) : (
-                  <Button
-                    variant="tonal"
-                    icon="home"
-                    label={t('social.home.say')}
-                    onPress={() => {
-                      haptic.success();
-                      sayHome().catch(fail);
-                    }}
-                  />
-                )}
-              </Swap>
-            }
-          />
-        ) : (
-          // The native switch owns its haptic.
-          <SwitchRow key="out" label={t('social.crew.out')} hint={hint} value={!!mine} onValueChange={(on) => setOut({ on, eventId: on ? tonight?._id : undefined }).catch(fail)} />
-        )}
-        {out.others.map((o) => {
-          const line = o.event ? [o.event.title, o.event.placeName].filter(Boolean).join(' · ') : null;
-          // Home: only the people who were with them see the row, so there is nothing left to join.
-          if (o.home !== null) {
-            return <ListRow key={o.userId} leading={<AvatarStack names={[o.name]} />} title={t('social.home.isHome', { name: o.name })} subtitle={formatTime(o.home)} />;
-          }
-          return (
+        <Section tiles>
+          {/* The other one's yes can come any time: Pläne says who is new, once, and where to take someone out. /crew marks them itself. */}
+          {!titled && out.fresh?.length ? (
             <ListRow
-              key={o.userId}
-              accessibilityRole={o.event ? 'link' : undefined}
-              leading={<AvatarStack names={[o.name]} />}
-              title={t('social.crew.isOut', { name: o.name })}
-              subtitle={[line, joined(o.joined)].filter(Boolean).join(' · ') || undefined}
-              onPress={o.event ? () => router.push(`/e/${o.event!._id}` as Href) : undefined}
-              // A toggle, so a chip: picked is ink, and it owns its haptic.
-              below={<Chip label={t('social.crew.join')} selected={o.iJoined} onPress={() => join({ userId: o.userId, on: !o.iJoined }).catch(fail)} />}
+              key="fresh"
+              accessibilityRole="link"
+              icon="crew"
+              title={t('social.crew.fresh', { who: people(out.fresh), count: out.fresh.length })}
+              subtitle={t('social.crew.freshHint')}
+              onPress={() => router.push('/crew' as Href)}
             />
-          );
-        })}
-      </Section>,
+          ) : null}
+          {homeRow ? (
+            // Its title and line cross-fade from "unterwegs" to "daheim"; once said, the button turns into the same news for WhatsApp.
+            <ListRow
+              key="home"
+              leading={<AvatarStack names={[myName || t('social.rounds.me')]} />}
+              title={t(home ? 'social.home.youHome' : 'social.home.youOut')}
+              subtitle={home ? told : out.with.length ? t('social.home.youOutWith', { who: people(out.with) }) : hint}
+              below={
+                <Swap id={home ? 'told' : 'say'}>
+                  {home ? (
+                    <Button variant="tonal" icon="share" label={t('social.home.whatsapp')} onPress={() => void shareHome()} />
+                  ) : (
+                    <Button
+                      variant="tonal"
+                      icon="home"
+                      label={t('social.home.say')}
+                      onPress={() => {
+                        haptic.success();
+                        sayHome().catch(fail);
+                      }}
+                    />
+                  )}
+                </Swap>
+              }
+            />
+          ) : (
+            // The native switch owns its haptic.
+            <SwitchRow key="out" label={t('social.crew.out')} hint={hint} value={!!mine} onValueChange={(on) => setOut({ on, eventId: on ? tonight?._id : undefined }).catch(fail)} />
+          )}
+          {out.others.map((o) => {
+            const line = o.event ? [o.event.title, o.event.placeName].filter(Boolean).join(' · ') : null;
+            // Home: only the people who were with them see the row, so there is nothing left to join.
+            if (o.home !== null) {
+              return <ListRow key={o.userId} leading={<AvatarStack names={[o.name]} />} title={t('social.home.isHome', { name: o.name })} subtitle={formatTime(o.home)} />;
+            }
+            return (
+              <ListRow
+                key={o.userId}
+                accessibilityRole={o.event ? 'link' : undefined}
+                leading={<AvatarStack names={[o.name]} />}
+                title={t('social.crew.isOut', { name: o.name })}
+                subtitle={[line, joined(o.joined)].filter(Boolean).join(' · ') || undefined}
+                onPress={o.event ? () => router.push(`/e/${o.event!._id}` as Href) : undefined}
+                // A toggle, so a chip: picked is ink, and it owns its haptic.
+                below={<Chip label={t('social.crew.join')} selected={o.iJoined} onPress={() => join({ userId: o.userId, on: !o.iJoined }).catch(fail)} />}
+              />
+            );
+          })}
+        </Section>,
       )}
       {plans.length > 0 ? (
         // Comes later than the switch or goes with the last plan: it fades, and what is below slides.
         <Appear>
           {block(
             t('social.crew.plansTitle'),
-          <Section>
-            {plans.map((p) => (
-              <ListRow
-                key={p.eventId}
-                accessibilityRole="link"
-                leading={
-                  <View style={{ width: stackWidth }}>
-                    <AvatarStack names={p.names} size="sm" max={STACK} />
-                  </View>
-                }
-                meta={[formatShort(p.startsAt), p.placeName].filter(Boolean).join(' · ')}
-                title={p.title}
-                subtitle={t('social.crew.going', { who: people(p.names), count: p.names.length })}
-                onPress={() => router.push(`/e/${p.eventId}` as Href)}
-              />
-            ))}
-          </Section>,
+            <Section>
+              {plans.map((p) => (
+                <ListRow
+                  key={p.eventId}
+                  accessibilityRole="link"
+                  leading={
+                    <View style={{ width: stackWidth }}>
+                      <AvatarStack names={p.names} size="sm" max={STACK} />
+                    </View>
+                  }
+                  meta={[formatShort(p.startsAt), p.placeName].filter(Boolean).join(' · ')}
+                  title={p.title}
+                  subtitle={t('social.crew.going', { who: people(p.names), count: p.names.length })}
+                  onPress={() => router.push(`/e/${p.eventId}` as Href)}
+                />
+              ))}
+            </Section>,
           )}
         </Appear>
       ) : null}

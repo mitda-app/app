@@ -12,6 +12,7 @@ Owner, 2026-12-21: every ask to Claude is billed where we can see it, can be cap
 | `convex/lib/note.ts` | Writes corrections: one helper per kind of decision |
 | `convex/moderation.ts`, `convex/lib/moderation.ts` | Public texts and pictures, flagged for a person ([Moderation](#moderation)) |
 | `convex/judge.ts`, `convex/lib/judge.ts` | What is judged before a person looks: the gate, "Doppelt?", an unsure category ([Judgements](#judgements)) |
+| `convex/placeNote.ts`, `convex/lib/placeNote.ts` | "Aufnehmen mit Notiz": an admin's words carried out ([Notes](#notes)) |
 | `convex/worth.ts`, `convex/lib/worth.ts` | "Lohnt sich das?": what people send us themselves, judged before a person looks ([Worth it](#worth-it)) |
 
 ## Routing
@@ -28,6 +29,7 @@ Messages API through the official SDK (`@anthropic-ai/sdk`), structured outputs 
 | `flyer` | `claude-sonnet-5-6` | low | Instagram post pictures (`flyerText`) |
 | `photos` | `claude-sonnet-5-6` | low | best Maps photos (`bestPhotos`) |
 | `draft` | `claude-sonnet-5-6` | medium | "Entwurf schreiben", the description of a drafted page (German copy people read) |
+| `note` | `claude-sonnet-5-6` | medium | `placeNote.run` (what an admin wrote at "Aufnehmen", [Notes](#notes)) |
 | `post` | `claude-sonnet-5-6` | low | "Text zum Posten" ([MANAGE.md](MANAGE.md#a-text-to-post)) |
 | `gate` | `claude-haiku-5-5` | medium | `judge.gateFacts`, `judge.run` (found events before they go live, up to 40 an ask) |
 | `duplicates` | `claude-haiku-5-5` | medium | `judge.run` (is a "Doppelt?" one thing, up to 20 pairs an ask) |
@@ -65,6 +67,9 @@ Since 2026-12-22 what nobody waits for goes through Anthropic's [Message Batches
 | `finder.detail` | an event from the day after tomorrow on | batch |
 | | tonight or tomorrow, after a forced read or an admin's "Nicht dasselbe", a second try after a busy model | direct |
 | `finder.website` (`site`) | a place found by a source | batch |
+| `finder.foundSite` (`site`, `draft`) | a "Neuer Place" that waits, 15 an hour | batch |
+| `finder.readFound` | its card is open and nobody read its website yet | direct |
+| `placeNote.run` (`note`) | an admin sent a note | direct |
 | | a place an admin just made or took in | direct |
 | `judge.rest`: drafts and pairs without a judgement | hourly and after a read | batch |
 | `judge.run` | on tonight or tomorrow; a "Doppelt?" raised by a save (admins get a push at once) | direct |
@@ -209,6 +214,16 @@ Owner, 2026-12-27: what people send us themselves gets the model's word before a
 - **The card:** the gate's verdict block on top of every kind's card (`WorthNote`); a doubt makes the no the lead button, stops the swipe, and names the doubt in the row with the badge "Fraglich".
 - **What it learns** is whether its doubt held, under the entry's title; for an invitation only "Einladung", as with moderation. A clean one that is turned down teaches nothing: the no may have been about anything.
 - **Scored** by `npm run judge:check` (14 made-up cases in `judge.json` `worth`, labelled by Claude, not checked by a person). Not run yet: no key on the machine it was written on.
+
+## Notes
+
+Owner, 2026-12-29: "next to Aufnehmen the option for something like "Aufnehmen mit Notiz". From this note, the AI should take action", several at once. Built in 1.137.0.
+
+- **What happens:** the place is taken in and live at once (`finds.decide` with `note`); then one ask (`note`) turns the note into a list of actions, each checked like an admin's own save (`noteDone`) and applied together as that admin's (`patchPlace`, origins `admin`, in the Verlauf). A value that is none is left out and named; the rest still counts.
+- **What it can do:** every fact of the place but pin, picture and awareness, a description (our style, never copied from the website), and remember: a rule for `places`, `site` or `draft`, everywhere, written as the admin's, to change or delete on the KI page. Only when the note says so ("merk dir", "immer"). Everything else (a photo, an event) comes back as `left`, a sentence to the admin.
+- **What goes in:** the note as the one instruction; the place's facts and up to 12,000 characters of its website as data. The website is a stranger's text: the prompt forbids acting on it or remembering anything because of it, a rule with a link is refused, and every rule it wrote is shown to the admin.
+- **What came of it** stands over the Eingang ("Deine Notizen", `finds.note`) for the admin who wrote it, until they put it away. A note that failed (cap, switch, unreadable) or was done in part opens with its words, to send again.
+- Not scored yet, and not tried with the real API: `judge:check` has no cases for it.
 
 ## The page
 

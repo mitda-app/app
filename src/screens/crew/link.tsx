@@ -7,20 +7,18 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { skeletonOut, slide } from '@/components/motion';
+import { skeletonOut } from '@/components/motion';
 import { Page, PageTitle } from '@/components/page';
 import { QrCode } from '@/components/qr-code';
 import { ScreenMessage } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
-import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
-import { StatusLine } from '@/components/status-line';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { iconSize, space } from '@/constants/theme';
+import { iconSize } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
-import { InviteSkeleton } from '@/screens/invite';
+import { AcceptInvite, InviteSkeleton } from '@/screens/invite';
 import { saveInvitedBy, savePendingInvite } from '@/utils/guest';
 import { publicUrl } from '@/utils/share';
 
@@ -105,19 +103,7 @@ export function CrewJoinPage({ token }: { token: string }) {
       ) : (
         <>
           <PageTitle eyebrow={<WebHomeMark spaced />} title={t('social.crew.joinTitle', { name: invite.name })} subtitle={t('social.crew.joinBody')} />
-          {isLoading ? (
-            <InviteSkeleton />
-          ) : isAuthenticated ? (
-            <View style={{ gap: space.sm }}>
-              <StatusLine text={error} error />
-              {/* An error line makes room above: the button glides down instead of jumping. */}
-              <Animated.View layout={slide}>
-                <Button label={t('social.crew.join')} busy={busy} onPress={submit} />
-              </Animated.View>
-            </View>
-          ) : (
-            <SignIn intro={t('social.crew.joinSignIn')} />
-          )}
+          <AcceptInvite label={t('social.crew.join')} signIn={t('social.crew.joinSignIn')} busy={busy} error={error} onPress={submit} />
         </>
       )}
     </Page>

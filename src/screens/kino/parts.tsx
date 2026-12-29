@@ -26,13 +26,30 @@ import { formatDay, formatDayMonth, formatTime, nightKey } from '@/utils/format'
 
 export type Programme = NonNullable<FunctionReturnType<typeof api.cinema.programme>>;
 export type Film = Programme['films'][number];
-export type Showing = Film['showings'][number];
-export type Cinema = Programme['cinemas'][number];
+type Cinema = Programme['cinemas'][number];
 /** The days the page offers: today and the week after it (the cinema publishes about two, mostly empty past one). */
 export const DAYS = 7;
 const FILM = ['film'];
 /** Minutes: a start this close reads as "in 45 Min.", a real option; a clock time further out doesn't. */
 export const SOON = 60;
+/** The programme day of Entdecken's day; only "tonight" and "tomorrow" have one. */
+export const offsetOf = (range: string) => (range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : null);
+/** The day in the address (`?day=`), today for anything else. */
+export const dayOf = (raw: string | undefined) => {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n < DAYS ? n : 0;
+};
+/** Showings by night (`nightKey`, the 06:00 rule), both in the order they came. */
+export function byNight<T extends { startsAt: number }>(showings: readonly T[]) {
+  const nights = new Map<string, T[]>();
+  for (const s of showings) {
+    const key = nightKey(s.startsAt);
+    const night = nights.get(key);
+    if (night) night.push(s);
+    else nights.set(key, [s]);
+  }
+  return [...nights];
+}
 
 /**
  * One day's programme. `now`: the page's clock, handed to the evening sheet so its query is the same one and comes from

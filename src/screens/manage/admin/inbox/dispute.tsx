@@ -1,10 +1,10 @@
 // report: a group a Place says was not there (docs/tech/MANAGE.md "Objections").
 import type { Id } from '@convex/_generated/dataModel';
+import { ThumbIcon } from '@/components/form';
 import { t } from '@/i18n';
 import { formatDateTime } from '@/utils/format';
 
 import { Tile } from '../../tile';
-import { ThumbIcon } from '../panes';
 import { useDecisions, useSettle } from './decide';
 import { Cells, Decide, type KindProps } from './kit';
 

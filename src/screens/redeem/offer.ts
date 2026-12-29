@@ -1,10 +1,10 @@
 import type { Id } from '@convex/_generated/dataModel';
 import type { CampaignLook } from '@/components/campaign';
 import { t } from '@/i18n';
-import { errorCode, errorKey } from '@/utils/manage-error';
+import { errorKey } from '@/utils/manage-error';
 
 /** What the claim sheet needs: the deal as this viewer sees it (the alcohol-free variant when too young). */
-export type Offer = {
+type Offer = {
   dealId: Id<'deals'>;
   title: string;
   tiers: { minGroupSize: number; perk: string; condition: string | null }[];
@@ -29,9 +29,6 @@ export const setOffer = (next: Offer) => {
   offer = next;
 };
 export const currentOffer = () => offer;
-
-/** The backend's code ('group too small') of a failed redemption, '' for anything else (network, unknown). */
-export const redeemCode = errorCode;
 
 /** Friendly text with a next step for every code of convex/redemptions.ts, and 'location denied' from the phone. */
 export function redeemError(code: string): string {

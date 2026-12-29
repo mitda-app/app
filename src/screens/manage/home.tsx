@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { profileDone, stageOf, type Stage } from '@convex/lib/journey';
 import { GAP_TOTAL } from '@convex/lib/placeGaps';
 import { CITY_TZ, MIN, nightOf } from '@convex/lib/time';
 import { Announcement, useAnnouncement } from '@/components/announcement';
@@ -28,7 +29,7 @@ import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { formatDate, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
-import { toYmd } from '@/utils/manage-dates';
+import { nightDay, toYmd } from '@/utils/manage-dates';
 import { errorText } from '@/utils/manage-error';
 
 import { CampaignJoin, type Offer } from './campaign-join';
@@ -36,7 +37,6 @@ import { offerPauseUntilMorning } from './content/deal';
 import { gapLabel } from './gaps';
 import { DoorRow, StaffDoors } from './giveaway/row';
 import { useDoors } from './giveaway/use';
-import { profileDone, stageOf, type Stage } from './journey';
 import { Recap, type RecapData } from './recap';
 import { factHref } from './facts/model';
 import { PlaceFacts } from './facts/place';
@@ -159,34 +159,34 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
   return (
     // The stage changes live (we publish the place, approve an entry): the card cross-fades to the next one.
     <>
-    <Swap id={`${stage}${draft ? (draft.reading ? 'r' : 'd') : confirmHours ? 'h' : ''}`}>
-      <StoryCard
-        crew={CREW[stage]}
-        align="start"
-        eyebrow={t(`${at}.eyebrow`, {
-          done: profile ? profileDone(gaps) : organizer.approvedCount,
-          total: profile ? GAP_TOTAL : organizer.trustAfter,
-        })}
-        title={t(`${at}.title`)}
-        body={draft ? t(`manage.suggest.page.${draft.reading ? 'openReadingLine' : 'openLine'}`) : confirmHours ? t('manage.suggest.page.confirmHoursLine') : t(`${at}.body`, {
-          place: open?.name ?? organizer.name,
-          gaps: gaps.map(gapLabel).join(', '),
-          count: stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount,
-          total: organizer.trustAfter,
-        })}
-      >
-        {/* One line that never wraps: the step, and the guide right beside it in the poster's own text colour (owner, 2026-12-15: not under it). */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          {/* The screen's one brand-filled button while it is there. A deal is in the bar's "+". */}
-          {action ? <Button icon={stage === 'first' ? 'add' : undefined} label={action.label} onPress={action.onPress} /> : null}
-          {/* Shrinks before it wraps: at large text its label breaks inside, the button stays beside it. */}
-          <View style={{ flexShrink: 1 }}>
-            <Button variant="plain" color={poster.fg} label={t('manage.shell.journey.guideShort')} onPress={go('guide')} />
+      <Swap id={`${stage}${draft ? (draft.reading ? 'r' : 'd') : confirmHours ? 'h' : ''}`}>
+        <StoryCard
+          crew={CREW[stage]}
+          align="start"
+          eyebrow={t(`${at}.eyebrow`, {
+            done: profile ? profileDone(gaps) : organizer.approvedCount,
+            total: profile ? GAP_TOTAL : organizer.trustAfter,
+          })}
+          title={t(`${at}.title`)}
+          body={draft ? t(`manage.suggest.page.${draft.reading ? 'openReadingLine' : 'openLine'}`) : confirmHours ? t('manage.suggest.page.confirmHoursLine') : t(`${at}.body`, {
+            place: open?.name ?? organizer.name,
+            gaps: gaps.map(gapLabel).join(', '),
+            count: stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount,
+            total: organizer.trustAfter,
+          })}
+        >
+          {/* One line that never wraps: the step, and the guide right beside it in the poster's own text colour (owner, 2026-12-15: not under it). */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {/* The screen's one brand-filled button while it is there. A deal is in the bar's "+". */}
+            {action ? <Button icon={stage === 'first' ? 'add' : undefined} label={action.label} onPress={action.onPress} /> : null}
+            {/* Shrinks before it wraps: at large text its label breaks inside, the button stays beside it. */}
+            <View style={{ flexShrink: 1 }}>
+              <Button variant="plain" color={poster.fg} label={t('manage.shell.journey.guideShort')} onPress={go('guide')} />
+            </View>
           </View>
-        </View>
-      </StoryCard>
-    </Swap>
-    {drafting ? <PageDraft placeId={open._id} self={first} onClose={() => setDrafting(false)} /> : null}
+        </StoryCard>
+      </Swap>
+      {drafting ? <PageDraft placeId={open._id} self={first} onClose={() => setDrafting(false)} /> : null}
     </>
   );
 }
@@ -303,7 +303,6 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
     </Block>
   );
 }
-
 
 /** /manage/[org], the tab "Heute". Staff get the sign of the night and today's redemptions, nothing they could not use. */
 export function ManageHome({ org }: { org: string }) {
@@ -453,15 +452,16 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
         waiting,
       });
   const setup = stage !== 'live';
-  const running =
-    [
-      card?.hours ? hoursLabel(card.hours, now) : null,
-      liveEvents > 0 ? t('manage.shell.status.events', { count: liveEvents }) : null,
-      liveDeals > 0 ? t('manage.shell.status.deals', { count: liveDeals }) : null,
-      rejected.length > 0 ? t('manage.shell.status.attention', { count: rejected.length }) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ') || t('manage.shell.status.quiet');
+  // Two steps on purpose: with the ternaries inside the `||` the React Compiler skips this whole component.
+  const facts = [
+    card?.hours ? hoursLabel(card.hours, now) : null,
+    liveEvents > 0 ? t('manage.shell.status.events', { count: liveEvents }) : null,
+    liveDeals > 0 ? t('manage.shell.status.deals', { count: liveDeals }) : null,
+    rejected.length > 0 ? t('manage.shell.status.attention', { count: rejected.length }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const running = facts || t('manage.shell.status.quiet');
   const line = setup
     ? t(`manage.shell.home.line.${stage === 'first' && !open ? 'firstNoPlace' : stage}`, { count: stage === 'profile' ? (open?.gaps.length ?? 0) : stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount })
     : organizer.asAdmin
@@ -534,7 +534,7 @@ function Today({ org, now, home, check, red, recap, scans, news, offers }: { org
         <Appear>
           <StoryCard crew={['cheeky']} align="start" title={t(`manage.shell.next.${gap}.title`)} body={t(`manage.shell.next.${gap}.body`)}>
             <Actions>
-              <Button icon="add" label={t('manage.shell.next.cta')} onPress={go(`event/new?date=${toYmd(gap === 'tonight' ? now : tomorrow)}`)} />
+              <Button icon="add" label={t('manage.shell.next.cta')} onPress={go(`event/new?date=${toYmd(gap === 'tonight' ? now : nightDay(tomorrow))}`)} />
             </Actions>
           </StoryCard>
         </Appear>

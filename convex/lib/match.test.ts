@@ -3,12 +3,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { applied, bestEvent, bestPlace, differs, eventMatch, placeByName, placeMatch, titleAlike, wouldNotify } from './match.ts';
+import { applied, bestEvent, bestPlace, differs, eventMatch, nameMatches, placeByName, placeMatch, titleAlike, wouldNotify } from './match.ts';
 import { HOUR, MIN } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const T = Date.parse('2026-12-05T21:00:00Z'); // Sat 22:00 in Chemnitz
 const ev = (title: string, startsAt = T, placeId: string | null = 'p1') => ({ title, startsAt, placeId: placeId ?? undefined });
+
+test('loose name match', () => {
+  assert.equal(nameMatches('Weltecho', 'Café Weltecho'), true);
+  assert.equal(nameMatches('aaltra', 'AALTRA.'), true);
+  assert.equal(nameMatches('Weißes Haus', 'Weisses Haus'), true); // ß folds to ss
+  assert.equal(nameMatches('Brauclub', 'Brauhaus'), false);
+  assert.equal(nameMatches('Bar', 'Barbarossa'), false); // too short to count as "contained"
+  assert.equal(nameMatches('', 'x'), false);
+});
 
 test('titleAlike: the same words, one inside the other, or half shared', () => {
   assert.equal(titleAlike('Karaoke', 'KARAOKE Night'), true);

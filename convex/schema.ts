@@ -194,7 +194,7 @@ const mapsReport = v.object({
 });
 
 // What an admin corrected on a "Neuer Place" card before taking the place in (finds.ts `fixSpot`): place fields as
-// `admin.patchPlace` takes them, applied by "Aufnehmen". null: the source is wrong and there is none.
+// `adminPatchPlace` (admin.ts) takes them, applied by "Aufnehmen". null: the source is wrong and there is none.
 export const spotFix = {
   name: v.optional(v.string()),
   address: v.optional(v.string()),
@@ -204,7 +204,34 @@ export const spotFix = {
   hours: v.optional(v.union(hours, v.null())),
   website: v.optional(v.union(v.string(), v.null())),
   phone: v.optional(v.union(v.string(), v.null())),
+  // What its website may say too (`foundSite`):
+  tags: v.optional(v.array(v.string())),
+  setting: v.optional(setting),
+  priceLevel: v.optional(v.number()),
+  ageMin: v.optional(v.union(v.number(), v.null())),
+  ageMax: v.optional(v.union(v.number(), v.null())),
+  description: v.optional(v.string()), // '': none
+  bookingUrl: v.optional(v.union(v.string(), v.null())),
+  awareness: v.optional(v.array(v.string())),
 };
+
+// What a found place's website says, read while it waits for an admin (finder.ts `foundSite`), so its card shows what
+// taking it in would fill in. Gone once it is answered. `of`: the address it was read from.
+export const foundSite = v.object({
+  ...{ of: v.string(), at: v.number(), url: v.string(), asked: v.optional(v.boolean()) },
+  ...{ facts: v.optional(siteSaid), kind: v.optional(v.string()), hours: v.optional(hours), description: v.optional(v.string()), eventsUrl: v.optional(v.string()) },
+  image: v.optional(v.object({ url: v.string(), storageId: v.id('_storage') })), // our copy: the place's from "Aufnehmen" on
+});
+
+// "Aufnehmen mit Notiz": what the admin wrote and what the model did about it (convex/placeNote.ts). Gone once they saw it.
+export const placeNote = v.object({
+  ...{ text: v.string(), by: v.id('users'), at: v.number(), state: v.union(v.literal('running'), v.literal('done'), v.literal('failed')) },
+  did: v.array(v.string()), // the facts it changed (lib/facts.ts `PlaceFact`)
+  undone: v.array(v.string()), // facts whose new value was none we can take
+  rules: v.array(v.string()), // what it remembers from now on
+  left: v.optional(v.string()), // what it could not do, in its words
+  error: v.optional(v.string()), // why it did nothing: 'ai cap', 'ai off', 'ai failed'
+});
 
 // Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →
 // 'venue' | 'admin' | 'source' | 'ai' | 'stock' | 'default' | 'none:source' | 'none:ai'. Unset on older rows (inferred).
@@ -301,9 +328,9 @@ export default defineSchema({
     websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
     websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
     mapsAt: v.optional(v.number()), // when its Google Maps panel was last read (convex/maps.ts `lookup`): again after 30 days
-    // "Reservieren" on a deal with the rule "Nur mit Reservierung": set by the Place or an admin, or read off its own website (`siteSaid`).
     // The deal blocker (convex/lib/redeem.ts DealBlock): unset = 14 nights, only the deal used; days 0 = off.
     dealBlock: v.optional(v.object({ days: v.number(), scope: v.union(v.literal('deal'), v.literal('place')) })),
+    // "Reservieren" on a deal with the rule "Nur mit Reservierung": set by the Place or an admin, or read off its own website (`siteSaid`).
     bookingUrl: v.optional(v.string()),
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
     // The house's own age lock, like an event's (docs/tech/AGE.md): both unset = for everyone. Set by the Place or an admin, or stated on its website.
@@ -615,7 +642,8 @@ export default defineSchema({
     .index('by_host', ['hostId'])
     .index('by_host_guest', ['hostGuest'])
     .index('by_starts', ['startsAt'])
-    .index('by_publish', ['publish', 'startsAt']),
+    .index('by_publish', ['publish', 'startsAt'])
+    .index('by_city_publish', ['cityId', 'publish', 'startsAt']),
 
   // One answer per guest and invitation; the guest can change it. guestToken never leaves the server.
   gatheringReplies: defineTable({
@@ -760,7 +788,6 @@ export default defineSchema({
     userId: v.id('users'),
     status: v.union(v.literal('pending'), v.literal('accepted')),
   })
-    .index('by_round', ['roundId'])
     .index('by_round_status', ['roundId', 'status'])
     .index('by_user', ['userId']),
 
@@ -1340,9 +1367,10 @@ export default defineSchema({
     .index('by_user', ['userId']), // account deletion (users.ts)
 
   // Fixed-window counters. key = purpose + salted IP hash (+ plan), never a raw IP.
-  rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number() })
+  // `until`: the end of its window, from when on it can go (convex/retention.ts); unset on rows from before 1.137.1.
+  rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number(), until: v.optional(v.number()) })
     .index('by_key', ['key'])
-    .index('by_window', ['windowStart']),
+    .index('by_until', ['until', 'windowStart']),
 
   // The typed alternative to the emailed sign-in link (convex/email.ts, docs/tech/AUTH.md). One row per address, the newest
   // code; `token` is that link's code, handed back for the right digits. Deleted on use, after MAX_TRIES or after 10 minutes.
@@ -1565,6 +1593,8 @@ export default defineSchema({
     settled: v.optional(fact), // what it said when we last applied it or an admin last answered: asked again only when it says something new
     spot: v.optional(spot), // OSM places
     fix: v.optional(v.object(spotFix)), // 'new': what an admin corrected on the card; the place is made with it
+    site: v.optional(foundSite), // 'new': what its website says
+    note: v.optional(placeNote), // taken in with a note
     seenAt: v.number(), // when the source last listed it
     // new: a place OSM has and we don't. change: the source says something else than we show. gone: the source no
     // longer lists it. duplicate: it may be the same as `other…`.
@@ -1591,6 +1621,7 @@ export default defineSchema({
     .index('by_place', ['placeId'])
     .index('by_auto', ['autoAt'])
     .index('by_unsorted', ['unsortedAt'])
+    .index('by_note', ['note.by', 'note.at'])
     .index('by_out', ['sourceId', 'outAt'])
     .index('by_renamed', ['sourceId', 'fit.name'])
     .index('by_doubt', ['sourceId', 'gate.doubt']),

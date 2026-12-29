@@ -1,5 +1,5 @@
 // Load test: N simulated guests on a Convex backend, each with its own WebSocket and its own IP (X-Forwarded-For).
-// A guest opens Entdecken (feed.list + feed.places, live), opens a few events, and either makes a plan (planner) or
+// A guest opens Entdecken (feed.list + feed.placePage, live), opens a few events, and either makes a plan (planner) or
 // votes on someone's plan via POST /vote, then stays subscribed to that plan while the others vote.
 // Run: node scripts/load-test.mjs [--users 200] [--ramp 60] [--dwell 60] [--planners 0.25] [--exact-now] [--one-ip]
 //   --exact-now   guests send the exact clock as `now`, like app builds before 1.1.1 (the app rounds it: src/utils/clock.ts)
@@ -101,7 +101,7 @@ async function guest(i) {
     const now = flag('exact-now') ? Date.now() : Math.floor(Date.now() / STEP) * STEP;
     const [feed, placesRes] = await Promise.all([
       subscribe(client, 'feed.list', api.feed.list, { citySlug: CITY, range: 'tonight', now }),
-      subscribe(client, 'feed.places', api.feed.places, { citySlug: CITY, now }),
+      subscribe(client, 'feed.placePage', api.feed.placePage, { citySlug: CITY, now, limit: 30 }),
     ]);
     stops.push(feed.stop, placesRes.stop);
     // The day strip: most people look at another day too.

@@ -42,10 +42,10 @@ export const input = internalQuery({
   handler: async (ctx) => {
     const before = Date.now() - HOUR;
     const rows = await ctx.db.query('outcomes').withIndex('by_creation_time', (q) => q.lt('_creationTime', before)).order('desc').take(WINDOW);
-    const places = await ctx.db.query('places').take(2000); // shortcut: as in convex/hype.ts, one small region
+    const places = await ctx.db.query('places').withIndex('by_status_verified', (q) => q.eq('status', 'published')).take(2000); // shortcut: as in convex/hype.ts, one small region
     return {
       rows: rows.map(({ x, pos, opened, isPlace, item, cat, part }) => ({ x, pos, opened, isPlace, item, cat, part })),
-      places: places.filter((p) => p.status === 'published').map((p) => p._id as string),
+      places: places.map((p) => p._id as string),
     };
   },
 });

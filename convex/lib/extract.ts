@@ -5,7 +5,7 @@ import { AWARENESS, signals } from './awareness.ts';
 import { EVENT_CATEGORIES as EVENT_KEYS, PLACE_CATEGORIES } from './categories.ts';
 import { checkDescription, copiedFrom } from './description.ts';
 import { EVENTS_ONLY, type Hours } from './hours.ts';
-import { elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
+import { decodeEntities, elements, replaceComments, replaceElements, upToLastTag } from './html.ts';
 import { readPhone } from './manage.ts';
 import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
@@ -75,20 +75,7 @@ export function parseWhen(raw: string, tz: string): { at: number; noTime?: true 
   return { at: Date.UTC(y, mo - 1, d, +m[4], +m[5]) - offset * 60_000 };
 }
 
-// Named entities German pages still use; numeric ones are decoded as they are.
-const ENTITIES: Record<string, string> = {
-  ...{ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', euro: '€' },
-  ...{ auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è' },
-};
-const decode = (s: string) =>
-  s
-    .replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
-      if (e === 'shy') return '';
-      if (e[0] !== '#') return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? all;
-      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
-    })
-    .replace(HIDDEN, '');
+const decode = (s: string) => decodeEntities(s).replace(HIDDEN, '');
 
 /** The page without scripts, styles and comments. Every step on a page is linear (lib/html.ts): pages are strangers'. */
 const unscripted = (html: string) => replaceComments(replaceElements(html, /<(script|style|noscript|svg|template)\b[^>]*>/gi, () => ' '), ' ');

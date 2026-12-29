@@ -64,8 +64,8 @@ export async function hubMeta(where: string, topic: string | undefined, request:
   return pageMeta({ path: hubPath(where, hub.page), title: `${t(`${key}.title`, words)} · mitda`, description: t(`${key}.body`, words), image: ogImage('s', '/hello'), index: hub.index, request });
 }
 
-/** A region's hub pages for the sitemap; none when the backend is silent. */
+/** A region's hub pages for the sitemap. Throws when the backend is silent. */
 export async function hubEntries(region: string) {
-  const raw = await rawOf(region).catch(() => null);
+  const raw = await rawOf(region);
   return raw ? hubPaths(raw, Date.now()).map((path) => ({ path, at: Date.now() })) : [];
 }

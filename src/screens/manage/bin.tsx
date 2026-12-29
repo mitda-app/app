@@ -58,11 +58,14 @@ export function useBinned() {
   };
 }
 
+/** What the ask says of an event that is out, or a series: who hears that it is off, and the 30 days. */
+export const binBody = (tells: 'event' | 'series') => `${t(`bin.tells.${tells}`)} ${t('bin.body')}`;
+
 /** The one ask before "Löschen": what goes, and that it waits 30 days in the bin. */
 export const askBin = ({ title, body, onConfirm }: { title: string; body?: string; onConfirm: () => void }) => confirm({ title: t('bin.ask', { title }), body: body ?? t('bin.body'), action: t('bin.delete'), onConfirm });
 
 /** "Löschen" for a thing that has no remove mutation of its own (a Place, an admin's event, deal or series): straight into the bin. */
-export function BinButton({ kind, id, title, body, onDone }: { kind: string; id: string; title: string; body?: string; onDone?: () => void }) {
+export function BinButton({ kind, id, title, body = kind === 'series' ? binBody('series') : undefined, onDone }: { kind: string; id: string; title: string; body?: string; onDone?: () => void }) {
   const act = useRowAction();
   const put = useMutation(api.bin.put);
   const binned = useBinned();

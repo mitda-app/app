@@ -21,7 +21,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.
    - **Voluntary:** one dismissible card in the feed ("Sag uns, wann du geboren bist, dann zeigen wir dir, wo du auch reinkommst."). Dismissed once = gone.
    - Changeable and removable any time in the account screen.
 5. **A plan follows its planner.** Share card, link preview and vote page show deals the way the planner may see them: a planner under 18 gets the alcohol-free variants in the plan. A guest on the vote page who is known to be too young gets the alcohol-free variant as well.
-6. **Venues decide the deals.** The deal form has a required choice (no alcohol / beer, wine, sparkling wine / spirits), pre-selected from keywords in the text, and an optional alcohol-free variant.
+6. **Venues decide the deals.** The deal form has a required choice (no alcohol / beer, wine, sparkling wine / spirits), pre-selected from keywords in the text, and an optional alcohol-free variant. An answer below what the text sounds like ("Kein Alkohol", "1 Runde Shots") is refused by the server (`checkDeal`, 'alcohol unclear') until the venue confirms it (`ageSure`, not stored).
 7. **The venue checks the ID.** Our answer is self-declared and may be a lie; that is accepted. At redemption staff see "Alkohol: Ausweis checken" (when redemption is built).
 8. **Pushes and the Wochenend-Drop** name alcohol only for users known to be 18+. Users known to be under 16 get no marketing pushes (GDPR Art. 8). Applies when push sending is built.
 9. **Ads by channel** (marketing, not code): alcohol deals only in ads targeted 18+ and on posters in bars, clubs and at the university; campaigns near schools use motifs without alcohol.

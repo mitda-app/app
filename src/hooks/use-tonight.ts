@@ -14,29 +14,30 @@ import { queryClock } from '@/utils/clock';
 import { startsInMin, validNow } from '@/utils/deal-window';
 import { nightKey } from '@/utils/format';
 
-
+// Every label here takes the caller's clock (`useNow`): React Compiler caches a call by its arguments, so one that read
+// the clock itself would keep its first words.
 type Busy = { tonightUntil?: number | null };
 
 /** "Heute was los", while it is true: the server says until when (the night's or the event's end). */
-export const busyLabel = (item: Busy) => (item.tonightUntil != null && item.tonightUntil > Date.now() ? t('tonight.busy') : undefined);
+export const busyLabel = (item: Busy, now: number) => (item.tonightUntil != null && item.tonightUntil > now ? t('tonight.busy') : undefined);
 
 /**
  * The one live label of a card, or undefined: then the card shows its ranking reason or its social proof.
  * Priority: "Runde sucht noch 2" → "Heute was los". The round comes from a query of the viewer's own (rounds are only
  * visible inside one age pool); every card asks the same question, so it is one subscription for the whole list.
+ * `now`: the card's ticking clock.
  */
-export function useLiveLabel(item: Busy & { _id: string }) {
+export function useLiveLabel(item: Busy & { _id: string }, now: number) {
   const { isAuthenticated } = useConvexAuth();
-  // The hour, not the minute: the answer stays cached and the cards share it. Ticks every 5 minutes, so a card left on
-  // screen moves to the next hour (and "Heute was los" runs out) without a remount.
-  const hour = queryClock(useNow(5 * 60_000), HOUR);
+  // The hour, not the minute: the answer stays cached and the cards share it.
+  const hour = queryClock(now, HOUR);
   const rounds = useKept(useQuery(api.live.rounds, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const seats = rounds?.[item._id];
-  return seats ? t('tonight.round', { count: seats }) : busyLabel(item);
+  return seats ? t('tonight.round', { count: seats }) : busyLabel(item, now);
 }
 
 /** "Gleich los" / "Läuft gerade", where a card or page names the event's day. Not for one that is simply on ("bis So"). */
-export function phaseLabel(event: { startsAt: number; endsAt?: number | null; runsUntil?: number | null }, now = Date.now()) {
+export function phaseLabel(event: { startsAt: number; endsAt?: number | null; runsUntil?: number | null }, now: number) {
   const phase = event.runsUntil == null ? eventPhase(event, now) : null;
   return phase ? t(`tonight.${phase}`) : undefined;
 }
@@ -63,7 +64,7 @@ export function dealState(deal: Window, left: 'none' | 'few' | 'some', now: numb
  */
 export function useDealState(deal: Window | null | undefined, placeId: string | undefined, startsAt?: number) {
   // Ticks each minute for "Läuft jetzt"; the query arg is the night, so the subscription stays the same all night.
-  const now = useNow();
+  const now = useNow(60_000, !!deal);
   const left = useQuery(api.live.deals, deal ? { night: nightKey(now) } : 'skip');
   // By the deal the card shows; a card from a backend before 1.45 has no deal id and reads by its place.
   const key = (deal && '_id' in deal && typeof deal._id === 'string' ? deal._id : placeId) ?? '';

@@ -1,10 +1,10 @@
-// The curtain over the brand's pages (/hello and under it, /about, /for-places and under it), web only.
+// The curtain over the brand's pages (whichever passes `curtain` to `SitePage`), web only.
 // A document's first page opens behind the splash: the poster and the hand alone (in the server's HTML, so it stands
 // from the first paint). Once the script and the pictures are there the hand hops onto the i and the letters spring out
 // (one second); then the poster fades and the wordmark flies onto the nav's own, where it stays, turning into that one's
 // colours on the way (the poster goes by the clock, the page under it may be light or dark). Nothing cuts.
-// A later page of the same visit opens behind a short one: a waving hand, and up it goes. Going back shows none: that
-// page is still mounted. CSS does the moving (motion.tsx) and fades the splash if the script never comes.
+// A later page of the same visit, whichever page it began on, opens behind a short one: a waving hand, and up it goes.
+// Going back shows none: that page is still mounted. CSS does the moving (motion.tsx) and fades the splash if the script never comes.
 // Reduce Motion: no curtain at all.
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -15,13 +15,10 @@ import { WavingHand } from '@/components/waving-hand';
 import { muteHello, WavingWordmark } from '@/components/waving-wordmark';
 import { siteMotion } from '@/constants/theme';
 
-import { m } from './motion';
+import { calm, m, wasOpened } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
 const { mark, lift, hand, hold, giveUp } = siteMotion.curtain;
-
-// A page of this document has opened: the next one swaps instead of splashing.
-let opened = false;
 
 /** Both colour versions, like every picture on a poster: it cannot take the phase's colour. */
 function ByPhase({ children }: { children: (scheme: 'light' | 'dark') => ReactNode }) {
@@ -46,7 +43,7 @@ function ontoNav(el: HTMLElement) {
 
 export function Curtain() {
   // The server and the document's first render: the splash (the same markup, so hydration keeps it).
-  const [kind] = useState(() => (opened ? 'swap' : 'splash'));
+  const [kind] = useState(() => (wasOpened() ? 'swap' : 'splash'));
   // Still in the server's HTML and while it hydrates; it plays from the first client render.
   const play = useHydrated() ? 1 : 0;
   // The splash leaving: its wordmark flying onto the nav's (`to`), or, tapped away mid-move, the whole of it fading.
@@ -54,14 +51,13 @@ export function Curtain() {
   const [gone, setGone] = useState(false);
   const flying = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    opened = true;
     if (kind === 'swap') {
       const done = setTimeout(() => setGone(true), hold + lift);
       return () => clearTimeout(done);
     }
     muteHello();
     // Reduce Motion: the CSS hides the splash and its mark never lands, so the nav's own must stay in sight.
-    if (!web || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!web || calm()) return;
     // The nav's own wordmark waits out of sight: the splash's lands in its place, and two would show double on the way.
     const root = document.documentElement;
     root.dataset.splash = '1';

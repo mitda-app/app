@@ -5,19 +5,17 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
-import { fitsAge } from '@convex/lib/age';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { GiveawayHem } from '@/components/card-frame';
 import { DealTiers } from '@/components/deal-box';
-import { ListRow, Section } from '@/components/form';
+import { Section } from '@/components/form';
 import { hoursLabel } from '@/components/hours';
 import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
-import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { categoryColor, space, unfitOpacity } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useOpenGiveaway } from '@/hooks/use-giveaway';
@@ -28,7 +26,7 @@ import { useDealState } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { teaserFor } from '@/screens/feed/event-card';
 import { dayOptions, useWhen } from '@/screens/feed/filters';
-import { alsoLine, formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
+import { PlaceEventRow } from '@/screens/place/event-row';
 import type { Pin } from '@/utils/map-pins';
 import { useRoute } from '@/utils/place-route';
 import { openInMaps } from '@/utils/share';
@@ -115,33 +113,9 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
           <Appear style={{ gap: space.sm }}>
             {place && place.total > 1 && day ? <SectionHeader title={t('map.here', { day })} /> : null}
             <Section>
-              {events.map((e) => {
-                const fits = fitsAge(e, age);
-                const price = formatPrice(e);
-                const run = formatRun(e);
-                return (
-                  // The Place page's row for an event: the date tile in its category's colour, greyed outside the viewer's age.
-                  <View key={e._id} style={fits ? undefined : { opacity: unfitOpacity }}>
-                    <ListRow
-                      accessibilityRole="link"
-                      accessibilityLabel={fits ? undefined : [e.title, run ?? formatShort(e.startsAt), t('feed.ageNoFit')].join(', ')}
-                      leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
-                      meta={run ?? formatTime(e.startsAt)}
-                      title={e.title}
-                      // One event on several dates once, its later ones quietly under it (mock-up termine.html).
-                      subtitle={alsoLine(e.also, e.startsAt) ?? undefined}
-                      trailing={
-                        price ? (
-                          <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-                            {price}
-                          </ThemedText>
-                        ) : undefined
-                      }
-                      onPress={() => go({ pathname: '/e/[id]', params: { id: e._id } })}
-                    />
-                  </View>
-                );
-              })}
+              {events.map((e) => (
+                <PlaceEventRow key={e._id} event={e} age={age} onPress={() => go({ pathname: '/e/[id]', params: { id: e._id } })} />
+              ))}
             </Section>
           </Appear>
         ) : null}

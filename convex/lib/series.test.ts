@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addDays, isDate, isTime, localDate, occurrences, startMs, type Rule } from './series.ts';
+import { addDays, isDate, occurrences, startMs, type Rule } from './series.ts';
+import { isHHMM, localDate } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -77,8 +78,8 @@ test('localDate is the city date, not the UTC date', () => {
 test('date and time formats', () => {
   assert.ok(isDate('2028-02-29'));
   for (const bad of ['2027-02-29', '2026-02-30', '2026-13-01', '2026-1-1', '2026-01-01T00:00', '']) assert.ok(!isDate(bad), bad);
-  assert.ok(isTime('00:00') && isTime('23:59'));
-  for (const bad of ['24:00', '19:60', '7:30', '19.30', '']) assert.ok(!isTime(bad), bad);
+  assert.ok(isHHMM('00:00') && isHHMM('23:59'));
+  for (const bad of ['24:00', '19:60', '7:30', '19.30', '']) assert.ok(!isHHMM(bad), bad);
   assert.deepEqual(occurrences(rule({}), 'nope', '2026-12-31'), []);
   assert.deepEqual(occurrences(rule({}), '2026-11-25', 'nope'), []);
 });

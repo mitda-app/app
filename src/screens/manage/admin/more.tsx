@@ -3,7 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { ListRow, Section } from '@/components/form';
+import { ListRow, Section, ThumbIcon } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
@@ -16,7 +16,7 @@ import { formatDayDate } from '@/utils/format';
 import { Block } from '../page';
 import { dollars } from './ai/kit';
 import { GROUPS, PAGES, type PageKey } from './pages';
-import { AdminScreen, StateBadge, ThumbIcon, useWide } from './panes';
+import { AdminScreen, StateBadge, useDesk } from './panes';
 import { signalText, useSignals } from './signals';
 import { useMisses } from './watch';
 
@@ -30,7 +30,7 @@ const REST = GROUPS.filter((g) => g !== 'daily');
  */
 export function AdminMore() {
   const router = useRouter();
-  const wide = useWide();
+  const wide = useDesk();
   const { slug } = useCity();
   const now = useNow();
   const { signals, ai, jobs } = useSignals();

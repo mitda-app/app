@@ -6,7 +6,7 @@ import { deviceId } from '@/utils/device';
 import { CONVEX_HTTP as SITE } from '@/utils/origins';
 
 /** A beat at most this often, unless forced. */
-export const PULSE_EVERY = 10 * 60_000;
+const PULSE_EVERY = 10 * 60_000;
 let last = 0;
 
 /**

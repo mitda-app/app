@@ -43,18 +43,23 @@ const post = (body: object) => {
 export function trackShown(items: readonly ShownCard[]): void {
   const fresh = items.filter((item) => !cards.has(item.id));
   if (fresh.length === 0) return;
-  const counts = read();
+  const ignored: string[] = [];
   const rows = fresh.map((item) => {
     const card = { key: part() + part(), seen: seenKey({ _id: item.id, series: item.series }) };
     cards.set(item.id, card);
     if (item.pos < GLANCE && !counted.has(card.seen)) {
       counted.add(card.seen);
-      counts[card.seen] = (counts[card.seen] ?? 0) + 1;
+      ignored.push(card.seen);
     }
     const x = Object.fromEntries(FACTORS.flatMap((factor) => (item.factors[factor] === 1 ? [] : [[factor, item.factors[factor]]])));
     return { key: card.key, pos: item.pos, isPlace: item.isPlace, item: item.isPlace ? item.id : undefined, cat: item.cat, part: item.part, x };
   });
-  store.set(KEY, JSON.stringify(Object.fromEntries(Object.entries(counts).slice(-KEEP))));
+  // Most of what scrolls by counts nothing: then the record is neither read nor written.
+  if (ignored.length) {
+    const counts = read();
+    for (const seen of ignored) counts[seen] = (counts[seen] ?? 0) + 1;
+    store.set(KEY, JSON.stringify(Object.fromEntries(Object.entries(counts).slice(-KEEP))));
+  }
   for (let i = 0; i < rows.length; i += CHUNK) post({ shown: rows.slice(i, i + CHUNK) });
 }
 

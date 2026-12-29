@@ -12,10 +12,13 @@ kind per table), `convex/purge.ts` and `convex/lib/purge.ts` (deleting for good)
 - Every binnable table has `binnedAt`. Binning sets it and patches the kind's `out` fields (a status guests never see,
   and the fields that put a thing in an inbox lane). The old values of those fields go into the `bin` row's `save`.
 - `children` go in with it and come back with it: they are listed in the row and restored with it.
+- Who hears of it: a published event still to come sends the notice of a cancellation to everyone who planned or saved it
+  with an account (`binned` → `eventChanged`, [SOCIAL.md](SOCIAL.md#changes-to-events)), 10 minutes on, so "Rückgängig"
+  in time is silent. Its series and Place take their dates along the same way. "Endgültig löschen" waits until it is out.
 - Restoring puts `save` back, unsets `binnedAt`, deletes the row, and runs the kind's `restored`.
 - The daily job (`bin.purgeDue`) purges what is due, one row per mutation (`bin.purgeOne`). For Places, events,
   series and deals the kind's `purge` only schedules `purge.item`, which deletes in batches and runs again until
-  nothing is left, so a Place with years of events never has to fit in one mutation.
+  nothing is left, so a Place with years of events never has to fit in one mutation. Its children go with it there.
 - What hangs off a thing by index is deleted by `purge.item`. Ids in arrays and in fields without an index are taken
   out by the sweep (below).
 

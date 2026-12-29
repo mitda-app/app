@@ -133,13 +133,15 @@ export async function noteShown(ctx: MutationCtx, place: Doc<'places'>, shown: b
 /** A "Neuer Place" answered: what the source said beside what the card's editors made of it, and which photo was taken of those the model picked. */
 export async function notePlace(ctx: MutationCtx, find: Doc<'finds'>, yes: boolean, by: Id<'users'>, placeId?: Id<'places'>) {
   const { spot, fix = {} } = find;
+  // What the source says itself. The rest is its website's, read by the model: `patchPlace` notes that (`noteFacts`).
+  const own = Object.keys(fix).filter((k) => ['name', 'address', 'lat', 'lng', 'categories', 'hours', 'website', 'phone'].includes(k));
   if (!spot) return;
   const base = { by, title: spot.name, sourceId: find.sourceId, placeId };
   const spotHours = spot.week ? hoursText({ week: spot.week }) : (spot.hours ?? '');
   const was: Record<string, string> = { categories: spot.category ?? '', hours: spotHours, lat: String(spot.lat), lng: String(spot.lng) };
   const now: Record<string, string> = { categories: (fix.categories ?? []).join(', '), hours: hoursText(fix.hours) };
   const text = (x: unknown) => (x === undefined || x === null ? '' : String(x));
-  const fields = Object.keys(fix).map((k) => ({ field: k, was: was[k] ?? text(spot[k as keyof typeof spot]), now: now[k] ?? text(fix[k as keyof typeof fix]) }));
+  const fields = own.map((k) => ({ field: k, was: was[k] ?? text(spot[k as keyof typeof spot]), now: now[k] ?? text(fix[k as keyof typeof fix]) }));
   await note(ctx, { ...base, task: 'places', target: placeId, fields: yes ? fields : [{ field: 'place', was: 'new', now: 'refused' }] });
   const taken = spot.photos?.findIndex((p) => p.url === spot.image?.url) ?? -1;
   if (!yes || taken < 0) return;

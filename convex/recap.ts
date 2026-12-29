@@ -57,18 +57,20 @@ export const forOrganizer = query({
     const { organizer } = await requireRole(ctx, organizerId, 'staff');
     const city = await ctx.db.get(organizer.cityId);
     if (!city) return null;
-    const raw = await ctx.db
-      .query('redemptions')
-      .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - 63 * DAY))
-      .order('desc')
-      .take(SCAN);
+    const [raw, places, upcoming] = await Promise.all([
+      ctx.db
+        .query('redemptions')
+        .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - 63 * DAY))
+        .order('desc')
+        .take(SCAN),
+      ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).filter((q) => q.eq(q.field('binnedAt'), undefined)).collect(),
+      ctx.db
+        .query('events')
+        .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizerId).gt('startsAt', now))
+        .filter((q) => q.eq(q.field('binnedAt'), undefined))
+        .take(500),
+    ]);
     const month = summarize(raw.filter(counted), nightOf(now, city.timezone));
-    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).filter((q) => q.eq(q.field('binnedAt'), undefined)).collect();
-    const upcoming = await ctx.db
-      .query('events')
-      .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizerId).gt('startsAt', now))
-      .filter((q) => q.eq(q.field('binnedAt'), undefined))
-      .take(500);
 
     let demand: { plans: number; voters: number } | null = null;
     if (month.groups === 0) {
@@ -86,11 +88,12 @@ export const forOrganizer = query({
       }
     }
 
+    const [partner, fans] = await Promise.all([founding(ctx, organizer), followers(ctx, organizerId, places.map((p) => p._id))]);
     return {
       ...month,
       truncated: raw.length === SCAN,
-      founding: await founding(ctx, organizer),
-      followers: await followers(ctx, organizerId, places.map((p) => p._id)),
+      founding: partner,
+      followers: fans,
       events: upcoming.filter((e) => e.status === 'published').length,
       places: places.length,
       demand,

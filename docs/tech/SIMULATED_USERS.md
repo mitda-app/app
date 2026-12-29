@@ -46,7 +46,7 @@ Start the personas at `?from=link`: a browser that has never seen the feed is se
 
 ## Load (backend)
 
-`scripts/load-test.mjs` runs N guests against a Convex backend, each on its own WebSocket with its own IP (`X-Forwarded-For`). A guest opens Entdecken live (`feed.list` tonight + week, `feed.places`), opens 1–3 events, then either makes a plan or votes on one going round (`POST /vote`), and stays subscribed to it while the others vote (so each vote re-runs `plans.get` for everyone watching that plan). It prints p50/p95/p99/max per call and the errors.
+`scripts/load-test.mjs` runs N guests against a Convex backend, each on its own WebSocket with its own IP (`X-Forwarded-For`). A guest opens Entdecken live (`feed.list` tonight + week, `feed.placePage`), opens 1–3 events, then either makes a plan or votes on one going round (`POST /vote`), and stays subscribed to it while the others vote (so each vote re-runs `plans.get` for everyone watching that plan). It prints p50/p95/p99/max per call and the errors.
 
 ```
 node scripts/load-test.mjs --users 500 --ramp 60 --dwell 60

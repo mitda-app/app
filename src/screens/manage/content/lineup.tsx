@@ -1,6 +1,7 @@
 // An event's programme (its acts) inside the event form. Not ./program.ts: that is the week view of a venue's events.
 import { View } from 'react-native';
 
+import { MAX_SLOTS } from '@convex/lib/manage';
 import { Button } from '@/components/button';
 import { DateTimeField, Field, Section, SwitchRow } from '@/components/form';
 import { RouteSheet } from '@/components/route-sheet';
@@ -11,10 +12,8 @@ import { HOUR, nextSlotStart, shiftSlots } from '@/utils/manage-dates';
 import { AddRow, StubRow } from '../page';
 import { PickOne } from './shared';
 
-const MAX_ACTS = 150; // convex/lib/manage.ts checkProgram
-
 /** One act in the form. `key`: its identity in the list; `stage`: '' for none. */
-export type Act = { key: number; title: string; startsAt: number; endsAt: number | undefined; stage: string };
+type Act = { key: number; title: string; startsAt: number; endsAt: number | undefined; stage: string };
 
 /** Form state from an event's programme, moved by `shift` ms (a duplicate lands a week later, its acts with it). */
 export const actsOf = (program: readonly { title: string; startsAt: number; endsAt?: number; stage?: string }[] = [], shift = 0): Act[] =>
@@ -62,7 +61,7 @@ export function ProgramSection({
         {acts.map((a) => (
           <StubRow key={a.key} time={a.startsAt} title={a.title.trim() || t('manage.content.newAct')} subtitle={a.stage.trim() || undefined} onPress={() => onOpen(a.key)} />
         ))}
-        {acts.length < MAX_ACTS ? <AddRow key="add" label={t('manage.content.addAct')} onPress={add} /> : null}
+        {acts.length < MAX_SLOTS ? <AddRow key="add" label={t('manage.content.addAct')} onPress={add} /> : null}
       </Section>
       {editing ? (
         // Changes land in the form's draft as they are typed: nothing is saved until the form is, so removing asks nothing.

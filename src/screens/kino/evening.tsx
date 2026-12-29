@@ -33,7 +33,7 @@ import { errorCode } from '@/utils/manage-error';
 import { metersTo, near } from '@/utils/near';
 
 import type { FilmPageData } from './film';
-import { closingText, dayHead, FilmPoster, filmLine, nightsFrom } from './parts';
+import { byNight, closingText, dayHead, FilmPoster, filmLine, nightsFrom } from './parts';
 
 type Step = 'when' | 'evening';
 /** How far the line has come on each step: a plan starts with a head start (`Track`), the evening is where it opens. */
@@ -67,11 +67,7 @@ export function EveningSheet({ filmId, now: given }: { filmId?: string; now?: nu
   const [step, setStep] = useState<Step>('when');
 
   // The film's showings by night, in time order.
-  const nights = useMemo(() => {
-    const by = new Map<string, Showing[]>();
-    for (const s of film?.showings ?? []) by.set(nightKey(s.startsAt), [...(by.get(nightKey(s.startsAt)) ?? []), s]);
-    return [...by];
-  }, [film]);
+  const nights = useMemo(() => byNight(film?.showings ?? []), [film]);
   const [night, setNight] = useState<string>();
   const shows = (nights.find(([key]) => key === night) ?? nights[0])?.[1] ?? [];
   const [picked, setPicked] = useState<string[]>();

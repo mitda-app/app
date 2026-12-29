@@ -40,6 +40,14 @@ const SnackbarHost =
  */
 export const useToast = (): ToastApi => useContext(ToastContext);
 
+/** An action without a form to carry a status line (a card, a row, a pinned bar): its failure, the `error` of `useRun`, shows as a toast. */
+export function useErrorToast(error: string | undefined) {
+  const toast = useToast();
+  useEffect(() => {
+    if (error) toast.show(error);
+  }, [error, toast]);
+}
+
 /**
  * A screen with chrome along the bottom (tab bar, action bar) says how tall it is, so a toast sits above it and never
  * on a control. While the screen is focused; 0 again when it leaves.

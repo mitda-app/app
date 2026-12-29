@@ -7,20 +7,22 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { ROLES, type Role } from '@convex/lib/roles';
+import type { Role } from '@convex/lib/roles';
 import { Button } from '@/components/button';
 import { QrCode } from '@/components/qr-code';
 import { Segmented } from '@/components/segmented';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { iconSize } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { publicUrl } from '@/utils/share';
 
 import { useRowAction } from './admin/actions';
+import { ROLE_OPTIONS } from './choices';
 
-const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
 const QR = iconSize.illustration * 1.5;
 
 /**
@@ -73,14 +75,15 @@ export function TeamMemberSheet() {
   const { org, id } = useLocalSearchParams<{ org: string; id: string }>();
   const organizerId = org as Id<'organizers'>;
   const close = useGoBack();
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const team = useQuery(api.team.members, { organizerId, now });
   const setRole = useMutation(api.team.setRole);
   const removeMember = useMutation(api.team.removeMember);
   const act = useRowAction();
   const [asking, setAsking] = useState(false);
-  const member = team?.members.find((m) => m.membershipId === id);
-  if (!member) return null;
+  // Kept: removed here, the sheet still shows them while it closes.
+  const member = useKept(team?.members.find((m) => m.membershipId === id));
+  if (!member) return <Sheet title={team ? t('manage.facts.gone') : ''} />;
   const name = member.name ?? t<string>('manage.team.noName');
   if (asking) {
     return (

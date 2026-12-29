@@ -128,9 +128,9 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 
 ### Changes to events
 
-- **Triggers:** cancelled, start moved by 30 minutes or more, another place. Nothing else; un-cancelling alone is silent. Never for events that already started or were never public.
+- **Triggers:** cancelled, deleted (into the bin, also with its series or Place) or hidden by an admin (both read as cancelled, since 1.136), start moved by 30 minutes or more, another place. Nothing else; un-cancelling alone is silent. Never for events that already started or were never public.
 - **Who:** signed-in people who saved the event, made a plan with it (open, or fixed on it), voted in such a plan, or host / asked to join a round there. Each once. Not followers. Deal codes are not included: a redemption belongs to a deal, not an event, and exists only once redeemed.
-- **How:** every mutation that writes an event calls `eventChanged(ctx, before)` (`convex/changes.ts`): `manage.updateEvent`, `manage.setEventStatus`, series sync / skip / unskip / end, and the admin's approval of a reviewed edit. It stores what people last knew in `events.changeKnown` and schedules `changes.flush` 10 minutes later. The flush compares that with the event as it is then, sends one push (`pushTo`, opens `/e/<id>`) and clears the field; back where it was = no push. While the event is out of sight (in review, hidden) the notice waits.
+- **How:** every mutation that writes an event calls `eventChanged(ctx, before)` (`convex/changes.ts`): `manage.updateEvent`, `manage.setEventStatus`, series sync / skip / unskip / end, and the admin's approval of a reviewed edit. It stores what people last knew in `events.changeKnown` and schedules `changes.flush` 10 minutes later. The flush compares that with the event as it is then, sends one push (`pushTo`, opens `/e/<id>`) and clears the field; back where it was = no push. While the event is back in review the notice waits. A deleted event that is restored within the 10 minutes: nobody hears.
 - **Push copy:** kinds `event.cancelled` (body = the venue's reason), `event.moved`, `event.newPlace` in `convex/lib/notify.ts`, in each person's language. No activity row (that list is the venue dashboard's). Who planned, voted or has a round there gets it as "Pläne und Runden", who only saved the event as "Places und Events" (the switches in Einstellungen). An account no push reaches (the web) gets the same as one mail ([MAIL.md](MAIL.md#where-push-cannot-reach-2026-12-07)).
 - **Reason:** `manage.setEventStatus` takes an optional `reason` (`events.cancelReason`, max. 300), shown under "Abgesagt" on the event page.
 - **Guests:** the vote page marks an option "Neue Zeit" / "Neuer Place" when `events.changed.at` is later than the plan (`plans.get` → `moved`); cancelled options already say "Abgesagt".
@@ -160,7 +160,7 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 | `plans` | `crewNotifiedAt?` | |
 | `votes` | index `by_user` | crew and account deletion |
 
-Account deletion removes rounds, requests, quick messages, live registrations, round mates, crew links, nights out and "Bin daheim" times, follows, lists and visits (`removeUser`).
+Account deletion tells everyone in a round the person hosted that it is off (`round.off`, no name) and removes rounds, requests, quick messages, live registrations, round mates, crew links, nights out and "Bin daheim" times, follows, lists and visits (`removeUser`).
 
 ## Without reception
 

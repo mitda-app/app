@@ -12,7 +12,7 @@ import { openGiveaway, prizeText, type EventGiveaway } from '@/utils/giveaway';
 /** The words of an event's open giveaway for its card (`GiveawayHem`) and, as `short`, its row; null without one, once it is drawn, and while entering is switched off. */
 export function useOpenGiveaway(item: { giveaway?: EventGiveaway | null } | null) {
   const on = useFlag('giveaways');
-  const now = useNow();
+  const now = useNow(60_000, !!item?.giveaway);
   const g = on ? openGiveaway(item?.giveaway, now) : null;
   if (!g) return null;
   const words = { what: prizeText(g.count, g.prize), at: formatDeadline(g.drawAt, now) };

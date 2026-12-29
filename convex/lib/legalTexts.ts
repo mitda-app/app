@@ -2,19 +2,9 @@
 // changes any more: a changed word is a new version, made in the admin area (Mehr → Rechtstexte). Also what the page shows
 // without a connection.
 // shortcut: the texts must be checked by a lawyer before launch (docs/tech/LEGAL.md).
-// One place, so the four pages can't disagree.
-export const OPERATOR = {
-  name: 'Felix Kinze & Leon Trepesch GbR',
-  partners: 'Felix Kinze und Leon Trepesch',
-  editor: 'Felix Kinze',
-  street: 'Eulitzstr. 1',
-  city: '09112 Chemnitz',
-  email: 'hallo@mitda.de',
-  phone: '+49 1567 8692146',
-  vatId: 'DE463435130',
-  webHost: 'Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen', // website, error log
-  dataHost: 'dashserv (Felix Gassan, Realtox Media, Talweg 4s, 21149 Hamburg)', // the live backend, serve.mitda.de
-};
+import { OPERATOR } from './profiles.ts';
+
+export { OPERATOR };
 
 export type Block = { heading?: string; body: string[] };
 

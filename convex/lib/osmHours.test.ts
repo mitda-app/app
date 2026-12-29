@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { nameMatches, parseOpeningHours } from './osmHours.ts';
+import { parseOpeningHours } from './osmHours.ts';
 
 const h = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
 
@@ -54,13 +54,4 @@ test('anything else is skipped, never guessed', () => {
   ]) {
     assert.equal(parseOpeningHours(value), null, value);
   }
-});
-
-test('loose name match', () => {
-  assert.equal(nameMatches('Weltecho', 'Café Weltecho'), true);
-  assert.equal(nameMatches('aaltra', 'AALTRA.'), true);
-  assert.equal(nameMatches('Weißes Haus', 'Weisses Haus'), true); // ß folds to ss
-  assert.equal(nameMatches('Brauclub', 'Brauhaus'), false);
-  assert.equal(nameMatches('Bar', 'Barbarossa'), false); // too short to count as "contained"
-  assert.equal(nameMatches('', 'x'), false);
 });

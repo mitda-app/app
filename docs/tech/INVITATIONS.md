@@ -15,7 +15,7 @@ Product context: [../PRODUCT.md §7](../PRODUCT.md). Decided with the owner on 2
 - **The page** `/g/<token>` (`src/screens/gather/page.tsx`): an event page's skeleton with the category's brand art (a Place's own photo when it has one). A guest answers in the pinned bar: "Bin dabei" and "Vielleicht", "Kann nicht" as the quiet button; once answered the three are one segmented control. A guest without a name is asked for it once (`/gather-name`), kept on the device as on the vote page. The host's time and place rows open the sheet at that question (`/gather?edit=<token>&step=…`); the name is in the ··· menu.
 - **In a Place with a group deal** the page lists the deal's tiers, marks the one the group has ("Das seid ihr": the host and every yes) and says what is missing for the next.
 - **Pläne** lists invitations by day with the other dated things: one's own with who is in, a received one with who invites and "Antworten" until answered.
-- **Pushes** (accounts only, kind `plans`): the host hears of each guest's first answer; everyone who said yes or maybe hears of a start moved by 30 minutes or more, another place, or a cancellation.
+- **Pushes** (accounts only, kind `plans`): the host hears of each guest's first answer; everyone who said yes or maybe hears of a start moved by 30 minutes or more, another place, or a cancellation (by mail where no push reaches). Guests without an account hear nothing, and the sheet says so.
 
 ## In Entdecken zeigen (asking to be public)
 

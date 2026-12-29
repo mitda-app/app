@@ -10,7 +10,7 @@ import { api } from '@convex/_generated/api';
 import { CITY_TZ, HOUR, localDate } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { Field, ListRow, Section, SwitchRow } from '@/components/form';
+import { Field, ListRow, Section, SwitchRow, ThumbIcon } from '@/components/form';
 import { RollingNumber } from '@/components/rolling-number';
 import { RouteSheet } from '@/components/route-sheet';
 import { Message } from '@/components/screen-state';
@@ -30,7 +30,7 @@ import { AddRow, Block, NotFound } from '../../page';
 import { useRowAction } from '../actions';
 import { Meter } from '../outreach-kit';
 import { ItemList, type Item } from '../list';
-import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, PaneHead, ThumbIcon, useSelection, useShown, type Line, type PaneProps } from '../panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, PaneHead, useSelection, useShown, type Line, type PaneProps } from '../panes';
 import { a, CorrectionRow, dollars, Dots, RuleRow, RuleSheet, taskName, useAnswerColors, type Rule, type Scope } from './kit';
 import { GROUPS, isKnown, quoted, TASK_ICON, weakest, type Group, type Known } from './model';
 

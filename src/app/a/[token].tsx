@@ -1,9 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
 import { t } from '@/i18n';
 import { EveningPage, eveningTitle } from '@/screens/evening';
 import { iosAppId, storeUrls } from '@/utils/app-links';
+import { queryClock } from '@/utils/clock';
 import { noindex, quick, siteUrl } from '@/utils/seo';
 
 /**
@@ -12,7 +14,7 @@ import { noindex, quick, siteUrl } from '@/utils/seo';
  */
 export async function generateMetadata(request: { url: string } | undefined, params: Record<string, string | string[]>) {
   const token = String(params.token);
-  const evening = await quick(api.evenings.get, { token, now: Date.now() });
+  const evening = await quick(api.evenings.get, { token, now: queryClock(Date.now(), HOUR) });
   const title = eveningTitle(evening?.creatorName ?? null, false);
   const names = (evening?.stops ?? []).flatMap((s) => (s.kind === 'place' ? (s.place ? [s.place.name] : []) : s.event ? [s.event.title] : []));
   const description = names.length ? names.join(' → ') : t('eveningPage.ogDescription');

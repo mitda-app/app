@@ -3,93 +3,43 @@
 // The functions of convex/giveaways.ts from entering to the door, run as they are against a small database in memory:
 // the draw is random and runs by itself at a set minute, so nobody would see it go wrong until people had lost.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { test } from 'node:test';
 
-import { build } from 'esbuild';
+import { getFunctionName } from 'convex/server';
+
+import { bundle, world as database } from '../scripts/lib/convex-fake.mjs';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const dir = mkdtempSync(join(tmpdir(), 'giveaways-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
-
-await build({
-  entryPoints: [fileURLToPath(new URL('./giveaways.ts', import.meta.url))],
-  outfile: join(dir, 'giveaways.mjs'),
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'error',
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
-  plugins: [
-    {
-      name: 'stubs',
-      setup(b) {
-        // Who is signed in is the test's word; the flag is on; an event's card is another file's business.
-        const stubs: Record<string, string> = {
-          '@convex-dev/auth/server': 'export const getAuthUserId = async (ctx) => ctx.me ?? null;',
-          './flags': 'export const flagOn = async () => true;',
-          './feed': 'export const eventCard = async (ctx, event) => ({ _id: event._id, title: event.title, startsAt: event.startsAt });',
-        };
-        b.onResolve({ filter: /.*/ }, (a) => (a.path in stubs && (a.path[0] === '@' || a.importer.endsWith('giveaways.ts')) ? { path: a.path, namespace: 'stub' } : undefined));
-        b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: stubs[a.path] }));
-      },
-    },
-  ],
-});
 process.env.IP_HASH_SALT = 'test';
-const fns = await import(pathToFileURL(join(dir, 'giveaways.mjs')).href);
+// The flag is on; an event's card is another file's business.
+const fns = await bundle("export * from './giveaways'", {
+  './flags': 'export const flagOn = async () => true;',
+  './feed': 'export const eventCard = async (ctx, event) => ({ _id: event._id, title: event.title, startsAt: event.startsAt });',
+});
 
 type Row = Record<string, any>;
-/** Tables as arrays; an index is a filter, in insertion order. */
 function world() {
-  const tables: Record<string, Row[]> = {};
+  const { db, of } = database();
   const pushes: { key: string; userIds: string[]; url: string; args: Row }[] = [];
-  let id = 0;
-  const of = (t: string) => (tables[t] ??= []);
-  const find = (x: string) => of(String(x).split(':')[0]).find((r) => r._id === x) ?? null;
-  const query = (t: string) => {
-    let rows = [...of(t)];
-    const self: Row = {
-      withIndex: (_: string, f?: (q: Row) => unknown) => {
-        const cmp = (test: (a: any, b: any) => boolean) => (field: string, value: unknown) => ((rows = rows.filter((r) => test(r[field], value))), q);
-        const q: Row = { eq: cmp((a, b) => a === b), gt: cmp((a, b) => a > b), gte: cmp((a, b) => a >= b), lt: cmp((a, b) => a < b), lte: cmp((a, b) => a <= b) };
-        f?.(q);
-        return self;
-      },
-      order: (o: string) => (o === 'desc' && rows.reverse(), self),
-      take: async (n: number) => rows.slice(0, n).map((r) => ({ ...r })),
-      first: async () => (rows[0] ? { ...rows[0] } : null),
-      unique: async () => (assert.ok(rows.length < 2), rows[0] ? { ...rows[0] } : null),
-    };
-    return self;
-  };
-  const db = {
-    query,
-    get: async (x: string) => (x ? (find(x) ? { ...find(x) } : null) : null),
-    insert: async (t: string, doc: Row) => {
-      const row = { _id: `${t}:${++id}`, _creationTime: Date.now(), ...doc };
-      of(t).push(row);
-      return row._id;
-    },
-    patch: async (x: string, p: Row) => void Object.assign(find(x)!, p),
-    delete: async (x: string) => void of(x.split(':')[0]).splice(of(x.split(':')[0]).indexOf(find(x)!), 1),
-    normalizeId: (t: string, x: string) => (x.startsWith(`${t}:`) ? x : null),
-  };
   const later: { name: string; args: Row }[] = [];
   const scheduler = {
-    runAfter: async (_: number, ref: Row, args: Row) => {
-      const name = String(ref[Symbol.for('functionName') as any] ?? '');
-      if (args.key) pushes.push(args as any);
+    runAfter: async (_: number, ref: any, args: Row) => {
+      const name = getFunctionName(ref).split(':')[1];
+      if (name === 'pushToUsers') pushes.push(args as any);
       else later.push({ name, args });
     },
   };
   const as = (me: string | null) => ({ db, scheduler, me, auth: { getUserIdentity: async () => null }, runQuery: async () => null });
   const call = (me: string | null, name: string, args: Row = {}) => fns[name]._handler(as(me), args);
-  return { db, tables, pushes, later, call, of };
+  /** The minute's job and the runs it starts, each on its own: which of them failed. */
+  const tick = async () => {
+    await call(null, 'tick');
+    const steps = later.filter((l) => l.name === 'step');
+    later.splice(0, later.length, ...later.filter((l) => l.name !== 'step'));
+    return (await Promise.allSettled(steps.map((l) => call(null, 'step', l.args)))).map((r) => r.status);
+  };
+  return { db, pushes, later, call, of, tick };
 }
 
 const refused = (p: Promise<unknown>, code: string) => assert.rejects(p, (e: Row) => (assert.equal(e.data, code), true));
@@ -113,7 +63,7 @@ async function setup(over: Row = {}, trust = 'partner', rules = true) {
   /** The clock can't be moved, so the deadline is. */
   const due = async () => {
     await w.db.patch(g()._id, { nextAt: 1, ...(g().confirmBy && { confirmBy: 1 }) });
-    await w.call(null, 'tick');
+    assert.ok((await w.tick()).every((s) => s === 'fulfilled'));
   };
   return { ...w, boss, organizerId, eventId, person, g, enter, join, due };
 }
@@ -209,6 +159,28 @@ test('one entry per person and phone, the team stays out, and the age holds', as
   assert.deepEqual([seen.names.sort(), seen.entry, seen.mine], [['Lena', 'Max'], null, false]);
   await s.call(lena, 'leave', { giveawayId: s.g()._id });
   assert.deepEqual((await s.call(null, 'page', { token })).names, ['Max']);
+});
+
+test('one whose draw fails holds up no other, and the admins hear of it once', async () => {
+  const s = await setup();
+  const broken = s.g()._id;
+  await s.enter(await s.person('Lena'));
+  await s.db.delete(s.of('giveawayEntries')[0]._id); // a person without their entry: the draw throws
+  const { cityId, startsAt } = s.of('events')[0];
+  const eventId = await s.db.insert('events', { title: 'Zwei', cityId, organizerId: s.organizerId, status: 'published', startsAt });
+  await s.call(s.boss, 'create', { organizerId: s.organizerId, eventId, giveaway: { prize: 'Shirts', count: 1, maxGroup: 1, ageMin: 18, drawAt: Date.now() + DAY + HOUR } });
+  const max = await s.person('Max');
+  await s.enter(max);
+  const admin = await s.db.insert('users', { name: 'Admin', isAdmin: true });
+  s.pushes.length = 0;
+  for (const g of s.of('giveaways')) g.nextAt = 1;
+  assert.deepEqual(await s.tick(), ['rejected', 'fulfilled']);
+  assert.equal(s.g().status, 'drawn');
+  // Only the broken one is due again. A second run for the other finds nothing to do.
+  assert.deepEqual(await s.tick(), ['rejected']);
+  await s.call(null, 'step', { giveawayId: s.g()._id });
+  assert.equal(s.of('giveawayDraws').filter((d: Row) => d.giveawayId !== broken).length, 1);
+  assert.deepEqual(s.pushes.filter((p) => p.key === 'admin').map((p) => [p.userIds, p.args.body]), [[[admin], 'Tickets'], [[admin], 'Shirts']]);
 });
 
 test('a new venue cannot offer one, a trusted one waits for us; a cancelled event ends it; the venue cannot stop what people entered', async () => {

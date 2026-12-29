@@ -10,7 +10,7 @@ import { Swap } from '@/components/motion';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { brandBody, brandBodyBold, brandSurface, categoryColors, colors, control, onSoft, radius, site, siteShell, space, type CategoryFamily, type icons } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { appLang, t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 
 import { Lost } from '../lost';
@@ -26,7 +26,6 @@ const web = process.env.EXPO_OS === 'web';
 // Buttons into the app: once it is out, and always in the app itself (as on the start page).
 const open = launched || !web;
 const k = (key: string, v?: object) => t(`site.help.${key}`, v);
-const language = () => (i18n.locale === 'en' ? 'en' : 'de');
 
 const LOOK: Record<HelpTopic, { icon: keyof typeof icons; family: CategoryFamily }> = {
   start: { icon: 'plans', family: 'violet' },
@@ -71,7 +70,7 @@ function Questions({ articles, topics }: { articles: readonly HelpArticle[]; top
           <Touchable {...m('link')} accessibilityRole="link" href={helpPath(a.slug) as Href} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: control.lg, paddingVertical: space.lg }}>
             <View style={{ flex: 1, gap: space.xxs }}>
               <ThemedText variant="headline" style={[brandBodyBold, siteShell.faq.q]}>
-                {a[language()].title}
+                {a[appLang()].title}
               </ThemedText>
               {topics ? (
                 <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
@@ -112,7 +111,7 @@ function Contact({ subject }: { subject?: string }) {
 function Help({ home, subject, children }: { home?: boolean; subject?: string; children: ReactNode }) {
   const [query, setQuery] = useState('');
   const asked = query.trim().length > 1;
-  const found = asked ? searchHelp(query, language()) : [];
+  const found = asked ? searchHelp(query, appLang()) : [];
   const field = (
     <View {...({ role: 'search' } as object)} style={{ width: '100%', maxWidth: pillWidth }}>
       <Pill
@@ -235,7 +234,7 @@ function Topic({ topic }: { topic: HelpTopic }) {
 /** An article: the answer first, then the steps, then what else can matter. Beside it (under it on a phone) the topic's other questions. */
 function Article({ article }: { article: HelpArticle }) {
   const { topic, app, site: page } = article;
-  const text = article[language()];
+  const text = article[appLang()];
   const ground = categoryColors[LOOK[topic].family].soft;
   const others = inTopic(topic).filter((a) => a !== article);
   return (
@@ -307,7 +306,7 @@ function Article({ article }: { article: HelpArticle }) {
                 <View key={a.slug} role="listitem">
                   <Touchable accessibilityRole="link" href={helpPath(a.slug) as Href} style={{ minHeight: control.md, justifyContent: 'center', paddingVertical: space.xs }}>
                     <ThemedText tone="secondaryLabel" style={brandBody}>
-                      {a[language()].title}
+                      {a[appLang()].title}
                     </ThemedText>
                   </Touchable>
                 </View>

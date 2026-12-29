@@ -6,7 +6,8 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { allPlaces } from './admin';
-import { audit, claimable, requireAdmin } from './lib/access';
+import { audit, claimable, isClaimable, requireAdmin } from './lib/access';
+import { cached } from './lib/cache';
 import { requireCity } from './lib/city';
 import { imageFor } from './lib/images';
 import { isEmail, normalEmail } from './lib/loginCode';
@@ -156,8 +157,8 @@ export const ensure = mutation({
 
 /**
  * The city's published Places and where each stands: `today` is the handful to do next, `counts` every stage.
- * shortcut: reads up to 1000 places and, per place, its events of the next 30 days (at most 50); fine for one city,
- * a stored counter past that.
+ * shortcut: reads up to 1000 places and the city's next 3000 events of 30 days (later ones are not counted); fine for
+ * one city, a stored counter past that.
  */
 export const list = query({
   args: { citySlug: v.string(), now: v.number() },
@@ -166,11 +167,17 @@ export const list = query({
     const city = await requireCity(ctx, args.citySlug);
     const places = (await allPlaces(ctx, [city])).filter((p) => p.status === 'published');
     const rows = new Map((await ctx.db.query('outreach').withIndex('by_city', (q) => q.eq('cityId', city._id)).collect()).map((r) => [r.placeId, r]));
+    const next = await ctx.db
+      .query('events')
+      .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', args.now).lt('startsAt', args.now + 30 * DAY))
+      .take(3000);
+    const byPlace = Map.groupBy(next, (e) => e.placeId);
+    const get = cached(ctx); // most Places share the editorial's organizer
     const out = await Promise.all(
       places.map(async (place) => {
         const row = rows.get(place._id);
-        const hasAccount = !(await claimable(ctx, place));
-        const events = await coming(ctx, place._id, args.now, args.now + 30 * DAY, 50);
+        const hasAccount = !isClaimable(place.organizerId, await get(place.organizerId));
+        const events = byPlace.get(place._id) ?? [];
         return {
           placeId: place._id,
           name: place.name,
@@ -195,6 +202,23 @@ export const list = query({
     const counts = { open: 0, asked: 0, yes: 0, account: 0, no: 0 };
     for (const r of out) counts[r.stage]++;
     return { places: out, today: todayPicks(out, args.now).map((r) => r.placeId), counts };
+  },
+});
+
+/** How many Places are due for a second try (`due` in `list`): the sidebar's number, without reading every Place. */
+export const dueCount = query({
+  args: { citySlug: v.string(), now: v.number() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const city = await requireCity(ctx, args.citySlug);
+    const rows = await ctx.db.query('outreach').withIndex('by_city', (q) => q.eq('cityId', city._id)).collect();
+    const due = await Promise.all(
+      rows.filter((r) => isDue(r, false, args.now)).map(async (r) => {
+        const place = await ctx.db.get(r.placeId);
+        return place?.status === 'published' && (await claimable(ctx, place));
+      }),
+    );
+    return due.filter(Boolean).length;
   },
 });
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -16,7 +16,7 @@ import { Icon } from '@/components/icon';
 import { Appear, Swap, skeletonOut } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
+import { useErrorToast } from '@/components/toast';
 import { space, type, useBrand } from '@/constants/theme';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
@@ -96,15 +96,11 @@ function RoundRow({ round, deal, run, busy }: { round: Round; deal: Deal; run: R
 export function RoundSection({ eventId, startsAt, deal }: { eventId: string; startsAt: number; deal: Deal }) {
   const router = useRouter();
   const gate = useGate();
-  const toast = useToast();
   const [now] = useState(() => queryClock());
   const over = startsAt < now - ROUNDS_UNTIL_MS;
   const data = useQuery(api.rounds.forEvent, over ? 'skip' : { eventId, now });
   const { run, busy, error } = useRoundAction();
-  // Row actions in a list have no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
   if (over) return null;
   if (!data) {
     return (

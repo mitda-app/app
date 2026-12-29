@@ -1,7 +1,6 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -19,8 +18,9 @@ import { Page, PageTitle } from '@/components/page';
 import type { PageMenuItem } from '@/components/page-menu';
 import { ScreenMessage } from '@/components/screen-state';
 import { ShareButton } from '@/components/share-button';
+import { useGoBack } from '@/components/sheet';
 import { SignIn } from '@/components/sign-in';
-import { useToast } from '@/components/toast';
+import { useErrorToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
 import { categoryColor, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
@@ -33,9 +33,8 @@ import { formatShort, formatTime } from '@/utils/format';
 import { openInMaps } from '@/utils/share';
 
 import { useRoundAction } from './action';
-import { leadText, SignDot, spotTitle, statusText, tagWords, useRoundUpdate, useSay } from './parts';
+import { leadText, othersIn, reportHref, SignDot, spotTitle, statusText, tagWords, useRoundUpdate, useSay, type Round } from './parts';
 
-type Round = NonNullable<FunctionReturnType<typeof api.rounds.get>>;
 const web = process.env.EXPO_OS === 'web';
 
 /**
@@ -44,7 +43,6 @@ const web = process.env.EXPO_OS === 'web';
  * with their quick messages on the night in the pinned bar; outsiders get who hosts, the tags and the seats.
  */
 export function RoundPage({ id }: { id: string }) {
-
   const round = useQuery(api.rounds.get, roundArgs(id));
   // The host calls it off: the page goes back with the round it had, never a flash of "gone".
   const [leaving, setLeaving] = useState(false);
@@ -91,7 +89,7 @@ function Gone({ why }: { why: 'age' | 'young' | 'gone' }) {
 
 function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: boolean) => void }) {
   const router = useRouter();
-  const toast = useToast();
+  const goBack = useGoBack();
   const { run, busy, error } = useRoundAction();
   const join = useMutation(api.rounds.join);
   const leave = useMutation(api.rounds.leave);
@@ -100,10 +98,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
   const say = useSay();
   const sayHome = useSayHome();
   const update = useRoundUpdate();
-  // Actions here have no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
-  useEffect(() => {
-    if (error) toast.show(error);
-  }, [error, toast]);
+  useErrorToast(error);
 
   const { event, my, meet } = round;
   const host = my === 'host';
@@ -113,8 +108,6 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
   const tags: BadgeSpec[] = tagWords(round.tags).map((label) => ({ label, tone: 'muted' }));
   const me = round.who.find((w) => w.me);
   const edit = (what: 'spot' | 'time' | 'sign' | 'tags' | 'say') => router.push(`/round/edit?id=${round._id}&what=${what}` as Href);
-  const report = (name: string, about?: string) =>
-    router.push(`/report?kind=round&id=${round._id}&name=${encodeURIComponent(name)}${about ? `&about=${about}` : ''}` as Href);
 
   // Where the round meets, for Route: the pre-drink place, else the event's place.
   const target =
@@ -122,10 +115,10 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
   const route = target ? () => void openInMaps(target.name, target.at) : undefined;
 
   // "Melden" for each other person: the ··· menu, so no row carries a flag. Without an id it is the host (rounds.report).
-  const reportable = inside ? [...round.who.filter((w) => !w.me).map((w) => ({ name: w.name, about: w._id as string })), ...round.requests.map((r) => ({ name: r.name, about: r.userId as string }))] : [{ name: round.host, about: undefined }];
+  const reportable: { name: string; about?: string }[] = inside ? othersIn(round) : round.host ? [{ name: round.host }] : [];
   const menu: PageMenuItem[] = [
     { title: t('social.rounds.toEvent'), icon: 'calendar', onPress: () => router.push({ pathname: '/e/[id]', params: { id: event._id } }) },
-    ...reportable.filter((p) => p.name).map((p) => ({ title: t('social.rounds.reportPerson', { name: p.name }), icon: 'flag' as const, onPress: () => report(p.name, p.about) })),
+    ...reportable.map((p) => ({ title: t('social.rounds.reportPerson', { name: p.name }), icon: 'flag' as const, onPress: () => router.push(reportHref(round._id, p)) })),
   ];
 
   const cancel = () =>
@@ -133,10 +126,9 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
       title: t('social.rounds.cancel'),
       body: t('social.rounds.cancelConfirm'),
       action: t('social.rounds.cancel'),
-      cancel: t('common.cancel'),
       onConfirm: async () => {
         setLeaving(true);
-        if (await run(() => leave({ roundId: round._id }), { done: t('social.rounds.done.cancelled') })) router.back();
+        if (await run(() => leave({ roundId: round._id }), { done: t('social.rounds.done.cancelled') })) goBack();
         else setLeaving(false);
       },
     });
@@ -147,7 +139,6 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
       title: t('social.rounds.kickTitle'),
       body: t('social.rounds.kickConfirm', { name: who.name }),
       action: t('social.rounds.kick'),
-      cancel: t('common.cancel'),
       onConfirm: () => void run(() => kick({ roundId: round._id, userId: who._id }), { done: t('social.rounds.done.kicked', { name: who.name }) }),
     });
   const mine = me?.say ?? null;

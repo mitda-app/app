@@ -15,7 +15,7 @@ import { chips, FilterFrame, Group } from '@/screens/feed/filter-sheet';
 import { haptic } from '@/utils/haptics';
 
 import { applyKinoFilters, kinoFilterLabels, MOODS, resetKinoFilters, SLOTS, toggleMood, toggleOv, toggleShort, toggleSlot, useKinoFilters } from './filters';
-import { DAYS, useProgramme } from './parts';
+import { dayOf, useProgramme } from './parts';
 
 /**
  * `/kino-filter?day=&place=`, opened by the Kino page's filter button: "Stimmung" (several), "Uhrzeit" (one), "Länge",
@@ -24,13 +24,11 @@ import { DAYS, useProgramme } from './parts';
  */
 export function KinoFilterSheet() {
   const params = useLocalSearchParams<{ day?: string; place?: string }>();
-  const day = Number(params.day);
-  const offset = Number.isInteger(day) && day >= 0 && day < DAYS ? day : 0;
   const close = useGoBack();
   const filters = useKinoFilters();
   const tz = useCity().city?.timezone;
   // The page's own query (same day, same clock): it comes from the cache.
-  const { data } = useProgramme(offset, (params.place || undefined) as Id<'places'> | undefined);
+  const { data } = useProgramme(dayOf(params.day), (params.place || undefined) as Id<'places'> | undefined);
   // The last known count stays while the next one loads, so the button doesn't blink.
   const count = useKept(data === undefined ? undefined : applyKinoFilters(data?.films ?? [], filters, tz).length);
   const filtered = kinoFilterLabels(filters).length > 0;

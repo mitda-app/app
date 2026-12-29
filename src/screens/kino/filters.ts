@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { t } from '@/i18n';
+import { deviceValue } from '@/utils/device-value';
 
 import type { KinoFilters, Mood, Slot } from './filter-core';
 
@@ -11,25 +12,16 @@ export type { KinoFilters, Mood, Slot } from './filter-core';
 
 const NONE: KinoFilters = { moods: [] };
 
-let filters = NONE;
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => void listeners.delete(fn);
-};
-const get = () => filters;
-const set = (next: KinoFilters) => {
-  filters = next;
-  listeners.forEach((fn) => fn());
-};
+const picked = deviceValue(NONE);
+const change = (next: (f: KinoFilters) => KinoFilters) => picked.set(next(picked.get()));
 
-export const useKinoFilters = () => useSyncExternalStore(subscribe, get, get);
-export const toggleMood = (mood: Mood) => set({ ...filters, moods: filters.moods.includes(mood) ? filters.moods.filter((m) => m !== mood) : [...filters.moods, mood] });
+export const useKinoFilters = () => useSyncExternalStore(picked.subscribe, picked.get, picked.get);
+export const toggleMood = (mood: Mood) => change((f) => ({ ...f, moods: f.moods.includes(mood) ? f.moods.filter((m) => m !== mood) : [...f.moods, mood] }));
 /** One at a time; picking the chosen one again clears it. */
-export const toggleSlot = (slot: Slot) => set({ ...filters, slot: filters.slot === slot ? undefined : slot });
-export const toggleShort = () => set({ ...filters, short: filters.short ? undefined : true });
-export const toggleOv = () => set({ ...filters, ov: filters.ov ? undefined : true });
-export const resetKinoFilters = () => set(NONE);
+export const toggleSlot = (slot: Slot) => change((f) => ({ ...f, slot: f.slot === slot ? undefined : slot }));
+export const toggleShort = () => change((f) => ({ ...f, short: f.short ? undefined : true }));
+export const toggleOv = () => change((f) => ({ ...f, ov: f.ov ? undefined : true }));
+export const resetKinoFilters = () => picked.set(NONE);
 
 /** What is picked, in words, for the context line under the bar ("Zum Lachen · Ab 20 Uhr"). */
 export const kinoFilterLabels = (f: KinoFilters) => [

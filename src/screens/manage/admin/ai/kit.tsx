@@ -7,6 +7,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { RULE_MAX } from '@convex/lib/memory';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, ListRow, Section, ThumbIcon, Toggle } from '@/components/form';
 import { RouteSheet } from '@/components/route-sheet';
@@ -22,6 +23,7 @@ import { formatAgo } from '@/utils/format';
 import { Diff } from '../../tile';
 import { useBinned } from '../../bin';
 import { useRowAction } from '../actions';
+import { category } from '../inbox/kit';
 import { fieldIcon, isKnown, shortValue } from './model';
 
 export type Rule = FunctionReturnType<typeof api.ai.sourceRules>[number];
@@ -30,7 +32,6 @@ type Correction = FunctionReturnType<typeof api.ai.task>['corrections'][number];
 export const a = (key: string, options?: Record<string, unknown>) => t(`manage.ai.${key}`, options);
 export const taskName = (task: string) => (isKnown(task) ? a(`tasks.${task}.name`) : task);
 
-const RULE_MAX = 200; // convex/lib/memory.ts
 const DOLLAR = 1_000_000;
 const money = (digits: number) => new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: 2 });
 /** Micro-dollars as they are billed: "1,84 $". Less than a cent says so, a round cap has no cents (`round`). */
@@ -61,7 +62,6 @@ export function Dots({ last }: { last: readonly boolean[] }) {
 }
 
 type Where = { source: { _id: string; name: string; image: string | null } | null; place: { _id: string; name: string; image: string | null } | null };
-const category = (c: string) => t(`category.${c}`, { defaultValue: c });
 const whereName = (r: Where & { category?: string | null }) => r.source?.name ?? r.place?.name ?? (r.category ? category(r.category) : undefined);
 const by = (key: 'by' | 'who', who: { name: string | null; me: boolean } | null) => a(`${key}.${who?.me ? 'me' : who?.name ? 'name' : 'us'}`, { name: who?.name ?? '' });
 const sentence = (s: string) => s.charAt(0).toLocaleUpperCase(i18n.locale) + s.slice(1);

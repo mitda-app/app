@@ -7,11 +7,10 @@ import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
 import { ask, metered, nextDay } from './ai';
-import { BROWSER, htmlOf } from './finder';
-import { tellAdmins } from './finds';
+import { tellFinds } from './finds';
 import { audit, requireAdmin } from './lib/access';
 import { isIcal, listsEvents, uniqueFacts } from './lib/extract';
-import { fetchChecked } from './lib/fetchChecked';
+import { BROWSER, fetchChecked, htmlOf } from './lib/fetchChecked';
 import { imageFor } from './lib/images';
 import { factText, leftOut, type Memory } from './lib/memory';
 import { note } from './lib/note';
@@ -107,7 +106,7 @@ export const propose = internalMutation({
     const s = await ctx.db.get(sourceId);
     if (!s || !openRepair({ ...s, repair })) return; // it reads again, or got another address meanwhile
     await ctx.db.patch(sourceId, { repair });
-    await tellAdmins(ctx, `Quelle „${s.name}“: neue Programmseite gefunden.`, false);
+    await tellFinds(ctx, `Quelle „${s.name}“: neue Programmseite gefunden.`, false);
   },
 });
 

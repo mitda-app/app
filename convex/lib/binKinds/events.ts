@@ -6,6 +6,7 @@ import { ConvexError } from 'convex/values';
 import { internal } from '../../_generated/api';
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
+import { eventChanged } from '../../changes';
 import type { BinKind } from '../bin.ts';
 import { given } from '../redeem.ts';
 import { byId, drop, dropLinks, dropReminders, forgetFinds, gone, ROWS } from './cascade.ts';
@@ -26,7 +27,7 @@ export async function purgeEvent(ctx: MutationCtx, e: Doc<'events'>) {
   await forgetFinds(ctx, 'eventId', id);
   await dropLinks(ctx, await ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', id)).take(ROWS));
   for (const r of await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', id)).take(ROWS)) {
-    await drop(ctx, await ctx.db.query('roundMembers').withIndex('by_round', (q) => q.eq('roundId', r._id)).take(ROWS));
+    await drop(ctx, await ctx.db.query('roundMembers').withIndex('by_round_status', (q) => q.eq('roundId', r._id)).take(ROWS));
     await drop(ctx, await ctx.db.query('roundSays').withIndex('by_round', (q) => q.eq('roundId', r._id)).take(ROWS));
     await drop(ctx, await ctx.db.query('roundLive').withIndex('by_round', (q) => q.eq('roundId', r._id)).take(ROWS));
     await ctx.db.delete(r._id);
@@ -101,6 +102,11 @@ const event: BinKind<'events'> = {
   organizerId: (_ctx, e) => e.organizerId,
   // Off every guest surface, and out of every inbox lane (review, look, awareness claim) until it is back.
   out: () => ({ status: 'hidden', review: undefined, unseen: undefined, awarenessPending: undefined }),
+  // Whoever planned or saved it gets the notice of a cancellation, ten minutes on: "Rückgängig" until then and nobody hears.
+  // `changeKnown`: live once, back in review now, and the people it was moved for still wait to hear.
+  binned: async (ctx, e) => {
+    if ((e.status === 'published' || e.changeKnown) && e.startsAt > Date.now()) await eventChanged(ctx, e);
+  },
   restored: (ctx, e) => publishAgain(ctx, 'events', e),
   purge: later('event'),
 };

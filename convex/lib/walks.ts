@@ -22,7 +22,7 @@ export const nearby = <T extends Spot>(from: Spot, all: T[]): T[] =>
     .map((x) => x.p);
 
 /** MOTIS v1 one-to-many, walking on OSM paths ("latitude;longitude", many comma-separated). */
-export function oneToManyUrl(base: string, one: Spot, many: Spot[]) {
+export function oneToManyUrl(one: Spot, many: Spot[]) {
   const q = new URLSearchParams({
     one: `${one.lat};${one.lng}`,
     many: many.map((p) => `${p.lat};${p.lng}`).join(','),
@@ -31,7 +31,7 @@ export function oneToManyUrl(base: string, one: Spot, many: Spot[]) {
     maxMatchingDistance: '250',
     arriveBy: 'false',
   });
-  return `${base.replace(/\/$/, '')}/api/v1/one-to-many?${q}`;
+  return `/api/v1/one-to-many?${q}`;
 }
 
 /** Durations (same order as `many`, `{}` = no path) as whole minutes, rounded up; unreachable ones dropped. */

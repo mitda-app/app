@@ -1,12 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 
-import { OPERATOR } from '@convex/lib/legalTexts';
+import { OPERATOR } from '@convex/lib/profiles';
 import { Icon } from '@/components/icon';
 import { brandSurface, categoryColors } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 
 import { BrandGuide } from './brand-guide.web';
+import { PRESS_FACTS, PRESS_TEXTS } from './keys';
 import { CONTACT, SitePage } from './shell';
 import { vars } from './story/art';
 import { glide, Hero, Story, uri, Words } from './story/kit.web';
@@ -14,8 +15,6 @@ import { Ending } from './story/mark.web';
 
 const k = (key: string, v?: object) => t(`site.press.${key}`, v);
 const PARTS = ['texts', 'facts', 'logos', 'screens'] as const;
-const TEXTS = ['short', 'middle', 'long'] as const;
-const FACTS = ['name', 'what', 'stage', 'where', 'who', 'price', 'money', 'languages'] as const;
 /** Only pictures we may give away: the feed's capture shows a Place's own photo, so it is not among them. */
 const SCREENS = [
   { key: 'map', file: require('@/assets/images/site-hero-map.jpg') },
@@ -98,7 +97,7 @@ export function Press() {
             <h2>{k('texts.title')}</h2>
             <p className="p">{k('texts.lead')}</p>
           </header>
-          {TEXTS.map((x) => {
+          {PRESS_TEXTS.map((x) => {
             const text = k(`texts.${x}.text`, { firm: OPERATOR.name });
             const name = k(`texts.${x}.name`);
             return (
@@ -117,7 +116,7 @@ export function Press() {
         <section className="kit kit-facts sheet" style={{ background: categoryColors.green.soft }}>
           <h2>{k('facts.title')}</h2>
           <dl>
-            {FACTS.map((f) => (
+            {PRESS_FACTS.map((f) => (
               <div key={f}>
                 <dt>{k(`facts.${f}.q`)}</dt>
                 <dd>{k(f === 'stage' ? `facts.stage.${launched ? 'out' : 'soon'}` : `facts.${f}.a`)}</dd>

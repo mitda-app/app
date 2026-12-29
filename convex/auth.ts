@@ -176,7 +176,7 @@ export const signInWithAppleNative = appleNative.authMutation({
  * token's. docs/tech/AUTH.md "Google, Android build".
  */
 const googleNative = bind({ name: 'googleNative', createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
-const NONCE_TTL_MS = 10 * 60_000;
+const FLOW_TTL_MS = 10 * 60_000; // a sign-in on its way: as long as the library keeps a browser flow
 
 /**
  * Before the sheet opens: our web client id and a fresh nonce for the token. Null while the sheet is off (Schalter
@@ -192,7 +192,7 @@ export const startGoogleNative = mutation({
     if (!(await tryHit(ctx, `googleNonce:${who.key}`, who.user ? 30 : 300, HOUR))) return null;
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
     const id = await ctx.db.insert('googleNonces', { hash: await saltedHash(nonce) });
-    await ctx.scheduler.runAfter(NONCE_TTL_MS, internal.auth.dropNonce, { id });
+    await ctx.scheduler.runAfter(FLOW_TTL_MS, internal.auth.dropNonce, { id });
     return { clientId, nonce };
   },
 });
@@ -233,7 +233,6 @@ export const signInWithGoogleNative = googleNative.authMutation({
  * that started it holds); the finish marks that note live and runs the library's own completion in the same
  * transaction, where `users.createUser` hands back the noted account instead of a new one.
  */
-const LINK_TTL_MS = 10 * 60_000; // as long as the library keeps the flow
 type Envelope = { status: 'complete'; tokens: Tokens } | { status: 'error'; userError: { error: 'INVALID_CODE' } };
 
 const startLink = (start: string) =>
@@ -244,7 +243,7 @@ const startLink = (start: string) =>
       // By name, not `api.auth.…`: that type would depend on this module and form a cycle.
       const flow: { redirect: string; state: string } = await ctx.runMutation(makeFunctionReference<'mutation'>(start), args);
       const id = await ctx.db.insert('linkIntents', { stateHash: await saltedHash(flow.state), userId: user._id });
-      await ctx.scheduler.runAfter(LINK_TTL_MS, internal.auth.dropLink, { id });
+      await ctx.scheduler.runAfter(FLOW_TTL_MS, internal.auth.dropLink, { id });
       return flow;
     },
   });
@@ -284,39 +283,39 @@ export const dropLink = internalMutation({
 });
 
 /** Fetches Apple's or Google's sign-in keys when they rotated (a token named a key we lack); at most once a minute. */
-const refreshKeys = (url: string, google?: true) =>
+const refreshKeys = (url: string, provider: 'apple' | 'google') =>
   action({
     args: {},
     returns: v.null(),
     handler: async (ctx) => {
-      const fetchedAt = await ctx.runQuery(internal.auth.appleKeysFetchedAt, { google });
+      const fetchedAt = await ctx.runQuery(internal.auth.keysFetchedAt, { provider });
       if (fetchedAt && Date.now() - fetchedAt < 60_000) return null;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Sign-in keys ${url}: ${res.status}`);
       const { keys } = (await res.json()) as { keys: JsonWebKey[] };
-      await ctx.runMutation(internal.auth.storeAppleKeys, { keys, google });
+      await ctx.runMutation(internal.auth.storeKeys, { keys, provider });
       return null;
     },
   });
 
-export const refreshAppleKeys = refreshKeys(APPLE_KEYS_URL);
-export const refreshGoogleKeys = refreshKeys(GOOGLE_KEYS_URL, true);
+export const refreshAppleKeys = refreshKeys(APPLE_KEYS_URL, 'apple');
+export const refreshGoogleKeys = refreshKeys(GOOGLE_KEYS_URL, 'google');
 
-// One row each. `google`: Google's keys in place of Apple's (the names are from when there was only Apple).
-const keyTable = (google?: boolean) => (google ? 'googleKeys' : 'appleKeys');
+// One row each: `appleKeys`, `googleKeys`.
+const vProvider = v.union(v.literal('apple'), v.literal('google'));
 
-export const appleKeysFetchedAt = internalQuery({
-  args: { google: v.optional(v.boolean()) },
-  handler: async (ctx, { google }) => (await ctx.db.query(keyTable(google)).first())?.fetchedAt ?? null,
+export const keysFetchedAt = internalQuery({
+  args: { provider: vProvider },
+  handler: async (ctx, { provider }) => (await ctx.db.query(`${provider}Keys`).first())?.fetchedAt ?? null,
 });
 
-export const storeAppleKeys = internalMutation({
-  args: { keys: v.array(v.any()), google: v.optional(v.boolean()) },
+export const storeKeys = internalMutation({
+  args: { keys: v.array(v.any()), provider: vProvider },
   returns: v.null(),
-  handler: async (ctx, { keys, google }) => {
-    const row = await ctx.db.query(keyTable(google)).first();
+  handler: async (ctx, { keys, provider }) => {
+    const row = await ctx.db.query(`${provider}Keys`).first();
     if (row) await ctx.db.patch(row._id, { keys, fetchedAt: Date.now() });
-    else await ctx.db.insert(keyTable(google), { keys, fetchedAt: Date.now() });
+    else await ctx.db.insert(`${provider}Keys`, { keys, fetchedAt: Date.now() });
     return null;
   },
 });

@@ -163,6 +163,7 @@ export const used = mutation({
     const rows = await ctx.db
       .query('postTexts')
       .withIndex('by_place', (q) => q.eq('placeId', own._id))
+      .order('desc')
       .take(200);
     const last = rows.filter((r) => r.used).sort((a, b) => b.used!.at - a.used!.at).slice(0, SHORT_OF);
     if (last.filter((r) => r.used!.short).length >= SHORT_MIN) await learnLine(ctx, own._id, 'short');

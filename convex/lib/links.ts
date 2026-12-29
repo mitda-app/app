@@ -1,4 +1,5 @@
 // "Presse & Posts" (docs/tech/LINKS.md): which links we take, and reading a preview from a page's Open Graph tags.
+import { decodeEntities } from './html.ts';
 import { fetchableUrl } from './images.ts';
 
 export type Platform = 'instagram' | 'tiktok' | 'web';
@@ -8,7 +9,7 @@ export const MAX_PAGE_BYTES = 1024 * 1024; // the tags are in <head>; we never r
 
 const hostOf = (u: URL) => u.hostname.toLowerCase().replace(/^www\.|^m\./, '');
 
-export function platformOf(url: string): Platform {
+export function linkPlatform(url: string): Platform {
   const host = hostOf(new URL(url));
   if (host === 'instagram.com' || host === 'instagr.am') return 'instagram';
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) return 'tiktok';
@@ -24,18 +25,9 @@ export function cleanLink(raw: string | undefined) {
   if (!text || text.length > 500 || !fetchableUrl(text)) return undefined;
   const u = new URL(text);
   u.hash = '';
-  if (platformOf(text) !== 'web') u.search = '';
+  if (linkPlatform(text) !== 'web') u.search = '';
   else for (const key of [...u.searchParams.keys()]) if (key.startsWith('utm_')) u.searchParams.delete(key);
   return u.toString();
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
-export function decodeEntities(s: string) {
-  return s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
-    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m;
-    const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
-  });
 }
 
 /** The <meta> tags of a page as name → content (property= or name=, attributes in any order). First one wins. */
@@ -63,7 +55,7 @@ function handleOf(url: string) {
   } catch {
     return undefined; // a page's og:url can be relative or broken
   }
-  if (platformOf(url) === 'tiktok') return first?.startsWith('@') ? first : undefined; // vm.tiktok.com/ZM… is a short code
+  if (linkPlatform(url) === 'tiktok') return first?.startsWith('@') ? first : undefined; // vm.tiktok.com/ZM… is a short code
   if (!first || ['p', 'reel', 'reels', 'tv', 'stories', 'explore'].includes(first)) return undefined;
   return '@' + first;
 }
@@ -76,7 +68,7 @@ export type Preview = { title?: string; source: string; image?: string };
  */
 export function readPreview(html: string, url: string): Preview {
   const meta = metaTags(html);
-  const platform = platformOf(url);
+  const platform = linkPlatform(url);
   const ogTitle = meta.get('og:title') ?? meta.get('twitter:title');
   const raw = meta.get('og:image') ?? meta.get('og:image:url') ?? meta.get('twitter:image');
   const image = raw && raw.length <= 2000 && fetchableUrl(raw) ? raw : undefined;

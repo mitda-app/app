@@ -2,13 +2,13 @@
 // Run: npm run store:shots [ios|android]   (default: both). Output: store/out/<platform>/1-feed.png …
 // Sizes: iOS 1320 × 2868 (the 6.9" iPhone; App Store Connect scales it down for the others), Play 1080 × 1920 and its 1024 × 500 feature graphic.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { connect, launchChrome } from './lib/chrome.mjs';
+import { dropProfile, launchChrome, openPage, shoot } from './lib/chrome.mjs';
 
 const SIZES = { ios: [1320, 2868], android: [1080, 1920] };
 const SLIDES = ['feed', 'map', 'deal', 'vote', 'home', 'end'];
@@ -23,8 +23,7 @@ const profile = mkdtempSync(join(tmpdir(), 'mitda-store-'));
 const { proc, port } = await launchChrome(profile, ['--allow-file-access-from-files']);
 let missing = 0;
 try {
-  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
-  const { ws, send } = await connect(tab.webSocketDebuggerUrl);
+  const { ws, send } = await openPage(port);
   const shot = async (platform, slide, [width, height], out) => {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `${pathToFileURL(join(store, 'slides.html'))}?p=${platform}&s=${slide}` });
@@ -36,10 +35,9 @@ try {
       assert(i < 50, `${slide} did not load (font or page)`);
       await sleep(200);
     }
-    const png = Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+    const png = await shoot(send, out);
     // The stores refuse a picture that is a pixel off: check what was written (PNG header: width and height at byte 16).
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], `${out} has the wrong size`);
-    writeFileSync(out, png);
     console.log(out);
   };
   for (const platform of platforms) {
@@ -57,9 +55,7 @@ try {
 } finally {
   proc.kill();
   await sleep(300);
-  try {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
-  } catch {}
+  dropProfile(profile);
 }
 // Not ready to upload while a phone is empty.
 process.exitCode = missing ? 1 : 0;

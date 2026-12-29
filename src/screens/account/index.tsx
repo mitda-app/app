@@ -7,6 +7,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { DAY } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Block } from '@/components/card';
 import { IconButton } from '@/components/icon-button';
@@ -51,13 +52,29 @@ const platform = process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'andro
 // Play by its package id; the App Store's link needs a number it doesn't have, so there the row waits for the link.
 const rateUrl = platform && writeReviewUrl(platform, knownStoreUrl(platform, Application.applicationId));
 
-const DAY_MS = 86_400_000;
 /** "Seit November dabei": the month the account was made in, with its year once that is not this one. */
 function since(created: number, now: number) {
-  if (now - created < DAY_MS) return t('konto.sinceToday');
+  if (now - created < DAY) return t('konto.sinceToday');
   const made = new Date(created);
   const month = monthNames[made.getMonth()];
   return t('konto.since', { month: made.getFullYear() === new Date(now).getFullYear() ? month : `${month} ${made.getFullYear()}` });
+}
+
+/** The state line of "Mitteilungen". While it loads a blank keeps the line's room. */
+function pushState(push: ReturnType<typeof usePushSettings>, guest: boolean) {
+  if (guest) return t('konto.pushGuest');
+  if (push.loading) return ' ';
+  if (push.off) return t('konto.pushOff');
+  const on = push.kinds.filter((k) => push.on(k)).length;
+  if (on === push.kinds.length) return t('konto.pushAll');
+  return on === 0 ? t('konto.pushNone') : t('konto.pushSome', { on, all: push.kinds.length });
+}
+
+/** The state line of "App": appearance and language; the web has only the language. */
+function appState() {
+  const [look, language] = [savedAppearance(), savedLanguage()];
+  if (!native) return languageName(language);
+  return look === 'system' && language === 'system' ? t('konto.appSystem') : `${appearanceName(look)} · ${languageName(language)}`;
 }
 
 /**
@@ -86,7 +103,7 @@ function Stage({ inset, children }: { inset: TitleInset; children: ReactNode }) 
  * You, on the stage: the hand, "Lena ist mitda." and since when, then your interests as stickers. The name opens its
  * sheet, the stickers theirs. The hand waves when the tab is opened and when it is tapped.
  */
-export function Me({ name, created, interests, now }: { name?: string; created: number; interests: ReturnType<typeof interestsOf>; now: number }) {
+function Me({ name, created, interests, now }: { name?: string; created: number; interests: ReturnType<typeof interestsOf>; now: number }) {
   const p = usePoster();
   const [wave, setWave] = useState(1);
   const tab = useNavigation().getParent();
@@ -175,7 +192,7 @@ function Guest() {
  * The one question at a time (today: where home is), on the brand's soft container. It goes when it is answered or
  * closed, and "Hinweise wieder zeigen" brings a closed one back. Never a row that says "Nicht angegeben".
  */
-export function AskHome() {
+function AskHome() {
   const brand = useBrand();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: brand.accentContainer, paddingRight: space.xs }}>
@@ -236,20 +253,18 @@ export function Account() {
   // In two steps: the compiler skips a component with a `?.` in front of an `||`.
   const youFacts = [age === undefined ? null : t('konto.youAge', { age }), home?.name].filter(Boolean).join(' · ');
   const you = youFacts || t('konto.youHint');
-  const pushOn = push.kinds.filter((k) => push.on(k)).length;
-  const pushLine = me === null ? t('konto.pushGuest') : push.loading ? ' ' : push.off ? t('konto.pushOff') : pushOn === push.kinds.length ? t('konto.pushAll') : pushOn === 0 ? t('konto.pushNone') : t('konto.pushSome', { on: pushOn, all: push.kinds.length });
   const doors = (
     <Block title={t('konto.youBlock')}>
-    <Section tiles>
-      <ListRow icon="person" light={age === undefined || !home ? 'act' : undefined} title={t('konto.you')} subtitle={you} href={'/for-you' as Href} />
-      {/* The web has no push, only the mails. A phone that blocks them is the one state worth a mark on this page. */}
-      {native ? (
-        <ListRow icon="bell" light={me && push.off ? 'act' : undefined} title={t('konto.push')} subtitle={pushLine} href={'/notifications' as Href} />
-      ) : me ? (
-        <ListRow icon="mail" title={t('konto.mails')} subtitle={t('konto.mailsHint')} href={'/notifications' as Href} />
-      ) : null}
-      {me ? <ListRow icon="idCard" title={t('konto.data')} subtitle={signInSummary(ways) ?? ' '} href={'/account-data' as Href} /> : null}
-    </Section>
+      <Section tiles>
+        <ListRow icon="person" light={age === undefined || !home ? 'act' : undefined} title={t('konto.you')} subtitle={you} href={'/for-you' as Href} />
+        {/* The web has no push, only the mails. A phone that blocks them is the one state worth a mark on this page. */}
+        {native ? (
+          <ListRow icon="bell" light={me && push.off ? 'act' : undefined} title={t('konto.push')} subtitle={pushState(push, me === null)} href={'/notifications' as Href} />
+        ) : me ? (
+          <ListRow icon="mail" title={t('konto.mails')} subtitle={t('konto.mailsHint')} href={'/notifications' as Href} />
+        ) : null}
+        {me ? <ListRow icon="idCard" title={t('konto.data')} subtitle={signInSummary(ways) ?? ' '} href={'/account-data' as Href} /> : null}
+      </Section>
     </Block>
   );
   // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
@@ -258,28 +273,28 @@ export function Account() {
   const here = useHereRows();
   const us = (
     <Block title={t('konto.usBlock')}>
-    <Section tiles>
-      <ListRow icon="phone" title={t('konto.app')} subtitle={native && savedAppearance() === 'system' && savedLanguage() === 'system' ? t('konto.appSystem') : (native ? [appearanceName(savedAppearance()), languageName(savedLanguage())] : [languageName(savedLanguage())]).join(' · ')} href={'/app-settings' as Href} />
-      {rateUrl ? (
-        <ListRow
-          icon="rate"
-          title={t('account.rate')}
-          subtitle={t('account.rateHint')}
-          accessory="external"
-          href={rateUrl as Href}
-          // Native opens the link from `onPress` (Touchable), which counts it first; the web follows `href` by itself.
-          onPress={() => {
-            trackUse('rateRow');
-            void Linking.openURL(rateUrl).catch(() => {});
-          }}
-        />
-      ) : null}
-      <ListRow icon="help" title={t('site.help.nav')} subtitle={t('site.help.accountHint')} href={'/help' as Href} />
-      <ListRow icon="feedback" title={t('account.feedback')} subtitle={t('account.feedbackHint')} href={'/feedback' as Href} />
-      <ListRow icon="terms" title={t('settings.legal')} href={'/legal' as Href} />
-      {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). Venue people have their door at the top. */}
-      {venue ? null : <ListRow icon="store" title={t('manage.shell.accountJoin')} subtitle={t('manage.shell.accountJoinHint')} href={'/manage/join' as Href} />}
-    </Section>
+      <Section tiles>
+        <ListRow icon="phone" title={t('konto.app')} subtitle={appState()} href={'/app-settings' as Href} />
+        {rateUrl ? (
+          <ListRow
+            icon="rate"
+            title={t('account.rate')}
+            subtitle={t('account.rateHint')}
+            accessory="external"
+            href={rateUrl as Href}
+            // Native opens the link from `onPress` (Touchable), which counts it first; the web follows `href` by itself.
+            onPress={() => {
+              trackUse('rateRow');
+              void Linking.openURL(rateUrl).catch(() => {});
+            }}
+          />
+        ) : null}
+        <ListRow icon="help" title={t('site.help.nav')} subtitle={t('site.help.accountHint')} href={'/help' as Href} />
+        <ListRow icon="feedback" title={t('account.feedback')} subtitle={t('account.feedbackHint')} href={'/feedback' as Href} />
+        <ListRow icon="terms" title={t('settings.legal')} href={'/legal' as Href} />
+        {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). Venue people have their door at the top. */}
+        {venue ? null : <ListRow icon="store" title={t('manage.shell.accountJoin')} subtitle={t('manage.shell.accountJoinHint')} href={'/manage/join' as Href} />}
+      </Section>
     </Block>
   );
   const lit = Math.min(reach.here, WINDOWS);

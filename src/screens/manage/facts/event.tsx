@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import type { Href } from 'expo-router';
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -22,11 +22,11 @@ import { InPane, Stub, Thumb } from '../page';
 import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
-import { fact, FactCells, HeadSkeleton, type Calm, type ControlProps, type Spec } from './kit';
+import { fact, FactCells, HeadSkeleton, missingOf, type Calm, type ControlProps, type Spec } from './kit';
 import { EVENT_KEYS, host, programShort } from './model';
 
-/** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
-export type EventTileState = { card: EventCard | null | undefined; dirty: boolean; missing: string[] };
+/** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. */
+export type EventTileState = { card: EventCard | null | undefined; missing: string[] };
 
 type Args = Omit<FunctionArgs<typeof api.facts.patchEvent>, 'eventId'>;
 type Props<D> = ControlProps<EventCard, D>;
@@ -226,13 +226,16 @@ const SPECS = EVENT_FACTS.map((name) => FACTS.find((f) => f.fact === name)).filt
 // shortcut: the programme has no editor of its own (acts, times, stages), so its cell opens the venue's event form; an event without a venue has none and the cell is read-only. Build one for /fact when acts are edited often.
 const programLink = (name: string, c: EventCard) => (name === 'program' && c.organizerId ? (`/manage/${c.organizerId}/event/${c._id}` as Href) : undefined);
 
+/** What an event's card lacks, in words: for a decision beside `EventFacts` (a tile's actions get it). */
+export const eventLacks = (card: EventCard | null | undefined) => missingOf(card, SPECS);
+
 /**
  * Every fact of an event as cells; a tap opens that fact's editor (`factHref('event', eventId, fact)`). Self-loading
- * (`facts.event`). `onState`: the card and its missing facts, for the caller's actions.
+ * (`facts.event`).
  */
-export function EventFacts({ eventId, onState, calm, title }: { eventId: string; onState?: (state: EventTileState) => void; calm?: Calm; title?: string }): ReactNode {
+export function EventFacts({ eventId, calm, title }: { eventId: string; calm?: Calm; title?: string }): ReactNode {
   const card = useQuery(api.facts.event, { eventId });
-  return <FactCells kind="event" id={eventId} card={card} specs={SPECS} link={programLink} onState={onState} calm={calm} title={title} />;
+  return <FactCells kind="event" id={eventId} card={card} specs={SPECS} link={programLink} calm={calm} title={title} />;
 }
 
 /** The body of /fact for an event: one fact's editor over the live card, saved on its own (`facts.patchEvent`). */
@@ -269,11 +272,10 @@ export function EventTile({
 }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.
   const card = useQuery(api.facts.event, { eventId });
-  const [state, setState] = useState<EventTileState>({ card: undefined, dirty: false, missing: [] });
   const inPane = !!useContext(InPane);
-  const facts = <EventFacts eventId={eventId} onState={setState} calm={calm ?? !!note} />;
+  const facts = <EventFacts eventId={eventId} calm={calm ?? !!note} />;
   // Plain actions wait for the card; a function is told there is none.
-  const actions = typeof children === 'function' ? children({ ...state, card }) : card ? children : null;
+  const actions = typeof children === 'function' ? children({ card, missing: eventLacks(card) }) : card ? children : null;
   if (!card) {
     return (
       <Card>

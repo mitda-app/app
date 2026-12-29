@@ -30,6 +30,24 @@ export const PLACE_PRESETS: Record<string, { categories: Category[]; tags?: Tag[
   culture: { categories: ['culture'], setting: 'mixed' },
 };
 
+/** The answer to "is there alcohol in it?": none, beer, wine and sparkling wine, spirits (docs/tech/AGE.md). */
+export type Alcohol = 0 | 16 | 18;
+export type DealPreset = { key: string; sizes: number[]; alcohol?: Alcohol; weekdays?: number[]; free?: boolean };
+/**
+ * Starter templates of the deal form, one perk per group size. The texts: `manage.content.preset.<key>`. `alcohol` unset
+ * = the venue answers the question (the keyword guess preselects). `free` = comes with an alcohol-free variant.
+ */
+export const DEAL_PRESETS: readonly DealPreset[] = [
+  // First the two that fit any place, then the ones for bars.
+  { key: 'stairs', sizes: [4, 8] },
+  { key: 'entry', sizes: [4], alcohol: 0 },
+  { key: 'shots', sizes: [4], alcohol: 18, free: true },
+  { key: 'pitcher', sizes: [6], alcohol: 16, free: true },
+  { key: 'tuesday', sizes: [4], weekdays: [2] },
+  { key: 'snack', sizes: [5], alcohol: 0 },
+  { key: 'sekt', sizes: [8], alcohol: 16, free: true },
+];
+
 /** The template the chosen categories are, if any: the one chip shown as picked. */
 export const presetOf = (presets: Record<string, { categories: readonly string[] }>, categories: readonly string[]) =>
   Object.keys(presets).find((k) => presets[k].categories.length === categories.length && presets[k].categories.every((c) => categories.includes(c)));

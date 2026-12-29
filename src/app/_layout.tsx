@@ -46,8 +46,10 @@ import { WidgetSync } from '@/widgets/sync';
 // Deep links (shared /e/:id, /p/:id, /v/:token) get the feed underneath, so there is always a way back.
 export const unstable_settings = { anchor: '(tabs)' };
 
-// A page opened from a shared link: on the web no app bar, its wordmark leads home (PLATFORMS.md "Web rules").
+// A page opened from a shared link, or of the public site: on the web no app bar, its wordmark leads home (PLATFORMS.md "Web rules").
 const linkPage = { headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' };
+// A long form: a modal page, the dialog on the web.
+const modalPage = process.env.EXPO_OS === 'web' ? sheetScreenOptions : ({ presentation: 'modal' } as const);
 
 applyAppearance(savedAppearance());
 
@@ -169,9 +171,9 @@ function RootLayout() {
           <Stack.Screen name="team-invite" options={{ title: t('manage.team.invite'), ...sheetScreenOptions }} />
           <Stack.Screen name="team-member" options={{ title: t('manage.team.title'), ...sheetScreenOptions }} />
           {/* One fact's editor (dashboard tiles): long forms, and a sheet cannot scroll, so a modal page; the dialog on web. */}
-          <Stack.Screen name="fact" options={process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }} />
+          <Stack.Screen name="fact" options={modalPage} />
           {/* A Schalter's editor (admin flags): the same surface as a fact's, for the same reason. */}
-          <Stack.Screen name="flag-edit" options={{ title: t('manage.flags.title'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
+          <Stack.Screen name="flag-edit" options={{ title: t('manage.flags.title'), ...modalPage }} />
           {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
           <Stack.Screen name="home" options={{ title: t('account.home'), ...sheetScreenOptions }} />
           {/* "Link einfügen" on the Pläne tab: a vote made in the browser comes into the app (docs/tech/CONVERSION.md). */}
@@ -183,8 +185,8 @@ function RootLayout() {
           <Stack.Screen name="gather-name" options={{ title: t('gather.page.askName'), ...sheetScreenOptions }} />
           <Stack.Screen name="gather-publish" options={{ title: t('gather.ask.entry'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title: five groups, and a sheet cannot scroll, so a modal page; the dialog on web. */}
-          <Stack.Screen name="filter" options={{ title: t('filter.open'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
-          <Stack.Screen name="kino-filter" options={{ title: t('kino.filterOpen'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
+          <Stack.Screen name="filter" options={{ title: t('filter.open'), ...modalPage }} />
+          <Stack.Screen name="kino-filter" options={{ title: t('kino.filterOpen'), ...modalPage }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}
           <Stack.Screen name="place" options={{ title: t('filter.placeOpen'), ...sheetScreenOptions }} />
           {/* A Place's preview over the map (a tap on a pin): the sheet stays low and the map above it live and undimmed. */}
@@ -249,37 +251,37 @@ function RootLayout() {
           <Stack.Screen name="legal/giveaways" options={{ title: t('settings.giveaways'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/partners" options={{ title: t('settings.partners'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
-          <Stack.Screen name="hello" options={{ title: t('site.meta.startTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="hello/creator" options={{ title: t('site.creator.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="hello/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="partners" options={{ title: t('partners.nav.hub'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="for-organizers" options={{ title: t('partners.nav.org'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="for-brands" options={{ title: t('partners.nav.brand'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="claim/[code]" options={{ title: t('claim.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="help/index" options={{ title: t('site.help.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="help/[slug]" options={{ title: t('site.help.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="press" options={{ title: t('site.press.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="changelog" options={{ title: t('site.changelog.nav'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="mail-off" options={{ title: t('site.mailOff.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="hello" options={{ title: t('site.meta.startTitle'), ...linkPage }} />
+          <Stack.Screen name="hello/creator" options={{ title: t('site.creator.pageTitle'), ...linkPage }} />
+          <Stack.Screen name="hello/testflight" options={{ title: t('site.beta.pageTitle'), ...linkPage }} />
+          <Stack.Screen name="about" options={{ title: t('site.nav.about'), ...linkPage }} />
+          <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), ...linkPage }} />
+          <Stack.Screen name="partners" options={{ title: t('partners.nav.hub'), ...linkPage }} />
+          <Stack.Screen name="for-organizers" options={{ title: t('partners.nav.org'), ...linkPage }} />
+          <Stack.Screen name="for-brands" options={{ title: t('partners.nav.brand'), ...linkPage }} />
+          <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), ...linkPage }} />
+          <Stack.Screen name="claim/[code]" options={{ title: t('claim.pageTitle'), ...linkPage }} />
+          <Stack.Screen name="get" options={{ title: t('get.title'), ...linkPage }} />
+          <Stack.Screen name="help/index" options={{ title: t('site.help.nav'), ...linkPage }} />
+          <Stack.Screen name="help/[slug]" options={{ title: t('site.help.nav'), ...linkPage }} />
+          <Stack.Screen name="press" options={{ title: t('site.press.nav'), ...linkPage }} />
+          <Stack.Screen name="changelog" options={{ title: t('site.changelog.nav'), ...linkPage }} />
+          <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), ...linkPage }} />
+          <Stack.Screen name="mail-off" options={{ title: t('site.mailOff.pageTitle'), ...linkPage }} />
+          <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), ...linkPage }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />
           {/* Curated lists (docs/tech/GUIDES.md): "Alle Listen", one list (a shared link too), and who wrote it as a sheet. */}
           {/* On the web the first two are pages of the public site (its own nav, no bar), and so is the author's profile everywhere. */}
           <Stack.Screen name="lists/index" options={{ title: t('guides.title'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The hub pages (docs/tech/SEO.md): pages of the public site on the web; the app goes on to Entdecken. */}
-          <Stack.Screen name="in/[where]/index" options={{ headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="in/[where]/[topic]" options={{ headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="in/[where]/index" options={linkPage} />
+          <Stack.Screen name="in/[where]/[topic]" options={linkPage} />
           <Stack.Screen name="lists/[slug]" options={{ title: t('guides.label'), ...linkPage }} />
           <Stack.Screen name="author" options={{ title: t('guides.author.title'), ...sheetScreenOptions }} />
-          <Stack.Screen name="by/[slug]" options={{ title: t('site.lists.writes'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          {/* The address on a Place's printed sign: it only passes through to the Place's page (or the 404). */}
+          <Stack.Screen name="by/[slug]" options={{ title: t('site.lists.writes'), ...linkPage }} />
           {/* A Place's link page, and on the web every unknown one-word address: the 404, which brings the site's own header. */}
           <Stack.Screen name="[handle]" options={{ title: 'mitda', ...linkPage }} />
+          {/* The address on a Place's printed sign: it only passes through to the Place's page (or the 404). */}
           <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
           {/* Their bar carries no title: without this the server's HTML has the route's name ("e/[id]") as its first heading. */}
           <Stack.Screen name="e/[id]" options={{ headerTitle: noBarTitle }} />

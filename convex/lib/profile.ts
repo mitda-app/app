@@ -17,7 +17,7 @@ export type Kept = { key: string; text: string; own: boolean; deleted: boolean }
 
 const kindOf = (key: string) => key.split(':')[0];
 /** What a line is about, whatever it says of it: one voice, one address, one size; a week line per weekday and title, a word per word. */
-const aboutOf = (key: string) => (['voice', 'address', 'size'].includes(kindOf(key)) ? kindOf(key) : key);
+export const aboutOf = (key: string) => (['voice', 'address', 'size'].includes(kindOf(key)) ? kindOf(key) : key);
 const ORDER = ['address', 'voice', 'short', 'week', 'quiet', 'word', 'size'];
 
 /** What code reads (`found`) under what is stored: a stored line replaces the found one about the same thing, a thrown out one hides it. */

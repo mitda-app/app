@@ -9,7 +9,8 @@ import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
 import { moveGiveaways } from './giveaways';
 import { markLongRun } from './lib/longRun';
-import { isClaimable } from './lib/access';
+import { claimable } from './lib/access';
+import { handPlace } from './lib/handPlace';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { DAY } from './lib/time';
 
@@ -134,10 +135,11 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
   const [loser, winner] = [await ctx.db.get(loserId), await ctx.db.get(winnerId)];
   if (!loser || !winner || loserId === winnerId) throw new ConvexError('not found');
   if (loser.binnedAt || winner.binnedAt) throw new ConvexError('binned'); // restore it first (convex/bin.ts)
-  const claimable = async (p: Doc<'places'>) => isClaimable(p.organizerId, p.organizerId ? await ctx.db.get(p.organizerId) : null);
-  const [loserFree, winnerFree] = [await claimable(loser), await claimable(winner)];
+  const [loserFree, winnerFree] = [await claimable(ctx, loser), await claimable(ctx, winner)];
   // Two venues each run "their" place: that is a question for the venues, not for a merge.
   if (!loserFree && !winnerFree && loser.organizerId !== winner.organizerId) throw new ConvexError('two venues');
+  // The venue that runs the loser keeps running it, with what we posted at the winner.
+  if (winnerFree && !loserFree) await handPlace(ctx, winner, loser.organizerId!);
 
   for (const e of await ctx.db.query('events').withIndex('by_place_start', (q) => q.eq('placeId', loserId)).take(ROWS)) {
     await ctx.db.patch(e._id, { placeId: winnerId });
@@ -159,6 +161,13 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
   for (const link of await ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', loserId)).take(ROWS)) {
     await ctx.db.patch(link._id, { placeId: winnerId });
   }
+  // Its calendars fill the winner from now on, and a cinema's programme runs there.
+  for (const s of await ctx.db.query('sources').withIndex('by_place', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    await ctx.db.patch(s._id, { placeId: winnerId });
+  }
+  for (const s of await ctx.db.query('showings').withIndex('by_place_start', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    await ctx.db.patch(s._id, { placeId: winnerId });
+  }
   await moveInLists(ctx, 'place', loserId, winnerId);
   await moveInPlans(ctx, 'place', loserId, winnerId);
   await moveInEvenings(ctx, 'place', loserId, winnerId);
@@ -178,7 +187,6 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
     ...page,
     ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances', 'description']),
     ...(winner.description === undefined && loser.description !== undefined && { descriptionAlt: loser.descriptionAlt }),
-    ...(winnerFree && !loserFree && { organizerId: loser.organizerId }), // the venue that runs it keeps running it
     ...(winner.categories.length === 0 && { categories: loser.categories }),
     tags: [...new Set([...winner.tags, ...loser.tags])].slice(0, 20),
     ...(loser.status === 'published' && { status: 'published' as const }),

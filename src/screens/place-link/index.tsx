@@ -99,10 +99,6 @@ export function PlaceLinkPage({ place, now }: { place: LinkPlace; now: number })
  * Everything on the page, top to bottom. Also the live preview in Mein Place (`still`: it counts nothing and the form
  * around it keeps taps away).
  */
-// shortcut: busyLabel reads the clock itself; the `clock` arg only makes the compiler run it again each minute
-// (it caches a call on its args). Drop this once busyLabel takes a `now`, as phaseLabel does.
-const busyAt = (item: { tonightUntil?: number | null }, _clock: number) => busyLabel(item);
-
 export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: number; still?: boolean }) {
   const router = useRouter();
   const brand = useBrand();
@@ -128,7 +124,7 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
   // "Heute was los" while it is true, then whether it is open. The address is a row further down.
   // A moving clock, not the page's query clock: the labels turn over on a page left open.
   const clock = useNow();
-  const live = [busyAt(place, clock), place.hours ? hoursLabel(place.hours, clock) : null].filter(Boolean).join(' · ');
+  const live = [busyLabel(place, clock), place.hours ? hoursLabel(place.hours, clock) : null].filter(Boolean).join(' · ');
   // The Place's own colour let down to a ground ink reads on; without one its category's, as on its page in the app.
   const ground = place.color ? softTone(place.color) : categoryColor(place.categories).soft;
   const open = (what: HitKind, url: string, tel = false) => {

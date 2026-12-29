@@ -13,6 +13,7 @@ import { brandArtFor, icons } from '@/constants/theme';
 import { savedCity } from '@/hooks/use-city';
 import { openedBefore } from '@/hooks/use-seen';
 import { i18n, t } from '@/i18n';
+import { pushData } from '@/live/heimweg-core';
 import { LIVE_URL } from '@/live/heimweg-store';
 import { queryClock } from '@/utils/clock';
 import { convex } from '@/utils/convex';
@@ -286,8 +287,7 @@ async function syncNext(viewer: WidgetViewer, now: number) {
   // A vote is over after the night of its last option, something saved after its night; "nothing planned" and the sign-in notice name no evening.
   const voteEnd = open && lead ? lastStart(open.options) : undefined;
   const restUntil = open && lead ? (voteEnd === undefined ? Infinity : nightEnd(voteEnd)) : saved ? (saved.startsAt == null ? Infinity : nightEnd(saved.startsAt)) : Infinity;
-  const after = nothing;
-  write('AlsNaechstes', target?.strict ? expire(slots, rest, restUntil, after) : slots);
+  write('AlsNaechstes', target?.strict ? expire(slots, rest, restUntil, nothing) : slots);
 }
 
 /** `authed` false: the push task leaves the widget alone (a late push after signing out). */
@@ -371,11 +371,16 @@ export function syncWidgets(viewer: WidgetViewer): Promise<void> {
 
 /** `{ type: 'crew', out: '[…]' }`: who of the crew is out tonight, as of now (convex/crew.ts `pushWidget`). */
 export function parseCrewPush(data: unknown): CrewState | null {
-  const d = data as { type?: unknown; out?: unknown; body?: unknown } | null | undefined;
-  // The push's own data arrives under `body`, as an object or as a JSON string.
-  const msg = typeof d?.body === 'string' ? (JSON.parse(d.body) as typeof d) : d?.body && typeof d.body === 'object' ? (d.body as typeof d) : d;
+  // iOS hands the push's own data over under `body` as an object; Android's JSON string is `pushData`'s.
+  const body = (data as { body?: unknown } | null | undefined)?.body;
+  const msg = pushData(body && typeof body === 'object' ? body : data);
   if (msg?.type !== 'crew') return null;
-  const out: unknown = typeof msg.out === 'string' ? JSON.parse(msg.out) : msg.out;
+  let out = msg.out;
+  try {
+    if (typeof out === 'string') out = JSON.parse(out);
+  } catch {
+    return null;
+  }
   if (!Array.isArray(out)) return null;
   return out.flatMap((o: { name?: unknown; title?: unknown; startsAt?: unknown }) =>
     typeof o?.name === 'string' ? [{ name: o.name, title: typeof o.title === 'string' ? o.title : undefined, startsAt: typeof o.startsAt === 'number' ? o.startsAt : undefined }] : [],

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cleanLink, decodeEntities, platformOf, readPreview } from './links.ts';
+import { decodeEntities } from './html.ts';
+import { cleanLink, linkPlatform, readPreview } from './links.ts';
 
 test('links: https only, tracking dropped', () => {
   assert.equal(cleanLink(' https://www.instagram.com/p/BsOGulcndj-/?igsh=abc#x '), 'https://www.instagram.com/p/BsOGulcndj-/');
@@ -12,14 +13,15 @@ test('links: https only, tracking dropped', () => {
 });
 
 test('platform from host', () => {
-  assert.equal(platformOf('https://instagram.com/p/x'), 'instagram');
-  assert.equal(platformOf('https://vm.tiktok.com/ZM123/'), 'tiktok');
-  assert.equal(platformOf('https://www.tiktok.com/@a/video/1'), 'tiktok');
-  assert.equal(platformOf('https://notinstagram.com/p/x'), 'web');
+  assert.equal(linkPlatform('https://instagram.com/p/x'), 'instagram');
+  assert.equal(linkPlatform('https://vm.tiktok.com/ZM123/'), 'tiktok');
+  assert.equal(linkPlatform('https://www.tiktok.com/@a/video/1'), 'tiktok');
+  assert.equal(linkPlatform('https://notinstagram.com/p/x'), 'web');
 });
 
 test('entities', () => {
   assert.equal(decodeEntities('Egg &#x1f95a; &quot;hi&quot; &amp; &#064;a &bogus;'), 'Egg 🥚 "hi" & @a &bogus;');
+  assert.equal(readPreview('<meta property="og:title" content="M&uuml;nchen &ndash; Live">', 'https://example.com/a').title, 'München – Live');
 });
 
 test('instagram post: caption as title, handle from og:url', () => {

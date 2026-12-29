@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
 import { appliesFrom, asParty, comma, FIRST, longDate, termsDue, termsFrom, WARN } from '@convex/lib/terms';
+import { MIN } from '@convex/lib/time';
 import { LiveBlob } from '@/components/blob';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
@@ -24,11 +25,11 @@ import { useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { openedBefore } from '@/hooks/use-seen';
-import { i18n, t } from '@/i18n';
+import { appLang, t } from '@/i18n';
 import { store } from '@/utils/guest';
 import { ignoredBefore } from '@/utils/learn';
 import { errorCode, errorText } from '@/utils/manage-error';
-import { saveJson } from '@/utils/save-json';
+import { saveFile } from '@/utils/save-file';
 
 const ASKED = 'mitda.termsAsked';
 
@@ -45,7 +46,7 @@ export function useTermsDue() {
 
 // Where the gate lets go on: reading the texts, the ways out, signing in, what other screens hold open, a team's own
 // work, a deal already secured, and pages that work without an account anyway.
-const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|help|press|changelog|claim|waitlist)(\/|$)/;
+const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocked|banned|setup|nudge|welcome|start|auth|manage|redeem|v|g|get|hello|about|partners|for-places|for-organizers|for-brands|help|press|changelog|claim|waitlist|mail-off)(\/|$)/;
 
 /**
  * Changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"). While the notice period runs it opens the
@@ -58,7 +59,7 @@ const OPEN = /^\/(terms-due|legal|my-data|sign-out|delete-account|confirm|blocke
 export function TermsAsk() {
   const me = useMe();
   const due = useTermsDue();
-  const now = useNow(60_000, !!due);
+  const now = useNow(MIN, !!due);
   const path = usePathname();
   const router = useRouter();
   const newest = useQuery(api.legal.newest, me ? { doc: 'terms' } : 'skip');
@@ -85,7 +86,6 @@ export function TermsAsk() {
   return null;
 }
 
-const lang = () => (i18n.locale === 'en' ? 'en' : 'de');
 
 /** "Zustimmen" to the newest version, on the sheet and at the gate; `newest`: told since the version they agreed to. */
 function useAccept() {
@@ -125,7 +125,7 @@ export function TermsSheet() {
   return (
     <Sheet
       title={t(last ? 'privacy.terms.lastTitle' : 'privacy.terms.title', { name })}
-      body={last ? t('privacy.terms.lastBody', { date: longDate(held.from!, lang()) }) : t('privacy.terms.body')}
+      body={last ? t('privacy.terms.lastBody', { date: longDate(held.from!, appLang()) }) : t('privacy.terms.body')}
       status={{ text: error, error: true }}
       actions={
         <>
@@ -135,8 +135,8 @@ export function TermsSheet() {
       }>
       {news && from ? (
         <>
-          <TermsNew label={t('privacy.terms.new')} changed={news[lang()]} href={'/legal/terms' as Href} />
-          <TermsPoints title={t('legal.stays')} lines={news.kept[lang()]} titles />
+          <TermsNew label={t('privacy.terms.new')} changed={news[appLang()]} href={'/legal/terms' as Href} />
+          <TermsPoints title={t('legal.stays')} lines={news.kept[appLang()]} titles />
           <TermsDates from={from} last={last} agree={t('privacy.terms.agree')} without={t('privacy.terms.without')} />
         </>
       ) : null}
@@ -162,7 +162,7 @@ export function TermsDueScreen() {
               {t('privacy.terms.dueBody')}
             </ThemedText>
           </View>
-          {newest ? <TermsNew label={t('privacy.terms.new')} changed={newest[lang()]} href={'/legal/terms' as Href} /> : null}
+          {newest ? <TermsNew label={t('privacy.terms.new')} changed={newest[appLang()]} href={'/legal/terms' as Href} /> : null}
           <View style={{ gap: space.sm }}>
             <StatusLine text={error} error />
             <Button {...button} onPress={() => void agree()} />
@@ -187,7 +187,7 @@ export function MyDataSheet() {
   const { busy, error, run } = useRun((e) => (errorCode(e) === 'rate limited' ? t('privacy.data.limit') : errorText(e)));
   const get = async () => {
     // What this phone keeps for the ranking goes along, so the file names it too; the server stores none of it.
-    const done = await run(async () => saveJson(t('privacy.data.file'), await exportData({ device: { opened: [...openedBefore], shown: { ...ignoredBefore } } })));
+    const done = await run(async () => saveFile(t('privacy.data.file'), await exportData({ device: { opened: [...openedBefore], shown: { ...ignoredBefore } } }), 'json'));
     if (!done) return;
     // The share sheet was the feedback; a download says where it went.
     if (process.env.EXPO_OS === 'web') toast.show(t('privacy.data.saved'));

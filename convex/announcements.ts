@@ -4,7 +4,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
-import { ask, nextDay } from './ai';
+import { ask, askLater, nextDay } from './ai';
 import { audit, authUserId, requireAdmin } from './lib/access';
 import { binItem } from './lib/bin';
 import { byRank, checkAnnouncement, checkEn, fitsAccount, fitsVersion, inLang, isLive, pushCopy, sourceOf, targetOf, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, VENUE_ROOT } from './lib/announce';
@@ -13,7 +13,6 @@ import { textFixes } from './lib/memory';
 import { note } from './lib/note';
 import { pushTo } from './lib/notify';
 import { pushTooYoung } from './lib/social';
-import { isPaused } from './lib/sourceProblem';
 
 const PUSH_BATCH = 500; // accounts read per mutation of the fan-out
 const LIST_CAP = 100;
@@ -190,14 +189,8 @@ export const translate = internalAction({
   handler: async (ctx, { id }) => {
     const a = await ctx.runQuery(internal.announcements.source, { id });
     if (!a) return null;
-    let said: unknown;
-    try {
-      said = await ask(ctx, 'translate', TRANSLATE_PROMPT, sourceOf(a), TRANSLATE_SCHEMA);
-    } catch (e) {
-      if (isPaused(e)) await ctx.scheduler.runAt(nextDay(), internal.announcements.translate, { id });
-      else if ((e as Error).message !== 'no key') console.warn('announcement translate failed', id, (e as Error).message);
-      return null;
-    }
+    const again = () => ctx.scheduler.runAt(nextDay(), internal.announcements.translate, { id });
+    const said = await askLater(`announcement translate ${id}`, again, ask(ctx, 'translate', TRANSLATE_PROMPT, sourceOf(a), TRANSLATE_SCHEMA));
     const en = checkEn(said, a);
     if (en) await ctx.runMutation(internal.announcements.storeEn, { id, en });
     return null;

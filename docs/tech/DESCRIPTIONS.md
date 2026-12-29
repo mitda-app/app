@@ -45,7 +45,7 @@ Feed cards, share cards, vote options and pushes leave it out on purpose: cards 
 
 ## Imports
 
-The model that reads a listing page writes `summary` for each event it finds (`SUMMARY_RULE`, reader version `v5`). When the listing gave none (code-read sources: iCal, JSON-LD, embedded data), the read of the event's own page, which happens anyway for a new find, asks for one, so there is no extra model call; the source's text is never stored. Every draft passes `checkDescription` and `copiedFrom` (`ownWords` in `convex/lib/extract.ts`), or it is dropped. A source that publishes on its own publishes without the draft. The admin sees the draft on the find's card and in the quick-event form, can change it, and it goes live with the accepted event (`finds.decide`, `finds.saveEvent`). A wording change at the source never raises a "change" question.
+The model that reads a listing page writes `summary` for each event it finds (`SUMMARY_RULE`, reader version `v5`). When the listing gave none (code-read sources: iCal, JSON-LD, embedded data), the read of the event's own page, which happens anyway for a new find, asks for one, so there is no extra model call; the source's text is never stored. Every draft passes `checkDescription` and `copiedFrom` (`ownWords` in `convex/lib/extract.ts`), or it is dropped. A source that publishes on its own publishes without the draft. The admin sees the draft on the find's card, can change it there, and it goes live with the accepted event (`finds.decide`). A wording change at the source never raises a "change" question.
 
 ## Review in the inbox
 

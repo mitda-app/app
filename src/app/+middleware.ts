@@ -16,8 +16,10 @@ const MOVED: Record<string, string> = { '/fuer-laeden': '/for-places', '/ueber':
 
 /** sitemap.xml: the site pages, the hub pages that have something to show, every published event and place, and once the app is out the curated lists and their authors (docs/tech/SEO.md). */
 async function sitemap(origin: string) {
-  const [live, hubs] = await Promise.all([quick(api.seo.sitemap, { now: queryClock(Date.now(), HOUR) }), hubEntries(DEFAULT_CITY)]);
-  const entries: { path: string; at?: number }[] = [...STATIC_PATHS.map((path) => ({ path })), ...hubs, ...(live ? liveEntries(indexLive ? live : { places: live.places, events: live.events }) : [])];
+  const [live, hubs] = await Promise.all([quick(api.seo.sitemap, { now: queryClock(Date.now(), HOUR) }, 4000), hubEntries(DEFAULT_CITY).catch(() => null)]);
+  // The backend is silent: crawlers keep the sitemap they have. One without the events and places would drop them all.
+  if (!live || !hubs) return new Response(null, { status: 503, headers: { 'Retry-After': '120', 'Cache-Control': 'no-store' } });
+  const entries: { path: string; at?: number }[] = [...STATIC_PATHS.map((path) => ({ path })), ...hubs, ...liveEntries(indexLive ? live : { places: live.places, events: live.events })];
   return new Response(sitemapXml(origin, entries), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 

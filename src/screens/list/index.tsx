@@ -1,4 +1,4 @@
-// Listen (docs/tech/SOCIAL.md): the bookmark button, the "which list?" sheet, the public list page and the Pläne-tab group.
+// Listen (docs/tech/SOCIAL.md): the bookmark button, the "which list?" sheet, the public list page and the /saved list.
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -48,6 +48,7 @@ import { nameError } from '@/utils/names';
 type Item = { kind: 'event' | 'place'; id: string; name?: string };
 const TITLE_MAX = 40; // checkListTitle in convex/lib/social.ts
 
+/** The lists' own error texts (`useRun`'s speak the dashboard's codes). */
 function errorText(e: unknown) {
   const code = errorCode(e);
   const name = nameError(e);
@@ -61,25 +62,6 @@ function errorText(e: unknown) {
           ? 'social.lists.errorTitle'
           : 'common.error',
   );
-}
-
-/** `useRun` with the lists' own error texts (its own speaks the dashboard's codes). */
-function useListRun() {
-  const base = useRun();
-  const run = async (call: () => Promise<unknown>, done?: string) => {
-    let reason: unknown;
-    const ok = await base.run(
-      () =>
-        call().catch((e) => {
-          reason = e;
-          throw e;
-        }),
-      done,
-    );
-    if (!ok) base.setError(errorText(reason));
-    return ok;
-  };
-  return { ...base, run };
 }
 
 /** `toggle` that flips the check at once (button and sheet read the same query); the server's answer replaces it. */
@@ -169,7 +151,7 @@ export function SaveSheet({ kind, id }: { kind: Item['kind']; id?: string }) {
   const toggle = useToggle();
   const create = useMutation(api.lists.create);
   const [title, setTitle] = useState('');
-  const { run, busy, error, setError, fail } = useListRun();
+  const { run, busy, error, setError, fail } = useRun(errorText);
   // A guest who reached the sheet by a link: the sign-in first, as the bookmark does.
   const add = async () => {
     if (id && gate('save') && (await run(() => create({ title, kind, id }), t('social.lists.savedIn', { title: title.trim() })))) close();
@@ -314,7 +296,7 @@ export function ListPage({ token }: { token: string }) {
   const toggle = useToggle();
   const [draft, setDraft] = useState<string>(); // set while renaming
   const [leaving, setLeaving] = useState(false);
-  const { run, busy, error, setError } = useListRun();
+  const { run, busy, error, setError } = useRun(errorText);
 
   // `leaving`: the deleted list turns null a moment before the screen is gone; keep the skeleton instead of "not found".
   if (list === undefined || leaving) {
@@ -468,7 +450,7 @@ export function ListPage({ token }: { token: string }) {
               tone="destructive"
               label={t('social.lists.remove')}
               onPress={() =>
-                confirm({ title: t('social.lists.remove'), body: t('social.lists.removeConfirm'), action: t('social.lists.remove'), cancel: t('common.cancel'), onConfirm: removeList })
+                confirm({ title: t('social.lists.remove'), body: t('social.lists.removeConfirm'), action: t('social.lists.remove'), onConfirm: removeList })
               }
             />
           </Animated.View>

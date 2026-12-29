@@ -33,8 +33,8 @@ export default function MagicLinkRoute() {
     router.replace(back?.startsWith('/v/') ? (back as Href) : '/');
   }, [state.status, router]);
 
-  // The link was opened somewhere else than it was asked for (a mail app's own browser): how often decides whether a
-  // typed code is worth building (docs/tech/CONVERSION.md).
+  // The link was opened somewhere else than it was asked for (a mail app's own browser). Counted, to see how often the
+  // email's typed code has to be the way around it (docs/tech/CONVERSION.md).
   const otherDevice = state.status === 'error' && state.userError.error === 'MISSING_SECRET';
   useEffect(() => {
     if (otherDevice) track('linkfail');

@@ -21,7 +21,7 @@ import {
   type Who,
   versionNumber,
 } from './lib/flags';
-import { pushTo } from './lib/notify';
+import { adminIds, pushTo } from './lib/notify';
 import { dayOf } from './lib/pulse';
 import { DAY } from './lib/time';
 import { flagRuleV } from './schema';
@@ -105,14 +105,11 @@ async function apply(ctx: MutationCtx, key: FlagKey, rule: FlagRule | null, user
   await audit(ctx, { user }, 'flag.set', { target: 'flag:' + key, detail: JSON.stringify(logged) });
   // A kill switch, or anything that now or before reached everyone: the rest of the team hears of it.
   if (spec.kind === 'kill' || before?.state === 'everyone' || rule?.state === 'everyone') {
-    const admins = await ctx.db
-      .query('users')
-      .withIndex('by_admin', (q) => q.eq('isAdmin', true))
-      .take(50);
+    const team = await adminIds(ctx);
     const who = via === 'schedule' ? 'Zeitplan' : (user.name ?? 'Jemand');
     await pushTo(
       ctx,
-      admins.filter((a) => a._id !== user._id || via === 'schedule').map((a) => a._id),
+      team.filter((id) => id !== user._id || via === 'schedule'),
       'admin',
       { title: 'Schalter geändert', body: `${who}: ${key} → ${describe(rule)}` },
       '/manage/admin/flags',
@@ -291,10 +288,7 @@ export const reach = query({
     await requireAdmin(ctx);
     const k = keyArg(key);
     if (rule.audience.admins) {
-      const team = await ctx.db
-        .query('users')
-        .withIndex('by_admin', (q) => q.eq('isAdmin', true))
-        .take(50);
+      const team = await adminIds(ctx);
       return { reach: team.length, active: team.length, truncated: false };
     }
     const rows = await ctx.db
@@ -339,17 +333,16 @@ export const results = query({
     if (spec.kind !== 'experiment') throw new ConvexError('not an experiment');
     const span = Math.min(Math.max(Math.round(days ?? 90), 1), 180);
     const prefix = `x:${k}:`;
-    const rows: { step: string; count: number }[] = [];
     // One small index range per day: the funnel holds every count, and these are a few of them.
-    for (let i = 0; i < span; i++) {
-      const day = dayOf(Date.now() - i * DAY);
-      rows.push(
-        ...(await ctx.db
+    const now = Date.now();
+    const rows = await Promise.all(
+      Array.from({ length: span }, (_, i) =>
+        ctx.db
           .query('funnel')
-          .withIndex('by_day_step', (q) => q.eq('day', day).gte('step', prefix).lt('step', `x:${k};`))
-          .take(200)),
-      );
-    }
-    return { variants: experimentResults(k, spec, rows), minSample: spec.minSample ?? 300, days: span };
+          .withIndex('by_day_step', (q) => q.eq('day', dayOf(now - i * DAY)).gte('step', prefix).lt('step', `x:${k};`))
+          .take(200),
+      ),
+    );
+    return { variants: experimentResults(k, spec, rows.flat()), minSample: spec.minSample ?? 300, days: span };
   },
 });

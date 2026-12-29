@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Href } from 'expo-router';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
@@ -8,6 +8,20 @@ import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, control, ease, pressedCorner, radius, space, useBrand, wave, type icons } from '@/constants/theme';
+
+/** The bell's ring around the icon (`wiggle`): once, each time `icon` changes. */
+function Wiggle({ icon, children }: { icon: keyof typeof icons; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const tilt = useSharedValue(0);
+  const shown = useRef(icon);
+  useEffect(() => {
+    if (shown.current === icon) return;
+    shown.current = icon;
+    if (!reduce) tilt.set(withSequence(...wave.angles.map((a) => withTiming(a, { duration: wave.beat, easing: ease.inOut }))));
+  }, [icon, reduce, tilt]);
+  const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt.get()}deg` }] }));
+  return <Animated.View style={[{ transformOrigin: '50% 20%' }, ring]}>{children}</Animated.View>;
+}
 
 /**
  * Content-layer button. Capsule on every platform (HIG capsule = M3 Expressive round button); on Android it squares off while pressed.
@@ -56,21 +70,13 @@ export function Button({
   truncate?: boolean;
 }) {
   const brand = useBrand();
-  const reduce = useReducedMotion();
-  const tilt = useSharedValue(0);
-  const shown = useRef(icon);
-  useEffect(() => {
-    if (shown.current === icon) return;
-    shown.current = icon;
-    if (wiggle && !reduce) tilt.set(withSequence(...wave.angles.map((a) => withTiming(a, { duration: wave.beat, easing: ease.inOut }))));
-  }, [icon, wiggle, reduce, tilt]);
-  const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt.get()}deg` }] }));
   const off = disabled || busy;
   // Disabled (not busy) is one opaque look, never a faded one: a filled button drops the accent for the tonal fill, as M3
   // does, and the label turns tertiary. Half an accent read as see-through on glass and a plain one as a broken link.
   const unready = !!disabled && !busy;
   const look = unready && variant === 'filled' ? 'tonal' : variant;
   const fg = unready && !color ? colors.tertiaryLabel : color ?? (tone ? colors[tone] : look === 'filled' ? brand.onAccent : look === 'plain' ? brand.accent : colors.label);
+  const glyph = icon ? <Icon name={icon} size="body" color={fg} /> : null;
   return (
     <Touchable
       accessibilityRole={accessibilityRole}
@@ -100,11 +106,7 @@ export function Button({
         },
         style,
       ]}>
-      {icon ? (
-        <Animated.View style={[{ transformOrigin: '50% 20%' }, ring]}>
-          <Icon name={icon} size="body" color={fg} />
-        </Animated.View>
-      ) : null}
+      {icon && wiggle ? <Wiggle icon={icon}>{glyph}</Wiggle> : glyph}
       {/* A label that changes ("23 Sachen zeigen" → "8 Sachen zeigen") cross-fades. */}
       <Swap id={label} style={truncate ? { flexShrink: 1 } : undefined}>
         <ThemedText variant="label" numberOfLines={truncate ? 1 : undefined} style={{ color: fg }}>

@@ -6,6 +6,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { AvatarStack } from '@/components/avatar-stack';
+import { ThumbIcon } from '@/components/form';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -15,7 +16,7 @@ import { Actions, DangerButton, NotFound } from '../page';
 import { Fact, Facts, NoteBox } from '../tile';
 import { ReasonSheet, useRowAction } from './actions';
 import { ItemList } from './list';
-import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, useSelection, type PaneProps } from './panes';
 import { waysText } from './venues/team';
 
 type User = FunctionReturnType<typeof api.adminContent.users>[number];
@@ -30,7 +31,7 @@ const kindOf = (u: User): string | undefined => (u.bannedAt ? t(u.banFull ? 'man
 
 /** Why an account is banned: the reason the admin gave, from the account's own history ("full: Spam" → "Spam"). */
 function BanReason({ userId }: { userId: Id<'users'> }) {
-  const rows = useQuery(api.admin.auditLog, { target: userId, limit: 20 });
+  const rows = useQuery(api.admin.auditLog, { target: userId });
   const ban = rows?.find((row) => row.action === 'admin.user.ban');
   const reason = ban?.detail?.replace(/^(full|account):\s*/, '');
   // While it loads it is not there: a banned account is rare, and a placeholder would only flash.
@@ -57,80 +58,80 @@ function Person({ u, done }: { u: Opened; done: (clear?: boolean) => void }) {
   return (
     <>
       <PaneHead leading={<Face u={u} />} title={name} line={u.email ?? t('manage.admin.noEmail')} badge={kindOf(u) ? { label: kindOf(u)!, tone: u.bannedAt ? 'alert' : 'muted' } : null} />
-        {u.bannedAt ? <BanReason userId={u._id} /> : null}
-        <Facts>
-          <Fact label={t('manage.more.users.since')} value={formatDate(u._creationTime)} />
-          <Fact wide label={t('manage.venues.members.ways')} value={waysText(u.ways)} />
-          {u.bannedAt ? <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} /> : null}
-        </Facts>
-        <Actions>
-          {/* A banned account: lifting the ban is what an admin came for. */}
-          {u.bannedAt ? (
-            <Button
-              variant="tonal"
-              icon="person"
-              label={t('manage.admin.unban')}
-              onPress={() =>
-                confirm({
-                  title: t('manage.admin.unbanConfirm', { name }),
-                  body: t('manage.admin.unbanBody'),
-                  action: t('manage.admin.unban'),
-                  destructive: false,
-                  onConfirm: () => run(() => unbanUser({ userId: u._id }), t('manage.admin.unbannedDone')),
-                })
-              }
-            />
-          ) : null}
-          {u.ways.some((w) => w.email || w.hidden) ? <Button variant="tonal" icon="mail" label={t('manage.venues.members.help')} onPress={() => run(() => help({ userId: u._id }), t('manage.venues.members.helped', { name }))} /> : null}
+      {u.bannedAt ? <BanReason userId={u._id} /> : null}
+      <Facts>
+        <Fact label={t('manage.more.users.since')} value={formatDate(u._creationTime)} />
+        <Fact wide label={t('manage.venues.members.ways')} value={waysText(u.ways)} />
+        {u.bannedAt ? <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} /> : null}
+      </Facts>
+      <Actions>
+        {/* A banned account: lifting the ban is what an admin came for. */}
+        {u.bannedAt ? (
           <Button
             variant="tonal"
-            icon="signOut"
-            label={t('manage.venues.members.signOut')}
+            icon="person"
+            label={t('manage.admin.unban')}
             onPress={() =>
               confirm({
-                title: t('manage.venues.members.signOutTitle', { name }),
-                body: t('manage.venues.members.signOutBody'),
-                action: t('manage.venues.members.signOut'),
+                title: t('manage.admin.unbanConfirm', { name }),
+                body: t('manage.admin.unbanBody'),
+                action: t('manage.admin.unban'),
                 destructive: false,
-                onConfirm: () => run(() => signOut({ userId: u._id }), t('manage.venues.members.signedOut', { name })),
+                onConfirm: () => run(() => unbanUser({ userId: u._id }), t('manage.admin.unbannedDone')),
               })
             }
           />
-          <Button
-            variant="tonal"
-            icon="admin"
-            label={t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin')}
-            onPress={() =>
-              confirm({
-                title: t(u.isAdmin ? 'manage.admin.removeAdminConfirm' : 'manage.admin.makeAdminConfirm', { name }),
-                body: u.isAdmin ? undefined : t('manage.admin.makeAdminBody'),
-                action: t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin'),
-                // Giving the flag is not destructive, taking it is.
-                destructive: u.isAdmin,
-                onConfirm: () => run(() => setAdmin({ userId: u._id, isAdmin: !u.isAdmin }), t('manage.admin.saved')),
-              })
-            }
-          />
-          {u.isAdmin || u.banFull ? null : (
-            <>
-              {u.bannedAt ? null : <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.ban')} onPress={() => setBanning(false)} />}
-              <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.banFull')} onPress={() => setBanning(true)} />
-            </>
-          )}
-        </Actions>
-          <DangerButton
-            label={t('manage.admin.deleteUser')}
-            onPress={() =>
-              confirm({
-                title: t('manage.admin.deleteUserConfirm', { name }),
-                body: t('manage.admin.deleteUserBody'),
-                action: t('manage.admin.deleteUser'),
-                onConfirm: async () => {
-                  if (await run(() => deleteUser({ userId: u._id }), t('manage.admin.userDeleted'))) done(true);
-                },
-              })
-            }
-          />
+        ) : null}
+        {u.ways.some((w) => w.email || w.hidden) ? <Button variant="tonal" icon="mail" label={t('manage.venues.members.help')} onPress={() => run(() => help({ userId: u._id }), t('manage.venues.members.helped', { name }))} /> : null}
+        <Button
+          variant="tonal"
+          icon="signOut"
+          label={t('manage.venues.members.signOut')}
+          onPress={() =>
+            confirm({
+              title: t('manage.venues.members.signOutTitle', { name }),
+              body: t('manage.venues.members.signOutBody'),
+              action: t('manage.venues.members.signOut'),
+              destructive: false,
+              onConfirm: () => run(() => signOut({ userId: u._id }), t('manage.venues.members.signedOut', { name })),
+            })
+          }
+        />
+        <Button
+          variant="tonal"
+          icon="admin"
+          label={t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin')}
+          onPress={() =>
+            confirm({
+              title: t(u.isAdmin ? 'manage.admin.removeAdminConfirm' : 'manage.admin.makeAdminConfirm', { name }),
+              body: u.isAdmin ? undefined : t('manage.admin.makeAdminBody'),
+              action: t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin'),
+              // Giving the flag is not destructive, taking it is.
+              destructive: u.isAdmin,
+              onConfirm: () => run(() => setAdmin({ userId: u._id, isAdmin: !u.isAdmin }), t('manage.admin.saved')),
+            })
+          }
+        />
+        {u.isAdmin || u.banFull ? null : (
+          <>
+            {u.bannedAt ? null : <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.ban')} onPress={() => setBanning(false)} />}
+            <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.banFull')} onPress={() => setBanning(true)} />
+          </>
+        )}
+      </Actions>
+      <DangerButton
+        label={t('manage.admin.deleteUser')}
+        onPress={() =>
+          confirm({
+            title: t('manage.admin.deleteUserConfirm', { name }),
+            body: t('manage.admin.deleteUserBody'),
+            action: t('manage.admin.deleteUser'),
+            onConfirm: async () => {
+              if (await run(() => deleteUser({ userId: u._id }), t('manage.admin.userDeleted'))) done(true);
+            },
+          })
+        }
+      />
       {banning === undefined ? null : (
         <ReasonSheet
           title={t(banning ? 'manage.admin.banFullTitle' : 'manage.admin.banTitle', { name })}

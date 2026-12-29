@@ -55,7 +55,6 @@ export async function ensureHouse(ctx: MutationCtx, cityId: Id<'cities'>) {
       approvedCount: 0,
       status: 'active',
       isHouse: true,
-      trusted: true,
     }))
   );
 }
@@ -121,11 +120,11 @@ export async function requireRole(ctx: QueryCtx, organizerId: Id<'organizers'>, 
   throw new ConvexError('forbidden');
 }
 
-/** Manager access to an organizer whose id arrived from a URL: a malformed id is the same as a foreign one. */
-export async function gateManager(ctx: QueryCtx, organizerId: string) {
+/** Manager access (or `need`) to an organizer whose id arrived from a URL: a malformed id is the same as a foreign one. */
+export async function gateManager(ctx: QueryCtx, organizerId: string, need: Role = 'manager') {
   const id = ctx.db.normalizeId('organizers', organizerId);
   if (!id) throw new ConvexError('forbidden');
-  return requireRole(ctx, id, 'manager');
+  return requireRole(ctx, id, need);
 }
 
 /** One venue account must not be able to flood the admin queue: 30 new events, deals or series an hour. */

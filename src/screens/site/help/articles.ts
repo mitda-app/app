@@ -501,13 +501,13 @@ export const HELP: readonly HelpArticle[] = [
     de: {
       title: 'Wie prüft das Personal einen Deal?',
       short: 'Hinschauen reicht. Das Zeichen auf dem Handy des Gastes muss dasselbe sein wie das von heute in „Mein Place“.',
-      steps: ['Der Gast aktiviert den Deal vor deinen Augen. Ein Bild oder ein schon laufender Deal zählt nicht.', 'Vergleich Farbe und Tier mit *Zeichen von heute* in *Heute*.', 'Schau, ob die Gruppe so groß ist, wie es dort steht.', 'Steht *Alkohol: Ausweis checken* da, lass dir den Ausweis zeigen.'],
+      steps: ['Der Gast aktiviert den Deal vor deinen Augen. Läuft er schon, zählt er, solange Zeichen und Code stimmen. Ein Bild zählt nicht.', 'Vergleich Farbe und Tier mit *Zeichen von heute* in *Heute*.', 'Schau, ob die Gruppe so groß ist, wie es dort steht.', 'Steht *Alkohol: Ausweis checken* da, lass dir den Ausweis zeigen.'],
       notes: ['Unsicher? Unter *Heute eingelöst* steht dieselbe Einlösung mit demselben Code. Er wechselt alle 30 Sekunden.', 'Das Zeichen wechselt jeden Tag um 6 Uhr morgens. Das ganze Team sieht es, auch *Personal*.', 'Scannen oder eintippen musst du nichts.', 'Stimmt eine Gruppe nicht? Tipp sie unter *Einlösungen* an, bis zu 7 Tage danach. Sie zählt dann nicht mehr mit, und wir sehen es uns an.'],
     },
     en: {
       title: 'How do the staff check a deal?',
       short: 'A look is enough. The sign on the guest’s phone has to be the same as today’s in “My Place”.',
-      steps: ['The guest activates the deal in front of you. A picture or a deal already running doesn’t count.', 'Compare colour and animal with *Today’s sign* under *Today*.', 'Check that the group is as big as it says.', 'If it says *Alcohol: check ID*, ask to see an ID.'],
+      steps: ['The guest activates the deal in front of you. If it’s already running, it counts as long as sign and code match. A picture doesn’t.', 'Compare colour and animal with *Today’s sign* under *Today*.', 'Check that the group is as big as it says.', 'If it says *Alcohol: check ID*, ask to see an ID.'],
       notes: ['Not sure? *Redeemed today* shows the same redemption with the same code. It changes every 30 seconds.', 'The sign changes every day at 6 in the morning. The whole team sees it, *Staff* too.', 'There’s nothing to scan or type in.', 'Something wrong with a group? Tap it under *Redemptions*, up to 7 days later. It stops counting and we take a look.'],
     },
   },

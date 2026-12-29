@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -154,7 +155,7 @@ export function Surprise() {
   // What lies on the table. While shuffling the old cards stay until the deck covers them; otherwise new answers swap in place.
   const [shown, setShown] = useState(built);
   // Leg modes the user picked (by stop index) and the saved evening's link: both belong to the evening on the table.
-  const [modes, setModes] = useState<Record<number, Mode>>({});
+  const [modes, setModes] = useState<Record<number, Mode | undefined>>({});
   const [token, setToken] = useState<string>();
   // The vote made of it by "Das machen wir": pressing again opens the same one.
   const [planToken, setPlanToken] = useState<string>();
@@ -270,7 +271,7 @@ export function Surprise() {
     // A mode picked while it was being saved goes after it.
     sent.forEach((s, i) => {
       const mode = latestModes.current[i];
-      if (mode && s.mode !== mode) sendMode(made, i, mode);
+      if (mode && s.mode !== mode) sendMode(made, i, mode, s.mode);
     });
     return made;
   };
@@ -326,14 +327,16 @@ export function Surprise() {
     sending.current = false;
     setDeciding(false);
   };
-  const sendMode = (saved: string, i: number, mode: Mode) =>
+  /** `before`: the pick to go back to when it could not be saved (unless the leg was picked again meanwhile). */
+  const sendMode = (saved: string, i: number, mode: Mode, before?: Mode) =>
     setMode({ token: saved, index: i, mode, guestToken: guestToken() }).catch((e) => {
+      setModes((m) => (m[i] === mode ? { ...m, [i]: before } : m));
       haptic.error();
       setError(errorText(e));
     });
   const pickMode = (i: number, mode: Mode) => {
-    setModes({ ...modes, [i]: mode });
-    if (token) sendMode(token, i, mode);
+    setModes((m) => ({ ...m, [i]: mode }));
+    if (token) sendMode(token, i, mode, modes[i]);
   };
   // Text around the cards crossfades with the deal; it never moves.
   const fade = { opacity: dealt ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: duration.small };
@@ -573,8 +576,6 @@ const idOf = (s: { kind: 'event'; event: { _id: string } } | { kind: 'place'; pl
 
 /** Which evening this is (its stops and times), so a live update of the same one is told apart from a new one. */
 // With `end`: an evening cut for the way home is another evening (unsaved again).
-function keyOf(
-  e: { stops: ({ kind: 'event'; at: number; end: number | null; event: { _id: string } } | { kind: 'place'; at: number; end: number | null; place: { _id: string } })[] } | null | undefined,
-) {
-  return e ? e.stops.map((s) => `${s.kind === 'event' ? s.event._id : s.place._id}@${s.at}-${s.end}`).join() : String(e);
+function keyOf(e: FunctionReturnType<typeof api.surprise.build> | undefined) {
+  return e ? e.stops.map((s) => `${idOf(s)}@${s.at}-${s.end}`).join() : String(e);
 }

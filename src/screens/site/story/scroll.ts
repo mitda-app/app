@@ -3,7 +3,8 @@
 // two rects: the picture moves exactly as far as the hand does. Web only.
 import { siteStory } from '@/constants/theme';
 
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { calm } from '../motion';
+
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const all = (root: Element, s: string) => [...root.querySelectorAll<HTMLElement>(s)];
 

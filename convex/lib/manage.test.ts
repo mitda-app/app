@@ -103,6 +103,17 @@ test('deals: weekdays deduped, tiers sorted and checked', () => {
   }
 });
 
+test('deals: a text stronger than the alcohol answer needs the venue to stand by it', () => {
+  const nachos = { ...deal, title: 'Nacho-Runde', description: undefined, ageMin: undefined, tiers: [{ minGroupSize: 4, perk: '1 Runde Shots' }] };
+  const unclear = (e: { data?: unknown }) => e.data === 'alcohol unclear';
+  assert.throws(() => checkDeal(nachos), unclear);
+  assert.throws(() => checkDeal({ ...nachos, ageMin: 16 }), unclear);
+  assert.equal(checkDeal({ ...nachos, ageMin: 18 }).ageMin, 18);
+  const sure = checkDeal({ ...nachos, tiers: [{ minGroupSize: 4, perk: 'Nur kurze Zeit: Nachos' }], ageSure: true });
+  assert.equal(sure.ageMin, undefined);
+  assert.ok(!('ageSure' in sure)); // asked, not stored
+});
+
 test('publishing: admins and trusted venues go live, the rest waits', () => {
   const live = { status: 'published', review: undefined };
   const waits = { status: 'draft', review: 'pending' };

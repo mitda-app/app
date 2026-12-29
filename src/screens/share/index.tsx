@@ -6,33 +6,33 @@ import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react';
-import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
-import { atOn, daysAhead } from '@convex/lib/plan';
-import { CITY_TZ as TZ, wallClock } from '@convex/lib/time';
+import { daysAhead } from '@convex/lib/plan';
+import { CITY_TZ as TZ } from '@convex/lib/time';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
-import { DayStrip } from '@/components/day-strip';
-import { DateTimeField, Field, ListRow, Section } from '@/components/form';
+import { Field, ListRow, Section } from '@/components/form';
 import { Appear, slide } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
-import { control, duration, markSize, space } from '@/constants/theme';
+import { control, duration, markSize } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
+import { DayAndTime } from '@/screens/plans/day-and-time';
 import { PlanThumb } from '@/screens/plans/items';
 import { eveningDay, optionPrice } from '@/screens/vote/options';
 import { perkFrom } from '@/utils/deal-note';
-import { formatDay, formatShort, formatTime } from '@/utils/format';
+import { formatShort, formatTime } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { nameRefused } from '@/utils/names';
 import { nightWeekday } from '@/utils/night';
+import { thumbImage } from '@/utils/photo-fit';
 import { publicUrl, shareLink } from '@/utils/share';
 import { syncPushToken } from '@/utils/push';
 import { cardUrl } from '@/utils/site';
@@ -64,18 +64,25 @@ function planText(plan: Plan, link: string, age: number | undefined) {
 const chatCardUrl = (token: string) => `${cardUrl(token)}&f=p`;
 
 /** Counts as `planImage` once the system's share went out (SHARING.md "Measuring"): not when the web's was dismissed, not for the desktop's copy. */
-async function shareImageAndText(token: string, text: string): Promise<'shared' | 'fallback'> {
+async function shareImageAndText(token: string, text: string): Promise<'shared' | 'copied'> {
   if (process.env.EXPO_OS === 'web') {
-    const blob = await (await fetch(chatCardUrl(token))).blob();
-    const file = new window.File([blob], 'mitda.png', { type: 'image/png' });
+    const res = await fetch(chatCardUrl(token));
+    if (!res.ok) throw new Error('no card'); // else its error text would go out as the picture
+    const file = new window.File([await res.blob()], 'mitda.png', { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], text }).then(() => track('planImage'), () => {});
-      return 'shared';
+      try {
+        await navigator.share({ files: [file], text });
+        track('planImage');
+        return 'shared';
+      } catch (e) {
+        if ((e as Error | undefined)?.name === 'AbortError') return 'shared'; // dismissed
+      }
     }
-    // Desktop browsers can't share files: copy the text and open the image to save.
+    // Desktop browsers can't share files, and a phone's refuses once the drawing took longer than the tap counts: copy the
+    // text and open the image to save.
     await Clipboard.setStringAsync(text);
     window.open(chatCardUrl(token), '_blank');
-    return 'fallback';
+    return 'copied';
   }
   // The share sheet takes one file, so the text goes to the clipboard first (pasted into the poll).
   await Clipboard.setStringAsync(text);
@@ -83,7 +90,7 @@ async function shareImageAndText(token: string, text: string): Promise<'shared' 
   await Sharing.shareAsync(image.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: t('share.b') });
   // shortcut: the sheet does not say whether it was dismissed, so a closed sheet counts too; share through an API that reports it when the link-versus-picture numbers decide something.
   track('planImage');
-  return 'fallback';
+  return 'copied';
 }
 
 /**
@@ -121,33 +128,13 @@ function NotifyMeButton({ onAllowed }: { onAllowed: () => void }) {
 function When({ plan, onPick }: { plan: Plan & { at: number }; onPick: (at: number) => void }) {
   // Fixed per mount: the days don't shift under the thumb.
   const [now] = useState(Date.now);
-  const day = daysAhead(plan.at, now, TZ);
-  const clock = wallClock(plan.at, TZ);
-  const days = Array.from({ length: 7 }, (_, i) => ({
-    value: String(i),
-    label: i === 0 ? t('feed.range.tonight') : i === 1 ? t('feed.range.tomorrow') : formatDay(atOn(now, TZ, i, 12)),
-  }));
   // The planner decides: a place that is closed then stays in the plan, we only say what its opening hours say.
   const closed = plan.options.filter((o) => o.closed).map((o) => o.title);
   const footer = [
     plan.options.some((o) => o.kind === 'event') ? t('planPlace.forPlaces') : null,
     closed.length > 0 ? t('planPlace.closedAt', { places: closed.join(', ') }) : null,
   ].filter(Boolean).join(' ');
-  return (
-    <Section title={t('planPlace.when')} footer={footer || undefined}>
-      {/* The strip pads its days itself; this is the row's inset from the card's edge. */}
-      <View style={{ padding: space.sm }}>
-        <DayStrip options={days} value={String(day)} onChange={(d) => onPick(atOn(now, TZ, Number(d), clock.h, clock.min))} label={t('planPlace.day')} />
-      </View>
-      <DateTimeField
-        mode="time"
-        label={t('planPlace.time')}
-        // The field speaks device time, the plan city time: hand it the city's hour and minute, and read them back the same way.
-        value={new Date(now).setHours(clock.h, clock.min, 0, 0)}
-        onChange={(ms) => onPick(atOn(now, TZ, day, new Date(ms).getHours(), new Date(ms).getMinutes()))}
-      />
-    </Section>
-  );
+  return <DayAndTime at={plan.at} now={now} tz={TZ} timeLabel={t('planPlace.time')} title={t('planPlace.when')} footer={footer || undefined} onChange={onPick} />;
 }
 
 /**
@@ -249,7 +236,7 @@ export function useShareBody(made: string | undefined): ComponentProps<typeof Sh
     const copied = t(process.env.EXPO_OS === 'web' ? 'share.copiedWeb' : 'share.copied');
     try {
       const result = await shareImageAndText(token, planText(plan, publicUrl(path), age));
-      if (result === 'fallback') {
+      if (result === 'copied') {
         haptic.success();
         setNote({ text: copied });
       }
@@ -264,64 +251,64 @@ export function useShareBody(made: string | undefined): ComponentProps<typeof Sh
   return {
     kind: 'moment',
     hero: <BrandMark kind="symbol" size={markSize.sm} />,
-      // One evening asks one thing: "Frag deine Leute.", the link first, picture & text as the one quiet alternative.
+    // One evening asks one thing: "Frag deine Leute.", the link first, picture & text as the one quiet alternative.
     title: t(plan?.evening ? 'ask.sheetTitle' : 'share.headline'),
     body: plan?.evening ? eveningDay(plan.evening.stops[0].at, opened) : undefined,
-      // A note, not a toast: the sheet stays open and would cover one.
+    // A note, not a toast: the sheet stays open and would cover one.
     status: note ?? {},
     actions: (
-        <>
-          {/* The link is the one filled action (PRODUCT §3 P2); the rest sits below as the quiet alternatives. */}
-          <Button icon="share" label={t('share.a')} busy={sharing} onPress={shareA} />
-          {/* One evening (agreed mock-up v145, section B): only the link and picture & text. */}
-          {plan?.evening ? null : (
-            <>
-              <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
-              {/* Only with a crew: one push with the vote link to the people you usually plan with (docs/tech/SOCIAL.md). */}
-              <CrewNotifyButton token={token} />
-              {process.env.EXPO_OS !== 'web' && isAuthenticated ? <NotifyMeButton onAllowed={() => setNote({ text: t('share.notifyOn') })} /> : null}
-            </>
-          )}
-          {/* The two above it come a moment after the sheet (the crew, the permission check): it slides down for them. */}
-          <Animated.View layout={slide}>
-            <Button variant="plain" icon="image" label={t('share.b')} busy={sharingB} onPress={shareB} />
-          </Animated.View>
-        </>
+      <>
+        {/* The link is the one filled action (PRODUCT §3 P2); the rest sits below as the quiet alternatives. */}
+        <Button icon="share" label={t('share.a')} busy={sharing} onPress={shareA} />
+        {/* One evening (agreed mock-up v145, section B): only the link and picture & text. */}
+        {plan?.evening ? null : (
+          <>
+            <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
+            {/* Only with a crew: one push with the vote link to the people you usually plan with (docs/tech/SOCIAL.md). */}
+            <CrewNotifyButton token={token} />
+            {process.env.EXPO_OS !== 'web' && isAuthenticated ? <NotifyMeButton onAllowed={() => setNote({ text: t('share.notifyOn') })} /> : null}
+          </>
+        )}
+        {/* The two above it come a moment after the sheet (the crew, the permission check): it slides down for them. */}
+        <Animated.View layout={slide}>
+          <Button variant="plain" icon="image" label={t('share.b')} busy={sharingB} onPress={shareB} />
+        </Animated.View>
+      </>
     ),
     children: (
       <>
-      {rows.length > 0 ? (
-        // The plan loads a moment after the sheet: the rows fade in, what is under them glides.
-        <Appear>
-          <Section>
-            {rows.map((o) => (
-              <ListRow
-                key={o._id}
-                // No stock photo in a thumbnail (see `usePlanItems`); a picture from the venue's own page shows.
-                leading={<PlanThumb item={{ id: o._id, kind: o.kind, image: o.noImage || o.credit?.license ? null : o.image, categories: o.categories, crop: o.crop }} size={control.md} />}
-                meta={o.meta}
-                title={o.title ?? ''}
-                titleLines={2}
-                accessory={null}
-              />
-            ))}
-          </Section>
-        </Appear>
-      ) : null}
-      {/* Only a plan with a place, only its planner, and only until the first answer: a vote is a yes to that time. */}
-      {plan?.mine && plan.at !== null && plan.status === 'open' && plan.answered === 0 ? (
-        <Appear>
-          <When plan={{ ...plan, at: at ?? plan.at }} onPick={pickAt} />
-        </Appear>
-      ) : null}
-      {/* Stays once typed in (the name is live on the plan by then), so the sheet doesn't jump and it can be corrected. */}
-      {plan?.mine && (plan.creatorName === null || from !== undefined) ? (
-        <Appear>
-          <Section>
-            <Field label={t('share.from')} value={from ?? ''} onChangeText={setFrom} onDone={saveFrom} placeholder={t('vote.namePlaceholder')} autoCapitalize="words" maxLength={30} />
-          </Section>
-        </Appear>
-      ) : null}
+        {rows.length > 0 ? (
+          // The plan loads a moment after the sheet: the rows fade in, what is under them glides.
+          <Appear>
+            <Section>
+              {rows.map((o) => (
+                <ListRow
+                  key={o._id}
+                  // No stock photo in a thumbnail (see `usePlanItems`); a picture from the venue's own page shows.
+                  leading={<PlanThumb item={{ id: o._id, kind: o.kind, image: thumbImage(o), categories: o.categories, crop: o.crop }} size={control.md} />}
+                  meta={o.meta}
+                  title={o.title ?? ''}
+                  titleLines={2}
+                  accessory={null}
+                />
+              ))}
+            </Section>
+          </Appear>
+        ) : null}
+        {/* Only a plan with a place, only its planner, and only until the first answer: a vote is a yes to that time. */}
+        {plan?.mine && plan.at !== null && plan.status === 'open' && plan.answered === 0 ? (
+          <Appear>
+            <When plan={{ ...plan, at: at ?? plan.at }} onPick={pickAt} />
+          </Appear>
+        ) : null}
+        {/* Stays once typed in (the name is live on the plan by then), so the sheet doesn't jump and it can be corrected. */}
+        {plan?.mine && (plan.creatorName === null || from !== undefined) ? (
+          <Appear>
+            <Section>
+              <Field label={t('share.from')} value={from ?? ''} onChangeText={setFrom} onDone={saveFrom} placeholder={t('vote.namePlaceholder')} autoCapitalize="words" maxLength={30} />
+            </Section>
+          </Appear>
+        ) : null}
       </>
     ),
   };

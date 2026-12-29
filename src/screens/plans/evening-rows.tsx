@@ -13,10 +13,10 @@ import { Touchable } from '@/components/touchable';
 import { colors, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
-import { people } from '@/screens/crew';
 import { StopRow } from '@/screens/vote/evening';
 import { dealOf, usePick, withMe, type PlanView, type useVote } from '@/screens/vote/options';
 import { formatDayDate } from '@/utils/format';
+import { people } from '@/utils/people';
 
 /** One answer as a row of the card: a checkbox that wears the pick, with what belongs to it underneath. */
 function Answer({ label, quiet, on, onPress, heard, children }: { label: string; quiet?: boolean; on: boolean; onPress: () => void; heard: (string | null)[]; children?: ReactNode }) {

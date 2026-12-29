@@ -62,11 +62,20 @@ export const store = {
   },
 };
 
+/** The account whose things this phone remembers, once its guest votes went over to it (`ClaimGuestVotes`). */
+export const phoneOwner = () => store.get('mitda.owner') || undefined;
+export const savePhoneOwner = (userId: string) => store.set('mitda.owner', userId);
+/** What a person leaves on the phone. Birth, home and the kept night have their own (src/utils/forget-person.ts). */
+export const forgetIdentity = () => ['mitda.guest', 'mitda.name', 'mitda.invite', 'mitda.invitedBy', 'mitda.plans', 'mitda.evenings', 'mitda.gatherings', 'mitda.owner'].forEach((k) => store.set(k, ''));
+
+/** randomUUID needs a secure context on web (not plain http on a LAN IP), so fall back for dev. */
+export const randomId = () =>
+  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+
 export function guestToken() {
   let token = store.get('mitda.guest');
   if (!token) {
-    // randomUUID needs a secure context on web (not plain http on a LAN IP), so fall back for dev.
-    token = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    token = randomId();
     store.set('mitda.guest', token);
   }
   return token;

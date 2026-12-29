@@ -19,6 +19,7 @@ import { categoryWords } from '@/utils/categories';
 import { eventHref, placeHref } from '@/utils/entry';
 import { formatDayDate, formatDayMonth, formatTime } from '@/utils/format';
 import { people } from '@/utils/people';
+import { thumbImage } from '@/utils/photo-fit';
 import { useInPlan } from '@/utils/plan-tray';
 
 import { faceOf, teaserFor, type FeedItem, type FeedPlace } from './event-card';
@@ -84,8 +85,8 @@ export const CompactRow = memo(function CompactRow({
           : when === 'date'
             ? `${formatDayDate(event.startsAt)} · ${formatTime(event.startsAt)}`
             : when === 'time'
-              ? stubOf(event).time
-              : stubLine(event),
+              ? stubOf(event, clock).time
+              : stubLine(event, clock),
         event.place?.name,
         // Outside the viewer's age it says why (docs/tech/AGE.md).
         fitsAge(event, age) ? crew : t('feed.ageNoFit'),
@@ -94,8 +95,7 @@ export const CompactRow = memo(function CompactRow({
   return (
     <ListRow
       href={event ? eventHref(event._id) : placeHref(item._id)}
-      // A stock photo needs its credit, which nobody can read at this size: those get the brand art (as on `FeedRow`).
-      leading={<Thumb image={item.noImage || item.credit?.license ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} />}
+      leading={<Thumb image={thumbImage(item)} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} />}
       title={event ? event.title : (item as FeedPlace).name}
       titleLines={1}
       subtitle={line.filter(Boolean).join(' · ')}

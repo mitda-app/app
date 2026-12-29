@@ -94,7 +94,6 @@ export const find = query({
       .filter((e) => !seen.has(e._id) && seen.add(e._id))
       .sort((a, b) => Number(b.startsAt >= now) - Number(a.startsAt >= now) || (a.startsAt >= now ? a.startsAt - b.startsAt : b.startsAt - a.startsAt));
     const byName = <T extends { name: string }>(rows: T[]) => [...rows].sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    const dealHits = await Promise.all(deals.filter((d) => !d.binnedAt).map(async (d) => ({ d, place: await get(d.placeId) })));
 
     return [
       ...first(byName(organizers), (o) => [o.name, o.contactName, o.contact]).map((o) => ({
@@ -129,14 +128,16 @@ export const find = query({
           categories: e.categories,
         })),
       )),
-      ...first(dealHits, ({ d }) => [d.title]).map(({ d, place }) => ({
-        kind: 'deal' as const,
-        id: d._id,
-        title: d.title,
-        subtitle: place?.name ?? null,
-        organizerId: place?.organizerId ?? null,
-        status: d.review ?? d.status,
-      })),
+      ...(await Promise.all(
+        first(deals, (d) => [d.title]).map(async (d) => ({
+          kind: 'deal' as const,
+          id: d._id,
+          title: d.title,
+          subtitle: (await get(d.placeId))?.name ?? null,
+          organizerId: (await get(d.placeId))?.organizerId ?? null,
+          status: d.review ?? d.status,
+        })),
+      )),
       ...(await Promise.all(
         // Names only: the magic-link address lives in the auth component and is read for the hits, not searched.
         first(users, (u) => [u.name]).map(async (u) => ({

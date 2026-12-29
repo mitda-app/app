@@ -49,7 +49,6 @@ function Typed({ value, onChange }: { value: LatLng | null; onChange: (value: La
   );
 }
 
-/** The position of the first address the search finds for `address` (the address field's search), or null. */
 /** The address's pin, as the route planner finds it (`locate` only for an address long enough); `find(text)` for any other. */
 export function useLocate(address: string | undefined) {
   const search = useAction(api.transit.search);

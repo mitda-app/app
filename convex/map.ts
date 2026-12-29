@@ -5,7 +5,7 @@ import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { townName } from './cities';
 import { inTown, siteOf, townFilter, townsFilter } from './feed';
-import { cityBySlug } from './lib/city';
+import { cityBySlug, publishedPlaces } from './lib/city';
 import { foldDates } from './lib/dates';
 import { activeDeals, dealTeaser } from './lib/deals';
 import { dealIn } from './lib/feed';
@@ -14,7 +14,6 @@ import { cardTime, isLongRun, longRunTime, MAX_RUN_MS, stillOn } from './lib/spa
 import { CITY_TZ, feedWindow, wallClock } from './lib/time';
 import { feedRange } from './weather';
 
-const PLACE_CAP = 1000; // shortcut: one answer with every Place of the region, fine for a few hundred; tile it by map bounds past ~1k
 const PREVIEW_EVENTS = 2;
 
 /**
@@ -29,13 +28,7 @@ export const places = query({
     const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return [];
     const at = wallClock(args.now, city.timezone);
-    const all = await ctx.db
-      .query('places')
-      .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
-      .take(PLACE_CAP);
-    // Past the cap the rest would be missing from the map without a word: say so where it is read.
-    if (all.length === PLACE_CAP) console.warn(`map.places: ${args.citySlug} has ${PLACE_CAP} or more Places, the map shows only the first ${PLACE_CAP}`);
-    return all
+    return (await publishedPlaces(ctx, city._id))
       .filter((place) => inTown(place, args.town, args.towns))
       .map((place) => {
         // Closed today or not open yet; unknown hours (or a holiday nobody confirmed) are not "closed" (lib/hours.ts `openRank`).

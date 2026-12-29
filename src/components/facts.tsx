@@ -21,7 +21,7 @@ import { t } from '@/i18n';
 const TAGS = ['solo', 'free', 'alcohol_free_friendly', 'student'] as const;
 export type TagKey = (typeof TAGS)[number];
 const tagIcon: Record<TagKey, keyof typeof icons> = { solo: 'solo', free: 'tickets', alcohol_free_friendly: 'alcoholFree', student: 'student' };
-export const awarenessIcon: Record<AwarenessKey, keyof typeof icons> = {
+const awarenessIcon: Record<AwarenessKey, keyof typeof icons> = {
   awareness_team: 'awarenessTeam',
   awareness_concept: 'awarenessConcept',
   queer_friendly: 'queer',
