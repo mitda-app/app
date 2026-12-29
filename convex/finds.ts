@@ -6,7 +6,7 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { adminPatchPlace, allPlaces, decide as review, eventOut, placeText } from './admin';
+import { adminPatchPlace, allPlaces, decide as review, placeText } from './admin';
 import { leaveOut } from './ai';
 import { eventChanged } from './changes';
 import { verdictOut } from './judge';
@@ -26,7 +26,7 @@ import type { Fact } from './lib/extract';
 import { fetchableUrl, imageFor } from './lib/images';
 import { eventFacts, spotFill, marked, noteOrigins, originsOf, placeFacts, ruleFor, unsaid } from './lib/facts';
 import { note, noteChange, noteFacts, notePlace, noteShown, noteWritten } from './lib/note';
-import { countFind, noteEdit } from './lib/findStats';
+import { countFind } from './lib/findStats';
 import { validHours } from './lib/hours';
 import { signals } from './lib/awareness';
 import { checkAges, checkCoords, checkEvent, checkPhone, checkPriceLevel, checkUrl, labels, text } from './lib/manage';
@@ -207,6 +207,10 @@ async function follow(ctx: MutationCtx, source: Source, find: Find, event: Doc<'
 /** The dashboard's facts (lib/facts.ts) behind the fields a source may change. */
 const factsOf = (fields: Field[]) => fields.filter((k) => k !== 'cancelled').map((k) => (k === 'ageMin' ? 'age' : k));
 
+/** Where a fact happens: at its source's own place, else at the published one of `places` its venue names. */
+const placeOfFact = async (ctx: QueryCtx, source: Source, f: Fact, places: Doc<'places'>[]) =>
+  (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (f.venue ? (placeByName(f.venue, places.filter((p) => p.status === 'published')) ?? null) : null);
+
 /**
  * One fact of one source: the find that stands for it is created or brought up to date. Returns what an admin should hear.
  * `judged`: the model's word on a new one (convex/judge.ts), none while it is off or not answering.
@@ -226,7 +230,7 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
     // The source now links the event's own page: read it once for what our entry still lacks.
     if (f.url && !find.fact?.url && event.startsAt > Date.now()) await askDetail(ctx, source, event._id, f);
     if (sig(f) === sig(find.settled)) {
-      // The model's split of the same title is kept on the find (for `splitTitles`); the event is not touched for it.
+      // The model's split of the same title is kept on the find (so an event split that way still reads as the source's, `titleIs`); the event is not touched for it.
       const resplit = !!f.name && sig(f) === sig(find.fact) && (f.name !== find.fact?.name || f.subtitle !== find.fact?.subtitle);
       await ctx.db.patch(find._id, { seenAt: Date.now(), ...(resplit && { fact: f }), ...(find.ask === 'change' && sig(f) !== sig(find.fact) && { fact: f, ...noAsk }) });
       return out(false);
@@ -239,7 +243,7 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
     return out(false);
   }
 
-  const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (f.venue ? (placeByName(f.venue, places.filter((p) => p.status === 'published')) ?? null) : null);
+  const place = await placeOfFact(ctx, source, f, places);
   const item = { title: f.title, startsAt: f.startsAt, placeId: place?._id };
   // What this source already lists under another handle is another event (two showings in one evening, a bar night next
   // to an exhibition): never matched against it.
@@ -593,35 +597,6 @@ export const redetail = internalMutation({
   },
 });
 
-/**
- * One-off, for the events made before titles were split: gives upcoming events a source brought, whose title nobody
- * typed (its origin is the source or the model) and that have no subtitle, the split of their title. In pages of
- * `limit` events; `dryRun` (the default) changes nothing and returns what it would change.
- * `npx convex run finds:splitTitles` shows the first page; pass the returned `cursor` for the next.
- * `npx convex run finds:splitTitles '{"dryRun":false}'` does it, page after page on its own.
- */
-export const splitTitles = internalMutation({
-  args: { dryRun: v.optional(v.boolean()), cursor: v.optional(v.string()), limit: v.optional(v.number()) },
-  handler: async (ctx, { dryRun = true, cursor, limit = 200 }) => {
-    const page = await ctx.db.query('events').paginate({ cursor: cursor ?? null, numItems: Math.min(limit, 500) });
-    const changes: { _id: Id<'events'>; source: string; from: string; title: string; subtitle: string | null }[] = [];
-    for (const e of page.page) {
-      if (e.startsAt < Date.now() || e.subtitle || e.status === 'hidden' || OWN_SOURCES.includes(e.source)) continue;
-      const find = (await findsOf(ctx, e._id)).find((f) => f.sourceId && f.fact);
-      const reader = find?.sourceId ? (await ctx.db.get(find.sourceId))?.reader : undefined;
-      const origin = eventFacts(e, { fact: find?.fact, edits: find?.edits, reader }).title.origin;
-      if (origin !== 'source' && origin !== 'ai') continue; // a person typed or confirmed it
-      // The find's fact may carry the model's split of this very title; else the heuristic.
-      const parts = find?.fact && find.fact.title.trim().slice(0, 120) === e.title ? partsOf(find.fact) : partsOf({ title: e.title });
-      if (parts.title === e.title && !parts.subtitle) continue;
-      changes.push({ _id: e._id, source: e.source, from: e.title, title: parts.title, subtitle: parts.subtitle ?? null });
-      if (!dryRun) await ctx.db.patch(e._id, { title: parts.title, subtitle: parts.subtitle });
-    }
-    if (!dryRun && !page.isDone) await ctx.scheduler.runAfter(0, internal.finds.splitTitles, { dryRun: false, cursor: page.continueCursor, limit });
-    return { dryRun, seen: page.page.length, changes, cursor: page.isDone ? null : page.continueCursor };
-  },
-});
-
 /** Deletes a found draft for good, with its pictures and links. Its finds are the caller's business. */
 async function dropDraft(ctx: MutationCtx, e: Doc<'events'>) {
   await ctx.db.delete(e._id);
@@ -636,8 +611,6 @@ const findsOf = (ctx: QueryCtx, eventId: Id<'events'>) =>
     .query('finds')
     .withIndex('by_event', (q) => q.eq('eventId', eventId))
     .take(50);
-
-const MAX_SKIP = 20;
 
 /**
  * "Verwerfen": an admin's no to what a source found. Not a rejection: nobody is told, the draft is simply deleted.
@@ -705,64 +678,6 @@ export const decideDates = mutation({
     for (const id of drop) await discardOne(ctx, user, id, 'once');
     if (approve) for (const id of going) await review(ctx, user, 'event', id, true);
     else for (const [i, id] of going.entries()) await discardOne(ctx, user, id, mode, note, i === 0);
-  },
-});
-
-/**
- * One-off (1.79): links the dates of what the sources found before `events.dates` existed: waiting drafts and upcoming
- * live events (`npx convex run finds:linkDates`). Entered by hand or by a venue: not touched. Safe to run again.
- */
-export const linkDates = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const now = Date.now();
-    const cities = await ctx.db.query('cities').take(50);
-    const waiting = await ctx.db
-      .query('events')
-      .withIndex('by_review', (q) => q.eq('review', 'pending'))
-      .take(1000);
-    const live = (
-      await Promise.all(
-        cities.map((c) =>
-          ctx.db
-            .query('events')
-            .withIndex('by_city_status_start', (q) => q.eq('cityId', c._id).eq('status', 'published').gte('startsAt', now))
-            .take(2000),
-        ),
-      )
-    ).flat();
-    let linked = 0;
-    for (const e of [...waiting, ...live]) {
-      if (e.dates || OWN_SOURCES.includes(e.source)) continue;
-      // The source's whole title, as the finder keys a new date: the event's may be split into title and subtitle.
-      let title = e.title;
-      for (const f of await findsOf(ctx, e._id)) if (f.fact && f.sourceId && (await ctx.db.get(f.sourceId))?.name === e.source) title = f.fact.title;
-      await ctx.db.patch(e._id, { dates: datesKey(e.source, e.placeId, title) });
-      linked++;
-    }
-    return { linked };
-  },
-});
-
-/**
- * One-off: deletes every found draft an admin rejected, with its finds, so the sources bring them again
- * (`npx convex run finds:clearRejected`). Events entered by hand or by a venue are not touched.
- */
-export const clearRejected = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const rejected = await ctx.db
-      .query('events')
-      .withIndex('by_review', (q) => q.eq('review', 'rejected'))
-      .take(1000);
-    const titles: string[] = [];
-    for (const e of rejected) {
-      if (OWN_SOURCES.includes(e.source) || e.status !== 'draft') continue;
-      for (const find of await findsOf(ctx, e._id)) await ctx.db.delete(find._id);
-      await dropDraft(ctx, e);
-      titles.push(`${e.source}: ${e.title}`);
-    }
-    return { deleted: titles.length, kept: rejected.length - titles.length, titles };
   },
 });
 
@@ -892,46 +807,11 @@ export const queue = query({
 export const OWN_SOURCES = ['organizer', 'manual', 'sample'];
 
 /**
- * New events the finder brought in that wait for review (they are in the general queue too, `admin.queue`), with how
- * their source was read: 'llm' = by the model, 'jsonld' / 'ical' = from calendar data. Decided with `admin.reviewItem`.
- */
-export const newEvents = query({
-  args: {},
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-    const get = cached(ctx);
-    const pending = await ctx.db
-      .query('events')
-      .withIndex('by_review', (q) => q.eq('review', 'pending'))
-      .take(QUEUE);
-    return Promise.all(
-      pending
-        .filter((e) => !OWN_SOURCES.includes(e.source))
-        .sort((a, b) => a.startsAt - b.startsAt)
-        .map(async (e) => {
-          const find = await ctx.db
-            .query('finds')
-            .withIndex('by_event', (q) => q.eq('eventId', e._id))
-            .first();
-          const source = await get(find?.sourceId);
-          // What an admin still has to fill in before it is a good entry.
-          const missing = [!e.placeId && 'place', find?.fact?.noTime && 'time', e.categories.length === 0 && 'categories', !e.isFree && e.priceMin === undefined && 'price'].filter((m): m is string => !!m);
-          // description: the model's draft (or an admin's text), shown and edited before "Freigeben".
-          return { ...(await eventOut(ctx, get, e)), description: e.description ?? null, reader: source?.reader ?? null, missing };
-        }),
-    );
-  },
-});
-
-/**
- * Funde's quick form: add an event, or fill in what a found one lacks, at any place of the city (the venue form offers
- * only its own venue's places). The event belongs to the place's venue, else to the house organizer. A new event goes
- * live at once; `publish` approves a waiting one like "Freigeben". The fields not in the form (end age, programme, solo)
- * stay as they are.
+ * Funde's quick form: a new event at any place of the city, live at once (the venue form offers only its own venue's
+ * places). It belongs to the place's venue, else to the house organizer.
  */
 export const saveEvent = mutation({
   args: {
-    eventId: v.optional(v.id('events')),
     cityId: v.id('cities'),
     title: v.string(),
     startsAt: v.number(),
@@ -943,49 +823,143 @@ export const saveEvent = mutation({
     priceMax: v.optional(v.number()),
     ageMin: v.optional(v.number()),
     ticketUrl: v.optional(v.string()),
-    description: v.optional(v.string()), // '' clears it; left out (older builds) = keep
-    publish: v.boolean(),
+    description: v.optional(v.string()),
   },
-  handler: async (ctx, { eventId, cityId, placeId, publish, description: said, ...input }) => {
+  handler: async (ctx, { cityId, placeId, ...input }) => {
     const user = await requireAdmin(ctx);
-    const old = eventId ? await ctx.db.get(eventId) : null;
-    if (eventId && !old) throw new ConvexError('not found');
-    const city = old?.cityId ?? cityId;
     const place = placeId ? await ctx.db.get(placeId) : null;
-    if (placeId && place?.cityId !== city) throw new ConvexError('bad place');
-    // shortcut: the programme is not re-checked against a moved start; the full form does that.
-    const { program: _, ageMax: __, solo: ___, ...checked } = checkEvent({ ...input, ageMax: old?.ageMax });
+    if (placeId && place?.cityId !== cityId) throw new ConvexError('bad place');
     const fields = {
-      ...checked,
+      ...checkEvent(input),
       placeId: place?._id,
-      organizerId: place?.organizerId ?? (await ensureHouse(ctx, city)),
-      // A new place brings its setting; otherwise the event keeps its own.
-      setting: place && place._id !== old?.placeId ? place.setting : (old?.setting ?? place?.setting ?? 'indoor'),
-      ...(said !== undefined && { description: checkDescription(said) }),
+      organizerId: place?.organizerId ?? (await ensureHouse(ctx, cityId)),
+      setting: place?.setting ?? 'indoor',
       verifiedAt: Date.now(),
     };
-    const retell = said !== undefined && fields.description !== old?.description; // the translation follows the text
-    if (!old) {
-      const id = await ctx.db.insert('events', { cityId: city, ...fields, source: 'manual', status: 'published' });
-      await markLongRun(ctx, id);
-      if (retell) await translateLater(ctx, 'events', id);
-      await noteWritten(ctx, user._id, 'draft', fields.title, fields.description, { placeId: place?._id });
-      await findStockPhoto(ctx, [{ table: 'events', id }]);
-      await announce(ctx, 'events', id);
-      await audit(ctx, { user }, 'admin.event.create', { organizerId: fields.organizerId, target: id });
-      return id;
-    }
-    await ctx.db.patch(old._id, fields);
-    await markLongRun(ctx, old._id);
-    if (retell) await translateLater(ctx, 'events', old._id);
-    await noteEdit(ctx, old);
-    await noteOrigins(ctx, old, 'admin', user._id);
-    if (publish && old.review === 'pending') await review(ctx, user, 'event', old._id, true);
-    else await eventChanged(ctx, old);
-    await audit(ctx, { user }, 'admin.event.update', { organizerId: fields.organizerId, target: old._id });
-    return old._id;
+    const id = await ctx.db.insert('events', { cityId, ...fields, source: 'manual', status: 'published' });
+    await markLongRun(ctx, id);
+    if (fields.description !== undefined) await translateLater(ctx, 'events', id);
+    await noteWritten(ctx, user._id, 'draft', fields.title, fields.description, { placeId: place?._id });
+    await findStockPhoto(ctx, [{ table: 'events', id }]);
+    await announce(ctx, 'events', id);
+    await audit(ctx, { user }, 'admin.event.create', { organizerId: fields.organizerId, target: id });
+    return id;
   },
 });
+
+// One question answered, each by its own function: they write the find and return what the answer was about, for the log.
+type Answer = { user: Doc<'users'>; find: Find; source: Doc<'sources'> | null; yes: boolean };
+type Target = Promise<string | undefined>;
+const answered = (yes: boolean) => ({ ...noAsk, quiet: !yes || undefined });
+
+async function answerChange(ctx: MutationCtx, { user, find, source, yes }: Answer): Target {
+  const event = find.eventId ? await ctx.db.get(find.eventId) : null;
+  if (event && find.fact) {
+    const fields = differs(event, find.fact);
+    const says = applied(event, find.fact, fields);
+    await noteChange(ctx, source, event, { ...event, ...says }, [...factsOf(fields), ...(fields.includes('cancelled') ? ['status'] : [])], yes, user._id);
+    if (yes && !event.binnedAt) {
+      await ctx.db.patch(event._id, { ...says, verifiedAt: Date.now() });
+      await markLongRun(ctx, event._id);
+      await noteOrigins(ctx, event, 'admin', null); // an admin looked at the source's value and took it
+      await eventChanged(ctx, event);
+    }
+  }
+  // A place OpenStreetMap renamed or moved: its name and address there become ours.
+  const { spot } = find;
+  const renamed = yes && !event && find.placeId && spot ? await ctx.db.get(find.placeId) : null;
+  if (renamed && spot) {
+    await ctx.db.patch(renamed._id, { name: spot.name, ...(spot.address && { address: spot.address, townId: await townIdFor(ctx, find.cityId, spot.address) }), verifiedAt: Date.now() });
+    await noteOrigins(ctx, renamed, 'admin', null);
+  }
+  await ctx.db.patch(find._id, { ...noAsk, settled: find.fact });
+  return find.eventId ?? find.placeId;
+}
+
+async function answerGone(ctx: MutationCtx, { user, find, source, yes }: Answer): Target {
+  const event = find.eventId ? await ctx.db.get(find.eventId) : null;
+  if (yes && event?.status === 'published') {
+    await ctx.db.patch(event._id, { status: 'cancelled' });
+    await eventChanged(ctx, event);
+  } else if (yes && find.placeId) await ctx.db.patch(find.placeId, { status: 'hidden' });
+  if (event && source?.reader === 'llm') await note(ctx, { task: 'listing', by: user._id, title: event.title, fields: [{ field: 'gone', was: 'gone', now: yes ? 'gone' : 'on' }], sourceId: source._id, placeId: event.placeId });
+  await ctx.db.patch(find._id, answered(yes));
+  return find.eventId ?? find.placeId;
+}
+
+/** `told`: the admin's note with the yes. */
+async function answerNew(ctx: MutationCtx, { user, find, source, yes }: Answer, told?: string): Target {
+  const found = named(find);
+  if (!found) throw new ConvexError('not pending');
+  // What the admin corrected on the card comes in with the place, as an admin's own values. The website first: the
+  // source's is read at once (`fillPlace`), and a corrected one must be the one that is read.
+  const { fix } = find;
+  const spot = fix?.website === undefined ? found : { ...found, website: fix.website ?? undefined };
+  const placeId = yes ? await placeFromSpot(ctx, find.cityId, spot, { now: true }, spotKind(source), siteOf(find)) : undefined;
+  if (placeId && fix) {
+    await adminPatchPlace(ctx, user, { placeId, ...fix });
+    // Also what was only confirmed ("Stimmt so"): a person looked at it.
+    const facts = Object.keys(fix).map((k) => FACT_OF[k] ?? k);
+    await ctx.db.patch(placeId, { origins: marked((await ctx.db.get(placeId))?.origins, facts, 'admin') });
+  }
+  await notePlace(ctx, { ...find, spot: found }, yes, user._id, placeId);
+  // The picture its website shows is the place's now, or nobody's.
+  const picture = find.site?.image?.storageId;
+  if (picture && !(placeId && (await ctx.db.get(placeId))?.imageCopyId === picture)) await ctx.storage.delete(picture);
+  await ctx.db.patch(find._id, { ...answered(yes), placeId, site: undefined });
+  if (placeId && told?.trim()) await startNote(ctx, find._id, told, user._id);
+  return placeId;
+}
+
+/** "Doppelt?": what the admin says, for the model that judges pairs. `description`: their own text in place of its draft. */
+async function noteTwins(ctx: MutationCtx, { user, find, yes }: Answer, description?: string) {
+  const get = cached(ctx);
+  const [one, other, spot, near] = await Promise.all([get(find.eventId), get(find.otherEventId), get(find.placeId), get(find.otherPlaceId)]);
+  const title = [find.fact?.title ?? find.spot?.name ?? one?.title ?? spot?.name, other?.title ?? near?.name].filter(Boolean).join(' / ');
+  await note(ctx, { task: 'duplicates', by: user._id, title, fields: [{ field: 'same', was: find.twin?.same === false ? 'other' : 'same', now: yes ? 'same' : 'other' }], sourceId: find.sourceId });
+  const drafted = !yes && description !== undefined && find.fact?.description;
+  if (drafted) await note(ctx, { task: 'draft', by: user._id, title: find.fact!.title, fields: [{ field: 'description', was: drafted, now: description.trim() }], sourceId: find.sourceId });
+}
+
+/** "Doppelt?" of a source's fact or spot against an entry of ours. */
+async function answerFound(ctx: MutationCtx, { find, yes }: Answer, source: Doc<'sources'>, description?: string): Target {
+  if (find.fact) {
+    const other = yes && find.otherEventId ? await ctx.db.get(find.otherEventId) : null;
+    if (other) {
+      await ctx.db.patch(find._id, { ...noAsk, eventId: other._id, otherEventId: undefined });
+      await follow(ctx, source, (await ctx.db.get(find._id))!, other, find.fact);
+      return other._id;
+    }
+    // Not the same, so it is new: live at once only where the source may publish, else it waits in the events queue.
+    const place = await placeOfFact(ctx, source, find.fact, await allPlaces(ctx, [{ _id: find.cityId }]));
+    const publish = goesLive(source, find.fact, place, find);
+    const eventId = await eventFromFact(ctx, { ...source, now: true }, find.fact, place, publish, description);
+    await ctx.db.patch(find._id, { ...noAsk, eventId, otherEventId: undefined, settled: find.fact, ...(publish && unsorted(find.fact, find)) });
+    if (publish) await countFind(ctx, eventId, 'auto');
+    return eventId;
+  }
+  if (!find.spot) return find.eventId ?? find.placeId;
+  const same = yes && find.otherPlaceId ? await ctx.db.get(find.otherPlaceId) : null;
+  if (same) await fillPlace(ctx, { now: true }, same, find.spot, spotKind(source));
+  const placeId = same?._id ?? (await placeFromSpot(ctx, find.cityId, find.spot, { now: true }, spotKind(source)));
+  await ctx.db.patch(find._id, { ...noAsk, placeId, otherPlaceId: undefined });
+  return placeId;
+}
+
+/** "Doppelt?" of two entries of ours: the older one stays unless the admin says otherwise. Merging closes the question (merge.ts). */
+async function answerOurs(ctx: MutationCtx, { find, yes }: Answer, keepThis?: boolean): Target {
+  if (!yes) await ctx.db.patch(find._id, answered(yes)); // stays as the memory of "not the same"
+  else if (find.eventId && find.otherEventId) {
+    const [loser, winner] = keepThis ? [find.otherEventId, find.eventId] : [find.eventId, find.otherEventId];
+    await mergeEvents(ctx, loser, winner);
+    return winner;
+  } else if (find.placeId && find.otherPlaceId) {
+    const [loser, winner] = keepThis ? [find.otherPlaceId, find.placeId] : [find.placeId, find.otherPlaceId];
+    await mergePlaces(ctx, loser, winner);
+    return winner;
+  }
+  return find.eventId ?? find.placeId;
+}
 
 /**
  * The answer to one question.
@@ -1003,107 +977,18 @@ export const decide = mutation({
     const find = await ctx.db.get(findId);
     if (!find?.ask) throw new ConvexError('not pending');
     const source = find.sourceId ? await ctx.db.get(find.sourceId) : null;
-    const done = { ...noAsk, quiet: !yes || undefined };
-    let target: string | undefined = find.eventId ?? find.placeId;
-    if (find.ask === 'duplicate') {
-      const get = cached(ctx);
-      const [one, other, spot, near] = await Promise.all([get(find.eventId), get(find.otherEventId), get(find.placeId), get(find.otherPlaceId)]);
-      const title = [find.fact?.title ?? find.spot?.name ?? one?.title ?? spot?.name, other?.title ?? near?.name].filter(Boolean).join(' / ');
-      await note(ctx, { task: 'duplicates', by: user._id, title, fields: [{ field: 'same', was: find.twin?.same === false ? 'other' : 'same', now: yes ? 'same' : 'other' }], sourceId: find.sourceId });
-      // "Nicht dasselbe" with the admin's own text in place of the model's draft.
-      const drafted = !yes && description !== undefined && find.fact?.description;
-      if (drafted) await note(ctx, { task: 'draft', by: user._id, title: find.fact!.title, fields: [{ field: 'description', was: drafted, now: description.trim() }], sourceId: find.sourceId });
-    }
-
-    if (find.ask === 'change') {
-      const event = find.eventId ? await ctx.db.get(find.eventId) : null;
-      if (event && find.fact) {
-        const fields = differs(event, find.fact);
-        await noteChange(ctx, source, event, { ...event, ...applied(event, find.fact, fields) }, [...factsOf(fields), ...(fields.includes('cancelled') ? ['status'] : [])], yes, user._id);
-      }
-      if (yes && event && !event.binnedAt && find.fact) {
-        await ctx.db.patch(event._id, { ...applied(event, find.fact, differs(event, find.fact)), verifiedAt: Date.now() });
-        await markLongRun(ctx, event._id);
-        await noteOrigins(ctx, event, 'admin', null); // an admin looked at the source's value and took it
-        await eventChanged(ctx, event);
-      }
-      // A place OpenStreetMap renamed or moved: its name and address there become ours.
-      const { spot } = find;
-      const renamed = yes && !event && find.placeId && spot ? await ctx.db.get(find.placeId) : null;
-      if (renamed && spot) {
-        await ctx.db.patch(renamed._id, { name: spot.name, ...(spot.address && { address: spot.address, townId: await townIdFor(ctx, find.cityId, spot.address) }), verifiedAt: Date.now() });
-        await noteOrigins(ctx, renamed, 'admin', null);
-      }
-      await ctx.db.patch(findId, { ...noAsk, settled: find.fact });
-    } else if (find.ask === 'gone') {
-      const event = find.eventId ? await ctx.db.get(find.eventId) : null;
-      if (yes && event?.status === 'published') {
-        await ctx.db.patch(event._id, { status: 'cancelled' });
-        await eventChanged(ctx, event);
-      } else if (yes && find.placeId) await ctx.db.patch(find.placeId, { status: 'hidden' });
-      if (event && source?.reader === 'llm') await note(ctx, { task: 'listing', by: user._id, title: event.title, fields: [{ field: 'gone', was: 'gone', now: yes ? 'gone' : 'on' }], sourceId: source._id, placeId: event.placeId });
-      await ctx.db.patch(findId, done);
-    } else if (find.ask === 'new') {
-      const found = named(find);
-      if (!found) throw new ConvexError('not pending');
-      // What the admin corrected on the card comes in with the place, as an admin's own values. The website first: the
-      // source's is read at once (`fillPlace`), and a corrected one must be the one that is read.
-      const { fix } = find;
-      const spot = fix?.website === undefined ? found : { ...found, website: fix.website ?? undefined };
-      const placeId = yes ? await placeFromSpot(ctx, find.cityId, spot, { now: true }, spotKind(source), siteOf(find)) : undefined;
-      if (placeId && fix) {
-        await adminPatchPlace(ctx, user, { placeId, ...fix });
-        // Also what was only confirmed ("Stimmt so"): a person looked at it.
-        const facts = Object.keys(fix).map((k) => FACT_OF[k] ?? k);
-        await ctx.db.patch(placeId, { origins: marked((await ctx.db.get(placeId))?.origins, facts, 'admin') });
-      }
-      target = placeId;
-      await notePlace(ctx, { ...find, spot: found }, yes, user._id, placeId);
-      // The picture its website shows is the place's now, or nobody's.
-      const picture = find.site?.image?.storageId;
-      if (picture && !(placeId && (await ctx.db.get(placeId))?.imageCopyId === picture)) await ctx.storage.delete(picture);
-      await ctx.db.patch(findId, { ...done, placeId, site: undefined });
-      if (placeId && told?.trim()) await startNote(ctx, findId, told, user._id);
-    } else if (find.sourceId && source) {
-      // A source's fact or spot against an entry of ours.
-      if (find.fact) {
-        const other = find.otherEventId ? await ctx.db.get(find.otherEventId) : null;
-        if (yes && other) {
-          await ctx.db.patch(findId, { ...noAsk, eventId: other._id, otherEventId: undefined });
-          await follow(ctx, source, (await ctx.db.get(findId))!, other, find.fact);
-          target = other._id;
-        } else {
-          const places = await allPlaces(ctx, [{ _id: find.cityId }]);
-          // Published places only, as when the fact came in (`takeFact`).
-          const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (find.fact.venue ? (placeByName(find.fact.venue, places.filter((p) => p.status === 'published')) ?? null) : null);
-          // Not the same, so it is new: live at once only where the source may publish, else it waits in the events queue.
-          const publish = goesLive(source, find.fact, place, find);
-          const eventId = await eventFromFact(ctx, { ...source, now: true }, find.fact, place, publish, description);
-          await ctx.db.patch(findId, { ...noAsk, eventId, otherEventId: undefined, settled: find.fact, ...(publish && unsorted(find.fact, find)) });
-          if (publish) await countFind(ctx, eventId, 'auto');
-          target = eventId;
-        }
-      } else if (find.spot) {
-        const same = yes && find.otherPlaceId ? await ctx.db.get(find.otherPlaceId) : null;
-        if (same) await fillPlace(ctx, { now: true }, same, find.spot, spotKind(source));
-        const placeId = same?._id ?? (await placeFromSpot(ctx, find.cityId, find.spot, { now: true }, spotKind(source)));
-        await ctx.db.patch(findId, { ...noAsk, placeId, otherPlaceId: undefined });
-        target = placeId;
-      }
-    } else if (yes) {
-      // Two entries of ours: the older one stays unless the admin says otherwise. Merging closes the question (merge.ts).
-      if (find.eventId && find.otherEventId) {
-        const [loser, winner] = keepThis ? [find.otherEventId, find.eventId] : [find.eventId, find.otherEventId];
-        await mergeEvents(ctx, loser, winner);
-        target = winner;
-      } else if (find.placeId && find.otherPlaceId) {
-        const [loser, winner] = keepThis ? [find.otherPlaceId, find.placeId] : [find.placeId, find.otherPlaceId];
-        await mergePlaces(ctx, loser, winner);
-        target = winner;
-      }
-    } else {
-      await ctx.db.patch(findId, done); // stays as the memory of "not the same"
-    }
+    const answer = { user, find, source, yes };
+    if (find.ask === 'duplicate') await noteTwins(ctx, answer, description);
+    const target =
+      find.ask === 'change'
+        ? await answerChange(ctx, answer)
+        : find.ask === 'gone'
+          ? await answerGone(ctx, answer)
+          : find.ask === 'new'
+            ? await answerNew(ctx, answer, told)
+            : source
+              ? await answerFound(ctx, answer, source, description)
+              : await answerOurs(ctx, answer, keepThis);
     // Answered: the photos not picked go (the picked one is the place's now, or the memory of a no).
     const after = await ctx.db.get(findId);
     if (after?.spot?.photos) {
@@ -1251,8 +1136,6 @@ export const sources = query({
         errorDetail: s.errorDetail ?? null, // the error's own words: the Maps browser's message, the search it broke on
         work: s.work ?? null, // what a read does right now (schema `sources.work`)
         report: s.report ? { ...s.report, before: undefined } : null, // Google Maps: what the last read brought
-        notes: s.notes ?? '',
-        skip: s.skip ?? [],
         later: s.later ?? 0,
         dropped: s.dropped ?? 0, // events the model reported that the page did not back
         count: s.count ?? null,
@@ -1280,8 +1163,6 @@ export const saveSource = mutation({
     placeId: v.optional(v.union(v.id('places'), v.null())), // null = no place; left out = keep it (new: the place it is named after)
     categories: v.optional(v.array(v.string())),
     active: v.optional(v.boolean()),
-    notes: v.optional(v.string()), // left out (older builds) = keep
-    skip: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { sourceId, cityId, kind, ...args }) => {
     const user = await requireAdmin(ctx);
@@ -1305,8 +1186,6 @@ export const saveSource = mutation({
       placeId: args.placeId === null ? undefined : (args.placeId ?? old?.placeId ?? named?._id),
       categories: labels(args.categories ?? [], 5, 'bad categories'),
       active: args.active ?? true,
-      notes: args.notes === undefined ? old?.notes : args.notes.trim().slice(0, 500) || undefined,
-      skip: args.skip === undefined ? old?.skip : args.skip.map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, MAX_SKIP),
     };
     // Another address is another page: what was read before says nothing about it.
     const id = old

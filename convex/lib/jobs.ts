@@ -24,6 +24,7 @@ export const JOBS = {
   hype: { every: HOUR, label: '„Beliebt“ berechnen' },
   'delete old reports': { every: DAY, label: 'Alte Meldungen löschen' },
   'empty the bin': { every: DAY, label: 'Papierkorb leeren' },
+  'tips to places': { every: DAY, label: 'Tipps an Places schicken' },
   'announce changed partner terms': { every: DAY, label: 'Neue Partnerbedingungen ankündigen' },
   'announce changed terms of use': { every: DAY, label: 'Neue Nutzungsbedingungen ankündigen' },
   'ask how last night was': { every: HOUR, label: '„Wie war’s?“ fragen' },

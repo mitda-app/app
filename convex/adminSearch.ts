@@ -57,7 +57,7 @@ export const forgetMiss = mutation({
 
 const HITS = 6; // per kind
 
-type Hit = { kind: 'venue' | 'place' | 'event' | 'deal' | 'user'; id: string; title: string; subtitle: string | null; organizerId: string | null; status: string | null; image?: string | null; categories?: string[] };
+type Hit = { kind: 'venue' | 'place' | 'event' | 'deal' | 'user'; id: string; title: string; subtitle: string | null; status: string | null; image?: string | null; categories?: string[] };
 
 // shortcut (all kinds): bounded reads (1000 venues, 1000 places per city, the next 500 published events and the latest
 // 200 per status per city, the newest 1000 deals and users), matched in memory. Add search indexes when a table passes that.
@@ -101,7 +101,6 @@ export const find = query({
         id: o._id,
         title: o.name,
         subtitle: o.isHouse ? 'Redaktion' : o.contactName,
-        organizerId: o._id,
         status: o.status,
       })),
       ...(await Promise.all(
@@ -110,7 +109,6 @@ export const find = query({
           id: p._id,
           title: p.name,
           subtitle: p.address,
-          organizerId: p.organizerId ?? null,
           status: p.status,
           image: (await imageFor(ctx, p)).image,
           categories: p.categories,
@@ -122,7 +120,6 @@ export const find = query({
           id: e._id,
           title: e.title,
           subtitle: [deWhen(e.startsAt, tz.get(e.cityId) ?? 'Europe/Berlin'), (await get(e.placeId))?.name].filter(Boolean).join(' · '),
-          organizerId: e.organizerId ?? null,
           status: e.review ?? e.status,
           image: (await imageFor(ctx, e, await get(e.placeId))).image,
           categories: e.categories,
@@ -134,7 +131,6 @@ export const find = query({
           id: d._id,
           title: d.title,
           subtitle: (await get(d.placeId))?.name ?? null,
-          organizerId: (await get(d.placeId))?.organizerId ?? null,
           status: d.review ?? d.status,
         })),
       )),
@@ -145,7 +141,6 @@ export const find = query({
           id: u._id,
           title: u.name ?? '–',
           subtitle: await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: u._id }),
-          organizerId: null,
           status: u.bannedAt ? 'banned' : u.isAdmin ? 'admin' : null,
         })),
       )),

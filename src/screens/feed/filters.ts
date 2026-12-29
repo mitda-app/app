@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import type { Id } from '@convex/_generated/dataModel';
-import { CITY_TZ as TZ, EVENING_H, NIGHT_CUT_H, nightDay, nightOffset, sameDay, wallClock, type FeedRange } from '@convex/lib/time';
+import { CITY_TZ as TZ, EVENING_H, MIN, NIGHT_CUT_H, nightDay, nightOffset, sameDay, wallClock, type FeedRange } from '@convex/lib/time';
 import { metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
 import { t } from '@/i18n';
@@ -12,6 +12,8 @@ import { formatDay } from '@/utils/format';
 import { metersBetween } from '@/utils/near';
 import { trackUse } from '@/utils/funnel';
 import { queryClock } from '@/utils/clock';
+
+import { onceStill } from './once-still';
 
 // The day strip, shared by Entdecken and the map. Windows: convex/lib/time.ts ("week" stays valid there, the strip has no use for it).
 type Range = Exclude<FeedRange, 'week'>;
@@ -65,8 +67,8 @@ export function timeGroup(range: Range, startsAt: number, tz = TZ) {
 // One day for the whole app, so Entdecken and the map always show the same one.
 // `now` is fixed per pick so the subscriptions aren't recreated every render.
 const when = deviceValue<{ range: Range; now: number }>({ range: 'tonight', now: queryClock() });
-// Back in the app after a while (the next day, even): the clock moves on.
-const STALE = 10 * 60_000;
+// Back in the app after a while (the next day, even): the clock moves on. In front all along, too (`useMovingClock`).
+const STALE = 10 * MIN;
 AppState.addEventListener('change', (state) => {
   if (state === 'active' && Date.now() - when.get().now > STALE) catchUp();
 });
@@ -82,6 +84,21 @@ export const catchUp = () => {
   return pickRange(sameDay(range, now, queryClock(), TZ));
 };
 export const useWhen = () => useSyncExternalStore(when.subscribe, when.get, when.get);
+/**
+ * A feed left open in front (a desktop window has no pull, and never comes back to the app) moves the clock every
+ * `STALE` too, so its evening does not stand still. `at`: how far the list is scrolled (`onceStill`). In the background
+ * nothing runs: coming back does it.
+ */
+export function useMovingClock(front: boolean, at: () => number) {
+  const { now } = useWhen();
+  const place = useEffectEvent(at);
+  useEffect(() => {
+    if (!front) return;
+    return onceStill(Math.max(0, now + STALE - Date.now()), () => place(), () => {
+      if (AppState.currentState === 'active') catchUp();
+    });
+  }, [front, now]);
+}
 
 type KindFilter = 'all' | 'events' | 'places';
 export type Flag = 'deals' | 'indoor' | 'outdoor' | 'alcoholFree' | 'awareness' | 'student' | 'openNow' | 'solo' | 'following';

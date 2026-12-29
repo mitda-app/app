@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { Bullet } from '@/components/bullet';
 import { Swap } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { OnSoft, ThemedText } from '@/components/themed-text';
@@ -9,7 +10,8 @@ import { brandBody, brandBodyBold, categoryColors, radius, site, siteShell, spac
 import { appLang, i18n, t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 
-import { Band, Pitch, SitePage, Unfold } from '../shell';
+import { Css } from '../motion';
+import { Band, FAQ_CSS, Pitch, SitePage, Unfold } from '../shell';
 import { Frame } from './frame';
 import { ChangelogHero } from './hero';
 import { byDay, toldTo, type Change, type Kind, type Reader, type Told } from './releases';
@@ -27,9 +29,9 @@ const grouped = (changes: readonly Change[]) => [...new Set(changes.map((c) => `
 /** What one version changed. `mixed`: guests and Places in one list, so what is for Places says so. */
 function Changes({ changes, mixed }: { changes: readonly Change[]; mixed: boolean }) {
   return (
-    <View role="list" style={{ gap: space.lg }}>
+    <View style={{ gap: space.lg }}>
       {grouped(changes).map(([c, ...more]) => (
-        <View key={c.de} role="listitem" style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        <View key={c.de} style={{ gap: space.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <View style={{ paddingHorizontal: space.md, paddingVertical: space.xxs, borderRadius: radius.full, backgroundColor: GROUND[c.kind] }}>
               <OnSoft.Provider value>
@@ -44,11 +46,13 @@ function Changes({ changes, mixed }: { changes: readonly Change[]; mixed: boolea
               </ThemedText>
             ) : null}
           </View>
-          {[c, ...more].map((x) => (
-            <ThemedText key={x.de} style={brandBody}>
-              {x[appLang()]}
-            </ThemedText>
-          ))}
+          <View role="list" style={{ gap: space.sm }}>
+            {[c, ...more].map((x) => (
+              <Bullet key={x.de}>
+                <ThemedText style={brandBody}>{x[appLang()]}</ThemedText>
+              </Bullet>
+            ))}
+          </View>
         </View>
       ))}
     </View>
@@ -101,6 +105,7 @@ export function Changelog() {
         <View style={{ width: '100%', maxWidth: site.wide, paddingBottom: space.lg }}>
           <Segmented options={READERS.map((value) => ({ value, label: k(`reader.${value}`) }))} value={reader} onChange={setReader} />
         </View>
+        <Css css={FAQ_CSS} />
         <Frame list={reader} versions={versions}>
           <Swap id={reader}>
             {byDay(releases).map((day) => (

@@ -3,7 +3,7 @@ import { getFunctionName, makeFunctionReference, type FunctionReference } from '
 import type { Href } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Id } from '@convex/_generated/dataModel';
@@ -22,6 +22,7 @@ import { StatusLine } from '@/components/status-line';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { avatar, brandArt, brandSurface, chat, colors, control, type icons, liquidGlass, radius, space, tabBarInset, textFont, useBrand } from '@/constants/theme';
+import { useAnimatedKeyboardHeight } from '@/hooks/use-animated-keyboard-height';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { ago } from '@/utils/ago';
@@ -546,7 +547,7 @@ export function ChatFrame({ children, bar, tabBar = true }: { children: ReactNod
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const frame = useRef<ComponentRef<typeof View>>(null);
   const atEnd = useRef(true);
-  const keyboard = useAnimatedKeyboard();
+  const keyboard = useAnimatedKeyboardHeight();
   const { height: screen } = useWindowDimensions();
   const [inset, setInset] = useState<number>();
   // The room the floating bar takes over the end of the conversation (iOS adds the safe area to the list itself).
@@ -559,7 +560,7 @@ export function ChatFrame({ children, bar, tabBar = true }: { children: ReactNod
     above.set(under + Math.max(0, safe - inner));
     if (liquidGlass) setRoom(inner);
   };
-  const lift = useAnimatedStyle(() => ({ height: Math.max(0, keyboard.height.value - above.get()) }));
+  const lift = useAnimatedStyle(() => ({ height: Math.max(0, keyboard.value - above.get()) }));
   const pinned = (
     <SafeAreaView
       edges={['bottom']}

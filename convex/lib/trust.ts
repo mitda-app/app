@@ -6,16 +6,15 @@ export type Trust = (typeof TRUST_LEVELS)[number];
 /** Items of a new venue are reviewed until this many were approved. */
 export const TRUST_AFTER = 3;
 
-type Organizer = Pick<Doc<'organizers'>, 'approvedCount' | 'trusted' | 'trust' | 'isHouse'>;
+type Organizer = Pick<Doc<'organizers'>, 'approvedCount' | 'trust' | 'isHouse'>;
 
 /**
- * A venue's level: `trust` when set (by hand, or by a demotion), else the old boolean, else the approvals rule.
+ * A venue's level: `trust` when set (by hand, or by a demotion), else the approvals rule.
  * `new`: items wait for review. `trusted`: live at once, shown to admins afterwards. `partner`: live at once.
  */
 export function trustOf(o: Organizer): Trust {
   if (o.isHouse) return 'partner';
   if (o.trust) return o.trust;
-  if (o.trusted !== undefined) return o.trusted ? 'trusted' : 'new';
   return o.approvedCount >= TRUST_AFTER ? 'trusted' : 'new';
 }
 

@@ -43,8 +43,6 @@ export function Recap({ data, noDeal, go }: { data: RecapData; noDeal: boolean; 
       <Swap id={month ? 'month' : 'first'}>{month ? <MonthCard data={data} /> : <FirstMonth data={data} noDeal={noDeal} onDeal={go('deal/new')} />}</Swap>
       <Section>
         <ListRow icon="costs" title={t('manage.costs.recap.row')} subtitle={t(month ? 'manage.costs.recap.rowHint' : 'manage.costs.recap.rowHintEmpty')} onPress={go('costs')} />
-        {/* The way to the file (`MonthFile` on the redemptions page), once this month or the last has groups to report. */}
-        {month || data.prev > 0 ? <ListRow icon="file" title={t('manage.sign.export.row')} subtitle={t('manage.sign.export.rowHint')} onPress={go('redemptions')} /> : null}
       </Section>
     </Block>
   );

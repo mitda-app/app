@@ -47,9 +47,6 @@ test('answers close when it is cancelled or long past; a small shift is no news'
 });
 
 test('asking to be shown in the app: a public one that is rewritten waits for us again', () => {
-  assert.equal(publishAfter(undefined, true, false), 'asked');
-  assert.equal(publishAfter('declined', true, false), 'asked');
-  assert.equal(publishAfter('public', true, false), 'public');
   assert.equal(publishAfter('public', undefined, true), 'asked');
   assert.equal(publishAfter('public', undefined, false), 'public');
   assert.equal(publishAfter('asked', false, false), undefined);

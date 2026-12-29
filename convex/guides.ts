@@ -88,7 +88,7 @@ export const list = query({
   },
 });
 
-/** One list's page. Rows have the shape of `feed.list` / `feed.places`, so the feed's cards render them. Null: no such published list. */
+/** One list's page. Rows have the shape of `feed.list` / `feed.placePage`, so the feed's cards render them. Null: no such published list. */
 export const get = query({
   args: { slug: v.string(), now: v.number() },
   handler: async (ctx, { slug, now }) => {

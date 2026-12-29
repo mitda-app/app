@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { alive, dropProfile, HYDRATED, launchChrome, openPage, shoot } from './lib/chrome.mjs';
+import { alive, dropProfile, HYDRATED, launchChrome, openPage, shoot, takeLock } from './lib/chrome.mjs';
 
 const [session, cmd, ...rest] = process.argv.slice(2);
 const arg = rest.join(' ');
@@ -43,6 +43,8 @@ if (cmd === 'close') {
   process.exit(0);
 }
 
+// For this command only: the session's Chrome stays open between calls.
+const release = await takeLock();
 if (!state) {
   mkdirSync(dir, { recursive: true });
   const profile = join(dir, 'profile');
@@ -169,4 +171,5 @@ try {
 } finally {
   writeFileSync(stateFile, JSON.stringify(state));
   ws.close();
+  release();
 }

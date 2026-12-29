@@ -15,10 +15,11 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 
 import { InfoCard } from '../page';
-import { useRowAction } from './actions';
+import { LIST_STEP, StaggerRow } from '../rows';
 import { InboxCard, type CardKeys } from './inbox/cards';
 import { ASKS, clearStamp, heldNow, inView, setJoined, useDecide, useDecisions, useHeld, useInbox, useJoined, venueOf, waitingFrom, type Entry, type EntryOf } from './inbox/decide';
 import { bulkable, isTopic, keyAction, nextKey, step, swipeOf, topicOf, TOPICS, typing, VIEW_LANES, viewLane, type InboxView, type Topic } from './inbox/logic';
@@ -27,7 +28,7 @@ import { itemPage } from './inbox/pages';
 import { aboutOf, entryItem, rowLines, swipeLabel, TickRow } from './inbox/row';
 import { Progress, Stamp } from './inbox/stamp';
 import { ItemList } from './list';
-import { AdminScreen, Dock, LIST_STEP, ListSkeleton, StaggerRow, useDesk } from './panes';
+import { AdminScreen, Dock, ListSkeleton, useDesk } from './panes';
 import { remember } from './thing';
 
 const web = process.env.EXPO_OS === 'web';

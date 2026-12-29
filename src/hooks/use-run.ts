@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { useToast } from '@/components/toast';
-import { errorText } from '@/utils/manage-error';
+import { adminFault, errorText } from '@/utils/manage-error';
 import { haptic } from '@/utils/haptics';
 
 /**
@@ -10,7 +10,8 @@ import { haptic } from '@/utils/haptics';
  * - Success: one success haptic, and a toast when `done` gives a text ("Gespeichert.").
  * - Failure: one error haptic and the backend's reason as `error`.
  * One call at a time, so a double tap doesn't send twice. Resolves to whether it worked.
- * `errorOf`: the failure's text when a screen has its own words (the public site); default the backend's reason.
+ * `errorOf`: the failure's text when a screen has its own words (the public site); default the backend's reason. A crash
+ * of the backend an admin reads as it is.
  */
 export function useRun(errorOf: (e: unknown) => string = errorText) {
   const toast = useToast();
@@ -33,7 +34,7 @@ export function useRun(errorOf: (e: unknown) => string = errorText) {
       ok = true;
     } catch (e) {
       haptic.error();
-      setError(errorOf(e));
+      setError(adminFault(e) ?? errorOf(e));
     }
     running.current = false;
     setBusy(false);

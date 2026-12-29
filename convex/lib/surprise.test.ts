@@ -222,7 +222,6 @@ test('a deal counts by the age of the planner:the alcohol-free variant when too 
   assert.equal(dealCounts(shots, 4, 19), true);
   assert.equal(dealCounts(shots, 3, 19), false); // the group is too small
   assert.equal(dealCounts(shots, 4, 15), false);
-  assert.equal(dealCounts({ requiresAge18: true, tiers: [{ minGroupSize: 2 }] }, 4, 17), false); // rows from before `ageMin`
   // The variant holds only the tiers that have one.
   const both = { ageMin: 16, titleAlcoholFree: 'Limo für alle', tiers: [{ minGroupSize: 4 }, { minGroupSize: 6, perkAlcoholFree: 'Limo' }] };
   assert.equal(dealCounts(both, 4, 15), false);

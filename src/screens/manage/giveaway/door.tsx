@@ -18,8 +18,8 @@ import { confirm } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
-import { MoreRow, SearchField, useShown } from '../admin/panes';
 import { Block, Page, PageSkeleton } from '../page';
+import { MoreRow, SearchField, useShown } from '../rows';
 import type { Door } from './use';
 
 type Person = Door['groups'][number]['people'][number];

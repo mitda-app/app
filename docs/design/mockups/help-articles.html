@@ -1,0 +1,247 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hilfe-Artikel, Runde 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+/* Round 1 (owner, 2026-12-29: "more informative, more converting, better explained, visualizations, formatting").
+   One order for every article: answer, what you need, the picture of the whole thing, steps with the real piece of the app
+   beside them, what goes wrong, one action, what to read next. The other three figures: a lookup, a table, a chart. */
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.ctl button{padding:8px 14px;border-radius:99px;border:0;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 13px system-ui;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+.vp{overflow:hidden;background:#FFFCFD;color:#2A0A1E;font:400 17px/26px 'DM Sans',system-ui;-webkit-font-smoothing:antialiased;border:1px solid var(--border,#ddd);border-radius:14px;margin:0 auto}
+.vp *{box-sizing:border-box}.vp :is(p,h1,h2,h3,ol,ul,li,table){margin:0;padding:0}.vp ol,.vp ul{list-style:none}
+.d{width:1120px}.p{width:390px;max-width:100%}
+.ic{font:normal 24px/1 'Material Symbols Rounded';font-variation-settings:'FILL' 1;display:inline-block;flex:none}
+.u,.vp h1,.vp h2{font-family:Unbounded,sans-serif;font-weight:800;letter-spacing:-.02em}
+.q{color:rgba(42,10,30,.7)}
+.band{background:#FFE9A3;padding:16px}.d .band{padding:20px 32px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-weight:700}.nav b{font-size:21px;letter-spacing:-.03em}
+.field{background:#FFFCFD;border-radius:99px;height:52px;display:flex;align-items:center;gap:10px;padding:0 18px;max-width:560px;margin:0 auto;color:rgba(42,10,30,.7)}
+main{padding:28px 16px 48px;display:flex;flex-direction:column;gap:44px}.d main{padding:44px 0 88px;width:880px;margin:0 auto;gap:64px}
+.crumb{display:flex;gap:4px;align-items:center;font-weight:700;color:rgba(42,10,30,.7);margin-bottom:16px}.crumb .ic{font-size:18px}
+h1{font-size:29px;line-height:36px;text-wrap:balance}.d h1{font-size:46px;line-height:55px}
+.lead{font-size:20px;line-height:30px;margin-top:16px!important;max-width:34em}.d .lead{font-size:22px;line-height:33px}
+.need{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px!important}.need li{display:flex;gap:8px;align-items:center;font-weight:600}.need .ic{font-size:21px;color:var(--s)}
+h2{font-size:22px;line-height:29px;text-wrap:balance}.d h2{font-size:28px;line-height:36px}
+.sec{display:flex;flex-direction:column;gap:20px}.d .sec{gap:28px}
+/* Steps: words and the piece of the app they talk about. */
+.step{display:grid;gap:18px}.step+.step{margin-top:36px}.d .step{grid-template-columns:1fr 400px;gap:56px;align-items:center}.d .step+.step{margin-top:24px}
+.step h3{font-size:20px;line-height:27px;display:flex;gap:12px}.d .step h3{font-size:23px;line-height:30px}
+.step h3 i{font-style:normal;color:var(--s);font-family:Unbounded;font-weight:800}.step p{margin-top:8px!important;padding-left:29px;max-width:28em}.d .step p{padding-left:32px}
+.fig{background:var(--g);border-radius:28px;padding:26px 20px;min-height:216px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.fig.plum{background:#A5467C;color:#fff}
+.card{background:#fff;border-radius:20px;padding:14px 16px}.row{display:flex;align-items:center;gap:12px}.row>div:nth-child(2){flex:1;min-width:0}
+.card .row+.row{border-top:1px solid #EFE6EB;margin-top:12px;padding-top:12px}
+.small{font-size:15px;line-height:21px}
+.num{background:#A5467C;color:#fff;font:800 16px/38px Unbounded;width:50px;text-align:center;border-radius:12px;flex:none}.num.off{background:#F2E9ED;color:#2A0A1E}
+.btn{background:#004AFD;color:#fff;border-radius:99px;min-height:50px;padding:0 24px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;border:0;font-family:inherit;font-size:17px}.btn .ic{font-size:21px}
+.hold{position:relative;overflow:hidden}.hold::before{content:"";position:absolute;inset:0;background:#0033B8;transform-origin:left;animation:hold 4s infinite}.hold>*{position:relative}
+@keyframes hold{0%,15%{transform:scaleX(0)}50%,85%{transform:none;opacity:1}95%,100%{transform:none;opacity:0}}
+.art{width:50px;height:50px;border-radius:14px;background:var(--a);display:grid;place-items:center;flex:none}.art .ic{font-size:25px}
+.plus{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#2A0A1E;color:#FAC7E1}.plus .ic{font-size:20px}
+.faces{display:flex}.faces img{width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #FAC7E1;margin-left:-8px;object-fit:contain;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both;animation-delay:var(--t)}@keyframes pop{from{transform:scale(0)}}
+.ring{width:158px;height:158px;border-radius:50%;display:grid;place-items:center;text-align:center;margin:0 auto;background:radial-gradient(closest-side,#fff 86%,#0000 87%),conic-gradient(#A5467C 78%,#F2E9ED 0)}.ring b{display:block;font:800 25px/32px Unbounded}
+.sign{width:128px;height:128px;border-radius:50%;background:#8FE3C0;color:#2A0A1E;display:grid;place-content:center;text-align:center;margin:0 auto;box-shadow:0 0 0 7px #A5467C,0 0 0 12px #fff}
+.sign b{font:800 23px/30px Unbounded}
+/* A stretch of time, drawn to scale. */
+.time{display:grid;gap:0}.d .time{grid-template-columns:var(--cols)}
+.time>div{padding:0 0 26px 30px;position:relative}.time>div::before{content:"";position:absolute;left:0;top:4px;bottom:-4px;width:12px;background:var(--c)}.time>div:first-child::before{border-radius:9px 9px 0 0}.time>div:last-child::before{border-radius:0 0 9px 9px;bottom:0}.time>div:last-child{padding-bottom:0}
+.d .time>div{padding:38px 22px 0 0}.d .time>div::before{left:0;right:0;top:0;bottom:auto;width:auto;height:18px}.d .time>div:first-child::before{border-radius:99px 0 0 99px}.d .time>div:last-child::before{border-radius:0 99px 99px 0}
+.time b{display:block;font:800 20px/28px Unbounded;letter-spacing:-.02em}.d .time b{font-size:24px;line-height:32px}.time strong{display:block}
+/* The one thing that costs you something when you miss it. */
+.watch{background:#FFE9A3;border-radius:24px;padding:20px;display:flex;gap:14px}.d .watch{padding:26px 28px}.watch strong{display:block;font-size:19px;line-height:26px}
+/* What it says -> what it means -> what to do. */
+.look>li{display:grid;gap:10px;padding:20px 0;border-top:1px solid #E0D6DB}.look>li:last-child{border-bottom:1px solid #E0D6DB}.d .look>li{grid-template-columns:290px 1fr;gap:36px;padding:24px 0}
+.msg{justify-self:start;align-self:start;background:#F7F1F4;border-radius:14px;padding:9px 14px;font-weight:700;line-height:23px}
+.do{display:flex;gap:8px;margin-top:8px!important;font-weight:700}.do .ic{color:#1F8F5F;font-size:22px;margin-top:2px}
+.notes{display:grid;gap:22px}.d .notes{grid-template-columns:1fr 1fr;gap:28px 56px}.notes strong{display:block;font-size:18px}
+table{width:100%;border-collapse:collapse}th,td{padding:14px 6px;border-top:1px solid #E0D6DB;text-align:center;vertical-align:middle}th:first-child,td:first-child{text-align:left;padding-left:0}thead th{border:0;font-size:16px;line-height:21px;vertical-align:bottom}tbody th{font-weight:400}.d :is(th,td){padding:16px 14px}.d :is(th,td):first-child{padding-left:0}.d thead th{font-size:19px}
+td .ic{color:#1F8F5F}td.no{color:rgba(42,10,30,.64)}.hi{background:var(--g)}thead .hi{border-radius:18px 18px 0 0;padding-top:18px}tbody tr:last-child .hi{border-radius:0 0 18px 18px}
+.p.vp td{font-size:15px;line-height:20px}
+.chart{background:var(--g);border-radius:28px;padding:22px 18px 18px}.d .chart{padding:32px 36px 26px}.bars{display:flex;align-items:flex-end;gap:7px;height:190px;position:relative;margin-top:34px}.d .bars{gap:16px;height:230px}
+.bars i{flex:1;background:var(--s);border-radius:9px 9px 0 0;height:var(--h);transform-origin:bottom;animation:grow .7s cubic-bezier(.2,1,.3,1) both;animation-delay:var(--t)}@keyframes grow{from{transform:scaleY(0)}}
+.cap{position:absolute;left:0;right:0;bottom:70%;border-top:3px solid #2A0A1E}.cap span{position:absolute;left:0;bottom:6px;font-weight:700}.ax{display:flex;justify-content:space-between;margin-top:10px;font-weight:600}
+.cta{background:var(--g);border-radius:32px;padding:28px 22px;display:flex;flex-direction:column;gap:20px}.d .cta{flex-direction:row;align-items:center;justify-content:space-between;padding:40px 44px}.cta p{margin-top:8px!important}.cta .btn{flex:none;min-height:56px}
+.next a{display:flex;align-items:center;gap:12px;padding:17px 0;border-top:1px solid #E0D6DB;font-weight:700;font-size:18px;color:inherit;text-decoration:none;cursor:pointer}.next a span:first-child{flex:1}.next a:last-child{border-bottom:1px solid #E0D6DB}
+.bub{background:#fff;border-radius:20px 20px 6px 20px;padding:8px;width:86%;align-self:flex-end}.bub>div{background:#FAC7E1;border-radius:14px;padding:16px 14px;margin-bottom:8px}.bub p{padding:0 8px 4px}
+.seg{background:#F2E9ED;border-radius:99px;padding:4px;display:flex}.seg span{flex:1;text-align:center;border-radius:99px;font-weight:600;line-height:38px;font-size:16px}.seg .on{background:#2A0A1E;color:#FAC7E1}
+.sw{width:52px;height:32px;border-radius:99px;background:#004AFD;position:relative;flex:none}.sw::after{content:"";position:absolute;right:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff}
+@media (prefers-reduced-motion:reduce){.vp *,.vp *::before{animation:none!important}}
+</style>
+
+<div class="ctl" id="arts" role="group" aria-label="Artikel"></div>
+<div class="ctl" role="group" aria-label="Ansicht"><button data-w="d">Desktop</button><button data-w="p">Handy</button><button id="soon">So lange die App nicht im Store ist</button></div>
+<div class="vp" id="vp"></div>
+
+<script>
+const ic = (n) => `<span class="ic" aria-hidden="true">${n}</span>`;
+const face = (n, t) => `<img alt="" style="--t:${t}s" src="../../../assets/images/avatars/bush-${n}.png">`;
+const art = (a, i) => `<div class="art" style="--a:${a}">${ic(i)}</div>`;
+const fig = (h, c = '') => `<div class="fig ${c}" aria-hidden="true">${h}</div>`;
+const steps = (title, list) => `<section class="sec"><h2>${title}</h2><ol>${list.map(([h, p, f], i) => `<li class="step"><div><h3><i>${i + 1}</i>${h}</h3><p>${p}</p></div>${f}</li>`).join('')}</ol></section>`;
+const time = (title, cols, list) => `<section class="sec"><h2>${title}</h2><div class="time" style="--cols:${cols}">${list.map(([c, b, s, p]) => `<div style="--c:${c}"><b>${b}</b><strong>${s}</strong><p class="q">${p}</p></div>`).join('')}</div></section>`;
+const watch = (i, s, p) => `<aside class="watch">${ic(i)}<div><strong>${s}</strong><p>${p}</p></div></aside>`;
+const notes = (list) => `<section class="sec"><h2>Gut zu wissen.</h2><ul class="notes">${list.map(([s, p]) => `<li><strong>${s}</strong><p>${p}</p></li>`).join('')}</ul></section>`;
+const look = (title, list) => `<section class="sec"><h2>${title}</h2><ul class="look">${list.map(([m, p, d]) => `<li><span class="msg">${m}</span><div><p>${p}</p><p class="do">${ic('arrow_forward')}<span>${d}</span></p></div></li>`).join('')}</ul></section>`;
+const cell = (x) => (x === '+' ? `<td>${ic('check_circle')}<span hidden>ja</span></td>` : `<td class="no">${x}</td>`);
+const table = (title, heads, rows, hi) => `<section class="sec"><h2>${title}</h2><table><thead><tr><th></th>${heads.map((h, i) => `<th class="${i === hi ? 'hi' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([l, ...c]) => `<tr><th scope="row">${l}</th>${c.map((x, i) => (i === hi ? cell(x).replace('<td class="no"', '<td class="hi"').replace('<td>', '<td class="hi">') : cell(x))).join('')}</tr>`).join('')}</tbody></table></section>`;
+
+const T = { plan: ['Planen', '#FFE9A3', '#8F6200'], deals: ['Deals', '#FFD3B8', '#B9400F'], out: ['Unterwegs', '#C6F0D6', '#17694A'], start: ['Loslegen', '#DDD0FF', '#6B3FE0'], partners: ['Für Places', '#FAC7E1', '#A5467C'] };
+const A = {
+  deal: {
+    tab: 'Deal einlösen', topic: 'deals', title: 'Wie löse ich einen Gruppen-Deal ein?',
+    lead: 'Erst sichern, dann vor dem Personal aktivieren. Eine Person macht das für die ganze Gruppe.',
+    need: [['person', 'Konto'], ['location_on', 'Genauer Standort'], ['wifi', 'Internet']],
+    body: [
+      time('Zwei Uhren, nacheinander.', '15fr 10fr 7fr', [
+        ['#FFD3B8', '15 Min.', 'Gesichert', 'Der Deal ist für euch reserviert. Ihr könnt ihn noch zurückgeben.'],
+        ['#A5467C', '10 Min.', 'Aktiviert', 'Jetzt zeigt ihr ihn vor. Zurück geht nicht mehr.'],
+        ['#2A0A1E', 'Fertig', 'Eingelöst', 'Viel Spaß euch.'],
+      ]),
+      steps('So geht’s.', [
+        ['Deal sichern', 'Öffne das Event oder den Place und tipp auf <b>Deal sichern</b>. Das geht zu den Deal-Zeiten, auch schon von unterwegs.', fig(`<div class="card"><div class="row"><span class="num">4+</span><div><b>1× Eintritt aufs Haus</b></div></div><div class="row"><span class="num off">6+</span><div>2 Eintritte aufs Haus</div></div></div><div class="btn">${ic('sell')}Deal sichern</div>`)],
+        ['Gruppe angeben', 'Sag, wie viele ihr seid. Danach laufen die 15 Minuten. Zeit genug, um alle an die Bar zu holen.', fig(`<div class="card"><div class="ring"><div><b>14:32</b><span class="small q">zum Aktivieren</span></div></div></div>`)],
+        ['Zusammen zum Personal', 'Erst wenn jemand vom Personal vor euch steht, tippst du unten auf den Knopf und hältst ihn gedrückt.', fig(`<div class="card"><div class="row">${ic('where_to_vote')}<div><b>Du bist da</b><p class="small q" style="margin:0!important;padding:0">Zeig dem Personal den Bildschirm.</p></div></div></div><div class="btn hold"><span>Gedrückt halten zum Aktivieren</span></div>`)],
+        ['Handy zeigen', 'Farbe und Tier wechseln jeden Tag. Das Personal vergleicht sie mit seinem Zeichen von heute, und ihr bekommt euren Deal.', fig(`<div class="sign" style="margin:12px auto"><b>Otter</b><span>Mint</span></div><div class="u" style="text-align:center;font-size:19px;margin-top:6px">1× Eintritt aufs Haus</div>`, 'plum')],
+      ]),
+      watch('front_hand', 'Nicht zu früh aktivieren.', 'Nach 10 Minuten ist der Deal eingelöst, auch wenn ihn niemand gesehen hat. Dann ist meistens erst mal Pause, üblich sind 14 Tage.'),
+      notes([
+        ['Doch nicht?', 'Gib ihn vor dem Aktivieren mit <b>Freigeben</b> zurück. Dann kann ihn eine andere Gruppe haben.'],
+        ['Die 15 Minuten sind um?', 'Nichts passiert. Sicher ihn einfach neu, solange noch einer da ist.'],
+        ['Warum der Standort?', 'Aktivieren geht nur im Place. mitda prüft das einmal und speichert deinen Standort nicht.'],
+        ['Müssen alle die App haben?', 'Nein. Ein Handy reicht für die ganze Gruppe.'],
+      ]),
+    ],
+    cta: ['Und wo gibt’s was aufs Haus?', 'Alle Deals, die heute für deine Runde gelten.', 'Deals ansehen'], next: ['nodeal', 'vote'],
+  },
+  nodeal: {
+    tab: 'Deal geht nicht', topic: 'deals', title: 'Warum kann ich den Deal nicht sichern oder aktivieren?',
+    lead: 'Such den Satz, der bei dir steht. Daneben steht, was er heißt und was du tun kannst.',
+    body: [
+      look('Beim Sichern.', [
+        ['Deal verfügbar in 2 Std. 10 Min.', 'Der Deal gilt nur an bestimmten Abenden oder Uhrzeiten.', 'Warte, bis die Zeit um ist. Dann wird der Knopf von selbst frei.'],
+        ['Ab 4 geht’s los', 'Ihr seid weniger, als der Deal verlangt.', 'Holt noch wen dazu.'],
+        ['Schon eingelöst / Wieder ab …', 'Du hattest ihn schon. Danach ist Pause, üblich sind 14 Tage. Der Place kann das ändern.', 'Merk dir das Datum, das dabeisteht. Deals in anderen Places gehen trotzdem.'],
+        ['Gerade alle weg', 'Alle Deals sind vergeben oder gerade reserviert.', 'Schau in 15 Minuten noch mal. Lässt eine Gruppe ihren verfallen, wird er wieder frei.'],
+      ]),
+      look('Beim Aktivieren.', [
+        ['Noch nicht da', 'Du bist zu weit vom Place weg.', 'Geh hin. Sobald du da bist, steht dort <b>Du bist da</b>.'],
+        ['Nur ungefährer Standort', 'Dein Handy verrät mitda nur die Gegend. Das reicht nicht.', 'Schalt in den Handy-Einstellungen bei mitda <b>Genauer Standort</b> ein.'],
+        ['Dein Handy findet dich nicht', 'In Kellern und hinter dicken Wänden kommt das vor.', 'Geh kurz zur Tür oder ans Fenster und halt noch mal gedrückt.'],
+        ['Die 15 Minuten sind um', 'Eure Reservierung ist abgelaufen. Eingelöst ist noch nichts.', 'Sicher ihn neu.'],
+      ]),
+    ],
+    cta: ['Der hier klappt nicht?', 'Vielleicht läuft nebenan einer, der gerade gilt.', 'Andere Deals ansehen'], next: ['deal', 'account'],
+  },
+  vote: {
+    tab: 'Abstimmung', topic: 'plan', title: 'Wie starte ich eine Abstimmung?',
+    lead: 'Such bis zu 5 Sachen aus, schick deinen Leuten den Link, fertig. Sie stimmen im Browser ab.',
+    need: [['no_accounts', 'Kein Konto'], ['smartphone', 'Deine Leute brauchen keine App']],
+    body: [
+      steps('Vom „Was machen wir?“ zum Plan.', [
+        ['Vorschläge sammeln', 'Tipp bei allem, was dir gefällt, auf das <b>Plus</b>. 1 bis 5 Events oder Places passen in einen Plan.', fig(`<div class="card"><div class="row">${art('#FFE9A3', 'quiz')}<div><b>Kneipenquiz</b><div class="small q">Fr., 20:00</div></div><span class="plus">${ic('check')}</span></div><div class="row">${art('#C9D8FF', 'mic')}<div><b>Open Mic</b><div class="small q">Fr., 21:00</div></div><span class="plus">${ic('add')}</span></div></div>`)],
+        ['Link in die Gruppe', 'Tipp auf <b>Wer ist mitda?</b> und dann auf <b>Link zur Abstimmung teilen</b>.', fig(`<div class="bub"><div class="u" style="font-size:18px;line-height:25px">Freitag.<br>Wer ist mitda?</div><p class="small" style="margin:0!important">Was machen wir? 🗳️</p></div>`)],
+        ['Zusehen, wer dabei ist', 'Alle tippen an, was ihnen passt. Mehreres ist erlaubt, und du siehst jede Stimme mit Namen.', fig(`<div class="card"><div class="row">${art('#FFE9A3', 'quiz')}<div><b>Kneipenquiz</b></div><div class="faces">${face('green600', .3)}${face('yellow500', .7)}${face('orange600', 1.1)}</div></div><div class="row">${art('#C9D8FF', 'mic')}<div><b>Open Mic</b></div><div class="faces">${face('lime600', 1.5)}</div></div></div>`)],
+        ['Festmachen', 'Reicht’s dir? Tipp in <b>Pläne</b> auf <b>Festmachen</b>. Die meisten Stimmen gewinnen. Steht es zwischen zweien gleich, entscheidet eine Münze.', fig(`<div class="card"><div class="u" style="font-size:19px;line-height:27px">Fr. steht.</div><div class="row" style="margin-top:12px">${art('#FFE9A3', 'quiz')}<div><b>Kneipenquiz</b><div class="small q">20:00 · 3 sind dabei</div></div></div></div>`)],
+      ]),
+      table('Ein Vorschlag oder mehrere?', ['1 Vorschlag', '2 bis 5'], [
+        ['Deine Leute antworten mit', 'Ja oder Nein', 'allem, was passt'],
+        ['Gut, wenn', 'du schon weißt, wohin', 'ihr euch nie einig werdet'],
+      ]),
+      watch('edit_off', 'Erst fertig sammeln, dann teilen.', 'Nach dem Teilen kannst du keine Vorschläge mehr tauschen. Dann hilft nur löschen und neu anfangen.'),
+      notes([
+        ['Niemand tippt auf Links?', 'Nimm <b>Als Bild & Text teilen</b>. Dann steht alles direkt im Chat.'],
+        ['Wie lange läuft das?', 'Bis du festmachst oder der Abend vorbei ist. Eine Frist gibt es nicht.'],
+      ]),
+    ],
+    cta: ['Freitag schon was vor?', 'Schau, was los ist, und frag deine Leute.', 'Vorschläge sammeln'], next: ['ride', 'deal'],
+  },
+  ride: {
+    tab: 'Letzte Bahn', topic: 'out', title: 'Wie finde ich die letzte Bahn nach Hause?',
+    lead: 'Sie steht bei jedem Event und jedem Place unter „Wie komm ich heim?“. Du sagst nur einmal, wo zuhause ist.',
+    need: [['no_accounts', 'Kein Konto'], ['map', 'Gilt in ganz Sachsen']],
+    body: [
+      time('So läuft dein Abend.', '30fr 14fr 22fr', [
+        ['#C6F0D6', '23:36', 'mitda meldet sich', 'Etwa 30 Minuten, bevor du losmusst. Zeit für ein letztes Getränk und die Jacke.'],
+        ['#1F8F5F', '00:06', 'Du gehst los', 'Der Fußweg zur Haltestelle ist schon eingerechnet.'],
+        ['#2A0A1E', '00:12', 'Die letzte Bahn fährt', 'Und du sitzt drin.'],
+      ]),
+      steps('Einmal einrichten.', [
+        ['Sag, wo zuhause ist', 'Tipp auf <b>Heimweg einrichten</b>. Adresse, Haltestelle oder Ort, alles geht.', fig(`<div class="card"><div class="row">${ic('home')}<div><b>Heimweg einrichten</b><div class="small q">Zeigt dir die letzte Bahn nach Hause.</div></div>${ic('chevron_right')}</div></div>`)],
+        ['Wähl, wann du loswillst', '<b>Jetzt</b>, <b>Zum Ende</b> des Events oder eine <b>Uhrzeit</b>. Die letzte Verbindung des Abends steht immer dabei.', fig(`<div class="card"><div class="seg"><span>Jetzt</span><span class="on">Zum Ende</span><span>Uhrzeit</span></div><div style="margin-top:16px"><b class="u" style="font-size:19px">Los 23:42</b><div class="small q">ab Zentralhaltestelle · 6 Min. zu Fuß</div><div class="small" style="margin-top:6px">Letzte Verbindung heute 00:12</div></div></div>`)],
+        ['Lass dich erinnern', 'Schalt in der App <b>Erinnere mich um …</b> ein. Danach musst du nicht mehr auf die Uhr schauen.', fig(`<div class="card"><div class="row">${ic('notifications')}<div><b>Erinnere mich um 23:36</b></div><span class="sw"></span></div></div>`)],
+      ]),
+      look('Wie sicher ist die Zeit?', [
+        ['Mit Echtzeit', 'Verspätungen sind schon drin.', 'Verlass dich auf die Zeit, die da steht.'],
+        ['Laut Fahrplan', 'Wir kennen nur den Plan. Eine Verspätung kann fehlen.', 'Sei ein paar Minuten früher da.'],
+      ]),
+      notes([
+        ['Wer weiß, wo ich wohne?', 'Dein Zuhause bleibt auf deinem Handy. Nur solange eine Erinnerung läuft, kennt unser Server es auf etwa 100 Meter genau.'],
+        ['Keine Verbindung gefunden?', 'Fahrten über 2,5 Stunden zeigen wir nicht.'],
+      ]),
+    ],
+    cta: ['Bleib bis zur letzten Bahn.', 'Einmal einrichten, dann steht sie bei jedem Event.', 'Heimweg einrichten'], next: ['vote', 'account'],
+  },
+  account: {
+    tab: 'Konto', topic: 'start', title: 'Brauche ich ein Konto?',
+    lead: 'Zum Stöbern, Planen und Abstimmen nicht. Erst, wenn sich mitda etwas für dich merken soll.',
+    body: [
+      table('Was geht ohne, was mit?', ['Ohne Konto', 'Mit Konto'], [
+        ['Events und Places finden', '+', '+'], ['Pläne teilen und abstimmen', '+', '+'], ['Auf Einladungen antworten', '+', '+'], ['Letzte Bahn nach Hause', '+', '+'],
+        ['Gruppen-Deals sichern', '–', '+'], ['Merken und folgen', '–', '+'], ['Selbst einladen', '–', '+'], ['Crew und offene Runden', '–', '+'], ['Mitteilungen in der App', '–', '+'],
+      ], 1),
+      notes([
+        ['Was kostet das Konto?', 'Nichts. Kein Abo, keine Testphase.'],
+        ['Noch ein Passwort?', 'Nein. Du meldest dich mit Apple, Google oder deiner E-Mail-Adresse an.'],
+        ['Muss ich mich jetzt entscheiden?', 'Nein. Fehlt das Konto, fragt mitda in dem Moment danach.'],
+        ['Und wenn ich es nicht mehr will?', 'Du löschst es selbst unter <b>Konto</b>, <b>Konto & Daten</b>. Sofort, ohne uns zu schreiben.'],
+      ]),
+    ],
+    cta: ['Mit Konto geht mehr.', 'Kostenlos und ohne Passwort.', 'Konto erstellen'], next: ['deal', 'vote'],
+  },
+  cost: {
+    tab: 'Kosten für Places', topic: 'partners', title: 'Was kostet mitda für Places und Veranstalter?',
+    lead: 'Zurzeit nichts. Später zahlen Places einen festen Betrag pro Gruppe, die wirklich da war. Mehr als den Deckel zahlen Sie in keinem Monat.',
+    body: [
+      `<section class="sec"><h2>Viele Gruppen, trotzdem ein Deckel.</h2><div class="chart" role="img" aria-label="Die Kosten steigen mit jeder Gruppe und bleiben ab dem Deckel gleich."><strong>Ihre Kosten im Monat</strong><div class="bars">${[0, 14, 28, 42, 56, 70, 70, 70, 70, 70].map((h, i) => `<i style="--h:${h || 1}%;--t:${i * .07}s"></i>`).join('')}<div class="cap"><span>Deckel</span></div></div><div class="ax"><span>keine Gruppe</span><span>viele Gruppen</span></div></div><p class="q">Schema ohne Zahlen: Der Preis steht noch nicht fest.</p></section>`,
+      table('Was bleibt kostenlos?', ['Heute', 'Später'], [
+        ['Eintrag, Events und Öffnungszeiten', '0 €', '0 €'], ['Follower und Ihre Zahlen', '0 €', '0 €'], ['Alles für Veranstalter', '0 €', '0 €'], ['Gruppen-Deals', '0 €', 'fester Betrag pro Gruppe, mit Deckel'],
+      ], 0),
+      watch('verified', 'Ohne Ihr Ja kostet nichts etwas.', 'Den Preis nennen wir zwei Monate vorher schriftlich. Sagen Sie nicht Ja, pausieren nur Ihre Deals. Der Eintrag bleibt.'),
+      notes([
+        ['Wofür genau zahle ich später?', 'Für eine Gruppe, die ihren Deal bei Ihnen vor dem Personal aktiviert hat. Nicht für Aufrufe und nicht für Klicks.'],
+        ['Und wenn eine Gruppe nicht stimmt?', 'Tippen Sie sie in „Mein Place“ an, bis zu 7 Tage danach. Sie zählt dann nicht mit, und wir sehen es uns an.'],
+        ['Was ist ein Gründungspartner?', 'Wer dabei ist, bevor wir den Preis ankündigen. Gründungspartner zahlen danach für eine feste Zeit weniger.'],
+        ['Komme ich wieder raus?', 'Jederzeit, mit einer Nachricht. Eine Laufzeit gibt es nicht.'],
+      ]),
+    ],
+    cta: ['Jetzt dabei sein, später weniger zahlen.', 'Name des Places, ein paar kurze Fragen, fertig.', 'Gründungspartner werden'], next: ['Wie kommt mein Place zu mitda?', 'Wie lege ich einen Deal an, und wie pausiere ich ihn?'],
+  },
+};
+let art0 = 'deal', w = innerWidth < 640 ? 'p' : 'd', soon = false;
+const vp = document.getElementById('vp');
+function draw() {
+  const a = A[art0], [name, g, s] = T[a.topic];
+  const cta = soon && a.topic !== 'partners' ? ['mitda startet bald.', 'Lass deine Adresse da. Du bekommst genau eine Mail, wenn es so weit ist.', 'Sag mir Bescheid'] : a.cta;
+  vp.className = 'vp ' + w;
+  vp.style.cssText = `--g:${g};--s:${s};zoom:${w === 'd' ? Math.min(1, (document.body.clientWidth - 2) / 1120) : 1}`;
+  vp.innerHTML = `<div class="band"><div class="nav"><b>mitda</b><span class="row">${ic('menu')}</span></div><div class="field">${ic('search')}Hilfe durchsuchen</div></div><main><header><div class="crumb">Hilfe ${ic('chevron_right')} ${name}</div><h1>${a.title}</h1><p class="lead">${a.lead}</p>${a.need ? `<ul class="need">${a.need.map(([i, x]) => `<li>${ic(i)}${x}</li>`).join('')}</ul>` : ''}</header>${a.body.join('')}<section class="cta"><div><h2>${cta[0]}</h2><p>${cta[1]}</p></div><button class="btn">${cta[2]}</button></section><section class="sec"><h2>Passt dazu.</h2><div class="next">${a.next.map((n) => `<a ${A[n] ? `data-a="${n}"` : ''}><span>${A[n]?.title ?? n}</span>${ic('chevron_right')}</a>`).join('')}</div></section></main>`;
+  document.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === art0));
+  document.querySelectorAll('[data-w]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.w === w));
+  document.getElementById('soon').setAttribute('aria-pressed', soon);
+}
+document.getElementById('arts').innerHTML = Object.entries(A).map(([k, a]) => `<button data-t="${k}">${a.tab}</button>`).join('');
+document.addEventListener('click', (e) => {
+  const x = e.target.closest('[data-t],[data-w],[data-a],#soon');
+  if (!x) return;
+  if (x.id === 'soon') soon = !soon;
+  else if (x.dataset.w) w = x.dataset.w;
+  else art0 = x.dataset.t || x.dataset.a;
+  draw();
+});
+const h = location.hash.slice(1).split('-');
+if (A[h[0]]) art0 = h[0];
+if (h[1]) w = h[1];
+addEventListener('resize', draw);
+draw();
+</script>

@@ -191,7 +191,7 @@ export const en: typeof de = {
   roundsGiven: 'Some of these rounds are already out. You can pause it, but not delete it any more.',
   eventCancelled: 'This event is cancelled. Take the cancellation back, then you can change it.',
   seriesInReview: 'We are still looking at this series. After that you can bring the date back.',
-  badEmail: 'That email address does not look right.',
+  badEmail: 'That email address doesn’t look right.',
   badSubject: 'The subject is missing or too long.',
   badImage: 'That picture doesn’t work: JPG, PNG or WebP up to 5 MB, or a complete https link.',
   badDescription: 'The description is too long.',

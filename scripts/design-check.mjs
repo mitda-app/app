@@ -307,7 +307,7 @@ export function check(rel, source) {
         if (BANNED_IMPORTS[from]?.[name] && !spinnerHome) report('banned-api', spec, `\`${name}\`: ${BANNED_IMPORTS[from][name]}`);
         if (from === 'react-native' && name === 'Text' && rel !== 'src/components/themed-text.tsx') rnText = spec.name.text;
         if (from === 'react-native' && name === 'Pressable' && !inComponents) report('banned-api', spec, '`Pressable`: use `Touchable`, which brings the pressed state, the ripple and the link.');
-        if (from === 'expo-symbols' && name === 'SymbolView' && !inComponents) report('banned-api', spec, '`SymbolView`: use `Icon` (components/icon.tsx).');
+        if ((from === 'expo-symbols' || from === '@/components/symbol') && name === 'SymbolView' && !inComponents) report('banned-api', spec, '`SymbolView`: use `Icon` (components/icon.tsx).');
       }
       return;
     }

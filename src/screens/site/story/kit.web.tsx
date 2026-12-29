@@ -70,13 +70,13 @@ export const Goods = ({ kind, mark, i, className = '', style }: { kind: number; 
   </span>
 );
 
-/** The page between the nav and the foot. */
-export function Story({ style, children }: { style?: CSSProperties; children: ReactNode }) {
+/** The page between the nav and the foot. `again`: a second one on the page, which the first one's stylesheet already dresses. */
+export function Story({ style, again, children }: { style?: CSSProperties; again?: boolean; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => follow(root.current!), []);
   return (
     <div ref={root} className="st" style={style}>
-      <Css css={STORY_CSS} />
+      {again ? null : <Css css={STORY_CSS} />}
       {children}
     </div>
   );

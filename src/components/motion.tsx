@@ -63,6 +63,12 @@ const never = () => () => {};
  */
 export const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
 
+/** Reduce Motion for markup that differs under it: false while hydrating, as the server knows no setting and other elements make React draw the whole page anew. */
+export function useStill() {
+  const hydrated = useHydrated();
+  return useReducedMotion() && hydrated;
+}
+
 /**
  * A block that is only sometimes there (an expanded tray, a tier card, a hint): it fades in and out instead of popping,
  * and siblings that are wrapped in `Appear` too slide to their new place on a spring. Purpose: state.
@@ -204,7 +210,8 @@ const GONE = 0.05;
  * old one has gone. So a fast answer never shows a skeleton, and a slow one never shows an empty screen.
  * `value` is the page (undefined while it loads), `key` says which page it is: new data under the same key (a live
  * update, a pull) is simply shown. Everything is a spring on the UI thread, so a turn can be turned back halfway.
- * Returns the page to render and the two opacities. Opacity only, so it stays under Reduce Motion.
+ * Returns the page to render, the two opacities, and `loading`: whether the skeleton is in sight at all. Render its blocks
+ * only then, or their light runs on unseen. Opacity only, so it stays under Reduce Motion.
  */
 export function useFadeThrough<T>(value: T | undefined, key: string) {
   const [shown, setShown] = useState({ value, key });
@@ -217,6 +224,7 @@ export function useFadeThrough<T>(value: T | undefined, key: string) {
 
   const page = useSharedValue(visible ? 1 : 0);
   const skeleton = useSharedValue(waiting ? 1 : 0);
+  const [faded, setFaded] = useState(!waiting);
   useEffect(() => {
     page.set(withSpring(visible ? 1 : 0, soft));
   }, [visible, page]);
@@ -230,9 +238,15 @@ export function useFadeThrough<T>(value: T | undefined, key: string) {
       if (now !== before) scheduleOnRN(setGone, now);
     },
   );
+  useAnimatedReaction(
+    () => skeleton.get() <= GONE,
+    (now, before) => {
+      if (now !== before) scheduleOnRN(setFaded, now);
+    },
+  );
   const pageStyle = useAnimatedStyle(() => ({ opacity: page.get() }));
   const skeletonStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, skeleton.get()) }));
-  return { shown: shown.value, pageStyle, skeletonStyle };
+  return { shown: shown.value, pageStyle, skeletonStyle, loading: waiting || !faded };
 }
 
 /**

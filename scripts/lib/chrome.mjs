@@ -3,15 +3,20 @@
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, setPriority, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
+// Drawing on the processor took ten of twelve threads (2026-12-29): on a PC the graphics card draws. The server has none.
+const PC = process.platform === 'win32';
+const DRAW = PC ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--disable-gpu'];
+
 /** Starts headless Chrome on `profile`; resolves once it wrote its DevTools port. */
 export async function launchChrome(profile, flags = [], options = { stdio: 'ignore' }) {
-  const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', ...flags, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], options);
+  if (PC) setPriority(constants.priority.PRIORITY_BELOW_NORMAL); // the person's own apps go first; Chrome inherits it, all but its graphics process, which raises itself
+  const proc = spawn(CHROME, ['--headless=new', ...DRAW, '--hide-scrollbars', ...flags, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], options);
   const portFile = join(profile, 'DevToolsActivePort');
   let failed = null;
   proc.once('error', (e) => (failed = e)); // no Chrome at CHROME: an unhandled 'error' would crash the caller
@@ -87,24 +92,32 @@ export function alive(pid) {
 }
 
 /**
- * Runs `run` while no other script holds the lock: two Chromes at once make Metro answer "Requiring unknown module".
+ * Waits until no other script holds the lock, takes it and returns what gives it back. One Chrome works at a time: two
+ * load the PC, and make Metro answer "Requiring unknown module".
  * The file names its owner's process, so a lock is taken over only when that one is gone (a crashed run).
  */
-export async function withLock(run, lock = join(tmpdir(), 'mitda-chrome.lock')) {
-  for (;;) {
+export async function takeLock(lock = join(tmpdir(), 'mitda-chrome.lock')) {
+  for (let i = 0; ; i++) {
     try {
       writeFileSync(lock, String(process.pid), { flag: 'wx' });
       break;
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
     }
+    if (i === 0) console.error('Waiting for another screenshot script to finish. Do not start a second run.');
     await sleep(1000);
     const owner = existsSync(lock) && Number(readFileSync(lock, 'utf8'));
     if (owner !== false && !(owner > 0 && alive(owner))) rmSync(lock, { force: true });
   }
+  return () => rmSync(lock, { force: true });
+}
+
+/** Runs `run` while holding the lock. */
+export async function withLock(run, lock) {
+  const release = await takeLock(lock);
   try {
     return await run();
   } finally {
-    rmSync(lock, { force: true });
+    release();
   }
 }

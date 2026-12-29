@@ -8,7 +8,7 @@ import Animated from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { leaveAt, remindAt } from '@convex/lib/reminder';
 import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
-import { clockAt, toHome, type Connection, type HomeAnswer, type LatLng, type Spot } from '@convex/lib/transit';
+import { clockAt, toHome, type Connection, type HomeAnswer, type LatLng, type Spot, type WayAnswer } from '@convex/lib/transit';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { DateDialog } from '@/components/date-dialog';
@@ -18,12 +18,12 @@ import { DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/
 import { slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { StatusLine } from '@/components/status-line';
 import { StubTile } from '@/components/stub-tile';
 import { useToast } from '@/components/toast';
-import { categoryColors, duration, space, touchTarget, type } from '@/constants/theme';
+import { categoryColors, duration, space, type } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { canRemind, useHeimweg } from '@/hooks/use-heimweg';
 import { useHomeStop, useWay } from '@/hooks/use-home';
@@ -158,7 +158,7 @@ function HomeStopSheet() {
             // An action, not a page: a button under the field, not a row with a chevron.
             <Button variant="tonal" icon="location" label={locating ? t('home.locating') : t('home.useLocation')} busy={locating} onPress={useMyLocation} />
           ) : shown === undefined ? (
-            <Skeleton height={touchTarget * 2} />
+            <SkeletonRows />
           ) : shown.length === 0 ? (
             <Message icon="empty" title={t('home.noResults')} />
           ) : (
@@ -272,6 +272,73 @@ export function HomeSheet() {
   return p.when && p.key && Number.isFinite(when) && Number.isFinite(anchor) ? <WhenSheet when={when} pageKey={p.key} anchor={anchor} /> : <HomeStopSheet />;
 }
 
+// The maps app the answer opens: the system's own on an iPhone (the app or Safari), Google Maps elsewhere.
+const mapsApp = () => (visitorPlatform() === 'ios' ? 'apple' : 'google');
+
+// Quiet lines under the title, one per fact.
+const lines = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join('\n') || undefined;
+
+/** The one answer of `WayHome` with the moment it is for, or its skeleton while there is none. */
+function AnswerRow({ shown, from, to, cityName, compact }: { shown?: { answer: WayAnswer; mode: Moment; at: number }; from: LatLng; to: LatLng; cityName: string; compact?: boolean }) {
+  if (!shown) {
+    return (
+      // The shape of the usual answer (stub, connection, walk, deadline), so the card keeps its height when it arrives.
+      <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xxs }}>
+        <View style={{ marginBottom: space.xs }}>
+          <Skeleton width="30%" height={type.displaySmall.lineHeight + space.xs * 2} />
+        </View>
+        <Skeleton line="headline" width="50%" row={1} />
+        <Skeleton line="subhead" width="70%" row={2} />
+        <Skeleton line="subhead" width="60%" row={3} />
+      </View>
+    );
+  }
+  const a = shown.answer;
+  const app = mapsApp();
+  const stopWords = (c: Connection) => ({ time: formatTime(c.departs), stop: stopName(c.stop, cityName) });
+  // Every answer opens the route: the maps app has live times and the alternatives. iOS keeps Google Maps on a long-press.
+  const google = !compact && app === 'apple' ? { label: t('home.googleMaps'), onPress: () => openTransitRoute('google', from, to) } : undefined;
+  const open = { accessibilityRole: 'link', accessory: 'external', onPress: () => openTransitRoute(app, from, to), longPress: google } as const;
+  switch (a.kind) {
+    case 'next':
+      // The connection for the moment, and under it the night's last one as the deadline.
+      return (
+        <ListRow
+          {...open}
+          above={<Leave c={a.next} />}
+          title={t('home.goFrom', stopWords(a.next))}
+          subtitle={lines(a.next.walkMin > 0 && t('home.walkToStop', { min: a.next.walkMin }), a.last && t('home.lastToday', { time: formatTime(a.last.departs) }))}
+        />
+      );
+    case 'before':
+      // Nothing runs after the moment: the last one before it, said so, and the first one in the morning. Only here the row says "Letzte".
+      return (
+        <ListRow
+          {...open}
+          above={<Leave c={a.last} />}
+          title={t('home.lastFrom', stopWords(a.last))}
+          subtitle={lines(
+            t(shown.mode === 'end' ? 'home.beforeEnd' : 'home.beforeTime', { time: formatTime(shown.at) }),
+            a.first && t('home.firstMorning', { time: formatTime(a.first.departs) }),
+          )}
+        />
+      );
+    case 'gone':
+      // Nothing tonight: said plainly, the first one in the morning as the way out.
+      return <ListRow {...open} icon="transit" title={t('home.unknown')} subtitle={t('home.firstFrom', stopWords(a.first))} />;
+    case 'walk':
+      // Home is close: the walk in the same ticket as a departure; the row opens walking directions (no Google long-press: it would be transit).
+      return <ListRow {...open} onPress={() => openRoute(from, to, 'walk')} longPress={undefined} above={<Stub icon="walk" big={t('home.walkMin', { min: a.walkMin })} beside={t('home.walk')} />} />;
+    case 'unpublished':
+      return <ListRow {...open} icon="transit" title={t('home.unpublished', { date: formatDate(a.until) })} subtitle={t('home.unpublishedHint')} />;
+    case 'down':
+      // The timetable is not answering: that is all we know. A train may well run, so no "no connection" and no taxi.
+      return <ListRow icon="transit" title={t('home.down')} />;
+    default:
+      return <ListRow {...open} icon="transit" title={t('home.unknown')} />;
+  }
+}
+
 /**
  * "Wie komm ich heim?" on event, place and plan pages. Under the header (home is the button beside it) a switch says
  * for when: "Jetzt", "Zum Ende" (with `end`, the event's own end time; then the default) or a picked "Uhrzeit". One
@@ -299,8 +366,9 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
   const set = reminder?.at;
   const time = times[pageKey] ?? (set !== end ? set : undefined);
   const [chosen, setMoment] = useState<Moment>();
-  const moment: Moment = chosen ?? (set !== undefined && set !== end ? 'time' : end !== undefined ? 'end' : 'now');
-  const mode: Moment = moment === 'time' && time === undefined ? 'now' : moment === 'end' && end === undefined ? 'now' : moment;
+  // The person's pick as long as it still has a time, else the reminder's, else the event's end.
+  const gone = (chosen === 'time' && time === undefined) || (chosen === 'end' && end === undefined);
+  const mode: Moment = gone ? 'now' : (chosen ?? (set !== undefined && set !== end ? 'time' : end !== undefined ? 'end' : 'now'));
   const at = mode === 'now' ? now : mode === 'end' ? end! : time!;
   const { home, answer, retry } = useWay(from, at);
   // The answer stays while the next moment's loads: it swaps in place, with no skeleton in between.
@@ -351,64 +419,11 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
     { value: 'time', label: time !== undefined ? formatTime(time) : t('home.whenTime') },
   ];
 
-  // The maps app the answer opens: the system's own on an iPhone (the app or Safari), Google Maps elsewhere; iOS keeps Google Maps on a long-press.
-  const mapsApp = visitorPlatform() === 'ios' ? 'apple' : 'google';
   const to = { lat: home.lat, lng: home.lng };
-  const route = () => openTransitRoute(mapsApp, from, to);
-  const walkRoute = () => openRoute(from, to, 'walk');
   const cityName = city?.name ?? DEFAULT_CITY_NAME;
   const a = shown?.answer;
   // The connection the row is about: the next one, the last one before the moment, or the first in the morning.
   const ride = a?.kind === 'next' ? a.next : a?.kind === 'before' ? a.last : a?.kind === 'gone' ? a.first : undefined;
-  const stopWords = (c: Connection) => ({ time: formatTime(c.departs), stop: stopName(c.stop, cityName) });
-  // Quiet lines under the title, one per fact.
-  const lines = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join('\n') || undefined;
-  // Every answer opens the route: the maps app has live times and the alternatives. iOS keeps Google Maps on a long-press.
-  const google = !compact && mapsApp === 'apple' ? { label: t('home.googleMaps'), onPress: () => openTransitRoute('google', from, to) } : undefined;
-  const open = { accessibilityRole: 'link', accessory: 'external', onPress: route, longPress: google } as const;
-  const result = !a ? (
-    // The shape of the usual answer (stub, connection, walk, deadline), so the card keeps its height when it arrives.
-    <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xxs }}>
-      <View style={{ marginBottom: space.xs }}>
-        <Skeleton width="30%" height={type.displaySmall.lineHeight + space.xs * 2} />
-      </View>
-      <Skeleton width="50%" height={type.headline.lineHeight} />
-      <Skeleton width="70%" height={type.subhead.lineHeight} />
-      <Skeleton width="60%" height={type.subhead.lineHeight} />
-    </View>
-  ) : a.kind === 'next' ? (
-    // The connection for the moment, and under it the night's last one as the deadline.
-    <ListRow
-      {...open}
-      above={<Leave c={a.next} />}
-      title={t('home.goFrom', stopWords(a.next))}
-      subtitle={lines(a.next.walkMin > 0 && t('home.walkToStop', { min: a.next.walkMin }), a.last && t('home.lastToday', { time: formatTime(a.last.departs) }))}
-    />
-  ) : a.kind === 'before' ? (
-    // Nothing runs after the moment: the last one before it, said so, and the first one in the morning. Only here the row says "Letzte".
-    <ListRow
-      {...open}
-      above={<Leave c={a.last} />}
-      title={t('home.lastFrom', stopWords(a.last))}
-      subtitle={lines(
-        t(shown.mode === 'end' ? 'home.beforeEnd' : 'home.beforeTime', { time: formatTime(shown.at) }),
-        a.first && t('home.firstMorning', { time: formatTime(a.first.departs) }),
-      )}
-    />
-  ) : a.kind === 'gone' ? (
-    // Nothing tonight: said plainly, the first one in the morning as the way out.
-    <ListRow {...open} icon="transit" title={t('home.unknown')} subtitle={t('home.firstFrom', stopWords(a.first))} />
-  ) : a.kind === 'walk' ? (
-    // Home is close: the walk in the same ticket as a departure; the row opens walking directions (no Google long-press: it would be transit).
-    <ListRow {...open} onPress={walkRoute} longPress={undefined} above={<Stub icon="walk" big={t('home.walkMin', { min: a.walkMin })} beside={t('home.walk')} />} />
-  ) : a.kind === 'unpublished' ? (
-    <ListRow {...open} icon="transit" title={t('home.unpublished', { date: formatDate(a.until) })} subtitle={t('home.unpublishedHint')} />
-  ) : a.kind === 'down' ? (
-    // The timetable is not answering: that is all we know. A train may well run, so no "no connection" and no taxi.
-    <ListRow icon="transit" title={t('home.down')} />
-  ) : (
-    <ListRow {...open} icon="transit" title={t('home.unknown')} />
-  );
   const shownId = !a ? 'loading' : `${a.kind}|${ride?.departs ?? ''}|${a.kind === 'next' ? (a.last?.departs ?? '') : ''}`;
   // Native only (the web has no reminders), and not under "Jetzt": that push would lie in the past. Without an answer
   // from the timetable none can be set; one that is on stays in reach, to turn it off.
@@ -456,10 +471,10 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
       <Section tiles footer={footer || undefined}>
         {/* The skeleton fades into the answer, and a new answer (another moment, live times) into the old. */}
         <Swap key="answer" id={shownId}>
-          {result}
+          <AnswerRow shown={shown} from={from} to={to} cityName={cityName} compact={compact} />
         </Swap>
         {a?.kind === 'down' ? <ListRow key="retry" icon="repeat" title={t('common.retry')} accessory={null} onPress={retry} /> : null}
-        {a?.kind === 'down' ? <ListRow key="maps" accessibilityRole="link" icon="map" title={t('home.inMaps')} accessory="external" onPress={route} /> : null}
+        {a?.kind === 'down' ? <ListRow key="maps" accessibilityRole="link" icon="map" title={t('home.inMaps')} accessory="external" onPress={() => openTransitRoute(mapsApp(), from, to)} /> : null}
         {/* An empty Companion would still get the section's hairline, so it is only there when it can be. */}
         {remind ? <Companion key="remind" from={from} after={after} at={shown.at} title={title} target={target} home={home} answer={toHome(a)} /> : null}
         {a?.kind === 'gone' || a?.kind === 'before' || a?.kind === 'none' ? (

@@ -24,11 +24,9 @@ const FINE: Record<string, string> = {
   'waitlist.sendLaunch': 'the hourly launch job',
   'homeReminders.check': 'planned by homeReminders.rearm',
   'homeReminders.expire': 'planned by homeReminders.rearm',
+  'updates.cleanupFiles': 'the next published update',
   // Rows that restore.ts deletes itself.
-  'database.expire': 'databaseKeys',
-  'email.dropCode': 'loginCodes',
-  'auth.dropNonce': 'googleNonces',
-  'auth.dropLink': 'linkIntents',
+  'retention.expire': 'loginCodes, googleNonces, linkIntents, databaseKeys',
 };
 
 test('a restore wakes every planned run, or it may be lost', () => {

@@ -1,6 +1,5 @@
 // Admin: Schalter (/manage/admin/flags, docs/tech/FLAGS.md §6–§8, mock-up docs/design/mockups/flags.html).
 export const de = {
-  title: 'Schalter',
   hubHint: 'Freigaben, Notschalter und Tests',
   hubCount: { one: '1 Schalter', other: '%{count} Schalter' },
   kind: { kill: 'Notschalter', release: 'Freigabe', experiment: 'Test' },
@@ -180,7 +179,6 @@ export const de = {
 };
 
 export const en: typeof de = {
-  title: 'Switches',
   hubHint: 'Releases, kill switches and tests',
   hubCount: { one: '1 switch', other: '%{count} switches' },
   kind: { kill: 'Kill switch', release: 'Release', experiment: 'Test' },

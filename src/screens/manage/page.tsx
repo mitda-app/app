@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { createContext, useContext, useId, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -12,12 +12,13 @@ import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
 import { Segmented } from '@/components/segmented';
-import { Skeleton } from '@/components/skeleton';
+import { SkeletonRows } from '@/components/skeleton';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, manageLayout, MaxWideWidth, space, touchTarget, useBrand, WideBreakpoint, type icons } from '@/constants/theme';
+import { colors, control, MaxWideWidth, space, useBrand, WideBreakpoint, type icons } from '@/constants/theme';
+import { useAnimatedKeyboardHeight } from '@/hooks/use-animated-keyboard-height';
 import { t } from '@/i18n';
 import { formatDay, formatTime } from '@/utils/format';
 
@@ -34,8 +35,8 @@ export function Page({ title, children, wide }: { title: string; children: React
   const isWide = useWide();
   // Android draws edge to edge, so the window no longer shrinks for the keyboard: the column does (like `FormScreen`),
   // which keeps the focused field in view. iOS insets the scroll view itself.
-  const keyboard = useAnimatedKeyboard();
-  const lift = useAnimatedStyle(() => (process.env.EXPO_OS === 'android' ? { paddingBottom: keyboard.height.value } : {}));
+  const keyboard = useAnimatedKeyboardHeight();
+  const lift = useAnimatedStyle(() => (process.env.EXPO_OS === 'android' ? { paddingBottom: keyboard.value } : {}));
   return (
     <ThemedView style={{ flex: 1 }}>
       <Stack.Screen options={{ title }} />
@@ -55,10 +56,9 @@ export function Page({ title, children, wide }: { title: string; children: React
 /** The dashboard's one page skeleton: a heading over a block of rows. */
 export function PageSkeleton() {
   return (
-    <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
-      <Skeleton width="40%" height={manageLayout.skeleton.heading} />
-      <Skeleton height={touchTarget * 3} />
-      <Skeleton height={touchTarget * 2} />
+    <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
+      <SkeletonRows title="editorial" />
+      <SkeletonRows rows={2} />
     </Animated.View>
   );
 }
@@ -69,16 +69,8 @@ const THUMB = control.lg;
 /** The dashboard's one list skeleton: rows of two lines, with a picture where the list has them. */
 export function ListSkeleton({ rows = 6, thumb = true }: { rows?: number; thumb?: boolean }) {
   return (
-    <Animated.View exiting={skeletonOut} style={{ gap: space.lg }}>
-      {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          {thumb ? <Skeleton width={THUMB} height={THUMB} /> : null}
-          <View style={{ flex: 1, gap: space.sm }}>
-            <Skeleton width="60%" height={manageLayout.skeleton.title} />
-            <Skeleton width="40%" height={manageLayout.skeleton.line} />
-          </View>
-        </View>
-      ))}
+    <Animated.View exiting={skeletonOut}>
+      <SkeletonRows rows={rows} lead={thumb ? 'tile' : null} />
     </Animated.View>
   );
 }

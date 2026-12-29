@@ -32,3 +32,28 @@ export function tierProblems(tiers: readonly { size: number; perk: string; price
           : undefined,
   );
 }
+
+/** One step of the deal form: from `size` people on the group gets `perk`. `key`: its row's identity while it is edited. */
+export type Tier = { key: number; size: number; perk: string; perkFree: string; condition: string; price: number | undefined; regularPrice: number | undefined };
+type StoredTier = { minGroupSize: number; perk: string; perkAlcoholFree?: string | null; condition?: string | null; price?: number | null; regularPrice?: number | null };
+
+/**
+ * The steps the deal form starts with: the deal's own (`source`: edited or copied), else the template a tip stands for
+ * (`begun`, its texts from `words`), else one empty step. A tip moves them all so that the smallest is the group size it asks for.
+ */
+export function tiersOf(
+  source: { tiers: readonly StoredTier[] } | undefined,
+  tip: { size: number } | undefined,
+  begun: { sizes: readonly number[]; free?: boolean } | undefined,
+  words: (field: string) => string,
+): Tier[] {
+  if (source) {
+    const by = tip ? tip.size - Math.min(...source.tiers.map((x) => x.minGroupSize)) : 0;
+    return source.tiers.map((x, key) => ({ key, size: x.minGroupSize + by, perk: x.perk, perkFree: x.perkAlcoholFree ?? '', condition: x.condition ?? '', price: x.price ?? undefined, regularPrice: x.regularPrice ?? undefined }));
+  }
+  if (begun) {
+    const by = (tip?.size ?? 0) - begun.sizes[0];
+    return begun.sizes.map((size, key) => ({ key, size: size + by, perk: words(`perk${key + 1}`), perkFree: begun.free ? words('perkFree') : '', condition: '', price: undefined, regularPrice: undefined }));
+  }
+  return [{ key: 0, size: 4, perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }];
+}

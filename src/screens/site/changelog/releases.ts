@@ -11,6 +11,83 @@ export type Told = Exclude<Release, { quiet: true }>;
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.140.0',
+    date: '2026-12-29',
+    de: 'Eine Sechs für die Startseite',
+    en: 'A six for the start page',
+    changes: [
+      { kind: 'new', for: 'guests', de: 'Auf der Startseite will jetzt jemand am Freitagabend raus und landet erst mal auf dem Sofa. Scroll mal, wie es ausgeht.', en: 'On the start page, someone now wants to go out on a Friday night and ends up on a sofa first. Scroll to see how it turns out.' },
+    ],
+  },
+  {
+    version: '1.139.0',
+    date: '2026-12-29',
+    de: 'Hilfe, die man sofort versteht',
+    en: 'Help you get at a glance',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Alle Hilfe-Artikel sind neu. Du siehst auf einen Blick, wie etwas abläuft und worauf du tippen musst.', en: 'All help articles are new. You see at a glance how something works and what to tap.' },
+      { kind: 'new', for: 'guests', de: 'Geht ein Deal oder die Anmeldung nicht, suchst du den Satz auf deinem Bildschirm und liest gleich daneben, was hilft.', en: 'If a deal or signing in doesn’t work, find the line on your screen and read what helps right next to it.' },
+      { kind: 'better', for: 'places', de: 'In der Hilfe für Places siehst du jetzt, wer im Team was darf, was kostenlos bleibt und wie du einen Deal prüfst.', en: 'Help for Places now shows who in the team can do what, what stays free and how to check a deal.' },
+    ],
+  },
+  {
+    version: '1.138.0',
+    date: '2026-12-29',
+    de: 'Mein Place, ganz einfach',
+    en: 'My Place, made simple',
+    changes: [
+      { kind: 'new', for: 'places', de: '„Heute“ fragt dich jetzt einfach, was du machen willst: Event eintragen, Deal anbieten, ein Handy prüfen oder heute anders öffnen.', en: '“Today” now simply asks what you want to do: add an event, offer a deal, check a phone or open at different hours today.' },
+      { kind: 'new', for: 'places', de: 'Ein neues Event sind nur noch drei Fragen, ein Deal ist ein Satz zum Antippen.', en: 'A new event is just three questions, and a deal is a sentence you tap together.' },
+      { kind: 'new', for: 'places', de: 'Die neue Seite „Bar“ zeigt deinem Team groß, wie ein echter Deal heute aussieht. Mit „Echt oder nicht?“ könnt ihr es kurz üben.', en: 'The new “Bar” page shows your team in big what a real deal looks like today. “Real or not?” lets you practise it quickly.' },
+      { kind: 'new', for: 'places', de: 'Ist ein Abend noch frei, schlagen wir vor, was zuletzt gut lief. Ein Tipp, und es steht.', en: 'If an evening is still free, we suggest what you had on last time. One tap and it’s set.' },
+      { kind: 'new', for: 'places', de: 'Höchstens zweimal pro Woche schicken wir dir einen Tipp aufs Handy, zum Beispiel wenn ein Abend noch frei ist. Abschalten kannst du das unter „Mitteilungen“.', en: 'Twice a week at most, we send a tip to your phone, for example when an evening is still free. You can turn that off under “Notifications”.' },
+      { kind: 'new', for: 'places', de: 'Unter „Hilfe“ zeigen wir dir, wo du tippen musst, und du erreichst uns per Nachricht oder Mail.', en: 'Under “Help” we show you where to tap, and you can reach us by message or email.' },
+      { kind: 'new', for: 'places', de: 'Liest du lieber groß? Schalt in Mein Place die größere Schrift ein.', en: 'Prefer it bigger? Turn on larger text in My Place.' },
+      { kind: 'better', for: 'places', de: 'Am Computer hat Mein Place jetzt eine Leiste an der Seite. Deine Deals findest du unter „Programm“.', en: 'On a computer, My Place now has a sidebar. You’ll find your deals under “Programme”.' },
+    ],
+  },
+  {
+    version: '1.137.5',
+    date: '2026-12-29',
+    de: 'Punkt für Punkt',
+    en: 'Point by point',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Auf dieser Seite hat jetzt jede Änderung ihren eigenen Punkt.', en: 'On this page, every change now has a bullet point of its own.' },
+    ],
+  },
+  {
+    version: '1.137.4',
+    date: '2026-12-29',
+    de: 'Warten sieht besser aus',
+    en: 'Waiting looks better',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Solange etwas lädt, siehst du jetzt schon, was gleich kommt. Auch Fotos, die Karte und Buttons zeigen dir, dass sich etwas tut.', en: 'While something loads, you can already see what’s coming. Photos, the map and buttons now show you that something is happening too.' },
+      { kind: 'better', for: 'places', de: 'In Mein Place siehst du beim Laden und Suchen jetzt gleich, wo die Einträge erscheinen.', en: 'In My Place, loading and searching now show you right away where the entries will appear.' },
+    ],
+  },
+  {
+    version: '1.137.3',
+    date: '2026-12-29',
+    de: 'Klare Worte, wenn etwas hakt',
+    en: 'Straight answers when something breaks',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Lädt etwas nicht, sagt mitda dir jetzt, ob es an deiner Verbindung liegt oder an uns.', en: 'If something won’t load, mitda now tells you whether it’s your connection or us.' },
+    ],
+  },
+  {
+    version: '1.137.2',
+    date: '2026-12-29',
+    de: 'Schneller und sparsamer',
+    en: 'Faster and leaner',
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Im Browser lädt mitda deutlich weniger und ist schneller da.', en: 'In the browser, mitda loads a lot less and is there sooner.' },
+      { kind: 'better', for: 'guests', de: 'Mitteilungen in der App löschen wir jetzt nach 90 Tagen.', en: 'We now delete in-app notifications after 90 days.' },
+      { kind: 'fixed', for: 'guests', de: 'Im Dunkelmodus blitzt im Browser nichts mehr hell auf.', en: 'In dark mode, nothing flashes white in the browser any more.' },
+      { kind: 'better', for: 'places', de: 'Schreiben wir euch, kommt die Nachricht jetzt auch per E-Mail, wenn ihr euch mit Apple oder Google anmeldet.', en: 'When we write to you, you now also get it by mail if you sign in with Apple or Google.' },
+      { kind: 'fixed', for: 'places', de: 'Tippst du im Event-Formular auf ein früheres Event, fragt mitda erst nach, bevor dein Text ersetzt wird.', en: 'If you tap an earlier event in the event form, mitda asks before replacing what you typed.' },
+    ],
+  },
+  {
     version: '1.137.1',
     date: '2026-12-29',
     de: 'Aufgeräumt',
@@ -31,13 +108,17 @@ export const RELEASES: readonly Release[] = [
     en: 'If you have plans, you hear when they’re off',
     changes: [
       { kind: 'better', for: 'guests', de: 'Löscht ein Place ein Event, das du mit Konto eingeplant oder gemerkt hast, bekommst du jetzt eine Absage. Genauso, wenn jemand sein Konto löscht und deshalb eure Runde ausfällt.', en: 'If a Place deletes an event you planned or saved with an account, you’re now told that it’s off. The same goes for a round whose host deletes their account.' },
-      { kind: 'better', for: 'guests', de: 'Neuer Treffpunkt, Absage oder „Wo seid ihr?“: Das meldet sich auf dem iPhone jetzt mit Ton. Wer mitda nur im Browser nutzt, bekommt eine Mail, wenn eine Runde oder Einladung ausfällt oder sich ändert.', en: 'A new meeting point, a cancellation or “where are you?” now makes a sound on iPhones. If you only use mitda in the browser, you get a mail when a round or invitation is off or changes.' },
+      { kind: 'better', for: 'guests', de: 'Neuer Treffpunkt, Absage oder „Wo seid ihr?“: Das meldet sich auf dem iPhone jetzt mit Ton.', en: 'A new meeting point, a cancellation or “where are you?” now makes a sound on iPhones.' },
+      { kind: 'better', for: 'guests', de: 'Wer mitda nur im Browser nutzt, bekommt eine Mail, wenn eine Runde oder Einladung ausfällt oder sich ändert.', en: 'If you only use mitda in the browser, you get a mail when a round or invitation is off or changes.' },
       { kind: 'new', for: 'guests', de: 'Ist an einem Tag nichts los, sagt Entdecken dir, wann das Nächste kommt.', en: 'When nothing is on, Discover tells you when the next thing is.' },
       { kind: 'better', for: 'guests', de: 'Nachts stehen Parks und alles, was erst morgens aufmacht, nicht mehr oben.', en: 'At night, parks and places that only open in the morning are no longer at the top.' },
-      { kind: 'fixed', for: 'guests', de: 'Ein gesicherter Deal hält seine 15 Minuten, auch wenn der Place ihn gerade pausiert. Und gibt dein iPhone nur den ungefähren Standort frei, sagt mitda dir das.', en: 'A secured deal keeps its 15 minutes, even if the Place pauses it meanwhile. And if your iPhone only shares an approximate location, mitda tells you so.' },
-      { kind: 'fixed', for: 'guests', de: 'Der ausgewählte Tag bleibt, auch wenn du die App am nächsten Tag wieder öffnest. Ab sechs Tagen im Voraus steht das Datum dabei.', en: 'The day you picked stays, even when you open the app again the next day. From six days ahead, the date is shown too.' },
+      { kind: 'fixed', for: 'guests', de: 'Ein gesicherter Deal hält seine 15 Minuten, auch wenn der Place ihn gerade pausiert.', en: 'A secured deal keeps its 15 minutes, even if the Place pauses it meanwhile.' },
+      { kind: 'fixed', for: 'guests', de: 'Gibt dein iPhone nur den ungefähren Standort frei, sagt mitda dir das.', en: 'If your iPhone only shares an approximate location, mitda tells you so.' },
+      { kind: 'fixed', for: 'guests', de: 'Der ausgewählte Tag bleibt, auch wenn du die App am nächsten Tag wieder öffnest.', en: 'The day you picked stays, even when you open the app again the next day.' },
+      { kind: 'fixed', for: 'guests', de: 'Liegt der Tag, den du auswählst, sechs Tage oder mehr voraus, steht das Datum dabei.', en: 'If the day you pick is six or more days ahead, the date is shown too.' },
       { kind: 'fixed', for: 'guests', de: 'Nach dem Abmelden vergisst das Handy Alter, Zuhause und Pläne. Mit deinem Konto sind die Pläne wieder da.', en: 'After you sign out, the phone forgets your age, home and plans. Your plans are back with your account.' },
-      { kind: 'better', for: 'places', de: 'Klingt ein Deal nach Alkohol, obwohl „Kein Alkohol“ angegeben ist, fragt mitda vor dem Speichern nach. Und im Deal steht jetzt, wie lange er nach dem Einlösen für einen Gast Pause hat.', en: 'If a deal sounds like alcohol but says “No alcohol”, mitda asks before saving. And the deal now says how long it pauses for a guest after redeeming.' },
+      { kind: 'better', for: 'places', de: 'Klingt ein Deal nach Alkohol, obwohl „Kein Alkohol“ angegeben ist, fragt mitda vor dem Speichern nach.', en: 'If a deal sounds like alcohol but says “No alcohol”, mitda asks before saving.' },
+      { kind: 'better', for: 'places', de: 'Im Deal steht jetzt, wie lange er nach dem Einlösen für einen Gast Pause hat.', en: 'The deal now says how long it pauses for a guest after redeeming.' },
     ],
   },
   {
@@ -235,7 +316,10 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-25',
     de: 'Mehr zum Hingehen',
     en: 'More places to go',
-    changes: [{ kind: 'better', for: 'guests', de: 'Wir suchen jetzt auch gezielt nach Parks, Museen, Imbissen und Shisha-Bars. Und mehr Places zeigen ihre Öffnungszeiten.', en: 'We now also look for parks, museums, snack bars and shisha bars. And more places show their opening hours.' }],
+    changes: [
+      { kind: 'better', for: 'guests', de: 'Wir suchen jetzt auch gezielt nach Parks, Museen, Imbissen und Shisha-Bars.', en: 'We now also look for parks, museums, snack bars and shisha bars.' },
+      { kind: 'better', for: 'guests', de: 'Mehr Places zeigen ihre Öffnungszeiten.', en: 'More places show their opening hours.' },
+    ],
   },
   { version: '1.110.3', date: '2026-12-25', quiet: true },
   { version: '1.110.2', date: '2026-12-25', quiet: true },

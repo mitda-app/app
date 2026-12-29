@@ -13,7 +13,7 @@ import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StatusLine } from '@/components/status-line';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { control, space, type } from '@/constants/theme';
+import { control, space, radius } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
@@ -24,15 +24,15 @@ import { savePendingInvite } from '@/utils/guest';
  * (the invite itself is not in yet), then the button.
  */
 export function InviteSkeleton({ title }: { title?: boolean }) {
-  const button = <Skeleton height={control.md} />;
+  const button = <Skeleton height={control.md} corner={radius.full} row={2} />;
   if (!title) return <Animated.View exiting={skeletonOut}>{button}</Animated.View>;
   return (
     <View style={{ gap: space.sm }}>
       <WebHomeMark spaced />
       <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
         <View style={{ gap: space.sm }}>
-          <Skeleton width="80%" height={type.display.lineHeight} />
-          <Skeleton width="60%" height={type.body.lineHeight} />
+          <Skeleton line="display" width="80%" />
+          <Skeleton line="body" width="60%" row={1} />
         </View>
         {button}
       </Animated.View>

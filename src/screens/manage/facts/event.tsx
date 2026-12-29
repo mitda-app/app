@@ -16,9 +16,9 @@ import { EVENT_CATEGORIES, categoryWords } from '@/utils/categories';
 import { formatDate, formatDateTime, formatPrice, formatTime, nightKey } from '@/utils/format';
 import { EVENT_PRESETS } from '@/utils/presets';
 
-import { PlacePicker } from '../admin/quick-event';
 import { usePlaces } from '../content/shared';
 import { InPane, Stub, Thumb } from '../page';
+import { PlacePicker } from '../place-picker';
 import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';

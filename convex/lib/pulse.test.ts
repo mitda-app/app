@@ -3,12 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ACTION_KEYS, USE_STEPS, beatCounts, history, installStats, monthOf, monthsBack, weekOf, type Made } from './pulse.ts';
+import { ACTION_KEYS, NOTHING_MADE, USE_STEPS, beatCounts, history, installStats, monthOf, monthsBack, weekOf } from './pulse.ts';
 import { DAY, HOUR, MIN } from './time.ts';
 
 const at = (iso: string) => Date.parse(iso + 'Z');
 const steps = (cs: { day: string; step: string }[]) => cs.map((c) => `${c.step} ${c.day}`);
-const none = Object.fromEntries([...ACTION_KEYS, 'planners'].map((k) => [k, 0])) as Made;
 
 test('weekOf is the Monday, monthOf the 1st, both UTC', () => {
   assert.equal(weekOf(at('2026-11-30T00:00')), '2026-11-30'); // a Monday
@@ -107,7 +106,7 @@ test('history: zero-filled, oldest first, today live, uses summed over the citie
       { day: '2026-12-01', step: 'voted', count: 12 },
       { day: '2026-10-01', step: 'voted', count: 40 }, // older than 30 days
     ],
-    { ...none, plans: 1, planners: 1 },
+    { ...NOTHING_MADE, plans: 1, planners: 1 },
     now,
   );
   assert.equal(h.days.length, 30);

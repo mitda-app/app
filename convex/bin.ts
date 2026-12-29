@@ -5,7 +5,7 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
-import { gateManager, requireAdmin, requireRole, requireUser } from './lib/access';
+import { gateManager, requireAdmin, requireRole } from './lib/access';
 import { cached } from './lib/cache';
 import { DEBOUNCE_MS } from './lib/changes';
 import { noteShown } from './lib/note';
@@ -98,25 +98,6 @@ export const list = query({
         with: (r.children ?? []).reduce<Record<string, number>>((n, c) => ({ ...n, [c.kind]: (n[c.kind] ?? 0) + 1 }), {}),
       })),
     );
-  },
-});
-
-/** Is this thing in the bin, and under which row? For the page of a binned thing an admin or its team still opens. */
-export const of = query({
-  args: { itemId: v.string() },
-  handler: async (ctx, { itemId }) => {
-    await requireUser(ctx);
-    const row = await ctx.db
-      .query('bin')
-      .withIndex('by_item', (q) => q.eq('itemId', itemId))
-      .unique();
-    if (!row) return null;
-    try {
-      await allowed(ctx, row.kind, row.organizerId);
-    } catch {
-      return null;
-    }
-    return { binId: row._id, purgeAt: row.purgeAt };
   },
 });
 

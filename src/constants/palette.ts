@@ -21,9 +21,10 @@ export const canvas = {
 /** Brand palette: fixed on every platform (does not follow dynamic color). Roles: docs/design/BRAND.md#colour. */
 export const brandPalette = {
   // selected/onSelected: a picked chip, day, check or tab (ink on light, flamingo on dark). Blue (`accent`) is only the action.
+  // sheen: the light that sweeps a loading block (`Skeleton`), never a surface or text.
   // dealText: plum as text, 5:1 on light surfaces; a lighter plum in dark (plum itself is 3:1 on dark surfaces).
-  light: { accent: '#004AFD', onAccent: '#FFFFFF', accentContainer: '#FAC7E1', onAccentContainer: '#2A0A1E', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#A5467C', selected: '#2A0A1E', onSelected: '#FAC7E1' },
-  dark: { accent: '#3A67FF', onAccent: '#FFFFFF', accentContainer: '#3A1430', onAccentContainer: '#FAC7E1', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#E58BBE', selected: '#FAC7E1', onSelected: '#2A0A1E' },
+  light: { accent: '#004AFD', onAccent: '#FFFFFF', accentContainer: '#FAC7E1', onAccentContainer: '#2A0A1E', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#A5467C', selected: '#2A0A1E', onSelected: '#FAC7E1', sheen: '#FAC7E1' },
+  dark: { accent: '#3A67FF', onAccent: '#FFFFFF', accentContainer: '#3A1430', onAccentContainer: '#FAC7E1', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#E58BBE', selected: '#FAC7E1', onSelected: '#2A0A1E', sheen: '#7A3A62' },
 } as const;
 
 /**

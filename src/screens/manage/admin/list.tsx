@@ -17,8 +17,9 @@ import { colors, control, manageLayout, radius, space, unfitOpacity } from '@/co
 import { t } from '@/i18n';
 import { countText } from '@/utils/format';
 
+import { LIST_STEP, MoreRow, SearchField, StaggerRow, useShown } from '../rows';
 import { arrange, grouped, nextSort, type Arranged, type Sort } from './list-model';
-import { LIST_STEP, MoreRow, SearchField, StaggerRow, StateBadge, useBeside, useLine, useShown, useDesk } from './panes';
+import { StateBadge, useBeside, useLine, useDesk } from './panes';
 import { RelCell, remember, type Rel } from './thing';
 
 export type Item = Omit<Arranged, 'sort'> & {

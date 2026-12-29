@@ -37,7 +37,7 @@ import { useInPlan } from '@/utils/plan-tray';
 import { DetailState, OfflineMessage, useOffline } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { slide, Swap, useHydrated } from '@/components/motion';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
@@ -45,6 +45,7 @@ import { ZoomHero } from '@/components/zoom-hero';
 import { TipSpot } from '@/components/tip';
 import { bump, count } from '@/utils/tips';
 import { actionBarInset, colors, control, icons, detailArt, fab, detailHero, detailHeroMax, detailScrim, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space, spring, useBrand } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -436,6 +437,8 @@ function splitBar(bar: ReactNode) {
  * @not Loading on any other screen (`Skeleton` shaped like that screen's content). An entry that is gone (`DetailMissing`).
  */
 export function DetailSkeleton() {
+  // Without a photo there is no scrim: the status bar reads on the grey block itself.
+  const art = useColorScheme() === 'dark' ? 'dark' : 'light';
   const { offline, retry } = useOffline(true);
   if (offline) {
     return (
@@ -445,13 +448,29 @@ export function DetailSkeleton() {
     );
   }
   return (
-    <DetailPage title="" still hero={<View style={{ aspectRatio: detailHero, backgroundColor: colors.fill }} />}>
-      <View style={{ gap: space.md }}>
-        <Skeleton width="30%" height={space.lg} />
-        <Skeleton width="80%" height={space.xxl} />
-        <Skeleton width="55%" height={space.lg} />
+    <DetailPage
+      title=""
+      still
+      art={art}
+      hero={<Skeleton aspect={detailHero} corner={0} />}
+      head={
+        // The title block that continues the picture, in a neutral colour: which category it is comes with the entry.
+        <View style={{ gap: space.sm, margin: -space.lg, marginBottom: 0, padding: space.lg, paddingBottom: space.xl, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.surface }}>
+          <Skeleton line="subhead" width="38%" />
+          <Skeleton line="display" width="86%" row={1} />
+          <Skeleton line="display" width="52%" row={2} />
+          <Skeleton line="headline" width="64%" row={3} />
+        </View>
+      }>
+      {/* The quick actions, then the first group of facts. */}
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ flex: 1 }}>
+            <Skeleton height={control.lg} corner={radius.lg} row={3 + i} />
+          </View>
+        ))}
       </View>
-      <Skeleton height={space.xxxl * 2} />
+      <SkeletonRows />
     </DetailPage>
   );
 }

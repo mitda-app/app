@@ -86,7 +86,7 @@ No saved answer exists yet: the splash stays up until the answer arrives, at mos
 
 ### 5.4 On the server
 
-`flagOn(ctx, key)` / `variantOf(ctx, key)` (convex/flags.ts) read the same row through the same `resolve`, lenient (§4 "Trust"). A server function guarded by a flag throws a `ConvexError('off')` when it is off; the app shows its usual error state. Old builds that know nothing of a flag only meet it here.
+`flagOn(ctx, key)` (convex/flags.ts) reads the same row through the same `resolve`, lenient (§4 "Trust"). A server function guarded by a flag throws a `ConvexError('off')` when it is off; the app shows its usual error state. Old builds that know nothing of a flag only meet it here.
 
 ### 5.5 Web
 
@@ -97,7 +97,7 @@ The web app and the public site use the same query and snapshot (saved in `local
 `/manage/admin/flags` (Schalter), admin only. Mock-up first, as for every new screen.
 
 - **One tile per flag:** name, kind, state in words ("An für 20 % der Android-App in Chemnitz, ab 1.8.0"), next scheduled flip, expiry. Kill switches first, then by last change.
-- **Editing** in a sheet. Before saving: what changes (before → after) and the **reach**, counted from `installs` (platform, version, city and account are already there, [NUMBERS.md](NUMBERS.md)): "trifft etwa 340 Installationen, 12 % der aktiven". Then save.
+- **Editing** in a sheet. Before saving: what changes (before → after) and the **reach**, counted from `installs` (platform, version, city and account are already there, [NUMBERS.md](NUMBERS.md)): "trifft etwa 340 Installationen, 12 % der aktiven", asked once per rule, not live. Then save.
 - **Log:** every change to `auditLog` (`action: 'flag.set'`, `target: 'flag:<key>'`, `detail`: JSON of before and after). The tile shows the last five; "Rückgängig" (`flags.undo`) sets the before again (itself logged). Planning and cancelling a flip log `flag.schedule` / `flag.unschedule`.
 - **Notice:** a change to a kill switch, or into or out of `everyone`, pushes to the other admins (to all of them for a scheduled flip). No second approval (decided): the notice and undo are enough, and a kill switch must be instant.
 - **Without the app:** whoever holds the deploy key runs `npx convex run flags:cliList` (rules and admin ids) and `flags:cliSet` (same validation, log and push, in an admin's name). The emergency way when no admin's phone is at hand.
@@ -159,5 +159,5 @@ Each step ships on its own (MINOR bump: the admin page is something new to use).
 
 ### As built (2026-12-02)
 
-- Backend: registry and `resolve` with tests (`node --test convex/lib/flags.test.ts`), tables `flags` and `flagSchedules`, `flags.mine`, `flagOn` / `variantOf`, admin functions `list`, `set`, `undo`, `schedule`, `unschedule`, `reach`, `results`, `cliSet` / `cliList`, the minute cron, experiment steps on `POST /funnel` (own rate window `x`), the `dealClaims` kill switch.
+- Backend: registry and `resolve` with tests (`node --test convex/lib/flags.test.ts`), tables `flags` and `flagSchedules`, `flags.mine`, `flagOn`, admin functions `list`, `set`, `undo`, `schedule`, `unschedule`, `reach`, `results`, `cliSet` / `cliList`, the minute cron, experiment steps on `POST /funnel` (own rate window `x`), the `dealClaims` kill switch.
 - Admin page (mock-up [flags.html](../design/mockups/flags.html), agreed): `/manage/admin/flags` under Mehr, `AdminFlags` in `src/screens/manage/admin/flags/` (tiles, kill switch with confirm and undo toast; menu, Verlauf and result as sheets in the screen, each mounted on its own and never swapped for another; "Auf diesem Gerät" is a row of chips in the menu sheet; the Verlauf sheet shows the newest three with "Rückgängig", the rest is in the admin log, because a sheet does not scroll on iOS); the editor is the route `/flag-edit` (`edit.tsx`: edit → review → "Später umschalten", a modal page in the app, the dialog on the web); the words of a rule are `model.ts`, its logic without words `rule.ts` (`node --test src/screens/manage/admin/flags/rule.test.ts`). Every step of the editor is the same surface (`Frame`'s `step`): each row of the audience (Konto, Plattform, Städte, Version) opens a list of rows to pick from and "Fertig" goes back, since a menu cannot open over the web dialog; the reach is the line above "Weiter". Differs from the mock-up: the tile's ··· is our sheet of rows (the admin pattern), not a native menu; a kill switch has one too (edit, plan, history); variants show only their letter (the registry has no names); "von <Name>" on a planned flip and "gerade: …" in the device sheet are left out (`list` does not return them); day and time are one picker; the audience is rows that open lists, not inline chips and menus; the admins audience is called "Nur Admins" ("Team" is a venue's team in the admin area) and installs are "Geräte", as on Zahlen.

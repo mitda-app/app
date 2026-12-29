@@ -4,9 +4,10 @@ import Animated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue, with
 
 import { Icon } from '@/components/icon';
 import { fadeIn, fadeOut, slide, Swap } from '@/components/motion';
+import { Sheen } from '@/components/sheen';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, fab, pressedCorner, radius, shadow, space, spring, useBrand, type icons } from '@/constants/theme';
+import { colors, fab, loading, pressedCorner, radius, shadow, space, spring, useBrand, type icons } from '@/constants/theme';
 
 /*
  * Built in React Native, not with @expo/ui's Compose `ExtendedFloatingActionButton` / `HorizontalFloatingToolbar`:
@@ -66,6 +67,7 @@ export function Fab({
         onPressOut={() => pressed.set(false)}
         ripple={fg}
         style={{ minWidth: fab.size, minHeight: fab.size, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: open && icon ? space.sm : 0 }}>
+        {busy ? <Sheen color={brand.onAccent} light={loading.onAccent} delay={loading.busy} /> : null}
         {icon ? <Icon name={icon} size="button" color={fg} /> : null}
         {/* The label fades only when it folds or unfolds, not when the button first shows. */}
         <LayoutAnimationConfig skipEntering>

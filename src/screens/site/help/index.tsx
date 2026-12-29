@@ -9,22 +9,21 @@ import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { brandBody, brandBodyBold, brandSurface, categoryColors, colors, control, onSoft, radius, site, siteShell, space, type CategoryFamily, type icons } from '@/constants/theme';
+import { brandBody, brandBodyBold, brandSurface, categoryColors, colors, control, onSoft, radius, site, siteHelp, siteShell, space, type CategoryFamily, type icons } from '@/constants/theme';
 import { appLang, t } from '@/i18n';
-import { launched } from '@/utils/app-links';
 
 import { Lost } from '../lost';
 import { m } from '../motion';
 import { Band, CONTACT, onInk, P, Pitch, SiteLink, SitePage } from '../shell';
 import { Pill, pillWidth } from '../venue-search';
-import { articleOf, HELP_TOP, HELP_TOPICS, helpPath, inTopic, isTopic, type HelpArticle, type HelpTopic } from './articles';
+import { articleOf, HELP_TOP, HELP_TOPICS, helpPath, inTopic, isTopic } from './articles';
+import { Block, HelpCss, open, Title } from './blocks';
 import { HELP_GROUND } from './ground';
 import { HelpHero } from './hero';
 import { searchHelp } from './search';
+import type { HelpArticle, HelpTopic } from './types';
 
 const web = process.env.EXPO_OS === 'web';
-// Buttons into the app: once it is out, and always in the app itself (as on the start page).
-const open = launched || !web;
 const k = (key: string, v?: object) => t(`site.help.${key}`, v);
 
 const LOOK: Record<HelpTopic, { icon: keyof typeof icons; family: CategoryFamily }> = {
@@ -35,31 +34,12 @@ const LOOK: Record<HelpTopic, { icon: keyof typeof icons; family: CategoryFamily
   account: { icon: 'account', family: 'blue' },
   partners: { icon: 'store', family: 'pink' },
 };
-const SITE_LABEL: Record<NonNullable<HelpArticle['site']>, string> = {
-  '/get': 'get',
-  '/for-places/start': 'placeStart',
+const READ_LABEL: Record<NonNullable<HelpArticle['read']>, string> = {
   '/for-organizers': 'organizers',
   '/legal/partners': 'terms',
   '/legal/privacy': 'privacy',
   '/for-places': 'places',
 };
-
-/** A text of articles.ts: what stands between two `*` is a button or a place to tap, and is bold. */
-function Marked({ text }: { text: string }) {
-  return (
-    <ThemedText style={[brandBody, { flex: 1 }]}>
-      {text.split('*').map((part, i) =>
-        i % 2 ? (
-          <ThemedText key={i} style={brandBodyBold}>
-            {part}
-          </ThemedText>
-        ) : (
-          part
-        ),
-      )}
-    </ThemedText>
-  );
-}
 
 /** Questions as rows, each a link to its article. `topics`: under each question what it belongs to (search, "Oft gefragt"). */
 function Questions({ articles, topics }: { articles: readonly HelpArticle[]; topics?: boolean }) {
@@ -135,7 +115,7 @@ function Help({ home, subject, children }: { home?: boolean; subject?: string; c
           {field}
         </HelpHero>
       ) : (
-        <Band nav tone={web ? 'paper' : 'poster'} ground={web ? HELP_GROUND : undefined} size="tight" style={{ paddingTop: space.lg }}>
+        <Band nav tone={web ? 'paper' : 'poster'} ground={web ? HELP_GROUND : undefined} size="tight" style={{ paddingTop: space.lg, alignItems: 'center' }}>
           {field}
         </Band>
       )}
@@ -231,87 +211,69 @@ function Topic({ topic }: { topic: HelpTopic }) {
   );
 }
 
-/** An article: the answer first, then the steps, then what else can matter. Beside it (under it on a phone) the topic's other questions. */
+/** The one action at the end. Before the app is out the site has nowhere to send a guest: there it offers the one mail. */
+function Action({ article: { topic, to, early, read, ...article } }: { article: HelpArticle }) {
+  const soon = !early && !open;
+  const { title, line, label } = soon ? { title: k('soon.title'), line: k('soon.line'), label: k('soon.label') } : (article[appLang()].cta ?? {});
+  if (!to && !read) return null;
+  return (
+    <View style={{ gap: space.md }}>
+      {to ? (
+        <OnSoft.Provider value>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xxl, rowGap: space.xl, padding: space.xxl, borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: categoryColors[LOOK[topic].family].soft }}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column, gap: space.sm }}>
+              <Title>{title!}</Title>
+              <ThemedText style={brandBody}>{line}</ThemedText>
+            </View>
+            <Button accessibilityRole="link" label={label!} href={(soon ? '/get' : to) as Href} style={{ minHeight: control.lg }} />
+          </View>
+        </OnSoft.Provider>
+      ) : null}
+      {read ? <SiteLink href={read} label={k(`site.${READ_LABEL[read]}`)} chevron /> : null}
+    </View>
+  );
+}
+
+/** An article: the answer first, what it takes, then its blocks (blocks.tsx), one action, and what to read next. */
 function Article({ article }: { article: HelpArticle }) {
-  const { topic, app, site: page } = article;
+  const { topic, next } = article;
+  const { family } = LOOK[topic];
   const text = article[appLang()];
-  const ground = categoryColors[LOOK[topic].family].soft;
-  const others = inTopic(topic).filter((a) => a !== article);
   return (
     <Help subject={text.title}>
       <Stack.Screen options={{ title: text.title }} />
+      <HelpCss />
       <Band>
-        <Crumbs topic={topic} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxxl * 2, rowGap: space.xxxl }}>
-          <View role="article" style={{ flexGrow: 3, flexShrink: 1, flexBasis: site.wide, maxWidth: siteShell.pitch, gap: space.xxl }}>
-            <View style={{ gap: space.lg }}>
-              <Pitch level={1} enter={0} style={siteShell.type.answer}>
-                {text.title}
-              </Pitch>
-              <P lead enter={1}>
-                {text.short}
-              </P>
-            </View>
-            {text.steps ? (
-              <View {...m('in', 2)} role="list" style={{ gap: space.lg }}>
-                {text.steps.map((step, i) => (
-                  <View key={step} role="listitem" style={{ flexDirection: 'row', gap: space.lg }}>
-                    <View style={{ width: control.md, height: control.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: ground }}>
-                      <OnSoft.Provider value>
-                        <ThemedText variant="headline" style={brandBodyBold}>
-                          {i + 1}
-                        </ThemedText>
-                      </OnSoft.Provider>
-                    </View>
-                    {/* The first line stands beside the number's middle, longer ones run on under it. */}
-                    <View style={{ flex: 1, minHeight: control.md, justifyContent: 'center' }}>
-                      <View style={{ flexDirection: 'row' }}>
-                        <Marked text={step} />
-                      </View>
-                    </View>
+        <View role="article" style={{ width: '100%', maxWidth: siteHelp.width, alignSelf: 'center', gap: siteHelp.gap }}>
+          <View style={{ gap: space.lg }}>
+            <Crumbs topic={topic} />
+            <Pitch level={1} enter={0}>
+              {text.title}
+            </Pitch>
+            <P lead enter={1}>
+              {text.short}
+            </P>
+            {text.needs ? (
+              <View {...m('in', 2)} role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.sm }}>
+                {text.needs.map(([icon, need]) => (
+                  <View key={need} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                    <Icon name={icon} size="body" color={colors.secondaryLabel} />
+                    <ThemedText style={brandBodyBold}>{need}</ThemedText>
                   </View>
                 ))}
               </View>
             ) : null}
-            {text.notes ? (
-              <View {...m('in', 3)} style={{ padding: space.xl, gap: space.md, borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: colors.surface }}>
-                <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={brandBodyBold}>
-                  {k('notes')}
-                </ThemedText>
-                <View role="list" style={{ gap: space.md }}>
-                  {text.notes.map((note) => (
-                    <View key={note} role="listitem" style={{ flexDirection: 'row', gap: space.md }}>
-                      <ThemedText aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={brandBody}>
-                        •
-                      </ThemedText>
-                      <Marked text={note} />
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            {(app && open) || page ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.sm }}>
-                {app && open ? <Button accessibilityRole="link" label={k('go')} href={app as Href} style={{ minHeight: control.lg }} /> : null}
-                {page ? <SiteLink href={page} label={k(`site.${SITE_LABEL[page]}`)} chevron /> : null}
-              </View>
-            ) : null}
           </View>
-          <View role="complementary" style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column, gap: space.md }}>
-            <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={brandBodyBold}>
-              {k('more', { topic: k(`topics.${topic}.title`) })}
-            </ThemedText>
-            <View role="list" style={{ gap: space.xs }}>
-              {others.map((a) => (
-                <View key={a.slug} role="listitem">
-                  <Touchable accessibilityRole="link" href={helpPath(a.slug) as Href} style={{ minHeight: control.md, justifyContent: 'center', paddingVertical: space.xs }}>
-                    <ThemedText tone="secondaryLabel" style={brandBody}>
-                      {a[appLang()].title}
-                    </ThemedText>
-                  </Touchable>
-                </View>
-              ))}
+          {text.body.map((block, i) => (
+            <View key={i} {...(i ? m('reveal') : m('in', 3))}>
+              <Block block={block} family={family} />
             </View>
+          ))}
+          <Action article={article} />
+          <View style={{ gap: space.lg }}>
+            <Title>{k('next')}</Title>
+            <Questions articles={next.map((slug) => articleOf(slug)!)} />
+            <SiteLink href={helpPath(topic)} label={k('more', { topic: k(`topics.${topic}.title`) })} chevron />
           </View>
         </View>
       </Band>

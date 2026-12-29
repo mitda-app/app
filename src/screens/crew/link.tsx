@@ -14,7 +14,7 @@ import { ScreenMessage } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { iconSize } from '@/constants/theme';
+import { iconSize, radius } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
@@ -54,7 +54,7 @@ export function CrewLinkSheet() {
           <QrCode value={publicUrl(path)} label={t('social.crew.linkQr')} size={QR} />
         ) : (
           <Animated.View exiting={skeletonOut}>
-            <Skeleton width={QR} height={QR} />
+            <Skeleton width={QR} height={QR} corner={radius.lg} />
           </Animated.View>
         )}
       </View>

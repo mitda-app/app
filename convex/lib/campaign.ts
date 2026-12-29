@@ -51,6 +51,11 @@ export type CampaignInput = Look & {
   delivery: 'brand' | 'us';
 };
 
+/** The most venues one campaign takes: every list of its deals reads this many (convex/campaigns.ts). */
+export const PLACES_MAX = 200;
+/** The most rounds one venue can have: its deal's cap and the brand's report count them on read. */
+export const SHARE_MAX = 1000;
+
 const count = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 10_000;
 
 /** Checked campaign fields. Optional keys are always present (undefined = unset), so a patch clears them. */
@@ -66,7 +71,7 @@ export function checkCampaign(c: CampaignInput) {
   const perkAlcoholFree = c.perkAlcoholFree?.trim() ? text(c.perkAlcoholFree, 2, 120, 'bad alcohol-free') : undefined;
   if (perkAlcoholFree && c.ageMin === undefined) throw new ConvexError('bad alcohol-free');
   if (c.ageMin !== undefined && badAlcoholWords([c.title, c.line, c.perk].join(' | '))) throw new ConvexError('bad alcohol words');
-  if (!count(c.rounds) || !count(c.perPlace) || c.perPlace > c.rounds) throw new ConvexError('bad limit');
+  if (!count(c.rounds) || !count(c.perPlace) || c.perPlace > Math.min(c.rounds, SHARE_MAX)) throw new ConvexError('bad limit');
   return {
     brand: text(c.brand, 2, 60, 'bad brand'),
     line: c.line?.trim() ? text(c.line, 2, 60, 'bad line') : undefined,
@@ -93,17 +98,17 @@ export function checkCampaign(c: CampaignInput) {
 type Campaign = Omit<CampaignInput, 'line'> & { line?: string; logoUrl?: string };
 
 /** How many venues the rounds are enough for: joining stops there, so the total is never given out twice. */
-export const placesMax = (c: { rounds: number; perPlace: number }) => Math.floor(c.rounds / c.perPlace);
+export const placesMax = (c: { rounds: number; perPlace: number }) => Math.min(PLACES_MAX, Math.floor(c.rounds / c.perPlace));
 
 /** A venue with this few rounds left is told, and so are we: time to bring more or to let it end. */
 export const LOW = 5;
 
-/** No room for one more venue: the shares promised so far (`caps`, one per venue) leave less than a share. */
-export const full = (c: { rounds: number; perPlace: number }, caps: number[]) => c.rounds - caps.reduce((a, b) => a + b, 0) < c.perPlace;
+/** No room for one more venue: the shares promised so far (`caps`, one per venue) leave less than a share, or no more venues fit. */
+export const full = (c: { rounds: number; perPlace: number }, caps: number[]) => caps.length >= PLACES_MAX || c.rounds - caps.reduce((a, b) => a + b, 0) < c.perPlace;
 
 /** A venue's new share is fine: above what it gave out already, and with the `others` inside the campaign's rounds. */
 export const shareOk = (c: { rounds: number }, others: number[], given: number, count: number) =>
-  Number.isSafeInteger(count) && count > given && full({ rounds: c.rounds, perPlace: count }, others) === false;
+  Number.isSafeInteger(count) && count > given && count <= SHARE_MAX && full({ rounds: c.rounds, perPlace: count }, others) === false;
 
 /** The brand's look as a deal carries it. */
 export const lookOf = (c: Pick<Campaign, 'brand' | 'color' | 'onColor' | 'accent' | 'logoUrl' | 'line'>) => ({

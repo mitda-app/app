@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { View, type TextStyle } from 'react-native';
 
 import { OPERATOR, type Block } from '@convex/lib/legalTexts';
+import { Bullet } from '@/components/bullet';
 import { Page, PageTitle } from '@/components/page';
 import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
@@ -75,12 +76,9 @@ export function LegalPage({ title, blocks, line, before, after }: { title: strin
             {intro ? <Paragraph text={intro} /> : null}
             <View role="list" style={{ gap: space.sm }}>
               {items.map((item, k) => (
-                <View key={k} role="listitem" style={{ flexDirection: 'row', gap: space.sm }}>
-                  <ThemedText aria-hidden accessibilityElementsHidden importantForAccessibility="no">
-                    •
-                  </ThemedText>
-                  <Paragraph text={item} style={{ flex: 1 }} />
-                </View>
+                <Bullet key={k}>
+                  <Paragraph text={item} />
+                </Bullet>
               ))}
             </View>
           </View>

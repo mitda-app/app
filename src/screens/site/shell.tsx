@@ -480,7 +480,7 @@ export function Steps({ steps }: { steps: readonly { title: string; body: string
   );
 }
 
-const FAQ_CSS = `
+export const FAQ_CSS = `
 div[data-m=faq-body]{display:grid;grid-template-rows:0fr;transition:grid-template-rows ${siteShell.faq.ms}ms ${siteMotion.out}}
 div[data-m=faq-body][data-open=true]{grid-template-rows:1fr}
 div[data-m=faq-body]>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s ${siteShell.faq.ms}ms}
@@ -493,14 +493,14 @@ div[data-m=faq-body][data-open=true]>div{visibility:visible;transition:none}
 /**
  * One row that opens in place: `q` is the row, `note` a quiet word beside it, a + turns into ×, and what it holds slides
  * open under it. On the web the height is CSS (grid rows 0fr → 1fr), so nothing below jumps; what is closed is hidden
- * from screen readers and the keyboard. Native: it simply appears. `id`: once on the page.
+ * from screen readers and the keyboard. Native: it simply appears. `id`: once on the page. The list around the rows
+ * brings their stylesheet, once (`FAQ_CSS`).
  */
 export function Unfold({ id, q, note, children }: { id: string; q: string; note?: string; children: ReactNode }) {
   const on = useOn();
   const [shown, setShown] = useState(false);
   return (
     <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: on.line }}>
-      <Css css={FAQ_CSS} />
       <Touchable
         accessibilityRole="button"
         accessibilityState={{ expanded: shown }}
@@ -535,6 +535,7 @@ export function Faq({ rows }: { rows: readonly { q: string; a: string; d: string
   const on = useOn();
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: on.line, maxWidth: siteShell.pitch }}>
+      <Css css={FAQ_CSS} />
       {rows.map((r, i) => (
         <View key={r.q} {...m('reveal', i % 3)}>
           <Unfold id={`faq-${i}`} q={r.q}>

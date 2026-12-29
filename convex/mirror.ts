@@ -13,7 +13,6 @@ const table = v.union(v.literal('places'), v.literal('events'), v.literal('links
 type Table = 'places' | 'events' | 'links';
 type Item = { table: Table; id: string };
 type Todo = Item & { link: string | null; stock: string | null };
-const PAGE = 100;
 
 const todoOf = (d: Doc<'places'> | Doc<'events'> | Doc<'links'>) => ({
   link: d.imageUrl && !d.imageCopyId ? d.imageUrl : null,
@@ -98,30 +97,4 @@ async function mirror(ctx: ActionCtx, items: Item[]) {
 export const run = internalAction({
   args: { items: v.array(v.object({ table, id: v.string() })) },
   handler: (ctx, { items }) => mirror(ctx, items),
-});
-
-export const page = internalQuery({
-  args: { table, cursor: v.union(v.string(), v.null()) },
-  handler: async (ctx, { table: t, cursor }) => {
-    const res = await ctx.db.query(t).paginate({ numItems: PAGE, cursor });
-    const items = res.page.filter((d) => {
-      const todo = todoOf(d);
-      return todo.link || todo.stock;
-    });
-    return { items: items.map((d) => ({ table: t, id: d._id as string })), cursor: res.continueCursor, done: res.isDone };
-  },
-});
-
-/**
- * One-off migration: copies the pictures of every existing place, then every event, one page per run (each run schedules
- * the next). Safe to rerun; already copied entries are skipped. `npx convex run mirror:backfill`.
- */
-export const backfill = internalAction({
-  args: { table: v.optional(table), cursor: v.optional(v.union(v.string(), v.null())) },
-  handler: async (ctx, { table: t = 'places', cursor = null }) => {
-    const res = await ctx.runQuery(internal.mirror.page, { table: t, cursor });
-    await mirror(ctx, res.items);
-    if (!res.done) await ctx.scheduler.runAfter(0, internal.mirror.backfill, { table: t, cursor: res.cursor });
-    else if (t === 'places') await ctx.scheduler.runAfter(0, internal.mirror.backfill, { table: 'events', cursor: null });
-  },
 });

@@ -169,7 +169,8 @@ export const de = {
   },
   // The start page between hero and questions on the web (src/screens/site/story/hello.web.tsx).
   hello: {
-    lines: { idea: 'Freitagabend.\nKeiner weiß, [[was geht.]]', shrug: 'Einer fragt.\nAlle sagen [[„egal“.]]', sofa: 'Und dann wird’s\ndoch [[das Sofa.]]', out: 'Oder ihr seid\neinfach [[mitda.]]' },
+    // The board game (story/six.web.tsx): each line marks one word; in the last one it is the wordmark. Lena, Max and Jule are the ones who vote below.
+    lines: { want: 'Freitagabend.\nDu willst [[raus.]]', where: 'Lena auch.\nNur: [[wohin?]]', sofa: 'Dann halt\naufs [[Sofa.]]', knows: 'mitda weiß,\n[[wohin.]]', out: 'Raus geht’s.\nMit [[mitda]].' },
     // The vote that plays by itself: three ideas, four people (lena, max, you, jule), one result.
     vote: {
       title: 'Vier Leute, ein Plan,\nkeine Diskussion.',
@@ -278,10 +279,13 @@ export const de = {
       partners: { title: 'Für Places', hint: 'Eintrag, Deals, Events und Team' },
     },
     found: { one: 'Eine Antwort.', other: '%{count} Antworten.', none: 'Dazu steht hier noch nichts.', noneBody: 'Versuch es mit einem anderen Wort. Oder schreib uns, dann bekommst du die Antwort direkt.' },
-    notes: 'Gut zu wissen',
+    steps: 'So geht’s.',
+    notes: 'Gut zu wissen.',
+    next: 'Passt dazu.',
+    // Before the app is out: in place of the action that would lead into it.
+    soon: { title: 'mitda startet bald.', line: 'Lass deine Adresse da. Du bekommst genau eine Mail, wenn es so weit ist.', label: 'Sag mir Bescheid' },
     more: 'Mehr zu „%{topic}“',
-    go: 'Gleich dahin',
-    site: { get: 'mitda holen', placeStart: 'Place eintragen', organizers: 'Für Veranstalter', terms: 'Partnerbedingungen lesen', privacy: 'Datenschutz lesen', places: 'So sieht der Link aus' },
+    site: { organizers: 'Für Veranstalter', terms: 'Partnerbedingungen lesen', privacy: 'Datenschutz lesen', places: 'So sieht der Link aus' },
     contact: { title: 'Nichts dabei?', body: 'Eine Mail reicht. Es antwortet ein Mensch, meist innerhalb von zwei Werktagen.', subject: 'Hilfe: %{title}' },
   },
   // The changelog's frame (src/screens/site/changelog). The versions themselves are in changelog/releases.ts, in both languages.
@@ -472,7 +476,6 @@ export const de = {
       error: 'Das hat nicht geklappt. Versuchen Sie es gleich noch mal, oder schreiben Sie uns.',
       moreError: 'Das hat nicht geklappt. Ihre Anfrage ist trotzdem bei uns.',
       errors: {
-        email: 'Die E-Mail-Adresse sieht nicht richtig aus.',
         claimed: 'Dieser Place wird inzwischen schon gepflegt. Schreiben Sie uns, wir klären das.',
       },
     },
@@ -725,7 +728,7 @@ export const en: typeof de = {
     home: 'To the start page',
   },
   hello: {
-    lines: { idea: 'Friday night.\nNobody knows [[what’s on.]]', shrug: 'One asks.\nEveryone says [[“whatever”.]]', sofa: 'And so it’s\n[[the sofa]] again.', out: 'Or you’re\nsimply [[mitda.]]' },
+    lines: { want: 'Friday night.\nYou want [[out.]]', where: 'So does Lena.\nBut [[where?]]', sofa: 'Back to\nthe [[sofa.]]', knows: 'mitda knows\n[[where.]]', out: 'Off you go.\nWith [[mitda]].' },
     vote: {
       title: 'Four people, one plan,\nno debate.',
       body: 'You send one link with your ideas. Everyone taps once, no app and no account. Then it’s settled.',
@@ -829,10 +832,12 @@ export const en: typeof de = {
       partners: { title: 'For Places', hint: 'Listing, deals, events and team' },
     },
     found: { one: 'One answer.', other: '%{count} answers.', none: 'Nothing here on that yet.', noneBody: 'Try another word. Or write to us and you get the answer directly.' },
-    notes: 'Good to know',
+    steps: 'How it works.',
+    notes: 'Good to know.',
+    next: 'Read on.',
+    soon: { title: 'mitda is starting soon.', line: 'Leave your address. You get exactly one email when it’s ready.', label: 'Let me know' },
     more: 'More on “%{topic}”',
-    go: 'Take me there',
-    site: { get: 'Get mitda', placeStart: 'Add your Place', organizers: 'For organizers', terms: 'Read the partner terms', privacy: 'Read the privacy policy', places: 'See what the link looks like' },
+    site: { organizers: 'For organizers', terms: 'Read the partner terms', privacy: 'Read the privacy policy', places: 'See what the link looks like' },
     contact: { title: 'Not what you need?', body: 'An email is enough. A person answers, usually within two working days.', subject: 'Help: %{title}' },
   },
   changelog: {
@@ -1013,7 +1018,6 @@ export const en: typeof de = {
       error: 'That didn’t work. Please try again in a moment, or write to us.',
       moreError: 'That didn’t work. Your request has reached us all the same.',
       errors: {
-        email: 'Please enter a valid email address.',
         claimed: 'Someone looks after this Place by now. Write to us and we sort it out.',
       },
     },

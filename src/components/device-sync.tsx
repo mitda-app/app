@@ -6,6 +6,7 @@ import { useCity } from '@/hooks/use-city';
 import { useMe } from '@/hooks/use-me';
 import { appLang } from '@/i18n';
 import { accountLanguage } from '@/utils/account-language';
+import { noteAdmin } from '@/utils/manage-error';
 import { languagePicked, languageTold } from '@/utils/prefs';
 import { attestDevice } from '@/utils/attest';
 import { deviceId } from '@/utils/device';
@@ -21,6 +22,12 @@ export function DeviceSync() {
   const me = useMe();
   const userId = me?._id;
   const convex = useConvex();
+  // An admin reads errors in full on this device, also while the server is away. No account to be seen may
+  // be just that, so only a known one changes it; signing out clears it (`forgetIdentity`).
+  const admin = me ? !!me.isAdmin : undefined;
+  useEffect(() => {
+    if (admin !== undefined) noteAdmin(admin);
+  }, [admin]);
   const register = useMutation(api.devices.register);
   useEffect(() => {
     if (!userId) return;

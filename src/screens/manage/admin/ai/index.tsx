@@ -20,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, manageLayout, radius, space, type } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
@@ -27,10 +28,10 @@ import { formatDayMonth } from '@/utils/format';
 import { formatEuro, parseEuro } from '@/utils/money';
 
 import { AddRow, Block, NotFound } from '../../page';
-import { useRowAction } from '../actions';
+import { MoreRow, useShown } from '../../rows';
 import { Meter } from '../outreach-kit';
 import { ItemList, type Item } from '../list';
-import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, PaneHead, useSelection, useShown, type Line, type PaneProps } from '../panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, useSelection, type Line, type PaneProps } from '../panes';
 import { a, CorrectionRow, dollars, Dots, RuleRow, RuleSheet, taskName, useAnswerColors, type Rule, type Scope } from './kit';
 import { GROUPS, isKnown, quoted, TASK_ICON, weakest, type Group, type Known } from './model';
 

@@ -14,11 +14,11 @@ import { SwipeAction } from '@/components/swipe-action';
 import { Thumb } from '@/components/thumb';
 import { colors, space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { formatDay, formatDayMonth, formatTime } from '@/utils/format';
 
 import { dayName } from '../thread/model';
-import { useRowAction } from './actions';
 import { itemPage } from './inbox/pages';
 import { ItemList, type Item } from './list';
 import { AdminScreen, ListSkeleton, PaneHead, useSelection, useDesk, type PaneProps } from './panes';

@@ -6,6 +6,7 @@ import { Block } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { ProviderButtons } from '@/components/sign-in';
+import { SkeletonRows } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 
@@ -32,7 +33,7 @@ export function SignInWays() {
   const missing = ways ? offered.filter((p) => !ways.some((w) => w.method === p)) : [];
   return (
     <>
-      {/* Fast data: no skeleton, the rows are simply there a moment later. An account from before this was kept has no rows yet: the line says when they come. */}
+      {/* An account from before this was kept has no rows yet: the line says when they come. */}
       {ways ? (
         <Appear>
           {ways.length ? (
@@ -47,7 +48,9 @@ export function SignInWays() {
             <ThemedText tone="secondaryLabel">{t('signIns.unknown')}</ThemedText>
           )}
         </Appear>
-      ) : null}
+      ) : (
+        <SkeletonRows rows={1} title="editorial" />
+      )}
       {missing.length ? (
         <Appear>
           <Block title={t('signIns.add')}>

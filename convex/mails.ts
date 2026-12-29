@@ -77,6 +77,12 @@ export async function markLost(ctx: MutationCtx, now: number) {
   for (const row of rows) await move(ctx, row, 'failed', { reason: 'interrupted' });
 }
 
+/** A message is deleted: what we noted about the mails that carried it goes too. */
+export async function removeMailsOf(ctx: MutationCtx, messageId: Id<'messages'>) {
+  const rows = await ctx.db.query('mails').withIndex('by_message', (q) => q.eq('messageId', messageId)).take(200); // one per member of the team
+  await Promise.all(rows.map((r) => unbox(ctx, r._id).then(() => ctx.db.delete(r._id))));
+}
+
 /** An account is deleted: what we noted about mails to its addresses goes too. */
 export async function removeMailsTo(ctx: MutationCtx, emails: readonly string[]) {
   for (const to of new Set(emails.map(normalEmail))) {

@@ -4,6 +4,12 @@ Crashes and errors from the app and the website go to our own **GlitchTip**, whi
 
 **Off without a DSN.** `EXPO_PUBLIC_SENTRY_DSN` unset (local dev, tests) means nothing is sent.
 
+## What people see (2026-12-29)
+
+- **No live connection for 8 s** (`useOffline`, `OfflineMessage`): the app asks our own address over HTTP (`src/utils/server-reach.ts`). Any answer, a 502 of the proxy included, means the network is fine: "Da hakt’s bei uns". No answer: "Verbindung weg". Limit: a server that is off entirely answers nothing and reads as "Verbindung weg".
+- **A query threw** (`RouteError`, `RootError`, `ManageError`): always "Da hakt’s bei uns" or the page's own words, never the connection. A query without a connection waits, it does not throw.
+- **Admins read the error itself:** in full in a box under those screens (`adminError`), in one line where an action failed (`errorText`, `useRun`). `DeviceSync` notes on the device that the account is an admin, so it also works while the server is down; "Als Gast ansehen" hides it. How much of a backend error arrives is the backend's setting: with redaction on it is "Server Error" and the request id to look up in the log.
+
 ## Setting it up
 
 1. Run GlitchTip on our server (`https://reporting.services.mitda.app`, project 1) (Coolify has a template). Set `GLITCHTIP_MAX_EVENT_LIFE_DAYS=90`: the privacy text (§ 2) promises reports are deleted after 90 days.

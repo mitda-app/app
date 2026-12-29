@@ -191,6 +191,16 @@ Mock-ups: `docs/design/mockups/plaene-polish.html` (round 1, the whole tab, phon
 
 **DM Sans is the text font on Android and the web,** in iOS's sizes and weights; iOS keeps San Francisco. It wins over "system fonts" in decision 1 of 2026-11-25. [FOUNDATIONS.md](FOUNDATIONS.md#typography)
 
+## Owner decisions (2026-12-29, Mein Place)
+
+Mock-up: [mockups/mein-place-rework-3.html](mockups/mein-place-rework-3.html), built in 1.138.0 ([../tech/MANAGE.md](../tech/MANAGE.md) "Guided"). Where these differ from the blocks above, these win.
+
+1. **Mein Place is made for people who rarely open an app like this,** many of them older. Tasks in plain verbs, one question at a time, help in the same place everywhere.
+2. **A new event or deal is a short flow that ends on its own page** (it worked, and what makes it worth more). Takes back decision 10 of 2026-12-15 for these two; the long forms still end with a toast.
+3. **Five tabs:** Heute, Bar, Programm, Place, Hilfe. A sidebar at the desk.
+4. **Numbers as a picture that fits every kind of Place,** never one that only fits bars.
+5. **Help is chat, mail and the help centre.** No phone calls for now.
+
 ## Personality
 
 **Bold, but friendly.** Audience: 18–30 (Gen Z), mostly students. Think "a friend who knows every bar in town", not "a city portal". Full brand: [BRAND.md](BRAND.md).

@@ -5,10 +5,10 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { Section } from '@/components/form';
 import { space } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 
 import { Actions } from '../page';
-import { useRowAction } from './actions';
 
 /** Under "Mehr", Einrichtung: fills in opening hours from OpenStreetMap for places that have none (convex/hours.ts). */
 export function OsmHours() {

@@ -10,7 +10,6 @@ import { internalAction, internalMutation, internalQuery, mutation, query, type 
 import { optionalUser, requireUser } from './lib/access';
 import { cached } from './lib/cache';
 import { pushTo } from './lib/notify';
-import { MAX_VOTE_ROWS } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { pushSend } from './lib/send';
 import { ageOf, blocked, firstName, homeFrom, isAdult, mayAsk, tooYoung } from './lib/social';
@@ -20,6 +19,7 @@ import { partRounds } from './rounds';
 import { visitedBy } from './visits';
 
 const PLANS = 30; // newest plans looked at, per direction
+const SHARED_VOTES = 100; // vote rows read per plan (a row per option): 60 plans stay well inside one query's read limit
 const CREW_MAX = 50;
 // shortcut: crew nights use the launch city's timezone (people have no city); use the user's city once they have one
 const TZ = CITY_TZ;
@@ -49,7 +49,7 @@ function votesOf(ctx: QueryCtx, planId: Id<'plans'>) {
   return ctx.db
     .query('votes')
     .withIndex('by_plan_guest', (q) => q.eq('planId', planId))
-    .take(MAX_VOTE_ROWS);
+    .take(SHARED_VOTES);
 }
 
 /** People this user and they both said "Gerne wieder" to, after a round together. */
@@ -268,13 +268,22 @@ export const planned = query({
     const [shared, crew] = await Promise.all([sharedPlans(ctx, me), crewOf(ctx, me, now)]);
     const known = new Set<string>(crew.map((u) => u._id));
     const out: { userId: Id<'users'>; name: string; title: string | null; asked: boolean }[] = [];
-    for (const [userId, plan] of shared) {
-      if (known.has(userId)) continue;
-      const [mate, mine, theirs] = await Promise.all([ctx.db.get(userId), askOf(ctx, me._id, userId), askOf(ctx, userId, me._id)]);
-      // Their ask to me shows as a request (`asks`), or I said no to it.
-      if (!mate || !mayAsk(me, mate, now) || mine?.state === 'hidden' || (theirs && theirs.state !== 'hidden')) continue;
-      out.push({ userId, name: firstName(mate.name), title: await planTitle(ctx, plan), asked: !!mine });
-      if (out.filter((p) => !p.asked).length >= PLANNED_MAX) break;
+    const people = [...shared].filter(([userId]) => !known.has(userId));
+    let open = 0; // the ones I have not asked yet
+    for (let at = 0; at < people.length && open < PLANNED_MAX; at += PLANNED_MAX) {
+      const rows = await Promise.all(
+        people.slice(at, at + PLANNED_MAX).map(async ([userId, plan]) => {
+          const [mate, mine, theirs] = await Promise.all([ctx.db.get(userId), askOf(ctx, me._id, userId), askOf(ctx, userId, me._id)]);
+          // Their ask to me shows as a request (`asks`), or I said no to it.
+          if (!mate || !mayAsk(me, mate, now) || mine?.state === 'hidden' || (theirs && theirs.state !== 'hidden')) return null;
+          return { userId, name: firstName(mate.name), title: await planTitle(ctx, plan), asked: !!mine };
+        }),
+      );
+      for (const row of rows) {
+        if (!row || open >= PLANNED_MAX) continue;
+        out.push(row);
+        if (!row.asked) open++;
+      }
     }
     return out;
   },

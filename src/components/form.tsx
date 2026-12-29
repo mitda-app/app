@@ -7,7 +7,7 @@ import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Stack, usePreventRemove, type Href } from 'expo-router';
 import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
-import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HOUR } from '@convex/lib/time';
@@ -24,6 +24,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
 import { categoryColors, colors, control, iconSize, lightColors, manageLayout, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type CategoryFamily, type icons, type Light, unfitOpacity, useBrand, WideBreakpoint } from '@/constants/theme';
+import { useAnimatedKeyboardHeight } from '@/hooks/use-animated-keyboard-height';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDayMonth } from '@/utils/format';
@@ -874,9 +875,9 @@ export function FormScreen({
   const wide = useWindowDimensions().width >= WideBreakpoint && !!aside;
   // Android draws edge to edge, so the window no longer shrinks for the keyboard: the bar rises with it, and the form
   // above (a flex child) shrinks, which scrolls the focused field into view. iOS insets the scroll view itself.
-  const keyboard = useAnimatedKeyboard();
+  const keyboard = useAnimatedKeyboardHeight();
   const bottom = Math.max(insets.bottom, space.md);
-  const lift = useAnimatedStyle(() => (os === 'android' ? { paddingBottom: Math.max(0, keyboard.height.value - bottom) } : {}));
+  const lift = useAnimatedStyle(() => (os === 'android' ? { paddingBottom: Math.max(0, keyboard.value - bottom) } : {}));
   const [folded, setFolded] = useState(false);
   const fold = (
     <Button
@@ -956,7 +957,7 @@ export function FormScreen({
  */
 export function reviewBadge(review: 'pending' | 'rejected' | null | undefined, status: string, live = false, publishAt?: number | null): BadgeSpec | undefined {
   if (!review && status === 'draft' && publishAt) return { label: t('manage.shell.scheduled', { date: formatDayMonth(publishAt) }), tone: 'default' };
-  if (review) return { label: t(`manage.shell.${review}`), tone: review === 'pending' ? 'wait' : 'alert' };
-  if (status === 'draft' || status === 'paused' || status === 'cancelled' || status === 'hidden') return { label: t(`manage.shell.${status}`), tone: 'muted' };
-  return live ? { label: t('manage.shell.placeTab.live'), tone: 'live' } : undefined;
+  if (review) return { label: t(`manage.shell.state.${review}`), tone: review === 'pending' ? 'wait' : 'alert' };
+  if (status === 'draft' || status === 'paused' || status === 'cancelled' || status === 'hidden') return { label: t(`manage.shell.state.${status}`), tone: 'muted' };
+  return live ? { label: t('manage.shell.state.live'), tone: 'live' } : undefined;
 }

@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { connect, launchChrome } from '../scripts/lib/chrome.mjs';
+import { connect, launchChrome, takeLock } from '../scripts/lib/chrome.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [name, ...rest] = process.argv.slice(2);
@@ -19,6 +19,7 @@ const opt = { fps: '60', sub: '20', ...Object.fromEntries(rest.map((a) => a.repl
 const fps = Number(opt.fps);
 const out = join(here, 'out');
 mkdirSync(out, { recursive: true });
+const release = await takeLock();
 const tmp = mkdtempSync(join(tmpdir(), 'mitda-film-'));
 const { proc, port } = await launchChrome(join(tmp, 'chrome'), ['--allow-file-access-from-files']);
 try {
@@ -66,4 +67,5 @@ try {
   try {
     rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
   } catch {} // Chrome may still hold its profile for a moment
+  release();
 }

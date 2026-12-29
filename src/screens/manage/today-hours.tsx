@@ -54,7 +54,7 @@ export function TonightHours({ org, places, events, deals }: { org: string; plac
   );
 }
 
-function TonightSheet({ org, place, events, deals, onClose }: { org: string; place: Place; events: Home['events']; deals: Home['deals']; onClose: () => void }) {
+export function TonightSheet({ org, place, events, deals, onClose }: { org: string; place: Place; events: Home['events']; deals: Home['deals']; onClose: () => void }) {
   const toast = useToast();
   const setToday = useMutation(api.manage.setToday);
   const { busy, error, run } = useRun();

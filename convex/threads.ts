@@ -2,11 +2,12 @@
 // push + mail fan-out of every new message. Writing goes through lib/thread.ts `post`; mail replies come in via inbound.ts.
 import { ConvexError, v } from 'convex/values';
 
-import { components, internal } from './_generated/api';
+import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, mutation, query } from './_generated/server';
 import { audit, gateManager, membershipOf, requireAdmin, requireUser } from './lib/access';
+import { mailOf } from './lib/address';
 import { env } from './lib/env';
 import { CONTACT, conversationMail } from './lib/mail';
 import { adminIds, langOf, notifyOrganizer, notifyUser, type Lang } from './lib/notify';
@@ -19,11 +20,12 @@ import { cached } from './lib/cache';
 import { freshUpload, imageFor } from './lib/images';
 import { claimKey, clearClaim } from './lib/inbox';
 import { isEmail, normalEmail } from './lib/loginCode';
-import { worst } from './mails';
+import { removeMailsOf, worst } from './mails';
 import { blocksOf, formatted, textOf } from './lib/marks';
 
 const PAGE = 50; // messages per read, newest; `before` pages further back
 const SENDS_PER_HOUR = 30; // per venue (or request): one account must not flood the inbox
+const BATCH = 100; // messages deleted in one transaction, each with its files and mails
 const KINDS = ['event', 'deal', 'series', 'place', 'request'];
 const CHOICE_MAX = 40; // characters
 const SUBJECT_MAX = 200;
@@ -143,6 +145,47 @@ const byRequest = (ctx: QueryCtx, requestId: Id<'requests'>) =>
     .query('threads')
     .withIndex('by_request', (q) => q.eq('requestId', requestId))
     .first();
+
+/**
+ * A conversation goes for good: its messages with their files, what we noted about the mails that carried them, the
+ * mails that came in for it, who has it open. A batch at a time; true while something is left. Only for one that is a
+ * person's alone (`requestThread`): never call it on a venue's or a mail contact's.
+ */
+export async function removeThread(ctx: MutationCtx, threadId: Id<'threads'>) {
+  const [messages, inbound] = await Promise.all([
+    ctx.db.query('messages').withIndex('by_thread', (q) => q.eq('threadId', threadId)).take(BATCH),
+    ctx.db.query('inboundMail').withIndex('by_thread', (q) => q.eq('threadId', threadId)).take(BATCH),
+  ]);
+  for (const m of messages) {
+    await Promise.all((m.attachments ?? []).map((a) => ctx.storage.delete(a.storageId)));
+    await removeMailsOf(ctx, m._id);
+    await ctx.db.delete(m._id);
+  }
+  for (const m of inbound) {
+    await clearClaim(ctx, claimKey('mail', m._id));
+    await ctx.db.delete(m._id);
+  }
+  if (messages.length === BATCH || inbound.length === BATCH) return true;
+  await clearClaim(ctx, claimKey('message', threadId));
+  if (await ctx.db.get(threadId)) await ctx.db.delete(threadId);
+  return false;
+}
+
+/** The conversation about a request while it is only that: not a venue's by now, nor one an address (Akquise's) is kept for. */
+export async function requestThread(ctx: QueryCtx, requestId: Id<'requests'>) {
+  const thread = await byRequest(ctx, requestId);
+  return thread && !thread.organizerId && !thread.email ? thread._id : null;
+}
+
+/** `removeThread` for a request that goes (requests.ts), batch after batch. */
+export const sweepThread = internalMutation({
+  args: { threadId: v.id('threads') },
+  returns: v.null(),
+  handler: async (ctx, { threadId }) => {
+    if (await removeThread(ctx, threadId)) await ctx.scheduler.runAfter(0, internal.threads.sweepThread, { threadId });
+    return null;
+  },
+});
 
 // --- Venue side ---
 
@@ -271,9 +314,10 @@ async function resolve(ctx: QueryCtx, t: Target): Promise<{ thread: Doc<'threads
   return { thread: await byRequest(ctx, id), of: { requestId: id } };
 }
 
-const primaryEmail = (ctx: QueryCtx, userId: Id<'users'>) => ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId });
+/** In lower case, as `threads.email` is, so one mailbox gets one mail. */
+const addressFor = async (ctx: QueryCtx, userId: Id<'users'>) => (await mailOf(ctx, userId))?.toLowerCase() ?? null;
 
-/** Who a message to this venue (or requester) reaches by mail: owners and managers with a sign-in address, or the request's address. */
+/** Who a message to this venue (or requester) reaches by mail: owners and managers at the address their sign-in proved (lib/address.ts), or the request's address. */
 async function recipients(ctx: QueryCtx, of: Of) {
   if ('organizerId' in of) {
     const members = await ctx.db
@@ -283,13 +327,13 @@ async function recipients(ctx: QueryCtx, of: Of) {
     return Promise.all(
       members
         .filter((m) => m.role !== 'staff')
-        .map(async (m) => ({ userId: m.userId as Id<'users'> | undefined, role: m.role as string, name: (await ctx.db.get(m.userId))?.name, email: await primaryEmail(ctx, m.userId) })),
+        .map(async (m) => ({ userId: m.userId as Id<'users'> | undefined, role: m.role as string, name: (await ctx.db.get(m.userId))?.name, email: await addressFor(ctx, m.userId) })),
     );
   }
   if ('email' in of) return [{ userId: undefined, role: 'contact', name: undefined, email: of.email }];
   const request = await ctx.db.get(of.requestId);
   if (!request) return [];
-  const email = request.userId ? await primaryEmail(ctx, request.userId) : (request.email ?? null);
+  const email = request.userId ? await addressFor(ctx, request.userId) : (request.email ?? null);
   return [{ userId: request.userId, role: 'requester', name: request.contactName, email }];
 }
 

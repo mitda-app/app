@@ -14,8 +14,8 @@ import { t } from '@/i18n';
 
 import { Submit } from '../page';
 
-const OPTIONS = [{ options: (['place', ...TIERS] as const).map((value) => ({ value, label: t(`manage.admin.tier.${value}`) })) }];
-const HYPE_OPTIONS = [{ options: (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) })) }];
+const tierOptions = () => [{ options: (['place', ...TIERS] as const).map((value) => ({ value, label: t(`manage.admin.tier.${value}`) })) }];
+const hypeOptions = () => [{ options: (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) })) }];
 const age = (text: string) => (text.trim() === '' ? null : Number(text));
 
 /**
@@ -46,7 +46,7 @@ export function RankSection({
           <MenuPill
             label={t(`manage.admin.tier.${tier}`)}
             active={tier !== 'place'}
-            sections={OPTIONS}
+            sections={tierOptions()}
             selected={[tier]}
             onSelect={(v) => setTier(v as Tier | 'place')}
           />
@@ -67,7 +67,7 @@ function HypeSection({ computed, value, onChange }: { computed: Hype | null; val
   return (
     <Section title={t('manage.admin.hype.title')} footer={t('manage.admin.hype.hint', { now: t(`manage.admin.hype.${computed ?? 'none'}`) })}>
       <View style={{ padding: space.lg, alignItems: 'flex-start' }}>
-        <MenuPill label={t(`manage.admin.hype.${value}`)} active={value !== 'auto'} sections={HYPE_OPTIONS} selected={[value]} onSelect={(v) => onChange(v as HypeOverride | 'auto')} />
+        <MenuPill label={t(`manage.admin.hype.${value}`)} active={value !== 'auto'} sections={hypeOptions()} selected={[value]} onSelect={(v) => onChange(v as HypeOverride | 'auto')} />
       </View>
     </Section>
   );

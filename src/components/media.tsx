@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { openBrowserAsync } from 'expo-web-browser';
-import { useReducer, type ReactNode } from 'react';
+import { useReducer, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Pop } from '@/components/motion';
+import { Sheen } from '@/components/sheen';
 import { ThemedText } from '@/components/themed-text';
 import { brandArt, brandArtFor, colors, duration, type icons, type iconSize, photoBackdrop, radius, shadow, space, stickerTilt } from '@/constants/theme';
 import type { Group } from '@convex/lib/categories';
@@ -184,11 +185,14 @@ const shapes = new Map<string, number>();
 export function Photo({ uri, frame, crop, alt }: { uri: string; /** The frame's width / height. */ frame: number; /** How the owner framed it. */ crop?: Crop | null; alt?: string }) {
   const [, loaded] = useReducer((n: number) => n + 1, 0);
   const shape = shapes.get(uri) ?? 0;
+  // The address that ended without a shape (a broken picture): nothing more to wait for.
+  const [ended, setEnded] = useState<string>();
   const whole = fitsWhole(shape, frame, crop);
   // Framed: placed by hand once its shape is known; until then filled around the focus point.
   const box = !whole && crop ? placement(shape, frame, crop) : null;
   return (
     <View style={{ flex: 1, overflow: 'hidden' }}>
+      {shape || ended === uri ? null : <Sheen />}
       {whole ? (
         <Image
           source={uri}
@@ -212,6 +216,7 @@ export function Photo({ uri, frame, crop, alt }: { uri: string; /** The frame's 
           shapes.set(uri, width / height);
           loaded();
         }}
+        onLoadEnd={() => shapes.has(uri) || setEnded(uri)}
       />
     </View>
   );

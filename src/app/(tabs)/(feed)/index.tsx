@@ -26,6 +26,6 @@ export default function FeedRoute() {
   );
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <RouteError retry={retry} body={t('feed.error')} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <RouteError error={error} retry={retry} body={t('feed.error')} />;
 }

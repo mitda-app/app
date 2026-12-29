@@ -8,7 +8,7 @@ import { Swap } from '@/components/motion';
 import { ScreenMessage } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedView } from '@/components/themed-view';
-import { space, touchTarget } from '@/constants/theme';
+import { space, touchTarget, radius } from '@/constants/theme';
 import { t } from '@/i18n';
 import { ASKED } from '@/screens/vote/next-step';
 import { visitorPlatform } from '@/utils/app-links';
@@ -59,7 +59,7 @@ export default function MagicLinkRoute() {
         />
       ) : (
         <ThemedView style={{ flex: 1, padding: space.lg }}>
-          <Skeleton height={touchTarget} />
+          <Skeleton height={touchTarget} corner={radius.full} />
         </ThemedView>
       )}
     </Swap>

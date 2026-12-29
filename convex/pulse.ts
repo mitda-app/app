@@ -8,7 +8,7 @@ import { internalMutation, query, type QueryCtx } from './_generated/server';
 import { bump } from './funnel';
 import { requireAdmin } from './lib/access';
 import { cityBySlug } from './lib/city';
-import { ACTION_KEYS, beatCounts, dayOf, history, installStats, monthsBack, weekOf, type Made } from './lib/pulse';
+import { ACTION_KEYS, beatCounts, dayOf, history, installStats, monthsBack, NOTHING_MADE, weekOf, type Made } from './lib/pulse';
 import { hit, saltedHash, tryHit } from './lib/rateLimit';
 import { counted } from './lib/redeem';
 import { DAY, HOUR } from './lib/time';
@@ -136,27 +136,41 @@ export const snapshot = internalMutation({
   },
 });
 
-/** "Zahlen" in the admin area: installs now, the active and returning counts, what people make and use. `now` comes from the client (cacheable). */
+/** The first of the 8 weeks the page shows (that covers its 30 days). */
+const since = (now: number) => weekOf(now - 49 * DAY);
+/** The counter rows of the closed days, `since` to yesterday, one read per day and `range` of steps. */
+const closedDays = async (ctx: QueryCtx, now: number, ranges: { from: string; to: string }[]) => {
+  const start = Date.parse(since(now));
+  const days = Array.from({ length: Math.floor((now - start) / DAY) }, (_, i) => dayOf(start + i * DAY));
+  const rows = days.flatMap((day) => ranges.map(({ from, to }) => ctx.db.query('funnel').withIndex('by_day_step', (q) => q.eq('day', day).gte('step', from).lt('step', to)).collect()));
+  return (await Promise.all(rows)).flat();
+};
+// The `p_` counters of a closed day still move: a beat counts on its week's Monday, its month's 1st, and "came back" on
+// the week the install was new. Everything else (`a_`, `use_`, `ask_`, the picks) stays as it is.
+const BEATS = [{ from: 'p_', to: 'p`' }]; // '`' is the character after '_'
+const REST = [{ from: '', to: 'p_' }, { from: 'p`', to: '\uffff' }];
+
+/**
+ * "Zahlen" in the admin area, the part that moves: installs now, the active and returning counts, what today adds. The
+ * page adds `adminPast` to it (lib/pulse.ts `addHistory`). `now` comes from the client (cacheable).
+ */
 export const adminStats = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
     await requireAdmin(ctx);
-    // The counters from the first of the 8 weeks on (that covers the 30 days); the months before it are one row each.
-    const from = weekOf(now - 49 * DAY);
-    const [installs, cities, rows, monthRows, today] = await Promise.all([
+    const [installs, cities, beats, rows, monthRows, today] = await Promise.all([
       ctx.db
         .query('installs')
         .withIndex('by_last_seen', (q) => q.gte('lastSeen', now - KEEP_MS))
         .order('desc')
         .take(SCAN),
       ctx.db.query('cities').collect(),
-      ctx.db
-        .query('funnel')
-        .withIndex('by_day_step', (q) => q.gte('day', from))
-        .collect(),
+      closedDays(ctx, now, BEATS),
+      ctx.db.query('funnel').withIndex('by_day_step', (q) => q.eq('day', dayOf(now))).collect(),
+      // The months before the 8 weeks are one row each.
       Promise.all(
         monthsBack(now, 6)
-          .filter((month) => month < from)
+          .filter((month) => month < since(now))
           .map((month) => ctx.db.query('funnel').withIndex('by_day_step', (q) => q.eq('day', month).eq('step', 'p_month')).unique()),
       ),
       madeOn(ctx, Math.floor(now / DAY)),
@@ -164,7 +178,16 @@ export const adminStats = query({
     return {
       ...installStats(installs, cities, now),
       truncated: installs.length === SCAN, // then the install numbers are lower bounds
-      ...history([...rows, ...monthRows.flatMap((r) => r ?? [])], today, now),
+      ...history([...beats, ...rows, ...monthRows.flatMap((r) => r ?? [])], today, now),
     };
+  },
+});
+
+/** What the closed days add to `adminStats`: nearly all of the counter rows, read once a day instead of on every app start. `day`: today, in days since 1970. */
+export const adminPast = query({
+  args: { day: v.number() },
+  handler: async (ctx, { day }) => {
+    await requireAdmin(ctx);
+    return history(await closedDays(ctx, day * DAY, REST), NOTHING_MADE, day * DAY);
   },
 });

@@ -7,8 +7,8 @@ import { fadeIn, fadeOut } from '@/components/motion';
 import { colors, manageLayout, radius, shadow, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { SearchField } from '../../rows';
 import { typing } from '../inbox/logic';
-import { SearchField } from '../panes';
 import { hitPath, type Hit } from './hits';
 import { SearchResults, useAdminSearch } from './results';
 

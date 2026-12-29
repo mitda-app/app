@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import motion from '@/assets/motion/wordmark.json';
 import { BrandMark } from '@/components/brand-mark';
+import { useStill } from '@/components/motion';
 import { HandFilm } from '@/components/waving-hand';
 import { brandSurface } from '@/constants/palette';
 import { handWave, markSize } from '@/constants/theme';
@@ -57,7 +58,7 @@ function Glyph({ name, track, frame, unit, box, tint, onLoad }: { name: 'm' | 't
  * @limit Pass `scheme` on a fixed brand surface. `arrive` shows the hand alone until it plays, and its big hand paints above and below the box. Still under Reduce Motion.
  */
 export function WavingWordmark({ size, wave, kind = 'wave', scheme, onDone }: { size: number; wave: number; kind?: 'wave' | 'arrive' | 'splash'; scheme?: 'light' | 'dark'; /** It has played to its end. */ onDone?: () => void }) {
-  const reduce = useReducedMotion();
+  const reduce = useStill();
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const tone = scheme ?? system;
   const [loaded, setLoaded] = useState(0);

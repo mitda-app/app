@@ -109,7 +109,7 @@ function programme(raw: Raw, page: Page, town: string | null, at: number) {
   for (const r of week) {
     if (r.longUntil !== null) continue;
     // One event on several dates is one row (`also`): on this page it stands at its date that falls into the page's time.
-    const dates = [r.startsAt, ...('also' in r ? (r.also as number[]) : [])];
+    const dates = [r.startsAt, ...(r.also ?? [])];
     const running = r.startsAt < from && (r.runsUntil ?? r.endsAt ?? 0) > from;
     const on = running ? r.startsAt : dates.find((d) => d >= from && d < to);
     if (on !== undefined) own.push(itemOf(r, on));

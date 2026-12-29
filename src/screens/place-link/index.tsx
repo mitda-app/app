@@ -1,7 +1,7 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -107,14 +107,6 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
   const quietly = still || place.preview;
   const count = (what: HitKind) => (quietly ? undefined : hit(place.handle, what));
 
-  // A real new follower, not a tap: the follow lands after the sign-in, which the button itself runs.
-  const following = useQuery(api.follows.state, { placeId: place._id });
-  const was = useRef(following);
-  useEffect(() => {
-    if (was.current === false && following && !quietly) hit(place.handle, 'followed');
-    was.current = following;
-  }, [following, quietly, place.handle]);
-
   const [next, ...later] = place.events;
   // What the Place put on top, or the next thing down when there is none of it: a link page's top slot takes the most taps.
   const top = place.lead === 'deal' && dealClaim ? 'deal' : place.lead === 'link' && place.links[0] ? 'link' : next ? 'event' : null;
@@ -142,6 +134,8 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
     <FollowButton
       placeId={place._id}
       name={place.name}
+      // A real new follower: a tap that went through, not somebody who follows already and signs in here.
+      onFollowed={() => count('followed')}
       render={(on, onPress) => (
         <Button
           variant={on ? 'tonal' : 'filled'}

@@ -21,13 +21,14 @@ import { categoryColors, colors, control, lightColors, manageLayout, radius, spa
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { countText, formatDay, formatDayDate, formatDayMonth, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { Actions, ListSkeleton, Stub } from '../../page';
-import { useRowAction } from '../actions';
-import { dots, PageLine, StaggerRow } from '../panes';
+import { StaggerRow } from '../../rows';
+import { dots, PageLine } from '../panes';
 import { atDay, dayIndex, density, weekStart } from './week';
 
 type Data = FunctionReturnType<typeof api.program.week>;
@@ -49,7 +50,7 @@ const keeps = (f: WeekFilter) => (e: Summary) =>
 function wrong(e: Summary) {
   const others = e.missing.filter((m) => m !== 'place' && m !== 'picture').length;
   return dots(
-    e.review === 'pending' ? p('word.waiting') : e.review === 'rejected' ? t('manage.shell.rejected') : e.status !== 'published' && t(`manage.admin.status.${e.status}`),
+    e.review === 'pending' ? p('word.waiting') : e.review === 'rejected' ? t('manage.shell.state.rejected') : e.status !== 'published' && t(`manage.admin.status.${e.status}`),
     e.missing.includes('picture') && p('word.noPicture'),
     others > 0 && p('word.missing', { count: others }),
   );

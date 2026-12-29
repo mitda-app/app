@@ -180,7 +180,7 @@ export const en: typeof de = {
   runs: 'on until %{date}',
   linePlace: { quiet: 'Quiet today', next: '%{when}: %{title}' },
   source: 'Films, times and posters: CineStar',
-  add: { title: 'Anything missing?', body: 'Do you run an event or a place yourself? Listing it is free.', event: 'Add an event', place: 'Add a place' },
+  add: { title: 'Anything missing?', body: 'Do you run an event or a place yourself? Listing it is free.', event: 'Add an event', place: 'Add your Place' },
   vote: { title: 'Three options. Everyone votes.', body: 'mitda is the app for nights out with your people: pick, send the link, done.', go: 'Start a vote', fine: 'Your people need no app and no account.', soon: 'mitda is starting soon.' },
   gain: {
     title: 'The list is just the start.',

@@ -31,7 +31,7 @@ type Spotted = FunctionReturnType<typeof api.finds.foundPlaces>['places'][number
 /** A live event whose category the KI was not sure of (`judge.unsorted`), and a broken source's new page (`repair.open`). */
 type Unsorted = FunctionReturnType<typeof api.judge.unsorted>[number];
 type Repair = FunctionReturnType<typeof api.repair.open>[number];
-type Composed<K extends string, C> = { key: string; lane: 'find'; kind: K; id: string; urgency: number; waitingSince: number | null; due: number | null; title: string; venue: null; claim: null; card: C };
+type Composed<K extends string, C> = { key: string; lane: 'find'; kind: K; id: string; urgency: number; waitingSince: number | null; due: number | null; title: string; venue: null; card: C };
 /**
  * The Funde lane's own entries. They are composed here from the finds queries, not merged into `inbox.list` on the
  * server (convex/finds.ts keeps its queries; the nav badge counts the digest only). Found events are `inbox.list`'s own
@@ -43,7 +43,7 @@ export type EntryOf<K extends Entry['kind']> = Extract<Entry, { kind: K }>;
 
 /** The finds as entries of the stream: a question is as urgent as a waiting item with that date; found places are live already and come last. */
 function findEntries(queue: Ask[], places: Spotted[], unsorted: Unsorted[], repairs: Repair[], now: number): FindEntry[] {
-  const base = { lane: 'find' as const, venue: null, claim: null };
+  const base = { lane: 'find' as const, venue: null };
   return [
     ...unsorted.map((u) => {
       const due = u.event.startsAt;
@@ -54,9 +54,9 @@ function findEntries(queue: Ask[], places: Spotted[], unsorted: Unsorted[], repa
     ...queue.map((r) => {
       const due = r.event?.startsAt ?? r.fact?.startsAt ?? null;
       const title = r.event?.title ?? r.place?.name ?? r.fix?.name ?? r.spot?.name ?? r.fact?.title ?? '';
-      return { key: `find:${r._id}`, lane: 'find' as const, kind: 'ask' as const, id: r._id, urgency: urgency({ lane: 'review', waitingSince: r.askedAt, due }, now), waitingSince: r.askedAt, due, title, venue: null, claim: null, card: r };
+      return { key: `find:${r._id}`, lane: 'find' as const, kind: 'ask' as const, id: r._id, urgency: urgency({ lane: 'review', waitingSince: r.askedAt, due }, now), waitingSince: r.askedAt, due, title, venue: null, card: r };
     }),
-    ...places.map((p, i) => ({ key: `find:${p.findId}`, lane: 'find' as const, kind: 'foundPlace' as const, id: p.findId, urgency: -i, waitingSince: null, due: null, title: p.name, venue: null, claim: null, card: p })),
+    ...places.map((p, i) => ({ key: `find:${p.findId}`, lane: 'find' as const, kind: 'foundPlace' as const, id: p.findId, urgency: -i, waitingSince: null, due: null, title: p.name, venue: null, card: p })),
   ];
 }
 
@@ -124,8 +124,8 @@ const CLOCK_STEP = 10 * MIN;
  */
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const now = queryClock(useNow(), CLOCK_STEP);
-  // `pages`: the link pages to look at too (this build has their card). The last list stays while the clock moves on.
-  const list = useKept(useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true, dates: true, flags: true, giveaways: true, disputes: true }));
+  // The last list stays while the clock moves on.
+  const list = useKept(useQuery(api.inbox.list, { now }));
   const asked = useQuery(api.finds.queue, finds ? {} : 'skip');
   const spotted = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
   const guesses = useQuery(api.judge.unsorted, finds ? {} : 'skip');

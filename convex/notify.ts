@@ -66,16 +66,6 @@ export const removePushToken = mutation({
 
 // --- Activity list ---
 
-// Rows from before `targetKind` was written: the id itself says its table (no read), so every row says which form opens it.
-const TARGET_TABLES = [
-  ['event', 'events'],
-  ['deal', 'deals'],
-  ['series', 'eventSeries'],
-  ['place', 'places'],
-  ['request', 'requests'],
-] as const;
-const kindOf = (ctx: QueryCtx, target: string) => TARGET_TABLES.find(([, table]) => ctx.db.normalizeId(table, target))?.[0];
-
 /** The caller's 50 newest notifications, newest first; optionally only those of one venue. */
 export const mine = query({
   args: { organizerId: v.optional(v.id('organizers')) },
@@ -94,7 +84,7 @@ export const mine = query({
       _creationTime,
       kind,
       target,
-      targetKind: targetKind ?? (target ? kindOf(ctx, target) : undefined),
+      targetKind,
       title,
       detail,
       organizerId,
@@ -162,11 +152,12 @@ function urlOf(ctx: QueryCtx, n: { kind: string; organizerId?: Id<'organizers'>;
   // Without a venue it is a requester's conversation: its request card is on the join page.
   if (n.kind === 'message.new') return n.organizerId ? `/manage/${n.organizerId}/messages` : '/manage/join';
   if (n.kind.startsWith('terms.') && n.organizerId) return `/manage/${n.organizerId}/terms`;
+  if (n.kind === 'tip.sign' && n.organizerId) return `/manage/${n.organizerId}/place`;
   return n.organizerId ? `/manage/${n.organizerId}` : '/manage';
 }
 
-// No plain notice mail: a conversation message is mailed once by threads.fanOut (with its reply address), changed terms by legal.tell; admins get push only.
-const hasOwnMail = (kind: string) => kind === 'message.new' || kind.startsWith('terms.') || kind.startsWith('admin.');
+// No plain notice mail: a conversation message is mailed once by threads.fanOut (with its reply address), changed terms by legal.tell; admins and tips get push only.
+const hasOwnMail = (kind: string) => kind.startsWith('tip.') || kind === 'message.new' || kind.startsWith('terms.') || kind.startsWith('admin.');
 
 export const load = internalQuery({
   args: { notificationId: v.id('notifications') },
@@ -180,7 +171,7 @@ export const load = internalQuery({
       kind: n.kind,
       lang,
       url: urlOf(ctx, n),
-      devices: await devicesOf(ctx, n.userId, 'default'),
+      devices: await devicesOf(ctx, n.userId, n.kind.startsWith('tip.') ? 'tips' : 'default'),
       // The sign-in link's address, or the one Apple or Google verified (lib/address.ts).
       email: hasOwnMail(n.kind) || (canOff(n.kind) && user?.mailOff?.includes('notice')) ? null : await mailOf(ctx, n.userId),
       userId: n.userId,

@@ -14,6 +14,7 @@ import { env } from './lib/env';
 import { isEmail } from './lib/loginCode';
 import { guessLang, receivedMail } from './lib/mail';
 import { tryHit } from './lib/rateLimit';
+import { emailKey } from './lib/signIns';
 import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, forSignUps, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
 import { post, threadFor } from './lib/thread';
 import { mailTo } from './lib/send';
@@ -52,6 +53,27 @@ export const fail = internalMutation({
     if (row?.status === 'new') await ctx.db.patch(id, { status: 'unmatched', reason });
   },
 });
+
+const MAX_RETRIES = 3;
+
+/**
+ * Hourly (convex/alerts.ts): the body of a mail that came in over an hour ago is still not fetched, so the backend
+ * restarted while it was at it (everything else ends in `fail`, minutes later). Again, three times; then it waits in the
+ * `mail` lane like any we could not read.
+ */
+export async function retryStuck(ctx: MutationCtx, now: number) {
+  const stuck = await ctx.db
+    .query('inboundMail')
+    .withIndex('by_status', (q) => q.eq('status', 'new').lt('_creationTime', now - HOUR))
+    .take(50);
+  for (const { _id: id, tries = 0 } of stuck) {
+    if (tries >= MAX_RETRIES) await ctx.db.patch(id, { status: 'unmatched', reason: 'interrupted' });
+    else {
+      await ctx.db.patch(id, { tries: tries + 1 });
+      await ctx.scheduler.runAfter(0, internal.inbound.fetch, { id, attempt: 0 });
+    }
+  }
+}
 
 type Received = { from?: string; to?: string[]; received_for?: string[]; subject?: string; text?: string | null; html?: string | null; headers?: Record<string, unknown>; authentication?: { dmarc?: string } | null };
 
@@ -111,7 +133,11 @@ export const fetch = internalAction({
 async function senderOf(ctx: MutationCtx, thread: Doc<'threads'>, from: string): Promise<{ userId?: Id<'users'> } | null> {
   const address = addressOf(from);
   if (thread.email === address) return {}; // the conversation's own contact address (lib/thread.ts `moveTo`)
-  const matches = async (userId: Id<'users'>) => (await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId }))?.toLowerCase() === address;
+  // Only an address that would sign them in: the link's, or one Apple or Google proved that accounts may be linked on
+  // (`emailKey`, lib/signIns.ts). A mailbox Google checked years ago may be a stranger's by now: for an admin to file.
+  const ways = await ctx.db.query('signIns').withIndex('by_email', (q) => q.eq('emailKey', emailKey(address))).take(5);
+  const matches = async (userId: Id<'users'>) =>
+    ways.some((w) => w.userId === userId) || (await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId }))?.toLowerCase() === address;
   const organizerId = thread.organizerId;
   if (organizerId) {
     const members = await ctx.db

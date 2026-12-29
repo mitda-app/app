@@ -9,9 +9,9 @@ import { t } from '@/i18n';
 import { calm } from '../motion';
 import { Waitlist } from '../waitlist';
 import { vars } from './art';
-import { Evening } from './evening.web';
 import { Film, Friend, Phone, Story } from './kit.web';
 import { Ending } from './mark.web';
+import { Six } from './six.web';
 
 const k = (key: string, v?: object) => t(`site.hello.${key}`, v);
 
@@ -147,14 +147,14 @@ const TIPS = [
 ] as const;
 
 /**
- * The start page's story between its hero and its questions (docs/tech/SITE.md): the evening everyone knows, told by its clock, the vote
- * that settles it, what an evening with mitda has in it, and why it is for them. No real event, no number of ours: it is the
+ * The start page's story between its hero and its questions (docs/tech/SITE.md): the evening everyone knows as a board game nobody gets
+ * out of, the vote that settles it, what an evening with mitda has in it, and why it is for them. No real event, no number of ours: it is the
  * same before and after launch.
  */
 export function HelloStory() {
   return (
     <Story>
-      <Evening />
+      <Six />
 
       <Vote />
 
@@ -238,7 +238,7 @@ export function HelloStory() {
 /** The start page's end: the wordmark, then the question and the one action. */
 export function HelloEnd({ onGo }: { onGo?: () => void }) {
   return (
-    <Story>
+    <Story again>
       <Ending className="hi flam">
         <h2>{t('site.closing.title')}</h2>
         {onGo ? null : <p className="p">{t('site.wait.soon')}</p>}

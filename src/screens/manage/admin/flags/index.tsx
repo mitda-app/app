@@ -17,7 +17,9 @@ import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, useBrand } from '@/constants/theme';
+import { useCities } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { setOverride, useOverrides } from '@/utils/flags';
@@ -27,7 +29,6 @@ import { errorText } from '@/utils/manage-error';
 
 import { Block, ListSkeleton, NotFound, Tail } from '../../page';
 import { Fact, Facts } from '../../tile';
-import { useRowAction } from '../actions';
 import { ItemList } from '../list';
 import { AdminScreen, Dock, dots, ListOrDetail, PaneHead, useSelection, type PaneProps } from '../panes';
 import { kindName } from '../thing';
@@ -72,11 +73,10 @@ function useSetFlag() {
   return run;
 }
 
-/** The clock, the flags and what their rows and panels say about them, from one subscription. */
+/** The clock, the flags and what their rows and panels say about them. */
 function useFlags() {
   const data = useQuery(api.flags.list, {});
-  const options = useQuery(api.flags.audienceOptions, {});
-  const names = new Map(options?.cities.map((c) => [c.slug, c.name]));
+  const names = new Map(useCities()?.map((c) => [c.slug, c.name]));
   const city: CityName = (slug) => names.get(slug) ?? slug;
   return { data, city, now: useNow() };
 }

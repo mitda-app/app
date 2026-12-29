@@ -11,13 +11,13 @@ import { Chip } from '@/components/chip';
 import { Appear } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { space, radius } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { Attached, ChatFrame, DraftBar, ThreadView, useDraft, useThreadPages } from '../thread/view';
-import { useRowAction } from './actions';
 import { openChatSheet } from './chat-sheet';
 import { VenueFilter } from './panes';
 import { useOpenThing } from './thing';
@@ -166,8 +166,10 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
         }>
         {!data ? (
           <View style={{ gap: space.md }}>
-            <Skeleton height={space.xxxl} />
-            <Skeleton height={space.xxxl * 2} />
+            <Skeleton width="58%" height={space.xxxl} corner={radius.xl} />
+            <View style={{ alignItems: 'flex-end' }}>
+              <Skeleton width="72%" height={space.xxxl * 2} corner={radius.xl} row={1} />
+            </View>
           </View>
         ) : (
           <View style={{ gap: space.lg }}>

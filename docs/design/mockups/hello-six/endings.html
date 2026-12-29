@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/hello, section 2: three ideas for the last picture</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+.one{margin:0 0 28px}
+.one h3{margin:0 0 4px;font:700 17px var(--font-sans,"DM Sans",system-ui);color:var(--foreground,#111)}
+.one>p{margin:0 0 10px;font:15px/1.45 var(--font-sans,"DM Sans",system-ui);color:var(--muted-foreground,#666)}
+.pic{position:relative;overflow:hidden;border-radius:20px;aspect-ratio:16/10;container-type:inline-size;background:#4A1A38}
+.pic canvas{display:block;width:100%;height:100%}
+.pic div{position:absolute;left:0;right:0;top:7%;text-align:center;font:800 5cqw/1.25 Unbounded;letter-spacing:-.035em;color:#FFF0F8;text-indent:-.8em}
+.pic svg{position:absolute;overflow:visible}
+</style>
+<div id="all"></div>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const HEAD = `const vec3 YS=vec3(1.,.914,.639),OS=vec3(1.,.827,.722),GS=vec3(.776,.941,.839),VS=vec3(.867,.816,1.),PL=vec3(.647,.275,.486),FL=vec3(.980,.780,.882),PA=vec3(1.,.988,.992),NI=vec3(.290,.102,.220),DK=vec3(.165,.039,.118),YE=vec3(.918,.702,.031),OR=vec3(.918,.345,.047),GR=vec3(.086,.639,.290),VI=vec3(.486,.227,.929);
+vec3 pick(float i){float k=mod(i,5.);return k<1.?YE:k<2.?GR:k<3.?FL:k<4.?OR:VI;}
+float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
+// the bush's outline, flat: q from its foot, one unit wide, as seen on the screen
+float bushy(vec2 q){float s=q.y-.396,x=abs(q.x);return s<0.?(length(vec2(x*2.,s*2.525))-1.)*.4:(pow(x*2.,1.587)+pow(s/.547,1.7)-1.)*.3;}
+`;
+const seats = (xs, y, o = {}) => xs.map((x, i) => ({ x, y, size: 1.35, lookX: x < 0 ? .5 : -.5, ...o, ...(o.each?.[i] ?? {}) }));
+const ENDS = [
+  { title: '1 An der Bar', text: 'Dasselbe Bild wie auf dem Sofa, nur draußen: nebeneinander, aber mit Licht, Gläsern und zu viert.',
+    friends: seats([-3.3, -1.1, 1.1, 3.3], -2.5, { each: [{}, { lookX: 1 }, { lookX: -1, wow: 1 }, {}] }), order: [1, 0, 3, 2],
+    ground: `vec3 ground(vec2 p,float px){vec3 g=uGround;
+      g=mix(g,mix(PL,OR,.35),.75*exp(-max(length(p*vec2(.62,1.)-vec2(0,.6))-2.6,0.)*.55));
+      g=mix(g,DK,aa(tile(p,vec2(0,2.15),vec2(6.4,1.35),.5),px)); // the shelf
+      g=mix(g,mix(YS,OR,.25),.55*aa(tile(p,vec2(0,2.15),vec2(6.4,1.35),.5),px)*exp(-abs(p.y-1.35)*1.5));
+      g=mix(g,mix(DK,PL,.75),aa(tile(p,vec2(0,1.28),vec2(6.1,.09),.09),px));
+      float i=floor(p.x/.68+.5),h=fract(sin(i*12.9)*43758.5);if(abs(i)<8.5){vec2 q=p-vec2(i*.68,1.38);float b=tile(q,vec2(0,.45+h*.12),vec2(.2,.45+h*.12),.14);b=min(b,tile(q,vec2(0,1.1+h*.25),vec2(.075,.32),.05));g=mix(g,mix(pick(i+20.),DK,.12),aa(b,px));g=mix(g,PA,.55*aa(tile(q,vec2(0,.42+h*.1),vec2(.2,.13),.02),px));}
+      g=mix(g,PL,aa(tile(p,vec2(0,-1.15),vec2(6.9,1.05),.5),px));g=mix(g,FL,aa(tile(p,vec2(0,-.25),vec2(7.1,.72),.6),px)); // the counter
+      for(int k=0;k<3;k++){vec2 c=vec2(float(k-1)*2.2,-.02);vec2 q=p-c;g=mix(g,PL,.35*aa(length((q+vec2(-.12,.2))/vec2(1.25,.8))-.36,px));float top=aa(tile(q,vec2(0,.35),vec2(.27,.5),.12),px);g=mix(g,PA,.85*top);g=mix(g,k==0?YE:k==1?OR:GR,aa(tile(q,vec2(0,.22),vec2(.2,.32),.08),px));}
+      for(int k=0;k<4;k++){vec2 c=vec2(-3.3+2.2*float(k),-3.05);g=mix(g,mix(DK,NI,.4),aa(tile(p,c-vec2(0,.95),vec2(.13,.75),.1),px));g=mix(g,DK,aa(length((p-c+vec2(0,.16))*vec2(1.,1.15))-.86,px));g=mix(g,k==0?OS:k==1?YS:k==2?VS:GS,aa(length((p-c)*vec2(1.,1.15))-.84,px));}
+      return g;}` },
+  { title: '2 Vor der Bühne', text: 'Sie stehen vorn in der Menge, das Licht ist an, und sie springen. Man sieht sofort: Da ist heute was los.',
+    friends: seats([-3, -1, 1, 3], -4, { each: [{ z: .5, squash: 1.1, wow: 1 }, { z: .15 }, { z: .75, squash: 1.12, wow: 1 }, { z: .3, wow: 1 }] }), order: [1, 0, 3, 2],
+    ground: `vec3 ground(vec2 p,float px){vec3 g=mix(uGround,DK,.35);vec2 v=vec2(p.x,p.y*.758+.5);
+      g=mix(g,PL,.7*exp(-length((v-vec2(0,1.6))*vec2(.3,.75))*1.1));
+      for(int k=0;k<5;k++){float s=float(k-2);vec2 a=vec2(s*2.7,2.95),d=normalize(vec2(-s*.42+(k==1?.5:k==3?-.5:0.),-1.));vec2 q=v-a;float l=dot(q,d),w=abs(q.x*d.y-q.y*d.x);vec3 c=k==0?VS:k==1?YS:k==2?FL:k==3?YS:VS;if(l>0.)g=mix(g,c,.5*smoothstep(.12+l*.2,.02+l*.05,w)*exp(-l*.2));g=mix(g,PA,aa(length(q)-.16,px));}
+      g=mix(g,DK,aa(tile(v,vec2(0,2.98),vec2(6.6,.07),.05),px)); // the rig
+      g=mix(g,DK,aa(tile(v,vec2(0,.62),vec2(5.4,.62),.2),px));g=mix(g,PL,aa(tile(v,vec2(0,.98),vec2(5.4,.34),.2),px)); // the stage
+      for(int k=-1;k<=1;k+=2){vec2 q=v-vec2(float(k)*4.5,1.75);g=mix(g,DK,aa(tile(q,vec2(0),vec2(.72,1.05),.16),px));g=mix(g,mix(NI,PL,.6),aa(length(q-vec2(0,-.35))-.46,px));g=mix(g,DK,aa(length(q-vec2(0,-.35))-.17,px));g=mix(g,mix(NI,PL,.6),aa(length(q-vec2(0,.55))-.25,px));}
+      g=mix(g,FL,aa(tile(v,vec2(0,1.4),vec2(1.35,.42),.14),px));g=mix(g,PL,aa(length(v-vec2(-.72,1.45))-.25,px));g=mix(g,PL,aa(length(v-vec2(.72,1.45))-.25,px)); // the desk
+      {vec2 q=(v-vec2(0,1.72))/1.25;g=mix(g,mix(PL,FL,.45),aa(bushy(q)*1.25,px)*step(1.8,v.y));}
+      v.y-=.5;
+      for(int r=0;r<4;r++){float y=.05-float(r)*.86,s=1.18+float(r)*.12,o=mod(float(r),2.)*.5,i=floor(p.x/(s*1.04)+o+.5),h=fract(sin(i*7.3+float(r)*3.1)*9758.5);float x=(i-o)*s*1.04;if(r==3&&abs(x)<4.3)continue; // the crowd
+        vec2 q=(v-vec2(x+(h-.5)*.2,y-.75+h*.26))/s;vec3 c=mix(mix(PL,NI,.45+float(r)*.17),pick(floor(h*50.)),.16);float d=bushy(q)*s;g=mix(g,mix(c,FL,.38*smoothstep(.45,.95,q.y)),aa(d,px));}
+      return g;}` },
+  { title: '3 Der Ort auf der Karte', text: 'Der Weg endet auf unserer Karte: Alle vier stehen an dem Pin, den mitda gefunden hat. Am nächsten an der App.',
+    friends: seats([-3.35, -1.75, 1.75, 3.35], -3.6, { each: [{ y: -2.5 }, { y: -4.2 }, { y: -4.2 }, { y: -2.5 }] }), order: [1, 0, 3, 2],
+    ground: `vec3 ground(vec2 p,float px){vec3 g=mix(NI,PL,.18);vec2 v=vec2(p.x,p.y*.758);
+      float river=abs(p.y+.9*sin(p.x*.42)+.32*p.x-3.4)-.62;g=mix(g,mix(VI,NI,.62),aa(river,px));
+      g=mix(g,mix(GR,NI,.62),aa(tile(p,vec2(-6.6,-3.4),vec2(1.9,1.5),.6),px));g=mix(g,mix(GR,NI,.62),aa(length((p-vec2(7.,1.6))*vec2(1.,1.2))-1.6,px));
+      float st=1e3;st=min(st,seg(p,vec2(-12.,-1.2),vec2(12.,-2.2))-.2);st=min(st,seg(p,vec2(-4.6,8.),vec2(-3.4,-9.))-.16);st=min(st,seg(p,vec2(4.2,8.),vec2(5.4,-9.))-.2);st=min(st,seg(p,vec2(-12.,-5.6),vec2(12.,-5.))-.14);st=min(st,seg(p,vec2(0.,-1.7),vec2(1.2,-9.))-.12);st=min(st,seg(p,vec2(-12.,3.),vec2(-4.2,1.6))-.12);st=min(st,seg(p,vec2(4.8,-1.),vec2(12.,-6.))-.12);st=min(st,seg(p,vec2(-8.6,-1.3),vec2(-8.,8.))-.1);
+      g=mix(g,mix(NI,FL,.32),aa(st,px));
+      for(int k=0;k<6;k++){vec2 c=k==0?vec2(-7.4,1.2):k==1?vec2(-5.6,-4.2):k==2?vec2(7.1,2.):k==3?vec2(6.6,-3.6):k==4?vec2(-3.1,2.9):vec2(8.3,-1.4);vec2 q=v-vec2(c.x,c.y*.758);float d=min(length(q-vec2(0,.62))-.36,max(abs(q.x)-q.y*.55,q.y-.5));g=mix(g,mix(k==0?VS:k==1?GS:k==2?OS:k==3?YS:k==4?GS:VS,NI,.35),aa(d,px));}
+      float l=length((p-vec2(0,-3.1))*vec2(1.,1.));g=mix(g,mix(PL,OR,.4),.85*exp(-max(l-2.2,0.)*.55));
+      g=mix(g,YS,.22*aa(l-4.6,px));g=mix(g,YS,.35*aa(l-3.3,px));g=mix(g,YS,aa(l-1.05,px));g=mix(g,mix(YS,OR,.35),aa(l-.45,px));
+      vec2 q=v-vec2(0,-2.35);float pin;{vec2 a=vec2(abs(q.x),3.05-q.y);const float R1=1.42,R2=.1,L=2.95,B=(R1-R2)/L;float A=sqrt(1.-B*B),k=dot(a,vec2(-B,A));pin=k<0.?length(a)-R1:k>A*L?length(a-vec2(0,L))-R2:dot(a,vec2(A,B))-R1;}
+      g=mix(g,PA,aa(pin-.12,px));g=mix(g,FL,aa(pin,px));g=mix(g,DK,aa(length(q-vec2(0,3.05))-1.,px));
+      vec2 k=q-vec2(0,3.05);float cup=max(abs(k.x)-(k.y+.12)*1.05,abs(k.y-.2)-.32);float stem=min(tile(k,vec2(0,-.28),vec2(.05,.24),.04),tile(k,vec2(0,-.52),vec2(.27,.055),.05));g=mix(g,YS,aa(min(cup*.7,stem),px));
+      return g;}` },
+];
+document.fonts.load('800 80px Unbounded', 'Rausgeht’Mimd.').catch(() => {}).then(() => {
+  document.getElementById('all').innerHTML = ENDS.map((e) => `<div class="one"><h3>${e.title}</h3><p>${e.text}</p><div class="pic"><canvas></canvas><div>Raus geht’s.<br>Mit mitda.</div></div></div>`).join('');
+  document.querySelectorAll('canvas').forEach((c, i) => {
+    const e = ENDS[i], w = 1280, h = 800;
+    const draw = SIX.make(c, { ground: HEAD + e.ground, lines: { wide: [], phone: [] }, copy: [] }, false, w, h, Math.min(2, Math.max(1.5, devicePixelRatio * c.clientWidth / w)));
+    // the kit's friends are yellow, orange, green, violet by index: put them where `order` says
+    const friends = []; e.order.forEach((who, k) => (friends[who] = e.friends[k]));
+    draw({ look: [0, 0], tall: 11.5, night: 0, ground: SIX.blend(SIX.C.night, SIX.C.night, 0), friends, die: { x: -6.4, y: -5, size: 0, turn: SIX.dieTurn(6) }, show: [] });
+  });
+  window.ready = true;
+});
+</script>

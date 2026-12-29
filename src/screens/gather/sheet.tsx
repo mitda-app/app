@@ -13,6 +13,7 @@ import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
 import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { SkeletonRow } from '@/components/skeleton';
 import { control, markSize, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
@@ -276,6 +277,8 @@ export function GatherSheet() {
                 )}
                 {where.placeId
                   ? null
+                  : searching && !found
+                    ? [0, 1].map((i) => <SkeletonRow key={`wait${i}`} lines={1} row={i} />)
                   : (found?.places ?? []).slice(0, 4).map((p) => <ListRow key={p._id} icon="place" title={p.name} titleLines={1} accessory={null} onPress={() => setWhere({ kind: 'place', placeId: p._id, name: p.name })} />)}
               </Section>
             </Appear>

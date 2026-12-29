@@ -8,7 +8,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { lookProblem, placesMax } from '@convex/lib/campaign';
+import { lookProblem, placesMax, SHARE_MAX } from '@convex/lib/campaign';
 import { CampaignLogo, type CampaignLook } from '@/components/campaign';
 import { Chip } from '@/components/chip';
 import { ChoiceChips, DateTimeField, Field, ListRow, Section, SwitchRow, ThumbIcon, useLeaveGuard, type BadgeSpec } from '@/components/form';
@@ -19,6 +19,7 @@ import { Sheet, SheetHost } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { radius, space, stubMaxScale } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -31,9 +32,9 @@ import { copyLink } from '@/utils/share';
 import { WEEKDAYS } from '../content/shared';
 import { useBinned } from '../bin';
 import { DangerButton, NotFound, SegmentedRow, Submit as InlineSubmit } from '../page';
-import { useRowAction } from './actions';
-import { dots, ListSkeleton, MoreRow, PaneHead, Submit, useShown, useDesk, type PaneProps } from './panes';
-import { usePlaceSearch } from './quick-event';
+import { usePlaceSearch } from '../place-picker';
+import { MoreRow, useShown } from '../rows';
+import { dots, ListSkeleton, PaneHead, Submit, useDesk, type PaneProps } from './panes';
 
 type Campaign = NonNullable<FunctionReturnType<typeof api.campaigns.adminGet>>;
 type Status = Campaign['status'];
@@ -72,7 +73,7 @@ export const roundText = (c: { minGroupSize: number; perk: string }) => g('round
 
 const SIZES = [2, 3, 4, 5, 6, 8, 10, 12];
 // The deal form's own question and answers (docs/tech/AGE.md): 0 = no alcohol, sent as no age.
-const AGES = ([0, 16, 18] as const).map((value) => ({ value, label: t(`manage.content.alcohol.${value}`) }));
+const ages = () => ([0, 16, 18] as const).map((value) => ({ value, label: t(`manage.content.alcohol.${value}`) }));
 const count = (text: string) => (/^\d{1,5}$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 10_000 ? Number(text) : undefined);
 const hex = (text: string) => text.trim().toUpperCase();
 
@@ -131,7 +132,7 @@ function missing(f: Form) {
   if (f.age === undefined) return 'age';
   if (f.fromDate === undefined || f.toDate === undefined || f.toDate < f.fromDate) return 'dates';
   if (!f.weekdays.length) return 'nights';
-  if (!rounds || !perPlace || perPlace > rounds) return 'limit';
+  if (!rounds || !perPlace || perPlace > Math.min(rounds, SHARE_MAX)) return 'limit';
   return undefined;
 }
 
@@ -212,7 +213,7 @@ function ShareForm({ campaign, deal, onClose }: { campaign: Campaign; deal: Camp
     <Sheet
       title={g('shareTitle', { name: deal.placeName ?? g('noPlace') })}
       onClose={onClose}
-      actions={<Button label={g('shareSave')} disabled={!(n > deal.given && n <= deal.share + free)} onPress={async () => void ((await act(() => setShare({ dealId: deal.dealId, count: n }), t('manage.admin.saved'))) && onClose())} />}
+      actions={<Button label={g('shareSave')} disabled={!(n > deal.given && n <= Math.min(deal.share + free, SHARE_MAX))} onPress={async () => void ((await act(() => setShare({ dealId: deal.dealId, count: n }), t('manage.admin.saved'))) && onClose())} />}
     >
       <Section>
         <Field label={g('shareLabel')} hint={g('shareHint', { given: deal.given, free })} value={count} onChangeText={(text) => setCount(text.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} />
@@ -383,7 +384,7 @@ function Editor({ campaign, swap, done }: { campaign?: Campaign } & Pick<PanePro
         <ChoiceChips single options={sizes} value={[form.size]} onChange={([size]) => size !== undefined && set({ size })} />
       </Section>
       <Section title={t('manage.content.alcoholQuestion')} footer={t('manage.content.alcoholHint')}>
-        <ChoiceChips single options={AGES} value={form.age === undefined ? [] : [form.age]} onChange={([age]) => age !== undefined && set({ age })} />
+        <ChoiceChips single options={ages()} value={form.age === undefined ? [] : [form.age]} onChange={([age]) => age !== undefined && set({ age })} />
       </Section>
       {form.age ? (
         <Appear>

@@ -1,6 +1,6 @@
 // The quick form (`finds.saveEvent`): add an event at any place of the city ("Event hinzufügen" in the Eingang and the
 // Programm, on its own page /manage/admin/event/new). What it has no field for is set on the event's own page.
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 
@@ -8,61 +8,22 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, DateTimeField, Field, ListRow, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
-import { Appear, Swap } from '@/components/motion';
+import { ChoiceChips, DateTimeField, Field, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
-import { useKept } from '@/hooks/use-kept';
-import { useRested } from '@/hooks/use-rested';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EVENT_CATEGORIES } from '@/utils/categories';
 
 import { ageOptions, EventPresets, PickOne } from '../content/shared';
 import { DescriptionField } from '../description';
+import { PlacePicker, type Picked } from '../place-picker';
 import { AdminScreen, ListSkeleton, Submit } from './panes';
-
-type Picked = { _id: Id<'places'>; name: string };
 
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const CATEGORIES = EVENT_CATEGORIES.map((value) => ({ value: value as string, label: t(`category.${value}`) }));
-
-/** The Places a typed name finds; `search` is what the field shows. */
-export function usePlaceSearch() {
-  const [search, setSearch] = useState('');
-  const q = useRested(search); // the last hits stay while the next ones come
-  const on = q.length >= 2;
-  const hits = useKept(useQuery(api.adminContent.places, on ? { search: q } : 'skip'), on);
-  return { search, setSearch, hits: on && search.trim().length >= 2 ? (hits ?? []) : [] };
-}
-
-/** Search the city's places by name; the pick is one row, tapped to clear. Also the source form's place. */
-export function PlacePicker({ cityId, value, onChange }: { cityId: Id<'cities'>; value: Picked | null; onChange: (place: Picked | null) => void }) {
-  const { search, setSearch, hits } = usePlaceSearch();
-  if (value) return <ListRow icon="place" title={value.name} subtitle={f('placeClear')} onPress={() => onChange(null)} />;
-  return (
-    <>
-      <Field label={f('placeSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
-      {hits
-        .filter((p) => p.cityId === cityId)
-        .slice(0, 5)
-        .map((p) => (
-          <Appear key={p._id}>
-            <ListRow
-              icon="place"
-              title={p.name}
-              subtitle={p.address}
-              onPress={() => {
-                onChange({ _id: p._id, name: p.name });
-                setSearch('');
-              }}
-            />
-          </Appear>
-        ))}
-    </>
-  );
-}
 
 /** The quick form: a new event, live on save. `onDone` closes the form; after a save it gets the event's id. */
 function QuickEvent({ cityId, startsAt: start, onDone }: { cityId: Id<'cities'>; /** Its start (Programm: the day it was added on). */ startsAt?: number; onDone: (savedId?: string) => void }) {
@@ -103,7 +64,6 @@ function QuickEvent({ cityId, startsAt: start, onDone }: { cityId: Id<'cities'>;
       ageMin,
       ticketUrl: ticketUrl.trim() || undefined,
       description: description.trim() ? description : undefined,
-      publish: true,
     };
     let savedId: string | undefined;
     const call = async () => {

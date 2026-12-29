@@ -10,6 +10,7 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { openLink } from '@/components/link-card';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
@@ -17,7 +18,7 @@ import { BinButton, binBody } from '../../bin';
 import { RankSection } from '../../content/rank';
 import { EventTile } from '../../facts/event';
 import { DangerButton, NotFound, PageSkeleton } from '../../page';
-import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
+import { DiscardSheet, ReasonSheet } from '../actions';
 import { AdminScreen, DetailTitle, Dock, dots, type Note, type PaneProps } from '../panes';
 import { TipSection } from '../tip';
 
@@ -25,8 +26,8 @@ type Extra = NonNullable<FunctionReturnType<typeof api.program.event>>;
 
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.program.${key}`, options);
 const reasons = (keys: readonly string[]) => keys.map((k) => t(`manage.admin.reasons.${k}`));
-const RETURN_REASONS = reasons(['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed']);
-const HIDE_REASONS = reasons(['wrongInfo', 'outdated', 'duplicate', 'notAllowed']);
+const RETURN_REASONS = ['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed'];
+const HIDE_REASONS = ['wrongInfo', 'outdated', 'duplicate', 'notAllowed'];
 
 /** The decisions under the tile's cells. */
 function Decisions({ e, missing, done }: { e: Extra; missing: string[]; done: PaneProps['done'] }) {
@@ -72,7 +73,7 @@ function Decisions({ e, missing, done }: { e: Extra; missing: string[]; done: Pa
       {asking === 'return' ? (
         <ReasonSheet
           title={t('manage.inbox.returnTitle')}
-          presets={RETURN_REASONS}
+          presets={reasons(RETURN_REASONS)}
           action={t('manage.inbox.return')}
           onClose={close}
           onSubmit={(reason) => {
@@ -84,7 +85,7 @@ function Decisions({ e, missing, done }: { e: Extra; missing: string[]; done: Pa
       {asking === 'hide' ? (
         <ReasonSheet
           title={t('manage.admin.hideTitle', { name: e.title })}
-          presets={HIDE_REASONS}
+          presets={reasons(HIDE_REASONS)}
           action={t('manage.admin.hide')}
           hint={`${t('manage.admin.reasonHint')} ${t('bin.tells.event')}`}
           onClose={close}
@@ -113,7 +114,7 @@ function Decisions({ e, missing, done }: { e: Extra; missing: string[]; done: Pa
 
 /** What is going on with it; a live one needs no word, and one that waits says so over its name, then what it lacks. */
 const noteOf = (e: Extra): Note | null =>
-  e.review === 'pending' ? null : e.review === 'rejected' ? { text: t('manage.shell.rejected') } : e.status === 'published' ? null : { text: t(`manage.admin.status.${e.status}`) };
+  e.review === 'pending' ? null : e.review === 'rejected' ? { text: t('manage.shell.state.rejected') } : e.status === 'published' ? null : { text: t(`manage.admin.status.${e.status}`) };
 
 /** The ages an event suits best, in words; nothing when none are set. */
 const fitAge = (from: number | null, to: number | null) =>

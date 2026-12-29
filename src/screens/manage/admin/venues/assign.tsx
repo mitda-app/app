@@ -11,11 +11,12 @@ import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
+import { SkeletonRow } from '@/components/skeleton';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
+import { PlacePicker } from '../../place-picker';
 import { InviteReady } from '../../team-sheets';
-import { PlacePicker } from '../quick-event';
 
 const a = (key: string, options?: Record<string, unknown>) => t(`manage.venues.assign.${key}`, options);
 const SHOWN = 6; // accounts a sheet lists at once; the search finds the rest
@@ -101,6 +102,7 @@ export function AccountSheet({ place, onClose }: { place: Place; onClose: () => 
           </Section>
           <Section title={a('existing')} footer={accounts && fits.length === 0 ? a('none') : fits.length > SHOWN ? a('more', { count: fits.length - SHOWN }) : undefined}>
             <Field label={t('manage.admin.search.organizers')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
+            {accounts ? null : [0, 1, 2].map((i) => <SkeletonRow key={`wait${i}`} row={i} />)}
             {fits.slice(0, SHOWN).map((o) => (
               <ListRow key={o._id} icon="store" title={o.name} subtitle={o.contactName} onPress={() => setStep({ to: o })} />
             ))}

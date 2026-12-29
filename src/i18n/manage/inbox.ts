@@ -739,7 +739,7 @@ export const en: typeof de = {
     manual: 'Origin: made by us by hand',
     sample: 'Origin: sample data',
     form: 'Origin: a request through our form',
-    person: "Origin: a person's invitation",
+    person: 'Origin: a person’s invitation',
     maps: 'Origin: read automatically from Google Maps',
     osm: 'Origin: read automatically from OpenStreetMap',
     found: 'Origin: read automatically at %{source}',

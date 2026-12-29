@@ -34,7 +34,7 @@ const PER_KIND = 6;
 
 /** What the app knows without asking the server: pages and actions (all actions while nothing is typed), sources, switches. */
 function localHits(text: string, sources: readonly { _id: string; name: string; url?: string | null; image?: string | null }[]): Hit[] {
-  const hit = (kind: Hit['kind'], id: string, title: string, more: Partial<Hit> = {}): Hit => ({ kind, id, title, subtitle: null, organizerId: null, status: null, ...more });
+  const hit = (kind: Hit['kind'], id: string, title: string, more: Partial<Hit> = {}): Hit => ({ kind, id, title, subtitle: null, status: null, ...more });
   const actions = ACTIONS.map((x) => hit('action', x.path, t(x.label), { icon: x.icon, path: x.path }));
   if (!text) return actions;
   const found = (hits: Hit[]) => hits.filter((x) => matches(text, [x.title, x.subtitle ?? undefined])).slice(0, PER_KIND);
@@ -89,8 +89,7 @@ export function SearchResults({
   keys?: boolean;
   onPick: (hit: Hit) => void;
 }) {
-  const { state, groups, text } = result;
-  let index = 0;
+  const { state, groups, text, flat } = result;
   return (
     // loading ↔ nothing ↔ hits: a cross-fade in place.
     <Swap id={state}>
@@ -104,7 +103,6 @@ export function SearchResults({
             <Section key={g.kind} title={t(`manage.search.kind.${g.kind}`)}>
               {g.hits.map((hit) => {
                 const badge = hitBadge(hit.status);
-                const i = index++;
                 return (
                   <ItemRow
                     key={hit.id}
@@ -112,7 +110,7 @@ export function SearchResults({
                     title={hit.title}
                     subtitle={hit.subtitle ?? undefined}
                     badges={[badge && { label: t(badge.key), tone: badge.muted ? 'muted' : 'default' }]}
-                    selected={i === highlight}
+                    selected={highlight !== undefined && flat[highlight] === hit}
                     onPress={() => onPick(hit)}
                   />
                 );

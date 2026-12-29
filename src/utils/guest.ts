@@ -26,8 +26,10 @@ const secure = {
     } catch {}
   },
 };
+
+const GATHERINGS = 'mitda.gatherings';
 /** Who this device is: stays in the keychain. Every other key is UI state for appStore. */
-const IDENTITY = new Set(['mitda.guest', 'mitda.name', 'mitda.device', 'mitda.invite', 'mitda.plans', 'mitda.evenings', 'mitda.birth', 'mitda.home']);
+const IDENTITY = new Set(['mitda.guest', 'mitda.name', 'mitda.device', 'mitda.invite', 'mitda.plans', 'mitda.evenings', GATHERINGS, 'mitda.birth', 'mitda.home']);
 const inKeychain = (k: string) => IDENTITY.has(k) || k.startsWith('mitda.attest.');
 // UI keys lived in the keychain before: the first read of each per session moves an old value over, once.
 const moved = new Set<string>();
@@ -42,11 +44,28 @@ function uiGet(k: string) {
   return old;
 }
 
+// The invitations took the other way, from appStore into the keychain: moved on the first read. The old copy goes only
+// once the keychain has them.
+function gatheringsGet() {
+  const v = secure.get(GATHERINGS);
+  if (v !== null) return v;
+  const old = appStore.get(GATHERINGS);
+  if (!old) return null;
+  try {
+    SecureStore.setItem(GATHERINGS, old);
+    appStore.set(GATHERINGS, '');
+  } catch {}
+  return old;
+}
+
 export const store = {
-  get: (k: string) => (!native ? appStore.get(k) : inKeychain(k) ? secure.get(k) : uiGet(k)),
+  get: (k: string) => (!native ? appStore.get(k) : k === GATHERINGS ? gatheringsGet() : inKeychain(k) ? secure.get(k) : uiGet(k)),
   set: (k: string, v: string) => {
-    if (native && inKeychain(k)) secure.set(k, v);
-    else {
+    if (native && inKeychain(k)) {
+      secure.set(k, v);
+      // Signing out clears the old copy too, also when nothing was read before.
+      if (k === GATHERINGS && appStore.get(k)) appStore.set(k, '');
+    } else {
       moved.add(k);
       appStore.set(k, v);
     }
@@ -66,7 +85,7 @@ export const store = {
 export const phoneOwner = () => store.get('mitda.owner') || undefined;
 export const savePhoneOwner = (userId: string) => store.set('mitda.owner', userId);
 /** What a person leaves on the phone. Birth, home and the kept night have their own (src/utils/forget-person.ts). */
-export const forgetIdentity = () => ['mitda.guest', 'mitda.name', 'mitda.invite', 'mitda.invitedBy', 'mitda.plans', 'mitda.evenings', 'mitda.gatherings', 'mitda.owner'].forEach((k) => store.set(k, ''));
+export const forgetIdentity = () => ['mitda.guest', 'mitda.name', 'mitda.invite', 'mitda.invitedBy', 'mitda.plans', 'mitda.evenings', GATHERINGS, 'mitda.owner', 'mitda.admin'].forEach((k) => store.set(k, ''));
 
 /** randomUUID needs a secure context on web (not plain http on a LAN IP), so fall back for dev. */
 export const randomId = () =>
@@ -109,24 +128,22 @@ export function savedInterests(): string[] | undefined {
 }
 export const saveInterests = (interests: string[]) => store.set('mitda.interests', JSON.stringify(interests));
 
-// Plans this device made or opened, newest first, so the Pläne tab works without an account (convex/plans.ts `mine`).
-export const rememberedPlans = () => store.json<string[]>('mitda.plans', []);
-export const forgetPlan = (token: string) => store.set('mitda.plans', JSON.stringify(rememberedPlans().filter((x) => x !== token)));
-/** Keeps its place when already known: opening an old plan again doesn't push the newer ones out. */
-export const rememberPlan = (token: string) =>
-  rememberedPlans().includes(token) || store.set('mitda.plans', JSON.stringify([token, ...rememberedPlans()].slice(0, 20)));
-
-// Evenings this device saved or opened (Überrasch mich, convex/evenings.ts `mine`), newest first, like the plans above.
-export const rememberedEvenings = () => store.json<string[]>('mitda.evenings', []);
-export const forgetEvening = (token: string) => store.set('mitda.evenings', JSON.stringify(rememberedEvenings().filter((x) => x !== token)));
-export const rememberEvening = (token: string) =>
-  rememberedEvenings().includes(token) || store.set('mitda.evenings', JSON.stringify([token, ...rememberedEvenings()].slice(0, 20)));
-
-// Einladungen this device made or opened (convex/gatherings.ts `mine`), newest first, like the plans above.
-export const rememberedGatherings = () => store.json<string[]>('mitda.gatherings', []);
-export const forgetGathering = (token: string) => store.set('mitda.gatherings', JSON.stringify(rememberedGatherings().filter((x) => x !== token)));
-export const rememberGathering = (token: string) =>
-  rememberedGatherings().includes(token) || store.set('mitda.gatherings', JSON.stringify([token, ...rememberedGatherings()].slice(0, 20)));
+/** Tokens this device remembers under `key`, newest first, at most 20, so what they open is there without an account. */
+const tokenList = (key: string) => {
+  const all = () => store.json<string[]>(key, []);
+  return {
+    all,
+    forget: (token: string) => store.set(key, JSON.stringify(all().filter((x) => x !== token))),
+    /** Keeps its place when already known: opening an old one again doesn't push the newer ones out. */
+    remember: (token: string) => all().includes(token) || store.set(key, JSON.stringify([token, ...all()].slice(0, 20))),
+  };
+};
+// Plans this device made or opened, for the Pläne tab (convex/plans.ts `mine`).
+export const { all: rememberedPlans, forget: forgetPlan, remember: rememberPlan } = tokenList('mitda.plans');
+// Evenings it saved or opened (Überrasch mich, convex/evenings.ts `mine`).
+export const { all: rememberedEvenings, forget: forgetEvening, remember: rememberEvening } = tokenList('mitda.evenings');
+// Einladungen it made or opened (convex/gatherings.ts `mine`).
+export const { all: rememberedGatherings, forget: forgetGathering, remember: rememberGathering } = tokenList(GATHERINGS);
 
 // Birth month + year and the feed's age card (docs/tech/AGE.md). Not reactive: components read it through src/hooks/use-age.ts.
 export const savedBirth = () => parseBirth(store.get('mitda.birth'));

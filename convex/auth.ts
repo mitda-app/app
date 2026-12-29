@@ -192,19 +192,12 @@ export const startGoogleNative = mutation({
     if (!(await tryHit(ctx, `googleNonce:${who.key}`, who.user ? 30 : 300, HOUR))) return null;
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
     const id = await ctx.db.insert('googleNonces', { hash: await saltedHash(nonce) });
-    await ctx.scheduler.runAfter(FLOW_TTL_MS, internal.auth.dropNonce, { id });
+    await ctx.scheduler.runAfter(FLOW_TTL_MS, internal.retention.expire, { id });
     return { clientId, nonce };
   },
 });
 
-export const dropNonce = internalMutation({
-  args: { id: v.id('googleNonces') },
-  returns: v.null(),
-  handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
-    return null;
-  },
-});
+export { expire as dropNonce } from './retention'; // jobs already planned call it by this name: delete it with the next deploy
 
 export const signInWithGoogleNative = googleNative.authMutation({
   // `link`: "Anmeldung hinzufügen" in Konto, as for Apple.
@@ -243,7 +236,7 @@ const startLink = (start: string) =>
       // By name, not `api.auth.…`: that type would depend on this module and form a cycle.
       const flow: { redirect: string; state: string } = await ctx.runMutation(makeFunctionReference<'mutation'>(start), args);
       const id = await ctx.db.insert('linkIntents', { stateHash: await saltedHash(flow.state), userId: user._id });
-      await ctx.scheduler.runAfter(FLOW_TTL_MS, internal.auth.dropLink, { id });
+      await ctx.scheduler.runAfter(FLOW_TTL_MS, internal.retention.expire, { id });
       return flow;
     },
   });
@@ -273,14 +266,7 @@ export const linkWithApple = finishLink('auth:completeSignInWithApple');
 export const startLinkWithGoogle = startLink('auth:startSignInWithGoogle');
 export const linkWithGoogle = finishLink('auth:completeSignInWithGoogle');
 
-export const dropLink = internalMutation({
-  args: { id: v.id('linkIntents') },
-  returns: v.null(),
-  handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
-    return null;
-  },
-});
+export { expire as dropLink } from './retention'; // jobs already planned call it by this name: delete it with the next deploy
 
 /** Fetches Apple's or Google's sign-in keys when they rotated (a token named a key we lack); at most once a minute. */
 const refreshKeys = (url: string, provider: 'apple' | 'google') =>

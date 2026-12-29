@@ -61,8 +61,8 @@ export const find = internalAction({
 
       const at = Date.now();
       const memory: Memory = await ctx.runQuery(internal.ai.recall, { task: 'listing', sourceId, placeId: s.placeId });
-      const leave = [...(memory.skip ?? []), ...(s.skip ?? [])]; // as finder.ts `read`
-      const { facts } = await readPage(page.html, page.url, { notes: s.notes, skip: leave, today: localDate(at, CITY_TZ), memory, meter });
+      const leave = memory.skip ?? []; // as finder.ts `read`
+      const { facts } = await readPage(page.html, page.url, { skip: leave, today: localDate(at, CITY_TZ), memory, meter });
       const ahead = uniqueFacts(facts).filter((f) => f.startsAt > at && !f.cancelled && !leftOut(f.title, leave));
       if (ahead.length === 0) return;
       // Three different ones, those with a time first: an exhibition open every day would else be all three.

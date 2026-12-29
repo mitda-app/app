@@ -10,7 +10,7 @@ import { useFadeThrough } from '@/components/motion';
 import { Page } from '@/components/page';
 import { Message, OfflineMessage, useOffline } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
-import { filmPoster, space } from '@/constants/theme';
+import { filmPoster, space, radius } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { BarButton, BarDays, FilterLine } from '@/screens/feed/day-bar';
@@ -41,7 +41,7 @@ export function KinoPage() {
 
   // One object per answer and filter, so the fade-through sees a new page only when there is one.
   const page = useMemo(() => (data === undefined ? undefined : { films: data ? applyKinoFilters(data.films, filters, tz) : [], any: !!data?.films.length }), [data, filters, tz]);
-  const { shown, pageStyle, skeletonStyle } = useFadeThrough(page, `${offset}:${labels.join()}`);
+  const { shown, pageStyle, skeletonStyle, loading } = useFadeThrough(page, `${offset}:${labels.join()}`);
   const cinema = placeId ? data?.cinemas.find((c) => c._id === placeId) : undefined;
   const days = Array.from({ length: DAYS }, (_, i) => ({ value: String(i), label: dayLabel(i, now) }));
   const reset = () => {
@@ -51,12 +51,14 @@ export function KinoPage() {
 
   // A row of three posters with their two lines.
   const skeleton = (
-    <View style={{ flexDirection: 'row', gap: space.md }}>
+    <View style={{ flexDirection: 'row', gap: space.md }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {[0, 1, 2].map((i) => (
         <View key={i} style={{ flex: 1, gap: space.sm }}>
-          <Skeleton height={filmPoster.rail / filmPoster.aspect} />
-          <Skeleton height={space.lg} width="80%" />
-          <Skeleton height={space.md} width="50%" />
+          <Skeleton aspect={filmPoster.aspect} corner={radius.lg} row={i} />
+          <View>
+            <Skeleton line="label" width="85%" row={i} />
+            <Skeleton line="caption" width="55%" row={i} />
+          </View>
         </View>
       ))}
     </View>
@@ -97,7 +99,7 @@ export function KinoPage() {
           ) : null}
           {/* The skeleton lies over the page while the next one is late, and takes the room on the first load. */}
           <Animated.View pointerEvents="none" style={[shown ? StyleSheet.absoluteFill : undefined, skeletonStyle]}>
-            {skeleton}
+            {loading ? skeleton : null}
           </Animated.View>
         </View>
       )}

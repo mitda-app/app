@@ -17,13 +17,13 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { VENUE_KINDS } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
 import { formatAgo } from '@/utils/format';
 
-import { useRowAction } from './admin/actions';
 import { AddressField } from './address-field';
 import { JoinSteps } from './join-steps';
 import { Actions, AddRow, Page, PageSkeleton } from './page';

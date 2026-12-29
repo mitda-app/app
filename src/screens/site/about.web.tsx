@@ -3,8 +3,10 @@ import { OnSoft } from '@/components/themed-text';
 import { brandSurface, categoryColors, siteStory } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { ABOUT_CSS } from './about-css';
 import { PHOTO, SOURCE } from './city';
 import { FIRM } from './keys';
+import { Css } from './motion';
 import { CONTACT, SiteLink, SitePage } from './shell';
 import { vars } from './story/art';
 import { Go, Hero, Line, Story, uri, Words } from './story/kit.web';
@@ -58,6 +60,7 @@ export function About() {
   return (
     <SitePage curtain foot={{ tone: 'ink' }}>
       <Story>
+        <Css css={ABOUT_CSS} />
         <Hero own={brandSurface.ink} nav="ink">
           {/* The square, running out into the page's ink where the text stands: no veil, no blur (owner, 2026-12-22). */}
           <img className="photo" src={uri(PHOTO)} alt={t('site.city.alt')} />

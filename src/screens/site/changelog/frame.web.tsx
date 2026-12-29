@@ -29,18 +29,29 @@ export function Frame({ list, versions, children }: { list: string; versions: re
   const [now, setNow] = useState(versions[0]);
   useEffect(() => {
     const box = scrollerOf(root.current!);
+    let nodes: HTMLElement[] = [];
+    let at = -1;
+    let frame = 0;
     const look = () => {
-      // The last version that has reached the counter is the one being read.
+      frame = 0;
+      if (!nodes[0]?.isConnected) [nodes, at] = [[...root.current!.querySelectorAll<HTMLElement>(`[data-list=${list}]`)], -1];
+      // The last version that has reached the counter is the one being read: up or down from the last one found.
       const line = count.current!.getBoundingClientRect().bottom;
-      const reached = [...root.current!.querySelectorAll<HTMLElement>(`[data-list=${list}]`)].filter((el) => el.getBoundingClientRect().top < line);
-      setNow(reached.at(-1)?.dataset.version ?? versions[0]);
+      const reached = (i: number) => nodes[i].getBoundingClientRect().top < line;
+      while (at + 1 < nodes.length && reached(at + 1)) at++;
+      while (at >= 0 && !reached(at)) at--;
+      setNow(nodes[at]?.dataset.version ?? versions[0]);
+    };
+    const queue = () => {
+      frame ||= requestAnimationFrame(look);
     };
     look();
-    box.addEventListener('scroll', look, { passive: true });
-    window.addEventListener('resize', look);
+    box.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
     return () => {
-      box.removeEventListener('scroll', look);
-      window.removeEventListener('resize', look);
+      cancelAnimationFrame(frame);
+      box.removeEventListener('scroll', queue);
+      window.removeEventListener('resize', queue);
     };
   }, [list, versions]);
   return (

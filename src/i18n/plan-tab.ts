@@ -15,7 +15,7 @@ export const de = {
   linkGone: 'Diese Abstimmung gibt es nicht mehr.',
   linkDone: 'Ist jetzt in deinen Plänen.',
   // Without reception, over what the phone kept (src/screens/plans/kept.tsx), and the feed's way there.
-  kept: 'Kein Netz. Stand %{time}.',
+  kept: 'Gerade nicht live. Stand %{time}.',
   keptOpen: 'Zu deinen Plänen',
   // On /get?t=…, for the browser tab that stays open behind the store.
   getTip: 'Tipp den Link im Chat nach dem Installieren noch mal an, dann hast du die Abstimmung in der App.',
@@ -32,7 +32,7 @@ export const en: typeof de = {
   linkBad: 'That’s not a link to a vote.',
   linkGone: 'This vote no longer exists.',
   linkDone: 'It’s in your plans now.',
-  kept: 'No connection. As of %{time}.',
+  kept: 'Not live right now. As of %{time}.',
   keptOpen: 'Go to your plans',
   getTip: 'Once it’s installed, tap the link in your chat again and the vote opens in the app.',
 };

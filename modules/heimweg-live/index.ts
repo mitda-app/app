@@ -11,6 +11,8 @@ type HeimwegLiveNative = {
   cancel(slot?: string): void;
   /** Android, builds with slots only (undefined before): the slots it can show, `['heimweg', 'round']`, and `'deal'` from 1.45. */
   slots?: () => string[];
+  /** iOS, builds with it only (undefined before): whether any home-screen widget of ours is placed. */
+  widgetsPlaced?: () => Promise<boolean>;
 };
 
 export const HeimwegLive = requireOptionalNativeModule<HeimwegLiveNative>('HeimwegLive');

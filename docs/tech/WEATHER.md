@@ -47,9 +47,9 @@ If the weather data is older than 6 h or missing, skip all weather adjustments a
 
 ## Implementation (v1, 2026-11-26)
 
-- `convex/weather.ts`: `sync` (hourly cron, replaces the city's rows), `day` query (the feed's weather line and places title), `tonight` (builds before 1.45). Pure rules + tests: `convex/lib/weather.ts`.
+- `convex/weather.ts`: `sync` (hourly cron, replaces the city's rows), `day` query (the feed's weather line and places title). Pure rules + tests: `convex/lib/weather.ts`.
 - Alerts: only DWD severity `moderate` and up count as `bad`; minor ones (frost, light wind) would make every winter night "bad".
-- Feed events stay in time order and only get the badge; the ranking multiplier applies to the "Places" section (`feed.places`, deal ×2 × weather) and to Überrasch mich.
+- Feed events stay in time order and only get the badge; the ranking multiplier applies to the "Places" section (`feed.placePage`, deal ×2 × weather) and to Überrasch mich.
 - Attribution: "Wetter: Deutscher Wetterdienst" under the feed wherever weather shows: the weather line, the places' title or a card's badge (no attribution screen exists yet; move it there when it does).
 
 ## The day's weather in Entdecken (1.45, 2026-12-07)

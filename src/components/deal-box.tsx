@@ -4,7 +4,7 @@ import { usePathname, useRouter, type Href } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
@@ -14,7 +14,7 @@ import { Button } from '@/components/button';
 import { CampaignLogo, type CampaignLook } from '@/components/campaign';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { Appear, Pop, slide, Swap } from '@/components/motion';
+import { Appear, Pop, slide, Swap, useStill } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { TipSpot } from '@/components/tip';
 import { Touchable } from '@/components/touchable';
@@ -422,7 +422,7 @@ function TierRow({ tier, picked, out, onPick, cheer, look }: { tier: Tier; picke
  * right, each time `play` changes to a new number above 0. Reduce Motion: nothing travels, the row brightens and fades.
  */
 function Glint({ play }: { play: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useStill();
   const [width, setWidth] = useState(0);
   const at = useSharedValue(0);
   const glow = useSharedValue(0);

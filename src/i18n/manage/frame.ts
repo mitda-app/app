@@ -73,7 +73,7 @@ export const en: typeof de = {
     all: 'All pages',
     setup: 'Setup',
     setupHint: 'Rarely needed: once when a city starts, then only to catch up.',
-    drop: 'Weekend drop',
+    drop: 'Weekend Drop',
     guides: 'Lists',
     links: 'Press & posts',
     sources: 'Sources',

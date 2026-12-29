@@ -9,13 +9,13 @@ import { ThumbIcon } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatStamp } from '@/utils/format';
 
 import { BIN_ICON, binKindName, leftText, withText, type BinRow } from '../bin';
 import { NotFound } from '../page';
-import { useRowAction } from './actions';
 import { Cells } from './inbox/kit';
 import { ItemList } from './list';
 import { AdminScreen, Dock, ListSkeleton, PaneHead, useSelection } from './panes';

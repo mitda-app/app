@@ -91,7 +91,7 @@ export const setMode = mutation({
  * The evening page (/a/<token>), public like a vote link: the stops in build's shape (`why` and `dealUntil` null, the
  * engine's reasons are not kept). A stop taken down since keeps its place in the timeline with a null row, like a
  * gone option on a vote page, so indexes (`setMode`) stay aligned. `leg` = the saved mode with a minutes estimate
- * (routed walking, else the engine's); live times come from transit.leg on the client. `mine` = the viewer owns it.
+ * (routed walking, else the engine's); live times come from transit.legOptions on the client. `mine` = the viewer owns it.
  * `guestToken` beside the contract's args: a device that saved it must see `mine` too.
  */
 export const get = query({
@@ -111,7 +111,7 @@ export const get = query({
           const [a, b] = [pin(evening.stops[i - 1], items[i - 1]), pin(s, item)];
           const engine = legBetween(a, b, walk);
           const m = s.mode ?? engine.mode;
-          // Switched by the saver: a walk can still be estimated, a ride in another mode can't (the client asks transit.leg).
+          // Switched by the saver: a walk can still be estimated, a ride in another mode can't (the client asks transit.legOptions).
           leg = { mode: m, minutes: m === engine.mode ? engine.minutes : m === 'walk' ? Math.ceil(walk(a.id, b.id) ?? walkMinutes(a, b)) : null };
         }
         const base = { at: s.at, end: s.end ?? null, leg, why: null, dealUntil: null };

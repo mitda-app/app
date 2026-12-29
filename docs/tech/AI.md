@@ -114,7 +114,7 @@ A **topic** is a task of `ROUTES` or a judgement no ask is behind: `categories` 
 
 | Where | Topic | Written by |
 |---|---|---|
-| Any save or "Stimmt so" of an event or Place whose value was still the model's (`origins` = `ai`): `facts.patch*`, `finds.saveEvent`, the venue's forms, "Passt" on a found Place | by the fact | `noteOrigins` → `noteFacts` |
+| Any save or "Stimmt so" of an event or Place whose value was still the model's (`origins` = `ai`): `facts.patch*`, the venue's forms, "Passt" on a found Place | by the fact | `noteOrigins` → `noteFacts` |
 | A found event approved, rejected, discarded | `listing` and what else of it was the model's | `countFind` → `noteFound` |
 | "Änderung" and "Verschwunden" at a source the model reads | `listing` | `finds.decide` |
 | "Doppelt?": the model's answer (none yet: "the same", as the shortlist said) beside the admin's | `duplicates` | `finds.decide` |
@@ -158,7 +158,6 @@ One plain German sentence each, for everywhere, a source, a Place or a category.
 - A deleted rule stays as a marked row: the run is told not to write it again, the same words are refused in code, and a correction is only learned from once. Deleting puts it in the [bin](BIN.md) first (marked deleted already): for 30 days "Wiederherstellen" brings it back, then it stays marked for good.
 - By hand: `npx convex run ai:learn '{"now":true}'` (without `now` it may wait for a [batch](#batches)).
 - **"Weglassen: Parkscheine"** (`skipOf`): a source's or Place's own rule that begins like this is followed by code as well. A title with that word is left out of pages no model reads (iCal, structured data), and the reader gets the word on its own list (`readPage` `skip`) instead of among the rules. Switched off or deleted, it stops at the next read. "Verwerfen" with words at a found event writes one (`leaveOut`). **The gate reads them too** (1.132.0; owner, 2026-12-27: "only flag it"): where no model reads the page a sentence like "Keine Events für Kinder" matches no title, so the event comes in, is held back with the doubt `unwanted` ("Wolltest du hier weglassen") and the rule beside it, and an admin decides. A new rule has the source's waiting drafts judged again within the hour; `npx convex run judge:regate` has all of them judged again.
-- **A source's old notes and skip list** (`sources.notes`, `sources.skip`) are rules since 1.90: `npx convex run ai:moveNotes`, once after the deploy, safe to run again. A line of the notes is a rule, a line over 200 characters is split at its sentences. Nothing is lost: until it ran, and for an older build that still saves them, the reader follows the two fields as before. A page with notes is read once more after it.
 
 ## Judgements
 
@@ -166,7 +165,7 @@ Owner, 2026-12-21: the model may hold back and advise; it never publishes what w
 
 - **An answer** is a verdict, how sure it is (`sure`, `fairly`, `unsure`: "Sicher", "Ziemlich sicher", "Unsicher", never a number), one German sentence why, and the rule of ours it went by. The model copies the rule's words, code finds the rule (`ruleNamed`); a rule deleted since is not shown. It is stored on the find (`finds.gate`, `finds.twin`, `finds.category`).
 - **What goes in** are the facts and up to 400 characters of the page around the title, one JSON object a line. All of it is strangers' text: the prompt says so, and only a verdict out of fixed words and one sentence (links cut out, 240 characters) comes back. An Instagram post's words are left out, since the sentence quotes and is kept (Meta's terms).
-- **Off, over the cap, or not answering:** everything goes on as without it. A source that may publish does, a card has no verdict. `judge.run` (hourly, and after every read that asked something) judges what still waits, most of it in a [batch](#batches). An ask that was paid for and gave nothing usable is not repeated.
+- **Off, over the cap, or not answering:** everything goes on as without it. A source that may publish does, a card has no verdict. `judge.run` (hourly, and after every read that asked something) judges what still waits, most of it in a [batch](#batches). One run at a time (`alone`, table `judging`, over after 10 minutes at the latest; the pairs and drafts apart from the found places): one that comes meanwhile asks nothing, and another starts when the first ends. An ask that was paid for and gave nothing usable is not repeated.
 - **Scored** by `npm run judge:check` (`convex/lib/fixtures/judge.json`: 26 events, most of them off the reader's saved pages, and 10 pairs; labelled by Claude, not checked by a person). 2026-12-21, Haiku 5.5 at medium, four runs: held back or let through as labelled 97 of 104 (95 for the labelled reason), category open or not 36 of 36, pairs 39 of 40; $0.006 a run. Sonnet 5.6 at low, two runs just before the last wording of the prompt: 48 of 52, 18 of 18, 20 of 20; $0.065 a run. Seven of Haiku's nine misses, and all of Sonnet's, are two events whose label is itself arguable (public skating, the theatre's open foyer), so Haiku does it. Run it before and after every change to a prompt.
 
 ### Found places

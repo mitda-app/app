@@ -17,6 +17,7 @@ import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
 import { Appear, slide } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
+import { SkeletonRows } from '@/components/skeleton';
 import { control, duration, markSize } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
@@ -294,6 +295,8 @@ export function useShareBody(made: string | undefined): ComponentProps<typeof Sh
               ))}
             </Section>
           </Appear>
+        ) : made && !loaded ? (
+          <SkeletonRows rows={2} lead="thumb" />
         ) : null}
         {/* Only a plan with a place, only its planner, and only until the first answer: a vote is a yes to that time. */}
         {plan?.mine && plan.at !== null && plan.status === 'open' && plan.answered === 0 ? (

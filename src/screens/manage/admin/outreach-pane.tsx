@@ -11,13 +11,14 @@ import { StubTile } from '@/components/stub-tile';
 import { Thumb } from '@/components/thumb';
 import { useToast } from '@/components/toast';
 import { categoryColors } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { formatDate, formatDay, formatDayOfMonth, formatStamp } from '@/utils/format';
 import { copyLink } from '@/utils/share';
 
 import { AddRow, Block } from '../page';
 import { Fact, Facts } from '../tile';
-import { TextSheet, useRowAction } from './actions';
+import { TextSheet } from './actions';
 import { category } from './inbox/kit';
 import { claimPath, shownLink, stageBadge } from './outreach-kit';
 import { actionOf, type OutreachDetail, type OutreachPlace, type Way } from './outreach-model';

@@ -84,7 +84,7 @@ export const de = {
     },
     staff: {
       title: 'Was dein Team prüft',
-      body: 'Ein Blick: Passt das Zeichen zum „Zeichen von heute“ in Mein Place? Im Zweifel vergleicht dein Team den Live-Code mit der Liste der Einlösungen dort. Ein Screenshot von gestern hat das falsche Zeichen.',
+      body: 'Ein Blick: Passt das Zeichen zu dem unter „Bar“ in Mein Place? Im Zweifel vergleicht dein Team den Live-Code mit der Liste der Einlösungen dort. Ein Screenshot von gestern hat das falsche Zeichen.',
     },
     action: 'Einlösungen ansehen',
   },
@@ -206,7 +206,7 @@ export const en: typeof de = {
     },
     staff: {
       title: 'What your team checks',
-      body: 'One look: does the sign match “Tonight’s sign” in My Place? If in doubt, compare the live code with the list of redemptions there. A screenshot from yesterday has the wrong sign.',
+      body: 'One look: does the sign match the one under “Bar” in My Place? If in doubt, compare the live code with the list of redemptions there. A screenshot from yesterday has the wrong sign.',
     },
     action: 'See redemptions',
   },

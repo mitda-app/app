@@ -51,6 +51,6 @@ function Served({ slug }: { slug: string }) {
   return <GuideSite slug={slug} initial={useLoaderData<typeof loader>()} />;
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <RouteError retry={retry} body={t('guides.error')} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <RouteError error={error} retry={retry} body={t('guides.error')} />;
 }

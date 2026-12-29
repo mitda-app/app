@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cardTime, carried, endingSoon, isLongRun, longRunTime, longUntilOf, running, stillOn } from './span.ts';
+import { cardTime, carried, endingSoon, isLongRun, longRunTime, longUntilOf, running, runUntilOf, stillOn } from './span.ts';
 
 const H = 3_600_000;
 const at = (day: number, hour: number) => Date.UTC(2027, 5, day, hour); // 4 June 2027 is a Friday
@@ -71,6 +71,8 @@ test('a long run is a row of each day it is open', () => {
   assert.equal(longUntilOf(show), show.endsAt);
   assert.equal(longUntilOf(festival), undefined);
   assert.equal(longUntilOf({ startsAt: at(4, 20) }), undefined);
+  assert.equal(runUntilOf(festival), festival.endsAt);
+  for (const e of [show, { startsAt: at(4, 22), endsAt: at(5, 7) }, { startsAt: at(4, 20) }]) assert.equal(runUntilOf(e), null);
   const market = { startsAt: at(1, 8), endsAt: at(30, 19) }; // 10:00 to 21:00
   assert.deepEqual(longRunTime(market, null, ...fri, at(3, 12), TZ), { startsAt: at(4, 8), runsUntil: null, endsAt: at(4, 19), longUntil: market.endsAt });
   // The opening night is an event like any other, also once it has started.

@@ -24,6 +24,7 @@ import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
@@ -37,19 +38,18 @@ import { PlaceTile } from '../facts/place';
 import { gapLabel } from '../gaps';
 import { LinksSection } from '../links';
 import { Block, NotFound, PageSkeleton } from '../page';
+import { EntrancesSection, PinField, useLocate, type Entrance } from '../pin';
 import { Fact, Facts } from '../tile';
-import { useRowAction } from './actions';
 import { AdminScreen, DetailTitle, dots, Submit, VenueFilter, type PaneProps } from './panes';
-import { EntrancesSection, PinField, useLocate, type Entrance } from './pin';
 import { TipSection } from './tip';
 import { AccountSheet } from './venues/assign';
 
 type Place = NonNullable<FunctionReturnType<typeof api.adminContent.place>>;
 
-const TIER_OPTIONS = TIERS.map((value) => ({ value, label: t(`manage.admin.tier.${value}`) }));
-const HYPE_OPTIONS = (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) }));
+const tierOptions = () => TIERS.map((value) => ({ value, label: t(`manage.admin.tier.${value}`) }));
+const hypeOptions = () => (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) }));
 const sitePath = (id: string) => `/manage/admin/place-site/${id}`;
-const PRESETS = Object.keys(PLACE_PRESETS).map((value) => ({ value, label: t(`manage.shell.preset.${value}`) }));
+const presets = () => Object.keys(PLACE_PRESETS).map((value) => ({ value, label: t(`manage.shell.preset.${value}`) }));
 const padded = { padding: space.lg } as const;
 
 /** The kind chip for a category read from Maps or a website ('bar' → bar): the preset that starts with it. */
@@ -128,7 +128,7 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
         <PinField value={pin} onChange={setPin} address={address} />
       </Section>
       <Section title={t('manage.venues.place.kind')}>
-        <ChoiceChips single options={PRESETS} value={kind ? [kind] : []} onChange={([key]) => setKind(key)} />
+        <ChoiceChips single options={presets()} value={kind ? [kind] : []} onChange={([key]) => setKind(key)} />
       </Section>
       <Section title={t('manage.admin.venue')} footer={t('manage.admin.venueHint')}>
         <View style={[padded, { alignItems: 'flex-start' }]}>
@@ -229,7 +229,7 @@ function Ours({ place }: { place: Place }) {
         <ChoiceSheet
           title={t('manage.admin.tier.title')}
           hint={t('manage.admin.tier.hint')}
-          options={TIER_OPTIONS}
+          options={tierOptions()}
           value={place.tier}
           onPick={(tier) => void act(() => updatePlace({ placeId: place._id, tier }), t('manage.venues.place.tierSaved'))}
           onClose={close}
@@ -239,7 +239,7 @@ function Ours({ place }: { place: Place }) {
         <ChoiceSheet<HypeOverride | 'auto'>
           title={t('manage.admin.hype.title')}
           hint={t('manage.admin.hype.hint', { now: t(`manage.admin.hype.${place.hype ?? 'none'}`) })}
-          options={HYPE_OPTIONS}
+          options={hypeOptions()}
           value={hype}
           onPick={(next) => void act(() => updatePlace({ placeId: place._id, hypeOverride: next === 'auto' ? null : next }), t('manage.venues.place.hypeSaved'))}
           onClose={close}

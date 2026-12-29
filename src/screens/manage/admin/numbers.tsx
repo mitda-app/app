@@ -1,10 +1,11 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { addHistory, type History } from '@convex/lib/pulse';
 import { DAY, HOUR } from '@convex/lib/time';
 import { cardSurface } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -28,7 +29,7 @@ import { MailNumbers } from './mail-numbers';
 import { AdminScreen, useDesk } from './panes';
 
 type Overview = FunctionReturnType<typeof api.adminContent.overview>;
-type Pulse = FunctionReturnType<typeof api.pulse.adminStats>;
+type Pulse = FunctionReturnType<typeof api.pulse.adminStats> & History;
 
 const tabular = { fontVariant: ['tabular-nums'] } as const;
 // The people numbers are counted in UTC days ("2026-11-12" → "12.11.").
@@ -280,7 +281,10 @@ export function AdminNumbers() {
   // stays up while the next one loads.
   const clock = queryClock(useNow());
   const [view, setView] = useState<(typeof VIEWS)[number]>('people');
-  const pulse = useKept(useQuery(api.pulse.adminStats, { now: clock }));
+  const live = useKept(useQuery(api.pulse.adminStats, { now: clock }));
+  const past = useKept(useQuery(api.pulse.adminPast, { day: Math.floor(clock / DAY) }));
+  // Around midnight one of the two is a day ahead for a moment: the last whole answer stays until they are on the same day.
+  const pulse = useKept(useMemo((): Pulse | undefined => (live && past && live.days.at(-1)?.day === past.days.at(-1)?.day ? { ...live, ...addHistory(past, live) } : undefined), [live, past]));
   // One view's own numbers each: asked while it is open, and what it had stays for the way back.
   const overview = useKept(useQuery(api.adminContent.overview, view === 'programme' ? { now: queryClock(clock, HOUR) } : 'skip'));
   const stats = useKept(useQuery(api.redemptions.adminStats, view === 'deals' ? { now: clock } : 'skip'));

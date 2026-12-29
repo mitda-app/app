@@ -93,13 +93,11 @@ export function checkRequest(r: RequestIn, home: boolean, now: number) {
 /** A public listing needs words a stranger can decide by. */
 export const checkDescription = (raw: string) => checkPublicName(text(raw, 20, 200, 'description 20–200 chars'));
 /**
- * Where "In mitda zeigen" stands after the host's change. `ask` true: asked for (what is public stays public, a no can
- * be asked again); false: taken back. `rewritten`: the words or the place changed, so what we looked at is not what
- * stands there any more and a public one waits for us again.
+ * Where "In mitda zeigen" stands after the host's change. `ask` false: taken back. `rewritten`: the words or the place
+ * changed, so what we looked at is not what stands there any more and a public one waits for us again.
  */
-export function publishAfter(now: Publish | undefined, ask: boolean | undefined, rewritten: boolean): Publish | undefined {
+export function publishAfter(now: Publish | undefined, ask: false | undefined, rewritten: boolean): Publish | undefined {
   if (ask === false) return undefined;
-  if (ask === true) return now === 'public' && !rewritten ? 'public' : 'asked';
   return now === 'public' && rewritten ? 'asked' : now;
 }
 

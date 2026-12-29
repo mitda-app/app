@@ -1,13 +1,14 @@
-import { StatusBar } from "expo-status-bar";
-import type { ReactNode } from "react";
-import { ScrollView, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedKeyboard, useAnimatedStyle, type AnimatedProps } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
+import { ScrollView, View, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, type AnimatedProps } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { OnSoft } from "@/components/themed-text";
-import { MaxContentWidth, radius, space, usePoster } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
-import { ScrollEdge } from "../../modules/scroll-edge";
+import { OnSoft } from '@/components/themed-text';
+import { MaxContentWidth, radius, space, usePoster } from '@/constants/theme';
+import { useAnimatedKeyboardHeight } from '@/hooks/use-animated-keyboard-height';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { ScrollEdge } from '../../modules/scroll-edge';
 
 /**
  * Full-screen brand poster for sign-in and setup (BRAND.md "Full-screen brand moments"): flamingo with a plum corner
@@ -20,10 +21,7 @@ export function Poster({ children, base }: { children: ReactNode; /** The ink ba
   const p = usePoster();
   const insets = useSafeAreaInsets();
   // RN renders CSS gradients natively since 0.80; the type still lacks them.
-  const bg = {
-    backgroundColor: p.bg,
-    backgroundImage: p.gradient,
-  } as ViewStyle;
+  const bg = { backgroundColor: p.bg, backgroundImage: p.gradient } as ViewStyle;
   return (
     // The gradient sits on a plain View: Android's ScrollView doesn't draw one.
     <View style={[{ flex: 1 }, bg]}>
@@ -38,16 +36,15 @@ export function Poster({ children, base }: { children: ReactNode; /** The ink ba
           paddingTop: insets.top + space.md,
           paddingBottom: base ? space.lg : insets.bottom + space.lg,
           paddingHorizontal: space.xl,
-          width: "100%",
+          width: '100%',
           maxWidth: MaxContentWidth,
-          alignSelf: "center",
-        }}
-      >
-        <StatusBar style={useColorScheme() === "dark" ? "light" : "dark"} />
+          alignSelf: 'center',
+        }}>
+        <StatusBar style={useColorScheme() === 'dark' ? 'light' : 'dark'} />
         {children}
       </ScrollView>
       {/* iOS 26: the system's scroll edge effect under the status bar once the content scrolls up into it. */}
-      <ScrollEdge pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top }} />
+      <ScrollEdge pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
       {base}
       {base ? <KeyboardRoom /> : null}
     </View>
@@ -56,8 +53,8 @@ export function Poster({ children, base }: { children: ReactNode; /** The ink ba
 
 /** As tall as the keyboard, under the base: the base and its button ride on it (Android edge-to-edge resizes nothing by itself). */
 function KeyboardRoom() {
-  const keyboard = useAnimatedKeyboard();
-  const room = useAnimatedStyle(() => ({ height: keyboard.height.value }));
+  const keyboard = useAnimatedKeyboardHeight();
+  const room = useAnimatedStyle(() => ({ height: keyboard.value }));
   const p = usePoster();
   return <Animated.View style={[{ backgroundColor: p.base }, room]} />;
 }
@@ -70,16 +67,15 @@ function KeyboardRoom() {
  * @not A pinned bar on a page or in a sheet (`Dock`, the sheet's own actions). A dark card inside content.
  * @limit Only as a `Poster`'s `base`. One filled button; a second action is `plain` in `brandSurface.flamingo`. Provider buttons in it take `scheme="dark"`.
  */
-export function PosterBase({ children, entering, exiting }: { children: ReactNode; entering?: AnimatedProps<ViewStyle>["entering"]; exiting?: AnimatedProps<ViewStyle>["exiting"] }) {
+export function PosterBase({ children, entering, exiting }: { children: ReactNode; entering?: AnimatedProps<ViewStyle>['entering']; exiting?: AnimatedProps<ViewStyle>['exiting'] }) {
   const insets = useSafeAreaInsets();
   const p = usePoster();
   return (
     <Animated.View
       entering={entering}
       exiting={exiting}
-      style={{ backgroundColor: p.base, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, borderCurve: "continuous", paddingTop: space.lg, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.xl }}
-    >
-      <View style={{ gap: space.md, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center" }}>
+      style={{ backgroundColor: p.base, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, borderCurve: 'continuous', paddingTop: space.lg, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.xl }}>
+      <View style={{ gap: space.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
         <OnSoft.Provider value="ink">{children}</OnSoft.Provider>
       </View>
     </Animated.View>
@@ -94,24 +90,6 @@ export function PosterBase({ children, entering, exiting }: { children: ReactNod
  */
 export function PosterCard({ children }: { children: ReactNode }) {
   const p = usePoster();
-  const bg = {
-    backgroundColor: p.bg,
-    backgroundImage: p.gradient,
-  } as ViewStyle;
-  return (
-    <View
-      style={[
-        {
-          padding: space.xl,
-          gap: space.lg,
-          borderRadius: radius.xxl,
-          borderCurve: "continuous",
-          overflow: "hidden",
-        },
-        bg,
-      ]}
-    >
-      {children}
-    </View>
-  );
+  const bg = { backgroundColor: p.bg, backgroundImage: p.gradient } as ViewStyle;
+  return <View style={[{ padding: space.xl, gap: space.lg, borderRadius: radius.xxl, borderCurve: 'continuous', overflow: 'hidden' }, bg]}>{children}</View>;
 }

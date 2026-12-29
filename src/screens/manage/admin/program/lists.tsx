@@ -64,7 +64,7 @@ export function Rows({ view, filter, selected, open, onReset, onNew }: { view: K
             with: [venueRel(p.organizerId, p.organizerName)],
             thumb: (small: boolean) => <Thumb image={p.image} kind="place" seed={p._id} categories={p.categories} small={small} />,
             badges: [
-              p.status === 'hidden' && muted(t('manage.shell.hidden')),
+              p.status === 'hidden' && muted(t('manage.shell.state.hidden')),
               p.pendingChange && { label: t('manage.shell.changePending'), tone: 'wait' as const },
               p.stale && { label: t('manage.admin.staleBadge'), tone: 'wait' as const },
               p.gaps.length > 0 && muted(t('manage.admin.gapsBadge', { count: p.gaps.length })),

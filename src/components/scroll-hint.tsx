@@ -14,6 +14,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '@/components/icon';
+import { useStill } from '@/components/motion';
 import { Touchable } from '@/components/touchable';
 import { colors, control, iconSize, radius, scrollHint, shadow, space } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -56,6 +57,7 @@ type StripFrame = { x: number; width: number };
  */
 export function useRevealStrip<T>(value: T, onMove?: (frame: StripFrame, animated: boolean) => void) {
   const reduce = useReducedMotion();
+  const still = useStill();
   const { more, scroll } = useScrollHints();
   const frames = useRef(new Map<T, StripFrame>());
   const viewport = useRef(0);
@@ -72,7 +74,7 @@ export function useRevealStrip<T>(value: T, onMove?: (frame: StripFrame, animate
     if (v === value) reveal(v, false);
   };
   return {
-    reduce,
+    reduce: still, // for what is drawn
     more,
     scroll: {
       ...scroll,

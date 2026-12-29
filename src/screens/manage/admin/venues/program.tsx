@@ -10,11 +10,12 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
 import { Message } from '@/components/screen-state';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 
 import { Actions, StubRow } from '../../page';
-import { useRowAction } from '../actions';
-import { dots, MoreRow, useShown } from '../panes';
+import { MoreRow, useShown } from '../../rows';
+import { dots } from '../panes';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
 type Deal = Venue['program']['deals'][number];

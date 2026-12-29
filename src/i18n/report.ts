@@ -38,7 +38,6 @@ export const de = {
   send: 'Melden',
   thanks: 'Danke, wir schauen uns das an.',
   thanksMail: 'Die Bestätigung kommt gleich per Mail.',
-  badEmail: 'Die E-Mail-Adresse sieht nicht richtig aus.',
 
   // Dashboard: admin queue and the venue's activity page
   admin: {
@@ -114,7 +113,6 @@ export const en: typeof de = {
   send: 'Report',
   thanks: 'Thanks, we’ll take a look.',
   thanksMail: 'A confirmation is on its way to your inbox.',
-  badEmail: 'That email address doesn’t look right.',
 
   admin: {
     title: 'Reports',

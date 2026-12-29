@@ -20,11 +20,11 @@ import { imageArgs, imageOf, ImageSection, type ImageState } from '../image';
 import type { ControlProps, Edit } from './kit';
 
 /** A one-line text fact as a labelled field. `labelKey`: the field's label. */
-export const textControl = (labelKey: string, field?: Partial<ComponentProps<typeof Field>>) =>
+export const textControl = (labelKey: string, field?: Partial<ComponentProps<typeof Field>>, hintKey?: string) =>
   function TextControl({ draft, set }: ControlProps<unknown, string>) {
     return (
       <Section>
-        <Field label={t(labelKey)} value={draft} onChangeText={set} {...field} />
+        <Field label={t(labelKey)} value={draft} onChangeText={set} hint={hintKey && t(hintKey)} {...field} />
       </Section>
     );
   };
@@ -106,11 +106,11 @@ export const ageText = ({ ageMin, ageMax }: Aged) =>
         : undefined;
 
 /** The age lock of an event or a place: both ends in one editor, saved together. `hint`: a line under it. */
-export const ageEdit = <C extends Aged>(hint?: string): Edit<C, { ageMin?: number | null; ageMax?: number | null }, Aged> => ({
+export const ageEdit = <C extends Aged>(hintKey?: string): Edit<C, { ageMin?: number | null; ageMax?: number | null }, Aged> => ({
   keys: ['ageMin', 'ageMax'],
   initial: (card) => ({ ageMin: card.ageMin, ageMax: card.ageMax }),
   Control: function AgeControl({ draft, set }) {
-    return <AgeSections ageMin={draft.ageMin} ageMax={draft.ageMax} onMin={(age) => set((d) => ({ ...d, ageMin: age ?? null }))} onMax={(age) => set((d) => ({ ...d, ageMax: age ?? null }))} footer={hint} />;
+    return <AgeSections ageMin={draft.ageMin} ageMax={draft.ageMax} onMin={(age) => set((d) => ({ ...d, ageMin: age ?? null }))} onMax={(age) => set((d) => ({ ...d, ageMax: age ?? null }))} footer={hintKey && t(hintKey)} />;
   },
   args: (age) => age,
   bad: (age) => age.ageMin !== null && age.ageMax !== null && age.ageMax < age.ageMin,

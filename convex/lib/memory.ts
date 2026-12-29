@@ -205,15 +205,6 @@ export const skipsAt = <R extends Rule>(rules: readonly R[], at: Scope): R[] =>
 /** Is this title left out by one of the words? Case and accents do not matter. */
 export const leftOut = (title: string, words: readonly string[]) => words.some((w) => fold(title).includes(fold(w)));
 
-/** A source's old free notes as rules: a line each, a line too long for one at its sentences. No word is lost. */
-export const notesToRules = (notes: string) =>
-  notes
-    .split(/\n+/)
-    .map((l) => l.replace(/^[\s•*-]+/, '').trim())
-    .filter((l) => l.length > 1)
-    .flatMap((line) =>
-      line.length <= RULE_MAX ? [line] : line.split(/(?<=[.!?])\s+/).reduce<string[]>((out, s) => (out.length && out.at(-1)!.length + s.length < RULE_MAX ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []),
-    );
 const ENOUGH = 3; // new corrections of one source, Place or topic before it is worth an ask
 const BACKED = 2; // corrections behind one rule: one alone is a slip, not a pattern
 const BATCH = 40;

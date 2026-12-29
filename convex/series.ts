@@ -33,7 +33,7 @@ type Series = Doc<'eventSeries'>;
 // The rule and content fields; the place arrives from the form as a plain string. The translation is ours, never sent.
 // description: unset = leave it alone (builds before descriptions), '' clears.
 const fields = {
-  ...schema.tables.eventSeries.validator.omit('organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote', 'unseen', 'descriptionAlt').fields,
+  ...schema.tables.eventSeries.validator.omit('binnedAt', 'announcedAt', 'organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote', 'unseen', 'descriptionAlt').fields,
   placeId: v.optional(v.string()),
 };
 type Input = ObjectType<typeof fields>;

@@ -35,8 +35,9 @@ import { haptic } from '@/utils/haptics';
 import { errorCode, errorKey, errorText } from '@/utils/manage-error';
 
 import { SegmentedRow } from '../page';
+import { StaggerRow } from '../rows';
 import { category } from './inbox/kit';
-import { AdminScreen, ListSkeleton, StaggerRow, useDesk } from './panes';
+import { AdminScreen, ListSkeleton, useDesk } from './panes';
 
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.audience.${key}`, options);
 const errorOf = (e: unknown) => p(`error.${errorKey(errorCode(e))}`, { defaultValue: errorText(e) });

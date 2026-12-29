@@ -12,15 +12,16 @@ import { Button } from '@/components/button';
 import { QrCode } from '@/components/qr-code';
 import { Segmented } from '@/components/segmented';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { SkeletonRows } from '@/components/skeleton';
 import { iconSize } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { publicUrl } from '@/utils/share';
 
-import { useRowAction } from './admin/actions';
 import { ROLE_OPTIONS } from './choices';
 
 const QR = iconSize.illustration * 1.5;
@@ -83,7 +84,7 @@ export function TeamMemberSheet() {
   const [asking, setAsking] = useState(false);
   // Kept: removed here, the sheet still shows them while it closes.
   const member = useKept(team?.members.find((m) => m.membershipId === id));
-  if (!member) return <Sheet title={team ? t('manage.facts.gone') : ''} />;
+  if (!member) return <Sheet title={team ? t('manage.facts.gone') : ''}>{team ? null : <SkeletonRows rows={2} lead={null} />}</Sheet>;
   const name = member.name ?? t<string>('manage.team.noName');
   if (asking) {
     return (

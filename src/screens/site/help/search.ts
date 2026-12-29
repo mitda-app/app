@@ -1,6 +1,7 @@
 // The help centre's search (docs/tech/SITE.md "Help"): in the browser, over the articles the page already has.
 import { hayOf, holds, wordsOf } from '../../../../convex/lib/search.ts';
-import { HELP, plain, type HelpArticle } from './articles.ts';
+import { HELP, linesOf, plain } from './articles.ts';
+import type { HelpArticle } from './types.ts';
 
 /** More answers than this are none. */
 const MOST = 8;
@@ -19,7 +20,7 @@ export function searchHelp(query: string, language: 'de' | 'en'): HelpArticle[] 
   if (!words.length) return [];
   const found = HELP.map((article) => {
     const text = article[language];
-    const [title, extra, body] = [hayOf([text.title]), hayOf([article.words]), hayOf([text.short, ...(text.steps ?? []), ...(text.notes ?? [])].map(plain))];
+    const [title, extra, body] = [hayOf([text.title]), hayOf([article.words]), hayOf([text.short, ...linesOf(text.body)].map(plain))];
     const points = words.map((w) => (holds(title, w) ? 3 : holds(extra, w) ? 2 : holds(body, w) ? 1 : 0));
     return { article, hits: points.filter(Boolean).length, score: points.reduce<number>((a, b) => a + b, 0) };
   })

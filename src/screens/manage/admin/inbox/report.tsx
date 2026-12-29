@@ -10,13 +10,14 @@ import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section, ThumbIcon } from '@/components/form';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 
 import { Actions } from '../../page';
 import { NoteBox, Tile } from '../../tile';
-import { ReasonSheet, useRowAction } from '../actions';
+import { ReasonSheet } from '../actions';
 import { useSettle, useDecisions } from './decide';
 import { Cells, Decide, Quote, type KindProps } from './kit';
 
@@ -37,7 +38,7 @@ export function ReportCard({ entry, onDecided, onBack, onKeys, wide, locked }: K
   const [deciding, setDeciding] = useState<{ upheld?: boolean }>();
   const done = (upheld?: boolean, decision?: { outcome: Outcome; reason?: string }) => {
     if (r.email && !decision) return setDeciding({ upheld });
-    settle(decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'), () => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }));
+    settle(decision ? t('report.admin.decided') : upheld && r.own ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'), () => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }));
   };
   // An invitation: its page while it lasts, its host to ban (an account only), the invitation to call off.
   const g = r.gathering;
@@ -72,7 +73,7 @@ export function ReportCard({ entry, onDecided, onBack, onKeys, wide, locked }: K
           main={{ label: t('manage.inbox.resolve'), run: () => done() }}
           no={
             r.organizerId
-              ? { label: t('manage.inbox.upheld'), key: false, run: () => confirm({ title: t('manage.inbox.upheldConfirm'), body: t('manage.inbox.upheldBody', { venue }), action: t('manage.inbox.upheld'), onConfirm: () => done(true) }) }
+              ? { label: t('manage.inbox.upheld'), key: false, run: () => (!r.own ? done(true) : confirm({ title: t('manage.inbox.upheldConfirm'), body: t('manage.inbox.upheldBody', { venue }), action: t('manage.inbox.upheld'), onConfirm: () => done(true) })) }
               : undefined
           }>
           {r.round?.roundId || (r.round?.aboutId && !r.round.aboutBanned) ? (

@@ -372,6 +372,7 @@ export default defineSchema({
     startsAt: v.number(),
     endsAt: v.optional(v.number()),
     longUntil: v.optional(v.number()), // = endsAt on a run of more than a week (an exhibition), else unset; every writer calls convex/lib/longRun.ts `markLongRun`
+    runUntil: v.optional(v.union(v.number(), v.null())), // = endsAt on a run of one to seven days (a festival), else null; unset = not marked yet (`feed:backfillRuns`)
     categories: v.array(v.string()),
     setting,
     priceMin: v.optional(v.number()), // euro cents
@@ -425,6 +426,7 @@ export default defineSchema({
     .index('by_unseen', ['unseen'])
     .index('by_city_status_start', ['cityId', 'status', 'startsAt'])
     .index('by_city_status_long', ['cityId', 'status', 'longUntil']) // long runs still on (convex/feed.ts `eventsIn`)
+    .index('by_city_status_run', ['cityId', 'status', 'runUntil', 'startsAt']) // shorter runs still on, and what is not marked yet (same place)
     .index('by_organizer_start', ['organizerId', 'startsAt'])
     .index('by_place_start', ['placeId', 'startsAt'])
     .index('by_series_occurrence', ['seriesId', 'occurrence'])
@@ -482,7 +484,6 @@ export default defineSchema({
     validToTime: v.optional(v.string()),
     validFromDate: v.optional(v.number()),
     validToDate: v.optional(v.number()),
-    maxRedemptionsPerDay: v.optional(v.number()), // shortcut: old rows only, read via dealCap; saving moves it to `cap`
     // Limits (docs/tech/MANAGE.md "Redemption"): `perGuest` unset = once per night; `cap` unset = no total limit.
     perGuest: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })),
     cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })), // 'ever': a campaign's rounds at this place
@@ -490,7 +491,6 @@ export default defineSchema({
     rules: v.optional(v.array(v.union(v.literal('perTable'), v.literal('notCombinable'), v.literal('reservation'), v.literal('dineIn')))),
     finePrint: v.optional(v.string()),
     ageMin: v.optional(v.number()), // 16 = beer, wine, sparkling wine; 18 = spirits; unset = no alcohol (docs/tech/AGE.md)
-    requiresAge18: v.optional(v.boolean()), // shortcut: old rows only, read via dealAgeMin; drop the field once no row has it
     titleAlcoholFree: v.optional(v.string()), // set = the deal has an alcohol-free variant
     status: v.union(v.literal('draft'), v.literal('active'), v.literal('paused')),
     resumeAt: v.optional(v.number()), // "Pause bis morgen": a paused deal switches itself back on then (manage.resumeDeal)
@@ -515,6 +515,7 @@ export default defineSchema({
     // the venue can't edit them. `brand` is the campaign's look, copied so a card needs no second read.
     campaignId: v.optional(v.id('campaigns')),
     brand: v.optional(brandLook),
+    given: v.optional(v.number()), // a campaign's deal: its rounds that count, kept by convex/campaigns.ts `countRound`; unset = 0
     stockAt: v.optional(v.number()), // the goods are at the venue (the venue or an admin said so): the deal runs from then
     stockOutAt: v.optional(v.number()), // the venue reported the goods gone before its rounds were: the deal ended there
   })
@@ -717,7 +718,7 @@ export default defineSchema({
     allInterests: v.optional(v.boolean()), // "Mich holt alles raus": every category, also ones added later (interests is then empty)
     dropOptIn: v.optional(v.boolean()), // wants the Wochenend-Drop push
     mailOff: v.optional(v.array(v.union(v.literal('push'), v.literal('notice')))), // mails unsubscribed from (lib/mailOff.ts); unset = none
-    pushOff: v.optional(v.array(v.string())), // the other kinds switched off in Einstellungen: 'plans' | 'places' | 'morning' (lib/notify.ts); unset = all on
+    pushOff: v.optional(v.array(v.string())), // the other kinds switched off in Einstellungen: 'plans' | 'places' | 'morning' | 'news' | 'tips' (lib/notify.ts); unset = all on
     lang: v.optional(v.union(v.literal('de'), v.literal('en'))), // the language the app shows on this account's devices; pushes and mails are written in it. Unset = German
     cityId: v.optional(v.id('cities')), // the region the app shows: whose Wochenend-Drop is pushed. Unset = the first region
     setupDoneAt: v.optional(v.number()),
@@ -775,7 +776,7 @@ export default defineSchema({
     meetPlaceId: v.optional(v.id('places')), // meet = 'place': where we pre-drink
     meetLead: v.optional(v.number()), // MEET_LEADS: minutes before the event's start; unset = 15
     sign: v.optional(v.string()), // SIGNS: "Wir tragen was Gelbes"
-    cityId: v.optional(v.id('cities')), // the event's city, for `around`; unset on rounds from before 1.83 (`rounds:backfillCity`)
+    cityId: v.optional(v.id('cities')), // the event's city, for `around`; unset only on rounds from before 1.83
   })
     .index('by_event', ['eventId'])
     .index('by_host', ['hostId'])
@@ -895,7 +896,7 @@ export default defineSchema({
     approvedCount: v.number(),
     status: v.union(v.literal('active'), v.literal('suspended')),
     isHouse: v.optional(v.boolean()), // "mitda Redaktion": owns curated content; its places stay claimable
-    trusted: v.optional(v.boolean()), // before trust levels: read by lib/trust.ts for old rows (true = trusted, false = new)
+    trusted: v.optional(v.boolean()), // read by nothing: a stored house account still has it, and a deploy fails on a field the schema does not know
     trust: v.optional(v.union(v.literal('new'), v.literal('trusted'), v.literal('partner'))), // docs/tech/ADMIN.md "Trust"; unset = the approvedCount rule
     stage: v.optional(v.string()), // its journey stage (lib/journey.ts) as the digest job last saw it
     stageAt: v.optional(v.number()), // … and since when: "stuck longest" in the admin's venue list
@@ -904,6 +905,13 @@ export default defineSchema({
     terms: v.optional(v.object({ version: v.string(), at: v.number(), by: v.id('users') })), // the Partnerbedingungen an owner accepted (lib/terms.ts)
     // Changed Partnerbedingungen: how and when this venue was told (lib/terms.ts TermsNotice); the 30 days run from `at`.
     termsNotice: v.optional(termsNotice),
+    // Tips to its people (convex/nudges.ts): what went out lately, and what somebody said "Nicht jetzt" to.
+    nudges: v.optional(
+      v.object({
+        sent: v.array(v.object({ kind: v.union(v.literal('first'), v.literal('morning'), v.literal('near'), v.literal('repeat'), v.literal('sign')), at: v.number() })),
+        rests: v.object({ repeat: v.optional(v.object({ times: v.number(), until: v.number() })), gap: v.optional(v.object({ times: v.number(), until: v.number() })) }),
+      }),
+    ),
   }).index('by_city', ['cityId']),
 
   memberships: defineTable({ userId: v.id('users'), organizerId: v.id('organizers'), role })
@@ -911,7 +919,7 @@ export default defineSchema({
     .index('by_user', ['userId', 'organizerId'])
     .index('by_organizer', ['organizerId']),
 
-  // Single-use team invite link, valid 7 days.
+  // Single-use team invite link, valid 7 days; the row goes 30 days after that.
   invites: defineTable({
     token: v.string(),
     organizerId: v.id('organizers'),
@@ -922,7 +930,8 @@ export default defineSchema({
     replaces: v.optional(v.id('memberships')), // who accepts takes this member's seat (team.adminInvite: they can't get into their account any more)
   })
     .index('by_token', ['token'])
-    .index('by_organizer', ['organizerId']),
+    .index('by_organizer', ['organizerId'])
+    .index('by_expires', ['expiresAt']), // the daily clean-up (convex/retention.ts)
 
   // "Join mitda" (new venue) and "Das ist mein Place" (claim an existing place). Reviewed by admins.
   requests: defineTable({
@@ -942,7 +951,7 @@ export default defineSchema({
     lng: v.optional(v.number()),
     nudgedAt: v.optional(v.number()), // the requester asked for an answer (at most once a day): back to the top of the queue
     status: v.union(v.literal('pending'), v.literal('approved'), v.literal('rejected')),
-    reviewedBy: v.optional(v.id('users')),
+    reviewedBy: v.optional(v.id('users')), // written by nothing: stored rows may still have it (who decided is in auditLog)
     reviewedAt: v.optional(v.number()),
     rejectReason: v.optional(v.string()),
     invited: v.optional(v.literal(true)), // approved, but the owner invite went to an address this account had not proven
@@ -1309,7 +1318,7 @@ export default defineSchema({
     userId: v.optional(v.id('users')), // reporter, if signed in; cleared on account deletion
     organizerId: v.optional(v.id('organizers')), // the venue of the item when it was reported (forOrganizer); unset for rounds
     status: v.union(v.literal('open'), v.literal('done')),
-    resolvedBy: v.optional(v.id('users')),
+    resolvedBy: v.optional(v.id('users')), // written by nothing: a stored report still has it (who closed it is in auditLog)
     resolvedAt: v.optional(v.number()),
   })
     .index('by_status', ['status', 'resolvedAt'])
@@ -1420,6 +1429,9 @@ export default defineSchema({
 
   // The background jobs' last success and error (convex/jobs.ts, docs/tech/ERRORS.md "Jobs"). `toldAt`: admins heard that it stands still.
   jobRuns: defineTable({ name: v.string(), okAt: v.number(), error: v.optional(v.string()), toldAt: v.optional(v.number()) }).index('by_name', ['name']),
+  // A run of the model's judge that is at work (convex/judge.ts `alone`), so no second one pays for the same. key: 'waiting'
+  // or 'places'. A run that died is over once `until` has passed. `again`: one came meanwhile (true: someone waits for it).
+  judging: defineTable({ key: v.string(), until: v.number(), again: v.optional(v.boolean()) }).index('by_key', ['key']),
   // One row: how far the backend's function log was read for errors (convex/serverErrors.ts).
   errorLog: defineTable({ cursor: v.number() }),
   // Searches that found nothing (convex/search.ts `missed`): the words and how often per week (its Monday, YYYY-MM-DD).
@@ -1535,13 +1547,11 @@ export default defineSchema({
     categories: v.array(v.string()), // what its events are; set on every new one
     active: v.boolean(),
     auto: v.boolean(), // an admin's switch: complete new events go live without review (finds.setAuto)
-    notes: v.optional(v.string()), // the admin's words to the model about this page ("nur Konzerte, keine Dinner")
-    skip: v.optional(v.array(v.string())), // kinds of events an admin discarded here: the model leaves their like out (finds.discard)
     hash: v.optional(v.string()), // of the page text the model last read: an unchanged page is not read again
     checkedAt: v.optional(v.number()),
     okAt: v.optional(v.number()), // the last read that worked
     fails: v.number(), // failed reads in a row
-    error: v.optional(v.string()), // a code the admin screen explains: 'http 403', 'unreachable', 'ai 429' (older rows: 'gemini 429'), 'no key', 'no events', …; 'ai cap' and 'ai off' come without `fails`: it only waits
+    error: v.optional(v.string()), // a code the admin screen explains: 'http 403', 'unreachable', 'ai 429', 'no key', 'no events', …; 'ai cap' and 'ai off' come without `fails`: it only waits
     errorDetail: v.optional(v.string()), // the error's own words beside the code: the Maps browser's message, the search it broke on
     // What a read is doing right now, for the Quellen tile (finder.ts `working`): 'read', Maps' 'search' (name: the word),
     // 'later' before its panels (name: their start, at: then), 'panels' between two place panels, 'panel' and 'photos' (name: the place). `at`: its last step; an old one is a read that died.
@@ -1615,6 +1625,7 @@ export default defineSchema({
     unsortedAt: v.optional(v.number()), // went live unseen with such a category: its start, for the inbox (judge.unsorted)
   })
     .index('by_source_key', ['sourceId', 'key'])
+    .index('by_open', ['sourceId', 'placeId', 'quiet', 'fit.at']) // judge.placesTodo: found places not ours and not answered, by when the model last looked
     .index('by_source_seen', ['sourceId', 'seenAt']) // finds.markGone: what a read did not list
     .index('by_ask', ['ask', 'askedAt'])
     .index('by_event', ['eventId'])
@@ -1678,6 +1689,7 @@ export default defineSchema({
 
   // Mail that reached REPLY_DOMAIN. `emailId` (Resend's) is the dedupe key. 'new' = body not fetched yet; 'posted' = in its
   // thread; 'skipped' = auto-reply or bounce; 'unmatched' = no thread or an unknown sender: the inbox's `mail` lane.
+  // Gone 30 days after it came in, 'unmatched' after 180 (convex/retention.ts): what was said stands in the conversation.
   inboundMail: defineTable({
     emailId: v.string(),
     status: v.union(v.literal('new'), v.literal('posted'), v.literal('skipped'), v.literal('unmatched'), v.literal('dismissed')),
@@ -1687,8 +1699,10 @@ export default defineSchema({
     threadId: v.optional(v.id('threads')),
     reason: v.optional(v.string()),
     text: v.optional(v.string()), // unmatched only: the cut text, so an admin can file it
+    tries: v.optional(v.number()), // how often a fetch that died was started again (inbound.ts `retryStuck`)
   })
     .index('by_email', ['emailId'])
+    .index('by_thread', ['threadId']) // goes with its conversation (threads.ts `removeThread`)
     .index('by_status', ['status']),
 
   // What became of a mail we sent (convex/mails.ts, docs/tech/MAIL.md "What became of a mail"); gone after 30 days
@@ -1886,7 +1900,7 @@ export default defineSchema({
   })
     .index('by_target', ['channel', 'platform', 'runtimeVersion'])
     .index('by_channel', ['channel', 'platform']),
-  // Every bundle and asset an update ever named, once per content hash, so the next update uploads only what changed.
+  // Every bundle and asset a kept update names, once per content hash, so the next update uploads only what changed.
   appUpdateFiles: defineTable({ hash: v.string(), storageId: v.id('_storage') }).index('by_hash', ['hash']),
   // One-time links to the database dashboard and the browser sessions they open (convex/database.ts); each goes when it runs out.
   databaseKeys: defineTable({

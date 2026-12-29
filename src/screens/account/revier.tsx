@@ -15,6 +15,7 @@ import { Media } from '@/components/media';
 import { Appear, Swap } from '@/components/motion';
 import { Page } from '@/components/page';
 import { SignIn } from '@/components/sign-in';
+import { SkeletonRows } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { radius, space, timelineRow, useBrand } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
@@ -81,10 +82,10 @@ function SpotRow({ place, now }: { place: Spot; now: number }) {
 /**
  * "Dein Revier" on Konto: the last three places with the last thing the person was at there, "Alle" behind the header
  * once there are more, and the crew's faces as the way to the crew. Nothing yet: what will land here and the way into
- * Entdecken, never a row of zeros. Loading shows nothing (fast data, MOTION.md): the block fades in.
+ * Entdecken, never a row of zeros. While it loads its rows have their room.
  */
 export function RevierBlock({ revier, crew, now }: { revier: Revier | undefined; crew: string[] | undefined; now: number }) {
-  if (!revier) return null;
+  if (!revier) return <SkeletonRows title="editorial" lead="thumb" />;
   const { places } = revier;
   return (
     <Appear style={{ gap: space.md }}>

@@ -15,7 +15,8 @@ import { checkListTitle, currentItems, DEFAULT_LIST, firstName, hasItem, LISTS_M
 import { CITY_TZ } from './lib/time';
 
 const kind = v.union(v.literal('event'), v.literal('place'));
-const PREVIEW = 6; // newest saves per list on the Pläne tab's rail
+const PREVIEW = 6; // newest saves looked at per list
+const PREVIEW_AHEAD = 2; // `mine` stops at this many that are still to come: its readers show one, the second is there once that has begun
 
 /** Oldest first: the first one is "Gemerkt", the default for the bookmark button. */
 export function listsOf(ctx: QueryCtx, ownerId: Id<'users'>) {
@@ -74,21 +75,25 @@ async function previewItem(ctx: QueryCtx, item: ItemRef) {
   };
 }
 
-/** My lists (the /saved page), each with its newest saves as `preview` for the "Gemerkt" rail of the Pläne tab. Empty for guests. */
+/**
+ * My lists (the /saved page). `preview`: a list's newest saves, for the one saved thing Pläne and the widget name (the
+ * first across the lists that is not over). So only the first lists have one, until enough is still to come. Empty for guests.
+ */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
     const userId = await authUserId(ctx);
     if (!userId) return [];
-    return Promise.all(
-      (await listsOf(ctx, userId)).map(async (l) => ({
-        _id: l._id,
-        title: l.title,
-        token: l.shareToken,
-        count: l.items.length,
-        preview: (await Promise.all(l.items.slice(0, PREVIEW).map((item) => previewItem(ctx, item)))).filter((x) => x !== null),
-      })),
-    );
+    const now = Date.now();
+    const out = [];
+    let ahead = 0;
+    for (const l of await listsOf(ctx, userId)) {
+      const items = ahead < PREVIEW_AHEAD ? l.items.slice(0, PREVIEW) : [];
+      const preview = (await Promise.all(items.map((item) => previewItem(ctx, item)))).filter((x) => x !== null);
+      ahead += preview.filter((x) => x.startsAt === null || x.startsAt > now).length;
+      out.push({ _id: l._id, title: l.title, token: l.shareToken, count: l.items.length, preview });
+    }
+    return out;
   },
 });
 

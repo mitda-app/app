@@ -20,7 +20,7 @@ async function issue(ctx: MutationCtx, userId: Id<'users'>, kind: Kind) {
   const token = newToken();
   const expiresAt = Date.now() + (kind === 'link' ? LINK_MS : SESSION_MS);
   const id = await ctx.db.insert('databaseKeys', { hash: await saltedHash(token), kind, userId, expiresAt });
-  await ctx.scheduler.runAt(expiresAt, internal.database.expire, { id });
+  await ctx.scheduler.runAt(expiresAt, internal.retention.expire, { id });
   return token;
 }
 
@@ -63,11 +63,4 @@ export const allowed = internalQuery({
   handler: async (ctx, { token, now }) => (await valid(ctx, token, 'session', now)) !== null,
 });
 
-export const expire = internalMutation({
-  args: { id: v.id('databaseKeys') },
-  returns: v.null(),
-  handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
-    return null;
-  },
-});
+export { expire } from './retention'; // jobs already planned call it by this name: delete it with the next deploy

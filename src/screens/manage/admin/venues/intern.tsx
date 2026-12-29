@@ -13,25 +13,26 @@ import { Swap } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { space } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { TextSheet, useRowAction } from '../actions';
+import { TextSheet } from '../actions';
 import { Team } from './team';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
 type Level = Venue['trust'];
 
-const LEVELS = (['new', 'trusted', 'partner'] as const).map((value) => ({ value, label: t(`manage.venues.level.${value}`) }));
+const levels = () => (['new', 'trusted', 'partner'] as const).map((value) => ({ value, label: t(`manage.venues.level.${value}`) }));
 const padded = { padding: space.lg } as const;
 // The texts we keep about a venue: each is one row, and one field in its sheet.
-const TEXTS = {
+const texts = () => ({
   note: { label: t('manage.admin.note'), hint: t('manage.admin.noteHint'), multiline: true, maxLength: 1000 },
   name: { label: t('manage.admin.venueName'), maxLength: 80 },
   contactName: { label: t('manage.admin.contactName'), maxLength: 80 },
   contact: { label: t('manage.admin.contact'), maxLength: 120, autoCapitalize: 'none' },
-} as const;
-type TextKey = keyof typeof TEXTS;
+}) as const;
+type TextKey = keyof ReturnType<typeof texts>;
 
 /** The level as one choice with what it means; the venue hears of a change (admin.setTrust), so the sheet says so before. */
 function TrustSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
@@ -55,7 +56,7 @@ function TrustSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
           </>
         }>
         <Section>
-          <ChoiceChips single options={LEVELS} value={[level]} onChange={([next]) => setLevel(next)} />
+          <ChoiceChips single options={levels()} value={[level]} onChange={([next]) => setLevel(next)} />
         </Section>
       </Sheet>
     </RouteSheet>
@@ -81,7 +82,7 @@ export function Intern({ v }: { v: Venue }) {
       : t('manage.venues.trust.auto', { done: v.approvedCount, total: v.trustAfter });
   const stored = { note: v.note ?? '', name: v.name, contactName: v.contactName, contact: v.contact };
   // What is stored, under its label; the pencil says a tap changes it.
-  const row = (key: TextKey, empty: string) => <ListRow key={key} meta={TEXTS[key].label} title={stored[key] || empty} accessory="edit" onPress={() => setEditing(key)} />;
+  const row = (key: TextKey, empty: string) => <ListRow key={key} meta={texts()[key].label} title={stored[key] || empty} accessory="edit" onPress={() => setEditing(key)} />;
 
   return (
     <>
@@ -141,7 +142,7 @@ export function Intern({ v }: { v: Venue }) {
       {editing === 'trust' ? (
         <TrustSheet v={v} onClose={close} />
       ) : editing ? (
-        <TextSheet key={editing} field={TEXTS[editing]} stored={stored[editing]} save={(text) => update({ organizerId: v._id, [editing]: text })} onClose={close} />
+        <TextSheet key={editing} field={texts()[editing]} stored={stored[editing]} save={(text) => update({ organizerId: v._id, [editing]: text })} onClose={close} />
       ) : null}
     </>
   );

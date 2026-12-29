@@ -11,7 +11,7 @@ import { BarInset } from '@/components/message-bar';
 import { Appear } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { MaxContentWidth, radius, space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 
@@ -99,43 +99,46 @@ export function ManageMessages({ org, request, about, title }: { org?: string; r
     <>
       {/* The bar's own title, like a guest's event or place page. */}
       <Stack.Screen options={{ title: t('manage.threads.title') }} />
-      <ChatFrame
-        // A venue's messages are one of its tabs; a requester's page is pushed on its own.
-        tabBar={!!org}
-        bar={
-          <DraftBar
-            draft={draft}
-            placeholder={t('manage.threads.venuePlaceholder')}
-            top={attached ? <Attached about={attached} onDetach={detach} /> : undefined}
-            above={choices.length > 0 && !draft.busy ? <Choices choices={choices} onPick={(c) => void draft.submit(c)} /> : undefined}
-          />
-        }>
-        {!data ? (
-          // Shaped like the chat: ours on the left, the venue's own on the right.
-          <View style={{ gap: space.md }}>
-            <Skeleton width="64%" height={space.xxxl * 2} />
-            <View style={{ alignItems: 'flex-end' }}>
-              <Skeleton width="48%" height={space.xxxl} />
-            </View>
-          </View>
-        ) : (
-          <View style={{ gap: space.lg }}>
-            {pages.more ? null : <Hello />}
-            <ThreadView
-              messages={pages.messages}
-              viewer="venue"
-              name={t('manage.shell.notice.fallback.venue')}
-              org={org}
-              now={now}
-              more={pages.more}
-              loadingMore={pages.loadingMore}
-              onMore={pages.loadMore}
-              seen={data.thread?.seen}
-              empty={null}
+      {/* At the desk a conversation is a column, not two edges of a wide window. */}
+      <View style={{ flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
+        <ChatFrame
+          // A venue's messages sit over its tab bar; a requester's page is pushed on its own. On the web the stack ends above the bar already (venue/shell.tsx).
+          tabBar={!!org && process.env.EXPO_OS !== 'web'}
+          bar={
+            <DraftBar
+              draft={draft}
+              placeholder={t('manage.threads.venuePlaceholder')}
+              top={attached ? <Attached about={attached} onDetach={detach} /> : undefined}
+              above={choices.length > 0 && !draft.busy ? <Choices choices={choices} onPick={(c) => void draft.submit(c)} /> : undefined}
             />
-          </View>
-        )}
-      </ChatFrame>
+          }>
+          {!data ? (
+            // Shaped like the chat: ours on the left, the venue's own on the right.
+            <View style={{ gap: space.md }}>
+              <Skeleton width="64%" height={space.xxxl * 2} corner={radius.xl} />
+              <View style={{ alignItems: 'flex-end' }}>
+                <Skeleton width="48%" height={space.xxxl} corner={radius.xl} row={1} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ gap: space.lg }}>
+              {pages.more ? null : <Hello />}
+              <ThreadView
+                messages={pages.messages}
+                viewer="venue"
+                name={t('manage.shell.notice.fallback.venue')}
+                org={org}
+                now={now}
+                more={pages.more}
+                loadingMore={pages.loadingMore}
+                onMore={pages.loadMore}
+                seen={data.thread?.seen}
+                empty={null}
+              />
+            </View>
+          )}
+        </ChatFrame>
+      </View>
     </>
   );
 }

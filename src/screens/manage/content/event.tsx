@@ -2,17 +2,17 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { DAY, EVENT_MS, HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, leaving, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { EventPreview } from '@/components/preview';
-import { space } from '@/constants/theme';
+import { SkeletonRow } from '@/components/skeleton';
 import { useKept } from '@/hooks/use-kept';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
@@ -20,14 +20,14 @@ import { confirm } from '@/utils/confirm';
 import { formatLong } from '@/utils/format';
 import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
 
-import { useRowAction } from '../admin/actions';
 import { AwarenessSection } from '../awareness';
 import { askBin, binBody, useBinned } from '../bin';
+import { NewEvent } from '../guided/new-event';
 import { DescriptionField } from '../description';
 import { GiveawayRow } from '../giveaway/row';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
 import { LinksSection } from '../links';
-import { DangerButton, ExpandRow, ListSkeleton, PageState } from '../page';
+import { DangerButton, ExpandRow, PageState } from '../page';
 import { actsOf, programArgs, ProgramSection } from './lineup';
 import { RankSection } from './rank';
 import {
@@ -56,7 +56,7 @@ type EventData = NonNullable<FunctionReturnType<typeof api.manage.event>>;
  * Create (`id` unset; `date` = 'YYYY-MM-DD' picked in the week view, `place` = the place it starts at), duplicate (`from` =
  * the event to copy) and edit (`id`) in one form.
  */
-export function ManageEvent({ org, id, from, date, place }: { org: string; id?: string; from?: string; date?: string; place?: string }) {
+export function ManageEvent({ org, id, from, date, place, guided }: { org: string; id?: string; from?: string; date?: string; place?: string; /** A new one as three questions (../guided/new-event.tsx) instead of the form. */ guided?: boolean }) {
   const router = useRouter();
   const places = usePlaces(org);
   const sourceId = id ?? from;
@@ -73,11 +73,12 @@ export function ManageEvent({ org, id, from, date, place }: { org: string; id?: 
       />
     );
   }
+  if (guided) return <NewEvent org={org} places={places} date={date} />;
   // Mounted once the data has loaded (and again per template), so the fields can start from its values.
   return <EventForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} date={date} place={place} onDeleting={setDeleting} />;
 }
 
-/** "Aus früherem Event": past events are the templates. */
+/** "Aus früherem Event": past events are the templates. One mounts the form anew without a navigation, so `leaving` asks first when something was typed. */
 function Templates({ org, now }: { org: string; now: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -88,15 +89,11 @@ function Templates({ org, now }: { org: string; now: number }) {
   return (
     <Section footer={open && templates?.length === 0 ? t('manage.content.noPast') : undefined}>
       <ExpandRow icon="calendar" title={t('manage.content.fromPast')} subtitle={t('manage.content.fromPastHint')} open={open} onToggle={() => setOpen(!open)} />
-      {open && !templates ? (
-        <View style={{ padding: space.lg }}>
-          <ListSkeleton rows={2} thumb={false} />
-        </View>
-      ) : null}
+      {open && !templates ? [0, 1].map((i) => <SkeletonRow key={`wait${i}`} lead={null} row={i} />) : null}
       {open
         ? templates?.map((e) => (
             <Appear key={e._id}>
-              <ListRow title={e.title} subtitle={[formatLong(e.startsAt), e.placeName].filter(Boolean).join(' · ')} onPress={() => router.setParams({ from: e._id })} />
+              <ListRow title={e.title} subtitle={[formatLong(e.startsAt), e.placeName].filter(Boolean).join(' · ')} onPress={() => leaving(() => router.setParams({ from: e._id }))} />
             </Appear>
           ))
         : null}

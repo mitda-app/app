@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { BrandMark } from '@/components/brand-mark';
+import { useStill } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { duration, ease, pop, radius, shadow, shuffle, space, spring, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -70,7 +71,7 @@ export const DECK_BLOCK = deck.h + deck.cards * deck.fan + space.xxl;
  * Reduce Motion: no deck at all, the cards crossfade (MOTION.md §6).
  */
 export function Deck({ phase, cards, top }: { phase: Phase; cards: number; top: SharedValue<number> }) {
-  const reduce = useReducedMotion();
+  const reduce = useStill();
   const clock = useSharedValue(0);
   const shown = useSharedValue(0);
   useEffect(() => {

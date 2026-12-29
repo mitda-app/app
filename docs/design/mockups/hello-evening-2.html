@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/hello, section 2: the evening, round 2</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.tools button{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 14px var(--font-sans,system-ui);cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+.tools span{flex:1}
+.tools :focus-visible{outline:3px solid #004AFD;outline-offset:2px}
+#stage{position:relative;overflow:hidden;margin:0 auto;border-radius:28px;width:1280px;height:800px}
+#stage.phone{width:390px;height:780px}
+.page{--ink:#2A0A1E;--flam:#FAC7E1;--soft:#FFF0F8;--out:cubic-bezier(.23,1,.32,1);--spring:linear(0,.031,.111,.224,.355,.49,.622,.744,.85,.938,1.008,1.06,1.096,1.117,1.126,1.125,1.117,1.104,1.088,1.071,1.054,1.038,1.024,1.012,1.002,.995,.989,.986,.984,.984,.985,.986,1);position:absolute;inset:0;overflow:hidden auto;container-type:size;display:none;color:var(--ink);background:#FFFCFD;scrollbar-width:none}
+.page::-webkit-scrollbar{display:none}
+.page.on{display:block}
+.page *{box-sizing:border-box}
+.page h2{margin:0}
+.U,.page h2{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em}
+.pre{height:22cqh;display:grid;place-items:center;font:400 18px "DM Sans";color:rgba(42,10,30,.7)}
+.next{position:relative;z-index:3;height:60cqh;margin-top:-56px;border-radius:56px 56px 0 0;background:#DDD0FF;display:grid;place-items:center;text-align:center;font-size:clamp(28px,3.6cqw,48px);line-height:1.15}
+.eve{position:relative;padding-bottom:56px;transition:color .35s}
+.pin{position:sticky;top:0;height:100cqh;margin-bottom:-100cqh;overflow:hidden;z-index:2}
+.pin>*{position:absolute}
+.lines{position:relative;z-index:1;padding:24cqh 0;pointer-events:none}
+.ln{height:52cqh;display:grid;align-items:center}
+.ln br.n{display:none} .phone .ln br.n{display:inline}
+.ln h2{font-size:5.4cqw;line-height:1.18;white-space:nowrap}
+.phone .ln h2{font-size:8.3cqw}
+mark{color:inherit;border-radius:.18em;padding:0 .14em;margin:0 -.04em;background:linear-gradient(var(--mk),var(--mk)) 0 50%/0 100% no-repeat;transition:background-size .6s var(--out),color .3s}
+.on mark{background-size:100% 100%;color:var(--mt,var(--ink))}
+.ln{--mk:var(--flam)} .ln:nth-child(4){--mk:var(--ink);--mt:var(--flam)}
+.pill{position:absolute;z-index:9;left:50%;bottom:20px;translate:-50% 0;display:flex;align-items:center;gap:16px;padding:4px 4px 4px 20px;border-radius:99px;background:#2A0A1E;color:#FFF0F8;font:700 14px "DM Sans";white-space:nowrap}
+.pill b{background:#004AFD;color:#fff;padding:12px 22px;border-radius:99px}
+.phone .pill{padding-left:4px} .phone .pill span{display:none}
+.card{position:absolute;overflow:hidden;border-radius:28px;background:#1C0615}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .7s var(--out),transform 1.2s var(--out)}
+.card::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(28,6,21,.82))}
+.card p{position:absolute;z-index:1;left:20px;right:14px;bottom:17px;margin:0;color:#fff;font:700 17px/1.25 "DM Sans"}
+.card p b{display:block;font-size:25px;line-height:1.15;margin-bottom:3px}
+.card.gone img{filter:grayscale(1) brightness(.42)}
+.card.gone p{opacity:.72}
+.card p i{font-style:normal;display:none} .card.gone p i{display:inline} .card.gone p u{display:none} .card u{text-decoration:none}
+.who{position:absolute;z-index:2;top:16px;left:16px;display:flex;align-items:center;padding:5px 14px 5px 5px;border-radius:99px;background:#fff;color:#2A0A1E;font:700 15px "DM Sans";opacity:0;transform:scale(.6);transform-origin:0 0;transition:opacity .2s,transform .3s}
+.who img{position:static;width:34px;height:34px;border-radius:50%;background:#FAC7E1;border:2px solid #fff;margin-right:-9px;object-fit:contain}
+.who span{margin-left:17px}
+.met .who{opacity:1;transform:none;transition:opacity .2s .5s,transform .8s .5s var(--spring)}
+
+.a .strip{left:0;top:49cqh;height:39cqh;width:100%}
+.a .card{top:0;height:100%;width:23.2cqw;left:0}
+.a .card.sofa{width:44cqw}
+.a .ln{position:relative} .a .ln h2{position:absolute;left:6cqw;bottom:38cqh}
+.a .now{left:32cqw;top:44.4cqh;height:4.6cqh;width:4px;margin-left:-2px;border-radius:9px;background:#FAC7E1;z-index:2}
+.a .now b{position:absolute;left:50%;top:0;translate:-50% -50%;padding:9px 18px 10px;border-radius:99px;background:#FAC7E1;color:#2A0A1E;font-size:26px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:128px;text-align:center}
+.phone .a .now{left:26cqw} .phone .a .card{width:61cqw;border-radius:24px} .phone .a .card.sofa{width:68cqw}
+.phone .a .now b{font-size:20px;min-width:102px}
+</style>
+<div class="tools" role="group">
+  <button data-d="desk" aria-pressed="true">Desktop</button><button data-d="phone">Handy</button>
+</div>
+<div id="fit"><div id="stage"></div></div>
+<script>
+const LINES=[['Freitagabend.<br>Keiner weiß, <br class="n"><mark>was geht.</mark>',18*60+12],['Einer fragt.<br>Alle sagen <br class="n"><mark>„egal“.</mark>',19*60+40],['Und dann wird’s<br>doch <mark>das Sofa.</mark>',22*60+36],['Oder ihr seid<br>einfach <mark>mitda.</mark>',18*60+12]];
+const T=LINES.map(l=>l[1]),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),hm=n=>[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
+// What is on, half an hour apart.
+const ON=[['markt','Nachtmarkt',1080],['essen','Tapas-Abend',1110],['quiz','Kneipenquiz',1140],['theater','Theater',1170],['konzert','Konzert',1200],['kino','Kino',1230],['openair','Open Air',1260],['platten','Plattenabend',1290],['party','Party',1320]];
+const who='<div class="who"><img src="hello-evening/lena.png" alt=""><img src="hello-evening/max.png" alt=""><img src="hello-evening/du.png" alt=""><img src="hello-evening/jule.png" alt=""><span>Zu viert</span></div>';
+const cards=ON.map(([k,n,t],i)=>`<div class="card" data-k="${k}"><img src="hello-evening/${k}.jpg" alt="">${i===0?who:''}<p><b>${n}</b><u>${hm(t)} Uhr</u><i>Ohne euch</i></p></div>`).join('')+'<div class="card sofa" data-k="sofa"><img src="hello-evening/sofa.jpg" alt=""><p><b>Sofa</b>Mal wieder</p></div>';
+const PIN={a:`<div class="strip">${cards}</div><div class="now"><b class="U">18:12</b></div>`};
+const stage=document.querySelector('#stage');
+stage.innerHTML=Object.entries(PIN).map(([k,pin])=>`<div class="page ${k}" tabindex="0"><div class="pre">↓ weiter scrollen</div><section class="eve"><div class="pin">${pin}</div><div class="lines">${LINES.map(l=>`<div class="ln"><h2>${l[0]}</h2></div>`).join('')}</div></section><div class="next U">Vier Leute,<br>ein Plan,<br>keine Diskussion.</div></div>`).join('')+'<div class="pill"><span>Bald da. Sei dabei.</span><b>Sag mir Bescheid</b></div>';
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(cs,p,from=.22,span=.56)=>{const i=Math.min(cs.length-2,Math.floor(p)),q=clamp((p-i-from)/span),a=hex(cs[i]),b=hex(cs[i+1]);return `rgb(${a.map((x,k)=>Math.round(x+(b[k]-x)*q))})`};
+function paint(pg,p){
+  const phone=stage.className==='phone',i=Math.min(2,Math.floor(p)),q=clamp((p-i-.12)/.76),e=q*q*(3-2*q),x=T[i]+(T[i+1]-T[i])*e;
+  const back=p>2.5,eve=pg.querySelector('.eve'),W=pg.clientWidth,H=pg.clientHeight;
+  eve.style.background=mix(['#FFF0F8','#E79AC4','#5A1F47','#3A1230','#1C0615','#B4558A','#FAC7E1'],p*2,0,1);
+  eve.style.color=p<.42||p>2.52?'#2A0A1E':'#FFF0F8';
+  pg.querySelector('.now b').textContent=hm(Math.round(x));
+  pg.querySelector('[data-k=markt]').classList.toggle('met',p>2.8);
+  const cs=[...pg.querySelectorAll('.card')];
+    const per=(phone?.64:.246)*W/30,now=(phone?.26:.32)*W;
+    pg.querySelector('.now b').style.background=pg.querySelector('.now').style.background=p<.42||p>2.52?'#2A0A1E':'#FAC7E1';
+    pg.querySelector('.now b').style.color=p<.42||p>2.52?'#FAC7E1':'#2A0A1E';
+    cs.forEach((c,k)=>{const t=k<ON.length?ON[k][2]:1350,left=now+(t-x)*per;
+      c.style.transform=`translateX(${left}px)`;c.classList.toggle('gone',k<ON.length&&!back&&x>t+(k?14:20));
+      if(k===ON.length)c.style.visibility=back&&p>2.9?'hidden':''});
+}
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,PULL=4.5;
+document.querySelectorAll('.page').forEach(pg=>{
+  const s={at:-1,v:0,to:0,t:0,f:0},ls=[...pg.querySelectorAll('.ln')];
+  const run=()=>{const now=performance.now(),dt=Math.min(.032,(now-s.t)/1000);s.t=now;s.v+=(PULL*PULL*(s.to-s.at)-2*PULL*s.v)*dt;s.at+=s.v*dt;
+    const done=Math.abs(s.to-s.at)<.0005&&Math.abs(s.v)<.001;if(done||calm){s.at=s.to;s.v=0}paint(pg,clamp(s.at,0,3));s.f=done||calm?0:requestAnimationFrame(run)};
+  pg.tick=jump=>{const P=pg.getBoundingClientRect(),b=pg.querySelector('.lines').getBoundingClientRect(),h=ls[0].getBoundingClientRect().height;if(!h)return;
+    s.to=clamp((P.top+P.height*.5-b.top-P.height*.24)/h-.5,0,3);
+    ls.forEach((l,i)=>{const o=Math.abs(i-s.to);l.classList.toggle('on',o<.3);l.style.opacity=clamp(2.2-o*4.6)});
+    if(s.at<0||jump){s.at=s.to;s.v=0;paint(pg,s.at)}else if(!s.f){s.t=performance.now();s.f=requestAnimationFrame(run)}};
+  pg.addEventListener('scroll',()=>pg.tick(),{passive:true});
+});
+let V='a',D='desk';
+function show(){
+  stage.className=D==='phone'?'phone':'';
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.classList.contains(V)));
+  document.querySelectorAll('[data-v],[data-d]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v??b.dataset.d)===(b.dataset.v?V:D)));
+  stage.style.zoom=D==='phone'?.8:Math.min(1,document.querySelector('#fit').clientWidth/1280);
+  const p=document.querySelector('.page.on');p.scrollTop=p.clientHeight*.22;p.tick(true);
+}
+document.querySelector('.tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;V=b.dataset.v??V;D=b.dataset.d??D;show()};
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;show()}});show();document.fonts?.ready.then(show);
+</script>

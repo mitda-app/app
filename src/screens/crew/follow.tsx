@@ -17,11 +17,11 @@ import { Appear, skeletonOut } from '@/components/motion';
 import { Message, VisibleCenter } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { SignIn } from '@/components/sign-in';
-import { Skeleton } from '@/components/skeleton';
+import { SkeletonRows } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { radius, space, touchTarget } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
@@ -103,9 +103,9 @@ function Bell({ following, onPress, name, style }: { following: boolean; onPress
 /**
  * Follow a place (one push per new event and deal there) or an organizer (per new event of theirs). Guests get the
  * sign-in sheet. `name`: the button and toast say whom, where the page is not the thing followed (an event page). `gateName`: whom,
- * for the web's welcome page only (a place page's own name).
+ * for the web's welcome page only (a place page's own name). `onFollowed`: a follow went through.
  */
-export function FollowButton({ name, gateName = name, style, render, ...target }: Target & { name?: string; gateName?: string; style?: StyleProp<ViewStyle>; render?: Render }) {
+export function FollowButton({ name, gateName = name, style, render, onFollowed, ...target }: Target & { name?: string; gateName?: string; style?: StyleProp<ViewStyle>; render?: Render; onFollowed?: () => void }) {
   const gate = useGate();
   const toast = useToast();
   // A friendly moment, once per follow: the hand waves in the toast.
@@ -114,6 +114,7 @@ export function FollowButton({ name, gateName = name, style, render, ...target }
   const { following, toggle } = useFollow(
     target,
     (reachable, undo) => {
+      onFollowed?.();
       const key = reachable && !!me && wants(me, 'places') ? 'followToast' : 'followToastQuiet';
       toast.show(name ? t(`social.crew.${key}Named`, { name }) : t(`social.crew.${key}`), { hand: true, undo });
     },
@@ -176,8 +177,8 @@ export function FollowSheet({ eventId }: { eventId?: string }) {
           {event.organizer ? <FollowSwitch label={t('social.crew.followOrganizer', { name: event.organizer.name })} organizerId={event.organizer._id} /> : null}
         </Section>
       ) : (
-        <Animated.View exiting={skeletonOut} style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' }}>
-          <Skeleton height={touchTarget * 2} />
+        <Animated.View exiting={skeletonOut}>
+          <SkeletonRows rows={2} lead={null} lines={1} />
         </Animated.View>
       )}
     </Sheet>
@@ -200,7 +201,7 @@ export function Following() {
   if (isLoading || (isAuthenticated && !follows)) {
     return (
       <Animated.View exiting={skeletonOut}>
-        <Skeleton height={touchTarget * 3} />
+        <SkeletonRows rows={4} lines={1} />
       </Animated.View>
     );
   }

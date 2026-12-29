@@ -13,13 +13,13 @@ import { Message } from '@/components/screen-state';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { formatAgo, formatStamp } from '@/utils/format';
 
 import { Block, NotFound } from '../page';
 import { Fact, Facts } from '../tile';
-import { useRowAction } from './actions';
 import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, useSelection, type PaneProps } from './panes';
 import { kindName, RelPicture, useOpenThing } from './thing';

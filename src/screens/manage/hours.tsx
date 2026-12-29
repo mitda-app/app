@@ -78,7 +78,7 @@ export function spanRows(id: string, ranges: Range[], onChange: (ranges: Range[]
  * dashboard's one editor sheet (open / closed, time pickers, copy to other days); nothing unfolds inside the list. A weekday nobody answered says so.
  * A Place without regular hours turns on "Nur bei Events offen" and has no weekdays to fill in; nor has one
  * that never closes ("Durchgehend offen", a park): that switch is the week itself, all day on every day.
- * `value` is what `manage.updatePlace` takes: undefined while untouched (imported hours keep their OpenStreetMap
+ * `value` is what `facts.patchPlace` takes: undefined while untouched (imported hours keep their OpenStreetMap
  * credit), null when nothing at all is answered (= unknown). `bad`: don't send (a special day is still being entered).
  */
 export function useHours(initial: Hours | null) {

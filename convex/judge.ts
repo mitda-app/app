@@ -242,19 +242,68 @@ async function judgeAll(ctx: ActionCtx, { drafts, pairs }: Todo, job: Job) {
   return done;
 }
 
+// --- One run at a time ---
+
+const HELD_MS = 10 * MIN; // no action lives longer, so a run that died is over by then
+const workV = v.union(v.literal('waiting'), v.literal('places'));
+
+/** `work` taken for this run: until when, its name for `end`. Null while another run is at it, which has it looked at again when it ends. */
+export const begin = internalMutation({
+  args: { work: workV, now: v.boolean() },
+  handler: async (ctx, { work, now }) => {
+    const row = await ctx.db
+      .query('judging')
+      .withIndex('by_key', (q) => q.eq('key', work))
+      .unique();
+    if (row && row.until > Date.now()) {
+      await ctx.db.patch(row._id, { again: now || !!row.again });
+      return null;
+    }
+    const until = Date.now() + HELD_MS;
+    if (row) await ctx.db.patch(row._id, { until, again: undefined });
+    else await ctx.db.insert('judging', { key: work, until });
+    return until;
+  },
+});
+export const end = internalMutation({
+  args: { work: workV, until: v.number() },
+  handler: async (ctx, { work, until }) => {
+    const row = await ctx.db
+      .query('judging')
+      .withIndex('by_key', (q) => q.eq('key', work))
+      .unique();
+    if (row?.until !== until) return; // over its time, and another run took it
+    await ctx.db.delete(row._id);
+    if (row.again !== undefined) await ctx.scheduler.runAfter(0, internal.judge.run, { now: row.again });
+  },
+});
+
+/** `what`, unless a run is at the same already: each asks before it stores, so two would pay for the same answers. */
+async function alone<T>(ctx: ActionCtx, work: 'waiting' | 'places', now: boolean, what: () => Promise<T>): Promise<T | null> {
+  const until: number | null = await ctx.runMutation(internal.judge.begin, { work, now });
+  if (until === null) return null;
+  try {
+    return await what();
+  } finally {
+    await ctx.runMutation(internal.judge.end, { work, until });
+  }
+}
+
 /**
  * Judges what waits without a judgement (`todo`): after every read that asked a "Doppelt?", and hourly for the rest
  * (convex/crons.ts). Costs nothing when nothing waits. What is on tonight or tomorrow, and everything with `now`
- * (someone waits), is asked directly; the rest goes on to `rest`.
+ * (someone waits), is asked directly; the rest goes on to `rest`. Null: another run was at it (`alone`).
  */
 export const run = internalAction({
   args: { now: v.optional(v.boolean()) },
-  handler: async (ctx, { now }): Promise<{ drafts: number; pairs: number }> => {
-    const { drafts, pairs }: Todo = await ctx.runQuery(internal.judge.todo, {});
-    const mine = { drafts: drafts.filter((d) => now || isSoon(d)), pairs: pairs.filter((p) => now || isSoon(p)) };
-    if (mine.drafts.length + mine.pairs.length < drafts.length + pairs.length) await ctx.scheduler.runAfter(0, internal.judge.rest, {});
-    const done = await judgeAll(ctx, mine, plain(ctx));
-    await fitPlaces(ctx);
+  handler: async (ctx, { now = false }): Promise<{ drafts: number; pairs: number } | null> => {
+    const done = await alone(ctx, 'waiting', now, async () => {
+      const { drafts, pairs }: Todo = await ctx.runQuery(internal.judge.todo, {});
+      const mine = { drafts: drafts.filter((d) => now || isSoon(d)), pairs: pairs.filter((p) => now || isSoon(p)) };
+      if (mine.drafts.length + mine.pairs.length < drafts.length + pairs.length) await ctx.scheduler.runAfter(0, internal.judge.rest, {});
+      return judgeAll(ctx, mine, plain(ctx));
+    });
+    await fitPlaces(ctx, now);
     return done;
   },
 });
@@ -318,11 +367,12 @@ export const placesTodo = internalQuery({
     let left = PLACES_MAX;
     const sources = [];
     for (const s of (await ctx.db.query('sources').take(500)).filter((s) => (s.kind === 'maps' || s.kind === 'osm') && s.active && !s.binnedAt)) {
+      // Only what the model may still decide about and has not looked at since; one it never saw has no `fit` and comes first.
       const finds = await ctx.db
         .query('finds')
-        .withIndex('by_source_key', (q) => q.eq('sourceId', s._id))
+        .withIndex('by_open', (q) => q.eq('sourceId', s._id).eq('placeId', undefined).eq('quiet', undefined).lte('fit.at', since))
         .take(5000);
-      const mine = finds.filter((f) => undecided(f) && (f.fit?.at ?? 0) <= since).slice(0, left);
+      const mine = finds.filter(undecided).slice(0, left);
       left -= mine.length;
       if (mine.length > 0) sources.push({ sourceId: s._id, places: mine.map(({ _id, spot }) => ({ findId: _id, name: spot!.name, kind: spot!.category, address: spot!.address, website: spot!.website, rating: spot!.rating, ratings: spot!.ratings })) });
     }
@@ -346,27 +396,30 @@ export const keepPlaces = internalMutation({
  * called without the town (`finds.fit`). After every Google Maps search and hourly (`run`). Never throws: off, over the
  * cap or not answering, every place is asked about as it is.
  */
-export async function fitPlaces(ctx: ActionCtx) {
-  const at = Date.now(); // before the reading: a decision made meanwhile has them looked at again
+export async function fitPlaces(ctx: ActionCtx, now = false) {
   try {
-    const { sources, decided }: FunctionReturnType<typeof internal.judge.placesTodo> = await ctx.runQuery(internal.judge.placesTodo, {});
-    for (const { sourceId, places } of sources) {
-      const batches = chunks(places, BATCH);
-      const one = async (some: typeof places) => {
-        const read = (a: unknown) => readPlaces(a, some.map((p) => p.name));
-        const said = await ask(ctx, 'places', PLACES_PROMPT, placesInput(some, decided), PLACES_SCHEMA, { sourceId, ok: (a) => read(a).every(Boolean) }).catch(orNone);
-        const got = await withRules(ctx, 'places', read(said));
-        await ctx.runMutation(internal.judge.keepPlaces, {
-          places: some.map((p, n) => {
-            const { out = false, ...fit } = got[n] ?? {};
-            return { findId: p.findId, name: p.name, out, fit: { ...fit, at } };
-          }),
-        });
-      };
-      for (let i = 0; i < batches.length && Date.now() - at < PLACES_MS; i += AT_ONCE) await Promise.all(batches.slice(i, i + AT_ONCE).map(one));
-    }
+    await alone(ctx, 'places', now, () => fitAll(ctx));
   } catch (e) {
     if (!isPaused(e)) console.warn('judge: found places not sorted', e);
+  }
+}
+async function fitAll(ctx: ActionCtx) {
+  const at = Date.now(); // before the reading: a decision made meanwhile has them looked at again
+  const { sources, decided }: FunctionReturnType<typeof internal.judge.placesTodo> = await ctx.runQuery(internal.judge.placesTodo, {});
+  for (const { sourceId, places } of sources) {
+    const batches = chunks(places, BATCH);
+    const one = async (some: typeof places) => {
+      const read = (a: unknown) => readPlaces(a, some.map((p) => p.name));
+      const said = await ask(ctx, 'places', PLACES_PROMPT, placesInput(some, decided), PLACES_SCHEMA, { sourceId, ok: (a) => read(a).every(Boolean) }).catch(orNone);
+      const got = await withRules(ctx, 'places', read(said));
+      await ctx.runMutation(internal.judge.keepPlaces, {
+        places: some.map((p, n) => {
+          const { out = false, ...fit } = got[n] ?? {};
+          return { findId: p.findId, name: p.name, out, fit: { ...fit, at } };
+        }),
+      });
+    };
+    for (let i = 0; i < batches.length && Date.now() - at < PLACES_MS; i += AT_ONCE) await Promise.all(batches.slice(i, i + AT_ONCE).map(one));
   }
 }
 

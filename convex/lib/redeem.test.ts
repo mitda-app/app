@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activated, blockedUntil, blockFrom, canDispute, checkId, counted, dealCap, DISPUTE_MS, given, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
+import { activated, blockedUntil, blockFrom, canDispute, checkId, counted, DISPUTE_MS, given, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
 
 const tiers = [
   { minGroupSize: 8, perk: 'Flasche Sekt', perkAlcoholFree: 'Pitcher Limo' },
@@ -34,7 +34,6 @@ test('redeemPerk: alcohol deals need a known age; too young gets the alcohol-fre
   assert.equal(redeemPerk(deal, 5, 17), 'group too small');
   assert.equal(redeemPerk({ tiers, ageMin: 18 }, 8, 17), 'too young');
   assert.equal(redeemPerk({ tiers: [tiers[1]], ageMin: 16, titleAlcoholFree: 'x' }, 8, 15), 'too young');
-  assert.equal(redeemPerk({ tiers, requiresAge18: true }, 8, 17), 'too young');
   assert.deepEqual(redeemPerk({ tiers, ageMin: 16 }, 4, 16), { perk: '4 Shots', alcoholFree: false });
 });
 
@@ -56,11 +55,8 @@ test('periodStart / nextPeriod: day, Monday week, month, ever', () => {
   assert.equal(nextPeriod('ever', '2026-11-27'), null);
 });
 
-test('limits: once a night by default, old daily caps still read', () => {
+test('the limit per guest: once a night by default', () => {
   assert.deepEqual(guestLimit({}), { count: 1, period: 'day' });
-  assert.deepEqual(dealCap({ maxRedemptionsPerDay: 5 }), { count: 5, period: 'day' });
-  assert.deepEqual(dealCap({ cap: { count: 9, period: 'week' }, maxRedemptionsPerDay: 5 }), { count: 9, period: 'week' });
-  assert.equal(dealCap({}), undefined);
 });
 
 test('spots: activations and running claims count, run-out claims do not', () => {

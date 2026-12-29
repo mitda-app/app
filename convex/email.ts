@@ -47,7 +47,7 @@ export const send = internalMutation({
       .unique();
     if (old) await ctx.db.delete(old._id);
     const id = await ctx.db.insert('loginCodes', { email, code, token, tries: 0, expiresAt: Date.now() + CODE_TTL_MS });
-    await ctx.scheduler.runAfter(CODE_TTL_MS, internal.email.dropCode, { id });
+    await ctx.scheduler.runAfter(CODE_TTL_MS, internal.retention.expire, { id });
     // In the language of the account this address signs in to; a new address has none yet, so German.
     const known = await ctx.db
       .query('signIns')
@@ -108,12 +108,7 @@ export const out = internalMutation({
   },
 });
 
-export const dropCode = internalMutation({
-  args: { id: v.id('loginCodes') },
-  handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
-  },
-});
+export { expire as dropCode } from './retention'; // jobs already planned call it by this name: delete it with the next deploy
 
 /**
  * The typed code from the email → that email's link code, which the client then redeems with its device secret

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { dropProfile, launchChrome, openPage, shoot } from './lib/chrome.mjs';
+import { dropProfile, launchChrome, openPage, shoot, takeLock } from './lib/chrome.mjs';
 
 const SIZES = { ios: [1320, 2868], android: [1080, 1920] };
 const SLIDES = ['feed', 'map', 'deal', 'vote', 'home', 'end'];
@@ -18,6 +18,7 @@ const store = join(dirname(fileURLToPath(import.meta.url)), '..', 'store');
 const platforms = process.argv[2] ? [process.argv[2]] : Object.keys(SIZES);
 assert(platforms.every((p) => SIZES[p]), `platform is one of: ${Object.keys(SIZES).join(', ')}`);
 
+const release = await takeLock();
 const profile = mkdtempSync(join(tmpdir(), 'mitda-store-'));
 // The slides load the fonts and pictures beside them: a file page may read other files.
 const { proc, port } = await launchChrome(profile, ['--allow-file-access-from-files']);
@@ -56,6 +57,7 @@ try {
   proc.kill();
   await sleep(300);
   dropProfile(profile);
+  release();
 }
 // Not ready to upload while a phone is empty.
 process.exitCode = missing ? 1 : 0;

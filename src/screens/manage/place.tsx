@@ -11,6 +11,7 @@ import { Fold, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 
@@ -20,7 +21,6 @@ import { Block, Hero, InfoCard, NotFound, Page, PageSkeleton, ThumbIcon } from '
 import { VenueReports } from './reports';
 import { draftRow, PageDraft, readable } from './suggest/draft';
 import { KnowBlock } from './suggest/know';
-import { useRowAction } from './admin/actions';
 import { BLOCK_DAYS, type DealBlock } from '@convex/lib/redeem';
 
 /**
@@ -52,7 +52,7 @@ export function ManagePlace({ org, id }: { org: string; id?: string }) {
   return (
     <Page title="">
       {/* The Place's own name is the title; how guests see it is one tap away, right under it. */}
-      <Hero title={place ? `${place.name}.` : title} line={place ? t(live ? 'manage.shell.placeTab.live' : 'manage.shell.notPublic') : undefined}>
+      <Hero title={place ? `${place.name}.` : title} line={place ? t(live ? 'manage.shell.state.live' : 'manage.shell.notPublic') : undefined}>
         {place && live ? (
           <>
             <Button variant="tonal" icon="eye" label={t('manage.shell.placeTab.view')} onPress={() => router.push(publicPath as Href)} />

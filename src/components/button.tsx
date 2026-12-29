@@ -5,9 +5,10 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSeque
 
 import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
+import { Sheen } from '@/components/sheen';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, ease, pressedCorner, radius, space, useBrand, wave, type icons } from '@/constants/theme';
+import { colors, control, ease, loading, pressedCorner, radius, space, useBrand, wave, type icons } from '@/constants/theme';
 
 /** The bell's ring around the icon (`wiggle`): once, each time `icon` changes. */
 function Wiggle({ icon, children }: { icon: keyof typeof icons; children: ReactNode }) {
@@ -106,6 +107,8 @@ export function Button({
         },
         style,
       ]}>
+      {/* Its own action runs: a light sweeps the pill, once it takes longer than a blink. */}
+      {busy ? <Sheen color={look === 'filled' || color ? brand.onAccent : undefined} light={look === 'filled' || color ? loading.onAccent : undefined} delay={loading.busy} corner={radius.full} /> : null}
       {icon && wiggle ? <Wiggle icon={icon}>{glyph}</Wiggle> : glyph}
       {/* A label that changes ("23 Sachen zeigen" → "8 Sachen zeigen") cross-fades. */}
       <Swap id={label} style={truncate ? { flexShrink: 1 } : undefined}>

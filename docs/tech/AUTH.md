@@ -145,10 +145,10 @@ The phone forgets the person (`src/utils/forget-person.ts`): guest id (the serve
 
 - **Whatever the size.** One pass clears a batch of 200 per table (`clearUser`); if anything is left, `users.sweep` runs pass after pass until nothing is (it also re-checks the tables the other modules clear, since those cap their batches). The identities, the user row and the sessions go in the first pass, so the account is gone at once; the sweep only finishes the rows.
 - **What stays, without the person:** their plans and evenings (creator and name removed) until their own cleanup; a way-home reminder set on their device (`homeReminders`: the account is taken off, the row goes after its night); a Place's conversation (`messages`: author, sender address and the mail as sent are removed, the text stays the Place's); reports (reporter removed); redemptions and audit rows, whose user id names nobody once the row is gone.
-- **What goes with them:** the conversation about a request that never became a Place (messages, attachments, thread).
+- **What goes with them:** the conversation about a request that never became a Place (messages, attachments, thread, and what we noted about its mails: `threads.removeThread`, the same that runs when a request is taken back or forgotten).
 - **Kept on purpose:** `securityEvents` rows keep the user id for their 90 days; the privacy text says so under deleting the account ("Protokolle auffälliger Vorgänge laufen nach 90 Tagen aus, Sperren bleiben bestehen").
 - **A session whose user row is already gone** (`forgetOrphan`): its identities, `signIns` and `linkIntents` rows go.
-- **Not touched:** mail someone sent to our contact address from the same address (`threads.email`, `inboundMail.from`). It is tied to the address, not the account; it has no retention rule yet.
+- **Not touched:** mail someone sent to our contact address from the same address (`threads.email`, `inboundMail.from`). It is tied to the address, not the account; the `inboundMail` row goes after 30 days, one nobody could place after 180 (`convex/retention.ts`), the conversation has no period yet ([LEGAL.md](LEGAL.md)).
 - **Last owner.** Deleting fails with `'last owner'` while a Place would be left with members but no owner; the sheet says so (`manage.error.lastOwner`) and nothing is deleted.
 
 ## Open

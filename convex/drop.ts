@@ -242,10 +242,9 @@ export const candidates = query({
 
 /** The next Thursday 17:00 city-local time (epoch ms): the editor's default for `publishAt`. */
 export const nextSlot = query({
-  args: { now: v.number(), citySlug: v.optional(v.string()) },
+  args: { now: v.number(), citySlug: v.string() },
   handler: async (ctx, { now, citySlug }) => {
     await requireAdmin(ctx);
-    if (!citySlug) throw new ConvexError('no city');
     const city = await requireCity(ctx, citySlug);
     return nextSlotAt(now, city.timezone);
   },
@@ -349,7 +348,7 @@ export const publishDue = internalMutation({
 
 // --- Public ---
 
-/** The city's newest drop published in the last 7 days, or null. Rows have the shape of `feed.list` / `feed.places`. */
+/** The city's newest drop published in the last 7 days, or null. Rows have the shape of `feed.list` / `feed.placePage`. */
 export const current = query({
   // Client passes its clock; queries can't use Date.now() without losing caching. `lang`: the app's language; 'en' gets
   // the English of title, intro and blurbs where there is one (builds from before send none and read German).

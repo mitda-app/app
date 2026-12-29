@@ -8,15 +8,15 @@ import { announce } from './follows';
 import { placesOf } from './relations';
 import { audit, gateManager as gate, requireAdmin } from './lib/access';
 import { binItem } from './lib/bin';
-import { campaignDeal, checkCampaign, full, LOW, lookOf, placesMax, shareOk } from './lib/campaign';
+import { campaignDeal, checkCampaign, full, LOW, lookOf, PLACES_MAX, placesMax, SHARE_MAX, shareOk } from './lib/campaign';
 import { dealPhase } from './lib/deals';
 import { notifyOrganizer, tellAdmins } from './lib/notify';
 import { counted } from './lib/redeem';
 import { CITY_TZ } from './lib/time';
 import { isToken, newToken } from './lib/token';
 
-// Far above what a campaign's rounds reach (`rounds` is at most 10 000, a venue's share far less).
-const SCAN = 2000;
+// Twice what a venue's share can be (lib/campaign.ts `SHARE_MAX`): the rest is for trials and claims nobody used.
+const SCAN = 2 * SHARE_MAX;
 const MAX_CAMPAIGNS = 200;
 
 const fields = {
@@ -45,10 +45,21 @@ const dealsOf = (ctx: QueryCtx, campaignId: Id<'campaigns'>) =>
   ctx.db
     .query('deals')
     .withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
-    .take(MAX_CAMPAIGNS);
+    .take(PLACES_MAX);
 
-/** A deal's rounds that count: activated in front of staff, by a real guest. */
-async function given(ctx: QueryCtx, dealId: Id<'deals'>) {
+/**
+ * `deals.given` of a campaign's deal: its rounds that count (lib/redeem.ts `counted`), kept so that no list has to read
+ * them. Call it on every write that may change that; `after`: the row as it is from now on, null once it is deleted.
+ */
+export async function countRound(ctx: MutationCtx, before: Doc<'redemptions'>, after: Doc<'redemptions'> | null) {
+  const by = Number(!!after && counted(after)) - Number(counted(before));
+  if (!by) return;
+  const d = await ctx.db.get(before.dealId);
+  if (d?.campaignId) await ctx.db.patch(d._id, { given: (d.given ?? 0) + by });
+}
+
+/** The rows behind `deals.given`, for what a number can't say: which nights, how many people. */
+async function givenRows(ctx: QueryCtx, dealId: Id<'deals'>) {
   const rows = await ctx.db
     .query('redemptions')
     .withIndex('by_deal_day', (q) => q.eq('dealId', dealId))
@@ -101,7 +112,7 @@ export async function roundGiven(ctx: MutationCtx, d: Doc<'deals'>, left: number
 /** The goods are at the venue, or not (yet, any more). The round runs while they are there and rounds are left. */
 async function setThere(ctx: MutationCtx, d: Doc<'deals'>, there: boolean) {
   if (d.binnedAt) throw new ConvexError('not found'); // in the bin: back only through the bin
-  const left = (d.cap?.count ?? 0) - (await given(ctx, d._id)).length;
+  const left = (d.cap?.count ?? 0) - (d.given ?? 0);
   await ctx.db.patch(d._id, { stockAt: there ? Date.now() : undefined, stockOutAt: undefined, status: there && left > 0 ? 'active' : 'paused', resumeAt: undefined });
   if (there) await announce(ctx, 'deals', d._id);
 }
@@ -168,8 +179,7 @@ export const adminList = query({
     return Promise.all(
       all.map(async (c) => {
         const deals = await dealsOf(ctx, c._id);
-        const rows = (await Promise.all(deals.map((d) => given(ctx, d._id)))).flat();
-        return { ...terms(c), status: c.status, rounds: c.rounds, joined: deals.length, placesMax: placesMax(c), given: rows.length, first: await placesOf(ctx, deals) };
+        return { ...terms(c), status: c.status, rounds: c.rounds, joined: deals.length, placesMax: placesMax(c), given: deals.reduce((n, d) => n + (d.given ?? 0), 0), first: await placesOf(ctx, deals) };
       }),
     );
   },
@@ -197,7 +207,7 @@ export const adminGet = query({
           stockAt: d.stockAt ?? null,
           stockOutAt: d.stockOutAt ?? null,
           share: d.cap?.count ?? c.perPlace,
-          given: (await given(ctx, d._id)).length,
+          given: d.given ?? 0,
         };
       }),
     );
@@ -235,6 +245,8 @@ export const save = mutation({
     await ctx.db.patch(old._id, doc);
     // A venue keeps the share it was promised (and a refill): a new `perPlace` is for the venues that join from now on.
     for (const d of await dealsOf(ctx, old._id)) await ctx.db.patch(d._id, { ...campaignDeal(doc, d.validWeekdays), ...(d.cap && { cap: d.cap }) });
+    // Its URL stands nowhere else: the deals just got the new look.
+    if (old.logoId && old.logoId !== doc.logoId) await ctx.storage.delete(old.logoId);
     await audit(ctx, { user, asAdmin: true }, 'campaign.update', { target: old._id, detail: doc.brand });
     return old._id;
   },
@@ -287,7 +299,7 @@ export const setShare = mutation({
     const d = await ctx.db.get(dealId);
     const c = d?.campaignId && (await ctx.db.get(d.campaignId));
     if (!d?.cap || !c) throw new ConvexError('not found');
-    const done = (await given(ctx, d._id)).length;
+    const done = d.given ?? 0;
     const others = (await dealsOf(ctx, c._id)).filter((x) => x._id !== d._id);
     if (!shareOk(c, caps(others), done, count)) throw new ConvexError('bad limit');
     const dry = d.stockOutAt !== undefined || done >= d.cap.count;
@@ -323,9 +335,7 @@ export const offers = query({
         .map(async (c) => {
           const deals = await dealsOf(ctx, c._id);
           const mine = deals.filter((d) => places.some((p) => p._id === d.placeId));
-          const joined = await Promise.all(
-            mine.map(async (d) => ({ dealId: d._id, placeId: d.placeId, status: d.status, stockAt: d.stockAt ?? null, stockOutAt: d.stockOutAt ?? null, share: d.cap?.count ?? c.perPlace, given: (await given(ctx, d._id)).length })),
-          );
+          const joined = mine.map((d) => ({ dealId: d._id, placeId: d.placeId, status: d.status, stockAt: d.stockAt ?? null, stockOutAt: d.stockOutAt ?? null, share: d.cap?.count ?? c.perPlace, given: d.given ?? 0 }));
           return {
             ...terms(c),
             joined,
@@ -373,7 +383,7 @@ export const stock = mutation({
     if (there) await setThere(ctx, d, true);
     else {
       await ctx.db.patch(d._id, { stockOutAt: Date.now(), status: 'paused', resumeAt: undefined });
-      await tellUs(ctx, d, `Ware ist alle (${(await given(ctx, d._id)).length} von ${d.cap?.count ?? 0} Runden vergeben)`);
+      await tellUs(ctx, d, `Ware ist alle (${d.given ?? 0} von ${d.cap?.count ?? 0} Runden vergeben)`);
     }
     await audit(ctx, access, 'campaign.stock', { organizerId: access.organizer._id, target: d._id, detail: there ? 'there' : 'out' });
   },
@@ -399,7 +409,7 @@ export const report = query({
     let people = 0;
     const byPlace = await Promise.all(
       deals.map(async (d) => {
-        const rows = await given(ctx, d._id);
+        const rows = await givenRows(ctx, d._id);
         for (const r of rows) {
           byWeekday[(new Date(r.day + 'T00:00:00Z').getUTCDay() + 6) % 7]++;
           people += r.groupSize;

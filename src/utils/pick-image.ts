@@ -77,7 +77,7 @@ export async function pickChecked(fail: (message: string) => void) {
   if (!file) return null;
   const bad = !IMAGE_TYPES.includes(file.type) ? 'badType' : file.size > MAX_IMAGE_BYTES ? 'tooBig' : null;
   if (!bad) return file;
-  fail(t(`manage.shell.image.${bad}`));
+  fail(t(`manage.shell.badImage.${bad}`));
   return null;
 }
 

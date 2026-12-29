@@ -20,7 +20,7 @@ import { TermsAsk } from '@/screens/legal/sheets';
 import { TonightHint } from '@/components/tonight-hint';
 import { ToastProvider } from '@/components/toast';
 import { UpdateGate } from '@/components/update-gate';
-import { bodyFonts } from '@/constants/fonts';
+import { bodyFonts, iconFonts } from '@/constants/fonts';
 import { colors, navigationTheme, noBarTitle, sheetScreenOptions, useStackScreenOptions } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
@@ -59,7 +59,7 @@ const storage =
     ? undefined
     : { getItem: SecureStore.getItemAsync, setItem: SecureStore.setItemAsync, removeItem: SecureStore.deleteItemAsync };
 
-const fonts = { Unbounded_800ExtraBold, ...bodyFonts };
+const fonts = { Unbounded_800ExtraBold, ...bodyFonts, ...iconFonts };
 
 /**
  * Anything that throws and no route catches: the site's error page on the web (docs/tech/SITE.md "Error pages"), a retry
@@ -70,7 +70,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     reportError(error); // caught here, so the reporter never sees it on its own
     noteReview('crash');
   }, [error]);
-  return <RootError retry={retry} />;
+  return <RootError error={error} retry={retry} />;
 }
 
 export default withErrorReports(RootLayout);

@@ -1,1 +1,46 @@
-[]
+[
+  {
+    "doc": "privacy",
+    "title": "Frist für Mitteilungen in der App",
+    "why": "Die Liste deiner Mitteilungen wird jetzt nach 90 Tagen geleert, gelesen oder nicht. Der Text nennt dafür noch keine Frist. Online mit dem nächsten Deploy des Backends oder bald danach.",
+    "edits": [
+      {
+        "from": "Beim Abmelden und beim Löschen deines Kontos löschen wir die Gerätekennung.",
+        "to": "Beim Abmelden und beim Löschen deines Kontos löschen wir die Gerätekennung. Die Liste deiner Mitteilungen in der App löschen wir nach 90 Tagen, gelesen oder nicht."
+      }
+    ]
+  },
+  {
+    "doc": "privacy",
+    "title": "Fristen für E-Mails an uns",
+    "why": "Zu jeder E-Mail an uns gibt es neben der Unterhaltung einen Eintrag über den Eingang. Er geht jetzt nach 30 Tagen; eine E-Mail, die wir keiner Unterhaltung zuordnen konnten, nach 180. Online mit dem nächsten Deploy des Backends oder bald danach.",
+    "edits": [
+      {
+        "from": "Wir bewahren Unterhaltungen auf, solange wir sie für dein Anliegen und Rückfragen dazu brauchen.",
+        "to": "Wir bewahren Unterhaltungen auf, solange wir sie für dein Anliegen und Rückfragen dazu brauchen. Den Vermerk über den Eingang einer E-Mail löschen wir nach 30 Tagen, eine E-Mail, die wir keiner Unterhaltung zuordnen konnten, nach 180 Tagen."
+      }
+    ]
+  },
+  {
+    "doc": "privacy",
+    "title": "Anfragen gehen mit ihrer Unterhaltung",
+    "why": "Wird eine Anfrage zurückgezogen oder nach sechs Monaten gelöscht, geht jetzt auch, was dazu geschrieben wurde. Online mit dem nächsten Deploy des Backends oder bald danach.",
+    "edits": [
+      {
+        "from": "Eine abgelehnte Anfrage löschen wir nach sechs Monaten.",
+        "to": "Eine abgelehnte Anfrage löschen wir nach sechs Monaten, eine zurückgezogene sofort, jeweils mit der Unterhaltung dazu."
+      }
+    ]
+  },
+  {
+    "doc": "privacy",
+    "title": "Frist für Einladungslinks ins Team",
+    "why": "Einladungslinks ins Team eines Places werden jetzt 30 Tage nach ihrem Ablauf gelöscht. Der Text nennt sie noch nicht. Online mit dem nächsten Deploy des Backends oder bald danach.",
+    "edits": [
+      {
+        "from": "Das Protokoll löschen wir nach drei Jahren.",
+        "to": "Das Protokoll löschen wir nach drei Jahren, Einladungslinks ins Team 30 Tage nach ihrem Ablauf."
+      }
+    ]
+  }
+]

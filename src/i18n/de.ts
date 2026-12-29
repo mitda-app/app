@@ -13,7 +13,7 @@ import { de as hours } from './hours';
 import { de as less } from './less';
 import { de as links } from './links';
 import { de as live } from './live';
-import { de as manage } from './manage';
+import { de as manage } from './manage/base';
 import { de as near } from './near';
 import { de as notifications } from './notifications';
 import { de as planPlace } from './plan-place';
@@ -73,7 +73,8 @@ export const de = {
     // At night, when nothing we know of is open any more.
     allShut: 'Jetzt hat fast alles zu.',
     errorTitle: 'Verbindung weg',
-    error: 'Entdecken lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+    mapLoading: 'Places kommen gleich …',
+    error: 'Entdecken lädt gerade nicht. Versuch’s gleich noch mal.',
     free: 'Kostenlos',
     priceFrom: 'ab %{price}',
     // What its Place says about the tickets (convex/manage.ts `setTickets`), in the price's place.
@@ -156,7 +157,7 @@ export const de = {
     fewBody: 'Für einen ganzen Abend reicht’s nicht. Die hier lohnen sich trotzdem.',
     emptyTitle: 'Für heute ist Schluss.',
     emptyBody: 'Heute Abend steht nichts mehr an. Morgen mischen wir neu.',
-    error: 'Der Abend lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+    error: 'Der Abend lädt gerade nicht. Versuch’s gleich noch mal.',
     makeTour: 'Mach eine Tour draus',
   },
   // The saved evening's public page (/a/<token>, src/screens/evening) and its cards on Pläne.
@@ -300,6 +301,10 @@ export const de = {
     // The web tab bar's landmark, read out by screen readers.
     mainNav: 'Hauptnavigation',
     offline: 'Ohne Netz kommt hier gerade nichts an. Sobald du wieder drin bist, geht’s von selbst weiter.',
+    // Our fault, not the phone's: a query that failed, or a server that is down while the network is fine.
+    serverTitle: 'Da hakt’s bei uns',
+    serverDown: 'Dein Netz ist da, nur unser Server antwortet gerade nicht. Sobald er wieder da ist, geht’s von selbst weiter.',
+    adminOnly: 'Sehen nur Admins:',
     scrollBack: 'Zurückblättern',
     scrollOn: 'Weiterblättern',
     actions: 'Aktionen',
@@ -317,8 +322,8 @@ export const de = {
     retry: 'Noch mal versuchen',
     notNow: 'Nicht jetzt',
     error: 'Das hat nicht geklappt. Versuch es noch mal.',
-    // A page that did not load (a route's error screen), where the network is the likely cause.
-    loadError: 'Das lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+    // A page that did not load (a route's error screen, under `serverTitle`).
+    loadError: 'Das lädt gerade nicht. Versuch’s gleich noch mal.',
     // A permission that is off: "<Ding> ist aus. Erlaub es in den Einstellungen."
     pushOff: 'Mitteilungen sind aus. Erlaub sie in den Einstellungen.',
     locationOff: 'Standort ist aus. Erlaub ihn in den Einstellungen.',
@@ -696,7 +701,7 @@ export const de = {
       failedTitle: 'Ging nicht raus.',
       failed: 'Das liegt an uns, und wir wissen schon Bescheid. Versuch es gleich noch mal.',
     },
-    // The same sentence as `report.badEmail`; this key is read through src/utils/magic-link.ts and the site's forms.
+    // Also what the report sheet and the site's forms say.
     errorEmail: 'Die E-Mail-Adresse sieht nicht richtig aus.',
     errorTooMany: 'Zu viele Versuche. Warte kurz und probier’s dann noch mal.',
     errorGeneric: 'Anmelden hat nicht geklappt. Versuch’s noch mal.',
@@ -939,7 +944,7 @@ export const de = {
       locationCoarse: 'Dein Handy gibt nur den ungefähren Standort frei. Schalt für mitda „Genauen Standort verwenden“ ein, dann klappt’s.',
       // Activating never hangs (screens/redeem/fix.ts): no position in time, or no answer from us.
       locationTimeout: 'Dein Handy findet dich hier gerade nicht. Geh kurz zur Tür oder ans Fenster und halt noch mal gedrückt.',
-      offline: 'Keine Verbindung. Aktivieren braucht kurz Netz. Halt noch mal gedrückt, sobald du wieder welches hast.',
+      offline: 'Wir kommen gerade nicht durch, und Aktivieren braucht kurz eine Verbindung. Halt gleich noch mal gedrückt.',
       notFound: 'Den gesicherten Deal gibt’s nicht mehr. Sicher ihn dir noch mal.',
     },
     claimed: {
@@ -986,7 +991,7 @@ export const de = {
       notFoundTitle: 'Kein gesicherter Deal gefunden.',
       notFoundBody: 'Den gibt’s nicht, oder er gehört zu einem anderen Konto.',
       signedOut: 'Meld dich an, dann findest du ihn in Pläne unter „Deine Deals“.',
-      error: 'Der Deal lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+      error: 'Der Deal lädt gerade nicht. Versuch’s gleich noch mal.',
     },
   },
   // Wochenend-Drop: the teaser on top of the feed and /drop (PRODUCT §3 P4).
@@ -998,14 +1003,14 @@ export const de = {
     notify: 'Sag mir Bescheid',
     notifyDone: 'Wir melden uns am Donnerstag.',
     notifyOn: 'Du bekommst Bescheid, wenn er da ist.',
-    error: 'Der Drop lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+    error: 'Der Drop lädt gerade nicht. Versuch’s gleich noch mal.',
   },
   setting: {
     indoor: 'Drinnen',
     outdoor: 'Draußen',
     mixed: 'Drinnen & draußen',
   },
-  // Venue dashboard: one file per area in ./manage (never add manage strings here).
+  // Venue dashboard: one file per area in ./manage (never add manage strings here); here only what guest pages read of it.
   manage,
   // Awareness signals: ./awareness.ts
   awareness,

@@ -17,7 +17,7 @@ import { Appear, Swap, skeletonOut } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { useErrorToast } from '@/components/toast';
-import { space, type, useBrand } from '@/constants/theme';
+import { space, useBrand } from '@/constants/theme';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { roundHref } from '@/utils/entry';
@@ -107,7 +107,7 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
       <Section>
         <Animated.View exiting={skeletonOut} style={pad}>
           {/* One line of text: with the padding, as tall as the one row most people get (guest, no round yet). */}
-          <Skeleton height={type.headline.lineHeight} />
+          <Skeleton line="headline" width="64%" />
         </Animated.View>
       </Section>
     );

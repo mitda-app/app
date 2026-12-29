@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WithAppBanner } from '@/components/app-banner';
@@ -12,12 +12,15 @@ import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { LinkFoot } from '@/components/link-frame';
-import { Skeleton } from '@/components/skeleton';
-import { ThemedText } from '@/components/themed-text';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
+import { OnSoft, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { colors, iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
+import { colors, iconSize, markSize, MaxContentWidth, nativeTabBar, radius, space, type icons } from '@/constants/theme';
+import { useAnimatedKeyboardHeight } from '@/hooks/use-animated-keyboard-height';
 import { t } from '@/i18n';
+import { seesErrors } from '@/utils/manage-error';
+import { askServer, useServerAnswer } from '@/utils/server-reach';
 
 /** CC0 illustrations from Kitbitz (kitbitz.art): always big and alone, never in place of a small icon. Friendly states only, never errors. */
 // The files are cropped to their visible pixels; `ar` (width / height) is the file's, so each one can get the same area.
@@ -65,6 +68,32 @@ export function Illustration({ name, scale = 1 }: { name: IllustrationName; scal
 }
 
 /**
+ * The error itself, for an admin: selectable, a long stack scrolls in its box.
+ * @use Under an error screen's words, with `adminError(error)` (undefined for everyone else). `Message` has it built in as `detail`.
+ * @not Anything a guest or a Place may read (`Message`, `StatusLine`).
+ */
+export function ErrorDetail({ text }: { text?: string }) {
+  const { height } = useWindowDimensions();
+  if (!text) return null;
+  return (
+    // Its own surface with its own labels, on a poster too.
+    <OnSoft.Provider value={false}>
+      <ScrollView
+        nestedScrollEnabled
+        style={{ flexGrow: 0, alignSelf: 'stretch', maxHeight: height / 3, marginTop: space.sm, borderRadius: radius.md, backgroundColor: colors.surface }}
+        contentContainerStyle={{ padding: space.md, gap: space.xs }}>
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {t('common.adminOnly')}
+        </ThemedText>
+        <ThemedText variant="caption" selectable>
+          {text}
+        </ThemedText>
+      </ScrollView>
+    </OnSoft.Provider>
+  );
+}
+
+/**
  * Empty / error / not-found message with one next step. Witty copy lives in i18n. `hand` = the brand symbol and illustrations: friendly empty states only, never errors.
  * @use The empty, error or not-found state of a list or block inside a screen: an icon or illustration, one line, one next step.
  * @not The whole screen (`ScreenMessage`). An error of an action (`StatusLine` above it). Loading (`Skeleton`). Bare grey text or a `ListRow` used as text. A tip or an invitation (`StoryCard`).
@@ -75,12 +104,15 @@ export function Message({
   title,
   body,
   action,
+  detail,
 }: {
   icon: keyof typeof icons | 'hand' | IllustrationName;
   title: string;
   body?: string;
   /** `variant`: tonal by default; `filled` when this is the screen's only way on (it counts as the screen's filled control). */
   action?: { label: string; onPress: () => void; variant?: 'filled' | 'tonal' };
+  /** The error itself, for admins (`adminError`). */
+  detail?: string;
 }) {
   return (
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl, paddingHorizontal: space.xl }}>
@@ -106,12 +138,15 @@ export function Message({
         </ThemedText>
       ) : null}
       {action ? <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'tonal'} style={{ marginTop: space.sm }} /> : null}
+      <ErrorDetail text={detail} />
     </View>
   );
 }
 
 /** How long a load may wait without a connection before its skeleton gives way to the error (golden rule 12). */
 const OFFLINE_AFTER = 8000;
+/** So long before that we ask whose fault it is, so the right words are there at once. */
+const ASK_LEAD = 1500;
 
 /**
  * The error state of a loading screen: true once `loading` has waited `OFFLINE_AFTER` without a connection to the
@@ -126,8 +161,10 @@ export function useOffline(loading: boolean, after = OFFLINE_AFTER) {
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (!stuck) return;
+    const ask = setTimeout(askServer, after - ASK_LEAD);
     const id = setTimeout(() => setLate(true), after);
     return () => {
+      clearTimeout(ask);
       clearTimeout(id);
       setLate(false);
     };
@@ -136,13 +173,23 @@ export function useOffline(loading: boolean, after = OFFLINE_AFTER) {
 }
 
 /**
- * The error of `useOffline`, with its retry.
+ * The error of `useOffline`, with its retry. It says whose fault it is: the phone's connection, or our server (`useServerAnswer`).
  * `onKept`: the phone kept tonight's plan, so the button leads there (the retry only restarts the wait).
  * @use In place of a screen's skeleton once `useOffline(loading)` says `offline`; `onRetry` is its `retry`.
  * @not An error that is not a missing connection (`Message` with its own words). A failed action (`StatusLine`, or a toast for row actions). A page for one entry (`DetailMissing` has it built in).
  */
 export function OfflineMessage({ onRetry, onKept }: { onRetry: () => void; onKept?: () => void }) {
-  return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={onKept ? { label: t('planTab.keptOpen'), onPress: onKept } : { label: t('common.retry'), onPress: onRetry }} />;
+  const answer = useServerAnswer();
+  const { connectionRetries } = useConvexConnectionState();
+  return (
+    <Message
+      icon={answer ? 'warning' : 'offline'}
+      title={t(answer ? 'common.serverTitle' : 'feed.errorTitle')}
+      body={t(answer ? 'common.serverDown' : 'common.offline')}
+      detail={seesErrors() ? `${process.env.EXPO_PUBLIC_CONVEX_URL}\n${answer ?? 'no answer'}, ${connectionRetries} failed connection attempts` : undefined}
+      action={onKept ? { label: t('planTab.keptOpen'), onPress: onKept } : { label: t('common.retry'), onPress: onRetry }}
+    />
+  );
 }
 
 /**
@@ -159,11 +206,11 @@ export function VisibleCenter({ children, aboveKeyboard = 0, tabBar = true }: { 
   const [top, setTop] = useState<number>();
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const keyboard = useAnimatedKeyboard();
+  const keyboard = useAnimatedKeyboardHeight();
   const rest = insets.bottom + (tabBar ? nativeTabBar : 0);
   const fill = useAnimatedStyle(() => {
     if (top === undefined) return {};
-    const bottom = keyboard.height.value > 0 ? Math.max(keyboard.height.value + aboveKeyboard, rest) : rest;
+    const bottom = keyboard.value > 0 ? Math.max(keyboard.value + aboveKeyboard, rest) : rest;
     return { minHeight: Math.max(0, screen - top - bottom) };
   });
   return (
@@ -229,10 +276,12 @@ export function DetailState({ loading, notFound }: { loading: boolean; notFound:
           {offline ? (
             <OfflineMessage onRetry={retry} />
           ) : loading ? (
-            <View style={{ padding: space.lg, gap: space.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
-              <Skeleton width="40%" height={16} />
-              <Skeleton width="80%" height={36} />
-              <Skeleton height={96} />
+            <View style={{ padding: space.lg, gap: space.xl, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
+              <View style={{ gap: space.sm }}>
+                <Skeleton line="display" width="82%" />
+                <Skeleton line="body" width="56%" row={1} />
+              </View>
+              <SkeletonRows lead="thumb" />
             </View>
           ) : (
             // Gone is no error: the friend, what happened, and the screen's one way on (owner, 2026-12-17).

@@ -6,10 +6,10 @@ import { Button } from '@/components/button';
 import { Section } from '@/components/form';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 
 import { Actions } from '../page';
-import { useRowAction } from './actions';
 import { OsmHours } from './osm-hours';
 import { AdminScreen } from './panes';
 

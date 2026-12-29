@@ -6,10 +6,11 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, authUserId, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
-import { roundGiven } from './campaigns';
+import { countRound, roundGiven } from './campaigns';
 import { dealValidAt } from './lib/deals';
 import { deviceKey, deviceStatus } from './lib/device';
 import { flagOn } from './flags';
+import { firstGroup } from './nudges';
 import { env } from './lib/env';
 import { claimKey, clearClaim } from './lib/inbox';
 import { hit } from './lib/rateLimit';
@@ -24,7 +25,6 @@ import {
   CLAIMS_PER_HOUR,
   counted,
   dealBlock,
-  dealCap,
   DISPUTE_MS,
   guestLimit,
   locationVerdict,
@@ -109,7 +109,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
  */
 async function limitRows(ctx: QueryCtx, { deal, place, userId, night, device }: { deal: Doc<'deals'>; place: Doc<'places'>; userId: Id<'users'>; night: string; device?: string }) {
   const guest = guestLimit(deal);
-  const cap = dealCap(deal);
+  const cap = deal.cap;
   const from = periodStart(guest.period, night);
   // The blocker looks at the guest's and the phone's rows at the whole place: it may close all of its deals.
   const block = dealBlock(place);
@@ -270,7 +270,10 @@ export const activate = mutation({
     if (!nearVenue(place, { lat, lng }, accuracy)) throw new ConvexError('too far');
     const flag = verdict.kind === 'weak' ? verdict.rule : undefined;
     if (flag) await logSecurity(ctx, { ...event, kind: flag === 'web' ? 'location.web' : 'location.weak', detail: flag });
-    await ctx.db.patch(r._id, { activatedAt: now, showUntil: now + SHOW_MS, ...(flag && { locationFlag: flag }) });
+    const done = { activatedAt: now, showUntil: now + SHOW_MS, ...(flag && { locationFlag: flag }) };
+    await ctx.db.patch(r._id, done);
+    await countRound(ctx, r, { ...r, ...done });
+    await firstGroup(ctx, r);
     // A campaign's round: the venue's last one ends its deal, a few before it we and the venue are told (docs/tech/CAMPAIGNS.md).
     if (deal.campaignId && deal.cap && !r.trial) {
       const rows = await capRows(ctx, deal._id, deal.cap, nightOf(now, city.timezone));
@@ -299,7 +302,7 @@ export const forDeal = query({
     if (!deal || !place || !city) return null;
     const night = nightOf(now, city.timezone);
     if (!userId) {
-      const cap = dealCap(deal);
+      const cap = deal.cap;
       return { left: spotsLeft(cap, cap ? await capRows(ctx, dealId, cap, night) : [], now), open: null, again: null };
     }
     const s = standing(await limitRows(ctx, { deal, place, userId, night }), now, night);
@@ -511,7 +514,9 @@ export const dispute = mutation({
     if (!canDispute(r, now)) throw new ConvexError('dispute closed');
     if (reason === null && !r.dispute) return;
     await hit(ctx, 'dispute:' + access.user._id, 60, HOUR);
-    await ctx.db.patch(r._id, { dispute: reason ? { reason, at: r.dispute?.at ?? now, open: true } : undefined });
+    const dispute = reason ? { reason, at: r.dispute?.at ?? now, open: true as const } : undefined;
+    await ctx.db.patch(r._id, { dispute });
+    await countRound(ctx, r, { ...r, dispute });
     if (!reason) await clearClaim(ctx, claimKey('report', r._id));
     await audit(ctx, access, reason ? 'redemption.dispute' : 'redemption.undispute', { organizerId: r.organizerId, target: r._id, detail: reason ?? undefined });
   },
@@ -552,7 +557,9 @@ export const judge = mutation({
     const r = await ctx.db.get(id);
     if (!r?.dispute) throw new ConvexError('not found');
     if (!r.dispute.open) return; // the other admin was faster, or the month is fixed
-    await ctx.db.patch(id, { dispute: { reason: r.dispute.reason, at: r.dispute.at, counts } });
+    const dispute = { reason: r.dispute.reason, at: r.dispute.at, counts };
+    await ctx.db.patch(id, { dispute });
+    await countRound(ctx, r, { ...r, dispute });
     await clearClaim(ctx, claimKey('report', id));
     await audit(ctx, { user }, counts ? 'admin.redemption.counts' : 'admin.redemption.struck', { organizerId: r.organizerId, target: id });
   },

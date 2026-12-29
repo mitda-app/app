@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
+import { useIsFocused, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -9,7 +10,6 @@ import { DISPUTE_MS, DISPUTE_REASONS, type DisputeReason } from '@convex/lib/red
 import { TICK_MS, tickSlot } from '@convex/lib/sign';
 import { MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Appear, Pop, Swap } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
@@ -18,7 +18,6 @@ import { Message } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
-import { colors, control, radius, signColors, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
@@ -26,9 +25,10 @@ import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
 
-import { MoreRow, StaggerRow, useShown } from './admin/panes';
-import { Block, InfoCard, Page, PageSkeleton, StubRow } from './page';
-import { MonthFile } from './recap';
+import { Block, Page, PageSkeleton, StubRow } from './page';
+import { MonthFile, Recap } from './recap';
+import { MoreRow, StaggerRow, useShown } from './rows';
+import { useVenue } from './venue/shell';
 
 type Data = FunctionReturnType<typeof api.redemptions.forOrganizer>;
 type Live = NonNullable<FunctionReturnType<typeof api.redemptions.staffLive>>;
@@ -42,12 +42,16 @@ export function useRedemptions(org: string) {
   // "Today" and the 30-day window move on with the open page in quarter hours; the last answer stays meanwhile.
   const now = queryClock(useNow(MIN), 15 * MIN);
   const data = useKept(useQuery(api.redemptions.forOrganizer, { organizerId: org as Id<'organizers'>, now }), org);
-  // The live codes change every slot (30 s) and the server refuses a stale slot, so the slot always moves on.
+  // The live codes change every slot (30 s) and the server refuses a stale slot, so the slot always moves on. Only
+  // while this page is on screen: a tab stays mounted behind the others, and would ask 120 times an hour for nobody.
+  const focused = useIsFocused();
   const [slot, setSlot] = useState(() => tickSlot(Date.now()));
   useEffect(() => {
-    const id = setTimeout(() => setSlot(tickSlot(Date.now())), TICK_MS - (Date.now() % TICK_MS));
+    if (!focused) return;
+    // Back on screen in a later slot: at once.
+    const id = setTimeout(() => setSlot(tickSlot(Date.now())), tickSlot(Date.now()) === slot ? TICK_MS - (Date.now() % TICK_MS) : 0);
     return () => clearTimeout(id);
-  }, [slot]);
+  }, [slot, focused]);
   const fresh = useKept(useQuery(api.redemptions.staffLive, { organizerId: org as Id<'organizers'>, slot }));
   // Every slot asks again and, while no guest shows a deal, gets the same answer: the object we already have stays, so the page below is not rendered again for it.
   const [live, setLive] = useState(fresh);
@@ -62,41 +66,6 @@ export function useRedemptions(org: string) {
   }, [next]);
   // The signs come with their own query: the page waits for both, so they don't push the list down when they arrive.
   return { data: live === undefined ? undefined : data, clock, live: live ?? undefined };
-}
-
-/** Tonight's sign per place: what every activated deal shows on top. Staff compare it at a glance. A block of the page, titled like "Dein Start". */
-export function Signs({ signs }: { signs: Live['signs'] }) {
-  if (signs.length === 0) return null;
-  return (
-    <Block title={t('manage.shell.redemptions.sign')} hint={t('manage.shell.redemptions.signHint')}>
-      {signs.map((s) => (
-        <Card key={s.placeId} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-          {/* The hairline keeps a white sign visible on a light card. */}
-          <View
-            style={{
-              width: control.lg,
-              height: control.lg,
-              borderRadius: radius.md,
-              borderCurve: 'continuous',
-              backgroundColor: signColors[s.color],
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: colors.separator,
-            }}
-          />
-          <View style={{ flex: 1, gap: space.xxs }}>
-            {/* Several places: each card says whose sign it is. */}
-            {signs.length > 1 ? (
-              <ThemedText variant="subhead" tone="secondaryLabel">
-                {s.placeName}
-              </ThemedText>
-            ) : null}
-            <ThemedText variant="display">{s.word}</ThemedText>
-            <ThemedText variant="headline">{t(`sign.${s.color}`)}</ThemedText>
-          </View>
-        </Card>
-      ))}
-    </Block>
-  );
 }
 
 type Row = Data['earlier'][number];
@@ -130,16 +99,6 @@ function DisputeSheet({ row, onClose }: { row: Row; onClose: () => void }) {
         </Section>
       </Sheet>
     </RouteSheet>
-  );
-}
-
-/** How redemption works, for whoever stands behind the bar. */
-export function HowItWorks() {
-  return (
-    // The list above it comes and grows live: the card glides, and fades where it only shows until the first guest.
-    <Appear>
-      <InfoCard icon="eye" title={t('manage.shell.redemptions.howTitle')} hint={t('manage.shell.redemptions.how')} />
-    </Appear>
   );
 }
 
@@ -246,11 +205,18 @@ export function Counts({ counts, scans = 0 }: { counts: Data['counts']; scans?: 
   );
 }
 
-/** /manage/[org]/redemptions: the numbers, everything redeemed today, and each deal's last 30 days. */
+/** /manage/[org]/redemptions: the month (`Recap`, not for staff), the numbers with the signs' scans, everything redeemed today, and each deal's last 30 days. */
 export function ManageRedemptions({ org }: { org: string }) {
   const { data, clock, live } = useRedemptions(org);
+  const router = useRouter();
+  const { mine, staff } = useVenue(org);
+  const now = queryClock(useNow(MIN), 15 * MIN);
+  // Asked with the page, so nothing arrives late.
+  const asked = mine && !staff ? { organizerId: org as Id<'organizers'>, now } : 'skip';
+  const recap = useKept(useQuery(api.recap.forOrganizer, asked), org);
+  const scans = useKept(useQuery(api.scans.total, asked), org);
   const title = t('manage.shell.redemptions.title');
-  if (!data) {
+  if (!data || !mine || (!staff && (recap === undefined || scans === undefined))) {
     return (
       <Page title={title}>
         <PageSkeleton />
@@ -260,11 +226,11 @@ export function ManageRedemptions({ org }: { org: string }) {
   }
   return (
     <Page title={title}>
+      {recap ? <Recap data={recap} noDeal={data.deals.length === 0} go={(path) => () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true })} /> : null}
       <Block title={t('manage.shell.redemptions.numbers')} hint={data.truncated ? t('manage.shell.redemptions.truncated') : undefined}>
-        <Counts counts={data.counts} />
+        <Counts counts={data.counts} scans={scans} />
       </Block>
       <Block title={t('manage.shell.redemptions.today')}>
-        {live ? <Signs signs={live.signs} /> : null}
         {data.today.length > 0 ? (
           <RedemptionList rows={data.today} clock={clock} live={live?.live} />
         ) : (
@@ -272,7 +238,6 @@ export function ManageRedemptions({ org }: { org: string }) {
             <Message icon="deal" title={t('manage.shell.redemptions.emptyTitle')} />
           </Appear>
         )}
-        <HowItWorks />
       </Block>
       {data.earlier.length > 0 ? (
         <Block title={t('manage.shell.redemptions.earlier')} hint={t('manage.shell.redemptions.dispute.hint')}>

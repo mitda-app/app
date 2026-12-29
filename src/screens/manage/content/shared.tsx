@@ -10,6 +10,7 @@ import { ChoiceChips, DateTimeField, Field, ListRow, MoneyField, Section, Switch
 import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
+import { SkeletonRow } from '@/components/skeleton';
 import { type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useRested } from '@/hooks/use-rested';
@@ -200,6 +201,7 @@ function PlaceSearchSheet({ org, onClose, onPick }: { org: string; onClose: () =
       <Sheet title={t('manage.content.otherPlace')} body={t('manage.content.otherPlaceBody')}>
         <Section footer={shown?.length === 0 ? t('manage.content.otherPlaceNone') : undefined}>
           <Field label={t('manage.content.otherPlaceSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={80} />
+          {asked && !hits ? [0, 1].map((i) => <SkeletonRow key={`wait${i}`} row={i} />) : null}
           {shown?.map((p) => (
             <Appear key={p._id}>
               <ListRow icon="place" title={p.name} subtitle={p.address} onPress={() => onPick({ _id: p._id, name: p.name })} />
@@ -318,7 +320,7 @@ export function AgeSections({ ageMin, ageMax, onMin, onMax, footer }: { ageMin?:
   );
 }
 
-const PRESETS = Object.keys(EVENT_PRESETS).map((value) => ({ value, label: t(`manage.content.eventPreset.${value}`) }));
+const presets = () => Object.keys(EVENT_PRESETS).map((value) => ({ value, label: t(`manage.content.eventPreset.${value}`) }));
 
 /**
  * "Was für ein Event?": templates that set the categories (and the age, setting and entry that usually go with them) in
@@ -330,7 +332,7 @@ export function EventPresets({ d, set }: { d: Pick<Details, 'categories'>; set: 
     <Section title={t('manage.content.presetTitle')} footer={t('manage.content.presetHint')}>
       <ChoiceChips
         single
-        options={PRESETS}
+        options={presets()}
         value={picked ? [picked] : []}
         onChange={([key]) => {
           const p = key && EVENT_PRESETS[key];

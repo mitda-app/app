@@ -237,8 +237,6 @@ export const de = {
   previewDeal: 'So sieht’s bei deinem Place aus',
   previewTitle: 'Dein Titel',
   previewFree: 'Wer unter %{age} ist, sieht das:',
-  previewShow: 'Vorschau',
-  previewHide: 'Ausblenden',
   rejectedTitle: 'Abgelehnt: noch anpassen',
   rejectedHint: 'Ändere, was nicht passt, und reich den Eintrag neu ein. Wir prüfen ihn dann noch mal.',
   pendingTitle: 'In Prüfung',
@@ -246,7 +244,6 @@ export const de = {
   resubmit: 'Anpassen und neu einreichen',
   basics: 'Das Wichtigste',
   danger: 'Vorsicht',
-  leaveConfirm: 'Änderungen verwerfen?',
 
   // Programm (week view)
   program: 'Programm',
@@ -535,8 +532,6 @@ export const en: typeof de = {
   previewDeal: 'How it looks on your Place page',
   previewTitle: 'Your title',
   previewFree: 'People under %{age} see this:',
-  previewShow: 'Preview',
-  previewHide: 'Hide',
   rejectedTitle: 'Rejected: please adjust',
   rejectedHint: 'Change what doesn’t fit and resubmit the entry. We’ll review it again.',
   pendingTitle: 'In review',
@@ -544,7 +539,6 @@ export const en: typeof de = {
   resubmit: 'Adjust and resubmit',
   basics: 'The essentials',
   danger: 'Careful',
-  leaveConfirm: 'Discard your changes?',
 
   program: 'Programme',
   filter: { live: 'Live', review: 'In review', draft: 'Drafts', past: 'Past' },

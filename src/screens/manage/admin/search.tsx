@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { t } from '@/i18n';
 
-import { AdminScreen, SearchField } from './panes';
+import { SearchField } from '../rows';
+import { AdminScreen } from './panes';
 import { hitPath } from './search/hits';
 import { SearchResults, useAdminSearch } from './search/results';
 

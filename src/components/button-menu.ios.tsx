@@ -12,7 +12,7 @@ export type { ButtonMenuItem, ButtonMenuProps } from '@/components/button-menu';
 const none = () => {};
 
 /** The native SwiftUI menu with our icon button as its whole label: it looks like the button, the system opens the menu. */
-export function ButtonMenu({ icon, label, items, disabled }: ButtonMenuProps) {
+export function ButtonMenu({ icon, label, items, disabled, background, color }: ButtonMenuProps) {
   return (
     <Host matchContents ignoreSafeArea="all">
       <Menu
@@ -20,7 +20,7 @@ export function ButtonMenu({ icon, label, items, disabled }: ButtonMenuProps) {
           <RNHostView matchContents>
             {/* The touch belongs to the menu: the button underneath is only its picture. */}
             <View pointerEvents="none">
-              <IconButton icon={icon} label={label} disabled={disabled} onPress={none} />
+              <IconButton icon={icon} label={label} disabled={disabled} background={background} color={color} onPress={none} />
             </View>
           </RNHostView>
         }

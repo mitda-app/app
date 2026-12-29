@@ -1,5 +1,6 @@
 // The signed-in admin area without an account: the dev server's app over made-up data (fake.js answers its live
 // connection and every call, so nothing reaches the backend). One browser clicks through it and takes pictures.
+// Mein Place too: manage/o1 is a running Place, manage/o0 one still setting up, manage/o2 one with nothing wrong and free evenings, manage/o3 as its staff see it.
 // Run: node scripts/admin-tour/tour.mjs steps.json (PORT: another dev server than 8081)
 //   steps.json: [{ "go": "manage/admin", "shot": "a.png" }, { "press": ["Quellen"], "shot": "b.png" }, { "go": "manage/admin/more", "w": 390, "h": 844 }]
 //   A step: go (address), press (accessible names, in order), keys ("ja": J, then A), after (ms after a key, 900), type, scroll, w and h (default 1440 x 900), dark, wait, shot.

@@ -30,6 +30,12 @@ export type NotifyKind =
   | 'terms.soon' // … again, a week before the gate; detail = the day, in their language
   | 'awareness.approved' // awareness signals of a place or event (convex/awareness.ts)
   | 'awareness.rejected' // detail = reason
+  // Tips to a Place's people (convex/nudges.ts): push and row, never a mail.
+  | 'tip.first' // the first group ever
+  | 'tip.morning' // detail = last night's groups and people
+  | 'tip.near' // detail = the groups missing to the best month
+  | 'tip.repeat' // title = the event, detail = the free weekday
+  | 'tip.sign'
   // Push only, to people involved in an event (convex/changes.ts): never an activity row.
   | 'event.cancelled' // title = event and place, detail = the venue's reason
   | 'event.moved' // detail = the new time (and place)
@@ -120,6 +126,11 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: t ? `Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
       body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
     }),
+    'tip.first': () => ({ title: 'Deine erste Gruppe ist da!', body: 'Sie steht schon auf „Heute“.' }),
+    'tip.morning': (t, d) => ({ title: 'Gestern lief’s bei dir', body: `${d ?? 'Mehrere Gruppen'} waren mit mitda da.` }),
+    'tip.near': (t, d) => ({ title: 'Fast dein bester Monat', body: d ? `Noch ${d}, dann ist es so weit.` : 'Es fehlt nicht mehr viel.' }),
+    'tip.repeat': (t, d) => ({ title: `${d ?? 'Ein Abend'} ist noch frei`, body: t ? `Wieder „${t}“? Ein Tipp, und es steht.` : 'Trag ein, was bei dir läuft.' }),
+    'tip.sign': () => ({ title: 'Hängt dein Schild schon?', body: 'An der Tür sieht man es am besten. Wer es scannt, sieht, was bei dir los ist.' }),
     'event.cancelled': (t, d) => ({ title: `Fällt aus: ${t ?? 'ein Event von dir'}`, body: d ?? 'Das findet leider nicht statt.' }),
     'event.moved': (t, d) => ({ title: `Neue Zeit: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt ${d}` : 'Schau nach, wann es jetzt losgeht.' }),
     'event.newPlace': (t, d) => ({ title: `Neuer Place: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt: ${d}` : 'Schau nach, wo es jetzt stattfindet.' }),
@@ -146,6 +157,11 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     'terms.changed': (t) => ({ title: `Your quick okay for ${t ?? 'your Place'}`, body: 'We changed our partner terms. What’s new is summed up for you.' }),
     'terms.soon': (t, d) => ({ title: `${t ?? 'Your Place'} still needs your okay`, body: d ? `New partner terms apply from ${d}, and My Place waits for your okay.` : 'It’s about our new partner terms. My Place waits for it otherwise.' }),
     'request.rejected': (t, d) => ({ title: t ? `Request for ${t} didn’t work out` : 'Your request didn’t work out', body: d ?? 'Get in touch if you have questions.' }),
+    'tip.first': () => ({ title: 'Your first group is here!', body: 'It’s on “Today” already.' }),
+    'tip.morning': (t, d) => ({ title: 'Last night went well', body: `${d ?? 'Several groups'} came with mitda.` }),
+    'tip.near': (t, d) => ({ title: 'Almost your best month', body: d ? `${d} more and you’re there.` : 'You’re nearly there.' }),
+    'tip.repeat': (t, d) => ({ title: `${d ?? 'An evening'} is still free`, body: t ? `“${t}” again? One tap and it’s set.` : 'Add what’s on at yours.' }),
+    'tip.sign': () => ({ title: 'Is your sign up yet?', body: 'The door is the best spot. Whoever scans it sees what’s on at yours.' }),
     'event.cancelled': (t, d) => ({ title: `Cancelled: ${t ?? 'an event of yours'}`, body: d ?? 'Sadly it isn’t happening.' }),
     'event.moved': (t, d) => ({ title: `New time: ${t ?? 'an event of yours'}`, body: d ? `Now ${d}` : 'Check when it starts now.' }),
     'event.newPlace': (t, d) => ({ title: `New Place: ${t ?? 'an event of yours'}`, body: d ? `Now: ${d}` : 'Check where it takes place now.' }),

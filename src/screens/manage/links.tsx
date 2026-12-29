@@ -11,11 +11,11 @@ import { openLink, sourceText } from '@/components/link-card';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { useCity } from '@/hooks/use-city';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 
-import { useRowAction } from './admin/actions';
 import { useBinned } from './bin';
 import { AddRow, ListSkeleton, Thumb, ThumbIcon } from './page';
 

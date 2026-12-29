@@ -1,7 +1,7 @@
 // "Join mitda" and "Das ist mein Place" requests, venue side (docs/tech/MANAGE.md). Admin side: convex/admin.ts.
 import { ConvexError, v } from 'convex/values';
 
-import { components } from './_generated/api';
+import { components, internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, claimable, membershipOf, requireUser } from './lib/access';
@@ -12,6 +12,7 @@ import { env } from './lib/env';
 import { isEmail, normalEmail } from './lib/loginCode';
 import { hasLink } from './lib/description';
 import { imageFor } from './lib/images';
+import { claimKey, clearClaim } from './lib/inbox';
 import { checkCoords, text } from './lib/manage';
 import { placeGaps } from './lib/placeGaps';
 import { addNote, firstEvent, followUpOpen, guestGaps } from './lib/requests';
@@ -21,6 +22,7 @@ import { requestReceivedMail } from './lib/mail';
 import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { DAY, HOUR } from './lib/time';
+import { requestThread } from './threads';
 import { worthSoon } from './worth';
 
 const MAX_PENDING = 3;
@@ -114,47 +116,6 @@ export const submitJoin = mutation({
   },
 });
 
-/**
- * The join form on /for-places: no account needed (docs/tech/MANAGE.md "Public join form"). The owner account comes on
- * approval, through an invite link mailed to `email`. Signed in, the request is tied to the account as with submitJoin.
- * `website` is a honeypot: a field people never see, so a filled one is a bot, answered as if it worked.
- */
-export const apply = mutation({
-  args: {
-    venueName: v.string(),
-    address: v.string(),
-    contactName: v.string(),
-    email: v.string(),
-    phone: v.optional(v.string()),
-    message: v.optional(v.string()),
-    website: v.optional(v.string()),
-    citySlug: v.optional(v.string()),
-    category: v.optional(v.string()),
-    ...spotArgs,
-  },
-  handler: async (ctx, args): Promise<'sent'> => {
-    const email = await publicSender(ctx, 'apply', args);
-    if (!email) return 'sent';
-    const phone = text(args.phone ?? '', 0, 40, 'bad phone');
-    const fields = {
-      venueName: text(args.venueName, 2, 80, 'bad venue name'),
-      address: text(args.address, 5, 200, 'bad address'),
-      ...contactFields({ contactName: args.contactName, contact: phone ? `${email} · ${phone}` : email, message: args.message }),
-      ...kindOf(args.category),
-      ...spotOf(args),
-    };
-    if (!args.citySlug) throw new ConvexError('no city');
-    const city = await requireCity(ctx, args.citySlug);
-    const userId = await authUserId(ctx);
-    if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
-    await worthSoon(ctx, 'request', await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields }));
-    // Signed in: the account's language. Else German (the form's address has no account).
-    const receipt = requestReceivedMail(hasLink(fields.venueName) ? '' : fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
-    await mailTo(ctx, 'request', email, receipt.subject, receipt.mail, 2000, { standIn: true });
-    return 'sent';
-  },
-});
-
 /** A rejected request from the public form names someone without an account: gone this long after the decision. */
 export const FORGET_AFTER = 180 * DAY;
 
@@ -162,9 +123,17 @@ export const forget = internalMutation({
   args: { id: v.id('requests') },
   handler: async (ctx, { id }) => {
     const row = await ctx.db.get(id);
-    if (row?.status === 'rejected' && !row.userId) await ctx.db.delete(id);
+    if (row?.status === 'rejected' && !row.userId) await removeRequest(ctx, id);
   },
 });
+
+/** A request goes, and the conversation about it, unless that is a venue's by now (threads.ts `requestThread`). */
+async function removeRequest(ctx: MutationCtx, id: Id<'requests'>) {
+  const threadId = await requestThread(ctx, id);
+  if (threadId) await ctx.scheduler.runAfter(0, internal.threads.sweepThread, { threadId });
+  await clearClaim(ctx, claimKey('request', id));
+  await ctx.db.delete(id);
+}
 
 export const submitClaim = mutation({
   args: { placeId: v.string(), contactName: v.string(), contact: v.string(), message: v.optional(v.string()) },
@@ -233,10 +202,10 @@ export const update = mutation({
   },
 });
 
-/** Take a waiting request back: the row is gone, nothing for us to decide. */
+/** Take a waiting request back: it is gone with what was said about it, nothing for us to decide. */
 export const cancel = mutation({
   args: { requestId: v.string() },
-  handler: async (ctx, { requestId }) => ctx.db.delete((await ownPending(ctx, requestId))._id),
+  handler: async (ctx, { requestId }) => removeRequest(ctx, (await ownPending(ctx, requestId))._id),
 });
 
 /** How long a request waits before its sender may ask for an answer, and between two asks. */
@@ -370,8 +339,7 @@ export const listing = query({
 
 /**
  * The lead: a Place, an address and what the form asked (`detailArgs`). `placeId`: a listed Place (a claim on it, name and address from the
- * listing); else `venueName` and `where` (a town or street is enough) make a join request. Same limits, address checks
- * and honeypot as `apply`, counted on the same keys. Returns the request's id for `more`, null when nothing was stored.
+ * listing); else `venueName` and `where` (a town or street is enough) make a join request. Returns the request's id for `more`, null when nothing was stored.
  */
 export const start = mutation({
   args: {

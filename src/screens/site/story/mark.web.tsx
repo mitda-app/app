@@ -40,8 +40,9 @@ function arc(f: number, r: number, back = 0) {
 /**
  * The hand waves alone, hops onto the i, and the letters spring out from behind it, once it is in sight: one second.
  * Then it lifts away (css `.off`) and `onGone` is called. Reduce Motion, or already scrolled past: gone at once.
+ * Without `onGone` it stays: it plays once and is part of the line it stands in (Reduce Motion: finished from the start).
  */
-function Mark({ scheme, onGone }: { scheme: 'light' | 'dark'; onGone: () => void }) {
+export function Mark({ scheme, color, onGone }: { scheme: 'light' | 'dark'; /** The letters', where they are part of a line. */ color?: string; onGone?: () => void }) {
   const svg = useRef<SVGSVGElement>(null);
   const gone = useRef(onGone);
   useEffect(() => {
@@ -72,7 +73,8 @@ function Mark({ scheme, onGone }: { scheme: 'light' | 'dark'; onGone: () => void
     let raf = 0;
     const end = motion.splash.frames - 1;
     if (calm()) {
-      gone.current();
+      draw(end);
+      gone.current?.();
       return;
     }
     draw(0);
@@ -86,10 +88,10 @@ function Mark({ scheme, onGone }: { scheme: 'light' | 'dark'; onGone: () => void
           const f = Math.min(end, Math.max(0, Math.round((now - start) / FRAME)));
           draw(f);
           if (f < end) raf = requestAnimationFrame(step);
-          else
+          else if (gone.current)
             hold = setTimeout(() => {
               el.classList.add('off');
-              hold = setTimeout(() => gone.current(), 320);
+              hold = setTimeout(() => gone.current?.(), 320);
             }, HOLD);
         };
         raf = requestAnimationFrame(step);
@@ -98,7 +100,7 @@ function Mark({ scheme, onGone }: { scheme: 'light' | 'dark'; onGone: () => void
     );
     seen.observe(el);
     // Jumped past it (the End key): nothing may wait for a mark nobody sees.
-    const passed = new IntersectionObserver(() => el.getBoundingClientRect().bottom < 0 && gone.current(), { threshold: [0, 0.25, 0.5, 0.75, 1] });
+    const passed = new IntersectionObserver(() => el.getBoundingClientRect().bottom < 0 && gone.current?.(), { threshold: [0, 0.25, 0.5, 0.75, 1] });
     passed.observe(el.parentElement!);
     return () => {
       seen.disconnect();
@@ -107,7 +109,7 @@ function Mark({ scheme, onGone }: { scheme: 'light' | 'dark'; onGone: () => void
       clearTimeout(hold);
     };
   }, []);
-  const ink = scheme === 'dark' ? brandSurface.flamingo : brandSurface.ink;
+  const ink = color ?? (scheme === 'dark' ? brandSurface.flamingo : brandSurface.ink);
   const blue = brandPalette[scheme].accent;
   return (
     <svg ref={svg} className="mark" viewBox={`0 0 ${motion.width} ${motion.height}`} role="img" aria-label="mitda">

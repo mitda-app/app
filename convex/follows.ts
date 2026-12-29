@@ -8,7 +8,6 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { crewOf } from './crew';
 import { authUserId, optionalUser, requireUser } from './lib/access';
-import { dealAgeMin } from './lib/age';
 import { placeHears } from './lib/manage';
 import { bundleAt, newsArgs, pushTo } from './lib/notify';
 import { ageOf, firstName, isAdult, pushTooYoung } from './lib/social';
@@ -192,7 +191,7 @@ export async function announce(ctx: MutationCtx, table: 'events' | 'deals', id: 
   const tz = (await ctx.db.get(event?.cityId ?? place!.cityId))?.timezone ?? CITY_TZ;
   const news: News = event
     ? { kind: 'event', id: event._id, title: event.title, placeId: place?._id }
-    : { kind: 'deal', id: deal!._id, title: deal!.title, placeId: place!._id, ...(dealAgeMin(deal!) !== undefined && { adult: true }) };
+    : { kind: 'deal', id: deal!._id, title: deal!.title, placeId: place!._id, ...(deal!.ageMin !== undefined && { adult: true }) };
   if (place) await queue(ctx, place._id, news, tz, event?.startsAt);
   if (organizer) await queue(ctx, organizer._id, news, tz, event?.startsAt);
 }

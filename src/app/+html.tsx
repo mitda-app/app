@@ -1,10 +1,8 @@
-import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
-import { MaterialSymbols_400Regular_Filled } from '@expo-google-fonts/material-symbols/400Regular_Filled';
 import { Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded/800ExtraBold';
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import { Children, isValidElement, type PropsWithChildren, type ReactElement } from 'react';
 
-import { bodyFonts } from '@/constants/fonts';
+import { bodyFonts, iconFonts } from '@/constants/fonts';
 import { canvas } from '@/constants/palette';
 import { siteLd } from '@/utils/structured-data';
 
@@ -12,16 +10,17 @@ import { siteLd } from '@/utils/structured-data';
 const SITE_LD = JSON.stringify(siteLd()).replace(/</g, '\\u003c');
 
 /**
- * The fonts, under the family names the root layout's useFonts and icon.tsx use, so the browser fetches each once and
+ * The fonts, under the family names the root layout's useFonts and symbol.web.tsx use, so the browser fetches each once and
  * text and icons in the server's HTML draw as soon as they arrive. Text swaps in its font; an icon waits for its own
  * (`block`), as a fallback font would show a box. `preload`: what nearly every page draws first.
+ * The icon fonts are cut down to the theme's icons (scripts/icon-font.py).
  * On the web a font module is its URL.
  */
 const FONTS = [
   { family: 'Unbounded_800ExtraBold', src: Unbounded_800ExtraBold, display: 'swap', preload: true },
-  { family: 'MaterialSymbols_400Regular', src: MaterialSymbols_400Regular, display: 'block', preload: false },
+  { family: 'MaterialSymbols_400Regular', src: iconFonts.MaterialSymbols_400Regular, display: 'block', preload: false },
   ...Object.entries(bodyFonts).map(([family, src]) => ({ family, src, display: 'swap', preload: family !== 'DMSans_700Bold' })),
-  { family: 'MaterialSymbols_400Regular_Filled', src: MaterialSymbols_400Regular_Filled, display: 'block', preload: true },
+  { family: 'MaterialSymbols_400Regular_Filled', src: iconFonts.MaterialSymbols_400Regular_Filled, display: 'block', preload: true },
 ].map((font) => ({ ...font, src: String(font.src) }));
 const FONT_CSS = FONTS.map((f) => `@font-face{font-family:'${f.family}';src:url('${f.src}') format('truetype');font-display:${f.display}}`).join('');
 

@@ -206,8 +206,6 @@ export const planLookups = internalMutation({
       .filter((p) => p.status === 'published' && (p.mapsAt ?? 0) < now - AGAIN_MS)
       .sort((a, b) => (a.mapsAt ?? 0) - (b.mapsAt ?? 0))
       .map((p) => ({ placeId: p._id, key: keyOf.get(p._id), name: p.name, address: p.address, lat: p.lat, lng: p.lng }));
-    // A "Neuer Place" asked before its panel was read (builds before 1.67.3) waits for it like a new one: `took` asks again.
-    for (const f of finds.filter((f) => f.ask === 'new' && !f.spot?.readAt)) await ctx.db.patch(f._id, { ask: undefined, askedAt: undefined });
     const found = finds
       .filter((f) => !f.placeId && !f.quiet && f.spot && !f.spot.closed && (f.spot.readAt ?? 0) < now - AGAIN_MS)
       .sort((a, b) => (a.spot!.readAt ?? 0) - (b.spot!.readAt ?? 0))

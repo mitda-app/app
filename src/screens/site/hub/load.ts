@@ -24,6 +24,7 @@ async function read(where: string, now: number): Promise<Raw | null> {
   const [week, soon, places, today, tomorrow, tonight, sat] = await Promise.all([
     quick(api.feed.list, { ...a, range: 'week', long: true }, WAIT),
     quick(api.feed.soon, a, WAIT),
+    // shortcut: PAGE_MAX of feed.placePage; past 300 published Places in a region a town's count comes out too low, then page through them.
     quick(api.feed.placePage, { ...a, limit: 300 }, WAIT),
     quick(api.cinema.programme, { ...a, offset: 0 }, WAIT),
     quick(api.cinema.programme, { ...a, offset: 1 }, WAIT),

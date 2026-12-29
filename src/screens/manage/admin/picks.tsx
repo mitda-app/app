@@ -16,7 +16,8 @@ import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatShort } from '@/utils/format';
 
-import { dots, ItemRow, ListSkeleton, SearchField } from './panes';
+import { SearchField } from '../rows';
+import { dots, ItemRow, ListSkeleton } from './panes';
 
 export type Picked = { kind: 'event' | 'place'; id: string; title: string | null; startsAt: number | null; placeName: string | null; missing: boolean };
 type Candidate = FunctionReturnType<typeof api.drop.candidates>[number];

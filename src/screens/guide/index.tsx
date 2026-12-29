@@ -17,7 +17,7 @@ import { Page, pageContent, PageTitle } from '@/components/page';
 import { Message, OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { ShareButton } from '@/components/share-button';
 import { Sheet, useGoBack } from '@/components/sheet';
-import { Skeleton } from '@/components/skeleton';
+import { SkeletonRows } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
@@ -147,7 +147,7 @@ export function GuidesPage() {
             <OfflineMessage onRetry={retry} />
           </VisibleCenter>
         ) : !lists ? (
-          <Skeleton height={touchTarget * 4} />
+          <SkeletonRows rows={5} title="editorial" lead="thumb" />
         ) : state === 'empty' ? (
           <VisibleCenter tabBar={false}>
             <Message icon="empty" title={t('guides.emptyTitle')} body={t('guides.empty')} action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }} />
@@ -180,7 +180,7 @@ export function AuthorSheet({ slug, from, now }: { slug?: string; /** The list t
   if (!author) {
     return (
       <Sheet title={t('guides.author.title')}>
-        <Skeleton height={touchTarget * 2} />
+        <SkeletonRows rows={2} lead="thumb" />
       </Sheet>
     );
   }

@@ -7,7 +7,6 @@ import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { isOverEvent, isTonight, leading, nextUp, planState } from '@convex/lib/plan';
 import { rank } from '@convex/lib/rank';
-import { CLAIM_MS } from '@convex/lib/redeem';
 import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
@@ -18,15 +17,13 @@ import { GuideRail } from '@/components/guide';
 import { Appear, skeletonOut, slide, Spotlight, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
-import { RollingNumber } from '@/components/rolling-number';
 import { useOffline } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { StoryCard } from '@/components/story-card';
-import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, colors, control, duration, planCard, space, timelineRow, touchTarget, type } from '@/constants/theme';
+import { duration, planCard, space, touchTarget, radius } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useMyGiveaways } from '@/hooks/use-giveaway';
 import { useInterests } from '@/hooks/use-interests';
@@ -38,15 +35,14 @@ import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { useSignals } from '@/screens/crew';
-import { whereLine } from '@/screens/gather/page';
 import { GatherStart } from '@/screens/gather/start';
 import { FeedRow } from '@/screens/feed/event-card';
 import { asksMe, GiveawayPlanCard, onPlans } from '@/screens/giveaway/plan-card';
-import { RAIL_MAX } from '@/screens/feed/use-feed';
+import { RAIL_MAX } from '@/screens/feed/rows';
 import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
 import { queryClock } from '@/utils/clock';
 import { roundHref } from '@/utils/entry';
-import { formatDay, formatDayOfMonth, formatShort, formatTime, nightKey } from '@/utils/format';
+import { formatDay, formatShort } from '@/utils/format';
 import { guestToken, rememberedEvenings, rememberedGatherings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { keepPlans } from '@/utils/kept-night-store';
@@ -55,34 +51,23 @@ import { usePlanCount } from '@/utils/plan-tray';
 import { holdNeeds, needOf, type Need } from '@/utils/plans-tab';
 
 import { useKept } from '@/hooks/use-kept';
-import { fixedPath, NextCard, VoteCard, type Fixed, type Plan } from './cards';
+import { NextCard, VoteCard, type Fixed, type Plan } from './cards';
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
 import { hasKept, KEPT_AFTER, KeptNight } from './kept';
 import { EveningCard } from './evening-card';
 import { TrayRows } from './tray';
+import { Mine } from './mine';
 import { VisitCards } from './visit-card';
-import { perkText } from '@convex/lib/perk';
+import { at, dateTile, Week, weekRows } from './week';
 
-// A two-line row, for the skeleton.
-const ROW = control.lg + space.lg;
-// The tab is not a history: the newest few codes are enough to reopen tonight's.
-const CODES_SHOWN = 5;
 const STARTER_SHOWN = 3;
-// "Demnächst" folds after this many days.
-const DAYS_SHOWN = 3;
 // On the `Appear` around a card that grows while it shows (a name, the way home): the card's edge slides with what is below it.
 const cardClip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurface.borderCurve, overflow: 'hidden' } as const;
 
 const voteHref = (token: string) => ({ pathname: '/v/[token]', params: { token } }) as const;
 const when = (startsAt: number, placeName: string | null) => [formatShort(startsAt), placeName].filter(Boolean).join(' · ');
-// In the week the date tile says the day: the row says the time.
-const at = (startsAt: number, placeName: string | null) => [formatTime(startsAt), placeName].filter(Boolean).join(' · ');
-/** The one look of a date on the tab: the day's tile in the colour of what happens, as on a place page. */
-const dateTile = (startsAt: number, categories: readonly string[]) => <StubTile caption={formatDay(startsAt)} big={formatDayOfMonth(startsAt)} color={categoryColor(categories).soft} />;
-/** A row of "Demnächst": when, its categories (the date tile's colour), and the row with the tile or its room in front. */
-type Dated = { key: string; startsAt: number; categories: readonly string[]; row: (leading: ReactNode) => ReactNode };
 
 /**
  * Same shape as the content (title, hero card, a group of rows), so loading → content doesn't jump. `starter`: nothing
@@ -91,24 +76,21 @@ type Dated = { key: string; startsAt: number; categories: readonly string[]; row
 function PlansSkeleton({ starter }: { starter: boolean }) {
   return starter ? (
     <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
-      <View style={{ ...cardSurface, aspectRatio: 1, backgroundColor: colors.fill }} />
-      <View style={{ ...cardSurface, height: ROW * 2, backgroundColor: colors.fill }} />
+      <Skeleton aspect={1} corner={radius.xl} />
+      <SkeletonRows rows={2} />
     </Animated.View>
   ) : (
     <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
       <View style={{ gap: space.sm }}>
         <View style={cardSurface}>
-          <View style={{ aspectRatio: planCard.hero, backgroundColor: colors.fill }} />
-          <View style={{ padding: space.lg, gap: space.sm }}>
-            <Skeleton width="45%" height={type.subhead.lineHeight} />
-            <Skeleton width="70%" height={type.title.lineHeight} />
+          <Skeleton aspect={planCard.hero} corner={0} />
+          <View style={{ padding: space.lg, gap: space.xs }}>
+            <Skeleton line="subhead" width="45%" row={1} />
+            <Skeleton line="title" width="70%" row={1} />
           </View>
         </View>
       </View>
-      <View style={{ gap: space.sm }}>
-        <Skeleton width="30%" height={type.headline.lineHeight} />
-        <View style={{ ...cardSurface, height: ROW * 2, backgroundColor: colors.fill }} />
-      </View>
+      <SkeletonRows title="editorial" lead="thumb" />
     </Animated.View>
   );
 }
@@ -173,7 +155,7 @@ export function PlansScreen() {
   const giveaways = useKept(useMyGiveaways(isAuthenticated), isAuthenticated)?.filter((x) => onPlans(x, now));
   const { slug } = useCity();
   // Rounds in town with a seat left, for anyone (guests learn only that there are some): hidden when there is none.
-  const open = useKept(useQuery(api.rounds.around, { citySlug: slug, now: hour }));
+  const open = useKept(useQuery(api.rounds.around, { citySlug: slug, now: hour }), slug);
   const follows = useQuery(api.follows.mine, account);
   // The house's lists (docs/tech/GUIDES.md): ideas for the next plan. Not part of `ready`: they arrive under everything of mine.
   const guides = useKept(useQuery(api.guides.list, { citySlug: slug, now: hour }), slug)?.house.slice(0, RAIL_MAX);
@@ -190,7 +172,23 @@ export function PlansScreen() {
   const [spot, setSpot] = useState(0);
   const { height } = useWindowDimensions();
 
-  const ready = plans !== undefined && evenings !== undefined && gatherings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crewAsks !== undefined && giveaways !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
+  const mineReady =
+    !isAuthenticated ||
+    (rounds !== undefined &&
+      lists !== undefined &&
+      codes !== undefined &&
+      crewAsks !== undefined &&
+      giveaways !== undefined &&
+      crew !== undefined &&
+      follows !== undefined &&
+      (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined)));
+  const ready =
+    plans !== undefined &&
+    evenings !== undefined &&
+    gatherings !== undefined &&
+    open !== undefined &&
+    !isLoading &&
+    mineReady;
 
   // No connection and nothing to show for a while: what the phone kept, else the error with a retry (golden rule 12).
   const [kept] = useState(hasKept);
@@ -229,7 +227,6 @@ export function PlansScreen() {
   const next = nextUp(fixed, now);
   // For "Ich bin heute unterwegs": the crew then knows where.
   const tonightEvent = tonightOf(fixed, now);
-  const later = fixed.filter((x) => x !== next);
   const asking = (rounds ?? []).filter((r) => r.requests > 0);
   // "Braucht dich": what each open vote asks of me (`needOf`), and with that the group it sits in. The group holds
   // while the tab is in front, so a card I just answered stays under my thumb; it is sorted again once I leave.
@@ -242,9 +239,6 @@ export function PlansScreen() {
   const toAnswer = voting.filter((p) => placed[p.token] === 'answer');
   const answered = voting.filter((p) => placed[p.token] === 'none');
   const waiting = (rounds ?? []).filter((r) => r.my === 'pending');
-  const savedCount = (lists ?? []).reduce((n, l) => n + l.count, 0);
-  // The first saved thing that is not over names the "Gemerkt" row.
-  const saved = (lists ?? []).flatMap((l) => l.preview).find((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now));
 
   // Nothing planned or collected: the tab offers a start instead (PRODUCT: useful to one person alone). What is only
   // saved is no plan (owner, 2026-12-16: the tab stood nearly empty with one saved thing): it keeps its tile under the start.
@@ -253,7 +247,7 @@ export function PlansScreen() {
   // Tonight's best, each with its +: the way in (mock-up plaene-polish-2.html, B). They stay until a second thing is
   // collected, so the first + is not the end of them.
   const showPicks = nothingOn && trayCount < 2;
-  const tonight = useKept(useQuery(api.feed.list, showPicks ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), showPicks);
+  const tonight = useKept(useQuery(api.feed.list, showPicks ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), showPicks && slug);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = useInterests().ranked;
   // "Weniger davon" counts here too: a turned-down place, series or kind is never offered as tonight's best.
@@ -294,28 +288,6 @@ export function PlansScreen() {
           ? t('plans.hero.draft')
           : t('plans.hero.none');
 
-  // A thing I am in on, as a row of the week: the date tile (or the room it takes) leads, the row says the time.
-  const fixedRow = (x: Fixed, leading: ReactNode) => (
-    <ListRow
-      key={x.key}
-      accessibilityRole="link"
-      leading={leading}
-      meta={at(x.startsAt, x.placeName)}
-      title={x.title}
-      badge={
-        x.cancelled
-          ? { label: t(x.kind === 'place' ? 'planPlace.gone' : 'event.cancelled'), tone: 'muted' }
-          : x.my
-            ? {
-                label: t(x.my === 'host' ? 'social.rounds.yours' : 'social.rounds.inBadge'),
-                tone: 'muted',
-              }
-            : undefined
-      }
-      onPress={() => router.push(fixedPath(x) as Href)}
-    />
-  );
-
   // A running vote, answerable in place, wherever it sits.
   const voteCard = (plan: Plan) => (
     <Appear key={plan.token} style={cardClip}>
@@ -340,134 +312,11 @@ export function PlansScreen() {
   const crewBlock = hasCrew && crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={[]} tonight={tonightEvent} /> : null;
   const crewWithHero = !!next && isTonight(next.startsAt, now, CITY_TZ);
 
-  // "Demnächst": everything dated that is not the hero, as one list by day (the place page's "Was läuft"): my other
-  // plans and rounds, the rounds that wait for the host, the crew's plans and the rounds in town with a seat left.
-  const mineIds = new Set(fixed.map((x) => x._id));
+  // "Demnächst": everything dated that is not the hero.
   const openRounds = open && open.viewer !== 'guest' && open.viewer !== 'noAge' ? open.rounds : [];
-  const dated: Dated[] = [
-    ...later.map((x) => ({ key: `f${x.key}`, startsAt: x.startsAt, categories: x.categories, row: (leading: ReactNode) => fixedRow(x, leading) })),
-    ...waiting.map((r) => ({
-      key: `w${r._id}`,
-      startsAt: r.startsAt,
-      categories: r.categories,
-      row: (leading: ReactNode) => (
-        <ListRow
-          key={r._id}
-          accessibilityRole="link"
-          leading={leading}
-          meta={at(r.startsAt, r.placeName)}
-          title={r.title}
-          badge={{ label: t(r.cancelled ? 'event.cancelled' : 'social.rounds.pending'), tone: 'muted' }}
-          onPress={() => router.push(roundHref(r._id))}
-        />
-      ),
-    })),
-    // The crew's plans that are not mine already: there my own row says it.
-    ...(crewNow.upcoming ?? [])
-      .filter((p) => !mineIds.has(p.eventId))
-      .map((p) => ({
-        key: `c${p.eventId}`,
-        startsAt: p.startsAt,
-        // Older backends send no categories: the tile takes the brand's pink then.
-        categories: p.categories ?? [],
-        row: (leading: ReactNode) => (
-          <ListRow
-            key={p.eventId}
-            accessibilityRole="link"
-            leading={leading}
-            meta={at(p.startsAt, p.placeName)}
-            title={p.title}
-            subtitle={t('social.crew.going', { who: people(p.names), count: p.names.length })}
-            onPress={() => router.push(`/e/${p.eventId}` as Href)}
-          />
-        ),
-      })),
-    // Einladungen: my own with who is in, a received one with who asks; unanswered, it says so.
-    ...(gatherings ?? []).map((g) => ({
-      key: `g${g.token}`,
-      startsAt: g.startsAt,
-      categories: [g.category],
-      row: (leading: ReactNode) => (
-        <ListRow
-          key={g.token}
-          accessibilityRole="link"
-          leading={leading}
-          meta={at(g.startsAt, whereLine(g))}
-          title={g.title}
-          subtitle={g.mine ? (g.people?.yes.length ? t('gather.row.going', { who: people(g.people.yes), count: g.people.yes.length }) : t('gather.row.byYou')) : g.hostName ? t('gather.row.by', { name: g.hostName }) : undefined}
-          badge={g.status === 'cancelled' ? { label: t('gather.row.cancelled'), tone: 'muted' } : !g.mine && !g.my ? { label: t('gather.row.answer'), tone: 'default' } : undefined}
-          onPress={() => router.push(`/g/${g.token}` as Href)}
-        />
-      ),
-    })),
-    ...openRounds.map((r) => ({
-      key: `o${r._id}`,
-      startsAt: r.startsAt,
-      categories: r.categories ?? [],
-      row: (leading: ReactNode) => (
-        <ListRow
-          key={r._id}
-          accessibilityRole="link"
-          leading={leading}
-          meta={at(r.startsAt, r.placeName)}
-          title={r.title}
-          subtitle={[r.people > 1 ? t('social.rounds.title', { name: r.host, count: r.people - 1 }) : r.host, t('social.rounds.spots', { count: r.spotsLeft })].join(' · ')}
-          badge={r.crew ? { label: t('social.rounds.crewBadge'), tone: 'muted' } : undefined}
-          onPress={() => router.push(roundHref(r._id))}
-        />
-      ),
-    })),
-  ].sort((a, b) => a.startsAt - b.startsAt);
-  // One date tile per night (a club night after midnight is still that evening), in the colour of its first event.
-  const days: { key: string; items: Dated[] }[] = [];
-  for (const d of dated) {
-    const k = nightKey(d.startsAt);
-    const last = days[days.length - 1];
-    if (last?.key === k) last.items.push(d);
-    else days.push({ key: k, items: [d] });
-  }
-  // Long weeks fold after three days, with the same row that opens them again as a place page's events.
-  const weekFolded = days.length > DAYS_SHOWN + 1 && !allWeek;
-  const shownDays = weekFolded ? days.slice(0, DAYS_SHOWN) : days;
-  // A guest, or nobody's age yet, only learns that there are rounds: one row that asks first.
-  const openAsk =
-    open?.has && open.viewer === 'guest' ? (
-      <ListRow key="openAsk" icon="group" title={t('social.rounds.aroundHas')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} onPress={() => gate('round')} />
-    ) : open?.has && open.viewer === 'noAge' ? (
-      <ListRow key="openAsk" icon="group" title={t('social.rounds.aroundHas')} subtitle={t('social.rounds.ageHint')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} href={'/age?from=round' as Href} />
-    ) : null;
-
-  // Each code reopens its screen: a claim to activate, live while it counts down, a receipt after. A claim runs CLAIM_MS
-  // from `time` (the row has no `claimedUntil`); the query takes the hour, so claims that ran out since are dropped here.
-  const shownCodes = (codes ?? []).filter((r) => !r.claimed || r.time + CLAIM_MS > now).slice(0, CODES_SHOWN);
-  const crewNames = (crew?.members ?? []).map((m) => m.name);
-  // A count at a row's end, rolling when it changes.
-  const count = (n: number) => (
-    <RollingNumber value={n} tone="secondaryLabel">
-      {String(n)}
-    </RollingNumber>
-  );
-  // "Deins": what is kept here, one row each with its tile, only the ones with something in them. Each deal code is
-  // its own row and reopens its screen. Signed out, Crew and Folge ich show too: their pages ask for the sign-in
-  // themselves. "Überrasch mich" is the starter's button while the tab is empty, a row here after that.
-  const mine = [
-    savedCount > 0 ? <ListRow key="saved" icon="saved" title={t('plans.saved')} subtitle={saved?.title} trailing={count(savedCount)} href={'/saved' as Href} /> : null,
-    ...shownCodes.map((r) => (
-      <ListRow
-        key={r._id}
-        icon="deal"
-        title={perkText(r.perk)}
-        // A claim waiting to be activated is the one thing here that runs out: its line says until when.
-        subtitle={[r.placeName, r.claimed ? t('redeem.mineClaimed', { time: formatTime(r.time + CLAIM_MS) }) : formatShort(r.time)].filter(Boolean).join(' · ')}
-        href={`/redeem/${r._id}` as Href}
-      />
-    )),
-    !isAuthenticated || crew ? <ListRow key="crew" icon="crew" title={t('social.crew.strip')} subtitle={hasCrew ? people(crewNames) : t('plans.crewHint')} href={'/crew' as Href} /> : null,
-    !isAuthenticated || follows ? (
-      <ListRow key="following" icon="following" title={t('plans.following')} subtitle={follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint')} trailing={follows?.length ? count(follows.length) : null} href={'/following' as Href} />
-    ) : null,
-    <ListRow key="surprise" icon="shuffle" title={t('feed.surprise')} subtitle={t('plans.surpriseHint')} href={'/surprise' as Href} />,
-  ].filter((row) => row !== null);
+  const week = weekRows({ fixed, next, waiting, crew: crewNow.upcoming ?? [], gatherings: gatherings ?? [], rounds: openRounds });
+  const openAsk = open?.has && (open.viewer === 'guest' || open.viewer === 'noAge') ? open.viewer : null;
+  const crewInWeek = crewWithHero ? null : crewBlock;
 
   // The chapters in the order someone asks them: what is next, what waits on me, what is collected, what runs, what is
   // coming, then what I keep here and the small print. Each is only there when it has something to show, most as a titled
@@ -564,28 +413,7 @@ export function PlansScreen() {
     </Block>
   ));
 
-  group('week', dated.length > 0 || !!openAsk || (!!crewBlock && !crewWithHero), () => (
-    <Block title={t('plans.week')}>
-      <View style={{ gap: space.sm }}>
-        {!crewWithHero && crewBlock ? <Appear>{crewBlock}</Appear> : null}
-        {dated.length > 0 || openAsk ? (
-          <Animated.View layout={slide}>
-            <Section tiles>
-              {shownDays.flatMap((d) =>
-                d.items.map((x, i) =>
-                  x.row(i === 0 ? dateTile(x.startsAt, d.items[0].categories) : <View style={{ width: timelineRow.thumb }} />),
-                ),
-              )}
-              {days.length > DAYS_SHOWN + 1 ? (
-                <FoldRow key="all" icon="calendar" title={weekFolded ? t('plans.weekAll', { count: dated.length }) : t('plans.weekFewer')} open={!weekFolded} onPress={() => setAllWeek(weekFolded)} />
-              ) : null}
-              {openAsk}
-            </Section>
-          </Animated.View>
-        ) : null}
-      </View>
-    </Block>
-  ));
+  group('week', week.length > 0 || !!openAsk || !!crewInWeek, () => <Week rows={week} ask={openAsk} crew={crewInWeek} all={allWeek} setAll={setAllWeek} />);
 
   group('evenings', !!evenings?.length, () => (
     <Block title={t('eveningPage.mine')}>
@@ -611,11 +439,7 @@ export function PlansScreen() {
     </Block>
   ));
 
-  group('mine', mine.length > 0, () => (
-    <Block title={t('plans.mine')}>
-      <Section tiles>{mine}</Section>
-    </Block>
-  ));
+  group('mine', true, () => <Mine signedIn={isAuthenticated} lists={lists} codes={codes} crew={crew} follows={follows} now={now} />);
 
   group('guides', !!guides?.length, () => (
     <Appear>

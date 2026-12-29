@@ -10,3 +10,15 @@ export const bodyFonts: Record<string, number> =
         DMSans_600SemiBold: require('@/assets/fonts/DMSans_600SemiBold.ttf'),
         DMSans_700Bold: require('@/assets/fonts/DMSans_700Bold.ttf'),
       };
+
+/**
+ * The web's icon fonts, only the theme's icons: scripts/icon-font.py. The phones have their own. The root layout must load
+ * them, although +html.tsx declares them: a web build ships only the files that code running in the browser uses.
+ */
+export const iconFonts: Record<string, number> =
+  process.env.EXPO_OS === 'web'
+    ? {
+        MaterialSymbols_400Regular: require('@/assets/fonts/MaterialSymbols_400Regular.ttf'),
+        MaterialSymbols_400Regular_Filled: require('@/assets/fonts/MaterialSymbols_400Regular_Filled.ttf'),
+      }
+    : {};

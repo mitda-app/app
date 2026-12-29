@@ -15,8 +15,8 @@ export const MAX_VOTE_ROWS = MAX_VOTERS * 5;
 /** Steps the client may count (POST /funnel, convex/funnel.ts): the vote page's, the "Für dich" picks' (picks.ts), then what the app is used for (pulse.ts). */
 export const FUNNEL_STEPS = [
   ...(['open', 'tap', 'name', 'voted', 'out', 'account', 'store', 'details', 'share', 'offer', 'signin', 'linkfail'] as const),
-  // The start page (docs/tech/SITE.md): shown, its way into the feed, a venue starting the join form.
-  ...(['start', 'startGo', 'venueJoin'] as const),
+  // The site (docs/tech/SITE.md "Counting"): the start page shown, its way into the feed, then what each partner page brought in: a Place, an organizer, a brand.
+  ...(['start', 'startGo', 'venueJoin', 'organizerJoin', 'brandJoin'] as const),
   // The web app's "mitda als App" card (src/components/app-banner.tsx): shown, tapped.
   ...(['appBanner', 'appBannerTap'] as const),
   ...PICK_STEPS,

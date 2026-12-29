@@ -10,6 +10,7 @@ import { Field, ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { SkeletonRows } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, space, touchTarget, useBrand } from '@/constants/theme';
@@ -146,7 +147,9 @@ function Replies({ ask, close }: { ask: Extract<Ask, { kind: 'replies' }>; close
             />
           ))}
         </Section>
-      ) : null}
+      ) : replies ? null : (
+        <SkeletonRows lead={null} />
+      )}
     </Sheet>
   );
 }

@@ -22,7 +22,7 @@ import { OnToolbar } from '@/components/fab';
 import { Message, VisibleCenter } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { SignUpPrompt } from '@/components/sign-in';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { StatusLine } from '@/components/status-line';
 import { SwipeAction } from '@/components/swipe-action';
@@ -30,7 +30,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
 import { Touchable } from '@/components/touchable';
-import { colors, control, radius, space, touchTarget, type, useBrand } from '@/constants/theme';
+import { colors, control, radius, space, touchTarget, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
@@ -173,9 +173,8 @@ export function SaveSheet({ kind, id }: { kind: Item['kind']; id?: string }) {
       actions={<Button icon="add" label={t('social.lists.create')} onPress={add} busy={busy} disabled={!title.trim()} />}>
       {/* shortcut: no ScrollView in a fitToContents sheet (sheet.tsx), so 20 lists on a small phone can run past the screen; switch to fixed detents + a list if people hit that. */}
       {lists === undefined ? (
-        // The section's corners, so the placeholder has the shape of the rows it stands for.
-        <Animated.View exiting={skeletonOut} style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' }}>
-          <Skeleton height={touchTarget} />
+        <Animated.View exiting={skeletonOut}>
+          <SkeletonRows rows={2} lead={null} lines={1} />
         </Animated.View>
       ) : lists.length ? (
         <Section>
@@ -232,7 +231,7 @@ export function MyLists() {
           <Message icon="heart-stool" title={t('social.lists.promptTitle')} body={t('social.lists.promptSave')} action={{ label: t('social.lists.promptCta'), onPress: () => gate('save'), variant: 'filled' }} />
         </VisibleCenter>
       ) : !lists ? (
-        <Skeleton height={touchTarget * 3} />
+        <SkeletonRows rows={4} lead={null} />
       ) : lists.length === 0 ? (
         <VisibleCenter tabBar={false}>
           <Message
@@ -305,15 +304,15 @@ export function ListPage({ token }: { token: string }) {
         <View style={{ gap: space.lg }}>
           <View style={{ gap: space.sm }}>
             <WebHomeMark spaced />
-            <Skeleton width="30%" height={type.label.lineHeight} />
-            <Skeleton width="80%" height={type.display.lineHeight} />
+            <Skeleton line="label" width="30%" />
+            <Skeleton line="display" width="80%" row={1} />
           </View>
           {/* The share button's room, so the cards stand where they will. */}
-          <Skeleton height={control.md} />
+          <Skeleton height={control.md} corner={radius.full} row={2} />
         </View>
         <View style={{ gap: space.lg }}>
-          <EventCardSkeleton />
-          <EventCardSkeleton />
+          <EventCardSkeleton row={2} />
+          <EventCardSkeleton row={4} />
         </View>
       </Frame>
     );

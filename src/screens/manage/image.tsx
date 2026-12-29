@@ -63,7 +63,7 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
     if (!file) return;
     // shortcut: checked here only (a mutation can't read a picture's pixels) and a pasted link is not measured; read the file's header in an action if that ever matters.
     const quality = imageQuality(file.width, file.height);
-    if (quality === 'bad') return fail(t('manage.shell.image.tooSmall'));
+    if (quality === 'bad') return fail(t('manage.shell.badImage.tooSmall'));
     setLowRes(quality === 'low');
     set({ uploading: true });
     await run(async () => set({ imageId: await file.upload(await generateUploadUrl({ organizerId: org })), preview: file.uri, crop: null }));

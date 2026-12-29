@@ -51,7 +51,7 @@ On `places`: `handle` (lower case, 3–30 of `a-z 0-9 . _ -`, unique, index `by_
 
 ## Our look at a page
 
-A venue's save with a new or changed link, a new sentence or a new logo sets `pageUnseen` and names what is new in `pageNew` (`pageChanges`: moving or removing is nothing to look at; an admin's own save neither). `inbox.list` lists these pages as kind `page` in the `look` lane, only for a client that asks with `pages: true` (older admin builds have no card for the kind). The card (`PageLook` in `admin/inbox/cards.tsx`) shows logo, sentence and links with "neu" on what is new; a row's bin asks for our words and calls `take`, which removes that one thing and posts the words into the venue's conversation. "Gesehen" clears the card. A page shows up here before its Place is live, too. Nothing in this lane demotes the venue.
+A venue's save with a new or changed link, a new sentence or a new logo sets `pageUnseen` and names what is new in `pageNew` (`pageChanges`: moving or removing is nothing to look at; an admin's own save neither). `inbox.list` lists these pages as kind `page` in the `look` lane. The card (`PageLook` in `admin/inbox/cards.tsx`) shows logo, sentence and links with "neu" on what is new; a row's bin asks for our words and calls `take`, which removes that one thing and posts the words into the venue's conversation. "Gesehen" clears the card. A page shows up here before its Place is live, too. Nothing in this lane demotes the venue.
 
 ## Platform logos
 
@@ -59,7 +59,7 @@ A venue's save with a new or changed link, a new sentence or a new logo sets `pa
 
 ## Counting
 
-`pageHits`: per Place, day (UTC) and kind: `view`, `event`, `deal`, `follow` (a tap on the button), `followed` (a follow that really landed while the page was open), `route`, `website`, `booking`, `phone`, `about`, and `l:<id>` for each of the Place's links, so a link keeps its taps when it moves or is renamed. No user, no device, no IP. The page posts to `/hit` (`convex/http.ts`), which drops bots and limits per IP; one visitor counts once per Place, kind and day. Only with counting on (`countingOn`); a preview counts nothing.
+`pageHits`: per Place, day (UTC) and kind: `view`, `event`, `deal`, `follow` (a tap on the button), `followed` (a tap on Folgen that went through; somebody who follows already and signs in here does not count), `route`, `website`, `booking`, `phone`, `about`, and `l:<id>` for each of the Place's links, so a link keeps its taps when it moves or is renamed. No user, no device, no IP. The page posts to `/hit` (`convex/http.ts`), which drops bots and limits per IP; one visitor counts once per Place, kind and day. Only with counting on (`countingOn`); a preview counts nothing.
 
 ## Mein Place
 

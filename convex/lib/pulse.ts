@@ -117,6 +117,7 @@ export function installStats(
 
 /** What was made on one day: a count per action, and how many different people made a plan. */
 export type Made = Record<ActionKey | 'planners', number>;
+export const NOTHING_MADE = Object.fromEntries([...ACTION_KEYS, 'planners'].map((key) => [key, 0])) as Made;
 
 /**
  * The history from the counter rows: 30 days, 8 weeks, 6 months, each oldest first and zero-filled. `rows` must reach
@@ -129,6 +130,14 @@ export function history(rows: readonly { day: string; step: string; count: numbe
   const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
   const monday = Date.parse(weekOf(now));
   const planners = (day: string) => (day === days[29] ? today.planners : at(day, 'a_planners'));
+  // Every "Benutzt" step over the last 7 and 30 days, summed over the cities: `use_<step>` and every `use_<step>@<slug>`.
+  const used = new Map<string, { week: number; month: number }>();
+  for (const r of rows) {
+    if (r.day < days[0] || !r.step.startsWith('use_')) continue;
+    const step = r.step.slice(4).split('@')[0];
+    const n = used.get(step) ?? { week: 0, month: 0 };
+    used.set(step, { week: n.week + (r.day >= days[23] ? r.count : 0), month: n.month + r.count });
+  }
   // A step's count over the last 7 and 30 days.
   const span = (step: string) => ({ step, week: sum(days.slice(-7).map((d) => at(d, step))), month: sum(days.map((d) => at(d, step))) });
   return {
@@ -160,11 +169,7 @@ export function history(rows: readonly { day: string; step: string; count: numbe
       const perDay = days.map((d, i) => (i === 29 ? today[key] : at(d, `a_${key}`)));
       return { key, week: sum(perDay.slice(-7)), month: sum(perDay), days: perDay };
     }),
-    uses: USE_STEPS.map((step) => {
-      // Summed over the cities: `use_<step>` and every `use_<step>@<slug>`.
-      const of = (from: string) => sum(rows.filter((r) => r.day >= from && (r.step === `use_${step}` || r.step.startsWith(`use_${step}@`))).map((r) => r.count));
-      return { step, week: of(days[23]), month: of(days[0]) };
-    }),
+    uses: USE_STEPS.map((step) => ({ step, week: 0, month: 0, ...used.get(step) })),
     shares: SHARE_STEPS.map(span),
     // 30 days per trigger: the sheet showed, a way in was tapped, an account came out of it.
     asks: ASK_TRIGGERS.map((trigger) => ({ trigger, shown: span(`ask_${trigger}`).month, go: span(`askGo_${trigger}`).month, account: span(`askIn_${trigger}`).month })),
@@ -172,3 +177,13 @@ export function history(rows: readonly { day: string; step: string; count: numbe
     funnel: VOTE_FUNNEL.map(span),
   };
 }
+
+export type History = ReturnType<typeof history>;
+
+/**
+ * Two histories of the same days, made from rows that have none in common, as the one history of all the rows: every
+ * number in it is a sum over rows, so they add up place by place (the closed days and the live part, convex/pulse.ts).
+ */
+export const addHistory = (a: History, b: History): History => add(a, b);
+const add = (a: any, b: any): any =>
+  typeof a === 'number' ? a + b : Array.isArray(a) ? a.map((x, i) => add(x, b[i])) : typeof a === 'object' ? Object.fromEntries(Object.entries(a).map(([k, x]) => [k, add(x, b[k])])) : a;

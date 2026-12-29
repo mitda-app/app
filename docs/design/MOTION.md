@@ -98,6 +98,7 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `shift
 | `assets/motion/wordmark.json` | "wave" 121 frames (2 s), "arrive" 220 frames (3.7 s), at 60 fps | The wordmark's two animations (`WavingWordmark`, `HelloWordmark`), every value per frame, written by `docs/design/logo/rive-wordmark/build.py` ([logo README](logo/README.md#the-animated-wordmark)). Never tuned in a component |
 | `stickerFloat` | `rise` 4, `sway` 1.5, `period` 2600 ms, `stagger` 230 ms, `cascade` 70 ms, `off` 0.93, `on` 0.99 | Interest stickers on the brand screens bob gently; a picked one grows from `off` to `on` (both below 1) |
 | `marquee` | `speed` 28 pt/s | The one-line run of interest stickers on the account card |
+| `loading` | `sweep` 1700 ms, `cross` 65 %, `wait` 120 ms, `step` 90 ms, `busy` 300 ms, `late` 900 ms | The light over what loads ([transitions](#3-transitions)) |
 | `glint` | `ms` 3 × `wave.beat`, `band` 0.55, `angle` 105°, `light` `onDealEdge` | "Ganze Bande": the light sweeping a deal's top tier ([delight moments](#delight-moments)) |
 | `coin` | `turns` 7, `ms` 1300, `lift` 64, `grow` 1.12, `size` 132 | The coin toss on a tied vote ([delight moments](#delight-moments)) |
 
@@ -113,6 +114,7 @@ Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effec
 | Tab switch | none | none | Tabs never slide. The tab's content may arrive (see "Arriving content") |
 | Scrolling a tab | Tab bar minimises (`minimizeBehavior="onScrollDown"`) | none | System animation |
 | Long-press | `Link.Preview` peek + `Link.Menu` | our `Dropdown` at the finger (`card-menu.tsx`) | System animation on iOS |
+| **Loading** (owner, 2026-12-29: more present, more inviting) | A soft pink light crosses each block (`Sheen`, on the `loading` tokens), a step later per row, so it runs down the page. Blocks fade in after `loading.wait`, so a fast answer shows none | same | The same light on a photo that is on its way (`Photo`) and on a busy `Button` or `Fab` (after `loading.busy`). Reduce Motion: it stands still and breathes. Never let it run unseen: take the blocks away with the wait (`useFadeThrough` `loading`) |
 | Loading → content | The skeleton fades out on `spring.effects` over what arrives (`skeletonOut` from `motion.tsx`), in the shape of the content so nothing shifts | same | Never a spinner blink |
 | Reload (another day, filter, segment) | A fade-through (`useFadeThrough`): the last page fades out at once (`spring.effects`, with the keys it had so its rows don't remount), and the next one arrives as soon as it is there and the old one is out of sight. The skeleton fades in (`spring.default`) only if the answer still isn't there by then, and turns back if it comes a moment later | same | Never a blink to empty, never a skeleton for a fast answer. Interruptible: picking the old day again mid-fade brings its page back |
 | Filter change | Filter capsule animates selection (`duration.small`); results arrive as below | same | |

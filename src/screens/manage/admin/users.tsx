@@ -8,13 +8,14 @@ import { Button } from '@/components/button';
 import { AvatarStack } from '@/components/avatar-stack';
 import { ThumbIcon } from '@/components/form';
 import { useKept } from '@/hooks/use-kept';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 
 import { Actions, DangerButton, NotFound } from '../page';
 import { Fact, Facts, NoteBox } from '../tile';
-import { ReasonSheet, useRowAction } from './actions';
+import { ReasonSheet } from './actions';
 import { ItemList } from './list';
 import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, useSelection, type PaneProps } from './panes';
 import { waysText } from './venues/team';
@@ -22,7 +23,7 @@ import { waysText } from './venues/team';
 type User = FunctionReturnType<typeof api.adminContent.users>[number];
 type Opened = NonNullable<FunctionReturnType<typeof api.adminContent.user>>;
 
-const BAN_REASONS = (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
+const banReasons = () => (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
 
 const nameOf = (u: User): string => u.name ?? t('manage.admin.noName');
 /** The face; a banned account loses it to the red shield. */
@@ -135,7 +136,7 @@ function Person({ u, done }: { u: Opened; done: (clear?: boolean) => void }) {
       {banning === undefined ? null : (
         <ReasonSheet
           title={t(banning ? 'manage.admin.banFullTitle' : 'manage.admin.banTitle', { name })}
-          presets={BAN_REASONS}
+          presets={banReasons()}
           action={t(banning ? 'manage.admin.banFull' : 'manage.admin.ban')}
           hint={t(banning ? 'manage.admin.banFullHint' : 'manage.admin.banHint')}
           onClose={() => setBanning(undefined)}

@@ -29,9 +29,10 @@ export type FlagSpec =
 
 /**
  * Every flag. A key is never renamed or reused (builds out there read it forever): a removed one moves to `RETIRED`.
- * Read with `useFlag` / `useVariant` (src/utils/flags.tsx) and `flagOn` / `variantOf` (convex/flags.ts), never by string.
+ * Read with `useFlag` / `useVariant` (src/utils/flags.tsx) and `flagOn` (convex/flags.ts), never by string.
  */
 export const FLAGS = {
+  placeTips: { kind: 'kill', default: true, owner: 'felix', expires: 'never', about: 'Tipps als Mitteilung an Places (höchstens zwei pro Woche)' },
   dealClaims: { kind: 'kill', default: true, owner: 'felix', expires: 'never', about: 'Deals einlösen, überhaupt' },
   giveaways: { kind: 'release', default: false, owner: 'felix', expires: '2027-09-01', about: 'Verlosungen anlegen und mitmachen (erst an, wenn die Teilnahmebedingungen geprüft sind)' },
   googleSheet: { kind: 'release', default: false, owner: 'felix', expires: '2027-04-01', about: 'Google-Anmeldung auf Android im Konten-Fenster des Systems statt im Browser' },

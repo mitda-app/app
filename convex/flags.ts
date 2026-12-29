@@ -48,11 +48,6 @@ export async function flagOn(ctx: QueryCtx, key: FlagKey): Promise<boolean> {
   return resolve(key, (await rowOf(ctx, key))?.rule, await serverWho(ctx), true).value === true;
 }
 
-/** Server side of an experiment: the caller's variant, or the default when it cannot tell. */
-export async function variantOf(ctx: QueryCtx, key: FlagKey): Promise<string> {
-  return String(resolve(key, (await rowOf(ctx, key))?.rule, await serverWho(ctx), true).value);
-}
-
 const short = (s: string | undefined, n: number) => (typeof s === 'string' && s.length > 0 ? s.slice(0, n) : undefined);
 
 /**
@@ -277,10 +272,17 @@ export const list = query({
 
 // shortcut: counts from at most this many recent installs and says so (`truncated`), as the numbers page does.
 const REACH_SCAN = 5000;
+const activeInstalls = (ctx: QueryCtx) =>
+  ctx.db
+    .query('installs')
+    .withIndex('by_last_seen', (q) => q.gte('lastSeen', Date.now() - 28 * DAY))
+    .order('desc')
+    .take(REACH_SCAN);
 
 /**
  * About how many installs a rule reaches (FLAGS.md §6): installs seen in the last 28 days that fit the audience, times
  * the percent. Installs know platform, version, city and account, not admin, so an admins-only audience counts the team.
+ * This and `audienceOptions` are asked once, never subscribed to: every app start writes to what they read.
  */
 export const reach = query({
   args: { key: v.string(), rule: flagRuleV },
@@ -291,11 +293,7 @@ export const reach = query({
       const team = await adminIds(ctx);
       return { reach: team.length, active: team.length, truncated: false };
     }
-    const rows = await ctx.db
-      .query('installs')
-      .withIndex('by_last_seen', (q) => q.gte('lastSeen', Date.now() - 28 * DAY))
-      .order('desc')
-      .take(REACH_SCAN);
+    const rows = await activeInstalls(ctx);
     const all = { ...rule, percent: 100 };
     const fit = rows.filter((i) => inAudience(k, all, { account: i.account, admin: false, surface: i.platform, version: i.version, city: i.city })).length;
     const share = rule.state === 'everyone' ? 1 : rule.state === 'default' ? 0 : rule.percent / 100;
@@ -309,11 +307,7 @@ export const audienceOptions = query({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const cities = (await ctx.db.query('cities').take(100)).map((c) => ({ slug: c.slug, name: c.name }));
-    const rows = await ctx.db
-      .query('installs')
-      .withIndex('by_last_seen', (q) => q.gte('lastSeen', Date.now() - 28 * DAY))
-      .order('desc')
-      .take(REACH_SCAN);
+    const rows = await activeInstalls(ctx);
     const counts = new Map<string, number>();
     for (const r of rows) if (r.version !== 'unknown') counts.set(r.version, (counts.get(r.version) ?? 0) + 1);
     const versions = [...counts]

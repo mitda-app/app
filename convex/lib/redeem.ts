@@ -1,6 +1,6 @@
 // Redemption rules (docs/tech/MANAGE.md "Redemption", docs/tech/AGE.md). Pure: no server imports.
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
-import { dealAgeMin, dealFits } from './age.ts';
+import { dealFits } from './age.ts';
 import { addDays } from './series.ts';
 import { DAY, MIN, nightOf } from './time.ts';
 
@@ -19,7 +19,7 @@ export const NEAR_M = 150;
 const ACCURACY_MAX = 100;
 
 type Tier = { minGroupSize: number; perk: string; perkAlcoholFree?: string; condition?: string };
-type DealRules = { tiers: Tier[]; ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string; brand?: object };
+type DealRules = { tiers: Tier[]; ageMin?: number; titleAlcoholFree?: string; brand?: object };
 
 /** The highest tier the group reaches, or null when it is smaller than the lowest tier. */
 export function pickTier<T extends { minGroupSize: number }>(tiers: T[], groupSize: number): T | null {
@@ -38,9 +38,8 @@ export function redeemPerk(
   age: number | undefined,
 ): { perk: string; alcoholFree: boolean; condition?: string } | RedeemError {
   if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > MAX_GROUP) return 'bad group size';
-  const ageMin = dealAgeMin(deal);
-  if (ageMin !== undefined && age === undefined) return 'age needed';
-  if (dealFits({ ageMin, brand: deal.brand }, age)) {
+  if (deal.ageMin !== undefined && age === undefined) return 'age needed';
+  if (dealFits(deal, age)) {
     const tier = pickTier(deal.tiers, groupSize);
     return tier ? { perk: tier.perk, alcoholFree: false, ...(tier.condition && { condition: tier.condition }) } : 'group too small';
   }
@@ -73,10 +72,6 @@ export function nextPeriod(period: Period, night: string) {
 
 /** The per-guest limit: once per night unless the venue set one. */
 export const guestLimit = (deal: { perGuest?: Limit }): Limit => deal.perGuest ?? { count: 1, period: 'day' };
-
-/** The total limit; old deals kept a daily number in `maxRedemptionsPerDay`. */
-export const dealCap = (deal: { cap?: Limit; maxRedemptionsPerDay?: number }): Limit | undefined =>
-  deal.cap ?? (deal.maxRedemptionsPerDay !== undefined ? { count: deal.maxRedemptionsPerDay, period: 'day' } : undefined);
 
 /**
  * The blocker (owner, 2026-12-19): after a guest activates a deal, the place's deal (`scope` 'deal') or all its deals
@@ -151,8 +146,8 @@ export function nearVenue(place: LatLng & { radiusM?: number }, at: LatLng, accu
 }
 
 /** Staff should check the ID: an alcohol deal, and the guest got the regular perk. */
-export function checkId(deal: { ageMin?: number; requiresAge18?: boolean }, alcoholFree: boolean) {
-  return dealAgeMin(deal) !== undefined && !alcoholFree;
+export function checkId(deal: { ageMin?: number }, alcoholFree: boolean) {
+  return deal.ageMin !== undefined && !alcoholFree;
 }
 
 /** Groups and guests of the last 7 and 30 days. */

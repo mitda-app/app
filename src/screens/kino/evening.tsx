@@ -15,8 +15,8 @@ import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Swap } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
-import { Skeleton } from '@/components/skeleton';
-import { filmPoster, space, touchTarget } from '@/constants/theme';
+import { SkeletonRows } from '@/components/skeleton';
+import { filmPoster, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNear } from '@/hooks/use-near';
 import { useSharePlan } from '@/hooks/use-share-plan';
@@ -112,7 +112,7 @@ export function EveningSheet({ filmId, now: given }: { filmId?: string; now?: nu
   if (!film || !shows.length) {
     return (
       <Sheet title={t('kino.evening')}>
-        <Skeleton height={touchTarget * 3} />
+        <SkeletonRows lead={null} />
       </Sheet>
     );
   }

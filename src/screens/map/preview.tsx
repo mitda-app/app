@@ -13,6 +13,7 @@ import { Section } from '@/components/form';
 import { hoursLabel } from '@/components/hours';
 import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { SkeletonRows } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { space } from '@/constants/theme';
@@ -109,6 +110,8 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
             ) : null}
           </Appear>
         ) : null}
+        {/* The pin knows that there is something on: its rows' room, until they come. */}
+        {place === undefined && pin.count ? <SkeletonRows rows={Math.min(pin.count, 2)} lead={null} /> : null}
         {events.length ? (
           <Appear style={{ gap: space.sm }}>
             {place && place.total > 1 && day ? <SectionHeader title={t('map.here', { day })} /> : null}

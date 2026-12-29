@@ -10,19 +10,20 @@ import { reviewBadge, Section, SwitchRow, ThumbIcon } from '@/components/form';
 import { openLink, sourceText } from '@/components/link-card';
 import { Thumb } from '@/components/thumb';
 import { useCity } from '@/hooks/use-city';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { linkTitle } from '../links';
 import { BinButton, useBinned } from '../bin';
 import { DangerButton, NotFound } from '../page';
-import { ReasonSheet, useRowAction } from './actions';
+import { ReasonSheet } from './actions';
 import { DealFacts, seriesCells } from './inbox/cards';
 import { Cells } from './inbox/kit';
 import { Dock, ListSkeleton, PaneHead, type PaneProps } from './panes';
 
 const x = (key: string) => t(`manage.thing.${key}`);
-const HIDE_REASONS = (['wrongInfo', 'outdated', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
+const hideReasons = () => (['wrongInfo', 'outdated', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
 
 /** A link: where it is from, whether it is in Discover and shows its picture. */
 export function LinkPane({ id, done }: PaneProps) {
@@ -75,7 +76,7 @@ function Doing({ kind, id, title, organizerId, waits, done }: { kind: 'deal' | '
       {asking ? (
         <ReasonSheet
           title={t('manage.admin.hideTitle', { name: title })}
-          presets={HIDE_REASONS}
+          presets={hideReasons()}
           action={t('manage.admin.hide')}
           hint={[t('manage.admin.reasonHint'), kind === 'series' && t('bin.tells.series')].filter(Boolean).join(' ')}
           onClose={() => setAsking(false)}

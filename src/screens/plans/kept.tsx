@@ -22,7 +22,7 @@ import { NextCard } from './cards';
 /** How long a screen with something kept waits for a connection: short, there is something to show. */
 export const KEPT_AFTER = 2000;
 
-/** "Kein Netz. Stand 22:14.", with the day once that was another night. */
+/** "Gerade nicht live. Stand 22:14.", with the day once that was another night. */
 export const keptLine = (at: number, now: number) => t('planTab.kept', { time: isTonight(at, now, CITY_TZ) ? formatTime(at) : formatShort(at) });
 
 /** What this phone kept and still counts: the next fixed thing, the running deal, tonight's last ride. */

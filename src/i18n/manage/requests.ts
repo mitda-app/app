@@ -36,7 +36,7 @@ export const de = {
   changed: 'Anfrage geändert.',
   cancel: 'Zurückziehen',
   cancelTitle: 'Anfrage für %{name} zurückziehen?',
-  cancelBody: 'Wir prüfen sie dann nicht weiter. Du kannst jederzeit eine neue schicken.',
+  cancelBody: 'Wir prüfen sie dann nicht weiter und löschen auch, was du uns dazu geschrieben hast. Du kannst jederzeit eine neue schicken.',
   cancelled: 'Anfrage zurückgezogen.',
   another: 'Weiteren Place eintragen',
   anotherHint: 'Stimmt an deiner Anfrage etwas nicht? Dann ändere sie oben, statt eine neue zu schicken.',
@@ -64,13 +64,10 @@ export const de = {
   },
   claimTitle: 'Das ist mein Place',
   claimIntro: 'Wir prüfen kurz, ob der Place zu dir gehört – per Anruf oder vor Ort.',
-  claimLink: 'Das ist mein Place',
-  claimPending: 'Anfrage läuft',
-  claimManage: 'Place verwalten',
 };
 
 export const en: typeof de = {
-  joinTitle: 'Add a Place',
+  joinTitle: 'Add your Place',
   stepsEyebrow: 'What happens next',
   stepsTitle: 'Three steps.',
   steps: {
@@ -104,7 +101,7 @@ export const en: typeof de = {
   changed: 'Request changed',
   cancel: 'Withdraw',
   cancelTitle: 'Withdraw the request for %{name}?',
-  cancelBody: 'We will stop reviewing it. You can send a new one at any time.',
+  cancelBody: 'We will stop reviewing it and also delete what you wrote to us about it. You can send a new one at any time.',
   cancelled: 'Request withdrawn',
   another: 'Add another Place',
   anotherHint: 'Something wrong with your request? Change it above instead of sending a new one.',
@@ -131,7 +128,4 @@ export const en: typeof de = {
   },
   claimTitle: 'This is my Place',
   claimIntro: 'We briefly check that the Place is yours – by phone or in person.',
-  claimLink: 'This is my Place',
-  claimPending: 'Request in review',
-  claimManage: 'Manage Place',
 };

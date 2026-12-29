@@ -68,8 +68,8 @@ export type Target = {
   dir(): string | undefined;
   /** Android: nothing switches a card but the cards themselves, so one that can go stale gets its own end (`expire`). */
   strict?: boolean;
-  /** Android: whether any widget is on the home screen. Without one nothing is fetched. */
-  placed?(): boolean;
+  /** Whether any widget is on the home screen. Without one nothing is fetched. iOS answers later, and not at all in older builds. */
+  placed?(): boolean | Promise<boolean>;
   /** Android: `run` is called when a widget is added while the app is alive. */
   watch?(run: () => void): void;
 };

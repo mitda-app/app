@@ -490,6 +490,13 @@ export const siteStory = {
 } as const;
 
 /**
+ * The start page's board game (src/screens/site/story/six-story.ts). `friends`: the four bushes, in the colours of their
+ * pictures (yellow, orange, green, violet). `field`: a field of the way once the evening is dark, and a block of the night
+ * map it ends on. `park` and `tree`: the map's one green, as dark as the night leaves it.
+ */
+export const siteSix = { friends: ['#EAB308', '#EA580C', '#16A34A', '#7C3AED'], field: '#6A2C51', park: '#2F5747', tree: '#4C9A6E' } as const;
+
+/**
  * The partner pages' form (src/screens/site/ask.tsx): the card's `width`, the progress line's height, the question's
  * type; a `row` is one answer, `option` / `small` px the least it wants beside another. `sitePlans` (plans.tsx):
  * the table; from `wide` px of window its labels have a column of their own and a cell's text is `cell` px. `sum`: an
@@ -502,6 +509,24 @@ export const siteAsk = {
   option: 240,
   small: 64,
   question: { fontFamily: DISPLAY_FONT, fontSize: fluid(22, 2, 28, 22), lineHeight: fluid(28, 2.5, 35, 28), letterSpacing: -0.5 },
+} as const;
+/**
+ * A help article (src/screens/site/help/blocks.tsx): `width` of its column, `gap` between its blocks, `text` = the widest a step's text gets, `title` = a
+ * block's headline, `big` = what stands big on a timeline, whose line is `bar` thick; `side` = the column of what the screen
+ * says, `sign` = the deal sign's disc, `bars` = how high the cap chart stands and `cap` the share of it the cap is at.
+ */
+export const siteHelp = {
+  width: 880,
+  gap: fluid(44, 5.7, 64, 44),
+  text: 560,
+  side: 290,
+  bar: 18,
+  barDown: 12,
+  sign: 112,
+  bars: 210,
+  cap: 0.7,
+  title: { fontFamily: DISPLAY_FONT, fontSize: fluid(22, 2.4, 28, 22), lineHeight: fluid(29, 3.1, 36, 29), letterSpacing: -0.5 },
+  big: { fontFamily: DISPLAY_FONT, fontSize: fluid(20, 2.1, 24, 20), lineHeight: fluid(28, 2.8, 32, 28), letterSpacing: -0.5 },
 } as const;
 export const sitePlans = {
   wide: 760,
@@ -665,10 +690,9 @@ export const MaxWideWidth = 1240;
  * The dashboard (src/screens/manage). `nav` / `list`: the wide layout's section nav and list column. `map`: a pin map's
  * height in a form. `pane`: the panel an
  * opened thing stands in. `mini`: a relation's picture in a table. `search`, `end`: a table's
- * search field, and the column its badge and control stand in. `day`: a day of the week calendar at its narrowest. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
- * loading heading and of a row's two lines.
+ * search field, and the column its badge and control stand in. `day`: a day of the week calendar at its narrowest. `bar`: the admin overview's coverage bars at their tallest and widest.
  */
-export const manageLayout = { nav: 216, list: 420, pane: 448, mini: 28, search: 280, end: 132, day: 140, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, factLine: 44, peek: 160, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+export const manageLayout = { nav: 216, list: 420, pane: 448, mini: 28, search: 280, end: 132, day: 140, map: 260, bar: { height: 96, width: 36 }, diffLabel: 96, factLine: 44, peek: 160 } as const;
 /** The sign page of Mein Place (screens/manage/door-sign.tsx): the well's fixed height, and the A4 and A6 sheets' widths in it. */
 export const signPreview = { well: 274, door: 182, table: 138 } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
@@ -1116,9 +1140,19 @@ export const ease = {
   inOut: Easing.bezier(0.77, 0, 0.175, 1),
   /** For Reanimated CSS transitions (`transitionTimingFunction`). */
   cssOut: cubicBezier(0.23, 1, 0.32, 1),
+  /** A light that crosses and comes back (`Sheen`). */
+  cssInOut: cubicBezier(0.45, 0, 0.55, 1),
   /** Overshoots by ~10 % and settles: the pop of a picked sticker. */
   cssPop: cubicBezier(0.34, 1.56, 0.64, 1),
 } as const;
+
+/**
+ * Loading (`Skeleton`, `Sheen`; MOTION.md "Loading"). `sweep`: ms per turn, the light crosses in the first `cross` of it
+ * and rests for the remainder; `wait`: ms before a block fades in, so a fast answer never shows one; `step`: how much
+ * later each row's light starts, so it runs down the list; `busy`: ms before a busy button lights up; `late`: ms before
+ * the map says it is loading. `bar`: a text bar's height as a share of the font size (about its capitals).
+ */
+export const loading = { sweep: 1700, cross: '65%', wait: 120, step: 90, busy: 300, late: 900, bar: 0.74, light: 0.85, onAccent: 0.35 } as const;
 
 /** MOTION.md "Select": a picked fill or label cross-fades in over the plain one (opacity only, so it stays under Reduce Motion). A Reanimated CSS transition. */
 export const selectFade = { transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut } as const;
@@ -1136,7 +1170,7 @@ export const spring = {
 type IconName = Extract<SymbolViewProps['name'], object>;
 const icon = (iosName: IconName['ios'], material: IconName['android']): IconName => ({ ios: iosName, android: material, web: material });
 
-/** One place for every icon: SF Symbol on iOS, Material Symbol on Android/web. */
+/** One place for every icon: SF Symbol on iOS, Material Symbol on Android/web. A new one: run scripts/icon-font.py, the web's fonts hold only these. */
 export const icons = {
   share: icon('square.and.arrow.up.fill', 'share'),
   link: icon('link', 'link'),

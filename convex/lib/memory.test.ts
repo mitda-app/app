@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changedIn, cutsOf, factText, fixOf, groupsOf, leftOut, MEMORY_MAX, mayTell, memoryFor, mergeFixes, newRules, notesToRules, RULE_MAX, skipOf, skipRule, skipsAt, textFixes, topicOf, type Seen } from './memory.ts';
+import { changedIn, cutsOf, factText, fixOf, groupsOf, leftOut, MEMORY_MAX, mayTell, memoryFor, mergeFixes, newRules, skipOf, skipRule, skipsAt, textFixes, topicOf, type Seen } from './memory.ts';
 
 const fix = (field: string, was: string, now: string) => ({ field, was, now });
 const seen = (title: string, over: Partial<Seen> = {}): Seen => ({ title, fields: [fix('startsAt', '19:00', '20:00')], at: 0, ...over });
@@ -123,13 +123,7 @@ test('mayTell: a draft never carries the words of another Place', () => {
   assert.equal(mayTell({ task: 'listing', placeId: 'a' }, { placeId: 'b' }), true); // public event data
 });
 
-test('old notes and skip lists as rules: no word lost, and code finds the word again', () => {
-  assert.deepEqual(notesToRules(['- nur Konzerte', '', '• „AK“ ist die Abendkasse, z. B. „AK 12“.', ''].join('\n')), ['nur Konzerte', '„AK“ ist die Abendkasse, z. B. „AK 12“.']);
-  const long = Array.from({ length: 9 }, (_, i) => `Satz ${i} sagt etwas über diese Seite, z. B. den Preis.`).join(' ');
-  const parts = notesToRules(long);
-  assert.equal(parts.join(' '), long);
-  assert.ok(parts.length > 1 && parts.every((p) => p.length <= RULE_MAX));
-  assert.deepEqual(notesToRules(''), []);
+test('a word to leave out is a rule code finds again', () => {
   assert.equal(skipOf(skipRule('Parkscheine')), 'Parkscheine');
   assert.equal(skipOf('Krimi-Dinner weglassen.'), undefined); // the model's to understand, not a word for code
 });

@@ -14,6 +14,6 @@ export default function MapRoute() {
   return <MapScreen />;
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <RouteError retry={retry} body={t('common.loadError')} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <RouteError error={error} retry={retry} body={t('common.loadError')} />;
 }

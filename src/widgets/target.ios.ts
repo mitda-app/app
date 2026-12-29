@@ -3,6 +3,7 @@ import type { Widget } from 'expo-widgets';
 
 import { widgetPaint } from '@/constants/theme';
 
+import { HeimwegLive } from '../../modules/heimweg-live';
 import { CardLayout, type WidgetProps } from './card';
 import type { Card, Kind, Target } from './core';
 
@@ -27,4 +28,6 @@ export const target: Target | undefined = widgets && {
   start: (kind, first) => void widget(kind, first),
   write: (kind, slots, first) => widget(kind, first).updateTimeline(slots.map((s) => ({ date: new Date(s.from), props: { card: s.card, paint: widgetPaint } }))),
   dir: () => widgets.widgetsDirectory ?? undefined,
+  // Undefined in a build from before the function: then the widgets are always synced.
+  placed: HeimwegLive?.widgetsPlaced && (() => HeimwegLive!.widgetsPlaced!()),
 };

@@ -27,6 +27,7 @@ import { Thumb } from '@/components/thumb';
 import { Working } from '@/components/working';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES } from '@/utils/categories';
@@ -35,15 +36,14 @@ import { formatAgo, formatDate, formatDayDate, formatDayMonth, formatShort, form
 
 import { useBinned } from '../bin';
 import { AddRow, Block, DangerButton, NotFound } from '../page';
+import { PlacePicker } from '../place-picker';
 import { Diff, Fact, Facts } from '../tile';
-import { useRowAction } from './actions';
 import { a, RuleRow, RuleSheet, type Rule } from './ai/kit';
 import { shortValue } from './ai/model';
 import { category } from './inbox/kit';
 import { itemPage } from './inbox/pages';
 import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, useDesk, type PaneProps } from './panes';
-import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
 
@@ -93,8 +93,7 @@ export function sourceCause(s: Source) {
   const http = code === '401' || code === '403' ? 'blocked' : code === '404' || code === '410' ? 'missing' : 'http';
   // Google Maps (convex/maps.ts): 'maps off' (no service set up), 'maps unreachable' (set up, not answering), 'maps blocked' (Google's bot check), 'maps none', 'maps 500'.
   const maps = ({ off: 'mapsOff', unreachable: 'mapsDown', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
-  // 'ai 429'; 'gemini 429' in rows from before the move to Claude.
-  const key = kind === 'http' ? http : kind === 'ai' || kind === 'gemini' ? (code === '429' ? 'limit' : 'ai') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
+  const key = kind === 'http' ? http : kind === 'ai' ? (code === '429' ? 'limit' : 'ai') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
   return key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed'));
 }
 /** The same with the error's own words and for how long: the pane has the room. */

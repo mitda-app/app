@@ -34,3 +34,16 @@ test('more than one batch of any table: it goes on right away', async () => {
   await fns.cleanup._handler(ctx, {});
   assert.deepEqual([of('postTexts').length, again], [0, 1]);
 });
+
+test('notices, mails that came in and invites go when their time is up, whatever became of them', async () => {
+  const { db, of } = world();
+  const days = (n: number) => Date.now() - n * DAY;
+  for (const n of [89, 91]) await db.insert('notifications', { _creationTime: days(n), n });
+  for (const status of ['new', 'posted', 'skipped', 'dismissed', 'unmatched']) for (const n of [29, 31, 181]) await db.insert('inboundMail', { _creationTime: days(n), status, n });
+  for (const n of [-1, 29, 31]) await db.insert('invites', { expiresAt: days(n), usedBy: 'users_1', n });
+  await fns.cleanup._handler({ db, scheduler: { runAfter: async () => assert.fail('nothing left to do') } }, {});
+  const left = (table: string) => of(table).map((r) => (r.status ? `${r.status} ${r.n}` : r.n));
+  assert.deepEqual(left('notifications'), [89]);
+  assert.deepEqual(left('inboundMail'), ['new 29', 'new 31', 'new 181', 'posted 29', 'skipped 29', 'dismissed 29', 'unmatched 29', 'unmatched 31']);
+  assert.deepEqual(left('invites'), [-1, 29]);
+});

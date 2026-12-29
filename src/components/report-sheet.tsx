@@ -51,7 +51,7 @@ export function ReportSheet(props: { kind: ReportKind; id: string; name?: string
 
   const submit = async () => {
     if (!reason) return;
-    if (mail && !isEmail(mail)) return fail(t('report.badEmail'));
+    if (mail && !isEmail(mail)) return fail(t('auth.errorEmail'));
     const text = note.trim() || undefined;
     const send =
       props.kind === 'round'

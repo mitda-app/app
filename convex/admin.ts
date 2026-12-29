@@ -7,7 +7,6 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { announce } from './follows';
 import { eventChanged } from './changes';
 import { audit, claimable, countApproval, demote, requireAdmin, tellLevel } from './lib/access';
-import { dealAgeMin } from './lib/age';
 import { cached } from './lib/cache';
 import { countFind } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, imageFor } from './lib/images';
@@ -27,7 +26,6 @@ import { flagged, lookAt, settle } from './moderation';
 import { settleWorth } from './worth';
 import { findStockPhoto } from './stock';
 import { townIdFor } from './cities';
-import { dealCap } from './lib/redeem';
 import { env } from './lib/env';
 import { handPlace } from './lib/handPlace';
 import { newShareToken } from './lib/plan';
@@ -50,16 +48,19 @@ export const STALE_AFTER = 30 * DAY;
 export const EVENT_STATUSES = ['draft', 'published', 'cancelled', 'hidden'] as const;
 type Get = ReturnType<typeof cached>;
 
-// shortcut: reads up to 1000 places per city; only for lists that need every place (by name), the queues use indexes
+// shortcut: all places of a city in one read; only for what needs every place (by name, or to match a found one), the
+// queues use indexes. Past ALL_PLACES the newest published ones are missing, so matching would ask about them again: page it before.
+const ALL_PLACES = 5000;
 export async function allPlaces(ctx: QueryCtx, cities?: Pick<Doc<'cities'>, '_id'>[]) {
   const perCity = await Promise.all(
     (cities ?? (await ctx.db.query('cities').collect())).map((city) =>
       ctx.db
         .query('places')
         .withIndex('by_city_status', (q) => q.eq('cityId', city._id))
-        .take(1000),
+        .take(ALL_PLACES),
     ),
   );
+  if (perCity.some((places) => places.length === ALL_PLACES)) console.error(`allPlaces: a city has ${ALL_PLACES} places or more, the rest is not seen`);
   return perCity.flat();
 }
 
@@ -160,9 +161,9 @@ export async function dealOut(get: Get, d: Doc<'deals'>) {
     validToTime: d.validToTime ?? null,
     validFromDate: d.validFromDate ?? null,
     validToDate: d.validToDate ?? null,
-    ageMin: dealAgeMin(d) ?? null,
+    ageMin: d.ageMin ?? null,
     titleAlcoholFree: d.titleAlcoholFree ?? null,
-    cap: dealCap(d) ?? null,
+    cap: d.cap ?? null,
     perGuest: d.perGuest ?? null,
     rules: d.rules ?? [],
     finePrint: d.finePrint ?? null, // venue text: admins review it like the perks
@@ -432,7 +433,6 @@ export const approveRequest = mutation({
     await ctx.db.patch(requestId, {
       status: 'approved',
       ...(sender && inviteTo && { invited: true as const }),
-      reviewedBy: user._id,
       reviewedAt: now,
       ...(listed && { placeId: listed }),
     });
@@ -478,7 +478,6 @@ export const rejectRequest = mutation({
     await ctx.db.patch(requestId, {
       status: 'rejected',
       rejectReason,
-      reviewedBy: user._id,
       reviewedAt: Date.now(),
     });
     await audit(ctx, { user }, 'admin.request.reject', {
@@ -723,9 +722,8 @@ export const setTrust = mutation({
     const organizer = await ctx.db.get(organizerId);
     if (!organizer) throw new ConvexError('no organizer');
     if (organizer.isHouse) throw new ConvexError('house'); // always partner
-    // The old boolean goes too: "automatic" means the rule, not a leftover override.
-    const next = { ...organizer, trust: trust ?? undefined, trusted: undefined };
-    await ctx.db.patch(organizerId, { trust: next.trust, trusted: undefined });
+    const next = { ...organizer, trust: trust ?? undefined };
+    await ctx.db.patch(organizerId, { trust: next.trust });
     await audit(ctx, { user }, 'admin.trust.set', { organizerId, target: organizerId, detail: `${trustOf(organizer)}>${trust ?? 'auto'}` });
     const level = trustOf(next);
     if (level !== trustOf(organizer)) await tellLevel(ctx, organizerId, level);
@@ -735,7 +733,7 @@ export const setTrust = mutation({
 
 /**
  * Every place field, for admins; only what is sent changes. Name and address apply at once (and drop a waiting change).
- * Uploaded pictures go through the venue form (manage.updatePlace as admin); here only the link and the "no picture" switch.
+ * Uploaded pictures go through the venue form (facts.patchPlace); here only the link and the "no picture" switch.
  */
 const placeArgs = {
   placeId: v.id('places'),
@@ -756,7 +754,7 @@ const placeArgs = {
   imageCrop: imageArgs.imageCrop, // with imageUrl (no venue): null clears it, unset keeps it while the link stays
   tier,
   hypeOverride: v.optional(v.union(hypeOverride, v.null())), // null = automatic (docs/tech/HYPE.md)
-  hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown (as manage.updatePlace)
+  hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown (as facts.patchPlace)
   description: v.optional(v.string()), // live at once; '' clears
   image: v.optional(v.object(imageArgs)), // upload, link and switch as the venue form sends them; wins over imageUrl / imageHidden
 };
@@ -894,16 +892,19 @@ export type HideKind = 'event' | 'deal' | 'series' | 'place';
 /**
  * Takes an item out of the feed and out of the `look` lane: an event or place is hidden, a deal paused + rejected, a series
  * rejected with its coming dates hidden. `reason` is kept as `reviewNote` (not on places: theirs belongs to name/address
- * changes). Returns who owns it, for the notice and the demotion. Shared by `hide` and `inbox.pull`.
+ * changes). Returns the venue whose entry it is, for the notice and the demotion: nobody's for an event a source or one
+ * of us put in, though it stands under the venue's name. Shared by `hide` and `inbox.pull`.
  */
 export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideKind, id: string, reviewNote: string | undefined) {
   let organizerId: Id<'organizers'> | undefined;
   let title: string;
+  let own = true;
   if (kind === 'event') {
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
     if (!event) throw new ConvexError('not found');
     organizerId = event.organizerId;
+    own = event.source === 'organizer';
     title = event.title;
     await ctx.db.patch(event._id, { status: 'hidden', reviewNote, unseen: undefined });
     await eventChanged(ctx, event); // whoever planned it hears that it is off
@@ -956,10 +957,10 @@ export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideK
     target: id,
     detail: reviewNote,
   });
-  return { organizerId, title };
+  return { organizerId: own ? organizerId : undefined, title };
 }
 
-/** Take something out of the feed. `reason` goes to the venue (activity row; on events, deals and series also `reviewNote`). The venue drops a trust level. */
+/** Take something out of the feed. `reason` goes to the venue (activity row; on events, deals and series also `reviewNote`), and the venue drops a trust level: neither for an entry it did not make (`hideItem`). */
 export const hide = mutation({
   args: {
     kind: v.union(v.literal('event'), v.literal('deal'), v.literal('place'), v.literal('series')),
@@ -980,25 +981,6 @@ export const hide = mutation({
       });
     }
     await demote(ctx, user, organizerId, `${kind}.hide ${id}`);
-  },
-});
-
-/** Published places nobody checked for 30 days, oldest first. `now` comes from the client so the query stays cacheable. */
-export const stale = query({
-  args: { now: v.number() },
-  handler: async (ctx, { now }) => {
-    await requireAdmin(ctx);
-    const get = cached(ctx);
-    return Promise.all(
-      (await stalePlaces(ctx, now, 100)).map(async (p) => ({
-        _id: p._id,
-        name: p.name,
-        address: p.address,
-        verifiedAt: p.verifiedAt,
-        organizerId: p.organizerId ?? null,
-        organizerName: await nameOf(get, p.organizerId),
-      })),
-    );
   },
 });
 

@@ -55,7 +55,7 @@ test('reads in source', () => {
     "const on = useFlag('a');",
     'const v = useVariant("b");',
     "if (!(await flagOn(ctx, 'c'))) throw x;",
-    'await variantOf({ db: f(1, 2) }, `d`);',
+    'await flagOn({ db: f(1, 2) }, `d`);',
     'useFlag(key);',
     'useFlag(`e${x}`);',
     "// useFlag('commented')",
@@ -67,7 +67,7 @@ test('reads in source', () => {
     { fn: 'useFlag', key: 'a', line: 1 },
     { fn: 'useVariant', key: 'b', line: 2 },
     { fn: 'flagOn', key: 'c', line: 3 },
-    { fn: 'variantOf', key: 'd', line: 4 },
+    { fn: 'flagOn', key: 'd', line: 4 },
     { fn: 'useFlag', key: null, line: 5 },
     { fn: 'useFlag', key: null, line: 6 },
   ]);

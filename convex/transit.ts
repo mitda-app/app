@@ -4,7 +4,6 @@ import { internal } from './_generated/api';
 import { action, internalMutation, type ActionCtx } from './_generated/server';
 import { env } from './lib/env';
 import { CITY_TZ, DAY, HOUR, MIN } from './lib/time';
-import { travelMode as mode } from './schema';
 import { caller, countersOf, tryHits } from './lib/rateLimit';
 import {
   geocodeUrl,
@@ -186,24 +185,11 @@ export const here = action({
 const legArgsOk = (from: LatLng, to: LatLng, arriveBy: number, now: number) =>
   inArea(from) && inArea(to) && Number.isFinite(arriveBy) && arriveBy >= now - HOUR && arriveBy <= now + 400 * DAY;
 
-/** One leg of an evening: from the previous stop to the next, arriving by `arriveBy`. Positions are venues, never logged. */
-export const leg = action({
-  args: { from: latLng, to: latLng, arriveBy: v.number(), mode, guestToken: v.optional(v.string()) },
-  // An evening has up to 3 legs, re-asked every 5 minutes and on each mode switch (src/hooks/use-legs.ts).
-  handler: async (ctx, { from, to, arriveBy, mode, guestToken }): Promise<LegAnswer> => {
-    const now = Date.now();
-    if (!legArgsOk(from, to, arriveBy, now)) return { kind: 'unknown' };
-    if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return { kind: 'unknown' };
-    const res = await motis<PlanAnswer>(legUrl(from, to, arriveBy, mode));
-    return res ? pickLeg(res, arriveBy, mode) : { kind: 'unknown' };
-  },
-});
-
 /**
  * Every way between two stops at once (walk, transit, car), for the leg's mode switch: one rate-limit hit, three plans.
  * `leaveAfter`: the stop before ends then, so no answer leaves earlier; one that can't make `arriveBy` arrives late.
  * A transit answer that is a walk (MOTIS: walking is as quick) comes back as 'none': the walk is its own option.
- * Replaces `leg` for new builds; `leg` stays for older ones (docs/tech/RELEASE.md).
+ * Positions are venues, never logged.
  */
 export const legOptions = action({
   args: { from: latLng, to: latLng, arriveBy: v.number(), leaveAfter: v.optional(v.number()), guestToken: v.optional(v.string()) },
@@ -212,7 +198,7 @@ export const legOptions = action({
     const now = Date.now();
     const after = leaveAfter != null && Number.isFinite(leaveAfter) && leaveAfter <= arriveBy + HOUR ? leaveAfter : undefined;
     if (!legArgsOk(from, to, arriveBy, now)) return unknown;
-    // Three plans per ask, so the same budget as `leg` in calls (an evening: up to 3 legs, re-asked every 5 minutes).
+    // An evening has up to 3 legs, re-asked every 5 minutes (src/hooks/use-legs.ts); each ask is three plans.
     if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return unknown;
     const modes = ['walk', 'transit', 'car'] as const;
     const answers = await Promise.all(

@@ -23,6 +23,7 @@ import {
   SPIKE_MIN,
   SPIKE_WEEKS,
 } from './lib/alerts';
+import { retryStuck } from './inbound';
 import { markLost } from './mails';
 import { locksOut } from './lib/mailState';
 import { tellAdmins } from './lib/notify';
@@ -118,6 +119,7 @@ export const check = internalMutation({
       .unique();
     alerts.push(...mailBudget(mails?.count ?? 0, MAIL_DAY - MAIL_KEPT, MAIL_DAY));
     await markLost(ctx, now);
+    await retryStuck(ctx, now);
     // Without the sign-in codes, which push at once (convex/mails.ts `move`).
     const lost = await ctx.db
       .query('mails')

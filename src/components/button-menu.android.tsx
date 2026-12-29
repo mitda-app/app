@@ -13,11 +13,12 @@ import { haptic } from '@/utils/haptics';
 export type { ButtonMenuItem, ButtonMenuProps } from '@/components/button-menu';
 
 /** Our icon button opening the Expressive Compose menu by it (it opens upward when there is no room below). */
-export function ButtonMenu({ icon, label, items, disabled }: ButtonMenuProps) {
+export function ButtonMenu({ icon, label, items, disabled, background, color }: ButtonMenuProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <View>
+      {/* Behind the button and its size: the menu anchors to it and stays inside the window. */}
       <Host style={StyleSheet.absoluteFill} pointerEvents="none">
         <Box modifiers={[fillMaxSize()]}>
           <DropdownMenuPopup expanded={open} onDismissRequest={close}>
@@ -46,7 +47,7 @@ export function ButtonMenu({ icon, label, items, disabled }: ButtonMenuProps) {
           </DropdownMenuPopup>
         </Box>
       </Host>
-      <IconButton icon={icon} label={label} disabled={disabled} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} />
+      <IconButton icon={icon} label={label} disabled={disabled} background={background} color={color} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} />
     </View>
   );
 }

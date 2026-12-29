@@ -307,13 +307,11 @@ export function checkDeal(d: DealInput) {
     validToTime: d.validToTime,
     validFromDate: d.validFromDate,
     validToDate: d.validToDate,
-    maxRedemptionsPerDay: undefined, // replaced by cap: saving clears the old field
     perGuest: d.perGuest,
     cap: d.cap,
     rules: rules.length ? rules : undefined,
     finePrint,
     ageMin: d.ageMin,
-    requiresAge18: undefined, // replaced by ageMin: saving clears the old field
     titleAlcoholFree,
     tiers,
   };

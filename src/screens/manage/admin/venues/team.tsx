@@ -14,13 +14,14 @@ import { RouteSheet } from '@/components/route-sheet';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
+import { SkeletonRow } from '@/components/skeleton';
 import { useKept } from '@/hooks/use-kept';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
 
 import { InviteReady } from '../../team-sheets';
-import { useRowAction } from '../actions';
 import { dots } from '../panes';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
@@ -151,6 +152,7 @@ function KnownStep({ v, onBack, onClose }: { v: Venue; onBack: () => void; onClo
     <Sheet grows title={m('known')} body={m('searchHint')} onBack={onBack}>
       <Section footer={asked && users && hits.length === 0 ? m('noHit') : undefined}>
         <Field label={t('manage.admin.search.users')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={254} />
+        {asked && !users ? [0, 1].map((i) => <SkeletonRow key={`wait${i}`} row={i} />) : null}
         {hits.map((u) => (
           <ListRow key={u._id} icon="person" title={nameOf(u)} subtitle={u.email ?? t('manage.admin.noEmail')} onPress={() => setPicked({ _id: u._id, name: nameOf(u) })} />
         ))}

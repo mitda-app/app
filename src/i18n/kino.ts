@@ -49,7 +49,7 @@ export const de = {
     filteredBody: 'Nimm einen Filter raus oder schau an einem anderen Tag.',
     tomorrow: 'Zu morgen',
   },
-  error: 'Das Programm lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+  error: 'Das Programm lädt gerade nicht. Versuch’s gleich noch mal.',
   // The evening sheet, in the plan's steps: "Wann?", "Euer Abend", then the plan's sharing.
   evening: 'Dein Abend',
   whenAsk: 'Wann?',
@@ -139,7 +139,7 @@ export const en: typeof de = {
     filteredBody: 'Take a filter out or look at another day.',
     tomorrow: 'To tomorrow',
   },
-  error: 'The programme isn’t loading right now. Check your connection and try again.',
+  error: 'The programme isn’t loading right now. Try again in a moment.',
   evening: 'Your evening',
   whenAsk: 'When?',
   eveningTitle: 'Your evening',

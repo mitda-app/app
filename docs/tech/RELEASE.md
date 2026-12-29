@@ -81,7 +81,9 @@ open a preview build twice.
 
 **Rolling back:** the Update workflow with `rollback` ticked. The update before the bad one goes out again under a new
 id (a build only takes an update newer than what it runs); with none before it, builds that downloaded the bad one go
-back to the bundle inside them. Rolling back again goes one further. A bad update reaches people on their next cold
+back to the bundle inside them. Rolling back again goes one further, through
+the newest 10 updates per channel, platform and native code: older ones are deleted at each publish, and an hour later
+the files no kept update names (`updates.cleanupFiles`). A bad update reaches people on their next cold
 start, so keep updates small and check them on `preview` first.
 
 **Builds from before 1.69.2** were made by EAS and still ask Expo's server (`u.expo.dev`) and register Expo push tokens.
@@ -115,6 +117,7 @@ the page `/changelog` ([SITE.md](SITE.md#changelog)). Without one the check fail
 the Stop hook in `.claude/settings.json` hands a Claude Code turn back once.
 
 - **What a person notices**, in one or two sentences, German and English. Not what was built, no file, no tool, no names of ours for things.
+- **One entry in `changes` is one bullet point** (owner, 2026-12-29): two things that have nothing to do with each other are two entries, never one with "Und …".
 - `for`: `guests` or `places` (Places and organizers). `kind`: `new`, `better`, `fixed`.
 - `quiet: true`, and nothing more, when nobody notices anything: internal and admin changes, closed security holes (the file and the page are public), and features behind a switch that is off. When the switch goes on, the next version tells it.
 

@@ -26,30 +26,22 @@ import { trustOf } from './lib/trust';
 const N = 100; // per source; the inbox is a working list, not an archive
 const PREVIEW = 140;
 
-const lane = v.union(...LANES.map((l) => v.literal(l)));
-// 'place': a trusted venue's new description went live (manage.updatePlace).
+// 'place': a trusted venue's new description went live (facts.patchPlace).
 const lookKind = v.union(v.literal('event'), v.literal('deal'), v.literal('series'), v.literal('place'));
 type LookKind = 'event' | 'deal' | 'series' | 'place';
 
 /**
- * Every entry of every lane, most urgent first, with who has it open. `lane` narrows the entries; `counts` are always all.
- * `claims: false` leaves the claims out (every `claim` is null): the screen reads them from `claims` below, so opening
- * a card (which claims it) does not rerun and resend this whole list. Older builds send nothing and get them as before.
+ * Every entry of every lane, most urgent first. Who has one open is `claims` below, so opening a card (which claims it)
+ * does not rerun and resend this whole list. The dates of one found event (convex/lib/dates.ts) are one entry, its first
+ * date, every date on its card.
  */
 export const list = query({
-  // `pages`: also the link pages to look at (kind 'page', since 1.50). Older builds have no card for them and send nothing.
-  // `gatherings`: also people's invitations that ask to be shown in the app (kind 'gathering', since 1.51); as `pages`.
-  // `giveaways`: also a new venue's giveaway that waits for our yes (kind 'giveaway', since 1.109); as `pages`.
-  // `disputes`: also the groups a venue says were not there (kind 'dispute', since 1.128); as `pages`.
-  // `dates`: the dates of one found event (convex/lib/dates.ts) as one entry, its first date, every date on its card
-  // (since 1.79). Older builds get one entry per date, each with only its own date.
-  // `flags`: also what the model flagged on a Place's live texts and pictures (kind 'moderation', since 1.94); as `pages`.
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()), dates: v.optional(v.boolean()), flags: v.optional(v.boolean()), giveaways: v.optional(v.boolean()), disputes: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings, dates: withDates, flags: withFlags, giveaways: withGiveaways, disputes: withDisputes }) => {
-    const me = await requireAdmin(ctx);
+  args: { now: v.number() },
+  handler: async (ctx, { now }) => {
+    await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
-    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings, flags, giveaways, disputes] = await Promise.all([
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, pages, gatherings, flags, giveaways, disputes] = await Promise.all([
       pendingQueue(ctx, N),
       pendingChanges(ctx, N),
       awarenessQueue(ctx),
@@ -80,23 +72,17 @@ export const list = query({
           .withIndex('by_unseen', (q) => q.eq('unseen', true))
           .take(N),
       ]),
-      // shortcut: a claim lives 10 minutes and there are a handful of admins, so the whole table is small; index by user past 500
-      withClaims === false ? [] : ctx.db.query('adminClaims').take(500),
-      withPages
-        ? ctx.db
-            .query('places')
-            .withIndex('by_page_unseen', (q) => q.eq('pageUnseen', true))
-            .take(N)
-        : [],
-      withGatherings
-        ? ctx.db
-            .query('gatherings')
-            .withIndex('by_publish', (q) => q.eq('publish', 'asked'))
-            .take(N)
-        : [],
-      withFlags ? flagged(ctx, now) : [],
-      withGiveaways ? waitingGiveaways(ctx, N) : [],
-      withDisputes ? openDisputes(ctx, N) : [],
+      ctx.db
+        .query('places')
+        .withIndex('by_page_unseen', (q) => q.eq('pageUnseen', true))
+        .take(N),
+      ctx.db
+        .query('gatherings')
+        .withIndex('by_publish', (q) => q.eq('publish', 'asked'))
+        .take(N),
+      flagged(ctx, now),
+      waitingGiveaways(ctx, N),
+      openDisputes(ctx, N),
     ]);
 
     // A flagged text on the card where its thing waits anyway; one that is live is a card of its own, not also "look".
@@ -110,11 +96,6 @@ export const list = query({
     const venue = async (id: Id<'organizers'> | null | undefined) => {
       const o = await get(id);
       return o && { id: o._id, name: o.name, trust: trustOf(o) };
-    };
-    const held = new Map(claims.filter((c) => c.until > now).map((c) => [c.key, c]));
-    const claimOf = async (key: string) => {
-      const c = held.get(key);
-      return c ? { userId: c.userId, name: (await get(c.userId))?.name ?? null, until: c.until, mine: c.userId === me._id } : null;
     };
     // The next date of a series, for "starts within 48 hours".
     const nextDate = async (s: Doc<'eventSeries'>) => {
@@ -143,7 +124,6 @@ export const list = query({
         due: e.due ?? null,
         title: e.title,
         venue: e.venue,
-        claim: await claimOf(key),
         card: e.card,
       };
     };
@@ -200,7 +180,7 @@ export const list = query({
       ),
       // review: items of venues at level `new`, name/address changes, awareness claims
       Promise.all(
-        [...groupDates(events, !!withDates).values()].map(async (group) => {
+        [...groupDates(events).values()].map(async (group) => {
           const e = group[0];
           const card = { ...(await eventOut(ctx, get, e)), ...(await judgedOf(ctx, get, e)), dates: group.map((d) => ({ _id: d._id, startsAt: d.startsAt })), look: await lookOn(e._id), worth: await worthOf(ctx, get, { kind: 'event', doc: e }) };
           return entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card });
@@ -345,7 +325,7 @@ export const list = query({
     const all = lanes.flat().sort((a, b) => b.urgency - a.urgency);
     const counts = Object.fromEntries(LANES.map((l) => [l, all.filter((e) => e.lane === l).length])) as Record<Lane, number>;
     return {
-      entries: only ? all.filter((e) => e.lane === only) : all,
+      entries: all,
       counts,
       clear: LANES.every((l) => l === 'look' || counts[l] === 0), // "alles erledigt": `look` never blocks it
     };
@@ -358,7 +338,7 @@ export const claims = query({
   handler: async (ctx) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
-    const rows = await ctx.db.query('adminClaims').take(500); // as in `list`: a handful of admins, 10 minutes each
+    const rows = await ctx.db.query('adminClaims').take(500); // shortcut: a handful of admins, 10 minutes each; index by user past 500
     return Promise.all(rows.map(async (c) => ({ key: c.key, name: (await get(c.userId))?.name ?? null, until: c.until, mine: c.userId === me._id })));
   },
 });
@@ -449,11 +429,11 @@ export const pull = mutation({
   },
 });
 
-/** Waiting events by linked dates, each group by start (its first date leads); `on` false: each event its own. */
-function groupDates(events: Doc<'events'>[], on: boolean) {
+/** Waiting events by linked dates, each group by start (its first date leads). */
+function groupDates(events: Doc<'events'>[]) {
   const groups = new Map<string, Doc<'events'>[]>();
   for (const e of [...events].sort((a, b) => a.startsAt - b.startsAt)) {
-    const key = (on && e.dates) || e._id;
+    const key = e.dates || e._id;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   return groups;

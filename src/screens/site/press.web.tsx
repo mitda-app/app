@@ -8,6 +8,8 @@ import { launched } from '@/utils/app-links';
 
 import { BrandGuide } from './brand-guide.web';
 import { PRESS_FACTS, PRESS_TEXTS } from './keys';
+import { Css } from './motion';
+import { PRESS_CSS } from './press-css';
 import { CONTACT, SitePage } from './shell';
 import { vars } from './story/art';
 import { glide, Hero, Story, uri, Words } from './story/kit.web';
@@ -71,6 +73,7 @@ export function Press() {
   return (
     <SitePage curtain foot={{ tone: 'ink' }}>
       <Story>
+        <Css css={PRESS_CSS} />
         <Hero own={brandSurface.flamingo} pic="var(--deck)">
           <h1>
             <Words text={k('title')} />

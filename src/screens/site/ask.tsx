@@ -177,7 +177,7 @@ export function Ask({ flow, steps, start, fields, onPick, onField, send }: { flo
                             {...INPUTS[x.id]}
                           />
                           {x.id === 'email' ? <MailTypo typo={typo} color={onSoft.label as string} /> : null}
-                          {wrong ? <StatusLine text={x.id === 'email' ? t('site.venues.start.errors.email') : a('need')} error /> : null}
+                          {wrong ? <StatusLine text={x.id === 'email' ? t('auth.errorEmail') : a('need')} error /> : null}
                         </View>
                       );
                     })}

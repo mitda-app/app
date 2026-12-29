@@ -17,7 +17,7 @@ import { Appear, Swap, useHydrated } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { TitledScreen, useTitleScroll, type TitleInset } from '@/components/screen-title';
 import { Gains, MailWay, ProviderButtons } from '@/components/sign-in';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
@@ -330,9 +330,14 @@ export function Account() {
           <Swap id={loading ? 'loading' : me ? 'in' : 'out'} style={{ gap: pageContent.gap }}>
             {loading ? (
               <View style={{ gap: pageContent.gap, paddingTop: inset.scrollTop }}>
-                <Skeleton height={markSize.sm + space.xxxl} />
-                <Skeleton height={220} />
-                <Skeleton height={220} />
+                {/* The stage (face, name, since when), then two groups of doors. */}
+                <View style={{ alignItems: 'center', gap: space.sm }}>
+                  <Skeleton width={avatar.size.xl} height={avatar.size.xl} round />
+                  <Skeleton line="display" width="56%" row={1} />
+                  <Skeleton line="subhead" width="38%" row={2} />
+                </View>
+                <SkeletonRows rows={4} title="editorial" />
+                <SkeletonRows title="editorial" />
               </View>
             ) : me ? (
               <>

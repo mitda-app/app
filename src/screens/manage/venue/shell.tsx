@@ -1,5 +1,5 @@
-// The frame of a venue's own dashboard (docs/tech/ADMIN.md "Rework v4"): the tabs Heute, Programm, Nachrichten and
-// Place, each with its own stack, the way out of a tab root and the venue switcher.
+// The frame of a venue's own dashboard (docs/tech/MANAGE.md "Guided"): the tabs Heute, Bar, Programm, Place and Hilfe,
+// each with its own stack, the way out of a tab root and the venue switcher. The desk has a sidebar instead of the bar.
 import { useQuery } from 'convex/react';
 import { Slot, Stack, useRouter, type Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
@@ -11,13 +11,17 @@ import { roleCovers } from '@convex/lib/roles';
 import { BarLeading } from '@/components/bar-leading';
 import { IconButton } from '@/components/icon-button';
 import { PageMenu, type PageMenuItem } from '@/components/page-menu';
+import { TextScale } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebTabs } from '@/components/web-tabs';
+import { WebTabs, type WebTab } from '@/components/web-tabs';
 import { tabBarInset, tabLabel, useBrand, useStackScreenOptions } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { countText } from '@/utils/format';
 
+import { LARGER, useLarge } from '../guided/device';
+import { VenueSide } from '../guided/side';
+import { useWide } from '../page';
 import { TermsGate } from './terms';
 
 const web = process.env.EXPO_OS === 'web';
@@ -25,7 +29,7 @@ const ios = process.env.EXPO_OS === 'ios';
 
 /**
  * Who is looking at this venue. `staff`: only "Heute" is theirs (the server refuses the rest). `several`: there is
- * somewhere to switch to. `tabs`: the four tabs show (not for staff, not for `all`, the address of every venue's notices).
+ * somewhere to switch to. `tabs`: the five tabs show (not for staff, not for `all`, the address of every venue's notices).
  */
 export function useVenue(org: string) {
   const mine = useQuery(api.manage.myOrganizers);
@@ -46,8 +50,18 @@ export const useOrg = () => {
   return org;
 };
 
-/** /manage/[org]: the venue's tabs. Staff and `all` get the "Heute" stack alone, without a tab bar. */
+/** /manage/[org]: the venue's tabs. Staff and `all` get the "Heute" stack alone, without a tab bar. "Größere Schrift" holds for all of it. */
 export function VenueTabs({ org }: { org: string }) {
+  const large = useLarge();
+  return (
+    <TextScale.Provider value={large ? LARGER : 1}>
+      <Tabs org={org} />
+    </TextScale.Provider>
+  );
+}
+
+function Tabs({ org }: { org: string }) {
+  const wide = useWide();
   const brand = useBrand();
   const { mine, membership, staff, tabs } = useVenue(org);
   const due = membership?.terms;
@@ -62,37 +76,39 @@ export function VenueTabs({ org }: { org: string }) {
   if (due && !staff && from != null && from <= now) return <TermsGate org={org} name={membership.name} owner={membership.role === 'owner'} due={due} />;
   if (!tabs) return <Slot />;
   if (web) {
-    return (
-      <WebTabs
-        tabs={[
-          { name: '(today)', href: `/manage/${org}` as Href, icon: 'bolt', label: t('manage.shell.tab.today') },
-          { name: '(program)', href: `/manage/${org}/events` as Href, icon: 'calendar', label: t('manage.shell.tab.program') },
-          { name: '(messages)', href: `/manage/${org}/messages` as Href, icon: 'mail', label: t('manage.shell.tab.messages'), badge: unread, badgeLabel: t('manage.shell.tab.unread', { count: unread }) },
-          { name: '(place)', href: `/manage/${org}/place` as Href, icon: 'store', label: t('manage.shell.tab.place') },
-        ]}
-      />
-    );
+    const items: WebTab[] = [
+      { name: '(today)', href: `/manage/${org}` as Href, icon: 'home', label: t('manage.shell.tab.today') },
+      { name: '(bar)', href: `/manage/${org}/bar` as Href, icon: 'catPub', label: t('manage.guided.tab.bar') },
+      { name: '(program)', href: `/manage/${org}/events` as Href, icon: 'calendar', label: t('manage.shell.tab.program') },
+      { name: '(place)', href: `/manage/${org}/place` as Href, icon: 'store', label: t('manage.shell.tab.place') },
+      { name: '(help)', href: `/manage/${org}/help` as Href, icon: 'help', label: t('manage.guided.tab.help'), badge: unread, badgeLabel: t('manage.shell.tab.unread', { count: unread }) },
+    ];
+    return <WebTabs tabs={items} side={wide ? <VenueSide name={membership?.name ?? t('manage.shell.title')} tabs={items} /> : null} />;
   }
   return (
     // Same bar as the app's own tabs (src/app/(tabs)/_layout.tsx).
     <NativeTabs tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected} labelStyle={tabLabel}>
       <NativeTabs.Trigger name="(today)">
-        <NativeTabs.Trigger.Icon sf="bolt.fill" md="bolt" />
+        <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.today')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(bar)">
+        <NativeTabs.Trigger.Icon sf="mug.fill" md="sports_bar" />
+        <NativeTabs.Trigger.Label>{t('manage.guided.tab.bar')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(program)">
         <NativeTabs.Trigger.Icon sf="calendar" md="event" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.program')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(messages)">
-        <NativeTabs.Trigger.Icon sf="envelope.fill" md="mail" />
-        <NativeTabs.Trigger.Label>{t('manage.shell.tab.messages')}</NativeTabs.Trigger.Label>
-        {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
-        <NativeTabs.Trigger.Badge hidden={!unread}>{unread ? countText(unread) : undefined}</NativeTabs.Trigger.Badge>
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(place)">
         <NativeTabs.Trigger.Icon sf="storefront.fill" md="storefront" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.place')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(help)">
+        <NativeTabs.Trigger.Icon sf="questionmark.circle.fill" md="help" />
+        <NativeTabs.Trigger.Label>{t('manage.guided.tab.help')}</NativeTabs.Trigger.Label>
+        {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
+        <NativeTabs.Trigger.Badge hidden={!unread}>{unread ? countText(unread) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -106,6 +122,7 @@ export function VenueTabs({ org }: { org: string }) {
 export function VenueStack({ org, root, path = '' }: { org: string; root: string; path?: string }) {
   const options = useStackScreenOptions();
   const { staff, tabs } = useVenue(org);
+  const wide = useWide();
   // Staff have "Heute" only, and `all` has no venue to go home to.
   const home = org === 'all' ? undefined : (`/manage/${org}${staff ? '' : path}` as Href);
   const stack = (
@@ -118,8 +135,8 @@ export function VenueStack({ org, root, path = '' }: { org: string; root: string
       }}
     />
   );
-  // The web's tab bar lies over the page (web-tabs.tsx): every page of a tab ends above it, forms with their button too.
-  return web && tabs ? <View style={{ flex: 1, paddingBottom: tabBarInset }}>{stack}</View> : stack;
+  // The web's tab bar lies over the page (web-tabs.tsx): every page of a tab ends above it, forms with their button too. The desk has the sidebar.
+  return web && tabs && !wide ? <View style={{ flex: 1, paddingBottom: tabBarInset }}>{stack}</View> : stack;
 }
 
 /** `home`: back to the tab's root. Without it: out of this venue, to the list (several venues, admins) or into the app. */

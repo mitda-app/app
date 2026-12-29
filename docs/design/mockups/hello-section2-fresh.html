@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+/* Section 2 of /hello: five concepts. Each stage is a fixed-size page that scrolls inside itself. */
+* { box-sizing: border-box; }
+body { margin: 0; }
+#bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; font: 600 14px/1 system-ui, sans-serif; }
+#bar button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; cursor: pointer; background: var(--secondary, #eee); color: var(--secondary-foreground, #111); }
+#bar button[aria-pressed=true] { background: var(--foreground, #111); color: var(--background, #fff); }
+#bar button:focus-visible { outline: 3px solid #004AFD; outline-offset: 2px; }
+#bar i { width: 10px; }
+#view { container-type: inline-size; padding: 0 0 8px; }
+
+.stage { position: relative; overflow: hidden; margin: 0 auto; background: #FFFCFD; color: #2A0A1E; font-family: 'DM Sans', system-ui, sans-serif; }
+.stage.d { width: 1280px; height: 800px; --h: 800px; --m: 96px; }
+.stage.m { width: 390px; height: 780px; --h: 780px; --m: 24px; border-radius: 36px; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.scroll:focus-visible { outline: 3px solid #004AFD; outline-offset: -3px; }
+.big { font-family: Unbounded, 'DM Sans', sans-serif; font-weight: 800; letter-spacing: -.035em; line-height: 1.06; margin: 0; }
+
+.before { height: calc(var(--h) * .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; }
+.before .big { font-size: 76px; }
+.m .before .big { font-size: 36px; }
+.before p { margin: 0; font-size: 18px; opacity: .72; }
+.track { position: relative; }
+.pin { position: sticky; top: 0; height: var(--h); overflow: hidden; }
+.pin canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.after { margin-top: -1px; height: var(--h); background: #2A0A1E; color: #FAC7E1; padding: calc(var(--h) * .17) var(--m) 0; position: relative; }
+.after .big { font-size: 84px; }
+.m .after .big { font-size: 38px; }
+.after p:not(.big) { margin: 28px 0 0; font-size: 20px; line-height: 1.5; max-width: 30em; color: #FFF0F8; opacity: .8; }
+.m .after p:not(.big) { font-size: 17px; }
+
+.pill { position: absolute; z-index: 5; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; padding: 8px 8px 8px 24px; border-radius: 99px; background: #2A0A1E; color: #FFF0F8; font-weight: 700; font-size: 16px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(250, 199, 225, .18); }
+.pill b { background: #004AFD; color: #fff; border-radius: 99px; padding: 13px 22px; }
+.m .pill { padding: 0; background: none; box-shadow: none; }
+.m .pill span { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--m); background: #FAC7E1; font-size: 28px; }
+
+/* 2 Abspann */
+.film { background: #12040D; color: #FFE4F1; }
+.film img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.film .on { opacity: 0; }
+.film img:first-child { transform-origin: 0 30%; }
+.film .rollbox { position: absolute; inset: 0; }
+.d.stage .film .rollbox { left: 890px; right: 24px; }
+.m.stage .film .rollbox { left: 24px; right: 24px; -webkit-mask: linear-gradient(transparent 36%, #000 44%); mask: linear-gradient(transparent 36%, #000 44%); }
+.film .roll { position: absolute; left: 0; right: 0; top: 0; }
+.film .roll > .big { font-size: 42px; line-height: 1.12; }
+.m .film .roll > .big { font-size: 33px; }
+.film dl { margin: 0; display: grid; grid-template-columns: 162px 1fr; gap: 14px 16px; font-size: 20px; line-height: 1.35; }
+.m .film dl { font-size: 17px; gap: 12px 16px; grid-template-columns: 150px 1fr; }
+.film dt { opacity: .78; }
+.film dd { margin: 0; font-weight: 700; }
+.film .fine { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.45; }
+.film .dark { position: absolute; inset: 0; background: #0B0207; opacity: 0; }
+/* the light is a switch: scrolling presses it, the fade runs by itself, so nothing can rest half lit */
+.film .dark, .film .on { transition: opacity .32s ease-out; }
+.film .end { transition: opacity .32s ease-out .08s, transform .7s cubic-bezier(.23, 1, .32, 1) .08s; transform: translateY(22px); }
+.film.out .dark, .film.lit .on, .film.lit .end { opacity: 1; }
+.film.lit .end { transform: none; }
+@media (prefers-reduced-motion: reduce) { .film .end { transform: none; } }
+.film .end { position: absolute; left: var(--m); right: var(--m); color: #2A0A1E; opacity: 0; white-space: nowrap; }
+.d .film .end { top: 350px; font-size: 118px; }
+.m .film .end { top: 262px; font-size: 62px; }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="view"></div>
+
+<script>
+'use strict';
+const INK = '#2A0A1E', FLAMINGO = '#FAC7E1', PAPER = '#FFFCFD', SOFT = '#FFF0F8';
+const ASSET = { deskOff: 'hello-section2-fresh/flur-aus.webp', deskOn: 'hello-section2-fresh/flur-an.webp', phoneOff: 'hello-section2-fresh/flur-aus-handy.webp', phoneOn: 'hello-section2-fresh/flur-an-handy.webp' };
+const TEXT = ['Freitagabend. Keiner weiß, was geht.', 'Einer fragt. Alle sagen „egal“.', 'Und dann wird’s doch das Sofa.', 'Oder ihr seid einfach mitda.'];
+/** The beats set as lines: desktop, phone. */
+const LINES = {
+  d: [['Freitagabend.', 'Keiner weiß,', 'was geht.'], ['Einer fragt.', 'Alle sagen', '„egal“.'], ['Und dann', 'wird’s doch', 'das Sofa.'], ['Oder ihr seid', 'einfach mitda.']],
+  m: [['Freitag-', 'abend.', 'Keiner', 'weiß, was', 'geht.'], ['Einer', 'fragt.', 'Alle sagen', '„egal“.'], ['Und dann', 'wird’s', 'doch das', 'Sofa.'], ['Oder ihr', 'seid', 'einfach', 'mitda.']],
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+/* ---------- WebGL, the little that is needed ---------- */
+const HEAD = `#version 300 es
+precision highp float; precision highp int;
+out vec4 O; uniform vec2 uRes; uniform float uPx;
+#define PI 3.14159265
+vec3 hex(int c){return vec3(float((c>>16)&255),float((c>>8)&255),float(c&255))/255.;}
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+`;
+function makeGL(canvas, frag, mesh) {
+  const gl = canvas.getContext('webgl2', { antialias: !!mesh, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  if (!gl) return null;
+  const sh = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, mesh ?? '#version 300 es\nvoid main(){vec2 v=vec2(gl_VertexID&1,gl_VertexID>>1);gl_Position=vec4(v*4.-1.,0,1);}'));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + frag));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  gl.useProgram(p);
+  const at = {}, loc = (n) => (at[n] ??= gl.getUniformLocation(p, n));
+  let unit = 0, count = 3;
+  return {
+    gl,
+    set(name, v) { typeof v === 'number' ? gl.uniform1f(loc(name), v) : gl[`uniform${v.length}f`](loc(name), ...v); },
+    list(name, size, v) { size === 9 ? gl.uniformMatrix3fv(loc(name), false, v) : gl[`uniform${size}fv`](loc(name), v); },
+    tex(name, source) {
+      const u = unit++;
+      gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      gl.uniform1i(loc(name), u);
+    },
+    /** Triangles as floats: position, normal, one number. */
+    mesh(data, sky) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      [3, 3, 1].forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 28, [0, 12, 24][i]); });
+      gl.enable(gl.DEPTH_TEST); gl.clearColor(...rgb(sky), 1); count = data.length / 7;
+    },
+    draw() { gl.viewport(0, 0, canvas.width, canvas.height); if (count > 3) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, count); },
+    drop() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
+}
+
+/* ---------- type into a texture ---------- */
+function sheet(w, h, scale, paint) {
+  const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  const x = c.getContext('2d'); x.scale(scale, scale); x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; paint(x); return c;
+}
+function font(x, size) { x.font = `800 ${size}px Unbounded, "DM Sans", sans-serif`; if ('letterSpacing' in x) x.letterSpacing = `${-.035 * size}px`; x.textBaseline = 'alphabetic'; }
+/** Sets lines at `size`, smaller when one is wider than `max`. `y`: the middle of the block. Returns the size used. */
+function setLines(x, lines, { size, max, left, center, y, lead = 1.08 }) {
+  font(x, size);
+  const wide = Math.max(...lines.map((l) => x.measureText(l).width));
+  if (wide > max) { size *= max / wide; font(x, size); }
+  x.textAlign = center === undefined ? 'left' : 'center';
+  const top = y - (lines.length * size * lead) / 2 + size * .84;
+  lines.forEach((l, i) => x.fillText(l, center ?? left, top + i * size * lead));
+  return size;
+}
+
+/* =====================================================================================
+   1  POLSTER: the page turns into the sofa while you read
+   ===================================================================================== */
+const polster = {
+  name: 'Polster',
+  frag: `
+uniform sampler2D uText,uSoft; uniform float uOff,uLen,uGive; uniform vec2 uBtn,uCell; uniform vec4 uY; // first button y handled by uBtn; uY: b3 centre, sofa edge, text end 2, text start 4
+float txt(vec2 s){return texture(uText,s/vec2(uRes.x,uLen)).r;}
+float amp(vec2 s){float d=s.y-uBtn.y-.10*abs(s.x-uBtn.x);return smoothstep(-uCell.y*.75,uCell.y*3.6,d);}
+float height(vec2 s){
+  float a=amp(s); if(a<=0.||s.y>uY.y) return 0.;
+  vec2 q=(s-uBtn)/uCell; float u=(q.x+q.y)*.5,v=(q.x-q.y)*.5;
+  float f=abs(sin(PI*u)*sin(PI*v));
+  vec2 i=floor(vec2(u,v)+.5); vec2 b=uBtn+uCell*vec2(i.x+i.y,i.x-i.y); vec2 e=s-b; float d=length(e);
+  float r=uCell.x*.082, full=smoothstep(0.,.25,a);
+  float puff=(pow(f+.006,.40)-.129)*uCell.x*.37;
+  float gather=(sin(atan(e.y,e.x)*9.+i.x*4.+i.y)*.5+sin(atan(e.y,e.x)*5.+i.y*3.)*.5)*exp(-d/(uCell.x*.20))*smoothstep(r*.8,r*2.4,d)*uCell.x*.035;
+  float dent=-exp(-pow(d/(uCell.x*.17),2.))*uCell.x*.13;
+  float h=(puff*a+(gather+dent)*max(a,full*.55))*uGive;
+  if(d<r) h=mix(h,-uCell.x*.10+sqrt(max(0.,1.-d*d/(r*r)))*r*.85,full);
+  // the words of the third beat lie heavy in the cushion
+  h-=texture(uSoft,s/vec2(uRes.x,uLen)).r*uCell.x*.20;
+  // the front edge rolls over
+  float g=(uY.y-s.y)/(uCell.y*.62); if(g<1.) h=h*sqrt(max(0.,1.-(1.-g)*(1.-g)))*mix(1.,1.,g);
+  return h;
+}
+vec3 fabric(float y){
+  vec3 c=mix(hex(0xFFFCFD),hex(0xFAC7E1),smoothstep(uBtn.y-uRes.y*.34,uBtn.y+uRes.y*.30,y));
+  c=mix(c,hex(0xD77FAF),smoothstep(uY.x-uRes.y*.86,uY.x-uRes.y*.52,y));
+  return mix(c,hex(0x8E3D6B),smoothstep(uY.x-uRes.y*.64,uY.x-uRes.y*.26,y));
+}
+void main(){
+  vec2 s=vec2(gl_FragCoord.x/uPx,uRes.y-gl_FragCoord.y/uPx+uOff);
+  vec3 col; float pr=uCell.x*.075; // piping radius
+  vec3 L=normalize(vec3(-.42,-.62,.72));
+  if(s.y>uY.y+pr){
+    float d=s.y-uY.y-pr;
+    col=hex(0xFAC7E1);
+    float sh=exp(-d/(uCell.y*.30));
+    col*=mix(vec3(1),vec3(.52,.30,.44),sh*.85);
+    col=mix(col,hex(0x2A0A1E),txt(s));
+  } else if(s.y>uY.y-pr){
+    float t=(s.y-uY.y)/pr; vec3 n=normalize(vec3(sin(s.x*.55+t*2.)*.10,t,sqrt(max(0.,1.-t*t))+.05));
+    float d=max(dot(n,L),0.); col=hex(0xC25F97)*(.30+.95*d)+pow(max(dot(reflect(-L,n),vec3(0,0,1)),0.),18.)*.16;
+  } else {
+    float e=1.0, h=height(s);
+    vec3 n=normalize(vec3(h-height(s+vec2(e,0)),h-height(s+vec2(0,e)),e)*vec3(1.,1.,1.));
+    float dif=max(dot(n,L),0.)/L.z;
+    float sh=1.; for(int i=1;i<=16;i++){float t=float(i)*uCell.x*.030; vec2 p=s-vec2(-L.x,-L.y)*0.+L.xy*t; sh=min(sh,1.-clamp((height(p)-h-L.z*t)/(uCell.x*.05),0.,1.)*.62);}
+    float a=amp(s);
+    float ao=mix(1.,smoothstep(-uCell.x*.16,uCell.x*.24,h)*.55+.45,smoothstep(0.,.5,a));
+    vec3 base=fabric(s.y);
+    float weave=(noise(s*1.7)+noise(s*vec2(.35,2.6))-1.)*.05*a; base*=1.+weave;
+    float dark=smoothstep(uY.x-uRes.y*.64,uY.x-uRes.y*.26,s.y);
+    // a word is printed on the cloth: it follows the slope
+    float t=txt(s);
+    base=mix(base,mix(hex(0x2A0A1E),hex(0xFFE3F1),dark),t);
+    vec3 shade=mix(vec3(1),vec3(.62,.36,.52),(1.-min(1.,.30+.70*min(dif,1.))*sh*ao)*(1.-t*.78));
+    col=base*shade*(1.+max(dif-1.,0.)*.55*(1.-t));
+    float rim=pow(1.-n.z,1.6)*(1.-t); col+=mix(vec3(1.,.90,.95),vec3(1.,.70,.86),dark)*rim*mix(.10,.30,dark)*sh*smoothstep(.0,.6,dif);
+  }
+  O=vec4(col,1);
+}`,
+  setup(s) {
+    const gap = s.h * (s.phone ? 1.0 : 1.08);
+    s.gap = gap; s.len = gap * 3; const L = gap * 3 + s.h;
+    const size = s.phone ? 54 : 122, max = s.w - 2 * s.m, mid = s.h * (s.phone ? .44 : .45);
+    const put = (x, ks) => ks.forEach((k) => setLines(x, LINES[s.phone ? 'm' : 'd'][k], { size, max, left: s.m, y: k * gap + mid + (k === 3 ? s.h * .07 : 0) }));
+    const t = sheet(s.w, L, Math.min(2, 8000 / L), (x) => put(x, [0, 1, 2, 3]));
+    s.g.tex('uText', t);
+    // the third beat, blurred by scaling down and up: how the cushion gives way under it
+    const small = sheet(s.w, L, .2, (x) => put(x, [2])), r = s.phone ? 3 : 6;
+    const soft = sheet(s.w, L, .5, (x) => { x.globalCompositeOperation = 'lighter'; x.globalAlpha = 1 / 24; for (let i = 0; i < 24; i++) { const a = i * 2.4, q = Math.sqrt((i + .5) / 24) * r; x.drawImage(small, Math.cos(a) * q, Math.sin(a) * q, s.w, L); } });
+    s.g.tex('uSoft', soft);
+    const cell = s.phone ? [78, 74] : [160, 138];
+    s.g.set('uLen', L); s.g.set('uCell', cell);
+    s.g.set('uBtn', s.phone ? [s.w - 24 - 54, gap + s.h * .12] : [1010, gap + s.h * .30]);
+    s.g.set('uY', [2 * gap + mid, 3 * gap + s.h * .11, 0, 0]);
+    s.beats = [0, 1, 2, 3].map((k) => k * gap);
+  },
+  // a fast scroll presses the cushions down, they come back when it slows
+  draw(s, y) { s.g.set('uOff', clamp(y, 0, s.len)); s.g.set('uGive', 1 - .42 * clamp(Math.abs(s.v) / 5200)); },
+  free: true,
+};
+
+/* =====================================================================================
+   2  ABSPANN: the credits roll, the jackets never leave the hall
+   ===================================================================================== */
+const abspann = {
+  name: 'Abspann',
+  html: (s) => {
+    const a = s.phone ? 'phone' : 'desk';
+    const dl = (rows) => `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    const gap = (n) => `<div style="height:${n}px"></div>`, p = s.phone;
+    return `<div class="film pin"><img alt="" src="${ASSET[a + 'Off']}"><div class="rollbox"><div class="roll">
+      <p class="big" data-b>Freitagabend.<br>Keiner weiß, was geht.</p>${gap(p ? 34 : 56)}
+      ${dl([['Regie', 'niemand'], ['Drehbuch', 'lag nicht vor'], ['Idee', 'folgt noch']])}${gap(p ? 210 : 380)}
+      <p class="big" data-b>Einer fragt.<br>Alle sagen „egal“.</p>${gap(p ? 34 : 56)}
+      ${dl([['Jonas', '„Machen wir was?“'], ['Mia', '„egal“'], ['Emre', '„egal, sagt ihr“'], ['Toni', 'hat’s gelesen']])}${gap(p ? 210 : 380)}
+      <p class="big" data-b>Und dann wird’s doch das Sofa.</p>${gap(p ? 34 : 56)}
+      ${dl([['In der Hauptrolle', 'das Sofa'], ['Kostüm', 'Jogginghose'], ['Catering', 'Reste von gestern'], ['Stunts', 'keine']])}${gap(p ? 190 : 300)}
+      <p class="fine" data-b>Für diesen Abend wurde<br>keine Jacke angezogen.</p>
+    </div></div><div class="dark"></div><img alt="" class="on" src="${ASSET[a + 'On']}"><p class="big end">${LINES[p ? 'm' : 'd'][3].join('<br>')}</p></div>`;
+  },
+  setup(s) {
+    const q = (c) => s.pin.querySelector(c);
+    s.roll = q('.roll'); s.off = q('img');
+    const marks = [...s.pin.querySelectorAll('[data-b]')].map((e) => e.offsetTop);
+    s.start = s.h * (s.phone ? .47 : .24);
+    const last = marks[3] - s.h * (s.phone ? .16 : .22);
+    s.cut = last; s.len = last + s.h * 1.05;
+    s.beats = [0, marks[1], marks[2], last + s.h * .75]; s.credit = last;
+  },
+  draw(s, y) {
+    const c = s.cut, h = s.h;
+    s.roll.style.transform = `translate3d(0,${s.start - clamp(y, -h, c + h * .22)}px,0)`;
+    s.off.style.transform = calm.matches ? '' : `scale(${1 + .02 * clamp(y / c)})`;
+    s.pin.classList.toggle('out', y > c + h * .22); s.pin.classList.toggle('lit', y > c + h * .40);
+  },
+  free: true,
+};
+
+/* =====================================================================================
+   3  STANDPUNKT: painted across a building, it only makes sense from one spot
+   ===================================================================================== */
+const N = 22, ROOM = 7;
+const standpunkt = {
+  name: 'Standpunkt',
+  vert: `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aK; out vec3 vP; out vec3 vN; flat out int vK;
+uniform vec3 uEye; uniform vec2 uYaw; uniform vec2 uTan; uniform float uPitch;
+void main(){vP=aP;vN=aN;vK=int(aK+.5); vec3 v=aP-uEye; v=vec3(v.x*uYaw.x-v.z*uYaw.y,v.y,v.x*uYaw.y+v.z*uYaw.x);
+  float c=cos(uPitch),s=sin(uPitch); v=vec3(v.x,v.y*c-v.z*s,v.y*s+v.z*c); gl_Position=vec4(v.x/uTan.x,v.y/uTan.y,v.z*1.0025-.1,v.z);}`,
+  frag: `
+#define N ${N}
+in vec3 vP; in vec3 vN; flat in int vK;
+uniform sampler2D uT0,uT1,uT2,uT3; uniform vec2 uTan; uniform float uPitch;
+uniform vec3 uC[N]; uniform vec3 uS[N]; uniform vec3 uV[4]; uniform vec4 uGate,uNear; uniform vec2 uDoor; uniform float HW;
+const float R=${ROOM}.;
+vec2 rotk(vec2 p,int k){return k==0?p:k==1?vec2(-p.y,p.x):k==2?-p:vec2(p.y,-p.x);} // world xz -> side frame
+float blocked(vec3 ro,vec3 rd,float far){vec3 m=1./rd; float hit=0.;
+  for(int i=0;i<N;i++){vec3 k=abs(m)*uS[i],o=m*(ro-uC[i]);vec3 a=-o-k,b=-o+k;float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);hit=max(hit,step(tn,tf)*step(.004,tf)*step(tn,far));}
+  return hit;}
+float solid(vec3 p){float d=min(p.y,min(R-abs(p.x),R-abs(p.z))); for(int i=0;i<N;i++){vec3 q=abs(p-uC[i])-uS[i]; d=min(d,length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.));} return d;}
+vec3 paintof(int k){return k==0?hex(0xFFF0F8):k==1?hex(0xD3C2FF):k==2?hex(0x7E2F5E):hex(0xFAC7E1);}
+vec3 blockof(int k){return k==0?hex(0xFFFDFE):k==1?hex(0xE6DCFF):k==2?hex(0xA5467C):hex(0xFFD84D);}
+void main(){
+  vec3 p=vP,n=normalize(vN); int k=vK&3; bool ground=(vK&4)!=0, wall=(vK&8)!=0;
+  if(ground) k=abs(p.x)>abs(p.z)?(p.x>0.?1:3):(p.z>0.?0:2);
+  vec3 base=ground?hex(0xFFE6F1):wall?paintof(k):blockof(k);
+  // the way out: an opening in the last wall, the night behind it
+  vec2 dq=vec2(abs(rotk(p.xz,3).x)-uDoor.x,p.y-uDoor.y), dw=max(fwidth(dq),1e-5), dc=clamp(.5-dq/dw,0.,1.); float door=wall&&k==3?dc.x*dc.y:0.;
+  vec3 q=p+n*.006, S=normalize(vec3(.46,.98,-.40));
+  float nl=max(dot(n,S),0.), sun=0.;
+  if(nl>0.){float ax=(sign(S.x)*R-q.x)/S.x,az=(sign(S.z)*R-q.z)/S.z; sun=smoothstep(-.012,.012,q.y+S.y*min(ax,az)-HW)*(1.-blocked(q,S,1e8));}
+  float ao=.5+.5*clamp(solid(p+n*.34)/.34,0.,1.); ao*=.75+.25*clamp(solid(p+n*1.1)/1.1,0.,1.);
+  // light and shade are the wall's own colour, warmer or cooler, never grey
+  float open=clamp((.50+.10*n.y-.09*n.x+.07*n.z)*ao+sun*(.30+.35*nl),0.,1.);
+  vec3 lit=base*mix(vec3(.70,.53,.72),vec3(1.03,1.01,1.0),smoothstep(.0,.84,open));
+  // the paint: thrown from the viewer's spot of each side, only where that spot can see
+  for(int j=0;j<4;j++){
+    vec3 v=p-uV[j]; vec2 l=rotk(v.xz,j); float cy=cos(uPitch),sy=sin(uPitch); vec2 yz=vec2(v.y*cy-l.y*sy,v.y*sy+l.y*cy);
+    vec2 uv=vec2(l.x,yz.x)/max(yz.y,.01)/uTan*.5+.5; uv.y=1.-uv.y;
+    float w=j==0?texture(uT0,uv).r:j==1?texture(uT1,uv).r:j==2?texture(uT2,uv).r:texture(uT3,uv).r;
+    w*=k==j?1.:uNear[j]; // on another side's wall only while its own sentence is the one being read
+    if(uGate[j]<=0.||yz.y<.2||w<.01||min(uv.x,uv.y)<0.||max(uv.x,uv.y)>1.) continue;
+    vec3 back=uV[j]-q; float d=length(back); if(dot(n,back)<=0.) continue;
+    w*=1.-blocked(q,back/d,d);
+    lit=mix(lit,(j==2?hex(0xFFF0F8):hex(0x2A0A1E))*mix(.92,1.,sun),w*uGate[j]);
+  }
+  O=vec4(mix(lit,hex(0x2A0A1E),door),1);
+}`,
+  setup(s) {
+    const ph = s.phone, tanX = ph ? .44 : .80, tan = [tanX, tanX * s.h / s.w], WALL = ph ? 11 : 6.5;
+    s.g.set('uTan', tan); s.g.set('HW', WALL); s.pitch = ph ? .20 : .07; s.g.set('uPitch', s.pitch);
+    const lines = LINES[ph ? 'm' : 'd'];
+    lines.forEach((l, k) => s.g.tex(`uT${k}`, sheet(s.w, s.h, ph ? 3 : 2, (x) => setLines(x, l, { size: ph ? 62 : [136, 136, 136, 132][k], max: s.w - 2 * (ph ? 22 : 84), left: ph ? 22 : 84, y: s.h * (ph ? [.46, .46, .46, .40][k] : [.44, .44, .44, .36][k]) }))));
+    // the building, side by side: [x, z, half width, half depth, bottom, top] seen from the viewer's spot
+    const sides = ph ? [
+      [[-1.9, 3.2, .42, .42, 0, 9.6], [-.25, 5.2, .55, .4, 0, 7.6], [1.25, 3.7, .40, .5, 0, 9.6], [2.9, 5.6, .5, .4, 0, 5.2]],
+      [[-1.55, 3.4, 1.15, .16, 0, 7.4], [2.1, 5.3, 2.0, .3, 3.1, 4.3], [2.4, 6.2, 1.9, .5, 0, 1.4]],
+      [[0, 4.0, 4.0, .5, 0, .6], [0, 5.0, 4.6, .5, 0, 1.25], [0, 6.2, 5.4, .7, 0, 1.95], [2.4, 5.4, 1.7, 1.1, 5.0, 9.6]],
+      [[-2.55, 4.6, .42, .42, 0, 9.6]],
+    ] : [
+      [[-4.1, 4.0, .45, .45, 0, 6.5], [-2.3, 5.6, .65, .4, 0, 5.0], [-.45, 3.5, .42, .42, 0, 6.5], [1.65, 5.6, .7, .4, 0, 5.6], [3.3, 3.9, .4, .6, 0, 4.4]],
+      [[-2.9, 3.4, 1.75, .16, 0, 5.4], [2.1, 5.3, 3.1, .3, 2.5, 3.5], [3.0, 6.2, 2.7, .5, 0, 1.3]],
+      [[0, 4.1, 4.4, .5, 0, .5], [0, 5.1, 5.2, .5, 0, 1.05], [0, 6.3, 6.4, .7, 0, 1.65], [3.5, 5.5, 2.1, 1.2, 3.6, 6.5]],
+      [[-4.6, 4.7, .42, .42, 0, 6.5], [4.9, 5.2, .42, .42, 0, 6.5]],
+    ];
+    // side frame -> world (the shader's `rotk` the other way round)
+    const world = (x, z, k) => [[x, z], [z, -x], [-x, -z], [-z, x]][k];
+    const C = [], S = [], K = [];
+    sides.forEach((boxes, k) => boxes.forEach(([x, z, w, d, lo, hi]) => { const [a, b] = world(x, z, k), t = k % 2; C.push(a, (lo + hi) / 2, b); S.push(t ? d : w, (hi - lo) / 2, t ? w : d); K.push(k); }));
+    while (K.length < N) { C.push(0, -50, 0); S.push(.01, .01, .01); K.push(0); }
+    s.g.list('uC', 3, C); s.g.list('uS', 3, S);
+    const tri = [];
+    /** A flat face: its centre, two half edges, its normal and what it is (side, +4 floor, +8 outer wall). */
+    const face = (c, u, v, n, id) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => tri.push(...c.map((x, i) => x + a * u[i] + b * v[i]), ...n, id));
+    for (let i = 0; i < N; i++) {
+      const c = C.slice(i * 3, i * 3 + 3), h = S.slice(i * 3, i * 3 + 3);
+      for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) { const e = (j) => [0, 1, 2].map((m) => (m === j ? h[j] : 0)), n = [0, 0, 0]; n[ax] = sg; face(c.map((x, m) => x + n[m] * h[ax]), e((ax + 1) % 3), e((ax + 2) % 3), n, K[i]); }
+    }
+    face([0, 0, 0], [ROOM, 0, 0], [0, 0, ROOM], [0, 1, 0], 4);
+    [0, 1, 2, 3].forEach((k) => { const [x, z] = world(0, ROOM, k), [a, b] = world(ROOM, 0, k); face([x, WALL / 2, z], [a, 0, b], [0, WALL / 2, 0], [-x / ROOM, 0, -z / ROOM], 8 + k); const [m, o] = world(0, ROOM + .3, k); face([m, WALL, o], [a * 1.1, 0, b * 1.1], [x * .3 / ROOM, 0, z * .3 / ROOM], [0, 1, 0], k); });
+    s.g.mesh(tri, '#FFF6F2');
+    s.back = 2.9; s.eyeY = 1.62; // the walk stays inside a circle no block reaches into
+    s.g.list('uV', 3, [0, 1, 2, 3].flatMap((k) => { const [x, z] = world(0, -s.back, k); return [x, s.eyeY, z]; }));
+    s.g.set('uDoor', ph ? [.8, 2.2] : [.66, 2.05]);
+    const step = s.h * 1.25; s.step = step; s.lead = s.h * .12; s.len = step * 3 + s.h * 1.3;
+    s.el.querySelector('.after').style.marginTop = `${-s.h * .6}px`; // section 3 comes up inside the dark doorway
+    s.beats = [0, 1, 2, 3].map((k) => k * step + s.lead);
+  },
+  draw(s, y) {
+    // stand still on the spot for a while, then walk to the next one
+    const u = clamp((y - s.lead) / s.step, 0, 3), k = Math.min(2, Math.floor(u)), f = u - k, t = k + smooth(.14, .86, f);
+    const a = t * Math.PI / 2, out = smooth(3 * s.step + s.lead + s.h * .16, s.len - s.h * .5, y);
+    const arc = Math.sin((t - Math.floor(t)) * Math.PI);
+    const r = mix(s.back - .5 * arc, -6.75, out * out);
+    s.g.set('uEye', [-Math.sin(a) * r, mix(s.eyeY + .25 * arc, .86, out), -Math.cos(a) * r]);
+    s.g.set('uYaw', [Math.cos(a), Math.sin(a)]);
+    s.g.set('uGate', [0, 1, 2, 3].map((j) => (Math.abs(t - j) < 1 ? 1 : 0)));
+    s.g.set('uNear', [0, 1, 2, 3].map((j) => 1 - smooth(.18, .42, Math.abs(t - j))));
+  },
+};
+
+/* =====================================================================================
+   4  EINE SECHS: four pieces that never get out of the house
+   ===================================================================================== */
+const sechs = {
+  name: 'Eine Sechs',
+  frag: `
+uniform sampler2D uT0,uT1,uT2,uT3; uniform vec4 uR[4]; uniform vec4 uGate; // rects: centre, half size
+uniform vec3 uEye,uX,uY,uZ; uniform vec2 uTan; uniform vec3 uP[4]; uniform mat3 uM[4]; uniform vec3 uDie; uniform mat3 uDM; uniform vec4 uOn;
+const float DS=.50;
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float pawn(vec3 p){ // standing on z=0
+  float r=length(p.xy);
+  vec2 b=abs(vec2(r,p.z-.085))-vec2(.33,.045); float d=length(max(b,0.))+min(max(b.x,b.y),0.)-.045;
+  float h=clamp((p.z-.10)/1.0,0.,1.); float w=mix(.30,.115,pow(h,.62)); d=smin(d,max((r-w)*.86,abs(p.z-.58)-.52),.10);
+  vec2 c=abs(vec2(r,p.z-1.06))-vec2(.165,.012); d=smin(d,length(max(c,0.))+min(max(c.x,c.y),0.)-.022,.03);
+  return smin(d,length(p-vec3(0,0,1.33))-.272,.03);}
+float pips(vec3 p){ // distance to the nearest pip on the face p looks at
+  vec3 a=abs(p); vec2 q;int n; float o=.245;
+  if(a.z>a.x&&a.z>a.y){q=p.xy;n=p.z>0.?6:1;} else if(a.x>a.y){q=p.yz;n=p.x>0.?3:4;} else {q=p.xz;n=p.y>0.?2:5;}
+  float d=9.;
+  if(n==1||n==3||n==5) d=length(q);
+  if(n>=2) d=min(d,min(length(q-vec2(o)),length(q+vec2(o))));
+  if(n>=4) d=min(d,min(length(q-vec2(o,-o)),length(q+vec2(o,-o))));
+  if(n==6) d=min(d,min(length(q-vec2(0,o)),length(q+vec2(0,o))));
+  return d-(n==1?.125:.092);}
+float die(vec3 p){vec3 q=abs(p)-(DS-.12);float d=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.12; d=max(d,length(p)-.735); return d+.022*(1.-smoothstep(-.03,.012,pips(p)));}
+float objs(vec3 p,int mask,out int id){float d=1e9;id=-1;
+  for(int i=0;i<4;i++) if((mask>>i&1)==1){float e=pawn(uM[i]*(p-uP[i])); if(e<d){d=e;id=i;}}
+  if((mask>>4&1)==1){float e=die(uDM*(p-uDie)); if(e<d){d=e;id=4;}} return d;}
+vec2 sph(vec3 ro,vec3 rd,vec3 c,float r){vec3 o=ro-c;float b=dot(o,rd),h=b*b-dot(o,o)+r*r;return h<0.?vec2(1e9,-1.):vec2(-b-sqrt(h),-b+sqrt(h));}
+int cull(vec3 ro,vec3 rd,float g,out vec2 rg){int m=0;rg=vec2(1e9,0);
+  for(int i=0;i<4;i++){vec3 c=uP[i]+vec3(0,0,.8)*uM[i];vec2 h=sph(ro,rd,c,.90+g);if(h.y>0.){m|=1<<i;rg=vec2(min(rg.x,h.x),max(rg.y,h.y));}}
+  vec2 h=sph(ro,rd,uDie,.80+g);if(h.y>0.&&uOn.x>0.){m|=16;rg=vec2(min(rg.x,h.x),max(rg.y,h.y));} rg.x=max(rg.x,0.);return m;}
+vec3 paint(int i){return i==0?hex(0xFFC21F):i==1?hex(0x1FA36E):i==2?hex(0xF0552B):hex(0x8A2A66);}
+vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+const vec3 S=normalize(vec3(-.62,.50,1.05));
+float shadow(vec3 p,float k){vec2 rg;int m=cull(p,S,.35,rg);if(m==0)return 1.;float r=1.,t=max(rg.x,.02);int id;
+  for(int i=0;i<34&&t<rg.y;i++){float d=objs(p+S*t,m,id);r=min(r,.5+.5*d*k/t);if(r<0.)break;t+=clamp(d*.8,.02,.25);} r=clamp(r,0.,1.);return r*r*(3.-2.*r);}
+float occ(vec3 p,vec3 n,int m){float o=0.,s=1.;int id;for(int i=1;i<=5;i++){float h=.05+.11*float(i);float d=min(objs(p+n*h,m,id),p.z+n.z*h+.0);o+=max(h-d,0.)*s;s*=.72;}return clamp(1.-o*1.15,0.,1.);}
+vec3 env(vec3 d){ // a studio: a big window of light up left, a strip right, warm pink all around
+  vec3 c=mix(vec3(.55,.24,.38),vec3(1.,.86,.92),smoothstep(-.2,.9,d.z))*.75;
+  vec3 a=normalize(vec3(-.62,.62,.75)); vec3 u=normalize(cross(a,vec3(0,0,1))),v=cross(u,a); float f=dot(d,a);
+  if(f>0.){vec2 q=vec2(dot(d,u),dot(d,v))/f; float w=smoothstep(.36,.30,abs(q.x))*smoothstep(.46,.40,abs(q.y)); w*=1.-.8*smoothstep(.022,.010,abs(q.x)); c+=w*4.2;}
+  vec3 b=normalize(vec3(.95,.1,.35)); c+=smoothstep(.93,.985,dot(d,b))*vec3(1.1,.75,.95); return c;}
+float ring(vec2 p,vec2 c,float r,float w){return abs(length(p-c)-r)-w;}
+float aa(float d,float px){return clamp(.5-d/px,0.,1.);}
+vec3 board(vec2 p,float px){
+  vec3 g=hex(0xF7B9D8);
+  // the house: a pale plate with four wells
+  vec2 q=abs(p)-(1.55-.42); float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.42; g=mix(g,hex(0xFFF0F8),aa(d,px));
+  vec2 w=vec2(sign(p.x),sign(p.y))*.68; float e=length(p-w)-.50;
+  g=mix(g,hex(0xF7B9D8),aa(e,px)); g=mix(g,hex(0x2A0A1E),aa(ring(p,w,.50,.022),px));
+  // the way out
+  float x=(floor(p.x/1.42)+.5)*1.42; vec2 c=vec2(x,uOn.y); float f=length(p-c)-.52; g=mix(g,hex(0xFFFCFD),aa(f,px)); g=mix(g,hex(0x2A0A1E),aa(ring(p,c,.52,.022),px));
+  for(int j=0;j<4;j++){ if(uGate[j]<=0.) continue; vec2 u=(p-uR[j].xy)/uR[j].zw; if(abs(u.x)<1.&&abs(u.y)<1.){vec2 v=vec2(u.x,-u.y)*.5+.5; float k=j==0?texture(uT0,v).r:j==1?texture(uT1,v).r:j==2?texture(uT2,v).r:texture(uT3,v).r; g=mix(g,hex(0x2A0A1E),k*uGate[j]);}}
+  return g;}
+vec3 shade(vec3 ro,vec3 rd){
+  vec2 rg; int m=cull(ro,rd,0.,rg); float tp=-ro.z/rd.z; int id=-1; float t=rg.x; bool hit=false;
+  if(m!=0){rg.y=min(rg.y,tp);for(int i=0;i<70&&t<rg.y;i++){float d=objs(ro+rd*t,m,id);if(d<.0012*t*.12){hit=true;break;}t+=d*.92;}}
+  vec3 col;
+  if(hit){
+    vec3 p=ro+rd*t;int z;vec2 e=vec2(.0016,0);
+    vec3 n=normalize(vec3(objs(p+e.xyy,m,z)-objs(p-e.xyy,m,z),objs(p+e.yxy,m,z)-objs(p-e.yxy,m,z),objs(p+e.yyx,m,z)-objs(p-e.yyx,m,z)));
+    vec3 a; float gloss=.9;
+    if(id<4) a=lin(paint(id)); else {vec3 l=uDM*(p-uDie); a=mix(lin(hex(0xFFFCFD)),lin(hex(0x2A0A1E)),1.-smoothstep(-.008,.004,pips(l))); gloss=.6;}
+    vec2 r2;int ms=cull(p,n,.6,r2); float o=occ(p,n,ms|m), sh=shadow(p+n*.02,9.);
+    float dif=max(dot(n,S),0.);
+    vec3 amb=mix(vec3(.62,.30,.44),vec3(.95,.84,.92),.5+.5*n.z);
+    col=a*(dif*sh*1.65*vec3(1.,.96,.90)+amb*o*.62);
+    col+=a*vec3(1.,.42,.66)*max(-n.z,0.)*.35*o;
+    float fr=.035+.55*pow(1.-max(dot(n,-rd),0.),5.); vec3 rf=reflect(rd,n);
+    col+=env(rf)*fr*gloss*mix(.35,1.,o)*mix(.55,1.,sh);
+  } else {
+    vec3 p=ro+rd*tp; float px=tp/(uRes.y*uPx)*2.*uTan.y*1.15;
+    col=lin(board(p.xy,px));
+    vec2 r2;int ms=cull(p+vec3(0,0,.01),vec3(0,0,1),.45,r2); float o=ms!=0?occ(p,vec3(0,0,1),ms):1.;
+    float sh=shadow(p+vec3(0,0,.01),7.);
+    col*=mix(vec3(.40,.20,.34),vec3(1),mix(.18,1.,sh))*mix(vec3(.45,.22,.36),vec3(1),o);
+    col*=1.06;
+  }
+  return col;}
+void main(){vec3 c=vec3(0);
+  for(int a=0;a<2;a++)for(int b=0;b<2;b++){vec2 f=((gl_FragCoord.xy+vec2(float(a),float(b))*.5-.25)/uPx/uRes*2.-1.)*uTan; vec3 k=shade(uEye,normalize(uX*f.x+uY*f.y+uZ)); c+=pow(clamp(k/(1.+max(k-1.,0.)*.6),0.,1.),vec3(1./2.2));}
+  O=vec4(c*.25,1);}`,
+  setup(s) {
+    const ph = s.phone;
+    s.tan = Math.tan(.15); // a long lens: a table shot, not a fairground
+    s.g.set('uTan', ph ? [s.tan * s.w / s.h, s.tan] : [s.tan * s.w / s.h, s.tan]);
+    // where each beat is printed on the board, in board units: centre x, y, width, and where the camera looks
+    const B = ph ? [
+      { t: [0, 4.85], w: 5.0, cam: [0, 2.0], z: 12.3 }, { t: [0, -5.75], w: 4.8, cam: [0, -2.75], z: 12.3 },
+      { t: [0, 4.35], w: 5.0, cam: [0, 1.7], z: 12.3 }, { t: [0, -5.75], w: 4.8, cam: [0, -2.75], z: 12.3 },
+    ] : [
+      { t: [-6.3, .1], w: 7.6, cam: [-4.1, -.45], z: 8.2 }, { t: [7.3, .1], w: 7.6, cam: [4.5, -.45], z: 8.2 },
+      { t: [-6.5, .1], w: 7.6, cam: [-4.3, -.45], z: 8.2 }, { t: [0, -4.95], w: 10.6, cam: [0, -2.75], z: 9.4 },
+    ];
+    s.B = B;
+    const R = [], lines = LINES[ph ? 'm' : 'd'];
+    B.forEach((b, k) => {
+      const hw = b.w / 2, rh = ph ? [2.6, 2.1, 2.1, 2.1][k] : [1.85, 1.85, 1.85, 1.75][k], px = 1200, u = px / b.w;
+      s.g.tex(`uT${k}`, sheet(px, rh * 2 * u, 1.5, (x) => setLines(x, lines[k], { size: (ph ? .96 : k === 3 ? 1.30 : .99) * u, max: px - 8, ...(ph || k < 3 ? { left: 4 } : { center: px / 2 }), y: rh * u, lead: 1.08 })));
+      R.push(b.t[0], b.t[1], hw, rh);
+    });
+    s.g.list('uR', 4, R);
+    s.row = ph ? -2.55 : -2.65; s.n = ph ? 1.5 : 4;
+    s.step = s.h * 1.2; s.lead = s.h * .10; s.len = s.step * 3 + s.h * .55;
+    s.beats = [0, 1, 2, 3].map((k) => k * s.step + s.lead + (k === 3 ? s.h * .38 : 0));
+  },
+  draw(s, y) {
+    const ph = s.phone, u = clamp((y - s.lead) / s.step, 0, 3), k = Math.min(2, Math.floor(u)), f = u - k, B = s.B;
+    const go = k + smooth(.12, .80, f), i = Math.min(2, Math.floor(go)), g = go - i, A = B[i], Z = B[i + 1];
+    const cx = mix(A.cam[0], Z.cam[0], g), cy = mix(A.cam[1], Z.cam[1], g), z = mix(A.z, Z.z, g) + Math.sin(g * Math.PI) * (ph ? .4 : .7);
+    const el = 1.02, dist = z / 2 / s.tan, eye = [cx, cy - Math.cos(el) * dist, Math.sin(el) * dist];
+    s.g.set('uEye', eye); s.g.set('uZ', [0, Math.cos(el), -Math.sin(el)]); s.g.set('uX', [1, 0, 0]); s.g.set('uY', [0, Math.sin(el), Math.cos(el)]);
+    s.g.set('uGate', [0, 1, 2, 3].map((j) => 1 - smooth(.30, .72, Math.abs(go - j))));
+    // the die: rolls in, stops at 1; rolls on, stops at 2; rolls again: a six
+    const stops = ph ? [[7, .6], [2.25, -.75], [2.2, .85], [2.25, .35]] : [[12, 1.4], [2.55, .15], [-2.45, 1.0], [2.55, .35]];
+    const up = [6, 1, 2, 6], a = stops[k], b = stops[k + 1], w = clamp((f - .16) / .62), e = 1 - Math.pow(1 - w, 2.4), rest = 1 - e;
+    const over = !ph && k === 1 ? 3.0 : !ph && k === 2 ? 2.6 : 0; // round the house, never through it
+    const dx = b[0] - a[0], dy = b[1] - a[1], x = a[0] + dx * e, yy = a[1] + dy * e + over * Math.sin(e * Math.PI);
+    const hop = Math.abs(Math.sin(Math.pow(w, .8) * Math.PI * 3)) * 1.1 * Math.pow(1 - w, 1.3), face = w > 0 || k > 0 ? (w > 0 ? up[k + 1] : up[k]) : 6;
+    const turn = (w > 0 ? rest : 0) * Math.PI * (k ? 3 : 4), L = Math.hypot(dx, dy) || 1;
+    s.g.set('uDie', [x, yy, .5 + hop + (w > 0 && w < 1 ? .16 * Math.abs(Math.sin(turn * 2)) : 0)]);
+    s.g.list('uDM', 9, dieMatrix(face, [-dy / L, dx / L, .25], turn, [.35, -.32, .22, .3][w > 0 ? k + 1 : k]));
+    // the pieces: they lean, they lie down, they get up and hop out one after the other
+    const P = [], M = [], lie = u < 2.0 ? smooth(1.50, 1.92, u) : 1, h = s.h;
+    const homes = [[-.68, .68], [.68, .68], [-.68, -.68], [.68, -.68]], dirs = [2.5, .75, 3.7, 5.5], order = [2, 3, 0, 1];
+    const goal = ph ? [-.5, .5, -1.5, 1.5] : [-.5, .5, -1.5, 1.5];
+    homes.forEach(([hx, hy], j) => {
+      const late = [0, .12, .22, .06][j], down = clamp((u - 1.40 - late) / .36), fall = down < 1 ? down * down : 1 - .10 * Math.sin(clamp((u - 1.76 - late) / .22) * Math.PI);
+      const wake = smooth(2.42 + order[j] * .03, 2.62 + order[j] * .03, u), ang = fall * (1 - wake) * 1.487;
+      // three hops from the well to its field, driven by the scroll left after the six
+      const q = clamp((y - s.lead - s.step * 2.70 - order[j] * h * .085) / (h * .42)), tx = goal[j] * 1.42, ty = s.row, way = q * 3, leg = Math.min(2, Math.floor(way)), v = way - leg, s2 = leg === 2 && v >= 1 ? 1 : (leg + v * v * (3 - 2 * v)) / 3;
+      const px = mix(hx, tx, s2), py = mix(hy, ty, s2), pz = q > 0 && q < 1 ? Math.sin(v * Math.PI) * 1.05 : 0;
+      const d = dirs[j], ax = [-Math.sin(d), Math.cos(d), 0], slide = Math.sin(ang) * -.62;
+      const lean = q > 0 && q < 1 ? Math.sin(v * Math.PI * 2) * .16 : 0;
+      P.push(px + Math.cos(d) * slide, py + Math.sin(d) * slide, pz + Math.sin(ang) * .372);
+      M.push(...rotT(ang > .001 ? ax : [-(ty - hy), tx - hx, 0], ang > .001 ? ang : lean));
+    });
+    s.g.list('uP', 3, P); s.g.list('uM', 9, M);
+    s.g.set('uOn', [u > .1 ? 1 : 0, s.row, ph ? -1.5 : -4.5, ph ? 1.5 : 4.5].map((v, j) => (j > 1 ? Math.round(v * 2) / 2 : v)));
+  },
+};
+/** World to body: the transpose of a rotation about `axis`, column by column for GLSL. */
+function rot(axis, a) {
+  const l = Math.hypot(...axis) || 1, [x, y, z] = axis.map((v) => v / l), c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y], [t * x * y + s * z, t * y * y + c, t * y * z - s * x], [t * x * z - s * y, t * y * z + s * x, t * z * z + c]];
+}
+const mul = (A, B) => A.map((r) => B[0].map((_, j) => r.reduce((n, v, i) => n + v * B[i][j], 0)));
+const rotT = (axis, a) => rot(axis, a).flat(); // rows as columns: the transpose
+function dieMatrix(face, axis, turn, spin) {
+  const H = Math.PI / 2, base = { 6: [[1, 0, 0], 0], 1: [[1, 0, 0], Math.PI], 2: [[1, 0, 0], H], 5: [[1, 0, 0], -H], 3: [[0, 1, 0], -H], 4: [[0, 1, 0], H] }[face];
+  return mul(rot(axis, -turn), mul(rot([0, 0, 1], spin), rot(...base))).flat();
+}
+
+/* =====================================================================================
+   5  TÜRSPALT: the light through the door is the page
+   ===================================================================================== */
+const tuer = {
+  name: 'Türspalt',
+  frag: `
+uniform sampler2D uT0,uT1,uT2,uT3,uF; uniform vec4 uShow; uniform vec4 uD; // door: centre x, half width, wall y, leaf angle (0 shut)
+uniform float uM,uCrowd,uGlow; uniform vec2 uLamp; // px per metre, which people: 0 one, 1 four
+float bar(vec2 p,vec2 a,vec2 b,float w){vec2 d=b-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*t)-w;}
+vec3 floorTone(vec2 s,out float groove){ // herringbone oak, laid once and lit by whatever comes in
+  float w=uM*.115, l=w*5.; vec2 p=(s-vec2(uD.x,0.))/w; p=mat2(.70710678,-.70710678,.70710678,.70710678)*p;
+  float n=5.; vec2 i=floor(p); float k=mod(i.x-i.y,2.*n); vec2 cell; vec2 q; float len;
+  if(k<n){q=vec2(p.x-i.x+k,p.y-i.y); cell=vec2(i.x-k,i.y);} else {float j=2.*n-1.-k; q=vec2(p.y-i.y+j,p.x-i.x); cell=vec2(i.x,i.y-j)+.5;}
+  float e=min(min(q.x,n-q.x),min(q.y,1.-q.y))*w; groove=smoothstep(1.5,.2,e);
+  float h=hash(cell+3.7); float grain=noise(vec2(q.x*1.3+h*70.,q.y*14.+h*30.))*.6+noise(vec2(q.x*4.+h*20.,q.y*42.))*.4;
+  return vec3(.93+.10*h+.07*(grain-.5));}
+void main(){
+  vec2 s=vec2(gl_FragCoord.x/uPx,uRes.y-gl_FragCoord.y/uPx);
+  float D=uM*uLamp.x, r=uM*.075, y=s.y-uD.z; // the lamp: a strip 3.1 m behind the wall
+  float hw=uD.y, ca=cos(uD.w), sa=sin(uD.w); vec2 hl=vec2(uD.x-hw,uD.z),hr=vec2(uD.x+hw,uD.z);
+  vec2 tl=hl+vec2(ca,sa)*hw, tr=hr+vec2(-ca,sa)*hw;
+  float g; vec3 tone=floorTone(s,g);
+  float light=0.;
+  if(y>0.){
+    float Lx=uD.x;
+    #define PJ(q) (s.x+(q.x-s.x)*(y+D)/max(y-(q.y-uD.z),.001))
+    float a=PJ(hl), b=PJ(hr);
+    // the leaves: only the part between the lamp and this spot of floor blocks it
+    vec2 cl=tl, cr=tr; if(tl.y-uD.z>y-1.){float c=(y-1.)/max(sa*hw,.001); cl=mix(hl,tl,clamp(c,0.,1.)); cr=mix(hr,tr,clamp(c,0.,1.));}
+    if(sa>.0005){a=max(a,PJ(cl)); b=min(b,PJ(cr));} else {a=1.;b=0.;}
+    if(tl.y-uD.z>y-1.){ // beside an open leaf: the far side of it stays dark
+      vec2 at=mix(hl,tl,clamp(y/max(sa*hw,.001),0.,1.)), au=mix(hr,tr,clamp(y/max(sa*hw,.001),0.,1.));
+      if(s.x<at.x||s.x>au.x) {a=1.;b=0.;}
+    }
+    light=clamp((min(b,Lx+r)-max(a,Lx-r))/(2.*r),0.,1.);
+  }
+  // who stands in the door
+  float t=y/(y+D), H=uM*uLamp.y; vec2 w=vec2(mix(s.x,uD.x,t)-uD.x,H*t)/uM; // metres in the door's plane
+  float who=0.; if(uCrowd>=0.&&y>0.&&w.y<2.4){float soft=r*t/uM*1.1; for(int i=0;i<12;i++){float a=float(i)*2.4,q=sqrt((float(i)+.5)/12.)*soft; vec2 o=w+vec2(cos(a),sin(a))*q; vec2 uv=vec2((o.x/3.+.5)*.5+.5*uCrowd,1.-o.y/2.4); if(abs(o.x)<1.5&&o.y>=0.) who+=textureLod(uF,uv,1.+soft*18.).r;} who/=12.;}
+  float lit=light*(1.-who);
+  float fall=mix(1.,.80,smoothstep(0.,uRes.y*1.1,y));
+  vec3 bright=mix(hex(0xFFD9EA),hex(0xFAC0DD),smoothstep(0.,uRes.y,y))*mix(1.,tone.x,1.)*mix(1.,fall,.55); bright*=1.-g*.20;
+  vec3 dark=hex(0x210716)*tone.x*(1.-g*.45); dark+=hex(0xA5467C)*.10*light*who+hex(0xA5467C)*uGlow*.05*exp(-y/(uM*1.2));
+  vec3 col=mix(dark,bright,smoothstep(0.,1.,lit));
+  // the words lie on the floor: dark in the light, light in the dark
+  vec2 uv=s/uRes; vec3 on=mix(hex(0xFAC7E1),hex(0x2A0A1E),smoothstep(.34,.66,lit));
+  float seen=smoothstep(.02,.5,light);
+  float k=max(max(texture(uT0,uv).r*uShow.x,texture(uT1,uv).r*uShow.y),texture(uT3,uv).r*uShow.w)*seen;
+  k=max(k,texture(uT2,uv).r*uShow.z);
+  col=mix(col,on,k);
+  // the wall from above, and the two leaves
+  float wd=max(uD.z-s.y-0.,0.);
+  if(y<0.){bool open=abs(s.x-uD.x)<hw; col=open?hex(0xFFE3F0)*(1.-.0*wd):hex(0x12030C);}
+  float leaf=min(bar(s,hl,tl,uM*.022),bar(s,hr,tr,uM*.022));
+  col=mix(col,hex(0x5A1F42),clamp(.5-leaf*uPx,0.,1.));
+  O=vec4(col,1);
+}`,
+  setup(s) {
+    const ph = s.phone, M = ph ? 98 : 210, c = s.w / 2;
+    const L = LINES[ph ? 'm' : 'd'];
+    const put = ph ? [{ size: 46, y: 500 }, { size: 52, y: 530 }, { size: 58, y: 360 }, { size: 58, y: 532 }] : [{ size: 78, y: 576 }, { size: 78, y: 578 }, { size: 124, y: 400 }, { size: 108, y: 590 }];
+    L.forEach((l, k) => s.g.tex(`uT${k}`, sheet(s.w, s.h, ph ? 3 : 2, (x) => setLines(x, l, { max: s.w - 2 * s.m, ...put[k], center: c }))));
+    s.g.tex('uF', people(ph ? .42 : .66, ph ? .06 : .24, ph ? 1.3 : 1.08));
+    s.g.set('uM', M); s.wall = ph ? 20 : 24; s.half = M * (ph ? 1.24 : 1.54);
+    s.g.set('uLamp', ph ? [3.2, 3.38] : [2.35, 4.15]);
+    s.step = s.h * 1.15; s.lead = s.h * .10; s.len = s.step * 3 + s.h * .45;
+    s.beats = [0, 1, 2, 3].map((k) => k * s.step + s.lead + (k === 3 ? s.h * .15 : 0));
+  },
+  draw(s, y) {
+    const u = clamp((y - s.lead) / s.step, 0, 3.2);
+    // the door, beat by beat: ajar, shut, open with one person, almost shut, flung open
+    const W = 1.5, key = [[-.3, W], [0, W], [.24, W], [.47, .18], [.53, .18], [.76, W], [1.16, W], [1.44, .22], [2.12, .22], [2.32, .12], [2.78, 2.1], [3.3, 2.1]];
+    let i = 0; while (i < key.length - 2 && u > key[i + 1][0]) i++;
+    const a = mix(key[i][1], key[i + 1][1], smooth(key[i][0], key[i + 1][0], u));
+    s.g.set('uD', [s.w / 2, s.half, s.wall, a]);
+    s.g.set('uShow', [1 - smooth(.38, .46, u), smooth(.54, .60, u) * (1 - smooth(1.36, 1.43, u)), smooth(1.40, 1.52, u) * (1 - smooth(2.26, 2.37, u)), smooth(2.38, 2.45, u)]);
+    s.g.set('uCrowd', u < .54 || (u > 1.42 && u < 2.34) ? -1 : u > 2 ? 1 : 0); s.g.set('uGlow', 1);
+  },
+};
+/** Left half: one person in the middle of the door. Right half: four, `gap` m apart, one of them waving. 3 m wide, 2.4 m high each. */
+function people(gap, reach, head) {
+  const U = 340, c = document.createElement('canvas'); c.width = U * 6; c.height = U * 2.4;
+  const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = x.strokeStyle = '#fff'; x.lineCap = x.lineJoin = 'round';
+  const person = (cx, o) => {
+    x.save(); x.translate((cx) * U, 2.4 * U); x.scale(U * o.s, -U * o.s); x.lineWidth = .13;
+    const line = (w, ...p) => { x.lineWidth = w; x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.stroke(); };
+    line(.15, -.080, .86, -.10, .48); line(.12, -.10, .48, -.115 - o.step, .05); line(.15, .080, .86, .10, .48); line(.12, .10, .48, .115 + o.step, .05);
+    line(.08, -.115 - o.step, .035, -.17 - o.step, .035); line(.08, .115 + o.step, .035, .17 + o.step, .035);
+    x.beginPath(); x.moveTo(-.185, 1.44); x.bezierCurveTo(-.20, 1.25, -.155, 1.12, -.165, 1.0); x.lineTo(-.18, .80 - o.coat); x.lineTo(.18, .80 - o.coat); x.lineTo(.165, 1.0); x.bezierCurveTo(.155, 1.12, .20, 1.25, .185, 1.44); x.bezierCurveTo(.13, 1.50, .06, 1.50, .05, 1.54); x.lineTo(-.05, 1.54); x.bezierCurveTo(-.06, 1.50, -.13, 1.50, -.185, 1.44); x.fill();
+    line(.095, 0, 1.48, 0, 1.60);
+    line(.088, -.185, 1.40, ...o.l); line(.088, .185, 1.40, ...o.r);
+    x.scale(head, 1); // the light pulls heads long, so they start a little wide
+    x.beginPath(); x.ellipse(0, 1.655, .078, .105, 0, 0, 7); x.fill();
+    if (o.hair === 'bun') { x.beginPath(); x.arc(.02, 1.80, .05, 0, 7); x.fill(); }
+    if (o.hair === 'long') { x.beginPath(); x.moveTo(-.085, 1.68); x.bezierCurveTo(-.08, 1.80, .08, 1.80, .085, 1.68); x.bezierCurveTo(.12, 1.58, .10, 1.46, .115, 1.40); x.lineTo(-.115, 1.40); x.bezierCurveTo(-.10, 1.46, -.12, 1.58, -.085, 1.68); x.fill(); }
+    if (o.hair === 'cap') { x.beginPath(); x.ellipse(0, 1.70, .092, .085, 0, 0, 7); x.fill(); x.beginPath(); x.arc(0, 1.80, .03, 0, 7); x.fill(); }
+    if (o.hair === 'curls') for (const [a, b] of [[-.075, 1.70], [-.045, 1.75], [.01, 1.765], [.06, 1.74], [.085, 1.69]]) { x.beginPath(); x.arc(a, b, .035, 0, 7); x.fill(); }
+    x.restore();
+  };
+  person(1.5, { s: 1.0, step: 0, coat: .06, l: [-.27, 1.12, -.25, .86], r: [.31, 1.14, .20, 1.02], hair: 'curls' });
+  person(4.5 - 1.5 * gap, { s: 1.0, step: .02, coat: .10, l: [-.27, 1.12, -.28, .86], r: [.26, 1.12, .25, .88], hair: 'cap' });
+  person(4.5 - .5 * gap, { s: .93, step: 0, coat: .20, l: [-.28, 1.14, -.22, .90], r: [.27, 1.12, .27, .86], hair: 'long' });
+  person(4.5 + .5 * gap, { s: 1.03, step: .02, coat: .04, l: [-.27, 1.12, -.25, .86], r: [.28, 1.12, .27, .86], hair: 'curls' });
+  person(4.5 + 1.5 * gap, { s: .95, step: 0, coat: .12, l: [-.27, 1.12, -.25, .88], r: [reach + .05, 1.58, reach + .02, 1.88], hair: 'bun' });
+  // the waving hand, fingers spread
+  x.lineCap = 'round'; for (const a of [-.5, -.18, .14, .46, 1.15]) { const X = 4.5 + 1.5 * gap + reach, Y = 1.80; x.lineWidth = .030 * U; x.beginPath(); x.moveTo(X * U, (2.4 - Y) * U); x.lineTo((X + Math.sin(a) * .13) * U, (2.4 - Y - Math.cos(a) * .13) * U); x.stroke(); }
+  return c;
+}
+
+/* ---------- the stage ---------- */
+const VARIANTS = [polster, abspann, standpunkt, sechs, tuer];
+const view = document.getElementById('view'), bar = document.getElementById('bar');
+let current = null, state = { v: 0, phone: false };
+
+function build() {
+  if (current) { cancelAnimationFrame(current.raf); current.alive = false; current.g?.drop(); view.replaceChildren(); }
+  const def = VARIANTS[state.v], phone = state.phone;
+  const s = { def, phone, w: phone ? 390 : 1280, h: phone ? 780 : 800, m: phone ? 24 : 96, alive: true, y: 0, v: 0, moving: false };
+  const el = document.createElement('section'); el.className = `stage ${phone ? 'm' : 'd'}`;
+  el.innerHTML = `<div class="scroll" tabindex="0" aria-label="${def.name}">
+    <div class="before"><p class="big">Rausgehen.<br>Mit deinen Leuten.</p><p>↓ weiter scrollen</p></div>
+    <div class="track"><div class="sr">${TEXT.map((t) => `<p>${t}</p>`).join('')}</div>${def.html ? def.html(s) : '<div class="pin"><canvas aria-hidden="true"></canvas></div>'}</div>
+    <div class="after"><p class="big">Vier Leute, ein Plan, keine Diskussion.</p><p>Einer schickt den Link, alle tippen einmal. Ohne App, ohne Konto.</p></div>
+  </div><div class="pill"><span>Bald da. Sei dabei.</span><b>Sag mir Bescheid</b></div>`;
+  view.append(el);
+  s.el = el; s.scroll = el.querySelector('.scroll'); s.track = el.querySelector('.track'); s.pin = el.querySelector('.pin'); s.canvas = el.querySelector('canvas');
+  current = window.stage = s;
+  fit();
+  if (def.frag) {
+    s.g = makeGL(s.canvas, def.frag, def.vert);
+    const plain = () => { s.pin.innerHTML = `<div class="nogl"><div>${TEXT.map((t) => `<p>${t}</p>`).join('')}</div></div>`; s.track.style.height = `${s.h}px`; };
+    if (!s.g) return plain();
+    s.canvas.addEventListener('webglcontextlost', () => s.alive && plain());
+    s.g.set('uRes', [s.w, s.h]);
+  }
+  def.setup(s);
+  s.track.style.height = `${s.len + s.h}px`;
+  s.scroll.addEventListener('scroll', wake, { passive: true });
+  s.y = goal(s); paint(s);
+}
+/** How far the section is scrolled, in px of the stage. */
+const goal = (s) => clamp(s.scroll.scrollTop - s.track.offsetTop, -s.h, s.len + s.h);
+/** Reduced motion: no camera ride, each beat is a still that changes once. */
+const still = (s, y) => (s.def.free ? y : s.beats.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)));
+function paint(s) {
+  const y = calm.matches ? still(s, s.y) : s.y;
+  if (s.g) {
+    const want = Math.min(2, devicePixelRatio * s.zoom) * (s.quality ?? 1), W = Math.round(s.w * want), H = Math.round(s.h * want);
+    if (s.canvas.width !== W || s.canvas.height !== H) { s.canvas.width = W; s.canvas.height = H; }
+    s.g.set('uPx', W / s.w);
+  }
+  // reduced motion: the next still fades in once, nothing travels
+  if (calm.matches && s.canvas && !s.def.free && s.painted !== undefined && s.painted !== y) s.canvas.animate([{ opacity: 0 }, { opacity: 1 }], 220);
+  s.def.draw(s, y); s.g?.draw(); s.painted = y;
+}
+function wake() {
+  const s = current; if (!s || s.moving) return;
+  s.moving = true; let last = performance.now(), slow = 0;
+  const tick = (now) => {
+    if (!s.alive) return;
+    const real = now - last, dt = Math.min(.05, real / 1000); last = now;
+    if (real > 34) { if (++slow > 12 && (s.quality ?? 1) > .5) { s.quality = (s.quality ?? 1) * .8; slow = 0; } } else slow = Math.max(0, slow - 1);
+    const to = goal(s);
+    if (window.noSpring || calm.matches) { s.y = to; s.v = 0; } else {
+      // a critically damped spring: the scene follows the wheel, it is not glued to it
+      const w = 13, x = s.y - to, e = Math.exp(-w * dt), t = (s.v + w * x) * dt; s.v = (s.v - w * t) * e; s.y = to + (x + t) * e;
+    }
+    const done = Math.abs(s.y - to) < .15 && Math.abs(s.v) < 1; if (done) { s.y = to; s.v = 0; }
+    paint(s);
+    if (done) s.moving = false; else s.raf = requestAnimationFrame(tick);
+  };
+  s.raf = requestAnimationFrame(tick);
+}
+function fit() {
+  const s = current; if (!s) return;
+  s.zoom = s.phone ? .8 : Math.min(1, view.clientWidth / s.w); s.el.style.zoom = s.zoom;
+}
+new ResizeObserver(() => { if (!current?.track) return; fit(); if (current.len) paint(current); }).observe(view);
+
+const button = (label, on, press) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', on); b.onclick = press; return b; };
+function toolbar() {
+  bar.replaceChildren(
+    ...VARIANTS.map((v, i) => button(`${i + 1} ${v.name}`, i === state.v, () => show({ v: i }))),
+    document.createElement('i'),
+    button('Desktop', !state.phone, () => show({ phone: false })), button('Handy', state.phone, () => show({ phone: true })),
+  );
+}
+function show(change) { Object.assign(state, change); toolbar(); build(); }
+window.show = show;
+toolbar();
+// the type goes into textures, so it has to be there first; without a network the fallback font is drawn
+Promise.race([Promise.all([document.fonts.load('800 80px Unbounded', 'Aß„“’'), document.fonts.load('700 16px "DM Sans"')]), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { build(); window.ready = true; });
+</script>
+</body>
+</html>

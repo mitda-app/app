@@ -231,14 +231,13 @@ export const read = patient(
       const handle = instagramHandle(s.url ?? '');
       const { meter, once } = job;
       const memory: Memory = await once('memory', () => ctx.runQuery(internal.ai.recall, { task: 'listing', sourceId, placeId: s.placeId }));
-      // The rules "Weglassen: …"; `s.notes` and `s.skip` are empty once `ai.moveNotes` ran, and hold until then.
-      const leave = [...(memory.skip ?? []), ...(s.skip ?? [])];
+      const leave = memory.skip ?? []; // the rules "Weglassen: …"
       // A page that did not change is not read again, except when an event it lists further out has come into the window.
       const due = !!s.nextAt && s.nextAt < at + AHEAD;
       let got: { body: string | null; url: string; seen?: string };
       if (handle) {
         const posts = await once('posts', () => instagramPosts(handle, at));
-        const seen = await sha(`ig1:${s.notes ?? ''}|${leave.join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}${memory.key}`);
+        const seen = await sha(`ig1:|${leave.join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}${memory.key}`);
         if (seen === s.hash && !force && !due) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
         got = { body: postsHtml(posts, await settle(posts.map((p) => flyerText(p.images, meter)))), url: s.url ?? '', seen };
       } else {
@@ -252,8 +251,7 @@ export const read = patient(
 
       // The page's own preview picture is the site's, not an event's: never taken for one (`detail` below).
       const siteImage = handle || isIcal(body) ? undefined : readPreview(body, got.url).image;
-      const notes = handle ? [INSTAGRAM_NOTE, s.notes].filter(Boolean).join('\n') : s.notes;
-      const read = await readPage(body, got.url, { notes, skip: leave, today: localDate(at, CITY_TZ), last: force || due || handle ? undefined : s.hash, memory, meter });
+      const read = await readPage(body, got.url, { notes: handle ? INSTAGRAM_NOTE : undefined, skip: leave, today: localDate(at, CITY_TZ), last: force || due || handle ? undefined : s.hash, memory, meter });
       const { facts, reader, dropped, unchanged } = read;
       const hash = got.seen ?? read.hash;
       if (unchanged) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));

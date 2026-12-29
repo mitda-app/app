@@ -15,13 +15,13 @@ import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
 import type { icons } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatStamp } from '@/utils/format';
 import { errorText } from '@/utils/manage-error';
 
-import { useRowAction } from './admin/actions';
 import { DangerButton, ListSkeleton, Page } from './page';
 
 export type BinRow = FunctionReturnType<typeof api.bin.list>[number];

@@ -10,6 +10,7 @@ import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Appear } from '@/components/motion';
+import { SkeletonRows } from '@/components/skeleton';
 import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
@@ -87,6 +88,8 @@ export function SearchIdle({ scope, onPick }: { scope: Scope; onPick: (text: str
             ))}
           </Section>
         </Appear>
+      ) : found === undefined ? (
+        <SkeletonRows title="group" lines={1} />
       ) : null}
     </View>
   );

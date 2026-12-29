@@ -9,7 +9,7 @@ import { api } from '@convex/_generated/api';
 import { labelHits, MIN_QUERY } from '@convex/lib/search';
 import { HOUR, NIGHT_CUT_H } from '@convex/lib/time';
 import { Section } from '@/components/form';
-import { cardSurface, SectionHeader } from '@/components/card';
+import { SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
@@ -20,7 +20,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
-import { nativeTabBar, space, stagger, timelineRow, touchTarget } from '@/constants/theme';
+import { nativeTabBar, space, stagger, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
@@ -31,7 +31,7 @@ import { de } from '@/i18n/de';
 import { useSignals } from '@/screens/crew';
 import { useDesk } from '@/screens/desk';
 import { CompactRow } from '@/screens/feed/compact-row';
-import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
+import { FeedRow, type FeedItem, type FeedPlace, FeedRowSkeleton } from '@/screens/feed/event-card';
 import { scopeOf, useFilters, useWhen, whereLabel } from '@/screens/feed/filters';
 import { CATEGORIES, GROUP_KEYS, GROUPS, type Category, type Group } from '@/utils/categories';
 import { formatDayLong, nightKey } from '@/utils/format';
@@ -70,19 +70,6 @@ function byDay(events: FeedItem[]): Row[] {
     const head = key === night ? [] : [{ key: `day-${(night = key)}`, day: formatDayLong(event.startsAt - NIGHT_CUT_H * HOUR) }];
     return [...head, { key: event._id, event }];
   });
-}
-
-/** A result row while the first results load, in the shape of `FeedRow`. */
-function RowSkeleton() {
-  return (
-    <View style={{ ...cardSurface, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
-      <Skeleton width={timelineRow.thumb} height={timelineRow.thumb} />
-      <View style={{ flex: 1, gap: space.sm }}>
-        <Skeleton width="75%" height={space.lg} />
-        <Skeleton width="45%" height={space.md} />
-      </View>
-    </View>
-  );
 }
 
 /**
@@ -319,10 +306,10 @@ export function Search() {
                 ) : state === 'loading' ? (
                   <View style={{ gap: space.md }}>
                     {/* The heading's room, so the rows don't move down when the results come. */}
-                    <Skeleton width="40%" height={space.xl} />
-                    <RowSkeleton />
-                    <RowSkeleton />
-                    <RowSkeleton />
+                    <Skeleton line="displaySmall" width="40%" />
+                    {[0, 1, 2, 3].map((i) => (
+                      <FeedRowSkeleton key={i} row={i} />
+                    ))}
                   </View>
                 ) : (
                   <Message

@@ -158,7 +158,7 @@ export const overview = query({
     // thousand rows. Keep counters in a table when a number gets near its limit.
     const cities = await ctx.db.query('cities').collect();
     const [places, users, organizers, allDeals, plans, coverage, published] = await Promise.all([
-      allPlaces(ctx, cities), // 1000 per city, for the count
+      allPlaces(ctx, cities),
       ctx.db.query('users').take(2000),
       ctx.db.query('organizers').take(500),
       ctx.db
@@ -459,7 +459,7 @@ export const createPlace = mutation({
     setting: v.optional(setting), // default: by kind (`ruleFor`)
     priceLevel: v.optional(v.number()), // default: by kind
     tags: v.optional(v.array(v.string())),
-    imageUrl: v.optional(v.string()), // uploads: the venue form (manage.updatePlace) afterwards
+    imageUrl: v.optional(v.string()), // uploads: the venue form (facts.patchPlace) afterwards
     status: v.optional(v.union(v.literal('published'), v.literal('hidden'))), // default 'published'
     description: v.optional(v.string()),
     // What "Automatisch ausfüllen" read beyond the form (maps.prefill): hours, website, phone, photo, into the gaps.
@@ -709,7 +709,7 @@ export const venue = query({
       note: o.note ?? null,
       status: o.status,
       trust,
-      trustSet: o.trust !== undefined || o.trusted !== undefined, // false = by the approvals rule (TRUST_AFTER)
+      trustSet: o.trust !== undefined, // false = by the approvals rule (TRUST_AFTER)
       approvedCount: o.approvedCount,
       trustAfter: TRUST_AFTER,
       stage,
@@ -738,8 +738,7 @@ export const venue = query({
           userId: m.userId,
           name: (await ctx.db.get(m.userId))?.name ?? null,
           role: m.role,
-          // Only magic-link accounts have an address we can mail; Apple and Google ones get push only.
-          hasEmail: !!(await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: m.userId })),
+          hasEmail: !!(await mailOf(ctx, m.userId)),
           ways: await waysOf(ctx, m.userId),
         })),
       ),

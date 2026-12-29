@@ -16,13 +16,13 @@ import { ThemedText } from '@/components/themed-text';
 import { Thumb } from '@/components/thumb';
 import { categoryColors, outlinedField, radius, space } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { formatAgo } from '@/utils/format';
 
 import { Diff } from '../../tile';
 import { useBinned } from '../../bin';
-import { useRowAction } from '../actions';
 import { category } from '../inbox/kit';
 import { fieldIcon, isKnown, shortValue } from './model';
 

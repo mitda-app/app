@@ -1,7 +1,5 @@
 import type { FunctionReturnType } from 'convex/server';
 import { Link, type Href } from 'expo-router';
-// design-ok: SymbolView for a symbol effect, which Icon does not have; names still come from `icons`
-import { SymbolView } from 'expo-symbols';
 import { memo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -9,7 +7,6 @@ import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedVal
 import { api } from '@convex/_generated/api';
 import { dealFor, fitsAge } from '@convex/lib/age';
 import type { Reason } from '@convex/lib/rank';
-import { endingSoon } from '@convex/lib/span';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
 import { CardFrame, DealHem, DealLine, EventMeta, GiveawayHem, GiveawayLine, stubLine, stubOf, useLargeText, type GiveawayWords, type Teaser } from '@/components/card-frame';
@@ -22,6 +19,8 @@ import { Swap } from '@/components/motion';
 import { RailCard } from '@/components/rail-card';
 import { Skeleton } from '@/components/skeleton';
 import { SwipeAction } from '@/components/swipe-action';
+// design-ok: SymbolView for a symbol effect, which Icon does not have; names still come from `icons`
+import { SymbolView } from '@/components/symbol';
 import { TipSpot } from '@/components/tip';
 import { useOpenGiveaway } from '@/hooks/use-giveaway';
 import { useHereAction } from '@/screens/here/action';
@@ -31,7 +30,7 @@ import { useShareLink } from '@/hooks/use-share-link';
 import { busyLabel, phaseLabel, useDealState, useLiveLabel } from '@/hooks/use-tonight';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, detailArt, icons, iconSize, leadCard, parallax, planCard, pop, radius, railCard, space, spring, stubMaxScale, timelineRow, type, unfitOpacity, useBrand } from '@/constants/theme';
+import { colors, control, detailArt, icons, iconSize, leadCard, parallax, planCard, pop, radius, railCard, space, spring, stubMaxScale, timelineRow, unfitOpacity, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { addToPlan, tapOf } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
@@ -43,17 +42,11 @@ import { useInPlan, type PlanFace } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
 
+import { everyDay } from './rows';
+
 export type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
 export type FeedPlace = FunctionReturnType<typeof api.feed.placePage>['rows'][number];
 export type { Teaser };
-
-/** A long run (an exhibition) on one of its many days, not its opening: a row of the day (`feed.list` with `long`). */
-export const everyDay = (x: FeedItem) => x.longUntil != null && (x.endsAt != null || x.runsUntil != null);
-/**
- * What may be a card of a rail, a pick or the lead: every event, but a long run only in its last 14 days
- * (`endingSoon`), where its card says "Nur noch bis 20.12." (`PickCard`). Otherwise it would fill the rails for months.
- */
-export const inRail = (x: FeedItem, now: number) => !everyDay(x) || endingSoon(x.longUntil, now);
 
 /**
  * The teaser this viewer gets (docs/tech/AGE.md): the deal, its alcohol-free variant when too young, or none.
@@ -736,76 +729,77 @@ export const FeedRow = memo(function FeedRow({
   );
 });
 
-// A skeleton bar is as tall as the line of text it stands for.
-const bar = { label: type.label.lineHeight, title: type.title.lineHeight, headline: type.headline.lineHeight, subhead: type.subhead.lineHeight, stub: type.displayStub.lineHeight };
+/** A row of the feed on its way, in the shape of `FeedRow`. `time`: a day's events, which lead with their time. */
+export function FeedRowSkeleton({ time, row = 0 }: { time?: boolean; row?: number }) {
+  return (
+    <View style={{ ...cardSurface, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
+      {time ? <Skeleton line="displayStub" width={timelineRow.time} row={row} /> : null}
+      <Skeleton width={timelineRow.thumb} height={timelineRow.thumb} corner={radius.sm} row={row} />
+      <View style={{ flex: 1, gap: space.xxs }}>
+        <Skeleton line="headline" width={row % 2 ? '64%' : '82%'} row={row} />
+        <Skeleton line="subhead" width={row % 2 ? '52%' : '40%'} row={row} />
+      </View>
+      <Skeleton width={iconSize.hero} height={iconSize.hero} round row={row} />
+    </View>
+  );
+}
 
 /** Entdecken while it loads, in the shape of the page: context line, lead, a rail, the first rows of the timeline. */
 export function FeedSkeleton({ compact }: { /** The desk's list: compact rows, no lead card and no rail. */ compact?: boolean }) {
   if (compact)
     return (
-      <View style={{ gap: space.lg }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={{ gap: space.sm }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Skeleton width={timelineRow.thumb} height={timelineRow.thumb} />
-            <View style={{ flex: 1, gap: space.sm }}>
-              <Skeleton width="75%" height={bar.headline} />
-              <Skeleton width="45%" height={bar.subhead} />
-            </View>
-          </View>
+          <FeedRowSkeleton key={i} time row={i} />
         ))}
       </View>
     );
   return (
     <View style={{ gap: space.xl }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={{ gap: space.lg }}>
-        <Skeleton width="55%" height={bar.label} />
-        <View style={cardSurface}>
-          <View style={{ aspectRatio: leadCard.aspect, backgroundColor: colors.fill }} />
-          <View style={{ padding: space.lg, gap: space.sm }}>
-            <Skeleton width="70%" height={bar.title} />
-            <Skeleton width="45%" height={bar.subhead} />
-          </View>
-        </View>
+        <Skeleton line="label" width="55%" />
+        <CardSkeleton aspect={leadCard.aspect} />
       </View>
-      <View style={{ gap: space.sm }}>
-        <Skeleton width="40%" height={bar.title} />
+      <View style={{ gap: space.md }}>
+        <Skeleton line="displaySmall" width="46%" row={2} />
         <View style={{ flexDirection: 'row', gap: space.md, overflow: 'hidden' }}>
-          {[0, 1].map((i) => (
+          {[2, 3].map((i) => (
             <View key={i} style={{ ...cardSurface, width: railCard }}>
-              <View style={{ aspectRatio: planCard.poster, backgroundColor: colors.fill }} />
-              <View style={{ padding: space.md, gap: space.sm }}>
-                <Skeleton width="80%" height={bar.headline} />
-                <Skeleton width="55%" height={bar.subhead} />
+              <Skeleton aspect={planCard.poster} corner={0} row={i} />
+              <View style={{ padding: space.md, gap: space.xxs }}>
+                <Skeleton line="headline" width="82%" row={i} />
+                <Skeleton line="subhead" width="58%" row={i} />
               </View>
             </View>
           ))}
         </View>
       </View>
       <View style={{ gap: space.sm }}>
-        {[0, 1, 2].map((i) => (
-          <View key={i} style={{ ...cardSurface, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
-            <Skeleton width={timelineRow.time} height={bar.stub} />
-            <Skeleton width={timelineRow.thumb} height={timelineRow.thumb} />
-            <View style={{ flex: 1, gap: space.sm }}>
-              <Skeleton width="75%" height={bar.headline} />
-              <Skeleton width="45%" height={bar.subhead} />
-            </View>
-          </View>
+        {[4, 5, 6].map((i) => (
+          <FeedRowSkeleton key={i} time row={i} />
         ))}
       </View>
     </View>
   );
 }
 
-/** Same shape as a card, so loading → content doesn't jump. */
-export function EventCardSkeleton() {
+/** A card with its picture on top: the title, when and where, and the + at its side. */
+function CardSkeleton({ aspect, row = 0 }: { aspect: number; row?: number }) {
   return (
     <View style={cardSurface}>
-      <View style={{ aspectRatio: detailArt, backgroundColor: colors.fill }} />
-      <View style={{ padding: space.lg, gap: space.sm }}>
-        <Skeleton width="70%" height={bar.title} />
-        <Skeleton width="45%" height={bar.subhead} />
+      <Skeleton aspect={aspect} corner={0} row={row} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg }}>
+        <View style={{ flex: 1, gap: space.xs }}>
+          <Skeleton line="title" width="84%" row={row + 1} />
+          <Skeleton line="subhead" width="58%" row={row + 1} />
+        </View>
+        <Skeleton width={iconSize.hero} height={iconSize.hero} round row={row + 1} />
       </View>
     </View>
   );
+}
+
+/** Same shape as a card, so loading → content doesn't jump. */
+export function EventCardSkeleton({ row }: { row?: number }) {
+  return <CardSkeleton aspect={detailArt} row={row} />;
 }

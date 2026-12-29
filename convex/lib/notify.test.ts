@@ -27,6 +27,11 @@ const KINDS: NotifyKind[] = [
   'event.cancelled',
   'event.moved',
   'event.newPlace',
+  'tip.first',
+  'tip.morning',
+  'tip.near',
+  'tip.repeat',
+  'tip.sign',
 ];
 
 test('event changes: cancelled carries the reason, moved and new place say where things stand now', () => {

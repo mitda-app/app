@@ -11,6 +11,7 @@ import { blocksOf, FIRST, neverOnline, startOf, versionDate, type LegalDoc } fro
 import { ListRow, Section } from '@/components/form';
 import { useHydrated } from '@/components/motion';
 import { Message } from '@/components/screen-state';
+import { SkeletonRows } from '@/components/skeleton';
 import { appLang, i18n, t } from '@/i18n';
 
 import { LegalPage } from './index';
@@ -61,6 +62,8 @@ function View({ doc, initial }: { doc: LegalDoc; /** What the server put in the 
               <ListRow key={p.title} icon="checked" title={p.title} subtitle={p.text} />
             ))}
           </Section>
+        ) : data === undefined ? (
+          <SkeletonRows title="group" rows={5} />
         ) : null
       }
       after={

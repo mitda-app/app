@@ -37,7 +37,7 @@ First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 ## Flows
 
 1. **Join request ("Join mitda"):** sign in → form (venue, address, contact) → `requests` (kind `join`) → admin approves → organizer + hidden place are created, the requester becomes owner. The admin sets the place's coordinates and publishes it.
-   - **Public join form** (`requests.apply`, the form at the bottom of `/for-places`): the same request without an account, with an `email`. Rate limited per caller and per address, disposable addresses refused, a honeypot field (`website`) answered as if it worked; the requester gets a receipt mail. The queue shows "no account yet" and, when a published place in the city has the same name (`convex/lib/requests.ts` `sameName`), offers **Bestehenden übernehmen**: `approveRequest` with `placeId` then runs the claim path on that place. Approving makes an owner **invite** (`invites`, role `owner`, 14 days, created by the admin) and mails its `/invite/<token>` link; rejecting mails the reason and deletes the request after 180 days (`requests.forget`). Signed in, the form ties the request to the account as before. `/manage/join` stays for the app.
+   - **Public join form** (`requests.start`, `/for-places`, [Lead flow](#lead-flow-for-places)): the same request without an account, with an `email`. Rate limited per caller and per address, disposable addresses refused, a honeypot field (`website`) answered as if it worked; the requester gets a receipt mail. The queue shows "no account yet" and, when a published place in the city has the same name (`convex/lib/requests.ts` `sameName`), offers **Bestehenden übernehmen**: `approveRequest` with `placeId` then runs the claim path on that place. Approving makes an owner **invite** (`invites`, role `owner`, 14 days, created by the admin) and mails its `/invite/<token>` link; rejecting mails the reason and deletes the request with the conversation about it after 180 days (`requests.forget`). Signed in, the form ties the request to the account as before. `/manage/join` stays for the app.
 2. **Claim a listing:** "Das ist mein Place" on a place page → `requests` (kind `claim`) → admin checks by phone or in person → the place and its events get the `organizerId`; the requester becomes owner (or joins the existing organizer if they already own one).
 3. **Team invite:** owner creates a link for a role → shares it (WhatsApp/email) → the invitee signs in and joins. Single use, 7 days. Owners can remove members; the last owner can't be removed. Both team sheets are sheet routes (`/team-invite`, `/team-member`, `src/screens/manage/team-sheets.tsx`), not `SheetHost`: the invite shows the new link as a QR code with "Link teilen", like the crew link, and an open invite's "Link teilen" reopens that code; removing a member closes the sheet and asks with `confirm()`, like every other removal (owner, 2026-12-07; today it still asks inside the sheet).
    - **Partnerbedingungen:** whichever way a venue came in, its first owner accepts them on a gate before the tabs show (`TermsGate`, [LEGAL.md](LEGAL.md#accepting-the-terms)); again when they change, 30 days after the mail about it. Staff are never stopped.
@@ -207,6 +207,39 @@ Above a live event's form, saved with the tap (`manage.setTickets`): "Es gibt no
 >
 > **Venue side since then:** "Nachrichten" (`/manage/[org]/messages`, a conversation with us; also by answering our mail), a requester's conversation on its request card, and trust levels: at level *Vertraut* a new entry is live at once and we look at it afterwards.
 
+## Guided: anyone behind the bar can do it (1.138.0, 2026-12-29)
+
+Owner: many people in a Place's team are not familiar with tech, and many are a bit older. Mock-up: [mein-place-rework-3.html](../design/mockups/mein-place-rework-3.html); the first try in the admin's shape ([mein-place-rework-2.html](../design/mockups/mein-place-rework-2.html)) was "not intuitive enough". This block wins over older text below. Code: `src/screens/manage/guided/`, rules in `model.ts` (tested), words in `src/i18n/manage/guided.ts`.
+
+**The test for every screen here:** does somebody who has never seen it know what to tap? Plain verbs, buttons with words, one question at a time.
+
+- **Tabs:** Heute, Bar, Programm, Place, Hilfe. At the desk (`useWide`) a sidebar (`VenueSide`) in place of the bar. Staff have the bar's page as their "Heute".
+- **Heute** (`home.tsx`): one card, then "Was willst du machen?" (`Tasks`), tonight, the month's groups. The card is the first that applies: setting up, sent back, a brand's offer, an evening to repeat, an empty tonight or tomorrow, a deal tip, "Alles erledigt". An announcement and changed terms stay above it.
+- **An evening to repeat** (`freeEvening` in `convex/lib/nudges.ts`, `RepeatCard`): the latest event of four weeks whose weekday is still empty in the next seven days, never a series date. One tap makes the copy "Duplizieren" would make; "Zurück" puts it in the bin.
+- **"Nicht jetzt"** rests a tip for a week, the second time for good, for the whole team and as a push too (`nudges.later`, `organizers.nudges.rests`).
+- **The crowd** (`Crowd`): one small friend per group of the month. Neutral on purpose (the owner turned down a beer mat: it only fits bars). Its line only says what is true and near (`monthLine`, `convex/lib/nudges.ts`): the best month yet, at most five to go, or more than at the same point of the month before.
+- **Bar** (`bar.tsx`): tonight's sign as large as it gets, three looks, "Echt oder nicht?" (`practice.tsx`, three phones around tonight's own sign, nothing sent or counted), "Hier stimmt was nicht", and who is showing a deal right now. `/redemptions` has the month (`Recap`), the numbers and the file, in the stack it was opened from (`(today,bar)`).
+- **Programm** has two halves, Events and Deals (`?tab=deals`, `deals.tsx`): the deals with their switches left "Heute".
+- **A new event** (`new-event.tsx`) is three questions and a look, **a new deal** (`new-deal.tsx`) one sentence. The long forms open for a copy, a template, a tip, "Deal für heute", editing, and on `?form=1` ("Was anderes", "Mehr einstellen"). Both end on a page (`End`) that says whether it is live or with us.
+- **Hilfe** (`help.tsx`): "Zeig's mir" opens "Heute" with `?show=event|deal|hours` and points at the button; chat (`/messages`, pushed) and mail, no phone; the help centre's `/help/partners`; "Größere Schrift" (`TextScale` in `themed-text.tsx`: reading text only, headlines stay; sheets are routes of their own and keep the normal size).
+- **No streaks, no guilt, no made-up numbers.** A tip is one at a time.
+
+### Nudges
+
+`convex/nudges.ts`, rules in `convex/lib/nudges.ts` (both tested). Daily at 10:00 UTC at most one per Place, **two in seven days at most**, to owners and managers, each in their language. A push and a row in the activity list, never a mail. Off: "Tipps für deinen Place" in Einstellungen → Mitteilungen (push kind `tips`, shown to a Place's owners and managers only), or for everybody the kill switch `placeTips`.
+
+| Kind | When | How often |
+|---|---|---|
+| `tip.first` | the first group ever that counts, the moment it is activated | once |
+| `tip.morning` | three groups or more last night | every six days at most |
+| `tip.near` | five groups or fewer to a new best month; the best month had ten or more | once a month |
+| `tip.repeat` | Monday, an evening of the next seven days could be filled again, not rested | Mondays |
+| `tip.sign` | a sign was made, the Place is two weeks old, nobody ever scanned it | once |
+
+News comes before a question (the order above). In the mock-up and not built: a tip about a new colleague and the game, and an offer to help somebody who is stuck on a question.
+
+Not built yet: an event from a photo of a flyer, round 2's panel and facts as rows under Programm and Place.
+
 ## Rework v4: tabs and fact cells (decided with the owner on 2026-11-30)
 
 Mock-up: [admin-rework-2.html](../design/mockups/admin-rework-2.html), section 5. The rules for cells and saving are ADMIN.md "The fact contract"; they hold for a venue too. This block wins over older text below.
@@ -246,7 +279,7 @@ Both join forms take an optional kind of place (`requests.category`: bar, club, 
 
 ### A request that waits (2026-11-29)
 
-`/manage/join` puts a waiting request first, as a card: where it stands, **Antwort anfordern** from a day after sending and once a day after that (`requests.nudge` sets `nudgedAt`; the admin queue lists asked-about requests first and says so), **Ändern** for a join (`requests.update`; a claim's place is fixed) and **Zurückziehen** (`requests.cancel` deletes the row, after our confirm sheet). With a request waiting the form is not shown: "Weiteren Place eintragen" first asks whether it is a correction or really a second place. The address field offers addresses while typing (`AddressField`, the home picker's geocoder, only inside the timetable's area; outside it is a plain field) and the contact fields start from the account (`requests.prefill`: its name, and its address for a magic-link account). After sending there is no closing page: the toast, then the card.
+`/manage/join` puts a waiting request first, as a card: where it stands, **Antwort anfordern** from a day after sending and once a day after that (`requests.nudge` sets `nudgedAt`; the admin queue lists asked-about requests first and says so), **Ändern** for a join (`requests.update`; a claim's place is fixed) and **Zurückziehen** (`requests.cancel` deletes the row and the conversation about it, after our confirm sheet). With a request waiting the form is not shown: "Weiteren Place eintragen" first asks whether it is a correction or really a second place. The address field offers addresses while typing (`AddressField`, the home picker's geocoder, only inside the timetable's area; outside it is a plain field) and the contact fields start from the account (`requests.prefill`: its name, and its address for a magic-link account). After sending there is no closing page: the toast, then the card.
 
 ### Pictures
 
@@ -278,7 +311,7 @@ Curated content belongs to one organizer with `isHouse: true` ("mitda Redaktion"
 - A rejection takes a reason (`reviewNote` on events, deals, series, places); the venue sees it on the item with "Anpassen und neu einreichen".
 - Admins can open any item in the venue form (act as venue) and fix it before approving in the queue. "Approve all from this venue" exists (`admin.approveAllFrom`).
 - Un-cancelling an event goes through the same review gate as publishing, because a cancelled event can be edited.
-- `organizers.trusted` overrides the 3-approvals rule in both directions.
+- `organizers.trust` overrides the 3-approvals rule in both directions.
 
 ### Awareness signals
 
@@ -297,7 +330,7 @@ It is separate from item review: an untrusted venue's event can wait in both gro
 
 On an iPhone a push is silent unless it carries a sound: only what someone on their way has to notice does (`isUrgent` in `convex/lib/notify.ts`). Android's channels sound by themselves.
 
-`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (`pushTokens`; `lib/send.ts` `pushSend`: a device's own token, `apns:<hex>` or `fcm:<token>`, goes straight to APNs or FCM v1 from `convex/pushNative.ts`, an Expo token from an older build through Expo's push API; payloads keep the relay's shape, `lib/pushWire.ts`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.published`, `place.changeApproved`, `place.changeRejected`, `awareness.approved`, `awareness.rejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
+`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (`pushTokens`; `lib/send.ts` `pushSend`: a device's own token, `apns:<hex>` or `fcm:<token>`, goes straight to APNs or FCM v1 from `convex/pushNative.ts`, an Expo token from an older build through Expo's push API; payloads keep the relay's shape, `lib/pushWire.ts`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.published`, `place.changeApproved`, `place.changeRejected`, `awareness.approved`, `awareness.rejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows; they go after 90 days, read or not (`convex/retention.ts`).
 
 ### Deals in time (2026-12-07)
 
@@ -324,7 +357,7 @@ Decided with the owner on 2026-11-27. No staff code, no scanning: the guest acti
 
 **Terms.** Each tier can carry a condition ("bei Kauf von 4 Cocktails"). The deal has fixed rules (`perTable` 1× pro Tisch, `notCombinable`, `reservation`, `dineIn`) and free fine print (≤ 300 chars). All of it shows on the deal ticket, the claim sheet and the live screen.
 
-**Limits.** Per guest: `perGuest` = N per day / week / month / ever (unset = once a night). Total: `cap` = N per day / week / month (old deals: `maxRedemptionsPerDay`, read as a daily cap). Periods are city-local nights; a week starts Monday. Running claims count against both. The deal box shows spots left and, at the limit, when the guest can claim again. The per-guest limit also holds **per device**: the claim carries the phone's install id (`src/utils/device.ts`), stored only as the salted `deviceKey` (`convex/lib/device.ts`), so a second account on the same phone gets "limit reached" too (index `by_deal_device_day`). A banned device can't claim ("device banned"). With `ATTEST_ENFORCE=1` a native phone must have passed App Attest / Play Integrity ("device not verified"); the web is exempt. The deal box doesn't know the device, so it can still show a deal as open that the claim then refuses.
+**Limits.** Per guest: `perGuest` = N per day / week / month / ever (unset = once a night). Total: `cap` = N per day / week / month. Periods are city-local nights; a week starts Monday. Running claims count against both. The deal box shows spots left and, at the limit, when the guest can claim again. The per-guest limit also holds **per device**: the claim carries the phone's install id (`src/utils/device.ts`), stored only as the salted `deviceKey` (`convex/lib/device.ts`), so a second account on the same phone gets "limit reached" too (index `by_deal_device_day`). A banned device can't claim ("device banned"). With `ATTEST_ENFORCE=1` a native phone must have passed App Attest / Play Integrity ("device not verified"); the web is exempt. The deal box doesn't know the device, so it can still show a deal as open that the claim then refuses.
 
 **Blocker** (owner, 2026-12-19, like NeoTaste). After an activation the guest (account and phone) gets a pause: per place `dealBlock` = `{ days, scope }`, unset = 14 nights and only the deal used (`scope` 'deal'); 'place' pauses all of the place's deals; `days` 0 = off, at most 90 (rows lose their guest after 90 days). Counted in nights from the night of the activation: activated on night N, claimable again from night N+days. Only activations block, never running claims or trials. It runs on top of `perGuest`; the deal box's "Wieder ab" shows the later of the two (`blockedUntil` in `convex/lib/redeem.ts`, indexes `by_user_place_day` / `by_device_place_day`). The deal's terms say it ("Danach 14 Tage Pause"). The Place sets it in Mein Place → Place → Deals → "Pause nach dem Einlösen" (`manage.setDealBlock`, manager and up, live at once).
 
@@ -361,7 +394,7 @@ Owner, 2026-12-27: no staff tap per group; the venue can object instead. A tap o
 
 **Presse & Posts ([LINKS.md](LINKS.md)):** a "Presse & Posts" section at the end of the event form (existing events only) and the place form (venue's and admin's) takes a pasted link; the server reads title, source and picture. A row opens its settings: own title, "Bild zeigen", "In Entdecken zeigen" (admins only), remove. Admins add links about the city and switch any link of the city into the Discover rail under Admin → "Presse & Posts" (`/manage/admin/links`, not in the wide section nav yet). Code: `src/screens/manage/links.tsx`, `src/screens/manage/admin/links.tsx`.
 
-**Big sites ([DATA_MODEL.md](DATA_MODEL.md#big-sites)):** the admin place form has "Größe des Geländes" under the pin (metres; empty = a normal venue; the pin map draws the area as it is typed) and, once there is a pin, "Eingänge": a second map where a tap adds an entrance as a numbered dot, with a row each to name or remove it (`PinField`, `EntrancesSection` in `admin/pin.tsx`). Limits are checked on save (`bad radius`, `bad entrance`).
+**Big sites ([DATA_MODEL.md](DATA_MODEL.md#big-sites)):** the admin place form has "Größe des Geländes" under the pin (metres; empty = a normal venue; the pin map draws the area as it is typed) and, once there is a pin, "Eingänge": a second map where a tap adds an entrance as a numbered dot, with a row each to name or remove it (`PinField`, `EntrancesSection` in `manage/pin.tsx`). Limits are checked on save (`bad radius`, `bad entrance`).
 
 #### Programm (event form)
 
@@ -383,17 +416,16 @@ A section "Programm" (`content/lineup.tsx`) holds the event's acts ([DATA_MODEL.
 
 - The live redemption screen trusts the phone's clock; staff should glance at "Heute", which shows every redemption as it happens.
 - No QR code for the venue link (no QR library).
-- Notification emails reach magic-link accounts only; Apple and Google sign-ins get the push and the activity list.
 - "Approve all" sends one notice per item.
 - Push needs the `expo-notifications` plugin (in `app.json`), a new native build and APNs / FCM credentials in EAS.
 - Setup after deploy: `adminContent.ensureHouse`, then `adminContent.adoptCurated` (both are buttons under Admin → Inhalte).
 
 ## Lead flow (/for-places)
 
-Since 2026-12-09 the site no longer shows the long public form; `requests.apply` stays for whoever still calls it. The flow ([SITE.md](SITE.md#the-lead-flow-for-places--for-placesstart)) uses four functions in `convex/requests.ts`, all new (nothing renamed, no args changed):
+The flow ([SITE.md](SITE.md#the-lead-flow-for-places--for-placesstart)) uses four functions in `convex/requests.ts`:
 
 - **`requests.lookup({ citySlug, text })`** (query): up to 5 published Places of the city by name (address counts too), a typo only when nothing fits as typed. Each row: name, address, first category, picture, `gaps` (what guests miss: `hours`, `picture`, `description`, from `placeGaps`), `taken` (not claimable). Only what the place page shows anyway. **`requests.listing({ placeId })`**: one such row.
-- **`requests.start({ citySlug, email, placeId? | venueName + where, contactName?, phone?, note?, website? })`** (mutation): the lead. With `placeId` a **claim** on that Place without an account (name and address from the listing; refused when it has an owner); else a **join** with the typed name and a town or street (2+ characters). `note` (up to 1500 characters) is what the form asked, as text, and becomes the message. Without them `contactName` is empty and `contact` is the address until `more`. The same boundary as `apply`: address check, disposable addresses refused, the honeypot `website` answered as if it worked, bans, and the **same rate-limit keys** (`apply:<caller>` 5 an hour, 10 signed in; `apply-mail:<address>` 3 a day), so both ways in share one budget. Sends the receipt mail. Returns the request's id.
+- **`requests.start({ citySlug, email, placeId? | venueName + where, contactName?, phone?, note?, website? })`** (mutation): the lead. With `placeId` a **claim** on that Place without an account (name and address from the listing; refused when it has an owner); else a **join** with the typed name and a town or street (2+ characters). `note` (up to 1500 characters) is what the form asked, as text, and becomes the message. Without them `contactName` is empty and `contact` is the address until `more`. The boundary of every form without an account (`publicSender`): address check, disposable addresses refused, the honeypot `website` answered as if it worked, bans, and rate limits (`apply:<caller>` 5 an hour, 10 signed in; `apply-mail:<address>` 3 a day). Sends the receipt mail. Returns the request's id.
 - **`requests.more({ id, email, contactName?, phone?, message? })`** (mutation, now only `/claim`): adds a name, a phone number and a note to that request. Only with the address it was sent with, while it waits, within an hour (`followUpOpen` in `convex/lib/requests.ts`), 10 an hour per caller: the id alone opens nothing. `venueName?` (2 to 80): the name of the group or company, taken only for a request without a Place.
 - **`requests.organizer({ citySlug, email, organizer?, event?, contactName?, phone?, note?, website? })`** (mutation, /for-organizers): the lead of an organizer without a Place, below. Same door (`publicSender`), same budget, same return as `start`.
 

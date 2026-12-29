@@ -17,7 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
 import { Icon } from '@/components/icon';
-import { colors, control, manageLayout, radius, space, touchTarget, type icons } from '@/constants/theme';
+import { colors, control, radius, space, touchTarget, type icons } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { errorCode, errorText } from '@/utils/manage-error';
@@ -162,7 +162,7 @@ function CellsSkeleton() {
     <View accessible accessibilityLabel={t('manage.facts.loading')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {Array.from({ length: 12 }, (_, i) => (
         <View key={i} style={{ flexGrow: 1, flexBasis: '45%' }}>
-          <Skeleton height={touchTarget} />
+          <Skeleton height={touchTarget} row={i >> 1} />
         </View>
       ))}
     </View>
@@ -175,8 +175,8 @@ export function HeadSkeleton() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <Skeleton width={control.lg} height={control.lg} />
       <View style={{ flex: 1, gap: space.sm }}>
-        <Skeleton width="60%" height={manageLayout.skeleton.title} />
-        <Skeleton width="40%" height={manageLayout.skeleton.line} />
+        <Skeleton line="headline" width="60%" />
+        <Skeleton line="subhead" width="40%" />
       </View>
     </View>
   );

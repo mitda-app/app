@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/hello, section 2: Eine Sechs, four stories</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+#bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#bar button{min-height:44px;padding:0 15px;border:0;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 14px var(--font-sans,system-ui);cursor:pointer}
+#bar button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+#bar button:focus-visible{outline:3px solid #004AFD;outline-offset:2px}
+.stage{position:relative;overflow:hidden;margin:0 auto;border-radius:28px;width:1280px;height:800px;background:#FFFCFD;color:#2A0A1E;font-family:"DM Sans"}
+.stage.m{width:390px;height:780px}
+.scroll{position:absolute;inset:0;overflow:hidden auto;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.scroll p{margin:0}
+.big{font:800 52px/1.15 Unbounded;letter-spacing:-.035em}
+.m .big{font-size:30px}
+.before,.after{display:grid;align-content:center;justify-items:center;gap:18px;text-align:center;padding:0 24px}
+.before{height:280px}
+.after{position:relative;z-index:1;height:520px;margin-top:-56px;border-radius:56px 56px 0 0;background:#2A0A1E;color:#FAC7E1}
+.track{position:relative;border-radius:56px 56px 0 0;overflow:clip;background:#FAC7E1}
+.pin{position:sticky;top:0}
+.pin canvas{display:block;width:100%;height:100%}
+.pill{position:absolute;left:50%;bottom:20px;translate:-50% 0;display:flex;align-items:center;gap:16px;padding:4px 4px 4px 20px;border-radius:99px;background:#2A0A1E;color:#FFF0F8;font:700 14px "DM Sans";white-space:nowrap}
+.pill b{background:#004AFD;color:#fff;padding:12px 22px;border-radius:99px}
+.m .pill{padding-left:4px}.m .pill span{display:none}
+</style>
+<div id="bar"></div><div id="view"></div>
+<script src="kit.js"></script>
+<script src="story-0.js"></script>
+<script src="story-1.js"></script>
+<script src="story-2.js"></script>
+<script src="story-3.js"></script>
+<script src="story-4.js"></script>
+<script>
+'use strict';
+// ?only=2 shows one story (for its designer). window.jump(u) puts story time u (0 = first line, 1 = second, …) on screen at once.
+const only = new URLSearchParams(location.search).get('only'), list = SIX.variants.filter((v) => (only === null ? v.id !== 0 : String(v.id) === only));
+const bar = document.getElementById('bar'), view = document.getElementById('view'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+let at = 0, phone = false, now = null;
+function build() {
+  if (now) { now.alive = false; cancelAnimationFrame(now.raf); now.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); }
+  const v = list[at], w = phone ? 390 : 1280, h = phone ? 780 : 800, len = v.length * h, el = document.createElement('div'); el.className = `stage ${phone ? 'm' : ''}`;
+  el.innerHTML = `<div class="scroll" tabindex="0"><div class="before"><p class="big">Rausgehen.<br>Mit deinen Leuten.</p><p>↓ weiter scrollen</p></div><div class="track" style="height:${len + h + 56}px"><div class="pin" style="height:${h}px"><canvas aria-hidden="true"></canvas></div></div><div class="after"><p class="big">Vier Leute, ein Plan,<br>keine Diskussion.</p></div></div><div class="pill"><span>Bald da. Sei dabei.</span><b>Sag mir Bescheid</b></div>`;
+  view.replaceChildren(el);
+  const zoom = phone ? .8 : Math.min(1, view.clientWidth / 1280); el.style.zoom = zoom;
+  const s = { v, w, h, len, el, alive: true, y: 0, sp: 0, scroll: el.querySelector('.scroll'), track: el.querySelector('.track'), canvas: el.querySelector('canvas') }; now = s;
+  const draw = SIX.make(s.canvas, v, phone, w, h, Math.min(2, Math.max(1, devicePixelRatio * zoom)));
+  if (!draw) { s.canvas.replaceWith('WebGL fehlt.'); return; }
+  // story time: scroll in window heights, then the variant's own clock
+  const goal = () => Math.min(v.length, Math.max(0, (s.scroll.scrollTop - s.track.offsetTop) / h));
+  s.paint = () => { const y = calm.matches ? v.beats.reduce((a, b) => (Math.abs(b - s.y) < Math.abs(a - s.y) ? b : a)) : s.y; draw(v.draw(y, phone, w / h)); };
+  const tick = (t) => { if (!s.alive) return; const dt = Math.min(.05, (t - s.last) / 1000), to = goal(); s.last = t; const k = 13, a = (s.sp + k * (s.y - to)) * dt, e = Math.exp(-k * dt), d = s.y - to; s.y = to + (d + a) * e; s.sp = (s.sp - k * a) * e;
+    const done = calm.matches || (Math.abs(s.y - to) < .0004 && Math.abs(s.sp) < .003); if (done) { s.y = to; s.sp = 0; } s.paint(); s.raf = done ? 0 : requestAnimationFrame(tick); };
+  s.scroll.addEventListener('scroll', () => { if (!s.raf) { s.last = performance.now(); s.raf = requestAnimationFrame(tick); } }, { passive: true });
+  window.jump = (y) => { s.scroll.scrollTop = s.track.offsetTop + y * h; s.y = goal(); s.sp = 0; s.paint(); };
+  s.y = goal(); s.paint();
+}
+function toolbar() {
+  const b = (t, on, f) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.setAttribute('aria-pressed', on); e.onclick = f; return e; };
+  bar.replaceChildren(...list.map((v, i) => b(`${v.id} ${v.name}`, i === at, () => show(i, phone))), b('Desktop', !phone, () => show(at, false)), b('Handy', phone, () => show(at, true)));
+}
+function show(i, p) { at = i; phone = p; toolbar(); build(); }
+window.show = show; toolbar();
+Promise.race([document.fonts.load('800 80px Unbounded', 'Aß„“’'), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { build(); window.ready = true; });
+let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; build(); } });
+</script>

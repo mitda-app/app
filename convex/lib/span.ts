@@ -35,6 +35,8 @@ export const stillOn = (e: Run, from: number, tz: string) => running(e, from) &&
 export const isLongRun = (e: Run): e is Run & { endsAt: number } => e.endsAt !== undefined && e.endsAt - e.startsAt > MAX_RUN_MS;
 /** What `events.longUntil` stores: a long run's end, nothing on any other event (convex/lib/longRun.ts keeps it). */
 export const longUntilOf = (e: Run) => (isLongRun(e) ? e.endsAt : undefined);
+/** What `events.runUntil` stores: the end of a run of more than a day that is no long run (a festival), null on any other event. */
+export const runUntilOf = (e: Run) => (e.endsAt !== undefined && e.endsAt - e.startsAt > DAY && !isLongRun(e) ? e.endsAt : null);
 
 /** A long run in its last LAST_DAYS (`longUntil` of a feed row): the only time it may fill a rail. */
 export const endingSoon = (longUntil: number | null | undefined, now: number) => longUntil != null && longUntil > now && longUntil - now <= LAST_DAYS;

@@ -353,7 +353,7 @@ function Access({ onStart, onSent }: { onStart: Start; onSent: (sent: ClaimSent)
       />
       <MailTypo typo={typo} color={onPoster.label as string} />
       <Trap value={trap} onChange={setTrap} />
-      <StatusLine text={error ?? (shown && bad ? k('errors.email') : undefined)} error />
+      <StatusLine text={error ?? (shown && bad ? t('auth.errorEmail') : undefined)} error />
     </>
   );
 }

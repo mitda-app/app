@@ -14,6 +14,7 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, space, tabBarInset } from '@/constants/theme';
 import { titleVariant } from '@/utils/title-fit';
 import { t } from '@/i18n';
+import { adminError } from '@/utils/manage-error';
 
 const os = process.env.EXPO_OS;
 
@@ -134,10 +135,11 @@ export function Page({
 }
 
 /**
- * What a route's `ErrorBoundary` renders when its query throws (offline, bad id): one message, one retry.
- * @use What a route file's `ErrorBoundary` renders when its query throws (offline, a bad id): one message and a retry.
+ * What a route's `ErrorBoundary` renders when its query throws (the backend failed, a bad id): one message, one retry.
+ * Never "no connection": a query without one waits (`useOffline`), it only throws once the server has answered.
+ * @use What a route file's `ErrorBoundary` renders when its query throws (the backend failed, a bad id): one message and a retry, for admins the error in full.
  * @not An error of an action on a loaded screen (`StatusLine` above the action). Offline while loading (`OfflineMessage`). Empty or not found (`ScreenMessage`).
  */
-export function RouteError({ retry, body }: Pick<ErrorBoundaryProps, 'retry'> & { body: string }) {
-  return <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('common.retry'), onPress: retry, variant: 'tonal' }} />;
+export function RouteError({ error, retry, body }: ErrorBoundaryProps & { body: string }) {
+  return <ScreenMessage icon="warning" title={t('common.serverTitle')} body={body} detail={adminError(error)} action={{ label: t('common.retry'), onPress: retry, variant: 'tonal' }} />;
 }

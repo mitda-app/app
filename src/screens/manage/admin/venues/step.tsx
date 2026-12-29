@@ -6,11 +6,11 @@ import { useRouter, type Href } from 'expo-router';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import type { Gap } from '@convex/lib/placeGaps';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { gapLabel } from '../../gaps';
-import { useRowAction } from '../actions';
 import { nextStep, type StepInput } from './status';
 
 type Place = { _id: Id<'places'>; name: string; address: string; status: string; gaps: Gap[] };

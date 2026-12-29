@@ -1,47 +1,33 @@
 // "Wie war's?" (docs/tech/VISITS.md): the question at the top of the Pläne tab, the morning after a night out.
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, {
-  LayoutAnimationConfig,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { LayoutAnimationConfig, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { api } from "@convex/_generated/api";
-import { HOUR } from "@convex/lib/time";
-import { byEvidence, type Rating } from "@convex/lib/visits";
-import { Button } from "@/components/button";
-import { cardSurface, SectionHeader } from "@/components/card";
-import { RoundChoice } from "@/components/icon-button";
-import {
-  fadeIn,
-  fadeOut,
-  Fold,
-  leaveUp,
-  Resize,
-  slide,
-  Swap,
-} from "@/components/motion";
-import { pageContent } from "@/components/page";
-import { ThemedText } from "@/components/themed-text";
-import { useErrorToast } from "@/components/toast";
-import { cardStack, colors, space, spring } from "@/constants/theme";
-import { useKept } from "@/hooks/use-kept";
-import { useGate } from "@/hooks/use-nudge";
-import { useRun } from "@/hooks/use-run";
-import { t } from "@/i18n";
-import { queryClock } from "@/utils/clock";
-import { formatDay } from "@/utils/format";
-import { guestToken, rememberedPlans, store } from "@/utils/guest";
-import { askReview, noteReview } from "@/utils/store-review";
+import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
+import { byEvidence, type Rating } from '@convex/lib/visits';
+import { Button } from '@/components/button';
+import { cardSurface, SectionHeader } from '@/components/card';
+import { RoundChoice } from '@/components/icon-button';
+import { fadeIn, fadeOut, Fold, leaveUp, Resize, slide, Swap } from '@/components/motion';
+import { pageContent } from '@/components/page';
+import { ThemedText } from '@/components/themed-text';
+import { useErrorToast } from '@/components/toast';
+import { cardStack, colors, space, spring } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
+import { useGate } from '@/hooks/use-nudge';
+import { useRun } from '@/hooks/use-run';
+import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
+import { formatDay } from '@/utils/format';
+import { guestToken, rememberedPlans, store } from '@/utils/guest';
+import { askReview, noteReview } from '@/utils/store-review';
 
-import { MatesAgain } from "./mates";
-import { Night } from "./night";
+import { MatesAgain } from './mates';
+import { Night } from './night';
 
 const thisHour = () => queryClock(Date.now(), HOUR);
 // Not `({ [key]: _, ...rest })` in place: the compiler skips a component with a computed key in a destructure.
@@ -51,14 +37,9 @@ const without = (map: Record<string, boolean>, key: string) => {
   return next;
 };
 // On the `Resize` around the top card: its edge glides to the next height and cuts the content there.
-const clip = {
-  borderRadius: cardSurface.borderRadius,
-  borderCurve: cardSurface.borderCurve,
-  overflow: "hidden",
-} as const;
+const clip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurface.borderCurve, overflow: 'hidden' } as const;
 
-const lean = (depth: number) =>
-  depth ? parseFloat(cardStack.tilt[depth - 1]) : 0;
+const lean = (depth: number) => (depth ? parseFloat(cardStack.tilt[depth - 1]) : 0);
 
 /**
  * One card of the stack as a bare surface, nothing to read or press: straight under the top card's content at depth 0,
@@ -73,9 +54,7 @@ function Surface({ depth }: { depth: number }) {
     turn.set(withSpring(lean(depth), spring.default));
     top.set(withSpring(depth ? 0 : 1, spring.effects));
   }, [depth, turn, top]);
-  const tilt = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${turn.get()}deg` }],
-  }));
+  const tilt = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
   const lit = useAnimatedStyle(() => ({ opacity: top.get() }));
   return (
     <Animated.View
@@ -85,8 +64,7 @@ function Surface({ depth }: { depth: number }) {
       layout={slide}
       pointerEvents="none"
       aria-hidden
-      style={StyleSheet.absoluteFill}
-    >
+      style={StyleSheet.absoluteFill}>
       <Animated.View
         style={[
           cardSurface,
@@ -94,15 +72,8 @@ function Surface({ depth }: { depth: number }) {
           // The tonal fill: a step darker than the top card and the page, so the stack reads on both.
           { backgroundColor: colors.fill },
           tilt,
-        ]}
-      >
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: colors.surface },
-            lit,
-          ]}
-        />
+        ]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }, lit]} />
       </Animated.View>
     </Animated.View>
   );
@@ -110,21 +81,20 @@ function Surface({ depth }: { depth: number }) {
 
 /** One thing to ask about, as `visits.pending` hands it out. */
 export type Visit = FunctionReturnType<typeof api.visits.pending>[number];
-type Answer = Rating | "notHeld";
+type Answer = Rating | 'notHeld';
 // The three answers with a circle, best first. "War nicht da" is a quiet line under them.
 const REACTIONS = [
-  ["super", "thanks"],
-  ["okay", "thumbUp"],
-  ["no", "thumbDown"],
+  ['super', 'thanks'],
+  ['okay', 'thumbUp'],
+  ['no', 'thumbDown'],
 ] as const;
 
 // A guest's tap waits on the device for the sign-in (the web reloads on the way) and is sent right after it. Good for an hour.
-const KEY = "mitda.visit";
-const keep = (visit: Visit, rating: Answer) =>
-  store.set(KEY, JSON.stringify({ visit, rating, until: Date.now() + HOUR }));
+const KEY = 'mitda.visit';
+const keep = (visit: Visit, rating: Answer) => store.set(KEY, JSON.stringify({ visit, rating, until: Date.now() + HOUR }));
 function take(): { visit: Visit; rating: Answer } | undefined {
   const kept = store.json<{ visit: Visit; rating: Answer; until: number } | null>(KEY, null);
-  if (kept) store.set(KEY, "");
+  if (kept) store.set(KEY, '');
   return kept && kept.until > Date.now() ? kept : undefined;
 }
 
@@ -142,11 +112,7 @@ function take(): { visit: Visit; rating: Answer } | undefined {
  * After a round night (`mates`), any answer but "War nicht da" and "Fand nicht statt" first swaps in "Gerne wieder?"
  * (`MatesAgain`): people before plans, and the offer follows once it is done.
  */
-export function VisitCards({
-  afterSuper,
-}: {
-  afterSuper?: (visit: Visit, done: () => void) => ReactNode;
-}) {
+export function VisitCards({ afterSuper }: { afterSuper?: (visit: Visit, done: () => void) => ReactNode }) {
   const { isAuthenticated } = useConvexAuth();
   const gate = useGate();
   const { run, error } = useRun();
@@ -166,19 +132,10 @@ export function VisitCards({
   const args = { tokens, guestToken: device, now };
   const pending = useKept(useQuery(api.visits.pending, args), device);
   // The card leaves with the tap; the server's answer only confirms it.
-  const answer = useMutation(api.visits.answer).withOptimisticUpdate(
-    (local, { visitId, token }) => {
-      const shown = local.getQuery(api.visits.pending, args);
-      if (shown)
-        local.setQuery(
-          api.visits.pending,
-          args,
-          shown.filter((x) =>
-            visitId ? x.visitId !== visitId : x.token !== token,
-          ),
-        );
-    },
-  );
+  const answer = useMutation(api.visits.answer).withOptimisticUpdate((local, { visitId, token }) => {
+    const shown = local.getQuery(api.visits.pending, args);
+    if (shown) local.setQuery(api.visits.pending, args, shown.filter((x) => (visitId ? x.visitId !== visitId : x.token !== token)));
+  });
   // Answered "War super" with an offer to follow: these stay, in their place, until the offer is done.
   const [offers, setOffers] = useState<Visit[]>([]);
   // An offer or "Gerne wieder?" just closed: a calm moment for the store review (docs/tech/REVIEWS.md).
@@ -198,33 +155,24 @@ export function VisitCards({
   const send = async (visit: Visit, rating: Answer) => {
     if (!isAuthenticated) {
       keep(visit, rating);
-      gate("visit");
+      gate('visit');
       return;
     }
-    const offer = rating === "super" && !!afterSuper;
-    const ask =
-      visit.mates.length > 0 && rating !== "absent" && rating !== "notHeld";
+    const offer = rating === 'super' && !!afterSuper;
+    const ask = visit.mates.length > 0 && rating !== 'absent' && rating !== 'notHeld';
     if (offer || ask) setOffers((list) => [...list, visit]);
     if (ask) setFriends((map) => ({ ...map, [visit.key]: offer }));
     const sent = await run(
-      () =>
-        answer({
-          visitId: visit.visitId ?? undefined,
-          token: visit.token ?? undefined,
-          guestToken: device,
-          rating,
-        }),
-      offer
-        ? undefined
-        : t(rating === "notHeld" ? "visits.notHeldThanks" : "visits.thanks"),
+      () => answer({ visitId: visit.visitId ?? undefined, token: visit.token ?? undefined, guestToken: device, rating }),
+      offer ? undefined : t(rating === 'notHeld' ? 'visits.notHeldThanks' : 'visits.thanks'),
     );
     if (!sent && (offer || ask)) {
       setFriends((map) => without(map, visit.key));
       done(visit.key);
     }
     if (!sent) return;
-    if (rating === "super") noteReview("super");
-    if (rating === "no" || rating === "notHeld") noteReview(rating);
+    if (rating === 'super') noteReview('super');
+    if (rating === 'no' || rating === 'notHeld') noteReview(rating);
     // Nothing follows the card: it has left, ask now. Otherwise `done` asks once the follow-up closes.
     if (!offer && !ask) askReview();
   };
@@ -238,154 +186,80 @@ export function VisitCards({
   }, [isAuthenticated]); // once per sign-in
   useErrorToast(error);
 
-  const cards = [
-    ...offers,
-    ...(pending ?? []).filter((x) => !offers.some((o) => o.key === x.key)),
-  ].sort(byEvidence);
+  const cards = [...offers, ...(pending ?? []).filter((x) => !offers.some((o) => o.key === x.key))].sort(byEvidence);
   const allYesterday = cards.every((c) => c.yesterday);
 
   return (
     <Fold gap={pageContent.gap} style={{ gap: pageContent.gap }}>
       {cards.length === 0 ? null : (
         <>
-      {/* The tab's block title (`Block`'s), closer to its cards than the page's gap. */}
-      <View style={{ marginBottom: -space.md }}>
-        <SectionHeader level="editorial" title={t(allYesterday ? "visits.title" : "visits.titleOlder")} />
-      </View>
-      <View>
-        {/* Nothing on the first frame: the stack is simply there. */}
-        <LayoutAnimationConfig skipEntering>
-        {/* Every card of the stack as a bare surface, from the back; the top one's content lies on its own. */}
-        {cards
-          .slice(0, 1 + cardStack.tilt.length)
-          .map((visit, depth) => <Surface key={visit.key} depth={depth} />)
-          .reverse()}
-        <Resize style={clip}>
-      {cards.slice(0, 1).map((visit) => {
-        const offered = offers.some((o) => o.key === visit.key);
-        const asking = visit.key in friends;
-        const confirm = !visit.sure && !went.includes(visit.key);
-        // The header already says "gestern" when every card is from last night.
-        const when = allYesterday
-          ? null
-          : visit.yesterday
-            ? t("visits.yesterday")
-            : formatDay(Date.parse(`${visit.day}T12:00:00Z`));
-        const meta = [
-          when,
-          visit.kind === "place" ? t("kind.place") : visit.placeName,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        return (
-          // The answered card fades up and away, the next one's content fades in on its surface.
-          <Animated.View
-            key={visit.key}
-            entering={fadeIn}
-            exiting={reduce ? fadeOut : leaveUp}
-            style={cardSurface}
-          >
-              <Night picture={{ image: visit.noImage ? null : visit.image, credit: visit.credit, crop: visit.crop, kind: visit.kind, seed: visit.eventId ?? visit.placeId ?? visit.key, categories: visit.categories }} eyebrow={meta} title={visit.title} />
-              <View style={{ padding: space.lg }}>
-              <Swap
-                id={
-                  asking
-                    ? "friends"
-                    : offered
-                      ? "offer"
-                      : confirm
-                        ? "confirm"
-                        : "ask"
-                }
-              >
-                {asking ? (
-                  <MatesAgain
-                    visit={visit}
-                    done={() => friendsDone(visit.key)}
-                  />
-                ) : offered ? (
-                  afterSuper!(visit, () => done(visit.key))
-                ) : confirm ? (
-                  <View style={{ gap: space.sm }}>
-                    <ThemedText variant="headline" style={{ textAlign: "center" }}>
-                      {t("visits.confirm")}
-                    </ThemedText>
-                    <View style={{ flexDirection: "row", gap: space.sm }}>
-                      <RoundChoice
-                        icon="check"
-                        label={t("visits.yes")}
-                        accessibilityLabel={`${t("visits.confirm")} ${t("visits.yes")}, ${visit.title}`}
-                        onPress={() => setWent((list) => [...list, visit.key])}
-                      />
-                      <RoundChoice
-                        icon="close"
-                        label={t("visits.no")}
-                        accessibilityLabel={`${t("visits.confirm")} ${t("visits.no")}, ${visit.title}`}
-                        onPress={() => send(visit, "absent")}
-                      />
-                    </View>
-                    <Button
-                      variant="plain"
-                      tone="secondaryLabel"
-                      label={t("visits.notHeld")}
-                      accessibilityLabel={`${t("visits.notHeld")}, ${visit.title}`}
-                      onPress={() => send(visit, "notHeld")}
-                      style={{ alignSelf: "center" }}
-                    />
-                  </View>
-                ) : (
-                  <View style={{ gap: space.sm }}>
-                    <View style={{ flexDirection: "row", gap: space.sm }}>
-                      {REACTIONS.map(([rating, icon]) => (
-                        <RoundChoice
-                          key={rating}
-                          icon={icon}
-                          brand={rating === "super"}
-                          label={t(`visits.short.${rating}`)}
-                          accessibilityLabel={`${t(`visits.answer.${rating}`)}, ${visit.title}`}
-                          onPress={() => send(visit, rating)}
-                        />
-                      ))}
-                    </View>
-                    {/* The two ways out, quiet and side by side (they wrap at large text). After "Ja" they would contradict. */}
-                    {visit.sure ? (
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          flexWrap: "wrap",
-                          justifyContent: "center",
-                          columnGap: space.sm,
-                        }}
-                      >
-                        {(["absent", "notHeld"] as const).map((rating) => {
-                          const label = t(
-                            rating === "absent"
-                              ? "visits.answer.absent"
-                              : "visits.notHeld",
-                          );
-                          return (
-                            <Button
-                              key={rating}
-                              variant="plain"
-                              tone="secondaryLabel"
-                              label={label}
-                              accessibilityLabel={`${label}, ${visit.title}`}
-                              onPress={() => send(visit, rating)}
-                            />
-                          );
-                        })}
+          {/* The tab's block title (`Block`'s), closer to its cards than the page's gap. */}
+          <View style={{ marginBottom: -space.md }}>
+            <SectionHeader level="editorial" title={t(allYesterday ? 'visits.title' : 'visits.titleOlder')} />
+          </View>
+          <View>
+            {/* Nothing on the first frame: the stack is simply there. */}
+            <LayoutAnimationConfig skipEntering>
+              {/* Every card of the stack as a bare surface, from the back; the top one's content lies on its own. */}
+              {cards
+                .slice(0, 1 + cardStack.tilt.length)
+                .map((visit, depth) => <Surface key={visit.key} depth={depth} />)
+                .reverse()}
+              <Resize style={clip}>
+                {cards.slice(0, 1).map((visit) => {
+                  const offered = offers.some((o) => o.key === visit.key);
+                  const asking = visit.key in friends;
+                  const confirm = !visit.sure && !went.includes(visit.key);
+                  // The header already says "gestern" when every card is from last night.
+                  const when = allYesterday ? null : visit.yesterday ? t('visits.yesterday') : formatDay(Date.parse(`${visit.day}T12:00:00Z`));
+                  const meta = [when, visit.kind === 'place' ? t('kind.place') : visit.placeName].filter(Boolean).join(' · ');
+                  return (
+                    // The answered card fades up and away, the next one's content fades in on its surface.
+                    <Animated.View key={visit.key} entering={fadeIn} exiting={reduce ? fadeOut : leaveUp} style={cardSurface}>
+                      <Night picture={{ image: visit.noImage ? null : visit.image, credit: visit.credit, crop: visit.crop, kind: visit.kind, seed: visit.eventId ?? visit.placeId ?? visit.key, categories: visit.categories }} eyebrow={meta} title={visit.title} />
+                      <View style={{ padding: space.lg }}>
+                        <Swap id={asking ? 'friends' : offered ? 'offer' : confirm ? 'confirm' : 'ask'}>
+                          {asking ? (
+                            <MatesAgain visit={visit} done={() => friendsDone(visit.key)} />
+                          ) : offered ? (
+                            afterSuper!(visit, () => done(visit.key))
+                          ) : confirm ? (
+                            <View style={{ gap: space.sm }}>
+                              <ThemedText variant="headline" style={{ textAlign: 'center' }}>
+                                {t('visits.confirm')}
+                              </ThemedText>
+                              <View style={{ flexDirection: 'row', gap: space.sm }}>
+                                <RoundChoice icon="check" label={t('visits.yes')} accessibilityLabel={`${t('visits.confirm')} ${t('visits.yes')}, ${visit.title}`} onPress={() => setWent((list) => [...list, visit.key])} />
+                                <RoundChoice icon="close" label={t('visits.no')} accessibilityLabel={`${t('visits.confirm')} ${t('visits.no')}, ${visit.title}`} onPress={() => send(visit, 'absent')} />
+                              </View>
+                              <Button variant="plain" tone="secondaryLabel" label={t('visits.notHeld')} accessibilityLabel={`${t('visits.notHeld')}, ${visit.title}`} onPress={() => send(visit, 'notHeld')} style={{ alignSelf: 'center' }} />
+                            </View>
+                          ) : (
+                            <View style={{ gap: space.sm }}>
+                              <View style={{ flexDirection: 'row', gap: space.sm }}>
+                                {REACTIONS.map(([rating, icon]) => (
+                                  <RoundChoice key={rating} icon={icon} brand={rating === 'super'} label={t(`visits.short.${rating}`)} accessibilityLabel={`${t(`visits.answer.${rating}`)}, ${visit.title}`} onPress={() => send(visit, rating)} />
+                                ))}
+                              </View>
+                              {/* The two ways out, quiet and side by side (they wrap at large text). After "Ja" they would contradict. */}
+                              {visit.sure ? (
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.sm }}>
+                                  {(['absent', 'notHeld'] as const).map((rating) => {
+                                    const label = t(rating === 'absent' ? 'visits.answer.absent' : 'visits.notHeld');
+                                    return <Button key={rating} variant="plain" tone="secondaryLabel" label={label} accessibilityLabel={`${label}, ${visit.title}`} onPress={() => send(visit, rating)} />;
+                                  })}
+                                </View>
+                              ) : null}
+                            </View>
+                          )}
+                        </Swap>
                       </View>
-                    ) : null}
-                  </View>
-                )}
-              </Swap>
-              </View>
-          </Animated.View>
-        );
-      })}
-        </Resize>
-        </LayoutAnimationConfig>
-      </View>
+                    </Animated.View>
+                  );
+                })}
+              </Resize>
+            </LayoutAnimationConfig>
+          </View>
         </>
       )}
     </Fold>

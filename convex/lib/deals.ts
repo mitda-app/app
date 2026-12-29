@@ -1,7 +1,6 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
-import { dealAgeMin } from './age.ts';
-import { dealBlock, dealCap, guestLimit } from './redeem.ts';
+import { dealBlock, guestLimit } from './redeem.ts';
 import { feedWindow, localDate, MIN, NIGHT_CUT_H, nightOf, wallClock } from './time.ts';
 
 /** When a deal runs. Dates may arrive as null (the client's copy of `publicDeal`). */
@@ -146,17 +145,14 @@ export function publicDeal(deal: Doc<'deals'>, place?: Pick<Doc<'places'>, 'book
     validFromDate: deal.validFromDate ?? null,
     validToDate: deal.validToDate ?? null,
     reserve: deal.rules?.includes('reservation') && (place?.bookingUrl || place?.phone) ? { url: place.bookingUrl ?? null, phone: place.phone ?? null } : null,
-    ageMin: dealAgeMin(deal) ?? null,
+    ageMin: deal.ageMin ?? null,
     rules: deal.rules ?? [],
     finePrint: deal.finePrint ?? null,
     perGuest: guestLimit(deal),
     block: block && block.days > 0 ? block : null, // the blocker, for the terms ("danach 14 Tage gesperrt")
     // The box says "3 heute frei" in the cap's period. A campaign's rounds ('ever') go out as `rounds`: builds before
     // 1.86 have no words for that period and say "heute frei" for the count they get from `forDeal`.
-    ...(() => {
-      const cap = dealCap(deal);
-      return cap?.period === 'ever' ? { cap: null, rounds: cap.count } : { cap: cap ?? null, rounds: null };
-    })(),
+    ...(deal.cap?.period === 'ever' ? { cap: null, rounds: deal.cap.count } : { cap: deal.cap ?? null, rounds: null }),
     brand: deal.brand ?? null, // a brand pays for this round: its look, for the deal's poster (docs/tech/CAMPAIGNS.md)
     alcoholFree: deal.titleAlcoholFree && freeTiers.length ? { title: deal.titleAlcoholFree, tiers: freeTiers } : null,
     tiers: sorted.map((t) => ({

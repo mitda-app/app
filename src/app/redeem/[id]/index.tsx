@@ -12,6 +12,6 @@ export default function RedeemRoute() {
   return <RedeemLive id={id} />;
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <RouteError retry={retry} body={t('redeem.live.error')} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <RouteError error={error} retry={retry} body={t('redeem.live.error')} />;
 }

@@ -31,13 +31,14 @@ import { errorText } from '@/utils/manage-error';
 
 import { factHref } from '../facts/model';
 import { Block, NotFound } from '../page';
+import { MoreRow, useShown } from '../rows';
 import { Fact, Facts } from '../tile';
 import { useAnswerColors } from './ai/kit';
 import { category } from './inbox/kit';
 import { typing } from './inbox/logic';
 import { Verdict } from './inbox/verdict';
 import { Meter } from './outreach-kit';
-import { Dock, dots, ListSkeleton, MoreRow, PaneHead, useShown, useDesk, type PaneProps } from './panes';
+import { Dock, dots, ListSkeleton, PaneHead, useDesk, type PaneProps } from './panes';
 
 const g = (key: string, options?: Record<string, unknown>) => t(`manage.more.guides.${key}`, options);
 type Ideas = FunctionReturnType<typeof api.guideIdeas.list>;

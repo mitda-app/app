@@ -23,7 +23,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { space, type } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useLegs } from '@/hooks/use-legs';
 import { useRun } from '@/hooks/use-run';
@@ -171,9 +171,9 @@ export function EveningPage({ token }: { token: string }) {
       <Swap id={ready ? 'evening' : 'loading'} style={{ gap: space.lg }}>
         {!ready ? (
           <>
-            <Skeleton width="30%" height={type.label.lineHeight} />
-            <EventCardSkeleton />
-            <EventCardSkeleton />
+            <Skeleton line="label" width="32%" />
+            <EventCardSkeleton row={1} />
+            <EventCardSkeleton row={3} />
           </>
         ) : (
           <>

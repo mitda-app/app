@@ -12,6 +12,7 @@ import { ThumbIcon } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { storeUrls } from '@/utils/app-links';
 import { queryClock } from '@/utils/clock';
@@ -20,7 +21,6 @@ import { formatAgo, formatStamp } from '@/utils/format';
 
 import { NotFound } from '../page';
 import { Fact, Facts, NoteBox } from '../tile';
-import { useRowAction } from './actions';
 import { ItemList } from './list';
 import { AdminScreen, Dock, dots, ListOrDetail, ListSkeleton, PaneHead, useSelection, type PaneProps } from './panes';
 import { kindName } from './thing';

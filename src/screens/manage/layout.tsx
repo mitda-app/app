@@ -10,7 +10,7 @@ import { Message } from '@/components/screen-state';
 import { SignIn } from '@/components/sign-in';
 import { space, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
-import { errorCode, errorText } from '@/utils/manage-error';
+import { adminError, errorCode, errorText } from '@/utils/manage-error';
 
 import { JoinSteps } from './join-steps';
 import { Page, PageSkeleton } from './page';
@@ -75,10 +75,17 @@ export function ManageLayout() {
   );
 }
 
+/** The area before its texts are there (src/i18n/manage-texts.tsx): what it also shows while the sign-in is checked. */
+export const ManageWaiting = () => (
+  <Page title={t('manage.shell.title')}>
+    <PageSkeleton />
+  </Page>
+);
+
 let retriedAt = 0; // when the error page last tried again by itself
 
 /**
- * Any dashboard screen whose query throws (forbidden, bad id, offline) lands here. A fault of the moment (a busy
+ * Any dashboard screen whose query throws (forbidden, bad id, a failed backend) lands here. A fault of the moment (a busy
  * backend cut a query off) tries again by itself, once in 30 s; an answer of ours (a `ConvexError`) stays.
  */
 export function ManageError({ error, retry }: ErrorBoundaryProps) {
@@ -94,7 +101,7 @@ export function ManageError({ error, retry }: ErrorBoundaryProps) {
     <>
       <Stack.Screen options={{ headerShown: true }} />
       <Page title={t('manage.shell.title')}>
-        <Message icon="offline" title={t('manage.shell.errorTitle')} body={errorText(error)} action={{ label: t('common.retry'), onPress: retry }} />
+        <Message icon="warning" title={t('manage.shell.errorTitle')} body={errorText(error, t('manage.error.generic'))} detail={adminError(error)} action={{ label: t('common.retry'), onPress: retry }} />
       </Page>
     </>
   );

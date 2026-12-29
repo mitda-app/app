@@ -42,6 +42,7 @@ export async function bundle(contents, stubs = {}) {
 
 // As Convex orders them: a field that is not there comes before every value.
 const less = (a, b) => (a === undefined ? b !== undefined : b !== undefined && a < b);
+const at = (row, field) => field.split('.').reduce((x, k) => x?.[k], row); // an index may be on a field of an object
 const TESTS = { eq: (a, b) => a === b, lt: less, lte: (a, b) => a === b || less(a, b), gt: (a, b) => less(b, a), gte: (a, b) => a === b || less(b, a) };
 
 /**
@@ -58,12 +59,17 @@ export function world() {
   const copy = (r) => (r ? { ...r } : null);
   const query = (t) => {
     let rows = [...of(t)];
-    const q = Object.fromEntries(Object.entries(TESTS).map(([name, ok]) => [name, (field, value) => ((rows = rows.filter((r) => ok(r[field], value))), q)]));
+    const q = Object.fromEntries(Object.entries(TESTS).map(([name, ok]) => [name, (field, value) => ((rows = rows.filter((r) => ok(at(r, field), value))), q)]));
     const self = {
       withIndex: (_, f) => (f?.(q), self),
+      filter: (f) => ((rows = rows.filter((r) => f({ field: (name) => r[name], eq: (a, b) => a === b, neq: (a, b) => a !== b }))), self),
       order: (o) => (o === 'desc' && rows.reverse(), self),
       take: async (k) => rows.slice(0, k).map(copy),
       collect: async () => rows.map(copy),
+      paginate: async ({ cursor, numItems }) => {
+        const to = Number(cursor ?? 0) + numItems;
+        return { page: rows.slice(to - numItems, to).map(copy), isDone: to >= rows.length, continueCursor: String(to) };
+      },
       first: async () => copy(rows[0]),
       unique: async () => (assert.ok(rows.length < 2, `${t}: more than one`), copy(rows[0])),
     };

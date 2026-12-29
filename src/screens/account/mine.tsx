@@ -68,7 +68,7 @@ const openNotificationSettings = () =>
     ? Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [{ key: 'android.provider.extra.APP_PACKAGE', value: Application.applicationId ?? '' }]).catch(() => Linking.openSettings())
     : Linking.openSettings();
 
-const PUSH_ICON = { drop: 'drop', plans: 'plans', places: 'place', morning: 'morning', news: 'bell' } as const;
+const PUSH_ICON = { drop: 'drop', plans: 'plans', places: 'place', morning: 'morning', news: 'bell', tips: 'store' } as const;
 
 /**
  * Konto → "Für dich" (/for-you): everything that decides what the person is shown. Their interests and what they
@@ -111,7 +111,7 @@ export function ForYouScreen() {
 }
 
 /**
- * Konto → "Mitteilungen" (/notifications): the five kinds of push, then the mails that can be switched off. When the
+ * Konto → "Mitteilungen" (/notifications): the kinds of push, then the mails that can be switched off. When the
  * phone doesn't allow notifications, the reason and the way out lead as one box with one button, and the switches keep
  * their state but can't be moved. The web has no push: there the page is "Mails" with their switches alone.
  */
@@ -120,6 +120,8 @@ export function NotificationsScreen() {
   const gate = useGate();
   const toast = useToast();
   const push = usePushSettings(me);
+  // Tips go to a Place's owners and managers: nobody else has their switch.
+  const runs = useQuery(api.manage.myOrganizers, me ? {} : 'skip')?.organizers.some((o) => o.role !== 'staff');
   // The browser has no pushes, only the mails.
   if (!native && me === null) return <Redirect href={'/account' as Href} />;
   return (
@@ -141,7 +143,7 @@ export function NotificationsScreen() {
         ) : null}
         {native ? (
           <Section tiles>
-            {push.kinds.map((kind) =>
+            {push.kinds.filter((kind) => kind !== 'tips' || runs).map((kind) =>
               // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
               me === null ? (
                 <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('push')} />

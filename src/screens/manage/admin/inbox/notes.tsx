@@ -16,11 +16,11 @@ import { Appear } from '@/components/motion';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet } from '@/components/sheet';
 import { useNow } from '@/hooks/use-now';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { errorText } from '@/utils/manage-error';
 
 import { label } from '../../facts/kit';
-import { useRowAction } from '../actions';
 
 const n = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.note.${key}`, options);
 type Told = FunctionReturnType<typeof api.placeNote.list>[number];

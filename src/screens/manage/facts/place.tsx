@@ -17,10 +17,10 @@ import { CATEGORIES, categoryWords, VENUE_KINDS } from '@/utils/categories';
 import { PLACE_PRESETS } from '@/utils/presets';
 
 import { AddressField } from '../address-field';
-import { PinField } from '../admin/pin';
 import { options, SETTINGS } from '../choices';
 import { useHours } from '../hours';
 import { SegmentedRow, Thumb } from '../page';
+import { PinField } from '../pin';
 import { Tile, type Note } from '../tile';
 import { ageEdit, ageText, awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
 import { FactEditor } from './editor';
@@ -150,7 +150,7 @@ const FACTS: Spec<PlaceCard, Args>[] = [
     },
   }),
   // The house's own age lock, like an event's: unset = for everyone.
-  one({ fact: 'age', value: ageText, verb: 'pick', edit: ageEdit<PlaceCard>(t('manage.facts.edit.placeAgeHint')) }),
+  one({ fact: 'age', value: ageText, verb: 'pick', edit: ageEdit<PlaceCard>('manage.facts.edit.placeAgeHint') }),
   one({
     fact: 'picture',
     value: (c) => (c.imageHidden ? t('manage.facts.value.hidden') : c.image ? t('manage.facts.value.picture') : undefined),
@@ -193,7 +193,7 @@ const FACTS: Spec<PlaceCard, Args>[] = [
     edit: {
       keys: PLACE_KEYS.booking,
       initial: (c) => c.bookingUrl ?? '',
-      Control: textControl('manage.facts.label.booking', { ...LINK, hint: t('manage.facts.edit.bookingHint') }),
+      Control: textControl('manage.facts.label.booking', LINK, 'manage.facts.edit.bookingHint'),
       args: (bookingUrl) => ({ bookingUrl: bookingUrl.trim() || null }),
     },
   }),
@@ -204,7 +204,7 @@ const FACTS: Spec<PlaceCard, Args>[] = [
     edit: {
       keys: PLACE_KEYS.phone,
       initial: (c) => c.phone ?? '',
-      Control: textControl('manage.facts.label.phone', { placeholder: '+49 371 …', keyboardType: 'phone-pad', maxLength: 30, hint: t('manage.facts.edit.phoneHint') }),
+      Control: textControl('manage.facts.label.phone', { placeholder: '+49 371 …', keyboardType: 'phone-pad', maxLength: 30 }, 'manage.facts.edit.phoneHint'),
       args: (phone) => ({ phone: phone.trim() || null }),
     },
   }),

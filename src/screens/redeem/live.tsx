@@ -433,12 +433,12 @@ export function RedeemLive({ id }: { id: string }) {
       <Step id="loading">
         <ThemedView style={{ flex: 1, paddingTop: insets.top }}>
           <View style={{ padding: space.xl, gap: space.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
-            <Skeleton width="50%" height={16} />
+            <Skeleton line="body" width="50%" />
             <View style={{ alignItems: 'center' }}>
               <Skeleton width={ringSize} height={ringSize} round />
             </View>
-            <Skeleton width="70%" height={28} />
-            <Skeleton width="50%" height={16} />
+            <Skeleton line="title" width="70%" row={2} />
+            <Skeleton line="body" width="50%" row={3} />
             {/* A full-screen modal has no swipe to close on iOS: never leave it without a way out. */}
             <Button variant="plain" label={t('common.close')} onPress={close} />
           </View>

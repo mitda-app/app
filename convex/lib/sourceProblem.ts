@@ -42,7 +42,7 @@ export function problemText(code: string, detail?: string) {
     TEXTS[code] ??
     (kind === 'http'
       ? `Die Seite antwortet mit Fehler ${n}.`
-      : kind === 'ai' || kind === 'gemini' // 'gemini 429': rows from before the move to Claude
+      : kind === 'ai'
         ? n === '429'
           ? 'Die KI ist ausgelastet (429).'
           : /^\d+$/.test(n)

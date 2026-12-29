@@ -8,11 +8,8 @@ import { useNear } from '@/hooks/use-near';
 import { deviceValue } from '@/utils/device-value';
 
 import { filterArgs, scopeOf, useFilters, useWhen } from './filters';
+import { PLACE_PAGE } from './rows';
 
-/** Most cards a rail shows: it is a plain row, not a virtualized list. With "Orte" picked the places become rows and all show. */
-export const RAIL_MAX = 12;
-/** How many places one step of the list loads: the rails and a quiet day's rows need the first, "Alle Places" asks for more as it is scrolled. */
-export const PLACE_PAGE = 30;
 /** How long the filters rest before a covered screen follows them (ms): about the time the filter page's chips take to settle. */
 const REST = 400;
 
@@ -43,7 +40,7 @@ export function useFeed(covered = false) {
   // The price level is a Place's: only their query takes it.
   const { priceLevel, ...picked } = filterArgs(filters);
   const args = { ...scopeOf(filters, slug, city, from), ...picked };
-  // `long`: exhibitions as rows of the days they are open (convex/feed.ts); `everyDay` and `inRail` (event-card.tsx) keep them out of the rails.
+  // `long`: exhibitions as rows of the days they are open (convex/feed.ts); `everyDay` and `inRail` (rows.ts) keep them out of the rails.
   // A pull or coming back to the app only moves the clock: keep showing the last answer until the new one is there.
   const key = JSON.stringify([range, kind, args, priceLevel]);
   const events = useKept(useQuery(api.feed.list, kind === 'places' ? 'skip' : { ...args, range, now, long: true }), key);

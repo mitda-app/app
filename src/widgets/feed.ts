@@ -330,6 +330,8 @@ let queued: WidgetViewer | undefined;
 let tonightFor = '';
 /** The viewer of the last call, for a sync the platform asks for (`Target.watch`). */
 let lastViewer: WidgetViewer | undefined;
+/** Signing out always writes the guest cards: a widget added later must not start with the last account's plans. */
+let signedOut = false;
 /**
  * Writes all three widgets from the server's current answer. Called when the app comes to the front and when it
  * leaves (src/widgets/sync.tsx). Never throws: offline, the widgets keep the timeline they have.
@@ -337,6 +339,7 @@ let lastViewer: WidgetViewer | undefined;
 export function syncWidgets(viewer: WidgetViewer): Promise<void> {
   const to = target;
   if (!to) return Promise.resolve();
+  if (lastViewer?.authed && !viewer.authed) signedOut = true;
   lastViewer = viewer;
   if (running) {
     queued = viewer;
@@ -347,8 +350,10 @@ export function syncWidgets(viewer: WidgetViewer): Promise<void> {
     const who = JSON.stringify(viewer);
     try {
       KINDS.forEach((kind) => to.start(kind, linked(first(kind))));
-      // Android, no widget on the home screen: nothing is fetched. Adding one syncs (`watch`), as does the next opening.
-      if (to.placed?.() !== false) {
+      const always = signedOut;
+      signedOut = false;
+      // No widget on the home screen: nothing is fetched. Adding one syncs on Android (`watch`), on iOS the next sync does.
+      if (always || (await to.placed?.()) !== false) {
         await copyFaces();
         // Each widget on its own: one failing query must not leave the other two as they were.
         const tonight = now - tonightAt >= TONIGHT_EVERY_MS || who !== tonightFor ? await syncTonight(viewer, now).then(() => null, (e: unknown) => e) : null;

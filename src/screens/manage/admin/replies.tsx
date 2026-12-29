@@ -11,13 +11,13 @@ import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
 import { useBinned } from '../bin';
 import { DangerButton, NotFound } from '../page';
-import { useRowAction } from './actions';
 import { ItemList } from './list';
 import { AdminScreen, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 

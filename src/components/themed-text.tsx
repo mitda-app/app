@@ -11,6 +11,9 @@ export const OnSoft = createContext<boolean | 'poster' | 'ink'>(false);
 // `'ink'`: on the ink base of a full-screen poster (`PosterBase`).
 const onInk = { label: brandSurface.onInk, secondaryLabel: brandSurface.onInkMuted } as const;
 
+/** Text for reading is this much larger inside (Mein Place's "Größere Schrift"), on top of the system's own text size. Headlines are large already: grown, a long German word would break in the middle. */
+export const TextScale = createContext(1);
+
 type Tone = 'label' | 'secondaryLabel' | 'tertiaryLabel' | 'destructive' | 'accent' | 'onAccent' | 'onAccentContainer' | 'dealText';
 
 export type ThemedTextProps = TextProps & {
@@ -28,13 +31,15 @@ export type ThemedTextProps = TextProps & {
 export function ThemedText({ style, variant = 'body', tone = 'label', ...rest }: ThemedTextProps) {
   const brand = useBrand();
   const soft = useContext(OnSoft);
+  const scale = useContext(TextScale);
+  const { fontSize, lineHeight } = type[variant];
   const color =
     soft && (tone === 'label' || tone === 'secondaryLabel') ? (soft === 'poster' ? onPoster : soft === 'ink' ? onInk : onSoft)[tone] : tone in brand ? brand[tone as keyof typeof brand] : colors[tone as keyof typeof colors];
   return (
     <Text
       // Huge hero text would push content off-screen at accessibility sizes (FOUNDATIONS: display exception).
       maxFontSizeMultiplier={variant === 'display' ? 1.6 : undefined}
-      style={[type[variant], { color }, style]}
+      style={[type[variant], scale === 1 || fontSize > type.title.fontSize ? null : { fontSize: fontSize * scale, lineHeight: lineHeight * scale }, { color }, style]}
       {...rest}
     />
   );

@@ -1,12 +1,7 @@
-import { MaterialSymbols_400Regular_Filled } from '@expo-google-fonts/material-symbols/400Regular_Filled';
-import { SymbolView } from 'expo-symbols';
-import { Text, useWindowDimensions, View, type ColorValue } from 'react-native';
+import { useWindowDimensions, type ColorValue } from 'react-native';
 
-import { glyphs, SYMBOLS_FONT } from '@/components/icon-glyphs';
+import { filled, SymbolView } from '@/components/symbol';
 import { colors, iconSize, icons, outlineIcons } from '@/constants/theme';
-
-// Material Symbols' filled style (expo-symbols' own font package); iOS keeps its default weight.
-const filled = { ios: 'unspecified', android: { name: 'MaterialSymbols_400Regular_Filled', font: MaterialSymbols_400Regular_Filled } } as const;
 
 function useAndroidFontScale() {
   return useWindowDimensions().fontScale;
@@ -35,27 +30,16 @@ export function Icon({
   // Android: the glyph is text and grows with the font scale, so its box does too (else it clips at large text, A37)
   // and the icon keeps its size beside the text it goes with.
   const fontScale = useFontScale();
-  if (process.env.EXPO_OS === 'web') {
-    // Web: the glyph itself, in the server's HTML, so an icon shows as soon as its font is in (preloaded and declared
-    // in src/app/+html.tsx). SymbolView would leave it blank until the app has loaded and fetched the font again.
-    const px = iconSize[size];
-    const code = glyphs[icons[name].web ?? ''];
-    return (
-      <View role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} style={{ width: px, height: px }}>
-        {/* design-ok: a glyph of the icon font, sized as the icon, not text */}
-        <Text selectable={false} style={{ fontFamily: outlineIcons.has(name) ? SYMBOLS_FONT : filled.android.name, fontSize: px, lineHeight: px, color }}>
-          {code ? String.fromCodePoint(code) : null}
-        </Text>
-      </View>
-    );
-  }
+  const weight = outlineIcons.has(name) ? undefined : filled;
+  if (process.env.EXPO_OS === 'web')
+    return <SymbolView name={icons[name]} size={iconSize[size]} weight={weight} tintColor={color} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} />;
   return (
     <SymbolView
       // Android: SymbolView loads its font once, on mount, so a switch to the filled style needs a new one (else a missing-glyph box).
-      key={process.env.EXPO_OS === 'android' && !outlineIcons.has(name) ? 'filled' : 'regular'}
+      key={process.env.EXPO_OS === 'android' && weight ? 'filled' : 'regular'}
       name={icons[name]}
       size={iconSize[size]}
-      weight={outlineIcons.has(name) ? undefined : filled}
+      weight={weight}
       tintColor={color as string}
       style={process.env.EXPO_OS === 'android' ? { width: iconSize[size] * fontScale, height: iconSize[size] * fontScale } : undefined}
       accessibilityLabel={label}

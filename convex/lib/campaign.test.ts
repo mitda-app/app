@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { campaignDeal, checkCampaign, contrast, full, joinWeekdays, lookProblem, placesMax, shareOk, type CampaignInput } from './campaign.ts';
+import { campaignDeal, checkCampaign, contrast, full, joinWeekdays, lookProblem, PLACES_MAX, placesMax, SHARE_MAX, shareOk, type CampaignInput } from './campaign.ts';
 
 const input: CampaignInput = {
   brand: ' Hopfenhof ',
@@ -46,6 +46,7 @@ test('checkCampaign: cleans, and refuses what a deal could not hold', () => {
   bad({ validWeekdays: [] }, 'bad weekdays');
   bad({ validToDate: 0 }, 'bad dates');
   bad({ perPlace: 501 }, 'bad limit');
+  bad({ rounds: 10_000, perPlace: SHARE_MAX + 1 }, 'bad limit');
   bad({ ageMin: undefined }, 'bad alcohol-free');
   bad({ minGroupSize: 1 }, 'bad tiers');
 });
@@ -62,12 +63,15 @@ test('campaignDeal: one tier, the share as a cap for good, the venue picks its n
 
 test('placesMax: joining stops before the rounds are promised twice', () => {
   assert.equal(placesMax({ rounds: 500, perPlace: 60 }), 8);
+  assert.equal(placesMax({ rounds: 10_000, perPlace: 1 }), PLACES_MAX);
 });
 
 test('shares: a refill counts against the campaign, and joining stops when no share is left', () => {
   const c = { rounds: 100, perPlace: 20 };
   assert.equal(full(c, [20, 20, 20, 20]), false);
   assert.equal(full(c, [20, 20, 20, 25]), true); // 15 left: not a whole share
+  assert.equal(full({ rounds: 10_000, perPlace: 1 }, Array(PLACES_MAX).fill(1)), true); // rounds left, but no more venues than its lists read
+  assert.equal(shareOk({ rounds: 10_000 }, [], 0, SHARE_MAX + 1), false);
   assert.equal(shareOk(c, [20, 20], 20, 60), true);
   assert.equal(shareOk(c, [20, 20], 20, 61), false); // past the campaign's rounds
   assert.equal(shareOk(c, [], 20, 20), false); // nothing new to give out

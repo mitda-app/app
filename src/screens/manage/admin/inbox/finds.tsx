@@ -19,6 +19,7 @@ import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Working } from '@/components/working';
 import { categoryColors, colors, radius, space } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatDateTime, formatDayDate, formatLong, formatPrice } from '@/utils/format';
@@ -27,7 +28,6 @@ import { errorText } from '@/utils/manage-error';
 import { PlaceTile, SpotFacts } from '../../facts/place';
 import { Actions, Block, Stub } from '../../page';
 import { NoteBox, Tile, type Note } from '../../tile';
-import { useRowAction } from '../actions';
 import { Dock, dots, PaneHead, type Line } from '../panes';
 import { useSettle, useDecisions, type Ask as Row } from './decide';
 import { Blocks } from './judged';
@@ -263,110 +263,52 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
   );
 }
 
-/** One question of a source: what it is about, both sides where two things are compared, and the answers. */
-export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'ask'>) {
+/** The head of a question's tile: when and what, or the place. */
+const head = (r: Row, title: string, what: string) => {
+  const starts = r.event?.startsAt ?? r.fact?.startsAt;
+  return {
+    leading: starts !== undefined ? <Stub time={starts} day /> : <ThumbIcon icon="place" />,
+    title,
+    subtitle: (r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? (r.fix?.address ?? r.spot.address) : r.fact?.venue) || undefined,
+    kind: dots(r.urgent && t('manage.inbox.urgent'), what),
+  };
+};
+
+/** The ways out of a question: the source's page, a found place's own (`children`), and the whole thing on its page (Programm, Venues): a quiet way there, not a form. */
+function Links({ r, children }: { r: Row; children?: ReactNode }) {
   const router = useRouter();
+  const page = r.event ? `/manage/admin/event/${r.event._id}` : r.place ? `/manage/admin/place/${r.place._id}` : null;
+  if (!r.source?.url && !children && !page) return null;
+  return (
+    <Actions>
+      {r.source?.url ? link(r.source.name, web(r.source.url)) : null}
+      {children}
+      {page ? <Button variant="plain" label={t('manage.inbox.view')} onPress={() => router.push(page as Href)} /> : null}
+    </Actions>
+  );
+}
+
+/** "Neu": an event or a place a source found and we do not have yet. A place with its rating, photos, what its website adds and its facts, each corrected on the card before the yes. */
+function NewFind({ r, title, draft, reply, addWith, locked }: { r: Row; title: string; /** The event's description as it would go out. */ draft: ReactNode; reply: (yes: boolean) => () => void; /** A place, taken in with a note the KI carries out. */ addWith: (note: string) => void; locked: boolean }) {
   const run = useRowAction();
-  const settle = useSettle({ entry, onDecided, onBack });
-  const { answer, pickPhoto } = useDecisions();
-  const r = entry.card;
-  // "Doppelt?" sets keys of its own (`Duplicate`); every other question has its two answers, none of them "approve".
-  useKeys(r.ask === 'duplicate' ? noKeys : onKeys, null);
-  // The model's draft of a found event (its own words, docs/tech/DESCRIPTIONS.md): the admin may change it, and it goes
-  // live only with the answer that makes the event ('new': yes; a source's 'duplicate': "not the same").
-  const draft = r.kind === 'event' && r.fact?.description != null && (r.ask === 'new' || (r.ask === 'duplicate' && !!r.source));
-  const [about, setAbout] = useState(r.fact?.description ?? '');
-  const [drafting, setDrafting] = useState(false);
+  const { pickPhoto } = useDecisions();
   const [noting, setNoting] = useState(false);
   const siteFailed = useSite(r._id, r.unread && !locked);
-  const creates = (yes: boolean) => draft && (r.ask === 'new' ? yes : !yes);
-  const name = entry.title;
-  const addWith = (note: string) => settle(t('manage.inbox.note.sent', { title: name }), () => answer({ findId: r._id, yes: true, note }));
-  const reply = (yes: boolean, keepThis?: boolean) => () =>
-    settle(t(`manage.inbox.answered.${r.ask}.${yes ? 'yes' : 'no'}`, { title: name }), () => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), r.ask === 'gone' ? !yes : yes || r.ask !== 'new');
-  // The whole thing lives on its own page (Programm, Venues): a quiet way there, not a form.
-  const page = r.event ? `/manage/admin/event/${r.event._id}` : r.place ? `/manage/admin/place/${r.place._id}` : null;
-  const starts = r.event?.startsAt ?? r.fact?.startsAt;
-  const what = t(`manage.inbox.ask.${r.ask === 'new' ? (r.spot ? 'newPlace' : 'newEvent') : r.ask}`);
-
-  const no = (key: string) => <Button variant="tonal" label={f(key)} onPress={reply(false)} />;
-  const yes = (key: string, ready = true) => <Button variant={ready ? 'filled' : 'tonal'} icon={ready ? 'check' : undefined} label={f(key)} onPress={reply(true)} />;
-  const answers = locked ? null : r.ask === 'change' ? (
-    <Dock main={yes('apply')}>{no('keep')}</Dock>
-  ) : r.ask === 'new' ? (
-    // Not blue while something is missing: the block over it says what.
-    <Dock main={yes('add', !r.spot || r.complete)}>
-      {no('skip')}
-      {r.spot ? <Button variant="tonal" icon="ai" label={t('manage.inbox.note.add')} accessibilityLabel={t('manage.inbox.note.title')} onPress={() => setNoting(true)} /> : null}
-    </Dock>
-  ) : r.kind === 'place' ? (
-    <Dock main={yes('hide')}>{no('stays')}</Dock>
-  ) : (
-    <Dock main={<Button label={f('stays')} onPress={reply(false)} />}>
-      <Button variant="tonal" label={f('cancel')} onPress={() => confirm({ title: f('cancelAsk', { name }), body: f('changeHint'), action: f('cancel'), onConfirm: reply(true) })} />
-    </Dock>
-  );
-  const note: Note | null =
-    r.ask === 'change'
-      ? { light: 'wait', icon: 'refresh', text: t('manage.inbox.sourceChanged', { source: r.source?.name ?? '' }), body: r.kind === 'event' ? f('changeHint') : undefined }
-      : r.ask === 'gone'
-        ? { light: 'act', text: r.closed ? f('closedMaps') : r.source ? f('goneAt', { source: r.source.name }) : what }
-        : null;
-  // A cell like the others: it says what would go live, and leads to its sheet.
-  const draftCell = draft ? (
-    <Cells cells={[{ label: t('manage.content.about.draftLabel'), value: about, state: 'guess', wide: true, lines: 8, onPress: locked ? undefined : () => setDrafting(true) }]} />
-  ) : null;
-  const draftSheet = drafting && !locked ? <DraftSheet value={about} onClose={() => setDrafting(false)} onKeep={setAbout} /> : null;
+  // Not blue while something is missing: the block over it says what.
+  const ready = !r.spot || r.complete;
   // A found place as its card shows it: what an admin corrected on the card over what the source said.
-  const site = r.ask === 'new' && r.spot ? (r.fix?.website !== undefined ? r.fix.website : r.spot.website) : null;
-  const links =
-    r.source?.url || (r.ask === 'new' && r.spot) || page ? (
-      <Actions>
-        {r.source?.url ? link(r.source.name, web(r.source.url)) : null}
-        {site ? link(host(site), web(site)) : null}
-        {r.ask === 'new' && r.spot ? link(f('osmPlace.maps'), web(mapsUrl(r.spot))) : null}
-        {page ? <Button variant="plain" label={t('manage.inbox.view')} onPress={() => router.push(page as Href)} /> : null}
-      </Actions>
-    ) : null;
-
-  if (r.ask === 'duplicate') {
-    return (
-      <>
-        <Duplicate
-          r={r}
-          title={name}
-          more={
-            <>
-              {draftCell}
-              {links}
-            </>
-          }
-          reply={reply}
-          onKeys={onKeys}
-          wide={wide}
-          locked={locked}
-        />
-        {draftSheet}
-      </>
-    );
-  }
+  const site = r.spot ? (r.fix?.website !== undefined ? r.fix.website : r.spot.website) : null;
   return (
     <>
-      <Tile
-        leading={starts !== undefined ? <Stub time={starts} day /> : <ThumbIcon icon="place" />}
-        title={name}
-        subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? (r.fix?.address ?? r.spot.address) : r.fact?.venue) || undefined}
-        kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
-        {r.ask === 'new' && r.source?.kind === 'maps' && r.spot ? <Rating rating={r.spot.rating} count={r.spot.ratings} /> : null}
-        {note ? <NoteBox {...note} /> : null}
-        {r.ask === 'change' ? <BeforeAfter rows={changes(r)} from={t('manage.inbox.side.ours')} to={r.source?.name ?? t('manage.inbox.then')} /> : null}
-        {r.ask === 'new' && r.picture ? (
+      <Tile {...head(r, title, t(`manage.inbox.ask.${r.spot ? 'newPlace' : 'newEvent'}`))}>
+        {r.source?.kind === 'maps' && r.spot ? <Rating rating={r.spot.rating} count={r.spot.ratings} /> : null}
+        {r.picture ? (
           // The photo the place would get, our copy of it (convex/maps.ts); its author is the "Foto" cell.
           <View style={{ aspectRatio: PICTURE, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.fill }}>
-            <Photo uri={r.picture} frame={PICTURE} alt={name} />
+            <Photo uri={r.picture} frame={PICTURE} alt={title} />
           </View>
         ) : null}
-        {r.ask === 'new' && r.photos.length > 1 ? (
+        {r.photos.length > 1 ? (
           // The others the model found fit, best first: a tap makes one the place's photo.
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {r.photos.map((p, n) =>
@@ -387,16 +329,104 @@ export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProp
             )}
           </View>
         ) : null}
-        {r.ask === 'new' && r.unread ? siteFailed ? quiet(siteFailed) : <Working label={t('manage.inbox.siteReading')} /> : null}
-        {r.ask === 'new' && r.spot ? <SpotFacts row={r} /> : null}
-        {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
-        {draftCell}
-        {links}
-        {answers}
+        {r.unread ? siteFailed ? quiet(siteFailed) : <Working label={t('manage.inbox.siteReading')} /> : null}
+        {r.spot ? <SpotFacts row={r} /> : null}
+        <Cells cells={newCells(r)} />
+        {draft}
+        <Links r={r}>
+          {r.spot ? (
+            <>
+              {site ? link(host(site), web(site)) : null}
+              {link(f('osmPlace.maps'), web(mapsUrl(r.spot)))}
+            </>
+          ) : null}
+        </Links>
+        {locked ? null : (
+          <Dock main={<Button variant={ready ? 'filled' : 'tonal'} icon={ready ? 'check' : undefined} label={f('add')} onPress={reply(true)} />}>
+            <Button variant="tonal" label={f('skip')} onPress={reply(false)} />
+            {r.spot ? <Button variant="tonal" icon="ai" label={t('manage.inbox.note.add')} accessibilityLabel={t('manage.inbox.note.title')} onPress={() => setNoting(true)} /> : null}
+          </Dock>
+        )}
       </Tile>
-      {draftSheet}
-      {noting && !locked ? <NoteSheet title={name} onClose={() => setNoting(false)} onSend={addWith} /> : null}
+      {noting && !locked ? <NoteSheet title={title} onClose={() => setNoting(false)} onSend={addWith} /> : null}
     </>
+  );
+}
+
+/** One question of a source. "Neu" and "Doppelt?" are cards of their own; a change and something gone are answered here. */
+export function Ask({ entry, onDecided, onBack, onKeys, wide, locked }: KindProps<'ask'>) {
+  const settle = useSettle({ entry, onDecided, onBack });
+  const { answer } = useDecisions();
+  const r = entry.card;
+  // "Doppelt?" sets keys of its own (`Duplicate`); every other question has its two answers, none of them "approve".
+  useKeys(r.ask === 'duplicate' ? noKeys : onKeys, null);
+  // The model's draft of a found event (its own words, docs/tech/DESCRIPTIONS.md): the admin may change it, and it goes
+  // live only with the answer that makes the event ('new': yes; a source's 'duplicate': "not the same").
+  const draft = r.kind === 'event' && r.fact?.description != null && (r.ask === 'new' || (r.ask === 'duplicate' && !!r.source));
+  const [about, setAbout] = useState(r.fact?.description ?? '');
+  const [drafting, setDrafting] = useState(false);
+  const creates = (yes: boolean) => draft && (r.ask === 'new' ? yes : !yes);
+  const name = entry.title;
+  const addWith = (note: string) => settle(t('manage.inbox.note.sent', { title: name }), () => answer({ findId: r._id, yes: true, note }));
+  const reply = (yes: boolean, keepThis?: boolean) => () =>
+    settle(t(`manage.inbox.answered.${r.ask}.${yes ? 'yes' : 'no'}`, { title: name }), () => answer({ findId: r._id, yes, keepThis, ...(creates(yes) && { description: about }) }), r.ask === 'gone' ? !yes : yes || r.ask !== 'new');
+  // A cell like the others: it says what would go live, and leads to its sheet.
+  const draftCell = draft ? (
+    <Cells cells={[{ label: t('manage.content.about.draftLabel'), value: about, state: 'guess', wide: true, lines: 8, onPress: locked ? undefined : () => setDrafting(true) }]} />
+  ) : null;
+  const draftSheet = drafting && !locked ? <DraftSheet value={about} onClose={() => setDrafting(false)} onKeep={setAbout} /> : null;
+
+  if (r.ask === 'duplicate') {
+    return (
+      <>
+        <Duplicate
+          r={r}
+          title={name}
+          more={
+            <>
+              {draftCell}
+              <Links r={r} />
+            </>
+          }
+          reply={reply}
+          onKeys={onKeys}
+          wide={wide}
+          locked={locked}
+        />
+        {draftSheet}
+      </>
+    );
+  }
+  if (r.ask === 'new') {
+    return (
+      <>
+        <NewFind r={r} title={name} draft={draftCell} reply={reply} addWith={addWith} locked={locked} />
+        {draftSheet}
+      </>
+    );
+  }
+  const change = r.ask === 'change';
+  const what = t(`manage.inbox.ask.${r.ask}`);
+  const note: Note = change
+    ? { light: 'wait', icon: 'refresh', text: t('manage.inbox.sourceChanged', { source: r.source?.name ?? '' }), body: r.kind === 'event' ? f('changeHint') : undefined }
+    : { light: 'act', text: r.closed ? f('closedMaps') : r.source ? f('goneAt', { source: r.source.name }) : what };
+  const no = (key: string) => <Button variant="tonal" label={f(key)} onPress={reply(false)} />;
+  const yes = (key: string) => <Button icon="check" label={f(key)} onPress={reply(true)} />;
+  return (
+    <Tile {...head(r, name, what)}>
+      <NoteBox {...note} />
+      {change ? <BeforeAfter rows={changes(r)} from={t('manage.inbox.side.ours')} to={r.source?.name ?? t('manage.inbox.then')} /> : null}
+      <Links r={r} />
+      {locked ? null : change ? (
+        <Dock main={yes('apply')}>{no('keep')}</Dock>
+      ) : r.kind === 'place' ? (
+        <Dock main={yes('hide')}>{no('stays')}</Dock>
+      ) : (
+        <Dock main={<Button label={f('stays')} onPress={reply(false)} />}>
+          <Button variant="tonal" label={f('cancel')} onPress={() => confirm({ title: f('cancelAsk', { name }), body: f('changeHint'), action: f('cancel'), onConfirm: reply(true) })} />
+        </Dock>
+      )}
+    </Tile>
   );
 }
 

@@ -12,15 +12,14 @@ import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { Block } from '@/components/card';
 import { ListRow, Section, SwitchRow } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageContent } from '@/components/page';
 import { Appear, skeletonOut } from '@/components/motion';
 import { Message, VisibleCenter } from '@/components/screen-state';
 import { StoryCard } from '@/components/story-card';
 import { SignIn } from '@/components/sign-in';
-import { Skeleton } from '@/components/skeleton';
+import { SkeletonRows } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { useErrorToast, useToast } from '@/components/toast';
-import { space, touchTarget } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -123,9 +122,9 @@ export function CrewScreen() {
     <Page title={t('social.crew.strip')} subtitle={t('social.crew.intro')}>
 
       {isLoading || (isAuthenticated && (!list || (hasCrew && (!crewNow.out || !crewNow.upcoming)) || !open.ready)) ? (
-        <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
-          <Skeleton height={touchTarget * 3} />
-          <Skeleton height={touchTarget * 2} />
+        <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
+          <SkeletonRows rows={2} />
+          <SkeletonRows title="group" lead="face" lines={1} />
         </Animated.View>
       ) : !list ? (
         <SignIn intro={t('social.crew.guest')} />

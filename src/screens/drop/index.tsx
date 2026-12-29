@@ -173,11 +173,11 @@ export function Drop() {
         <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
           {/* The title's room, so the cards don't jump down when it arrives with the Drop. */}
           <View style={{ gap: space.sm }}>
-            <Skeleton width="70%" height={space.xxl} />
-            <Skeleton width="45%" height={space.lg} />
+            <Skeleton line="display" width="72%" />
+            <Skeleton line="body" width="48%" row={1} />
           </View>
-          <EventCardSkeleton />
-          <EventCardSkeleton />
+          <EventCardSkeleton row={1} />
+          <EventCardSkeleton row={3} />
         </Animated.View>
       ) : (
         // A plain map, not a virtualized list: at most 7 picks. The first ones arrive one after another (MOTION.md).

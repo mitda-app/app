@@ -5,7 +5,7 @@ import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { optionalUser } from './lib/access';
 import { dealLeft } from './lib/live';
-import { dealCap, given, periodStart } from './lib/redeem';
+import { given, periodStart } from './lib/redeem';
 import { ageOf, blocked, isAdult } from './lib/social';
 import { DAY, HOUR } from './lib/time';
 
@@ -68,12 +68,12 @@ export const deals = query({
       .take(CAP);
     // Every deal with a limit, keyed by its own id: a card reads the deal it shows (the teaser's `_id`), whichever of a
     // place's deals that is. Builds before 1.45 read by place id: they get the place's first deal, as before.
-    const shown = active.filter((d) => dealCap(d));
+    const shown = active.filter((d) => d.cap);
     const seen = new Set<string>();
     const first = new Set(active.filter((d) => !seen.has(d.placeId) && !!seen.add(d.placeId)).map((d) => d._id));
     const left = await Promise.all(
       shown.map(async (d) => {
-        const cap = dealCap(d)!;
+        const cap = d.cap!;
         // Only activations count: a claim can still run out, an activation can't, so "at most this many left" is certain.
         // Read until the limit is reached, no further: the answer is the same past it, and no fixed cap hides it.
         let taken = 0;

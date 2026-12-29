@@ -18,6 +18,6 @@ export default function HubRoute() {
   return process.env.EXPO_OS === 'web' ? <Page /> : <HubPage hub={null} />;
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <RouteError retry={retry} body={t('hub.error')} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <RouteError error={error} retry={retry} body={t('hub.error')} />;
 }

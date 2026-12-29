@@ -12,6 +12,7 @@ import { Button } from '@/components/button';
 import { DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { SkeletonRows } from '@/components/skeleton';
 import { Stepper } from '@/components/stepper';
 import { space } from '@/constants/theme';
 import { useMe } from '@/hooks/use-me';
@@ -60,7 +61,12 @@ export function GatherPublishSheet() {
   useEffect(() => {
     if (lost || !token) back();
   }, [lost, token, back]);
-  if (!g || lost) return <Sheet title={a('listing.title')} />;
+  if (!g || lost)
+    return (
+      <Sheet title={a('listing.title')}>
+        <SkeletonRows lead={null} />
+      </Sheet>
+    );
 
   const home = g.where.kind === 'home';
   const sent = g.request;

@@ -12,7 +12,8 @@ import { Appear } from '@/components/motion';
 import { LocateButton, NearHint } from '@/components/near';
 import { useOffline } from '@/components/screen-state';
 import { Floating, TitledScreen } from '@/components/screen-title';
-import { colors, mapCard, MaxContentWidth, radius, shadow, space, tabBarInset } from '@/constants/theme';
+import { colors, loading as waits, mapCard, MaxContentWidth, radius, shadow, space, tabBarInset } from '@/constants/theme';
+import { Sheen } from '@/components/sheen';
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 import { DayBar } from '@/screens/feed/day-bar';
@@ -28,6 +29,7 @@ import { trackUse } from '@/utils/funnel';
 import { openGiveaway, type EventGiveaway } from '@/utils/giveaway';
 import { pinsOf, withDeals, withQuiet } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
+import { useServerAnswer } from '@/utils/server-reach';
 
 import { PlacePreview } from './preview';
 import { getSelection, selectPin, useSelection } from './selection';
@@ -140,6 +142,18 @@ export function MapScreen() {
 
   // No connection on the first load: no pins and no word would leave a blank map that looks fine.
   const { offline, retry } = useOffline(loading);
+  // A slow first load says so; a fast one, or another day over the pins that are there, never does.
+  const empty = loading && !mapPins.length;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!empty) return;
+    const id = setTimeout(() => setLate(true), waits.late);
+    return () => {
+      clearTimeout(id);
+      setLate(false);
+    };
+  }, [empty]);
+  const answer = useServerAnswer();
 
   // Asks for the location on its first tap, never before (docs/tech/ARCHITECTURE.md "Location").
   const locate = <LocateButton onLocated={(pos) => setCentre({ ...pos })} />;
@@ -159,9 +173,18 @@ export function MapScreen() {
             <Appear>
               <Floating style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.xl, paddingStart: space.md, paddingEnd: space.xs }}>
                 <ThemedText variant="subhead" accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
-                  {t('feed.errorTitle')}
+                  {t(answer ? 'common.serverTitle' : 'feed.errorTitle')}
                 </ThemedText>
                 <Button variant="plain" label={t('common.retry')} onPress={retry} />
+              </Floating>
+            </Appear>
+          ) : empty && late ? (
+            <Appear>
+              <Floating style={{ alignSelf: 'center', borderRadius: radius.full, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
+                <Sheen corner={radius.full} />
+                <ThemedText variant="subhead" accessibilityLiveRegion="polite">
+                  {t('feed.mapLoading')}
+                </ThemedText>
               </Floating>
             </Appear>
           ) : null}

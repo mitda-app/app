@@ -15,10 +15,12 @@ import { dealIn, inCategories, inPrice, onePerPlace, placeInPrice } from './lib/
 import { imageFor } from './lib/images';
 import { proofOf } from './lib/hype';
 import { openAt, openRank } from './lib/hours';
+import { marked, marksOf } from './lib/longRun';
 import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
-import { cardTime, isLongRun, LAST_DAYS, longRunTime, longUntilOf, MAX_RUN_MS, stillOn, type CardTime } from './lib/span';
-import { CITY_TZ, DAY, endOf, feedWindow, sameNight, wallClock } from './lib/time';
+import { cardTime, isLongRun, LAST_DAYS, longRunTime, MAX_RUN_MS, stillOn, type CardTime } from './lib/span';
+import { CITY_TZ, DAY, endOf, feedWindow, nightOf, sameNight, wallClock } from './lib/time';
+import { nightBounds } from './lib/visits';
 import { classify, dayWindow, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
 import { feedRange, forecast } from './weather';
 import { townName } from './cities';
@@ -51,42 +53,52 @@ const LONG_CAP = 200;
  * evening of their own, so a caller that cannot tell whether one is open (`longRunTime`) leaves them out.
  */
 export async function eventsIn(ctx: QueryCtx, cityId: Id<'cities'>, from: number, to?: number, { long = true }: { long?: boolean } = {}) {
-  const starting = (lo: number, hi?: number, order: 'asc' | 'desc' = 'asc') =>
-    ctx.db
-      .query('events')
-      .withIndex('by_city_status_start', (q) => {
-        const lower = q.eq('cityId', cityId).eq('status', 'published').gte('startsAt', lo);
-        return hi === undefined ? lower : lower.lt('startsAt', hi);
-      })
-      .order(order)
-      .take(SAMPLE_CAP);
-  // Only the long runs that are not over: `longUntil` is unset on every other event (convex/lib/longRun.ts), and unset
-  // sorts before every number. The ones that began within the week are in `before` already.
-  const longRuns = async () =>
-    (
-      await ctx.db
-        .query('events')
-        .withIndex('by_city_status_long', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('longUntil', from))
-        .take(LONG_CAP)
-    ).filter((e) => e.startsAt < from - MAX_RUN_MS);
-  const [runs, before, within, city] = await Promise.all([long ? longRuns() : [], starting(from - MAX_RUN_MS, from, 'desc'), starting(from, to), ctx.db.get(cityId)]);
-  const tz = city?.timezone ?? CITY_TZ;
-  // `before` is read newest first: past the cap it loses the oldest, which are over, not the ones on now.
-  return [...runs, ...before.reverse().filter((e) => stillOn(e, from, tz)), ...within];
+  const tz = (await ctx.db.get(cityId))?.timezone ?? CITY_TZ;
+  const [night] = nightBounds(nightOf(from, tz), tz); // 06:00 of the night `from` is in
+  const oldest = from - MAX_RUN_MS;
+  // Only the runs that are not over (convex/lib/longRun.ts): unset and null sort before every number.
+  const longRuns = ctx.db
+    .query('events')
+    .withIndex('by_city_status_long', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('longUntil', from))
+    .take(LONG_CAP);
+  const shortRuns = ctx.db
+    .query('events')
+    .withIndex('by_city_status_run', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('runUntil', from).lte('runUntil', from + MAX_RUN_MS))
+    .take(SAMPLE_CAP);
+  // Not marked yet, so any of them may be a run: none once `backfillRuns` ran.
+  const unmarked = ctx.db
+    .query('events')
+    .withIndex('by_city_status_run', (q) => q.eq('cityId', cityId).eq('status', 'published').eq('runUntil', undefined).gte('startsAt', oldest).lt('startsAt', night))
+    .order('desc')
+    .take(SAMPLE_CAP);
+  const sinceNight = ctx.db
+    .query('events')
+    .withIndex('by_city_status_start', (q) => {
+      const lower = q.eq('cityId', cityId).eq('status', 'published').gte('startsAt', night);
+      return to === undefined ? lower : lower.lt('startsAt', to);
+    })
+    .take(SAMPLE_CAP);
+  const [longs, shorts, rest, within] = await Promise.all([longRuns, shortRuns, unmarked, sinceNight]);
+  const carriedIn = [...longs, ...shorts, ...rest.filter((e) => e.longUntil === undefined)].filter((e) => e.startsAt >= oldest && e.startsAt < night && stillOn(e, from, tz));
+  return [
+    ...(long ? longs.filter((e) => e.startsAt < oldest) : []),
+    ...carriedIn.sort((a, b) => a.startsAt - b.startsAt),
+    ...within.filter((e) => e.startsAt >= from || stillOn(e, from, tz)),
+  ];
 }
 
 /**
- * One-off, after the deploy that adds `events.longUntil`: marks the long runs among the events written before it.
- * `npx convex run feed:backfillLongRuns` (it pages through the table by itself; running it again changes nothing).
+ * One-off, after the deploy that adds `events.runUntil`: marks the events written before it. Until then `eventsIn` finds
+ * their runs by start. `npx convex run feed:backfillRuns` (it pages by itself; running it again changes nothing).
  */
-export const backfillLongRuns = internalMutation({
+export const backfillRuns = internalMutation({
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, { cursor }) => {
-    const page = await ctx.db.query('events').paginate({ cursor: cursor ?? null, numItems: 500 });
-    const stale = page.page.filter((e) => e.longUntil !== longUntilOf(e));
-    await Promise.all(stale.map((e) => ctx.db.patch(e._id, { longUntil: longUntilOf(e) })));
-    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.feed.backfillLongRuns, { cursor: page.continueCursor });
-    return { marked: stale.length, done: page.isDone };
+    const { page, isDone, continueCursor } = await ctx.db.query('events').paginate({ cursor: cursor ?? null, numItems: 500 });
+    const stale = page.filter((e) => !marked(e));
+    await Promise.all(stale.map((e) => ctx.db.patch(e._id, marksOf(e))));
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.feed.backfillRuns, { cursor: continueCursor });
+    return { marked: stale.length, done: isDone };
   },
 });
 
@@ -202,7 +214,7 @@ const eventFilters = {
   solo: v.optional(v.boolean()), // "Auch solo"
   awareness: v.optional(v.boolean()), // at least one awareness signal (convex/lib/awareness.ts)
   following: v.optional(v.boolean()), // only places and organizers the signed-in user follows; nothing for guests
-  openNow: v.optional(v.boolean()), // "Jetzt offen" narrows places only (feed.places); events keep their own time
+  openNow: v.optional(v.boolean()), // "Jetzt offen" narrows places only (feed.placePage); events keep their own time
   category: v.optional(v.string()),
   town: townFilter,
   towns: townsFilter,
@@ -361,8 +373,6 @@ export const nextDay = query({
   },
 });
 
-const PLACE_CAP = 30;
-
 const placeArgs = {
   citySlug: v.string(),
   now: v.optional(v.number()), // for the weather and "open first"; without it neither
@@ -433,12 +443,6 @@ async function placesFor(ctx: QueryCtx, args: ObjectType<typeof placeArgs>, limi
   const rows = await Promise.all(ranked.slice(0, limit).map(({ place, deal }) => placeRow(ctx, place, deal, weatherBadge(w, place.setting), args.now)));
   return { rows, total: ranked.length };
 }
-
-/** The best PLACE_CAP places for the feed. Builds before 1.45 list these and nothing more; newer ones page (`placePage`). */
-export const places = query({
-  args: placeArgs,
-  handler: async (ctx, args) => (await placesFor(ctx, args, PLACE_CAP)).rows,
-});
 
 const PAGE_MAX = 300;
 

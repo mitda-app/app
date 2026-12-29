@@ -1,6 +1,6 @@
 // Two entries that are one (docs/tech/FINDS.md "Merging"): everything people did with the loser moves to the winner,
 // the winner takes what only the loser knew, and the loser is hidden. Nothing is deleted, so a wrong merge can be
-// looked at and undone by hand.
+// looked at and undone by hand; only the link page and the own picture are the winner's from then on.
 import { ConvexError } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
@@ -13,6 +13,7 @@ import { claimable } from './lib/access';
 import { handPlace } from './lib/handPlace';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { DAY } from './lib/time';
+import { mirrorImages } from './mirror';
 
 // shortcut: saved lists and plans have no index by entry, so only the newest ones are searched (as convex/changes.ts
 // does). Older ones keep pointing at the hidden loser, which still resolves. visits, roundMates, crewOut, redemptions
@@ -25,6 +26,24 @@ const ROWS = 1000;
 function gaps<T extends object, K extends keyof T>(winner: T, loser: T, keys: K[]) {
   return Object.fromEntries(keys.filter((k) => winner[k] === undefined && loser[k] !== undefined).map((k) => [k, loser[k]])) as Partial<Pick<T, K>>;
 }
+
+/**
+ * The age lock out of both. The winner's word stays: half a lock of the loser's that would shut everyone out is left, and
+ * so is any for one a person said is for everyone.
+ */
+function ages(winner: Doc<'places'> | Doc<'events'>, loser: Doc<'places'> | Doc<'events'>) {
+  const open = winner.ageMin === undefined && winner.ageMax === undefined;
+  if (open && ['venue', 'admin'].includes(winner.origins?.age ?? '')) return {};
+  const got = gaps(winner, loser, ['ageMin', 'ageMax']);
+  const { ageMin = 0, ageMax = Infinity } = { ...winner, ...got };
+  return ageMin <= ageMax ? got : {};
+}
+
+const PICTURE = ['imageId', 'imageUrl', 'imageCopyId', 'imageCrop', 'imageCredit'] as const;
+/** The loser's own picture for a winner that has none and wants one. It leaves the loser (`without`): a file has one owner. */
+const pictureOf = (winner: Doc<'places'> | Doc<'events'>, loser: Doc<'places'> | Doc<'events'>) =>
+  winner.imageId || winner.imageUrl || winner.imageHidden || loser.imageHidden || ('picturesOff' in loser && loser.picturesOff) ? {} : gaps(winner, loser, [...PICTURE]);
+const without = (taken: object) => Object.fromEntries(Object.keys(taken).map((k) => [k, undefined]));
 
 async function moveInLists(ctx: MutationCtx, kind: 'event' | 'place', from: string, to: string) {
   const lists = await ctx.db.query('lists').order('desc').take(LIST_SCAN);
@@ -117,16 +136,22 @@ export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winne
   await moveInPlans(ctx, 'event', loserId, winnerId);
   await moveInEvenings(ctx, 'event', loserId, winnerId);
   await moveFinds(ctx, 'event', loserId, winnerId);
+  const picture = pictureOf(winner, loser);
   await ctx.db.patch(winnerId, {
+    ...picture,
+    ...ages(winner, loser),
     // A description comes with its translation (descriptionAlt), so nothing needs translating again.
-    ...gaps(winner, loser, ['placeId', 'endsAt', 'priceMin', 'priceMax', 'ageMin', 'ageMax', 'ticketUrl', 'program', 'sourceUrl', 'description']),
+    ...gaps(winner, loser, ['placeId', 'endsAt', 'priceMin', 'priceMax', 'ticketUrl', 'tickets', 'program', 'sourceUrl', 'description']),
+    // Not when the winner's title says it already ("Good Feeling: Die 2010er Party").
+    ...(!winner.title.toLowerCase().includes(loser.subtitle?.toLowerCase() ?? '') && gaps(winner, loser, ['subtitle'])),
     ...(winner.description === undefined && loser.description !== undefined && { descriptionAlt: loser.descriptionAlt }),
     ...(winner.categories.length === 0 && { categories: loser.categories }),
     // The public one stays public: a draft that wins over a live duplicate goes live with it.
     ...(loser.status === 'published' && winner.status === 'draft' && { status: 'published' as const, review: undefined }),
   });
   await markLongRun(ctx, winnerId); // it may have taken the loser's end
-  await ctx.db.patch(loserId, { status: 'hidden', review: undefined, reviewNote: `Doppelt: ${winner.title}` });
+  await ctx.db.patch(loserId, { ...without(picture), status: 'hidden', review: undefined, reviewNote: `Doppelt: ${winner.title}` });
+  await mirrorImages(ctx, picture.imageUrl ? [{ table: 'events', id: winnerId }] : []); // not copied yet
   if (winner.description === undefined && loser.description !== undefined && !loser.descriptionAlt) await translateLater(ctx, 'events', winnerId);
   await eventChanged(ctx, winner);
 }
@@ -183,9 +208,12 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
   }
   // The link page (@handle) moves whole: the handle is unique, and the logo file has one owner.
   const page = gaps(winner, loser, ['handle', 'pageColor', 'pageLinks', 'pageLine', 'pageLead', 'pageLogoId']);
+  const picture = pictureOf(winner, loser);
   await ctx.db.patch(winnerId, {
     ...page,
-    ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances', 'description']),
+    ...picture,
+    ...ages(winner, loser),
+    ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances', 'description', 'website', 'phone', 'bookingUrl', 'dealBlock']),
     ...(winner.description === undefined && loser.description !== undefined && { descriptionAlt: loser.descriptionAlt }),
     ...(winner.categories.length === 0 && { categories: loser.categories }),
     tags: [...new Set([...winner.tags, ...loser.tags])].slice(0, 20),
@@ -195,7 +223,8 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
     status: 'hidden',
     unseen: undefined,
     reviewNote: `Doppelt: ${winner.name}`,
-    ...Object.fromEntries(Object.keys(page).map((k) => [k, undefined])),
+    ...without({ ...page, ...picture }),
   });
+  await mirrorImages(ctx, picture.imageUrl ? [{ table: 'places', id: winnerId }] : []);
   if (winner.description === undefined && loser.description !== undefined && !loser.descriptionAlt) await translateLater(ctx, 'places', winnerId);
 }

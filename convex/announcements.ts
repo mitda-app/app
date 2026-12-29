@@ -14,7 +14,7 @@ import { note } from './lib/note';
 import { pushTo } from './lib/notify';
 import { pushTooYoung } from './lib/social';
 
-const PUSH_BATCH = 500; // accounts read per mutation of the fan-out
+const PUSH_BATCH = 500; // accounts (for venues: seats in a team) read per mutation of the fan-out
 const LIST_CAP = 100;
 const COUNT_CAP = 1000;
 
@@ -59,11 +59,21 @@ const isMember = async (ctx: QueryCtx, userId: Id<'users'>) => !!(await ctx.db.q
 
 /**
  * Whether an account is in the announcement's audience: its region (one without a stored region counts for the first,
- * as for the Drop), for venues a membership, for guests not known to be under 16 (docs/tech/AGE.md rule 8).
+ * as for the Drop), and for guests not known to be under 16 (docs/tech/AGE.md rule 8). For venues only their members
+ * are asked about (`membersOf`).
  */
-async function reaches(ctx: QueryCtx, a: Pick<Doc<'announcements'>, 'audience' | 'cityId'>, user: Doc<'users'>, first: Id<'cities'> | undefined, now: number) {
-  if (a.cityId && (user.cityId ?? first) !== a.cityId) return false;
-  return a.audience === 'venues' ? isMember(ctx, user._id) : !pushTooYoung(user, now);
+const reaches = (a: Pick<Doc<'announcements'>, 'audience' | 'cityId'>, user: Doc<'users'>, first: Id<'cities'> | undefined, now: number) =>
+  (!a.cityId || (user.cityId ?? first) === a.cityId) && (a.audience === 'venues' || !pushTooYoung(user, now));
+
+/** The accounts behind these seats, each once over all batches: a seat stands for its account only when it is that account's first. */
+async function membersOf(ctx: QueryCtx, seats: Doc<'memberships'>[]) {
+  const users = await Promise.all(
+    seats.map(async (seat) => {
+      const first = await ctx.db.query('memberships').withIndex('by_user', (q) => q.eq('userId', seat.userId)).first();
+      return first?._id === seat._id ? ctx.db.get(seat.userId) : null;
+    }),
+  );
+  return users.filter((u) => u !== null);
 }
 
 // --- Admin ---
@@ -98,10 +108,9 @@ export const reach = query({
   handler: async (ctx, { citySlug, now, ...a }) => {
     await requireAdmin(ctx);
     const [first, city] = await Promise.all([ctx.db.query('cities').first(), citySlug ? cityBySlug(ctx, citySlug) : null]);
-    // shortcut: one read of up to COUNT_CAP accounts; count in the fan-out's batches once there are more
-    const users = await ctx.db.query('users').take(COUNT_CAP);
-    const hits = await Promise.all(users.map((u) => reaches(ctx, { ...a, cityId: city?._id }, u, first?._id, now)));
-    return hits.filter(Boolean).length;
+    // shortcut: one read of up to COUNT_CAP accounts or seats; count in the fan-out's batches once there are more
+    const users = a.audience === 'venues' ? await membersOf(ctx, await ctx.db.query('memberships').take(COUNT_CAP)) : await ctx.db.query('users').take(COUNT_CAP);
+    return users.filter((u) => reaches({ ...a, cityId: city?._id }, u, first?._id, now)).length;
   },
 });
 
@@ -200,7 +209,7 @@ export const translate = internalAction({
 // --- Push ---
 
 /**
- * The push, once, at the start: a batch of accounts per run, each scheduling the next (a mutation may page once).
+ * The push, once, at the start: a batch of accounts (for venues of seats) per run, each scheduling the next (a mutation may page once).
  * `pushedAt` is set with the first batch, in the same transaction, so a second job for the same announcement stops.
  * Guests get it as the kind "Neues von mitda" (they can switch it off); venues as what has no switch.
  */
@@ -213,11 +222,14 @@ export const send = internalMutation({
     if (!a || !a.push || !isLive(a, now) || (cursor === null && a.pushedAt)) return null;
     if (cursor === null) await ctx.db.patch(id, { pushedAt: now });
     const first = (await ctx.db.query('cities').first())?._id;
-    const page = await ctx.db.query('users').paginate({ cursor, numItems: PUSH_BATCH });
-    const hits = await Promise.all(page.page.map((u) => reaches(ctx, a, u, first, now)));
+    const batch = { cursor, numItems: PUSH_BATCH };
+    const seats = a.audience === 'venues' ? await ctx.db.query('memberships').paginate(batch) : null;
+    const guests = seats ? null : await ctx.db.query('users').paginate(batch);
+    const users = seats ? await membersOf(ctx, seats.page) : guests!.page;
+    const { isDone, continueCursor } = (seats ?? guests)!;
     const [de, en] = [pushCopy(a, now, 'de'), pushCopy(inLang(a, 'en'), now, 'en')];
-    await pushTo(ctx, page.page.filter((_, i) => hits[i]).map((u) => u._id), 'news.out', { title: de.title, body: de.body, titleEn: en.title, bodyEn: en.body }, pushUrl(a), a.audience === 'venues' ? { kind: 'default' } : {});
-    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.announcements.send, { id, cursor: page.continueCursor });
+    await pushTo(ctx, users.filter((u) => reaches(a, u, first, now)).map((u) => u._id), 'news.out', { title: de.title, body: de.body, titleEn: en.title, bodyEn: en.body }, pushUrl(a), a.audience === 'venues' ? { kind: 'default' } : {});
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.announcements.send, { id, cursor: continueCursor });
     return null;
   },
 });

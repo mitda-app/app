@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageAt, dealAgeMin, dealFor, fitsAge } from './age.ts';
+import { ageAt, dealFor, fitsAge } from './age.ts';
 
 test('ageAt: the birthday counts from the month after the birth month', () => {
   const nov2008 = { year: 2008, month: 11 };
@@ -42,10 +42,4 @@ test('dealFor: a round of a brand with alcohol only goes to a known 18+', () => 
   // Without alcohol the brand's round is for everyone; a Place's own beer stays from 16 and on show.
   assert.equal(dealFor({ ...round, ageMin: null }, undefined)?.kind, 'full');
   assert.equal(dealFor({ ...round, brand: null }, 16)?.kind, 'full');
-});
-
-test('dealAgeMin: old rows with requiresAge18 read as 18', () => {
-  assert.equal(dealAgeMin({ requiresAge18: true }), 18);
-  assert.equal(dealAgeMin({ requiresAge18: false }), undefined);
-  assert.equal(dealAgeMin({ ageMin: 16, requiresAge18: true }), 16);
 });

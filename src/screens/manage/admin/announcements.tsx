@@ -31,9 +31,10 @@ import { formatDayDate, formatShort, formatStamp } from '@/utils/format';
 
 import { useBinned } from '../bin';
 import { DangerButton, NotFound, SegmentedRow } from '../page';
+import { SearchField } from '../rows';
 import { clean, copyOf, draftFrom, draftOf, endModes, fieldsOf, pageOf, PAGES, startAt, startModes, TEMPLATES, type Draft } from './announcements-model';
 import { ItemList } from './list';
-import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, SearchField, Submit, useSelection, type PaneProps } from './panes';
+import { AdminScreen, dots, ListOrDetail, ListSkeleton, PaneHead, Submit, useSelection, type PaneProps } from './panes';
 
 type Stored = NonNullable<FunctionReturnType<typeof api.announcements.adminGet>>;
 type Row = FunctionReturnType<typeof api.announcements.adminList>[number];
@@ -641,7 +642,7 @@ export function AdminAnnouncementPane({ id, swap, done }: PaneProps) {
   return <Editor key={`${stored._id}:${stored.status}`} stored={stored} initial={draftOf(stored)} now={now} swap={swap} done={done} />;
 }
 
-const groupBadge = (s: RowState): BadgeSpec => ({ label: s === 'draft' ? t('manage.shell.draft') : a(`groups.${s}`), tone: s === 'on' ? 'live' : s === 'soon' ? 'default' : 'muted' });
+const groupBadge = (s: RowState): BadgeSpec => ({ label: s === 'draft' ? t('manage.shell.state.draft') : a(`groups.${s}`), tone: s === 'on' ? 'live' : s === 'soon' ? 'default' : 'muted' });
 const GROUPS: RowState[] = ['on', 'soon', 'draft', 'over'];
 
 function List({ initial }: { initial?: string }) {

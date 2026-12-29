@@ -5,7 +5,7 @@ import type { Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, query, type QueryCtx } from './_generated/server';
 import { cityBySlug } from './lib/city';
 import { HOUR } from './lib/time';
-import { classify, dayWindow, FORECAST_MS, forecastWrites, meanTemp, skyOf, tonightWindow } from './lib/weather';
+import { classify, dayWindow, FORECAST_MS, forecastWrites, meanTemp, skyOf } from './lib/weather';
 import schema from './schema';
 
 /** A day of the strip (convex/lib/time.ts `FeedRange`). */
@@ -99,20 +99,6 @@ export const store = internalMutation({
 export function forecast(ctx: QueryCtx, cityId: Id<'cities'>) {
   return ctx.db.query('weatherForecast').withIndex('by_city_hour', (q) => q.eq('cityId', cityId)).take(200);
 }
-
-/** Tonight's weather: class and mean °C, null without fresh data. Builds before 1.45 read it on every day; newer ones ask `day`. */
-export const tonight = query({
-  args: { citySlug: v.string(), now: v.number() },
-  handler: async (ctx, { citySlug, now }) => {
-    const city = await cityBySlug(ctx, citySlug);
-    if (!city) return null;
-    const [from, to] = tonightWindow(now, city.timezone);
-    const rows = await forecast(ctx, city._id);
-    const kind = classify(rows, from, to, now);
-    const temp = meanTemp(rows, from, to);
-    return kind && temp !== null ? { kind, temp } : null;
-  },
-});
 
 /**
  * The weather of the day picked on the strip, for the feed's context row and the places' title: class, mean °C and the

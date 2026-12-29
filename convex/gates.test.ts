@@ -11,11 +11,11 @@ import { test } from 'node:test';
 /** Open to anyone, signed in or not; a rate limit (`caller`) is no gate. A new name here is a decision: what does a script with this get, and what stops it? */
 const OPEN = new Set(
   `auth.signInWithEmailMagicLink cinema.asEvents enquiries.brand hype.seen outreach.opened outreach.answer plans.claim
-  requests.more transit.way transit.home transit.search transit.here transit.leg transit.legOptions waitlist.join
+  requests.more transit.way transit.home transit.search transit.here transit.legOptions waitlist.join
   again.offer cinema.programme cinema.film cities.list compat.check devices.blocked drop.current email.redeemCode   gatherings.open guides.list guides.get guides.author guides.forItem
   homeReminders.stop homeReminders.attachLiveActivity homeReminders.get learn.current legal.page legal.newest
   links.forItem links.feed live.deals map.places map.place outreach.page places.count recap.partners requests.lookup requests.listing scans.resolve search.find
-  search.ideas seo.sitemap surprise.horizon waitlist.confirm weather.tonight weather.day
+  search.ideas seo.sitemap surprise.horizon waitlist.confirm weather.day
   cinema.after campaigns.report email.codeLost mails.offState mails.setOff`.split(/\s+/),
 );
 

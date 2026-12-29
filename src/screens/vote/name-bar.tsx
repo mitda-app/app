@@ -1,11 +1,12 @@
 import { View } from 'react-native';
-import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Field } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { brandSurface, colors, MaxContentWidth, space } from '@/constants/theme';
+import { useAnimatedKeyboardHeight } from '@/hooks/use-animated-keyboard-height';
 import { t } from '@/i18n';
 
 import { web, type useVote } from './options';
@@ -19,8 +20,8 @@ import { web, type useVote } from './options';
  */
 export function NameBar({ vote }: { vote: ReturnType<typeof useVote> }) {
   const insets = useSafeAreaInsets();
-  const keyboard = useAnimatedKeyboard();
-  const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(keyboard.height.value, insets.bottom) }));
+  const keyboard = useAnimatedKeyboardHeight();
+  const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(keyboard.value, insets.bottom) }));
   return (
     <Appear style={{ borderTopWidth: 1, borderTopColor: colors.separator, backgroundColor: web ? brandSurface.flamingo : colors.background }}>
       <Animated.View accessibilityLiveRegion="polite" style={lift}>

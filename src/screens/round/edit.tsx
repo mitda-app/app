@@ -10,7 +10,7 @@ import { Chip } from '@/components/chip';
 import { Appear } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
-import { control } from '@/constants/theme';
+import { control, radius } from '@/constants/theme';
 import { t } from '@/i18n';
 import { useSayHome } from '@/hooks/use-say-home';
 import { roundArgs } from '@/utils/entry';
@@ -61,7 +61,11 @@ export function RoundEditSheet() {
     // Usually cached from the page underneath; otherwise one chip row's room.
     return (
       <Sheet title={t(title)} body={body && t(body)}>
-        <Skeleton height={control.sm} />
+        <View style={chips}>
+          {[104, 132, 88].map((width, i) => (
+            <Skeleton key={width} width={width} height={control.sm} corner={radius.full} row={i} />
+          ))}
+        </View>
       </Sheet>
     );
   }

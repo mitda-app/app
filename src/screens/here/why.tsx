@@ -5,7 +5,7 @@ import { api } from '@convex/_generated/api';
 import { FACTORS } from '@convex/lib/rank';
 import { MIN } from '@convex/lib/time';
 import { ListRow, Section } from '@/components/form';
-import { Skeleton } from '@/components/skeleton';
+import { SkeletonRows } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
@@ -23,7 +23,7 @@ const times = (n: number) => `×${n.toLocaleString(undefined, { maximumFractionD
 export function WhyHere({ kind, id }: { kind: 'event' | 'place'; id: string }) {
   const now = queryClock(useNow(MIN), MIN);
   const r = useQuery(api.why.rankOf, { kind, id, now });
-  if (r === undefined) return <Skeleton height={space.xxxl * 3} />;
+  if (r === undefined) return <SkeletonRows title="group" lead={null} />;
   if (r === null) return null;
   const counted = FACTORS.filter((f) => r.factors[f] !== 1).sort((a, b) => Math.abs(Math.log(r.factors[b])) - Math.abs(Math.log(r.factors[a])));
   const hype = r.override ? h('hypeHand', { value: r.override === 'never' ? h('hypeNone') : t(`proof.${r.override}`) }) : r.hype ? `${t(`proof.${r.hype}`)} · ${h('hypeAuto')}` : h('hypeNone');

@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { withManageTexts } from '@/i18n/manage-texts';
 import { TeamInviteSheet } from '@/screens/manage/team-sheets';
 import { appMeta } from '@/utils/seo';
 
@@ -7,4 +8,4 @@ export function generateMetadata() {
   return appMeta(t('manage.team.invite'));
 }
 
-export default TeamInviteSheet;
+export default withManageTexts(TeamInviteSheet);

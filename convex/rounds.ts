@@ -118,7 +118,7 @@ const tagsOf = (round: Doc<'rounds'>) => (round.tags ?? []).filter((t) => (tagsF
 
 /**
  * The people in a round the viewer may see, and who may hear from them: nobody they removed from their crew or who
- * removed them, and nobody who says they are under 14 since (`MEET_MIN_AGE`; `rounds.dropYoung` takes those out).
+ * removed them, and nobody who says they are under 14 since (`MEET_MIN_AGE`).
  */
 async function visibleIds(ctx: QueryCtx, me: Doc<'users'>, ids: Id<'users'>[], user: Users = cached(ctx)) {
   const users = await Promise.all(ids.map(user));
@@ -971,47 +971,6 @@ export async function removeUserRounds(ctx: MutationCtx, userId: Id<'users'>, te
     await Promise.all(rows.map((r) => ctx.db.delete(r._id)));
   }
 }
-
-/**
- * One-off, for rounds from before the minimum age (2026-12-07, docs/tech/AGE.md rule 11): closes every round whose host
- * says they are under 14 (the others hear "Die Runde fällt aus", as after a ban) and takes such members and requests
- * out of the other rounds. Safe to run again; it walks the table in pages. Run: `npx convex run rounds:dropYoung`.
- */
-export const dropYoung = internalMutation({
-  args: { cursor: v.optional(v.string()) },
-  handler: async (ctx, { cursor }) => {
-    const { page, isDone, continueCursor } = await ctx.db.query('rounds').paginate({ cursor: cursor ?? null, numItems: 25 });
-    const now = Date.now();
-    for (const round of page) {
-      if (hostOut(await ctx.db.get(round.hostId))) {
-        const members = await removeRound(ctx, round);
-        await pushTo(ctx, members.map((m) => m.userId), 'round.closed', {}, `/e/${round.eventId}`);
-        continue;
-      }
-      for (const m of await membersOf(ctx, round._id)) {
-        const person = await ctx.db.get(m.userId);
-        if (!person || tooYoung(person, now)) await takeOut(ctx, round, m);
-      }
-    }
-    if (!isDone) await ctx.scheduler.runAfter(0, internal.rounds.dropYoung, { cursor: continueCursor });
-  },
-});
-
-/**
- * One-off after 1.83 (rounds gained `cityId` for `around`): sets it on the rounds from before. Safe to run again.
- * Run: `npx convex run rounds:backfillCity`.
- */
-export const backfillCity = internalMutation({
-  args: { cursor: v.optional(v.string()) },
-  handler: async (ctx, { cursor }) => {
-    const { page, isDone, continueCursor } = await ctx.db.query('rounds').paginate({ cursor: cursor ?? null, numItems: 100 });
-    for (const round of page) {
-      const event = round.cityId ? null : await ctx.db.get(round.eventId);
-      if (event) await ctx.db.patch(round._id, { cityId: event.cityId });
-    }
-    if (!isDone) await ctx.scheduler.runAfter(0, internal.rounds.backfillCity, { cursor: continueCursor });
-  },
-});
 
 /**
  * Keeps `rounds.startsAt` (the copy behind `by_start`) equal to the event's start. Call it wherever an event's start

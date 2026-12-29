@@ -12,13 +12,13 @@ import { Appear } from '@/components/motion';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
 import { colors, radius, space, type icons } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { formatAgo } from '@/utils/format';
 
-import { useRowAction } from './admin/actions';
-import { MoreRow, StaggerRow, useShown } from './admin/panes';
 import { Actions, ListSkeleton, Page } from './page';
 import { VenueReports } from './reports';
+import { MoreRow, StaggerRow, useShown } from './rows';
 
 type Notice = FunctionReturnType<typeof api.notify.mine>[number];
 
@@ -42,6 +42,11 @@ const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: '
   'item.scheduled': { key: 'itemScheduled', icon: 'checked', fallback: 'item' },
   'item.approvedEdited': { key: 'itemApprovedEdited', icon: 'checked', fallback: 'item', detail: true },
   'trust.changed': { key: 'trustChanged', icon: 'shield', fallback: 'venue' },
+  'tip.first': { key: 'tipFirst', icon: 'group', fallback: 'venue' },
+  'tip.morning': { key: 'tipMorning', icon: 'morning', fallback: 'venue', detail: true },
+  'tip.near': { key: 'tipNear', icon: 'trophy', fallback: 'venue', detail: true },
+  'tip.repeat': { key: 'tipRepeat', icon: 'calendar', fallback: 'item', detail: true },
+  'tip.sign': { key: 'tipSign', icon: 'qr', fallback: 'venue' },
   'admin.message': { key: 'adminMessage', icon: 'mail', fallback: 'venue' },
   'admin.digest': { key: 'adminDigest', icon: 'inbox', fallback: 'item' },
 };
@@ -114,6 +119,8 @@ export function ManageActivity({ org }: { org: string }) {
       path = venue ? `/manage/${venue}/messages` : '/manage/join';
     } else if (n.kind.startsWith('terms.') && venue) {
       path += '/terms';
+    } else if (n.kind === 'tip.sign' && venue) {
+      path += '/place';
     } else if (n.kind.startsWith('request.')) {
       if (n.kind !== 'request.approved' || !venue) path = '/manage/join';
     } else if (venue && n.target) {

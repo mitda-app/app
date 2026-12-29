@@ -149,7 +149,7 @@ export const en: typeof de = {
   state: {
     in: { one: 'You are in the draw', many: 'You are all in the draw' },
     won: { one: 'You won!', many: 'You all won!' },
-    coming: { one: 'You are in', many: 'You are in' },
+    coming: { one: 'You’re in', many: 'You’re in' },
     waiting: { one: 'Not drawn this time', many: 'Not drawn this time' },
     lost: { one: 'Not drawn this time', many: 'Not drawn this time' },
     gone: { one: 'Without you this time', many: 'Without you this time' },
@@ -167,7 +167,7 @@ export const en: typeof de = {
     askTitle: 'Really say no?',
     askBody: 'Your spot goes to somebody else. You can’t take this back.',
   },
-  coming: { title: 'You are in.', body: 'Your name is on the list at the door. Bring your ID.', no: 'I can’t come after all' },
+  coming: { title: 'You’re in.', body: 'Your name is on the list at the door. Bring your ID.', no: 'I can’t come after all' },
   lost: {
     title: 'Not this time.',
     waiting: { one: 'If somebody says no, you may move up. We’ll tell you by %{at}.', many: 'If somebody says no, you may all move up. We’ll tell you by %{at}.' },

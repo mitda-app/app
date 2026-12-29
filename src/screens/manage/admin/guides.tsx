@@ -20,6 +20,7 @@ import { useToast } from '@/components/toast';
 import { control, radius, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
@@ -31,7 +32,6 @@ import { copyLink, publicUrl } from '@/utils/share';
 
 import { useBinned } from '../bin';
 import { DangerButton, NotFound, Submit as InlineSubmit } from '../page';
-import { useRowAction } from './actions';
 import { IdeaPane, ThinPane } from './guide-ideas';
 import { authorPath, ideaPath, isStale, moved, paneOf, thinPath } from './guides-model';
 import { ItemList, type Item } from './list';

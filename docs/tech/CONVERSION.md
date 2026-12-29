@@ -98,13 +98,15 @@ Known limits: the emailed link only works in the browser that asked (the library
 | `store` | `/get` sends someone to a store, or a store button there is tapped |
 | `start` | the start page (`/hello`) is shown ([SITE.md](SITE.md)) |
 | `startGo` | its button "Was geht heute?" is tapped (hero or closing) |
-| `venueJoin` | "Laden eintragen" is tapped on `/for-places` |
+| `venueJoin` | a Place's request is stored, from `/for-places/start` or `/claim/<code>` |
+| `organizerJoin` | an organizer's request is stored (`/for-organizers`) |
+| `brandJoin` | a brand's enquiry is stored (`/for-brands`) |
 | `appBanner` | the web app's app strip shows ("App banner" above) |
 | `appBannerTap` | it is tapped, on to `/get` |
 | `planLink` | a plan's link went out through the system's share: from the share sheet, or from the vote page (its own share button, "Leute dazuholen") ([SHARING.md](SHARING.md#measuring)) |
 | `planImage` | a plan's picture and text went out through the system's share ("Als Bild & Text teilen") |
 
-Read it on the admins' Zahlen page, "Teilen und abstimmen" (`pulse.adminStats`: each step over 7 and 30 days with its share of the step before, and link against picture; [NUMBERS.md](NUMBERS.md#the-page)), or per day with `npx convex run funnel:report` (last 30 days, one row per day and step). Read down the list: `open → voted` is the page doing its job; `voted → offer` should be near 1 (lower: the offer is not seen); `offer → signin` is the promise, `signin → account` the sign-in itself (email: the link has to be opened; `linkfail` is one reason it isn't); `account → store` the bridge.
+Read it on the admins' Zahlen page, "Teilen und abstimmen" (`pulse.adminPast` and `adminStats`: each step over 7 and 30 days with its share of the step before, and link against picture; [NUMBERS.md](NUMBERS.md#the-page)), or per day with `npx convex run funnel:report` (last 30 days, one row per day and step). Read down the list: `open → voted` is the page doing its job; `voted → offer` should be near 1 (lower: the offer is not seen); `offer → signin` is the promise, `signin → account` the sign-in itself (email: the link has to be opened; `linkfail` is one reason it isn't); `account → store` the bridge.
 
 The emailed sign-in link finishes on `/auth/link`, which goes back to the vote page that asked (`ASKED` in `next-step.tsx`), so it counts as `account` too. Known limits: Counts are taps, not people.
 

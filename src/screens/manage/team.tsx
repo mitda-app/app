@@ -12,13 +12,13 @@ import { Appear } from '@/components/motion';
 import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
+import { useRowAction } from '@/hooks/use-row-action';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
-import { useRowAction } from './admin/actions';
 import { ROLE_OPTIONS } from './choices';
 import { Actions, AddRow, DangerButton, ListSkeleton, Page } from './page';
 

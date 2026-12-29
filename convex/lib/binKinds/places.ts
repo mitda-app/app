@@ -3,6 +3,7 @@
 // (`purged`) so no place source brings it back as new.
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
+import { countRound } from '../../campaigns';
 import type { BinKind } from '../bin.ts';
 import { byId, drop, dropLinks, dropReminders, forgetFinds, gone, ROWS } from './cascade.ts';
 import { checkDeal, later, purgeDeal, purgeEvent, purgeSeries } from './events.ts';
@@ -18,8 +19,11 @@ export async function purgePlace(ctx: MutationCtx, p: Doc<'places'>) {
   for (const s of await ctx.db.query('eventSeries').withIndex('by_place', (q) => q.eq('placeId', id)).take(5)) if (!(await purgeSeries(ctx, s))) return false;
   for (const d of await ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', id)).take(5)) if (!(await purgeDeal(ctx, d))) return false;
   if ((await ctx.db.query('eventSeries').withIndex('by_place', (q) => q.eq('placeId', id)).first()) || (await ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', id)).first())) return false;
+  // Its own deals are gone; one that a merge moved to another Place lives on, and its counter follows (campaigns.ts).
+  const rounds = await ctx.db.query('redemptions').withIndex('by_place', (q) => q.eq('placeId', id)).take(ROWS);
+  for (const r of rounds) await countRound(ctx, r, null);
   const full = [
-    await drop(ctx, await ctx.db.query('redemptions').withIndex('by_place', (q) => q.eq('placeId', id)).take(ROWS)),
+    await drop(ctx, rounds),
     await drop(ctx, await ctx.db.query('showings').withIndex('by_place_start', (q) => q.eq('placeId', id)).take(ROWS)),
     await drop(ctx, await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', id)).take(ROWS)),
     await drop(ctx, await ctx.db.query('signScans').withIndex('by_place_day', (q) => q.eq('placeId', id)).take(ROWS)),

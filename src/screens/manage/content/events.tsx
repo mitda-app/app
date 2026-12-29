@@ -56,6 +56,8 @@ function EventRow({ e, index, withDate, onPress, trailing }: { e: Row; index: nu
         meta={[withDate ? formatLong(e.startsAt) : formatTime(e.startsAt), e.placeName].filter(Boolean).join(' · ')}
         title={e.title}
         badges={badges}
+        // It opens something, and "Fällt aus" sits inside it: a button in a button is no HTML.
+        accessibilityRole="link"
         onPress={onPress}
         trailing={trailing}
       />
@@ -67,14 +69,14 @@ function EventRow({ e, index, withDate, onPress, trailing }: { e: Row; index: nu
 function ProgramSkeleton({ rowsOnly }: { rowsOnly?: boolean }) {
   return (
     <Animated.View exiting={skeletonOut} style={{ gap: space.xl }}>
-      {rowsOnly ? null : <Skeleton height={touchTarget * 4} />}
+      {rowsOnly ? null : <Skeleton height={touchTarget * 4} corner={radius.xl} />}
       <ListSkeleton rows={3} />
     </Animated.View>
   );
 }
 
 /** "Programm": the venue's week at a glance. Tap a day for its events, a free day for a new event on that date. */
-export function ManageEvents({ org }: { org: string }) {
+export function ManageEvents({ org, top }: { org: string; /** Under the title: Programm's two halves (../guided/deals.tsx `ProgramTabs`). */ top?: ReactNode }) {
   const router = useRouter();
   const brand = useBrand();
   // The clock moves on with the open page: the queries in quarter hours (their last answers stay meanwhile), a series
@@ -113,6 +115,7 @@ export function ManageEvents({ org }: { org: string }) {
     return (
       <Page title="">
         <Hero title={TITLE} />
+        {top}
         <ProgramSkeleton />
       </Page>
     );
@@ -152,6 +155,7 @@ export function ManageEvents({ org }: { org: string }) {
   return (
     <Page title="">
       <Hero title={TITLE} line={line} />
+      {top}
       {/* The list's one filter: a menu pill, as everywhere in the dashboard. */}
       <View style={{ alignItems: 'flex-start' }}>
         <MenuPill

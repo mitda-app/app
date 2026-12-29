@@ -22,11 +22,12 @@ const kind = v.union(v.literal('event'), v.literal('place'), v.literal('gatherin
 
 async function targetOf(ctx: QueryCtx, r: { kind: Doc<'reports'>['kind']; targetId: string; context?: string }) {
   // A round or invitation report names no venue (never in `forOrganizer`); its title is what it was when it was reported.
-  if (r.kind === 'round') return { title: r.context ?? 'Offene Runde', organizerId: undefined };
-  if (r.kind === 'gathering') return { title: r.context ?? 'Einladung', organizerId: undefined };
+  if (r.kind === 'round') return { title: r.context ?? 'Offene Runde', organizerId: undefined, own: false };
+  if (r.kind === 'gathering') return { title: r.context ?? 'Einladung', organizerId: undefined, own: false };
   const id = ctx.db.normalizeId(r.kind === 'event' ? 'events' : 'places', r.targetId);
   const doc = id ? await ctx.db.get(id) : null;
-  return doc && { title: 'title' in doc ? doc.title : doc.name, organizerId: doc.organizerId };
+  // `own`: the venue answers for it. An event a source or one of us put in is under its name, but not its entry.
+  return doc && { title: 'title' in doc ? doc.title : doc.name, organizerId: doc.organizerId, own: !('source' in doc) || doc.source === 'organizer' };
 }
 
 /** The admin's view of a round report: the person reported (to ban), the reporter, and the round while it lasts (to close). */
@@ -132,6 +133,7 @@ export async function reportOut(ctx: QueryCtx, r: Doc<'reports'>) {
     targetId: r.targetId,
     title: target?.title ?? null,
     organizerId: target?.organizerId ?? null, // whose item it is now
+    own: target?.own ?? true, // false: upheld costs that venue nothing (`resolve`)
     reason: r.reason,
     note: r.note ?? null,
     email: r.email ?? null,
@@ -143,15 +145,6 @@ export async function reportOut(ctx: QueryCtx, r: Doc<'reports'>) {
     gathering: r.kind === 'gathering' ? await gatheringReport(ctx, r) : null,
   };
 }
-
-/** Admin queue: every open report, newest first. */
-export const open = query({
-  args: {},
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-    return Promise.all((await openReports(ctx)).map((r) => reportOut(ctx, r)));
-  },
-});
 
 /** A venue's open reports about its own places and events: no DSA notices, and nothing about who reported. */
 export const forOrganizer = query({
@@ -174,7 +167,7 @@ export const forOrganizer = query({
 
 /**
  * "Erledigt": closes the report and drops the reporter's email and name (they were only there for the confirmation and
- * the answer). `upheld`: the report was right; the venue whose item it is drops a trust level (docs/tech/ADMIN.md).
+ * the answer). `upheld`: the report was right; the venue whose entry it is drops a trust level (docs/tech/ADMIN.md).
  * `outcome`: the decision the reporter is mailed first (DSA Art. 16(5)), with the optional `reason`; only a report with
  * an address gets one, and it cannot be closed without: closing deletes the address, so an admin build from before
  * `outcome` gets 'needs outcome' and updates.
@@ -194,12 +187,14 @@ export const resolve = mutation({
       const { subject, mail } = decisionMail((await targetOf(ctx, report))?.title, outcome, reason, lang);
       await mailTo(ctx, 'decision', report.email, subject, mail, 30_000);
     }
-    await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined, name: undefined });
+    await ctx.db.patch(id, { status: 'done', resolvedAt: Date.now(), email: undefined, name: undefined });
     await clearClaim(ctx, claimKey('report', id));
     await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: [report.reason, upheld && 'upheld', outcome && (report.email ? `mailed: ${outcome}` : outcome)].filter(Boolean).join('; ') });
     // The venue stored with the report: the item may be gone by now (deleted after the report).
-    if (upheld) await noteReport(ctx, report, user._id);
-    if (upheld) await demote(ctx, user, report.organizerId ?? (await targetOf(ctx, report))?.organizerId, `report ${id}: ${report.reason}`);
+    if (!upheld) return;
+    await noteReport(ctx, report, user._id);
+    const target = await targetOf(ctx, report);
+    if (target?.own ?? true) await demote(ctx, user, report.organizerId ?? target?.organizerId, `report ${id}: ${report.reason}`);
   },
 });
 

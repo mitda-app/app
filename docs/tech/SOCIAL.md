@@ -170,7 +170,7 @@ The phone keeps three things (native only, `src/utils/kept-night.ts`, storage in
 - **The running deal:** the redeem screen's own answer, while it is claimed or live. The redeem screen opens from it. Activating still needs a connection, and the code that changes every 30 s stays empty ("··") without one. An answer from the future (the phone's clock was turned back) is ignored. A guest has none: signing out forgets it.
 - **The last ride home** per spot and night, from any "Wie komm ich heim?" that was answered.
 
-After 2 s without a connection (8 s when nothing is kept) Pläne shows it under "Kein Netz. Stand 22:14." (`src/screens/plans/kept.tsx`), and Entdecken's offline message leads there. The tab comes back by itself with the connection.
+After 2 s without a connection (8 s when nothing is kept) Pläne shows it under "Gerade nicht live. Stand 22:14." (`src/screens/plans/kept.tsx`), and Entdecken's offline message leads there. The tab comes back by itself with the connection.
 
 ## Code
 

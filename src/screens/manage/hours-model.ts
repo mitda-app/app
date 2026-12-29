@@ -17,7 +17,7 @@ export const fromHours = (hours: Hours | null, today: string): HoursForm => ({
 /** Weekdays (0 = Mon) without an answer. */
 export const missingDays = (week: HoursForm['week']) => week.flatMap((ranges, d) => (ranges === null ? [d] : []));
 
-/** What `manage.updatePlace` takes; null when nothing at all is answered (= unknown). */
+/** What `facts.patchPlace` takes; null when nothing at all is answered (= unknown). */
 export function toHours({ week, eventsOnly, exceptions }: HoursForm): Omit<Hours, 'source'> | null {
   if (eventsOnly) return { ...EVENTS_ONLY, ...(exceptions.length > 0 && { exceptions }) };
   const unset = missingDays(week);

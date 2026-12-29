@@ -18,9 +18,9 @@ test('trust starts at the third approved item', () => {
 });
 
 test('the admin override beats the approval count, both ways', () => {
-  assert.ok(isTrusted({ approvedCount: 0, trusted: true }));
-  assert.ok(!isTrusted({ approvedCount: 9, trusted: false }));
-  assert.ok(isTrusted({ approvedCount: 3, trusted: undefined }));
+  assert.ok(isTrusted({ approvedCount: 0, trust: 'trusted' }));
+  assert.ok(!isTrusted({ approvedCount: 9, trust: 'new' }));
+  assert.ok(isTrusted({ approvedCount: 3, trust: undefined }));
 });
 
 test('claims: unowned and house places are claimable, the place of a venue is not', () => {

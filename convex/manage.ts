@@ -36,7 +36,7 @@ import { publishedOf } from './lib/legal';
 import { newsOf } from './lib/legalGist';
 import { termsFrom } from './lib/terms';
 import { CITY_TZ, feedWindow, fromWallClock, HOUR, nightOf, wallClock } from './lib/time';
-import schema, { hours as hoursValidator, imageCrop, imageFields, setting, slot } from './schema';
+import schema, { imageCrop, imageFields, setting, slot } from './schema';
 
 const MAX_PLACES = 50;
 
@@ -288,6 +288,7 @@ export const home = query({
         trust: trustOf(organizer), // 'new' | 'trusted' | 'partner' (docs/tech/ADMIN.md)
         approvedCount: organizer.approvedCount,
         trustAfter: TRUST_AFTER,
+        rests: organizer.nudges?.rests ?? {}, // tips somebody said "Nicht jetzt" to (convex/nudges.ts)
         role: access.role,
         asAdmin: access.asAdmin,
       },
@@ -361,30 +362,6 @@ export const place = query({
       ...formState(p),
       ...(await imageOut(ctx, p)),
     };
-  },
-});
-
-export const updatePlace = mutation({
-  args: {
-    organizerId: v.string(),
-    placeId: v.string(),
-    name: v.string(),
-    address: v.string(),
-    categories: v.array(v.string()),
-    setting,
-    priceLevel: v.number(),
-    tags: v.array(v.string()),
-    awareness: v.optional(v.array(v.string())), // every ticked signal; unset = leave them alone
-    hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown
-    description: v.optional(v.string()), // unset = leave it alone (builds before descriptions), '' clears
-    ...imageArgs,
-  },
-  handler: async (ctx, { organizerId, placeId, imageUrl, imageId, imageHidden, imageCrop, ...fields }) => {
-    const access = await gate(ctx, organizerId);
-    const p = need(await findPlace(ctx, access, placeId));
-    // The form sends the picture group whole: an unset field of it is cleared.
-    const { pendingChange } = await venuePatchPlace(ctx, access, p, { ...fields, image: { imageUrl, imageId, imageHidden, imageCrop } });
-    return { pendingChange };
   },
 });
 
@@ -743,7 +720,7 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
-  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'publishOk', 'campaignId', 'brand', 'stockAt', 'stockOutAt').fields,
+  ...schema.tables.deals.validator.omit('binnedAt', 'placeId', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen', 'publishOk', 'campaignId', 'brand', 'given', 'stockAt', 'stockOutAt').fields,
   // A venue's own limit: 'ever' is a campaign's (convex/campaigns.ts).
   cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
   placeId: v.string(),

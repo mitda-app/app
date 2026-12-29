@@ -7,12 +7,11 @@ import { demoted, demotion, promotion, TRUST_AFTER, trustOf } from './trust.ts';
 
 const venue = (approvedCount: number, more: object = {}) => ({ approvedCount, ...more });
 
-test('the level: house, a set level, the old boolean, then the approvals rule', () => {
+test('the level: house, a set level, then the approvals rule', () => {
   assert.equal(trustOf(venue(0, { isHouse: true, trust: 'new' })), 'partner');
+  assert.equal(trustOf(venue(0, { isHouse: true, trusted: true })), 'partner'); // the stored house account, with its leftover field
   assert.equal(trustOf(venue(0, { trust: 'partner' })), 'partner');
-  assert.equal(trustOf(venue(9, { trust: 'new', trusted: true })), 'new');
-  assert.equal(trustOf(venue(0, { trusted: true })), 'trusted');
-  assert.equal(trustOf(venue(9, { trusted: false })), 'new');
+  assert.equal(trustOf(venue(9, { trust: 'new' })), 'new');
   assert.equal(trustOf(venue(TRUST_AFTER - 1)), 'new');
   assert.equal(trustOf(venue(TRUST_AFTER)), 'trusted');
 });
@@ -32,5 +31,4 @@ test('promotion: only the approval that reaches the rule, and never over a set l
   assert.equal(promotion(venue(TRUST_AFTER)), null);
   assert.equal(promotion(venue(0)), null);
   assert.equal(promotion(venue(TRUST_AFTER - 1, { trust: 'new' })), null);
-  assert.equal(promotion(venue(TRUST_AFTER - 1, { trusted: false })), null);
 });

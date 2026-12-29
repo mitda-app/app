@@ -282,7 +282,7 @@ export const update = mutation({
     where: v.optional(whereV),
     name: v.optional(v.string()),
     // false: "Nicht mehr zeigen", the request and what came with it are gone. Asking is `requestPublish`.
-    askPublic: v.optional(v.boolean()),
+    askPublic: v.optional(v.literal(false)),
   },
   handler: async (ctx, { token, guestToken, ...args }) => {
     const g = await hosted(ctx, token, guestToken);

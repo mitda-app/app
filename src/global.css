@@ -46,6 +46,7 @@
   --brand-deal-text: #a5467c;
   --brand-selected: #2a0a1e;
   --brand-on-selected: #fac7e1;
+  --brand-sheen: #fac7e1;
   --poster-bg: #fac7e1;
   --poster-gradient: radial-gradient(140% 110% at 100% 100%, #be6d9a 0%, #d98bb5 40%, #fac7e1 80%);
   --poster-fg: #2a0a1e;
@@ -73,6 +74,7 @@
     --brand-deal-text: #e58bbe;
     --brand-selected: #fac7e1;
     --brand-on-selected: #2a0a1e;
+    --brand-sheen: #7a3a62;
     --poster-bg: #2a0a1e;
     --poster-gradient: radial-gradient(120% 90% at 100% 100%, #a5467c 0%, #5a1d42 40%, #2a0a1e 75%);
     --poster-fg: #fac7e1;

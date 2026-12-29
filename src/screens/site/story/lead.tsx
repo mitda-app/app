@@ -34,7 +34,10 @@ export function BrandAsk({ kind, onKind, brand, onBrand }: { kind: Kind; onKind:
       fields={{ brand }}
       onPick={(step, option) => (step === 'give' ? onKind(option as Kind) : undefined)}
       onField={(id, value) => (id === 'brand' ? onBrand(value) : undefined)}
-      send={({ form, picked, note, website }) => enquire({ email: form.email, brand: form.brand, give: (picked.give?.[0] as Kind) ?? kind, contactName: form.name, phone: form.phone, note, website })}
+      send={async ({ form, picked, note, website }) => {
+        await enquire({ email: form.email, brand: form.brand, give: (picked.give?.[0] as Kind) ?? kind, contactName: form.name, phone: form.phone, note, website });
+        track('brandJoin');
+      }}
     />
   );
 }
@@ -57,7 +60,7 @@ export function OrganizerAsk({ organizer = '', event, onEvent }: { /** From a li
       onField={(id, value) => (id === 'event' ? onEvent(value) : undefined)}
       send={async ({ form, note, website }) => {
         await request({ citySlug: DEFAULT_CITY, email: form.email, organizer: form.organizer, event: form.event, contactName: form.name, phone: form.phone, note, website });
-        track('venueJoin');
+        track('organizerJoin');
       }}
     />
   );

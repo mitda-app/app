@@ -16,7 +16,7 @@ import { cached } from './lib/cache';
 import { CATEGORY_KEYS } from './lib/categories';
 import { imageFor } from './lib/images';
 import { text } from './lib/manage';
-import { changedIn, cutsOf, groupsOf, JUDGED, LEARNS, mayTell, memoryFor, newRules, notesToRules, PROFILE, READS, RULE_MAX, RULES_PROMPT, RULES_SCHEMA, rulesInput, skipOf, skipRule, skipsAt, TALLIED, TITLED, type Memory, type Topic } from './lib/memory';
+import { changedIn, cutsOf, groupsOf, JUDGED, LEARNS, mayTell, memoryFor, newRules, PROFILE, READS, RULE_MAX, RULES_PROMPT, RULES_SCHEMA, rulesInput, skipOf, skipRule, skipsAt, TALLIED, TITLED, type Memory, type Topic } from './lib/memory';
 import { creatorOf } from './lib/note';
 import { claude, isLater, ROUTES, type Asked, type Meter, type Task } from './lib/reader';
 import { fold } from './lib/search';
@@ -170,28 +170,6 @@ export async function leaveOut(ctx: MutationCtx, sourceId: Id<'sources'>, word: 
   else await ctx.db.insert('aiRules', { task: 'listing', text, on: true, sourceId, field: 'event', from: [], by });
 }
 
-/**
- * Once, after the deploy that brings the rules (docs/tech/AI.md "Rules"): each source's free notes and its list of what
- * to leave out become rules of that source. Safe to run again: what has moved is gone from the source.
- */
-export const moveNotes = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    let [sources, moved] = [0, 0];
-    for (const s of await ctx.db.query('sources').take(500)) {
-      const skip = [...(s.skip ?? [])].reverse().map((x) => ({ text: skipRule(x), field: 'event' })); // the newest was first
-      const rules = [...notesToRules(s.notes ?? '').map((text) => ({ text, field: undefined })), ...skip];
-      const have = new Set((await rulesOfSource(ctx, s._id)).filter((r) => !r.deleted).map((r) => fold(r.text)));
-      const fresh = rules.filter((r) => !have.has(fold(r.text)));
-      for (const r of fresh) await ctx.db.insert('aiRules', { task: 'listing', ...r, on: true, sourceId: s._id, from: [] });
-      if (s.notes !== undefined || s.skip) await ctx.db.patch(s._id, { notes: undefined, skip: undefined });
-      sources += Number(fresh.length > 0);
-      moved += fresh.length;
-    }
-    return { sources, rules: moved };
-  },
-});
-
 /** The corrections worth a rule, in groups (lib/memory.ts `groupsOf`), each with the rules there are for it. */
 export const toLearn = internalQuery({
   args: {},
@@ -295,7 +273,7 @@ async function ruleOut(ctx: QueryCtx, get: Get, r: Doc<'aiRules'>, me: Id<'users
   return {
     ...{ _id: r._id, at: r._creationTime, task: r.task, text: r.text, on: r.on, field: r.field ?? null, category: r.category ?? null },
     learnedFrom: r.from.length, // 0: a person wrote it
-    by: await whoOf(get, r.by, me), // who wrote it, or last changed a learned one; null: as it was learned, or moved from a source's old notes
+    by: await whoOf(get, r.by, me), // who wrote it, or last changed a learned one; null: as it was learned
     ...(await whereOf(ctx, get, r)),
   };
 }

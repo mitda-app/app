@@ -6,6 +6,7 @@ import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ErrorDetail } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { control, onPoster, siteShell, space } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -20,8 +21,8 @@ const ART = {
   broken: { source: require('@/assets/images/illustrations/traffic-cone.png'), aspect: 272 / 354 },
 };
 
-/** `missing`: the 404. `broken`: something threw; `retry` re-renders the route. */
-export function Lost({ kind, retry }: { kind: keyof typeof ART; retry?: () => void }) {
+/** `missing`: the 404. `broken`: something threw; `retry` re-renders the route, `detail` is the error for admins. */
+export function Lost({ kind, retry, detail }: { kind: keyof typeof ART; retry?: () => void; detail?: string }) {
   const router = useRouter();
   const art = ART[kind];
   const height = kind === 'missing' ? siteShell.lost.sign : siteShell.lost.cone;
@@ -54,6 +55,7 @@ export function Lost({ kind, retry }: { kind: keyof typeof ART; retry?: () => vo
           )}
           {retry ? <SiteLink href={START_PATH} label={t('site.lost.home')} chevron /> : <SiteLink href="/for-places" label={t('site.lost.venues')} chevron />}
         </View>
+        <ErrorDetail text={detail} />
       </SiteHero>
     </SitePage>
   );

@@ -19,10 +19,11 @@ import { manageLayout, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 
+import { SearchField } from '../../rows';
 import { SheetHost } from '../actions';
 import { Filters } from '../list';
 import { DealPane, SeriesPane } from '../panels';
-import { AdminScreen, ListOrDetail, SearchField, useSelection, VenueFilter } from '../panes';
+import { AdminScreen, ListOrDetail, useSelection, VenueFilter } from '../panes';
 import { thingKey, type RelKind } from '../thing';
 import { PlacePane } from '../place';
 import { Week } from './days';

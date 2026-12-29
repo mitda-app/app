@@ -60,6 +60,9 @@ daily('empty the bin', 3, 50, 'mutation', internal.bin.purgeDue);
 // "Stimmt was nicht?" (LEGAL.md): closed reports go after 6 months.
 daily('delete old reports', 3, 45, 'mutation', internal.reports.cleanup);
 
+// Tips to a Place's people (MANAGE.md "Nudges"): 11:00 in winter, noon in summer, when a bar is awake and nothing is on.
+daily('tips to places', 10, 0, 'mutation', internal.nudges.tick);
+
 // Changed Partnerbedingungen (LEGAL.md "Changing a text"): tells who has not heard yet, and reminds a week before the gate.
 daily('announce changed partner terms', 9, 15, 'mutation', internal.legal.tell);
 daily('announce changed terms of use', 9, 45, 'mutation', internal.legal.tellAccounts);

@@ -12,7 +12,7 @@ const baselinePath = join(root, 'convex', 'flags-baseline.json');
 /** Days a flag may outlive its expiry with a warning (and is warned about before it). */
 export const GRACE_DAYS = 14;
 /** The readers and which argument holds the key. */
-export const READERS = { useFlag: 0, useVariant: 0, flagOn: 1, variantOf: 1 };
+export const READERS = { useFlag: 0, useVariant: 0, flagOn: 1 };
 /** Where the readers are defined: they forward a typed key, not a read of their own. */
 const DEFINERS = ['src/utils/flags.tsx', 'convex/flags.ts'];
 
@@ -101,7 +101,7 @@ export function readProblems(flags, retired, reads) {
   }
   const read = new Set(reads.map((r) => r.key));
   for (const key of Object.keys(flags)) {
-    if (!read.has(key)) errors.push(`convex/lib/flags.ts: flag '${key}' is never read: read it with useFlag/useVariant/flagOn/variantOf, or remove it and add it to RETIRED.`);
+    if (!read.has(key)) errors.push(`convex/lib/flags.ts: flag '${key}' is never read: read it with useFlag/useVariant/flagOn, or remove it and add it to RETIRED.`);
   }
   return errors;
 }

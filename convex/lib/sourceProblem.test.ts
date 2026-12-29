@@ -15,7 +15,6 @@ test('problemText says it in words, with the detail', () => {
   assert.equal(problemText('maps blocked', 'Suche „Bar“'), 'Google Maps hält uns für einen Bot. Suche „Bar“.');
   assert.equal(problemText('http 404'), 'Die Seite antwortet mit Fehler 404.');
   assert.equal(problemText('ai 429'), 'Die KI ist ausgelastet (429).');
-  assert.equal(problemText('gemini 429'), 'Die KI ist ausgelastet (429).'); // stored before the move to Claude
   assert.equal(problemText('ai 529'), 'Die KI antwortet mit Fehler 529.');
   assert.equal(problemText('ai refusal'), 'Die KI konnte die Seite nicht lesen (refusal).');
   assert.equal(problemText('Cannot read properties of undefined'), 'Fehler: Cannot read properties of undefined');

@@ -65,7 +65,7 @@ A new step: add it to `USE_STEPS`, call `trackUse`, add its label (`manage.admin
 
 A plan sent to the group is not a `use_` step: `planLink` and `planImage` (`SHARE_STEPS`) count every send, through the same `POST /funnel` ([SHARING.md](SHARING.md#measuring)).
 
-The sign-in sheet is counted per reason, and the first start's poster (`ASK_STEPS`; [AUTH.md](AUTH.md#counting-the-ask)): the page shows them under "Nach dem Konto gefragt" (`asks`, `first` of `pulse.adminStats`, 30 days).
+The sign-in sheet is counted per reason, and the first start's poster (`ASK_STEPS`; [AUTH.md](AUTH.md#counting-the-ask)): the page shows them under "Nach dem Konto gefragt" (`asks`, `first`, 30 days).
 
 ## The off switch
 
@@ -80,9 +80,9 @@ Konto → App → "Nutzung mitzählen" (1.45) is the objection under Art. 21 GDP
 
 ## The page
 
-`pulse.adminStats({ now })`, admins only: live numbers from one scan of `installs` (newest 5000; beyond that `truncated` and the page says "lower bound"), history from the counter rows (30 days, 8 weeks, 6 months). The page sends a clock that ticks every 2 minutes, so "online" stays the last 15 minutes while the page is open. A week's return share shows a dash until its last new install has had the 1 / 7 / 28 days.
+Two queries, admins only, added up on the page (`addHistory`, `convex/lib/pulse.ts`): `pulse.adminPast({ day })`, the counter rows of the closed days, read once a day; and `pulse.adminStats({ now })`, what moves: today, the beats' own `p_` rows (they count on a past Monday or 1st), and live numbers from one scan of `installs` (newest 5000; beyond that `truncated` and the page says "lower bound"), history from the counter rows (30 days, 8 weeks, 6 months). The page sends a clock that ticks every 2 minutes, so "online" stays the last 15 minutes while the page is open. A week's return share shows a dash until its last new install has had the 1 / 7 / 28 days.
 
-"Teilen und abstimmen" on the page comes from the same counter rows, so the query reads nothing more: `shares` (a plan sent as a link, as picture and text) and `funnel` (the vote page's `open → voted → offer → signin → account → store`, [CONVERSION.md](CONVERSION.md#funnel)), each over 7 and 30 days; a funnel row also says its share of the step before it over 30 days, a dash when that step is 0.
+"Teilen und abstimmen" on the page comes from the same counter rows, so the queries read nothing more: `shares` (a plan sent as a link, as picture and text) and `funnel` (the vote page's `open → voted → offer → signin → account → store`, [CONVERSION.md](CONVERSION.md#funnel)), each over 7 and 30 days; a funnel row also says its share of the step before it over 30 days, a dash when that step is 0.
 
 ## Limits, known
 

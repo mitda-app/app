@@ -54,8 +54,8 @@ export const week = query({
               .first()
           : null;
         const { image, noImage } = await imageFor(ctx, e, place);
-        // shortcut: the rule of `finds.newEvents` plus the picture, not the tile's cells; call the facts function of
-        // convex/lib/facts.ts once it exists, so a card and its tile can never count differently.
+        // shortcut: not the tile's cells; call the facts function of convex/lib/facts.ts once it exists, so a card and its
+        // tile can never count differently.
         const missing = [!e.placeId && 'place', find?.fact?.noTime && 'time', e.categories.length === 0 && 'categories', !e.isFree && e.priceMin === undefined && 'price', !image && !noImage && 'picture'].filter((m): m is string => !!m);
         return {
           _id: e._id,

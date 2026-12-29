@@ -1,5 +1,5 @@
 import { useMutation } from 'convex/react';
-import { useRef, useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -8,40 +8,11 @@ import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section } from '@/components/form';
 import { RouteSheet } from '@/components/route-sheet';
 import { Sheet, SheetHost } from '@/components/sheet';
-import { useToast } from '@/components/toast';
+import { useRowAction } from '@/hooks/use-row-action';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
 
 import { useDecisions } from './inbox/decide';
-
-/**
- * Runs the action of a row in a list that has no form (COMPONENTS.md "Feedback"): success haptic + toast (`done`), or
- * error haptic + the backend's reason as a toast. A form uses `useRun` (src/hooks/use-run.ts) and shows its error inline.
- * One call at a time per hook, so a double tap doesn't send twice. Resolves to whether it worked.
- */
-export function useRowAction() {
-  const toast = useToast();
-  const busy = useRef(false);
-  return async <T,>(run: () => Promise<T>, done?: string | ((result: T) => string | undefined)) => {
-    if (busy.current) return false;
-    busy.current = true;
-    try {
-      const result = await run();
-      haptic.success();
-      const text = typeof done === 'function' ? done(result) : done;
-      if (text) toast.show(text);
-      return true;
-    } catch (e) {
-      haptic.error();
-      toast.show(errorText(e));
-      return false;
-    } finally {
-      busy.current = false;
-    }
-  };
-}
 
 export { SheetHost };
 

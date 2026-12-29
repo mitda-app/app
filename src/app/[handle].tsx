@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { api } from '@convex/_generated/api';
 import { parseHandle } from '@convex/lib/placePage';
 import { HOUR } from '@convex/lib/time';
-import { ThemedView } from '@/components/themed-view';
+import { DetailSkeleton } from '@/components/detail';
 import { t } from '@/i18n';
 import { PlaceLink, PlaceLinkPage } from '@/screens/place-link';
 import { queryClock } from '@/utils/clock';
@@ -33,7 +33,7 @@ export async function generateMetadata(request: { url: string } | undefined, par
 function InApp({ segment }: { segment: string }) {
   const [now] = useState(() => queryClock());
   const place = useQuery(api.placePage.get, { segment, now });
-  if (place === undefined) return <ThemedView style={{ flex: 1 }} />;
+  if (place === undefined) return <DetailSkeleton />;
   if (!place) return <NotFound />;
   // Not live yet: the Place has no page of its own to open, so its team previews the link page here too.
   if (place.preview) return <PlaceLinkPage place={place} now={now} />;

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { BrandMark } from '@/components/brand-mark';
+import { useStill } from '@/components/motion';
 import { handWave } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -43,6 +44,7 @@ export function HandFilm({ size, frame, scheme, onLoad }: { size: number; frame:
  */
 export function WavingHand({ size, wave, scheme }: { size: number; wave: number; /** Pins the mark on a fixed brand surface. */ scheme?: 'light' | 'dark' }) {
   const reduce = useReducedMotion();
+  const drawnStill = useStill();
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const [loaded, setLoaded] = useState(false);
   const frame = useSharedValue(0);
@@ -66,7 +68,7 @@ export function WavingHand({ size, wave, scheme }: { size: number; wave: number;
       <Animated.View style={still}>
         <BrandMark kind="symbol" size={size} scheme={scheme} />
       </Animated.View>
-      {wave && !reduce ? (
+      {wave && !drawnStill ? (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, film]}>
           <HandFilm size={size} frame={frame} scheme={scheme ?? system} onLoad={() => setLoaded(true)} />
         </Animated.View>

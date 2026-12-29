@@ -26,6 +26,7 @@ import { removeUserReports } from './reports';
 import { removeUserCrew } from './crew';
 import { removeUserRounds } from './rounds';
 import { removeMailsTo, switchMail } from './mails';
+import { removeThread, requestThread } from './threads';
 import { removeUserVisits } from './visits';
 
 const vMethod = v.object({ name: v.string(), profile: v.any() });
@@ -179,7 +180,7 @@ export const updateProfile = mutation({
     dropOptIn: v.optional(v.boolean()),
     crewVisible: v.optional(v.boolean()), // docs/tech/SOCIAL.md: off = the crew sees none of my saves and votes
     // Einstellungen → Mitteilungen: one of the kinds that are on until switched off (lib/notify.ts). The Drop stays `dropOptIn`.
-    push: v.optional(v.object({ kind: v.union(v.literal('plans'), v.literal('places'), v.literal('morning'), v.literal('news')), on: v.boolean() })),
+    push: v.optional(v.object({ kind: v.union(v.literal('plans'), v.literal('places'), v.literal('morning'), v.literal('news'), v.literal('tips')), on: v.boolean() })),
     // Einstellungen → Mitteilungen → "Per Mail" (lib/mailOff.ts).
     mail: v.optional(v.object({ kind: v.union(v.literal('push'), v.literal('notice')), on: v.boolean() })),
     // What the app shows on this device, sent at sign-in and when it changes: pushes and mails follow the language, the Drop's push the region.
@@ -363,16 +364,7 @@ async function clearUser(ctx: MutationCtx, userId: Id<'users'>, threads: Id<'thr
     more ||= rows.length === BATCH;
   }
   for (const threadId of threads) {
-    const messages = await ctx.db
-      .query('messages')
-      .withIndex('by_thread', (q) => q.eq('threadId', threadId))
-      .take(BATCH);
-    for (const m of messages) {
-      await Promise.all((m.attachments ?? []).map((a) => ctx.storage.delete(a.storageId)));
-      await ctx.db.delete(m._id);
-    }
-    if (messages.length === BATCH) more = true;
-    else if (await ctx.db.get(threadId)) await ctx.db.delete(threadId);
+    if (await removeThread(ctx, threadId)) more = true;
   }
   if (await leaveGiveaways(ctx, userId, BATCH)) more = true;
   // Social (docs/tech/SOCIAL.md): rounds, crew, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
@@ -406,11 +398,8 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
   // The conversation about a request that never became a Place is the person's alone: it goes with the request.
   const threads: Id<'threads'>[] = [];
   for await (const request of ctx.db.query('requests').withIndex('by_user', (q) => q.eq('userId', userId))) {
-    const thread = await ctx.db
-      .query('threads')
-      .withIndex('by_request', (q) => q.eq('requestId', request._id))
-      .first();
-    if (thread && !thread.organizerId) threads.push(thread._id);
+    const thread = await requestThread(ctx, request._id);
+    if (thread) threads.push(thread);
   }
   // Its addresses are known only until the identities go.
   const [own, ways] = await Promise.all([
@@ -466,33 +455,6 @@ export const forgetOrphan = mutation({
       }
     }
     return null;
-  },
-});
-
-/**
- * Once after deploy: `npx convex run users:backfillSignIns`. Accounts that signed in by link before `signIns` kept
- * that address get their row (the mail component lists an account's addresses, not all addresses), so an Apple or
- * Google sign-in with the same address links to them at once instead of after their next sign-in. Safe to run again.
- */
-export const backfillSignIns = internalMutation({
-  args: { cursor: v.optional(v.string()) },
-  returns: v.number(),
-  handler: async (ctx, { cursor }): Promise<number> => {
-    const page = await ctx.db.query('users').paginate({ cursor: cursor ?? null, numItems: 100 });
-    let noted = 0;
-    for (const user of page.page) {
-      const mails = await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId: user._id });
-      const mail = mails.find((m) => m.isPrimary) ?? mails[0];
-      const has = await ctx.db
-        .query('signIns')
-        .withIndex('by_user', (q) => q.eq('userId', user._id).eq('method', 'email'))
-        .first();
-      if (!mail || has) continue;
-      await noteSignIn(ctx, user._id, 'email', mail.email);
-      noted += 1;
-    }
-    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.users.backfillSignIns, { cursor: page.continueCursor });
-    return noted;
   },
 });
 
